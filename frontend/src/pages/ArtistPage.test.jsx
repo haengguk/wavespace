@@ -56,8 +56,9 @@ describe('ArtistPage 사이드', () => {
         renderArtist('가수 하나')
 
         const list = await actions()
-        expect(list.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled()
-        expect(await list.findByRole('button', { name: '대표곡 미리듣기' })).toBeEnabled()
+        // 아티스트 ID·미리듣기 조회가 끝나기 전에는 같은 이름의 비활성 버튼이 먼저 그려지므로 활성화까지 대기
+        await waitFor(() => expect(list.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled())
+        await waitFor(() => expect(list.getByRole('button', { name: '대표곡 미리듣기' })).toBeEnabled())
         expect(screen.getByRole('link', { name: 'Apple Music에서 듣기' })).toHaveAttribute('href', 'https://music.apple.com/kr/artist/123')
         expect(await screen.findByRole('list', { name: /평점 분포/ })).toBeInTheDocument()
         expect(screen.getByText('첫 발매')).toBeInTheDocument()
@@ -83,7 +84,8 @@ describe('ArtistPage 사이드', () => {
         mockApi({ '/ratings': { data: { reviewCount: 1, averageRating: 4, distribution, myReview: { id: 7, rating: 4 } } } })
         renderArtist('가수 셋', { user: { username: 'me' } })
 
-        expect(await (await actions()).findByRole('button', { name: '내 평가 수정' })).toBeEnabled()
+        const list = await actions()
+        await waitFor(() => expect(list.getByRole('button', { name: '내 평가 수정' })).toBeEnabled())
     })
 
     it('아티스트 ID를 확인하지 못하면 리뷰를 막고 안내하며 배지와 분포를 숨김', async () => {
