@@ -11,6 +11,7 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.security.AccountSuspensions;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.security.RateLimitRule;
 import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.validation.EmailAddresses;
@@ -39,6 +40,7 @@ public class AuthService {
     private final RateLimiter rateLimiter;
     private final EmailVerificationService emailVerificationService;
     private final VisitRecorder visitRecorder;
+    private final EmailVerificationPolicy emailVerificationPolicy;
     private final Clock clock;
     // 없는 아이디도 bcrypt 비교를 거치게 해 응답 시간으로 계정 존재 여부가 드러나지 않도록 함
     private final String dummyPasswordHash;
@@ -53,6 +55,7 @@ public class AuthService {
             RateLimiter rateLimiter,
             EmailVerificationService emailVerificationService,
             VisitRecorder visitRecorder,
+            EmailVerificationPolicy emailVerificationPolicy,
             Clock clock) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
@@ -63,6 +66,7 @@ public class AuthService {
         this.rateLimiter = rateLimiter;
         this.emailVerificationService = emailVerificationService;
         this.visitRecorder = visitRecorder;
+        this.emailVerificationPolicy = emailVerificationPolicy;
         this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -144,7 +148,8 @@ public class AuthService {
 
     private AuthResponseDto accessResponse(User user) {
         return AuthResponseDto.bearer(jwtUtil.createJwtToken(user.getId()), jwtUtil.accessTtlSeconds(),
-                AuthUserDto.from(user, userIdentityRepository.findLinkedProviderNames(user.getId())));
+                AuthUserDto.from(user, userIdentityRepository.findLinkedProviderNames(user.getId()),
+                        emailVerificationPolicy.isPending(user)));
     }
 
     // refreshToken이 null이면 쿠키를 새로 심지 않음(유예 구간의 중복 갱신)

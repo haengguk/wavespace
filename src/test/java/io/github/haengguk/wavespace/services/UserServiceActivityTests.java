@@ -13,6 +13,7 @@ import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.SongLike;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -70,6 +72,8 @@ class UserServiceActivityTests {
     private UsernameService usernameService;
     @Mock
     private ArtistMediaResolver artistMedia;
+    @Spy
+    private EmailVerificationPolicy emailVerificationPolicy = new EmailVerificationPolicy(true);
 
     @InjectMocks
     private UserService userService;

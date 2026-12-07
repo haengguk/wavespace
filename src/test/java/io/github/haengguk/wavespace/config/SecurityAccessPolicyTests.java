@@ -70,6 +70,7 @@ import io.github.haengguk.wavespace.exceptions.RateLimitExceededException;
 import io.github.haengguk.wavespace.security.AuthCookies;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.security.ClientIpResolver;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.services.SongService;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.models.ReviewTargetType;
@@ -181,7 +182,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         SetlistController.class,
         ConcertController.class
 })
-@Import({SecurityConfig.class, ClockConfig.class, AuthCookies.class, ClientIpResolver.class, SocialCookies.class})
+@Import({SecurityConfig.class, ClockConfig.class, AuthCookies.class, ClientIpResolver.class, SocialCookies.class,
+        EmailVerificationPolicy.class})
 class SecurityAccessPolicyTests {
 
     @Autowired
@@ -818,7 +820,7 @@ class SecurityAccessPolicyTests {
     @Test
     void 로그인과_가입은_인증_없이_접근할_수_있다() throws Exception {
         when(authService.login(any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null)), "refresh-raw"));
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null, false)), "refresh-raw"));
 
         mockMvc.perform(post("/api/auth/login").contentType("application/json")
                         .content("{\"username\":\"listener\",\"password\":\"password-1\"}"))
@@ -903,6 +905,33 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 이메일_인증_전_계정은_변경_요청이_403이고_조회와_계정_조치는_통과한다() throws Exception {
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+
+        mockMvc.perform(post("/api/users/me/onboarding/complete").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        mockMvc.perform(post("/api/reviews/1/comments").with(authentication(pending))
+                        .contentType("application/json")
+                        .content("{\"content\":\"좋아요\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verify(userService, never()).completeOnboarding(any());
+        verifyNoInteractions(reviewCommentService);
+
+        mockMvc.perform(get("/api/users/me").with(authentication(pending))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/users/me/email/verification").with(authentication(pending)))
+                .andExpect(status().isAccepted());
+        mockMvc.perform(put("/api/users/me/email").with(authentication(pending))
+                        .contentType("application/json")
+                        .content("{\"email\":\"new@mail.test\",\"currentPassword\":\"password-1\"}"))
+                .andExpect(status().isAccepted());
+        mockMvc.perform(post("/api/users/me/sessions/revoke-all").with(authentication(pending)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 이메일_변경은_올바른_주소만_받는다() throws Exception {
         AuthUser principal = new AuthUser(5L, "listener");
 
@@ -959,7 +988,7 @@ class SecurityAccessPolicyTests {
     @Test
     void Origin_검사는_로그인과_가입에는_적용되지_않는다() throws Exception {
         when(authService.login(any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, true, List.of(), null)), "refresh-raw"));
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, true, List.of(), null, false)), "refresh-raw"));
 
         mockMvc.perform(post("/api/auth/login").contentType("application/json")
                         .content("{\"username\":\"listener\",\"password\":\"password-1\"}"))
@@ -969,7 +998,7 @@ class SecurityAccessPolicyTests {
     @Test
     void 유예_구간의_갱신_응답은_쿠키를_새로_심지_않는다() throws Exception {
         when(authService.refresh(any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null)), null));
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null, false)), null));
 
         mockMvc.perform(post("/api/auth/refresh").header(HttpHeaders.ORIGIN, "http://localhost:5173"))
                 .andExpect(status().isOk())
@@ -1027,7 +1056,7 @@ class SecurityAccessPolicyTests {
     void 소셜_가입_완료는_허용된_Origin에서만_서비스에_닿고_쿠키를_바꾼다() throws Exception {
         String body = "{\"username\":\"listener\",\"agreements\":{\"terms\":true,\"privacy\":true,\"age14\":true}}";
         when(socialSignupService.complete(eq("ticket-raw"), any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, false, List.of("google"), null)),
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, false, List.of("google"), null, false)),
                 "refresh-raw"));
 
         mockMvc.perform(post("/api/auth/social/signup").contentType("application/json").content(body)

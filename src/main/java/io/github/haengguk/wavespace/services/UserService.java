@@ -14,6 +14,7 @@ import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.FollowRepository;
@@ -70,6 +71,7 @@ public class UserService {
     private final UsernameService usernameService;
     private final Clock clock;
     private final ArtistMediaResolver artistMedia;
+    private final EmailVerificationPolicy emailVerificationPolicy;
 
     public UserService(
             UserRepository userRepository,
@@ -85,7 +87,8 @@ public class UserService {
             FollowRepository followRepository,
             UsernameService usernameService,
             Clock clock,
-            ArtistMediaResolver artistMedia) {
+            ArtistMediaResolver artistMedia,
+            EmailVerificationPolicy emailVerificationPolicy) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
         this.passwordEncoder = passwordEncoder;
@@ -100,6 +103,7 @@ public class UserService {
         this.usernameService = usernameService;
         this.clock = clock;
         this.artistMedia = artistMedia;
+        this.emailVerificationPolicy = emailVerificationPolicy;
     }
 
     // 이메일은 미인증 상태로 저장. 같은 주소를 다른 계정이 인증했더라도 가입은 막지 않고 인증 단계에서 409
@@ -232,7 +236,8 @@ public class UserService {
     private UserResponseDto toMyInfo(User user) {
         return UserResponseDto.from(user, listenRepository.countByUserId(user.getId()),
                 listenLaterRepository.countByUserId(user.getId()),
-                userIdentityRepository.findLinkedProviderNames(user.getId()));
+                userIdentityRepository.findLinkedProviderNames(user.getId()),
+                emailVerificationPolicy.isPending(user));
     }
 
     @Transactional
