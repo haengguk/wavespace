@@ -186,7 +186,7 @@ public class ArtistSimilarSyncService {
         }
     }
 
-    // 화면에 보일 아티스트 가운데 사진을 아직 모르는 아티스트는 사진 즉시 수집 큐로
+    // 화면에 보일 아티스트 가운데 사진을 아직 모르는 아티스트는 사진 즉시 수집 큐로. 직접 연 아티스트보다 뒤에 처리
     private void requestMissingImages(List<SimilarLookup> lookups) {
         List<Long> shown = lookups.stream()
                 .map(SimilarLookup::similarArtistId)
@@ -196,6 +196,6 @@ public class ArtistSimilarSyncService {
                 .toList();
         artistRepository.findAllById(shown).stream()
                 .filter(target -> target.getImageStatus() == ArtistImageStatus.PENDING)
-                .forEach(imageOnDemand::request);
+                .forEach(imageOnDemand::requestLinked);
     }
 }

@@ -112,7 +112,8 @@ class ArtistSimilarSyncIntegrationTests {
         assertThat(registered.getMusicbrainzId()).isEqualTo(newMbid);
         assertThat(registered.getMbidSource()).isEqualTo(MbidSource.MUSICBRAINZ_URL);
         // 사진을 아직 모르는 연결 대상은 사진 즉시 수집으로
-        verify(imageOnDemand, times(2)).request(any(Artist.class));
+        verify(imageOnDemand, times(2)).requestLinked(any(Artist.class));
+        verify(imageOnDemand, never()).request(any(Artist.class));
     }
 
     @Test
