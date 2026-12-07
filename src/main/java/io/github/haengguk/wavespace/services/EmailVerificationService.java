@@ -14,7 +14,6 @@ import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.validation.EmailAddresses;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,7 +34,7 @@ public class EmailVerificationService {
     private final AuthMailComposer mailComposer;
     private final ApplicationEventPublisher eventPublisher;
     private final RateLimiter rateLimiter;
-    private final PasswordEncoder passwordEncoder;
+    private final SensitiveActionGuard sensitiveActionGuard;
     private final Clock clock;
 
     public EmailVerificationService(
@@ -44,14 +43,14 @@ public class EmailVerificationService {
             AuthMailComposer mailComposer,
             ApplicationEventPublisher eventPublisher,
             RateLimiter rateLimiter,
-            PasswordEncoder passwordEncoder,
+            SensitiveActionGuard sensitiveActionGuard,
             Clock clock) {
         this.userRepository = userRepository;
         this.emailTokenService = emailTokenService;
         this.mailComposer = mailComposer;
         this.eventPublisher = eventPublisher;
         this.rateLimiter = rateLimiter;
-        this.passwordEncoder = passwordEncoder;
+        this.sensitiveActionGuard = sensitiveActionGuard;
         this.clock = clock;
     }
 
@@ -89,7 +88,7 @@ public class EmailVerificationService {
         User user = findActiveUser(userId);
         // 비밀번호 대입 시도도 이 한도에 걸리도록 비밀번호 확인보다 먼저 횟수 제한
         rateLimiter.consume(RateLimitRule.MAIL_IP, clientIp);
-        confirmPassword(user, currentPassword);
+        sensitiveActionGuard.confirm(user, currentPassword);
         if (user.isEmailVerified() && email.equals(user.getEmail())) {
             throw new BusinessException(ErrorCode.CONFLICT, SAME_EMAIL_MESSAGE);
         }
@@ -127,19 +126,6 @@ public class EmailVerificationService {
             return pending;
         }
         return user.getEmail() != null && !user.isEmailVerified() ? Optional.of(user.getEmail()) : Optional.empty();
-    }
-
-    private void confirmPassword(User user, String currentPassword) {
-        // 비밀번호가 없는 소셜 계정은 확인할 비밀번호가 없어 생략
-        if (!user.hasPassword()) {
-            return;
-        }
-        if (currentPassword == null || currentPassword.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호를 입력해주세요.");
-        }
-        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다.");
-        }
     }
 
     private void issueAndPublish(User user, String email) {

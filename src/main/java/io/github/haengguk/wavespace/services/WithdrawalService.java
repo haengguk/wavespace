@@ -61,6 +61,7 @@ public class WithdrawalService {
     private final RefreshTokenService refreshTokenService;
     private final EmailTokenService emailTokenService;
     private final ApplicationEventPublisher eventPublisher;
+    private final SensitiveActionGuard sensitiveActionGuard;
 
     public WithdrawalService(
             UserRepository userRepository,
@@ -83,7 +84,8 @@ public class WithdrawalService {
             NotificationService notificationService,
             RefreshTokenService refreshTokenService,
             EmailTokenService emailTokenService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            SensitiveActionGuard sensitiveActionGuard) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
         this.passwordEncoder = passwordEncoder;
@@ -105,6 +107,7 @@ public class WithdrawalService {
         this.refreshTokenService = refreshTokenService;
         this.emailTokenService = emailTokenService;
         this.eventPublisher = eventPublisher;
+        this.sensitiveActionGuard = sensitiveActionGuard;
     }
 
     // 곡 통계 정합성을 위해 작성한 리뷰·게시글·댓글은 유지하고 "탈퇴한 사용자"로 표시
@@ -115,15 +118,7 @@ public class WithdrawalService {
                 .filter(found -> !found.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
 
-        // 비밀번호가 없는 소셜 계정은 확인할 비밀번호가 없어 생략
-        if (user.hasPassword()) {
-            if (currentPassword == null || currentPassword.isEmpty()) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호를 입력해주세요.");
-            }
-            if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다.");
-            }
-        }
+        sensitiveActionGuard.confirm(user, currentPassword);
 
         // 대상 행 id 오름차순 잠금 후 실제 삭제된 좋아요만 카운터 차감, 동시 탈퇴 요청에도 한 번만 반영
         undoLikes(songLikeRepository.findSongIdsByUserId(userId), songRepository::findByIdForUpdate,

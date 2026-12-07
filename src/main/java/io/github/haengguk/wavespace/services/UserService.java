@@ -72,6 +72,7 @@ public class UserService {
     private final Clock clock;
     private final ArtistMediaResolver artistMedia;
     private final EmailVerificationPolicy emailVerificationPolicy;
+    private final SensitiveActionGuard sensitiveActionGuard;
 
     public UserService(
             UserRepository userRepository,
@@ -88,7 +89,8 @@ public class UserService {
             UsernameService usernameService,
             Clock clock,
             ArtistMediaResolver artistMedia,
-            EmailVerificationPolicy emailVerificationPolicy) {
+            EmailVerificationPolicy emailVerificationPolicy,
+            SensitiveActionGuard sensitiveActionGuard) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
         this.passwordEncoder = passwordEncoder;
@@ -104,6 +106,7 @@ public class UserService {
         this.clock = clock;
         this.artistMedia = artistMedia;
         this.emailVerificationPolicy = emailVerificationPolicy;
+        this.sensitiveActionGuard = sensitiveActionGuard;
     }
 
     // 이메일은 미인증 상태로 저장. 같은 주소를 다른 계정이 인증했더라도 가입은 막지 않고 인증 단계에서 409
@@ -186,14 +189,8 @@ public class UserService {
         if (requestDto.getPassword() != null && !requestDto.getPassword().isEmpty()) {
             // 비밀번호가 없는 소셜 계정은 확인할 현재 비밀번호가 없어 "설정"으로 동작
             if (persistentUser.hasPassword()) {
-                // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 현재 비밀번호를 다시 확인한다.
-                String currentPassword = requestDto.getCurrentPassword();
-                if (currentPassword == null || currentPassword.isEmpty()) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호를 입력해주세요.");
-                }
-                if (!passwordEncoder.matches(currentPassword, persistentUser.getPassword())) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다.");
-                }
+                // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 현재 비밀번호 재확인
+                sensitiveActionGuard.confirm(persistentUser, requestDto.getCurrentPassword());
             } else {
                 assignLoginIdForPasswordLogin(persistentUser, requestDto.getLoginId());
             }

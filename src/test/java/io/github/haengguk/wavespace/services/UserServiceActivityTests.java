@@ -14,6 +14,7 @@ import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.SongLike;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
+import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -83,6 +85,9 @@ class UserServiceActivityTests {
 
     @BeforeEach
     void setUp() {
+        // 비밀번호 확인은 목으로 바꾸지 않고 같은 인코더 목을 쓰는 실제 확인 로직으로 검사
+        ReflectionTestUtils.setField(userService, "sensitiveActionGuard",
+                new SensitiveActionGuard(passwordEncoder, new RateLimiter()));
         user = new User();
         user.setId(1L);
         user.setUsername("musicfan");

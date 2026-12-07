@@ -8,15 +8,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static io.github.haengguk.wavespace.support.AuthTestClient.ORIGIN;
 import static io.github.haengguk.wavespace.support.AuthTestClient.PASSWORD;
 import static io.github.haengguk.wavespace.support.AuthTestClient.uniqueIp;
 import static io.github.haengguk.wavespace.support.AuthTestClient.uniqueUsername;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -177,6 +181,40 @@ class RateLimitIntegrationTests {
         assertThat(retryAfter(blocked)).isBetween(1L, 60L);
         // 429에는 쿠키 삭제를 싣지 않음. 정상 토큰을 가진 사용자의 세션을 지우지 않기 위함
         assertThat(blocked.getResponse().getHeader(HttpHeaders.SET_COOKIE)).isNull();
+    }
+
+    @Test
+    void 비밀번호_변경과_탈퇴는_현재_비밀번호_실패_한도를_함께_쓴다() throws Exception {
+        String username = client.signUpUser("rl");
+        AuthTestClient.Session session = client.login(username);
+        String wrong = "{\"currentPassword\":\"wrong-password-1\",\"password\":\"brand-new-password-1\"}";
+        for (int attempt = 0; attempt < 3; attempt++) {
+            mockMvc.perform(authorized(put("/api/users/me"), session).content(wrong))
+                    .andExpect(status().isBadRequest());
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(authorized(post("/api/users/me/withdrawal"), session)
+                            .content("{\"currentPassword\":\"wrong-password-1\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        MvcResult blocked = mockMvc.perform(authorized(post("/api/users/me/withdrawal"), session)
+                        .content("{\"currentPassword\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+                .andReturn();
+
+        assertThat(retryAfter(blocked)).isBetween(1L, 15 * 60L);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT deleted_at IS NULL FROM users WHERE username = ?", Boolean.class, username)).isTrue();
+    }
+
+    private MockHttpServletRequestBuilder authorized(MockHttpServletRequestBuilder builder,
+            AuthTestClient.Session session) {
+        return builder
+                .header(AuthTestClient.IP_HEADER, uniqueIp())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken())
+                .contentType(MediaType.APPLICATION_JSON);
     }
 
     private long retryAfter(MvcResult result) {

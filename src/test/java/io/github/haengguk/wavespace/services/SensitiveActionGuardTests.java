@@ -1,0 +1,98 @@
+package io.github.haengguk.wavespace.services;
+
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.exceptions.RateLimitExceededException;
+import io.github.haengguk.wavespace.models.SocialProvider;
+import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.security.RateLimiter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class SensitiveActionGuardTests {
+
+    private static final String PASSWORD = "right-password-1";
+
+    // 해시 비교 비용을 줄이려 최소 강도 사용
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+    private SensitiveActionGuard guard;
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        guard = new SensitiveActionGuard(passwordEncoder, new RateLimiter());
+        user = passwordUser(1L);
+    }
+
+    @Test
+    void 현재_비밀번호가_맞으면_통과한다() {
+        assertThatCode(() -> guard.confirm(user, PASSWORD)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 비어_있거나_틀리면_400이다() {
+        assertThatThrownBy(() -> guard.confirm(user, ""))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST)
+                .hasMessage(SensitiveActionGuard.MISSING_PASSWORD_MESSAGE);
+        assertThatThrownBy(() -> guard.confirm(user, "wrong-password-1"))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST)
+                .hasMessage(SensitiveActionGuard.WRONG_PASSWORD_MESSAGE);
+    }
+
+    @Test
+    void 다섯_번_틀리면_맞는_비밀번호도_429로_막는다() {
+        failFiveTimes(user);
+
+        assertThatThrownBy(() -> guard.confirm(user, PASSWORD)).isInstanceOf(RateLimitExceededException.class);
+    }
+
+    @Test
+    void 맞으면_실패_횟수가_초기화된다() {
+        for (int attempt = 0; attempt < 4; attempt++) {
+            assertThatThrownBy(() -> guard.confirm(user, "wrong-password-1")).isInstanceOf(BusinessException.class);
+        }
+        guard.confirm(user, PASSWORD);
+
+        for (int attempt = 0; attempt < 4; attempt++) {
+            assertThatThrownBy(() -> guard.confirm(user, "wrong-password-1"))
+                    .isNotInstanceOf(RateLimitExceededException.class);
+        }
+        assertThatCode(() -> guard.confirm(user, PASSWORD)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 한도는_회원마다_따로_센다() {
+        failFiveTimes(user);
+
+        assertThatCode(() -> guard.confirm(passwordUser(2L), PASSWORD)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 비밀번호가_없는_소셜_계정은_확인하지_않는다() {
+        User social = User.socialSignup("listener", SocialProvider.GOOGLE);
+        social.setId(3L);
+
+        assertThatCode(() -> guard.confirm(social, null)).doesNotThrowAnyException();
+    }
+
+    private void failFiveTimes(User target) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThatThrownBy(() -> guard.confirm(target, "wrong-password-1"))
+                    .isInstanceOf(BusinessException.class)
+                    .isNotInstanceOf(RateLimitExceededException.class);
+        }
+    }
+
+    private User passwordUser(Long id) {
+        User created = new User("listener" + id, passwordEncoder.encode(PASSWORD));
+        created.setId(id);
+        return created;
+    }
+}
