@@ -8,7 +8,7 @@ function Processor({ name, rows }) {
     return (
         <div>
             <h3 className="font-semibold text-mb-text">{name}</h3>
-            <dl className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-[9rem_1fr]">
+            <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[9rem_minmax(0,1fr)]">
                 {rows.map(([term, detail]) => (
                     <div key={term} className="contents">
                         <dt className="mt-2 font-semibold text-mb-text sm:mt-0">{term}</dt>

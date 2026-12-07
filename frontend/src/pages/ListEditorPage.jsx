@@ -372,7 +372,7 @@ function ListEditor({ listId }) {
             </Button>
             <h1 className="text-headline font-bold leading-tight text-mb-text">{listId ? '리스트 편집' : '리스트 만들기'}</h1>
 
-            <form onSubmit={handleSubmit} noValidate className="mt-6 grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-6">
+            <form onSubmit={handleSubmit} noValidate className="mt-6 grid grid-cols-1 gap-y-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-6">
                 <section aria-labelledby="list-items-title" className="min-w-0">
                     <h2 id="list-items-title" className="text-xl font-semibold text-mb-text">
                         음악 <span className="text-base font-normal text-mb-text-2">{items.length}/{MAX_ITEMS}</span>

@@ -6,7 +6,7 @@ const TITLE = 'text-xl font-bold leading-7 text-mb-text'
 export default function BrowseLayout({ title, titleAction, side, sideLabel, stickySide = false, mainRef, mainLabel, children }) {
     return (
         <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-8 md:px-6">
-            <div className="grid gap-y-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6">
+            <div className="grid grid-cols-1 gap-y-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6">
                 <div className="flex min-w-0 items-center justify-between gap-4 lg:col-start-1 lg:row-start-1">
                     <h1 className={TITLE}>{title}</h1>
                     {titleAction}

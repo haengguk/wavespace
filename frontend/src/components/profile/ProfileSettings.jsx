@@ -272,7 +272,7 @@ export default function ProfileSettings({
                                 />
                             </FieldBox>
                         )}
-                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <FieldBox id="profile-new-password" label="새 비밀번호" disabled={passwordLocked}>
                                     <input

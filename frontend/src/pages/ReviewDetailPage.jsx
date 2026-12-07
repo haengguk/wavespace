@@ -36,7 +36,7 @@ export default function ReviewDetailPage() {
 function ReviewDetailSkeleton() {
     return (
         <div className={`${SHELL} pt-8`} aria-busy="true">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-8">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-8">
                 <div className="lg:col-start-2 lg:row-start-1">
                     <Skeleton height={248} borderRadius={8} />
                 </div>
@@ -175,7 +175,7 @@ function ReviewDetailView({ reviewId }) {
                 뒤로
             </Button>
 
-            <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+            <div className="mt-2 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
                 <ReviewTargetCard target={target} className="lg:col-start-2 lg:row-start-1 lg:self-start" />
 
                 <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">

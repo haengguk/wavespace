@@ -309,7 +309,7 @@ function ArtistContent({ artistName, artistId }) {
                 )}
 
                 {state === 'loading' && (
-                    <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true">
+                    <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true">
                         <div>
                             <Skeleton height={28} width={120} />
                             <Skeleton height={200} borderRadius={8} className="mt-3" />
@@ -328,7 +328,7 @@ function ArtistContent({ artistName, artistId }) {
 
                         {/* 좁은 화면에서 상호작용이 맨 아래로 밀리지 않도록 홈 탭은 인기 곡 바로 뒤에 사이드를 끼움.
                             사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음 */}
-                        <div {...tabPanelProps('artist', tab)} className="mt-6 grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+                        <div {...tabPanelProps('artist', tab)} className="mt-6 grid grid-cols-1 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
                                     <>

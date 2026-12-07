@@ -30,7 +30,7 @@ export default function UserLists({ userId, mine = false }) {
             )}
 
             {initial && (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
                     <Skeleton height={176} borderRadius={8} />
                     <Skeleton height={176} borderRadius={8} className="max-sm:hidden" />
                 </div>
@@ -50,7 +50,7 @@ export default function UserLists({ userId, mine = false }) {
             )}
 
             {lists.items.length > 0 && (
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {lists.items.map((list) => <li key={list.id} className="min-w-0"><ListCard list={list} showPinned /></li>)}
                 </ul>
             )}

@@ -818,7 +818,7 @@ export default function SongDetailPage() {
             />
 
             {tab === 'home' ? (
-                <div {...tabPanelProps('song-detail', tab)} className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div {...tabPanelProps('song-detail', tab)} className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                     {/* 사이드바가 화면보다 길어 고정하지 않음 */}
                     <aside className="lg:order-2">
                         <ActionList items={actionItems} />

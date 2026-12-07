@@ -165,7 +165,7 @@ export default function ConcertDetailPage() {
                     <div className="mb-fade-in">
                         <ConcertHeader concert={data} />
 
-                        <div className="mt-10 grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+                        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
                             {showTickets && (
                                 <aside aria-labelledby="concert-tickets-heading" className="lg:order-2">
                                     <h2 id="concert-tickets-heading" className="mb-3 text-xl font-semibold text-mb-text">예매처</h2>

@@ -25,7 +25,7 @@ export function StepFrame({ title, description, aside, centered = false, childre
     }
 
     return (
-        <div className="grid gap-6 lg:grid-cols-[1fr_2fr] lg:gap-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
             <div className="lg:sticky lg:top-24 lg:self-start">
                 {heading}
                 {aside && <div className="mt-6">{aside}</div>}

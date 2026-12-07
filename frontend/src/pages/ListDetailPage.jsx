@@ -33,7 +33,7 @@ import { logError } from '../utils/logError'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const SHELL = 'mx-auto max-w-[1200px] px-4 pb-16 md:px-6'
-const COLUMNS = 'grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]'
+const COLUMNS = 'grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]'
 const PAGE_SIZE = 30
 const VIEWS = ['grid', 'rows']
 const DEFAULTS = { sort: 'order', type: 'all', genre: 'all', year: 'all' }

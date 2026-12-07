@@ -438,7 +438,7 @@ export default function AlbumDetailPage() {
             {tab === 'home' ? (
                 // 수록곡은 본문 맨 위, 정보는 사이드바. 좁은 화면에서도 수록곡이 정보보다 먼저 오도록 영역을 나눠 배치
                 // 사이드바가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 수록곡과 리뷰 사이가 벌어지지 않음
-                <div {...tabPanelProps('album-detail', tab)} className="mt-6 grid gap-x-4 gap-y-8 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div {...tabPanelProps('album-detail', tab)} className="mt-6 grid grid-cols-1 gap-x-4 gap-y-8 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_320px]">
                     {tracks.length > 0 && (
                         <AlbumTracklist key={itunesCollectionId} tracks={tracks} cover={data.imageUrl} collapsible className="min-w-0 md:col-start-1 md:row-start-1" />
                     )}

@@ -30,7 +30,7 @@ export default function AuditRow({ item, showDate = false }) {
     const deletedTarget = item.target?.deleted && item.action === 'REPORT_DISMISS'
 
     return (
-        <li className={`grid gap-x-4 gap-y-1 px-4 py-3.5 md:px-5 ${showDate ? 'sm:grid-cols-[8.5rem_minmax(0,1fr)]' : 'grid-cols-[3rem_minmax(0,1fr)]'}`}>
+        <li className={`grid gap-x-4 gap-y-1 px-4 py-3.5 md:px-5 ${showDate ? 'grid-cols-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]' : 'grid-cols-[3rem_minmax(0,1fr)]'}`}>
             <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)} className="pt-px text-sm tabular-nums text-mb-text-2">
                 {showDate ? formatDateTime(item.createdAt) : timeOf(item.createdAt)}
             </time>

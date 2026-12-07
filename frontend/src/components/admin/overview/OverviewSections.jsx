@@ -160,7 +160,7 @@ const TRENDS = [
 export function TrendGrid({ trends }) {
     const periodLabel = `최근 ${trends.range.days}일`
     return (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {TRENDS.map((trend) => {
                 const points = trends.series[trend.key]
                 const visitors = trend.key === 'visitors'
@@ -186,7 +186,7 @@ export function TrendGrid({ trends }) {
 
 export function TrendSkeleton() {
     return (
-        <div className="grid gap-3 md:grid-cols-2" aria-busy="true">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-busy="true">
             {TRENDS.map((trend) => (
                 <div key={trend.key} className={`${CARD} p-4 md:p-5`}>
                     <Skeleton width={80} />
@@ -213,7 +213,7 @@ export function CompositionGrid({ engagement, genreLabels }) {
     const actions = FIRST_ACTIONS.map((action) => ({ key: action.key, label: action.label, ...first[action.key] }))
 
     return (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Panel title="평가 대상" meta="이 기간">
                 <BarList items={targets} noun="개" emptyText="이 기간에 남긴 평가가 없습니다" />
             </Panel>
@@ -237,7 +237,7 @@ export function CompositionGrid({ engagement, genreLabels }) {
 
 export function CompositionSkeleton() {
     return (
-        <div className="grid gap-3 md:grid-cols-2" aria-busy="true">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-busy="true">
             {Array.from({ length: 4 }, (_, index) => (
                 <div key={index} className={`${CARD} p-4 md:p-5`}>
                     <Skeleton width={96} />
@@ -298,7 +298,7 @@ export function PeopleGrid({ engagement }) {
     }))
     const active = engagement.activeMembers.map((person) => ({ ...person, sub: `활동 ${formatCount(person.activityCount)}건` }))
     return (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <PeopleList title="최근 가입" people={recent} emptyText="아직 가입한 회원이 없습니다" />
             <PeopleList title="이 기간 활발한 회원" people={active} emptyText="이 기간에 활동한 회원이 없습니다" />
         </div>

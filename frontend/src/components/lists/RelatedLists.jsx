@@ -14,7 +14,7 @@ export default function RelatedLists({ url, heading }) {
         <section className="mt-8" aria-labelledby="related-lists-title">
             <h2 id="related-lists-title" className="mb-3 text-xl font-semibold">{heading}</h2>
             {state === 'loading' && (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
                     <Skeleton height={176} borderRadius={8} />
                 </div>
             )}
@@ -25,7 +25,7 @@ export default function RelatedLists({ url, heading }) {
                 </div>
             )}
             {state === 'ready' && (
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {items.map((list) => (
                         <li key={list.id} className="min-w-0"><ListCard list={list} owner={list.owner} /></li>
                     ))}

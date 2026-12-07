@@ -225,7 +225,7 @@ export default function AdminArtistDetailPage() {
                         <ArtistPhotoCredit image={detail.shownImage} banner={detail.shownBanner} className="mt-2" />
                     </section>
 
-                    <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                    <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
                         <PhotoSection detail={detail} onSaved={setSaved} />
                         <BannerSection detail={detail} onSaved={setSaved} />
                     </div>

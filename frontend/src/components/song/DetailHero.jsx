@@ -9,7 +9,7 @@ export default function DetailHero({ backdrop, cover, info, panel }) {
                     <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/40 to-mb-surface" />
                 </div>
             )}
-            <div className="grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center">
+            <div className="grid grid-cols-1 gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center">
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
                     {cover}
                     <div className="min-w-0">{info}</div>

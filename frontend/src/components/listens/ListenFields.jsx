@@ -4,7 +4,7 @@ import { MIN_LISTEN_DATE, todayIso } from '../../utils/listenDate'
 // 들은 날과 다시 들음 입력. ListenDialog와 ReviewDialog가 함께 씀
 export default function ListenFields({ idPrefix, date, onDateChange, relisten, onRelistenChange, disabled = false }) {
     return (
-        <div className="grid gap-1 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-x-4">
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-4">
             <div>
                 <label htmlFor={`${idPrefix}-date`} className="mb-1 block text-sm font-semibold text-mb-text">들은 날</label>
                 <DatePickerField
