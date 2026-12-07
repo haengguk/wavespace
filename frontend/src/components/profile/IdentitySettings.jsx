@@ -22,8 +22,9 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
         setBusy(provider)
         setError({ provider: null, text: '' })
         try {
-            const response = await api.post('/api/users/me/identities/link-ticket')
-            window.location.assign(socialStartUrl(provider, { link: response.data.ticket }))
+            // 응답이 심은 티켓 쿠키를 시작 요청이 싣고 감
+            await api.post('/api/users/me/identities/link-ticket')
+            window.location.assign(socialStartUrl(provider, { intent: 'link' }))
         } catch (err) {
             logError('소셜 계정 연결을 시작하지 못했습니다.', err)
             setError({ provider, text: err.response?.data?.message || '연결을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.' })

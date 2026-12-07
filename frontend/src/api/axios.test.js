@@ -1,6 +1,6 @@
 import { AxiosError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTH_EXPIRED_EVENT } from '../utils/authChannel'
+import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT } from '../utils/authChannel'
 import { clearAccessToken, getAccessToken, setAccessToken } from '../utils/tokenStore'
 import api from './axios'
 
@@ -11,7 +11,12 @@ const REFRESH = '/api/auth/refresh'
 function fakeServer(handler) {
     const calls = []
     api.defaults.adapter = async (config) => {
-        const call = { method: config.method, url: config.url, auth: config.headers?.Authorization }
+        const call = {
+            method: config.method,
+            url: config.url,
+            auth: config.headers?.Authorization,
+            credentials: Boolean(config.withCredentials),
+        }
         calls.push(call)
         const { status = 200, data = null } = (await handler(call, calls)) ?? {}
         const response = { data, status, statusText: String(status), headers: {}, config }
@@ -93,5 +98,27 @@ describe('api 인증 인터셉터', () => {
         expect(calls).toHaveLength(1)
         expect(calls[0].auth).toBeUndefined()
         expect(getAccessToken()).toBe('old')
+    })
+
+    it('소셜 연결 티켓 발급은 토큰과 함께 쿠키를 받을 수 있게 보냄', async () => {
+        const calls = fakeServer(() => ({ status: 204 }))
+
+        await api.post('/api/users/me/identities/link-ticket')
+        await api.get('/api/users/me')
+
+        expect(calls[0]).toMatchObject({ url: '/api/users/me/identities/link-ticket', auth: 'Bearer old', credentials: true })
+        expect(calls[1]).toMatchObject({ url: '/api/users/me', credentials: false })
+    })
+
+    it('이메일 인증 전이라 막히면 사용자 정보를 다시 읽도록 알리고 토큰은 그대로 둠', async () => {
+        fakeServer(() => ({ status: 403, data: { code: 'EMAIL_NOT_VERIFIED' } }))
+        const unverified = vi.fn()
+        window.addEventListener(EMAIL_UNVERIFIED_EVENT, unverified)
+
+        await expect(api.post('/api/reviews', {})).rejects.toMatchObject({ response: { status: 403 } })
+
+        expect(unverified).toHaveBeenCalledTimes(1)
+        expect(getAccessToken()).toBe('old')
+        window.removeEventListener(EMAIL_UNVERIFIED_EVENT, unverified)
     })
 })

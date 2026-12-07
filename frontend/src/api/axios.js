@@ -31,8 +31,8 @@ const api = axios.create({
 })
 
 const AUTH_PATH = '/api/auth/'
-// 응답이 리프레시 쿠키를 심거나 지우는 경로. 교차 출처에서는 withCredentials가 있어야 브라우저가 반영
-const COOKIE_PATHS = [AUTH_PATH, '/api/users/me/sessions/']
+// 응답이 쿠키(리프레시·소셜 연결 티켓)를 심거나 지우는 경로. 교차 출처에서는 withCredentials가 있어야 브라우저가 반영
+const COOKIE_PATHS = [AUTH_PATH, '/api/users/me/sessions/', '/api/users/me/identities/link-ticket']
 
 const pathOf = (url = '') => url.replace(baseURL, '')
 const isAuthEndpoint = (url) => pathOf(url).startsWith(AUTH_PATH)

@@ -14,10 +14,11 @@ export const providerLabel = (provider) => PROVIDER_LABEL[provider] ?? '소셜'
 // 알려진 제공자만 이 순서로 남김
 export const sortProviders = (providers) => PROVIDER_ORDER.filter((name) => providers.includes(name))
 
-// 브라우저가 이동하는 시작 주소. 로그인은 redirect, 계정 연결은 일회용 link 티켓을 붙임
-export const socialStartUrl = (provider, { redirect, link } = {}) => {
+// 브라우저가 이동하는 시작 주소. 로그인은 redirect, 계정 연결은 intent=link.
+// 연결 티켓은 서버가 이 브라우저에 심은 쿠키로만 전달되고 주소에는 싣지 않음
+export const socialStartUrl = (provider, { redirect, intent } = {}) => {
     const params = new URLSearchParams()
-    if (link) params.set('link', link)
+    if (intent) params.set('intent', intent)
     else if (redirect) params.set('redirect', redirect)
     const query = params.toString()
     return `${apiOrigin}/api/auth/oauth2/authorization/${provider}${query ? `?${query}` : ''}`
