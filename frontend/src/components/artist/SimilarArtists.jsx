@@ -55,7 +55,7 @@ export default function SimilarArtists({ similar, idBase, className = '' }) {
                             {similar.items.map((artist) => <SimilarRow key={artist.itunesArtistId} artist={artist} />)}
                         </ul>
                     </Card>
-                    <p className="mt-2 text-[11px] leading-relaxed text-mb-text-2">
+                    <p className="mt-2 text-sm text-mb-text-2">
                         추천 데이터:{' '}
                         <a
                             href={LISTENBRAINZ_HOME}
@@ -64,7 +64,7 @@ export default function SimilarArtists({ similar, idBase, className = '' }) {
                             className="mb-ext inline-flex items-center gap-0.5 underline hover:text-mb-text"
                         >
                             ListenBrainz
-                            <ArrowUpRight className="mb-ext-arrow h-3 w-3 shrink-0" aria-hidden="true" />
+                            <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span className="sr-only">(새 창)</span>
                         </a>
                     </p>
