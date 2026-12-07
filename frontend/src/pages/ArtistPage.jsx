@@ -29,8 +29,10 @@ const HOME_ALBUM_COUNT = 4
 // iTunes는 앨범 종류를 따로 주지 않아 이름 끝의 표기로 구분하고 화면에서는 그 꼬리를 뗌
 const ALBUM_KINDS = [[' - Single', '싱글'], [' - EP', 'EP']]
 const HOME_CONCERT_COUNT = 3
-// 처음 연 아티스트는 서버가 사진을 바로 모으므로 이만큼 뒤에 한 번만 다시 조회
-const PROFILE_RETRY_MS = 2500
+// 처음 연 아티스트는 서버가 사진을 바로 모으므로 끝날 때까지 이 간격으로 다시 조회.
+// 수집 큐가 밀려 오래 걸려도 약 1분(40회)에서 멈추고 다음 방문에 맡김
+const PROFILE_POLL_MS = 1500
+const PROFILE_POLL_MAX = 40
 const STAT_STAR = 'h-4 w-4 shrink-0 sm:h-5 sm:w-5'
 
 const albumCover = (album) => album.artworkUrl100?.replace('100x100', '300x300')
@@ -136,16 +138,18 @@ function ArtistContent({ artistName, artistId }) {
         }
 
         // 사진이 없어도 화면은 쓸 수 있으므로 실패하면 앨범 커버, 이니셜 순서로 대신한다.
-        // 서버가 사진·위키데이터 정보를 모으는 중(PENDING)이면 잠시 뒤 한 번만 다시 받아 실제 값으로 교체
-        const fetchProfile = async (retry) => {
+        // 서버가 사진·위키데이터 정보를 모으는 중(PENDING)이면 끝날 때까지 다시 받아 실제 값으로 교체.
+        // 수집 중에도 먼저 저장된 사진은 응답에 실려 바로 보임
+        const fetchProfile = async (attempt) => {
             try {
                 const response = await api.get(`/api/artists/${encoded}/profile`, {
                     params: artistId ? { artistId } : undefined,
                 })
                 if (!active) return
                 setProfile(response.data)
-                if (retry && (response.data?.imageStatus === 'PENDING' || response.data?.infoStatus === 'PENDING')) {
-                    retryTimer = setTimeout(() => fetchProfile(false), PROFILE_RETRY_MS)
+                const pending = response.data?.imageStatus === 'PENDING' || response.data?.infoStatus === 'PENDING'
+                if (pending && attempt < PROFILE_POLL_MAX) {
+                    retryTimer = setTimeout(() => fetchProfile(attempt + 1), PROFILE_POLL_MS)
                 }
             } catch (error) {
                 logError('Failed to fetch artist profile', error)
@@ -156,7 +160,7 @@ function ArtistContent({ artistName, artistId }) {
 
         if (artistName) {
             fetchTracks()
-            fetchProfile(true)
+            fetchProfile(0)
         }
         return () => {
             active = false

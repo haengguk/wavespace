@@ -1,4 +1,4 @@
-﻿import { screen, waitFor, within } from '@testing-library/react'
+﻿import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -443,5 +443,80 @@ describe('ArtistPage 앨범', () => {
 
         await waitFor(() => expect(albumCalls()).toHaveLength(1))
         expect(albumCalls()[0][1]).toEqual({ params: undefined })
+    })
+})
+
+describe('ArtistPage 사진 수집 대기', () => {
+    const FANART = 'https://assets.fanart.tv/fanart/test-thumb.jpg'
+    const photo = { source: 'FANART', url: FANART }
+    const profileCalls = () => api.get.mock.calls.filter(([url]) => url.split('?')[0].endsWith('/profile')).length
+
+    // 프로필만 차례대로 다른 응답. 마지막 응답은 계속 반복
+    const mockProfiles = (...responses) => {
+        mockApi()
+        const fallback = api.get.getMockImplementation()
+        let index = 0
+        api.get.mockImplementation((url) => {
+            if (!url.split('?')[0].endsWith('/profile')) return fallback(url)
+            const data = responses[Math.min(index, responses.length - 1)]
+            index += 1
+            return Promise.resolve({ data: { itunesArtistId: 123, ...data } })
+        })
+    }
+
+    const advance = (ms) => act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+    })
+
+    beforeEach(() => {
+        api.get.mockReset()
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it('수집 중이면 끝날 때까지 다시 조회하고 먼저 저장된 사진은 바로 보임', async () => {
+        mockProfiles(
+            { imageStatus: 'PENDING', infoStatus: 'PENDING' },
+            { imageStatus: 'PENDING', infoStatus: 'PENDING', image: photo },
+            { imageStatus: 'FOUND', infoStatus: 'NONE', image: photo },
+        )
+        renderArtist('수집 가수 하나', { userEventOptions: { advanceTimers: vi.advanceTimersByTime } })
+        await waitFor(() => expect(profileCalls()).toBe(1))
+
+        await advance(1500)
+        await waitFor(() => expect(document.querySelector(`img[src="${FANART}"]`)).not.toBeNull())
+        expect(profileCalls()).toBe(2)
+
+        await advance(1500)
+        await waitFor(() => expect(profileCalls()).toBe(3))
+        // 수집이 끝나면 더 묻지 않음
+        await advance(10000)
+        expect(profileCalls()).toBe(3)
+    })
+
+    it('1분 넘게 수집 중이면 다시 조회를 멈춤', async () => {
+        mockProfiles({ imageStatus: 'PENDING', infoStatus: 'PENDING' })
+        renderArtist('수집 가수 둘', { userEventOptions: { advanceTimers: vi.advanceTimersByTime } })
+        await waitFor(() => expect(profileCalls()).toBe(1))
+
+        for (let step = 0; step < 50; step += 1) {
+            await advance(1500)
+        }
+
+        expect(profileCalls()).toBe(41)
+    })
+
+    it('화면을 떠나면 다시 조회하지 않음', async () => {
+        mockProfiles({ imageStatus: 'PENDING', infoStatus: 'PENDING' })
+        const { unmount } = renderArtist('수집 가수 셋', { userEventOptions: { advanceTimers: vi.advanceTimersByTime } })
+        await waitFor(() => expect(profileCalls()).toBe(1))
+
+        unmount()
+        await advance(10000)
+
+        expect(profileCalls()).toBe(1)
     })
 })
