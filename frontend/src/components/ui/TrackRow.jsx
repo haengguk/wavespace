@@ -23,6 +23,7 @@ export default function TrackRow({
     loaded = false,
     playing = false,
     onPreview,
+    previewAction,
     current = false,
     compact = false,
 }) {
@@ -65,6 +66,8 @@ export default function TrackRow({
                     )}
                 </button>
             )}
+            {/* 미리듣기 주소를 미리 모르는 목록용. 누를 때 조회하는 단추를 재생 단추 자리에 */}
+            {!onPreview && previewAction}
             {reviewCount !== undefined && (
                 <span className={`flex shrink-0 items-center justify-end gap-1 text-sm ${compact ? '' : 'w-[5.5rem]'}`}>
                     {reviewCount > 0 && (

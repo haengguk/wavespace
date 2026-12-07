@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import api from '../api/axios'
@@ -11,6 +11,8 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import ArtistConcerts from '../components/concert/ArtistConcerts'
 import ConcertRow from '../components/concert/ConcertRow'
 import ArtistHero from '../components/artist/ArtistHero'
+import PreviewButton from '../components/review/PreviewButton'
+import { previewTargetOf } from '../utils/reviewPreview'
 import ArtistReviewsTab from '../components/artist/ArtistReviewsTab'
 import ArtistInfoCard from '../components/artist/ArtistInfoCard'
 import SimilarArtists from '../components/artist/SimilarArtists'
@@ -22,7 +24,8 @@ import { useArtistReviews } from '../components/artist/useArtistReviews'
 
 const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
 const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4'
-const HOME_ALBUM_COUNT = 8
+// 홈 탭은 앨범·싱글 및 EP를 한 줄(넓은 화면 4열)씩만
+const HOME_ALBUM_COUNT = 4
 // iTunes는 앨범 종류를 따로 주지 않아 이름 끝의 표기로 구분하고 화면에서는 그 꼬리를 뗌
 const ALBUM_KINDS = [[' - Single', '싱글'], [' - EP', 'EP']]
 const HOME_CONCERT_COUNT = 3
@@ -43,6 +46,14 @@ function albumLabel(album) {
     const name = album.collectionName ?? ''
     const match = ALBUM_KINDS.find(([suffix]) => name.endsWith(suffix))
     return match ? { title: name.slice(0, -match[0].length), kind: match[1] } : { title: name, kind: '앨범' }
+}
+
+// Apple Music 디스코그래피처럼 정규 앨범과 싱글·EP를 따로 묶음. 순서는 서버의 최신순 유지
+function splitAlbums(albums) {
+    const full = []
+    const short = []
+    albums.forEach((album) => (albumLabel(album).kind === '앨범' ? full : short).push(album))
+    return { full, short }
 }
 
 // 뮤직보드 디스코그래피 구성: 흰 카드 안 4열, 커버 아래 가운데 정렬로 제목 한 줄과 '종류 · 연도'
@@ -70,10 +81,11 @@ function ArtistContent({ artistName, artistId }) {
     useDocumentTitle(artistName)
 
     const [topTracks, setTopTracks] = useState([])
+    const [tracksState, setTracksState] = useState('loading')
     const [albums, setAlbums] = useState([])
+    const [albumsState, setAlbumsState] = useState('loading')
     const [profile, setProfile] = useState(null)
     const [profileSettled, setProfileSettled] = useState(false)
-    const [state, setState] = useState('loading')
     const [concerts, setConcerts] = useState({ state: 'loading', items: [] })
     const [concertsKey, setConcertsKey] = useState(0)
     // 세트리스트 상세에 다녀와도 공연 탭이 그대로 열려 있도록 탭은 주소에 둠
@@ -87,25 +99,39 @@ function ArtistContent({ artistName, artistId }) {
         return next
     }, { replace: true })
 
+    // 홈의 '전체 보기'·'더 보기'로 들어오면 보던 위치에 그대로 두지 않고 그 탭 머리로 부드럽게 이동.
+    // 탭 줄부터 보이게 탭 위로, 싱글 및 EP만 그 구역 머리로. 탭을 직접 고를 때는 위치 유지
+    const tabFocusRef = useRef(null)
+    const tabsTopRef = useRef(null)
+    const openTab = (key, focus = 'top') => {
+        tabFocusRef.current = { tab: key, focus }
+        setTab(key)
+    }
+    useEffect(() => {
+        const pending = tabFocusRef.current
+        if (!pending || pending.tab !== tab) return
+        tabFocusRef.current = null
+        const target = pending.focus === 'short'
+            ? document.getElementById('albums-short-heading')?.closest('section')
+            : tabsTopRef.current
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        target?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    }, [tab])
+
     useEffect(() => {
         let active = true
         let retryTimer = null
         const encoded = encodeURIComponent(artistName)
 
-        const fetchData = async () => {
-            setState('loading')
+        const fetchTracks = async () => {
             try {
-                const [tracksRes, albumsRes] = await Promise.all([
-                    api.get(`/api/artists/${encoded}/top-tracks`),
-                    api.get(`/api/artists/${encoded}/albums`),
-                ])
+                const response = await api.get(`/api/artists/${encoded}/top-tracks`)
                 if (!active) return
-                setTopTracks(tracksRes.data)
-                setAlbums(albumsRes.data)
-                setState('ready')
+                setTopTracks(response.data)
+                setTracksState('ready')
             } catch (error) {
                 logError('Failed to fetch artist data', error)
-                if (active) setState('error')
+                if (active) setTracksState('error')
             }
         }
 
@@ -129,7 +155,7 @@ function ArtistContent({ artistName, artistId }) {
         }
 
         if (artistName) {
-            fetchData()
+            fetchTracks()
             fetchProfile(true)
         }
         return () => {
@@ -137,6 +163,32 @@ function ArtistContent({ artistName, artistId }) {
             clearTimeout(retryTimer)
         }
     }, [artistName, artistId])
+
+    // 이름으로 찾으면 제목만 같은 남의 앨범이 섞이므로 iTunes 아티스트 ID로 조회.
+    // 주소에 ID가 없으면 프로필이 ID를 찾을 때까지 대기, 끝내 못 찾으면 이름으로 조회
+    const albumArtistId = artistId ?? profile?.itunesArtistId ?? null
+    const albumIdSettled = Boolean(artistId) || profileSettled
+    useEffect(() => {
+        if (!artistName || !albumIdSettled) return undefined
+        let active = true
+        api.get(`/api/artists/${encodeURIComponent(artistName)}/albums`, {
+            params: albumArtistId ? { artistId: albumArtistId } : undefined,
+        })
+            .then((response) => {
+                if (!active) return
+                setAlbums(response.data)
+                setAlbumsState('ready')
+            })
+            .catch((error) => {
+                logError('Failed to fetch artist albums', error)
+                if (active) setAlbumsState('error')
+            })
+        return () => { active = false }
+    }, [artistName, albumArtistId, albumIdSettled])
+
+    const state = tracksState === 'error' || albumsState === 'error'
+        ? 'error'
+        : tracksState === 'ready' && albumsState === 'ready' ? 'ready' : 'loading'
 
     // 공연은 홈 미리보기와 공연 탭이 함께 쓰므로 한 번만 불러옴. 실패해도 나머지 화면은 그대로
     useEffect(() => {
@@ -165,15 +217,21 @@ function ArtistContent({ artistName, artistId }) {
         return album ? albumCover(album) : topTracks.find((track) => track.imageUrl)?.imageUrl
     }, [albums, topTracks])
 
+    const discography = useMemo(() => splitAlbums(albums), [albums])
+    const albumGroups = [
+        { key: 'full', title: '앨범', items: discography.full },
+        { key: 'short', title: '싱글 및 EP', items: discography.short },
+    ].filter((group) => group.items.length > 0)
+
     const info = useMemo(() => {
         const years = albums.map(albumYear).filter(Boolean)
         return [
             { label: '장르', value: mostCommon(topTracks.map((track) => track.genre)) },
             // iTunes 앨범 중 가장 이른 발매 연도라 실제 데뷔와 다를 수 있음
             { label: '첫 발매', value: years.length > 0 ? `${Math.min(...years)}년` : null },
-            { label: '앨범', value: albums.length > 0 ? `${albums.length}장` : null },
+            { label: '앨범', value: discography.full.length > 0 ? `${discography.full.length}장` : null },
         ]
-    }, [albums, topTracks])
+    }, [albums, discography, topTracks])
 
     // 주소에 ID가 없으면(이름만으로 들어온 경우) 프로필이 찾은 iTunes 아티스트 ID로 평가
     const ratingArtistId = artistId ?? profile?.itunesArtistId ?? null
@@ -261,6 +319,7 @@ function ArtistContent({ artistName, artistId }) {
 
                 {state === 'ready' && (
                     <>
+                        <div ref={tabsTopRef} className="scroll-mt-20" aria-hidden="true" />
                         <Tabs className={fullBleed ? 'mt-6 lg:mt-0' : 'mt-8'} label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
 
                         {/* 좁은 화면에서 상호작용이 맨 아래로 밀리지 않도록 홈 탭은 인기 곡 바로 뒤에 사이드를 끼움.
@@ -285,25 +344,39 @@ function ArtistContent({ artistName, artistId }) {
                                                             durationMs={track.durationMs}
                                                             averageRating={track.averageRating}
                                                             reviewCount={track.reviewCount}
+                                                            previewAction={track.itunesTrackId ? (
+                                                                // 인기 곡 응답에는 미리듣기 주소가 없어 누를 때 곡 단위로 조회
+                                                                <PreviewButton target={previewTargetOf({ songItunesTrackId: track.itunesTrackId })} title={track.title} className="z-10" />
+                                                            ) : null}
                                                         />
                                                     ))}
                                                 </Card>
                                             )}
                                         </section>
                                     </>
-                                ) : tab === 'concerts' ? (
-                                    <ArtistConcerts artistName={artistName} artistId={artistId} concerts={concertData} />
-                                ) : tab === 'reviews' ? (
-                                    <ArtistReviewsTab reviews={reviews} unavailable={ratingUnavailable} />
                                 ) : (
-                                    <section aria-labelledby="albums-heading">
-                                        <h2 id="albums-heading" className="mb-3 text-xl font-semibold">앨범</h2>
-                                        {albums.length === 0 ? (
-                                            <EmptyState title="앨범 정보가 없습니다" description="이 아티스트의 앨범을 찾지 못했습니다." />
+                                    // 탭을 바꿀 때 내용이 한 번에 갈아끼워지지 않도록 불투명도만 서서히
+                                    <div key={tab} className="mb-fade-in">
+                                        {tab === 'concerts' ? (
+                                            <ArtistConcerts artistName={artistName} artistId={artistId} concerts={concertData} />
+                                        ) : tab === 'reviews' ? (
+                                            <ArtistReviewsTab reviews={reviews} unavailable={ratingUnavailable} />
+                                        ) : albumGroups.length === 0 ? (
+                                            <section aria-labelledby="albums-heading">
+                                                <h2 id="albums-heading" className="mb-3 text-xl font-semibold">앨범</h2>
+                                                <EmptyState title="앨범 정보가 없습니다" description="이 아티스트의 앨범을 찾지 못했습니다." />
+                                            </section>
                                         ) : (
-                                            <AlbumGrid albums={albums} />
+                                            <div className="grid gap-8">
+                                                {albumGroups.map((group) => (
+                                                    <section key={group.key} aria-labelledby={`albums-${group.key}-heading`} className="scroll-mt-20">
+                                                        <h2 id={`albums-${group.key}-heading`} className="mb-3 text-xl font-semibold">{group.title}</h2>
+                                                        <AlbumGrid albums={group.items} />
+                                                    </section>
+                                                ))}
+                                            </div>
                                         )}
-                                    </section>
+                                    </div>
                                 )}
                             </div>
 
@@ -331,14 +404,14 @@ function ArtistContent({ artistName, artistId }) {
                                 <div className="grid min-w-0 gap-8 lg:col-start-1 lg:row-start-2 lg:content-start">
                                     {previewReviews.length > 0 && (
                                         <section>
-                                            <SectionHeader title="인기 리뷰" onMore={() => setTab('reviews')} moreLabel="리뷰 탭에서 더 보기" />
+                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews')} moreLabel="리뷰 탭에서 더 보기" />
                                             <div className="grid gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
                                         </section>
                                     )}
 
                                     {showConcerts && (
                                         <section>
-                                            <SectionHeader title="다가오는 공연" onMore={() => setTab('concerts')} moreLabel="공연 탭에서 더 보기" />
+                                            <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts')} moreLabel="공연 탭에서 더 보기" />
                                             <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
                                                 {concerts.items.slice(0, HOME_CONCERT_COUNT).map((concert) => (
                                                     <ConcertRow key={concert.kopisId} concert={concert} />
@@ -347,12 +420,12 @@ function ArtistContent({ artistName, artistId }) {
                                         </section>
                                     )}
 
-                                    {albums.length > 0 && (
-                                        <section>
-                                            <SectionHeader title="앨범" onMore={() => setTab('albums')} moreLabel="전체 보기" />
-                                            <AlbumGrid albums={albums.slice(0, HOME_ALBUM_COUNT)} />
+                                    {albumGroups.map((group) => (
+                                        <section key={group.key}>
+                                            <SectionHeader title={group.title} onMore={() => openTab('albums', group.key)} moreLabel="전체 보기" />
+                                            <AlbumGrid albums={group.items.slice(0, HOME_ALBUM_COUNT)} />
                                         </section>
-                                    )}
+                                    ))}
                                 </div>
                             )}
 

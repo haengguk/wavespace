@@ -110,7 +110,10 @@ export default function AlbumDetailPage() {
     const data = album.data
     useDocumentTitle(data ? `${data.title} · ${data.artist}` : '앨범')
     // 데스크톱 사이드바와 모바일 하단 두 곳에 그리므로 한 번만 조회
-    const artistAlbums = useApiData(data?.artist ? `/api/artists/${encodeURIComponent(data.artist)}/albums` : null)
+    // 이름만으로 찾으면 제목만 같은 남의 앨범이 섞이므로 아는 경우 아티스트 ID를 함께 보냄
+    const artistAlbums = useApiData(data?.artist
+        ? `/api/artists/${encodeURIComponent(data.artist)}/albums${data.itunesArtistId ? `?artistId=${data.itunesArtistId}` : ''}`
+        : null)
     const otherAlbums = (Array.isArray(artistAlbums.data) ? artistAlbums.data : [])
         .filter((item) => item.collectionId && String(item.collectionId) !== String(itunesCollectionId))
         .slice(0, OTHER_ALBUM_COUNT)

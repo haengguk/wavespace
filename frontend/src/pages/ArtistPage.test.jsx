@@ -306,3 +306,142 @@ describe('ArtistPage 사이드', () => {
         expect(api.get).not.toHaveBeenCalledWith(expect.stringContaining('/similar'), expect.anything())
     })
 })
+
+describe('ArtistPage 앨범', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    const albumCalls = () => api.get.mock.calls.filter(([url]) => url.split('?')[0].endsWith('/albums'))
+
+    it('주소에 ID가 없으면 프로필이 찾은 아티스트 ID로 앨범을 조회', async () => {
+        mockApi()
+        renderArtist('가수 앨범 하나')
+
+        await waitFor(() => expect(albumCalls()).toHaveLength(1))
+        expect(albumCalls()[0][1]).toEqual({ params: { artistId: 123 } })
+        expect(await screen.findByText('첫 앨범')).toBeInTheDocument()
+    })
+
+    it('주소에 ID가 있으면 프로필을 기다리지 않고 그 ID로 조회', async () => {
+        mockApi()
+        renderArtist('가수 앨범 둘', { route: `/artists/${encodeURIComponent('가수 앨범 둘')}?id=55` })
+
+        await waitFor(() => expect(albumCalls()).toHaveLength(1))
+        expect(albumCalls()[0][1]).toEqual({ params: { artistId: '55' } })
+    })
+
+    const discography = [
+        { collectionId: 1, collectionName: '새 싱글 - Single', releaseDate: '2025-05-01' },
+        { collectionId: 2, collectionName: '정규 2집', releaseDate: '2024-01-01' },
+        { collectionId: 3, collectionName: '미니 - EP', releaseDate: '2023-01-01' },
+        { collectionId: 4, collectionName: '정규 1집', releaseDate: '2020-01-01' },
+        ...[5, 6, 7, 8, 9].map((id) => ({ collectionId: id, collectionName: `싱글 ${id} - Single`, releaseDate: `201${id}-01-01` })),
+    ]
+    const sectionItems = (name) => within(screen.getByRole('heading', { name }).closest('section')).getAllByRole('listitem')
+
+    it('앨범 탭은 정규 앨범과 싱글 및 EP를 나눠 최신순으로 보이고, 앨범 수는 정규 앨범만 셈', async () => {
+        mockApi({ '/albums': { data: discography } })
+        renderArtist('가수 앨범 넷', { route: `/artists/${encodeURIComponent('가수 앨범 넷')}?tab=albums` })
+
+        await screen.findByRole('heading', { name: '싱글 및 EP' })
+        expect(sectionItems('앨범').map((item) => item.textContent)).toEqual(['정규 2집앨범 · 2024', '정규 1집앨범 · 2020'])
+        expect(sectionItems('싱글 및 EP')).toHaveLength(7)
+        expect(sectionItems('싱글 및 EP')[1]).toHaveTextContent('미니EP · 2023')
+        expect(screen.getByText('2장')).toBeInTheDocument()
+    })
+
+    it('홈 탭은 앨범과 싱글 및 EP를 4개씩만 보이고 전체 보기로 앨범 탭을 엶', async () => {
+        mockApi({ '/albums': { data: discography } })
+        const { events } = renderArtist('가수 앨범 다섯')
+
+        await screen.findByRole('button', { name: '싱글 및 EP 전체 보기' })
+        expect(sectionItems('앨범')).toHaveLength(2)
+        expect(sectionItems('싱글 및 EP')).toHaveLength(4)
+        await events.click(screen.getByRole('button', { name: '싱글 및 EP 전체 보기' }))
+        expect(await screen.findByRole('tab', { name: '앨범', selected: true })).toBeInTheDocument()
+        expect(sectionItems('싱글 및 EP')).toHaveLength(7)
+    })
+
+    it('전체 보기는 보던 위치가 아니라 고른 구역 머리로 이동', async () => {
+        const scrolled = []
+        const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function record(options) {
+            scrolled.push({ element: this, options })
+        })
+        try {
+            mockApi({ '/albums': { data: discography } })
+            const { events } = renderArtist('가수 앨범 일곱')
+
+            await events.click(await screen.findByRole('button', { name: '싱글 및 EP 전체 보기' }))
+            await waitFor(() => expect(scrolled).toHaveLength(1))
+            expect(scrolled[0].element).toBe(screen.getByRole('heading', { name: '싱글 및 EP' }).closest('section'))
+            expect(scrolled[0].options).toEqual({ block: 'start', behavior: 'smooth' })
+
+            await events.click(screen.getByRole('tab', { name: '홈' }))
+            await events.click(await screen.findByRole('button', { name: '앨범 전체 보기' }))
+            await waitFor(() => expect(scrolled).toHaveLength(2))
+            expect(scrolled[1].element.nextElementSibling).toBe(screen.getByRole('tablist', { name: '아티스트 탭' }))
+
+            // 탭을 직접 고를 때는 위치를 건드리지 않음
+            await events.click(screen.getByRole('tab', { name: '홈' }))
+            await events.click(screen.getByRole('tab', { name: '앨범' }))
+            expect(scrolled).toHaveLength(2)
+        } finally {
+            spy.mockRestore()
+        }
+    })
+
+    it('인기 리뷰·다가오는 공연의 더 보기도 그 탭 머리로 이동', async () => {
+        const scrolled = []
+        const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function record() {
+            scrolled.push(this)
+        })
+        try {
+            mockApi({
+                '/concerts': { data: [{ kopisId: 'PF1', title: '내한 공연', startDate: '2099-01-01', endDate: '2099-01-01', venue: '공연장' }] },
+                '/reviews': { data: { content: [{ id: 1, title: '좋다', content: '좋다', rating: 4, user: { username: 'a' }, createdAt: '2026-12-01T00:00:00' }], last: true } },
+            })
+            const { events } = renderArtist('가수 앨범 여덟')
+            const tabsTop = () => screen.getByRole('tablist', { name: '아티스트 탭' }).previousElementSibling
+
+            await events.click(await screen.findByRole('button', { name: '다가오는 공연 공연 탭에서 더 보기' }))
+            await waitFor(() => expect(scrolled).toEqual([tabsTop()]))
+            expect(screen.getByRole('tab', { name: '공연', selected: true })).toBeInTheDocument()
+
+            await events.click(screen.getByRole('tab', { name: '홈' }))
+            await events.click(await screen.findByRole('button', { name: '인기 리뷰 리뷰 탭에서 더 보기' }))
+            await waitFor(() => expect(scrolled).toHaveLength(2))
+            expect(scrolled[1]).toBe(tabsTop())
+        } finally {
+            spy.mockRestore()
+        }
+    })
+
+    it('인기 곡은 행마다 미리듣기 단추가 있고 누르면 그 곡의 미리듣기를 조회', async () => {
+        mockApi({
+            '/top-tracks': { data: [{ id: 1, itunesTrackId: 701, title: '첫 곡', album: '첫 앨범', reviewCount: 0 }] },
+            '/api/music/previews/songs': { status: 200, data: { itunesTrackId: 701, title: '첫 곡', artist: '가수', previewUrl: 'https://example.test/701.m4a' } },
+        })
+        const { events } = renderArtist('가수 앨범 아홉')
+
+        await events.click(await screen.findByRole('button', { name: '첫 곡 미리듣기' }))
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/music/previews/songs/701'))
+    })
+
+    it('정규 앨범이 없으면 싱글 및 EP 구역만 보임', async () => {
+        mockApi({ '/albums': { data: [discography[0]] } })
+        renderArtist('가수 앨범 여섯', { route: `/artists/${encodeURIComponent('가수 앨범 여섯')}?tab=albums` })
+
+        await screen.findByRole('heading', { name: '싱글 및 EP' })
+        expect(screen.queryByRole('heading', { name: '앨범' })).toBeNull()
+        expect(screen.queryByText('앨범 정보가 없습니다')).toBeNull()
+    })
+
+    it('아티스트 ID를 끝내 못 찾으면 이름만으로 조회', async () => {
+        mockApi({ '/profile': { data: { itunesArtistId: null, imageStatus: 'NONE' } } })
+        renderArtist('가수 앨범 셋')
+
+        await waitFor(() => expect(albumCalls()).toHaveLength(1))
+        expect(albumCalls()[0][1]).toEqual({ params: undefined })
+    })
+})
