@@ -7,6 +7,7 @@ import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
+import { afterLoginPath } from '../utils/authRedirect'
 import { oauthErrorMessage } from '../utils/socialLogin'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { OPERATOR, operatorValue } from '../legal/operator'
@@ -62,13 +63,8 @@ export default function LoginPage() {
             }
             login(auth)
 
-            // 온보딩을 마치지 않은 계정은 로그인 직후에만 온보딩으로 보낸다.
-            if (auth.user.onboardingCompleted === false) {
-                navigate('/welcome/1', { replace: true })
-                return
-            }
-
-            navigate(destination, { replace: true })
+            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄
+            navigate(afterLoginPath(auth.user, destination), { replace: true })
         } catch (err) {
             logError(err)
             const status = err.response?.status

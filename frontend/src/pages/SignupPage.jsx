@@ -8,7 +8,6 @@ import SignupAgreements from '../components/auth/SignupAgreements'
 import UsernameField from '../components/auth/UsernameField'
 import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
 import { useAuth } from '../context/authState'
-import { useToast } from '../context/toastState'
 import {
     LOGIN_ID_HINT,
     PASSWORD_HINT,
@@ -18,6 +17,7 @@ import {
     validatePassword,
     validateUsername,
 } from '../utils/credentialRules'
+import { afterLoginPath } from '../utils/authRedirect'
 import { EMAIL_HINT, validateEmail } from '../utils/emailRules'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
@@ -48,7 +48,6 @@ export default function SignupPage() {
     const [success, setSuccess] = useState(false)
     const navigate = useNavigate()
     const { login } = useAuth()
-    const toast = useToast()
     const availability = useUsernameAvailability(formData.username)
 
     const fieldErrors = {
@@ -110,13 +109,12 @@ export default function SignupPage() {
             return
         }
 
-        // 가입 직후 같은 자격 증명으로 로그인해 온보딩으로 이어 간다. 로그인에 실패하면 로그인 화면 안내로 돌아간다.
+        // 가입 직후 같은 자격 증명으로 로그인해 이메일 인증 대기 화면으로 이어 간다. 로그인에 실패하면 로그인 화면 안내로 돌아간다.
         try {
             const response = await api.post('/api/auth/login', credentials)
             if (response.data?.accessToken && response.data.user) {
                 login(response.data)
-                toast('인증 메일을 보냈어요. 메일함에서 인증을 마쳐 주세요.')
-                navigate('/welcome/1', { replace: true })
+                navigate(afterLoginPath(response.data.user), { replace: true })
                 return
             }
         } catch (err) {
@@ -129,7 +127,7 @@ export default function SignupPage() {
     if (success) {
         return (
             <AuthCard title="가입이 완료되었습니다">
-                <p className="mt-3 text-body text-mb-text-2" role="status">같은 아이디와 비밀번호로 로그인할 수 있습니다. 인증 메일도 보냈으니 메일함을 확인해 주세요.</p>
+                <p className="mt-3 text-body text-mb-text-2" role="status">인증 메일을 보냈어요. 메일의 버튼을 눌러 인증한 뒤 같은 아이디와 비밀번호로 로그인해 주세요.</p>
                 <Button to="/login" className="mt-5 w-full">로그인 화면으로 이동</Button>
             </AuthCard>
         )

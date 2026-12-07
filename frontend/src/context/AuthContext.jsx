@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api, { bootstrapSession, refreshSession } from '../api/axios'
-import { AUTH_EXPIRED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
+import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
 import { clearAccessToken, clearLegacyStorage, setAccessToken } from '../utils/tokenStore'
 import { clearUserSummaryCache } from '../utils/userSummary'
 import { AuthContext } from './authState'
@@ -53,14 +53,36 @@ export const AuthProvider = ({ children }) => {
         return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpiredSession)
     }, [navigate, clearSession])
 
-    // 다른 탭의 로그인·로그아웃 반영. 로그인은 공유된 쿠키로 이 탭도 갱신해 세션을 받음
+    // 이메일 인증처럼 세션은 그대로이고 계정 상태만 바뀐 경우 서버 값으로 맞춤. 바뀐 사용자 정보를 돌려줌
+    const reloadUser = useCallback(async () => {
+        const { data } = await api.get('/api/users/me', { background: true })
+        const patch = {
+            email: data.email,
+            emailVerified: data.emailVerified,
+            emailVerificationPending: data.emailVerificationPending,
+            onboardingCompleted: data.onboardingCompleted,
+        }
+        setState((prev) => (prev.user ? { ...prev, user: { ...prev.user, ...patch } } : prev))
+        return patch
+    }, [])
+
+    // 다른 탭의 로그인·로그아웃·이메일 인증 반영. 로그인은 공유된 쿠키로 이 탭도 갱신해 세션을 받음
     useEffect(() => subscribeAuthMessages((type) => {
         if (type === 'logout') {
             clearSession()
         } else if (type === 'login') {
             refreshSession().then(applySession).catch(() => {})
+        } else if (type === 'email-verified') {
+            reloadUser().catch(() => {})
         }
-    }), [applySession, clearSession])
+    }), [applySession, clearSession, reloadUser])
+
+    // 서버와 화면의 인증 상태가 어긋난 경우(다른 기기에서 주소를 바꾼 경우 등) 서버 값으로 맞춤
+    useEffect(() => {
+        const handleUnverified = () => { reloadUser().catch(() => {}) }
+        window.addEventListener(EMAIL_UNVERIFIED_EVENT, handleUnverified)
+        return () => window.removeEventListener(EMAIL_UNVERIFIED_EVENT, handleUnverified)
+    }, [reloadUser])
 
     // 로그인·가입 응답(AuthResponseDto)으로 상태를 채움
     const login = useCallback((data) => {
@@ -102,7 +124,8 @@ export const AuthProvider = ({ children }) => {
         logout,
         logoutEverywhere,
         updateUser,
-    }), [state, login, logout, logoutEverywhere, updateUser])
+        reloadUser,
+    }), [state, login, logout, logoutEverywhere, updateUser, reloadUser])
 
     return (
         <AuthContext.Provider value={value}>

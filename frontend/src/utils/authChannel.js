@@ -2,6 +2,8 @@
 const CHANNEL_NAME = 'auth'
 
 export const AUTH_EXPIRED_EVENT = 'auth:expired'
+// 서버가 이메일 인증 전이라며 요청을 막았을 때. 화면의 사용자 정보를 다시 읽어 대기 화면으로 보냄
+export const EMAIL_UNVERIFIED_EVENT = 'auth:email-unverified'
 
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL_NAME)
 

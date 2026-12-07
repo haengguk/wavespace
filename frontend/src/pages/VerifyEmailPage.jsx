@@ -3,6 +3,7 @@ import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import { Button, ErrorNotice } from '../components/ui'
 import { useAuth } from '../context/authState'
+import { postAuthMessage } from '../utils/authChannel'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useNoIndex from '../hooks/useNoIndex'
@@ -17,7 +18,7 @@ export default function VerifyEmailPage() {
     useDocumentTitle('이메일 인증')
     useNoIndex()
     const token = useUrlToken()
-    const { user } = useAuth()
+    const { user, updateUser } = useAuth()
     const toast = useToast()
     const started = useRef(false)
     const [status, setStatus] = useState(token ? 'verifying' : 'invalid')
@@ -28,7 +29,12 @@ export default function VerifyEmailPage() {
         if (!token || started.current) return
         started.current = true
         api.post('/api/auth/email/verify', { token })
-            .then(() => setStatus('success'))
+            .then(() => {
+                // 이 탭과 인증 대기 화면을 띄워 둔 다른 탭이 바로 다음 화면으로 넘어가도록 알림
+                updateUser({ emailVerified: true, emailVerificationPending: false })
+                postAuthMessage('email-verified')
+                setStatus('success')
+            })
             .catch((error) => {
                 logError('이메일 인증에 실패했습니다.', error)
                 const code = error.response?.status
@@ -36,7 +42,7 @@ export default function VerifyEmailPage() {
                 else if (code === 400) setStatus('invalid')
                 else setStatus('error')
             })
-    }, [token])
+    }, [token, updateUser])
 
     const resend = async () => {
         setSending(true)
@@ -81,7 +87,13 @@ export default function VerifyEmailPage() {
                 <p role="status" className="mt-3 text-body leading-relaxed text-mb-text-2">
                     이제 비밀번호를 잊었을 때 이 이메일로 아이디와 재설정 링크를 받을 수 있어요.
                 </p>
-                <Button to={user ? '/' : '/login'} className="mt-5 w-full">{user ? '홈으로' : '로그인하기'}</Button>
+                {user ? (
+                    user.onboardingCompleted === false
+                        ? <Button to="/welcome/1" className="mt-5 w-full">시작하기</Button>
+                        : <Button to="/" className="mt-5 w-full">홈으로</Button>
+                ) : (
+                    <Button to="/login" className="mt-5 w-full">로그인하기</Button>
+                )}
             </AuthCard>
         )
     }

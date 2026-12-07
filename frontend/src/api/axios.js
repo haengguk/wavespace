@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { AUTH_EXPIRED_EVENT } from '../utils/authChannel'
+import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT } from '../utils/authChannel'
 import {
     clearAccessToken,
     getAccessToken,
@@ -106,6 +106,10 @@ api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const { config, response } = error
+        if (response?.status === 403 && response.data?.code === 'EMAIL_NOT_VERIFIED') {
+            window.dispatchEvent(new Event(EMAIL_UNVERIFIED_EVENT))
+            return Promise.reject(error)
+        }
         if (response?.status !== 401 || !config || isAuthEndpoint(config.url) || !getAccessToken()) {
             return Promise.reject(error)
         }

@@ -14,6 +14,7 @@ import 'react-loading-skeleton/dist/skeleton.css'
 import { hideBootSplash } from './utils/bootSplash'
 import { startActivity } from './utils/pageActivity'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
+import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
 
 const LandingPage = lazy(() => import('./pages/LandingPage'))
 const BoardPage = lazy(() => import('./pages/BoardPage'))
@@ -25,6 +26,7 @@ const SignupPage = lazy(() => import('./pages/SignupPage'))
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage'))
 const SocialSignupPage = lazy(() => import('./pages/SocialSignupPage'))
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'))
+const VerifyEmailPendingPage = lazy(() => import('./pages/VerifyEmailPendingPage'))
 const FindAccountPage = lazy(() => import('./pages/FindAccountPage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -89,6 +91,17 @@ const HomeRoute = () => {
   return user ? <Dashboard /> : <LandingPage />
 }
 
+// 이메일 인증 전인 비밀번호 가입 계정은 인증을 마칠 때까지 대기 화면에만 머묾. 공개 화면도 포함
+const EmailVerificationGate = ({ children }) => {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+
+  if (user?.emailVerificationPending && !isPendingAllowedPath(pathname)) {
+    return <Navigate to={VERIFY_PENDING_PATH} replace />
+  }
+  return children
+}
+
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth()
   const location = useLocation()
@@ -124,6 +137,7 @@ function App() {
           <main id="main" className="min-h-dvh">
           <Suspense fallback={<RouteFallback />}>
           <BootSplashRelease />
+          <EmailVerificationGate>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/login" element={<LoginPage />} />
@@ -131,6 +145,14 @@ function App() {
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route path="/signup/social" element={<SocialSignupPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route
+              path={VERIFY_PENDING_PATH}
+              element={(
+                <ProtectedRoute>
+                  <VerifyEmailPendingPage />
+                </ProtectedRoute>
+              )}
+            />
             <Route path="/find-account" element={<FindAccountPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/songs" element={<SongsPage />} />
@@ -216,6 +238,7 @@ function App() {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          </EmailVerificationGate>
           </Suspense>
           </main>
           <SiteFooter />

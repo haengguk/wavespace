@@ -38,8 +38,12 @@ describe('SignupPage', () => {
         mockGets()
     })
 
-    it('아이디와 사용자 이름을 따로 보내고 같은 아이디로 바로 로그인', async () => {
-        const auth = { accessToken: 'token', expiresIn: 900, user: { id: 1, username: '파도타기', onboardingCompleted: false } }
+    it('아이디와 사용자 이름을 따로 보내고 같은 아이디로 로그인해 이메일 인증 대기 화면으로 감', async () => {
+        const auth = {
+            accessToken: 'token',
+            expiresIn: 900,
+            user: { id: 1, username: '파도타기', onboardingCompleted: false, emailVerificationPending: true },
+        }
         api.post.mockImplementation((url) => Promise.resolve(url === '/api/auth/login' ? { data: auth } : { data: {} }))
         const { events, auth: context, getLocation } = renderWithProviders(<SignupPage />, { route: '/signup' })
 
@@ -57,7 +61,7 @@ describe('SignupPage', () => {
         })))
         expect(api.post).toHaveBeenCalledWith('/api/auth/login', { loginId: 'wave_fan', password: 'secret-pass' })
         expect(context.login).toHaveBeenCalledWith(auth)
-        await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
+        await vi.waitFor(() => expect(getLocation().pathname).toBe('/verify-email/pending'))
     })
 
     it('쓸 수 없는 사용자 이름은 입력칸 아래에 알리고 제출하지 않음', async () => {

@@ -67,4 +67,19 @@ describe('LoginPage', () => {
 
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
     })
+
+    it('이메일 인증 전 계정은 온보딩보다 먼저 인증 대기 화면으로 보냄', async () => {
+        api.post.mockResolvedValue({ data: {
+            accessToken: 'token',
+            expiresIn: 900,
+            user: { id: 3, username: 'pending', onboardingCompleted: false, emailVerificationPending: true },
+        } })
+        const { events, getLocation } = renderWithProviders(<LoginPage />, {
+            route: { pathname: '/login', state: { from: { pathname: '/reviews' } } },
+        })
+
+        await submit(events)
+
+        await vi.waitFor(() => expect(getLocation().pathname).toBe('/verify-email/pending'))
+    })
 })

@@ -142,6 +142,23 @@ export default function Navbar() {
         logout()
     }
 
+    // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김
+    if (user?.emailVerificationPending) {
+        return (
+            <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
+                <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:px-6">
+                    <Link to="/" className="shrink-0 rounded" aria-label={`${SITE_NAME} 홈`}>
+                        <BrandLogo height={28} alt="" busy={pageBusy} />
+                    </Link>
+                    <Button variant="ghost" size="sm" onClick={handleLogout}>
+                        <LogOut className="h-4 w-4" aria-hidden="true" />
+                        로그아웃
+                    </Button>
+                </div>
+            </header>
+        )
+    }
+
     return (
         <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
