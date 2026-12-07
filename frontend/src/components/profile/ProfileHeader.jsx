@@ -42,7 +42,7 @@ function EditableAvatar({ username, avatarPath, size, onChanged }) {
                 <Avatar name={username} path={avatarPath} size={size} />
                 <span
                     aria-hidden="true"
-                    className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-mb-surface text-mb-text shadow-sm ring-2 ring-mb-surface transition-colors group-hover:bg-mb-bg"
+                    className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-mb-surface text-mb-text ring-2 ring-mb-surface transition-colors group-hover:bg-mb-bg"
                 >
                     <Camera className="h-4 w-4" />
                 </span>
