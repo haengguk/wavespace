@@ -62,6 +62,19 @@ public class MusicSearchService {
         return itunesClient.lookup(trackId).filter(SearchResultDuplicates::isSong);
     }
 
+    // 곡·앨범 상세를 연 사용자가 아티스트 화면으로 넘어가기 전에 사진을 미리 수집.
+    // 이미 등록된 아티스트만 대상이고 iTunes로 새로 등록하지 않음. 실패해도 상세 응답에는 영향 없음
+    public void prefetchArtistMedia(Long itunesArtistId) {
+        if (itunesArtistId == null) {
+            return;
+        }
+        try {
+            artistRepository.findByItunesArtistId(itunesArtistId).ifPresent(onDemandImages::prefetch);
+        } catch (RuntimeException e) {
+            log.debug("아티스트 사진 선행 수집 요청 실패: {}", e.getClass().getSimpleName());
+        }
+    }
+
     public Optional<ItunesAlbumLookup> lookupAlbum(Long collectionId) {
         return itunesClient.lookupAlbum(collectionId);
     }

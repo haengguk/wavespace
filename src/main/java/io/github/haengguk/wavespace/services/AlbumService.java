@@ -97,6 +97,7 @@ public class AlbumService {
 
         Album fresh = lookup.map(found -> found.album().toAlbum()).orElse(null);
         Album album = stored.orElse(fresh);
+        musicSearchService.prefetchArtistMedia(album.getItunesArtistId());
         List<ItunesResultDto> tracks = lookup.map(ItunesAlbumLookup::tracks).orElse(List.of());
         return AlbumResponseDto.of(album, fresh, toTrackResponses(tracks, album.isActive()));
     }
