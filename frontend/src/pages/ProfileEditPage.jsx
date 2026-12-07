@@ -7,6 +7,7 @@ import { Button, EmptyState, Skeleton } from '../components/ui'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
+import { clearReauthSection, readReauthSection, reauthResultOf } from '../utils/reauth'
 import { linkErrorMessage, providerLabel } from '../utils/socialLogin'
 
 // 들어올 때 state.focus로 받은 칸에 바로 포커스. 이메일 등록 안내에서 오면 이메일 칸
@@ -32,6 +33,11 @@ export default function ProfileEditPage() {
     const [account, setAccount] = useState(null)
     const [loadError, setLoadError] = useState(false)
     const linkResultHandled = useRef(false)
+    // 소셜 본인 확인에서 돌아온 결과와 떠나기 전 칸. 주소에서 지운 뒤에도 이 화면에 머무는 동안 유지
+    const [reauthReturn] = useState(() => {
+        const result = reauthResultOf(searchParams.get('reauth'))
+        return result ? { result, section: readReauthSection() } : null
+    })
     const focusTarget = FOCUS_TARGETS[location.state?.focus]
 
     const [attempt, setAttempt] = useState(0)
@@ -77,6 +83,14 @@ export default function ProfileEditPage() {
         ;['linked', 'linkError'].forEach((key) => rest.delete(key))
         setSearchParams(rest, { replace: true })
     }, [searchParams, setSearchParams, toast])
+
+    useEffect(() => {
+        if (!searchParams.has('reauth')) return
+        clearReauthSection()
+        const rest = new URLSearchParams(searchParams)
+        rest.delete('reauth')
+        setSearchParams(rest, { replace: true })
+    }, [searchParams, setSearchParams])
 
     const loaded = Boolean(account)
     useEffect(() => {
@@ -124,6 +138,7 @@ export default function ProfileEditPage() {
                         }))}
                         onEmailChanged={refreshAccount}
                         onAccountChanged={refreshAccount}
+                        reauthReturn={reauthReturn}
                     />
                 )}
             </div>

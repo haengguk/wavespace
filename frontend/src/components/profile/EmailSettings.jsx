@@ -6,7 +6,9 @@ import { useToast } from '../../context/toastState'
 import { EMAIL_HINT, validateEmail } from '../../utils/emailRules'
 import { logError } from '../../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../../utils/rateLimit'
+import { isReauthRequired } from '../../utils/reauth'
 import { Button, Card, ErrorNotice, FIELD_CLASS } from '../ui'
+import ReauthBlock from './ReauthBlock'
 
 const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
 
@@ -15,14 +17,19 @@ const failureMessage = (error, action) => {
     return error.response?.data?.message || `${action}하지 못했습니다. 잠시 후 다시 시도해 주세요.`
 }
 
-// 이메일 표시·변경·인증 메일 다시 보내기. 인증된 이메일을 바꾸면 새 주소가 인증될 때까지 기존 주소가 유지됨
-export default function EmailSettings({ email, verified, onChanged }) {
+// 이메일 표시·변경·인증 메일 다시 보내기. 인증된 이메일을 바꾸면 새 주소가 인증될 때까지 기존 주소가 유지됨.
+// reauth가 있으면 비밀번호 없는 계정이라 현재 비밀번호 대신 소셜 본인 확인
+export default function EmailSettings({ email, verified, onChanged, reauth = null }) {
     const { user } = useAuth()
     const toast = useToast()
-    // 비밀번호가 없는 계정(소셜)은 확인할 비밀번호가 없음. 필드가 없으면 비밀번호를 가진 것으로 봄
-    const needsPassword = user?.hasPassword !== false
+    // 필드가 없으면 비밀번호를 가진 것으로 봄
+    const needsPassword = !reauth && user?.hasPassword !== false
+    const locked = Boolean(reauth) && !reauth.confirmed
 
-    const [editing, setEditing] = useState(false)
+    // 본인 확인을 마치고 돌아오면 입력 칸을 다시 열어 둠
+    const [editing, setEditing] = useState(Boolean(reauth?.returned))
+    // 돌아온 직후 한 번만 확인 블록으로 초점 이동
+    const [returnFocus, setReturnFocus] = useState(Boolean(reauth?.returned))
     const [newEmail, setNewEmail] = useState('')
     const [password, setPassword] = useState('')
     const [error, setError] = useState('')
@@ -32,6 +39,7 @@ export default function EmailSettings({ email, verified, onChanged }) {
 
     const close = () => {
         setEditing(false)
+        setReturnFocus(false)
         setNewEmail('')
         setPassword('')
         setError('')
@@ -63,6 +71,10 @@ export default function EmailSettings({ email, verified, onChanged }) {
             document.getElementById('profile-email-password')?.focus()
             return
         }
+        if (locked) {
+            reauth.onRequired()
+            return
+        }
 
         setSaving(true)
         setError('')
@@ -74,11 +86,17 @@ export default function EmailSettings({ email, verified, onChanged }) {
             })
             // 인증된 주소는 새 주소가 인증될 때까지 그대로이고, 미인증 주소는 바로 바뀌므로 서버 값을 다시 읽음
             setPendingEmail(verified ? address : '')
+            reauth?.onConsumed()
             close()
             onChanged?.()
             toast('인증 메일을 보냈어요. 메일함을 확인해 주세요.')
         } catch (err) {
             logError('이메일을 바꾸지 못했습니다.', err)
+            if (reauth && isReauthRequired(err)) {
+                setError('')
+                reauth.onRequired()
+                return
+            }
             setError(failureMessage(err, '이메일 변경'))
         } finally {
             setSaving(false)
@@ -117,17 +135,30 @@ export default function EmailSettings({ email, verified, onChanged }) {
 
             {editing ? (
                 <form onSubmit={submit} className="mt-4" noValidate>
-                    <label htmlFor="profile-email-input" className="block text-title font-semibold">
+                    {reauth && (
+                        <div className="mb-4">
+                            <ReauthBlock
+                                section="email"
+                                linked={reauth.linked}
+                                confirmed={reauth.confirmed}
+                                error={reauth.error}
+                                action={email ? '바꾸기' : '등록하기'}
+                                focusOnMount={returnFocus}
+                            />
+                        </div>
+                    )}
+                    <label htmlFor="profile-email-input" className={`block text-title font-semibold ${locked ? 'opacity-50' : ''}`}>
                         {email ? '새 이메일' : '이메일'}
                     </label>
                     <input
                         id="profile-email-input"
                         type="email"
                         inputMode="email"
-                        autoFocus
+                        disabled={locked}
+                        autoFocus={!locked && !returnFocus}
                         value={newEmail}
                         onChange={(event) => setNewEmail(event.target.value)}
-                        className={FIELD}
+                        className={`${FIELD} disabled:cursor-not-allowed disabled:opacity-50`}
                         autoComplete="email"
                         aria-describedby="profile-email-hint"
                     />
@@ -150,7 +181,7 @@ export default function EmailSettings({ email, verified, onChanged }) {
                     <ErrorNotice className="mt-3">{error}</ErrorNotice>
                     <div className="mt-4 flex justify-end gap-2">
                         <Button variant="secondary" onClick={close} disabled={saving}>취소</Button>
-                        <Button type="submit" loading={saving}>{saving ? '보내는 중' : '인증 메일 보내기'}</Button>
+                        <Button type="submit" loading={saving} disabled={locked}>{saving ? '보내는 중' : '인증 메일 보내기'}</Button>
                     </div>
                 </form>
             ) : (

@@ -12,18 +12,20 @@ import {
     validatePassword,
 } from '../../utils/credentialRules'
 import { logError } from '../../utils/logError'
+import { REAUTH_REQUIRED_MESSAGE, isReauthRequired, reauthErrorMessage } from '../../utils/reauth'
 import EmailSettings from './EmailSettings'
 import IdentitySettings from './IdentitySettings'
 import LogoutEverywhereDialog from './LogoutEverywhereDialog'
 import ProfileBanner from './ProfileBanner'
+import ReauthBlock from './ReauthBlock'
 
 const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
 // 라벨을 안에 둔 둥근 입력 상자. 포커스 표시는 바깥 상자 한 겹만. 전역 :focus-visible 고리를 이기도록 안쪽은 focus-visible 변형까지 끔
-const BOX_INPUT = 'mt-0.5 block w-full border-0 bg-transparent p-0 text-base text-mb-text outline-none placeholder:text-mb-text-2 focus:outline-none focus:ring-0 focus-visible:outline-none md:text-body'
+const BOX_INPUT = 'mt-0.5 block w-full border-0 bg-transparent p-0 text-base text-mb-text outline-none placeholder:text-mb-text-2 focus:outline-none focus:ring-0 focus-visible:outline-none disabled:cursor-not-allowed md:text-body'
 
-function FieldBox({ id, label, className = '', children }) {
+function FieldBox({ id, label, disabled = false, className = '', children }) {
     return (
-        <div className={`rounded-xl border border-mb-input-border bg-mb-surface px-4 pb-2.5 pt-2 transition-colors focus-within:border-mb-accent focus-within:ring-1 focus-within:ring-mb-accent ${className}`}>
+        <div className={`rounded-xl border border-mb-input-border bg-mb-surface px-4 pb-2.5 pt-2 transition-colors focus-within:border-mb-accent focus-within:ring-1 focus-within:ring-mb-accent ${disabled ? 'opacity-50' : ''} ${className}`}>
             <label htmlFor={id} className="block text-sm text-mb-text-2">{label}</label>
             {children}
         </div>
@@ -45,6 +47,7 @@ export default function ProfileSettings({
     onUsernameChanged,
     onEmailChanged,
     onAccountChanged,
+    reauthReturn = null,
 }) {
     const navigate = useNavigate()
     const { logout, logoutEverywhere } = useAuth()
@@ -62,7 +65,30 @@ export default function ProfileSettings({
     // 소셜 전용 계정은 비밀번호를 처음 설정할 때 로그인에 쓸 아이디도 함께 정함
     const needsLoginId = !hasPassword && !loginId
 
-    const [withdrawOpen, setWithdrawOpen] = useState(false)
+    // 비밀번호 없는 계정의 본인 확인. 서버 기록은 회원당 하나라 세 칸이 같은 확인 상태를 나눠 씀
+    const socialOnly = !hasPassword
+    const returned = socialOnly && reauthReturn ? reauthReturn : null
+    // 돌아온 칸을 모르면(저장소 사용 불가) 첫 칸인 비밀번호 설정에 결과 표시
+    const returnedSection = returned ? returned.section ?? 'password' : null
+    const [reauthConfirmed, setReauthConfirmed] = useState(returned?.result === 'ok')
+    const [reauthNotice, setReauthNotice] = useState(() => (
+        returned && returned.result !== 'ok'
+            ? { section: returnedSection, text: reauthErrorMessage(returned.result) }
+            : { section: null, text: '' }
+    ))
+    const reauthErrorFor = (section) => (reauthNotice.section === section ? reauthNotice.text : '')
+    // 10분이 지났거나 서버가 다시 시작돼 기록이 사라진 경우
+    const requireReauth = (section) => {
+        setReauthConfirmed(false)
+        setReauthNotice({ section, text: REAUTH_REQUIRED_MESSAGE })
+    }
+    const consumeReauth = () => {
+        setReauthConfirmed(false)
+        setReauthNotice({ section: null, text: '' })
+    }
+    const passwordLocked = socialOnly && !reauthConfirmed
+
+    const [withdrawOpen, setWithdrawOpen] = useState(returnedSection === 'withdraw')
     const [withdrawPassword, setWithdrawPassword] = useState('')
     const [withdrawError, setWithdrawError] = useState('')
     const [withdrawing, setWithdrawing] = useState(false)
@@ -77,6 +103,10 @@ export default function ProfileSettings({
         }
         if (password && hasPassword && !currentPassword) {
             setMessage({ type: 'error', text: '현재 비밀번호를 입력해 주세요.' })
+            return
+        }
+        if (password && passwordLocked) {
+            requireReauth('password')
             return
         }
         const passwordError = password ? validatePassword(password) : ''
@@ -116,6 +146,10 @@ export default function ProfileSettings({
             toast('프로필을 저장했습니다')
         } catch (error) {
             logError('프로필 수정에 실패했습니다.', error)
+            if (isReauthRequired(error)) {
+                requireReauth('password')
+                return
+            }
             setMessage({ type: 'error', text: error.response?.data?.message || '프로필을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
         } finally {
             setSaving(false)
@@ -134,6 +168,10 @@ export default function ProfileSettings({
             setWithdrawError('현재 비밀번호를 입력해 주세요.')
             return
         }
+        if (socialOnly && !reauthConfirmed) {
+            requireReauth('withdraw')
+            return
+        }
 
         setWithdrawing(true)
         setWithdrawError('')
@@ -143,6 +181,12 @@ export default function ProfileSettings({
             navigate('/', { replace: true })
         } catch (error) {
             logError('회원 탈퇴에 실패했습니다.', error)
+            setWithdrawing(false)
+            if (isReauthRequired(error)) {
+                setWithdrawError('')
+                requireReauth('withdraw')
+                return
+            }
             setWithdrawError(error.response?.data?.message || '회원 탈퇴를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setWithdrawing(false)
         }
@@ -183,12 +227,25 @@ export default function ProfileSettings({
                                     ? '로그인에 쓸 아이디와 비밀번호를 정하면 소셜 계정 없이도 로그인할 수 있어요. 설정하면 모든 기기에서 로그아웃돼요.'
                                     : '설정하면 아이디와 비밀번호로도 로그인할 수 있어요. 설정하면 모든 기기에서 로그아웃돼요.'}
                         </p>
+                        {socialOnly && (
+                            <div className="mt-3">
+                                <ReauthBlock
+                                    section="password"
+                                    linked={linkedProviders}
+                                    confirmed={reauthConfirmed}
+                                    error={reauthErrorFor('password')}
+                                    action="설정하기"
+                                    focusOnMount={returnedSection === 'password'}
+                                />
+                            </div>
+                        )}
                         {needsLoginId && (
                             <>
-                                <FieldBox id="profile-login-id" label="아이디" className="mt-3">
+                                <FieldBox id="profile-login-id" label="아이디" disabled={passwordLocked} className="mt-3">
                                     <input
                                         id="profile-login-id"
                                         type="text"
+                                        disabled={passwordLocked}
                                         value={newLoginId}
                                         onChange={(event) => setNewLoginId(normalizeLoginId(event.target.value))}
                                         className={BOX_INPUT}
@@ -217,10 +274,11 @@ export default function ProfileSettings({
                         )}
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
                             <div>
-                                <FieldBox id="profile-new-password" label="새 비밀번호">
+                                <FieldBox id="profile-new-password" label="새 비밀번호" disabled={passwordLocked}>
                                     <input
                                         id="profile-new-password"
                                         type="password"
+                                        disabled={passwordLocked}
                                         value={password}
                                         onChange={(event) => setPassword(event.target.value)}
                                         className={BOX_INPUT}
@@ -230,10 +288,11 @@ export default function ProfileSettings({
                                 </FieldBox>
                                 <p id="profile-new-password-hint" className="mt-1 text-sm text-mb-text-2">{PASSWORD_HINT}</p>
                             </div>
-                            <FieldBox id="profile-confirm-password" label="새 비밀번호 확인" className="self-start">
+                            <FieldBox id="profile-confirm-password" label="새 비밀번호 확인" disabled={passwordLocked} className="self-start">
                                 <input
                                     id="profile-confirm-password"
                                     type="password"
+                                    disabled={passwordLocked}
                                     value={passwordConfirm}
                                     onChange={(event) => setPasswordConfirm(event.target.value)}
                                     className={BOX_INPUT}
@@ -253,7 +312,19 @@ export default function ProfileSettings({
 
             <IdentitySettings linked={linkedProviders} hasPassword={hasPassword} onChanged={onAccountChanged} />
 
-            <EmailSettings email={email} verified={emailVerified} onChanged={onEmailChanged} />
+            <EmailSettings
+                email={email}
+                verified={emailVerified}
+                onChanged={onEmailChanged}
+                reauth={socialOnly ? {
+                    linked: linkedProviders,
+                    confirmed: reauthConfirmed,
+                    error: reauthErrorFor('email'),
+                    returned: returnedSection === 'email',
+                    onRequired: () => requireReauth('email'),
+                    onConsumed: consumeReauth,
+                } : null}
+            />
 
             <Card className="p-5">
                 <h2 className="text-xl font-semibold">로그인 유지</h2>
@@ -287,12 +358,25 @@ export default function ProfileSettings({
                                 />
                             </>
                         ) : (
-                            <p className="text-title font-semibold">비밀번호 없이 소셜 계정으로 가입한 계정이에요. 탈퇴하면 되돌릴 수 없어요.</p>
+                            <>
+                                <p className="text-title font-semibold">탈퇴하면 되돌릴 수 없어요.</p>
+                                <div className="mt-3">
+                                    <ReauthBlock
+                                        section="withdraw"
+                                        linked={linkedProviders}
+                                        confirmed={reauthConfirmed}
+                                        error={reauthErrorFor('withdraw')}
+                                        action="탈퇴하기"
+                                        doneHint="10분 안에 탈퇴를 마쳐 주세요."
+                                        focusOnMount={returnedSection === 'withdraw'}
+                                    />
+                                </div>
+                            </>
                         )}
                         <ErrorNotice className="mt-3">{withdrawError}</ErrorNotice>
                         <div className="mt-4 flex justify-end gap-2">
                             <Button variant="secondary" onClick={closeWithdraw} disabled={withdrawing}>취소</Button>
-                            <Button type="submit" variant="danger" loading={withdrawing}>
+                            <Button type="submit" variant="danger" loading={withdrawing} disabled={socialOnly && !reauthConfirmed}>
                                 {withdrawing ? '처리 중' : '회원 탈퇴'}
                             </Button>
                         </div>

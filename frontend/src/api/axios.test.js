@@ -110,6 +110,14 @@ describe('api 인증 인터셉터', () => {
         expect(calls[1]).toMatchObject({ url: '/api/users/me', credentials: false })
     })
 
+    it('소셜 재인증 티켓 발급도 쿠키를 받을 수 있게 보냄', async () => {
+        const calls = fakeServer(() => ({ status: 204 }))
+
+        await api.post('/api/users/me/reauth')
+
+        expect(calls[0]).toMatchObject({ url: '/api/users/me/reauth', auth: 'Bearer old', credentials: true })
+    })
+
     it('이메일 인증 전이라 막히면 사용자 정보를 다시 읽도록 알리고 토큰은 그대로 둠', async () => {
         fakeServer(() => ({ status: 403, data: { code: 'EMAIL_NOT_VERIFIED' } }))
         const unverified = vi.fn()
