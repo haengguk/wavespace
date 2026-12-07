@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDate } from '../../utils/formatDate'
+import { formatRating, roundToHalf } from '../../utils/rating'
 import { Avatar, RatingStars, SubjectArt, SubjectSubline, UserLink } from '../ui'
 import CommentLink from '../content/CommentLink'
 import LikeButton from '../content/LikeButton'
@@ -60,7 +61,12 @@ function ReviewItem({ item }) {
                 {previewTarget && <PreviewButton target={previewTarget} title={subject.title} />}
             </div>
 
-            <Link to={reviewUrl} className="mt-4 block rounded">
+            {/* 평점만 남긴 평가는 링크 안 글자가 별 대체 문구뿐이라 목적지를 앞에 붙인 이름 지정 */}
+            <Link
+                to={reviewUrl}
+                aria-label={!review.headline && !text ? `리뷰 보기, 5점 만점에 ${formatRating(roundToHalf(review.rating))}점` : undefined}
+                className="mt-4 block rounded"
+            >
                 {review.headline && (
                     <h3 className="text-lead font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</h3>
                 )}
