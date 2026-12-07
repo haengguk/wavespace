@@ -4,9 +4,9 @@ on:
   push:
     branches: [dev, main]
     paths-ignore: ['frontend/**', 'docs/**', '**/*.md']
+  # 경로 필터로 건너뛴 필수 검사는 대기 상태로 남아 머지를 막으므로 PR은 경로와 관계없이 실행.
   pull_request:
     branches: [dev, main]
-    paths-ignore: ['frontend/**', 'docs/**', '**/*.md']
   workflow_dispatch:
 
 permissions:
