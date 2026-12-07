@@ -1,0 +1,95 @@
+import { screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSearchResults } from '../../hooks/useSearchResults'
+import { setReducedMotion } from '../../test/browserMocks'
+import { renderWithProviders } from '../../test/render'
+import { addRecentSearch, readRecentSearches } from '../../utils/recentSearches'
+import CommandPalette from './CommandPalette'
+
+vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
+
+const EMPTY = { albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false, stale: false }
+
+const RESULTS = {
+    ...EMPTY,
+    albums: [{ key: 'al-1', to: '/albums/1', title: 'Armageddon', sub: 'aespa', cover: null }],
+    songs: [
+        { key: 's-1', to: '/songs/11', title: 'Supernova', artist: 'aespa', cover: null },
+        { key: 's-2', to: '/songs/12', title: 'Whiplash', artist: 'aespa', cover: null },
+    ],
+    artists: ['aespa'],
+    people: [{ id: 5, username: 'aespa_fan', reviewCount: 12, followerCount: 3 }],
+}
+
+const results = (overrides = {}) => useSearchResults.mockReturnValue({ ...RESULTS, ...overrides })
+const input = () => screen.getByRole('combobox')
+const activeOption = () => document.getElementById(input().getAttribute('aria-activedescendant'))
+
+describe('CommandPalette', () => {
+    beforeEach(() => {
+        setReducedMotion(true)
+        useSearchResults.mockReset()
+        useSearchResults.mockReturnValue(EMPTY)
+    })
+
+    it('입력하면 앨범·곡·아티스트·회원 묶음으로 보여 주고 회원 전체 보기 행을 둠', async () => {
+        results()
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+
+        const listbox = screen.getByRole('listbox', { name: '전체 검색 결과' })
+        expect(within(within(listbox).getByRole('group', { name: '앨범' })).getAllByRole('option')).toHaveLength(1)
+        expect(within(within(listbox).getByRole('group', { name: '곡' })).getAllByRole('option')).toHaveLength(2)
+        expect(within(listbox).getByRole('group', { name: '아티스트' })).toBeInTheDocument()
+        const people = within(listbox).getByRole('group', { name: '회원' })
+        expect(within(people).getByRole('option', { name: /aespa_fan/ })).toBeInTheDocument()
+        expect(screen.getByRole('option', { name: '‘aespa’ 회원 모두 보기' })).toBeInTheDocument()
+        expect(screen.getByRole('option', { name: '‘aespa’ 음악 검색 결과 보기' })).toBeInTheDocument()
+    })
+
+    it('방향키로 활성 행을 옮기고 Enter로 그 화면에 가며 최근 검색에 남김', async () => {
+        results()
+        const onClose = vi.fn()
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={onClose} />)
+
+        await events.type(input(), 'aespa')
+        expect(activeOption()).toHaveTextContent('Armageddon')
+        await events.keyboard('{ArrowDown}{ArrowDown}')
+        expect(activeOption()).toHaveTextContent('Whiplash')
+        await events.keyboard('{ArrowUp}')
+        expect(activeOption()).toHaveTextContent('Supernova')
+
+        await events.keyboard('{Enter}')
+
+        expect(getLocation().pathname).toBe('/songs/11')
+        expect(readRecentSearches()).toEqual(['aespa'])
+        expect(onClose).toHaveBeenCalled()
+    })
+
+    it('결과가 입력보다 늦으면 Enter는 낡은 행 대신 전체 결과로 감', async () => {
+        results({ stale: true })
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        await events.keyboard('{Enter}')
+
+        expect(getLocation().pathname).toBe('/songs')
+        expect(getLocation().search).toBe('?q=aespa&type=song')
+    })
+
+    it('빈 입력에서는 최근 검색을 보이고 Delete로 활성 항목을 지움', async () => {
+        addRecentSearch('iu')
+        addRecentSearch('newjeans')
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        const recents = screen.getByRole('listbox', { name: '최근 검색' })
+        expect(within(recents).getAllByRole('option').map((option) => option.textContent)).toEqual(['newjeans', 'iu'])
+
+        input().focus()
+        await events.keyboard('{Delete}')
+
+        expect(within(screen.getByRole('listbox', { name: '최근 검색' })).getAllByRole('option')).toHaveLength(1)
+        expect(readRecentSearches()).toEqual(['iu'])
+    })
+})

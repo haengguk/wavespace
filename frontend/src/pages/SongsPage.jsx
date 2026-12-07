@@ -1,308 +1,289 @@
-import { useState, useCallback, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Search, Disc, Play, Pause, Plus, Star, ArrowRight } from 'lucide-react'
-import Skeleton from 'react-loading-skeleton'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import api from '../api/axios'
+import GenreBrowser from '../components/song/GenreBrowser'
+import { artistSubjectPath } from '../utils/reviewSubject'
+import { Avatar, Button, Card, CoverCard, EmptyState, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../components/ui'
+import { logError } from '../utils/logError'
+import useDocumentTitle from '../hooks/useDocumentTitle'
 
-const searchTypeOptions = [
-    { value: 'all', label: '전체' },
-    { value: 'song', label: '제목' },
-    { value: 'artist', label: '가수' },
+const TYPE_ITEMS = [
+    { key: 'song', label: '곡' },
+    { key: 'artist', label: '아티스트' },
+    { key: 'genre', label: '장르' },
 ]
+const PAGE_SIZE = 24
+const NO_RESULTS = []
+const GRID = 'grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6'
+const POPULAR_ALBUM_COUNT = 6
 
-const useDebounce = (callback, delay) => {
-    const timer = useRef(null)
+const toSearchTrack = (track) => ({
+    key: track.trackId,
+    to: `/songs/${track.itunesTrackId || track.trackId}`,
+    state: { track },
+    cover: track.artworkUrl100?.replace('100x100', '300x300'),
+    title: track.trackName,
+    artist: track.artistName,
+    artistTo: artistSubjectPath(track.artistName, track.artistId),
+    averageRating: track.averageRating,
+    reviewCount: track.reviewCount ?? 0,
+})
 
-    return useCallback((...args) => {
-        if (timer.current) clearTimeout(timer.current)
-        timer.current = setTimeout(() => {
-            callback(...args)
-        }, delay)
-    }, [callback, delay])
-}
+const toRecentSong = (song) => ({
+    key: song.id,
+    to: `/songs/${song.itunesTrackId || song.id}`,
+    cover: song.imageUrl?.replace('100x100', '300x300'),
+    title: song.title,
+    artist: song.artist,
+    artistTo: artistSubjectPath(song.artist, song.itunesArtistId),
+    averageRating: song.averageRating,
+    reviewCount: song.reviewCount ?? 0,
+})
 
-const formatYear = (releaseDate) => {
-    if (!releaseDate) return '연도 미상'
-    return releaseDate.substring(0, 4)
+function SkeletonGrid({ count }) {
+    return (
+        <div className={GRID} aria-busy="true">
+            {Array.from({ length: count }).map((_, index) => (
+                <div key={index}>
+                    <Skeleton className="aspect-square" height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />
+                    <Skeleton width="80%" className="mt-2" />
+                    <Skeleton width="50%" />
+                </div>
+            ))}
+        </div>
+    )
 }
 
 export default function SongsPage() {
-    const [searchTerm, setSearchTerm] = useState('')
-    const [searchType, setSearchType] = useState('all')
-    const [results, setResults] = useState([])
-    const [loading, setLoading] = useState(false)
-    const [playingPreview, setPlayingPreview] = useState(null)
-    const [visibleLimit, setVisibleLimit] = useState(20)
-    const navigate = useNavigate()
+    useDocumentTitle('음악 찾기')
+    const [searchParams, setSearchParams] = useSearchParams()
+    const query = searchParams.get('q') || ''
+    const typeParam = searchParams.get('type')
+    const type = typeParam === 'artist' || typeParam === 'genre' ? typeParam : 'song'
+    const genre = searchParams.get('genre') || ''
+    const searchKey = `${type}
+${query.trim()}`
 
-    const searchMusic = async (term, type) => {
-        if (!term.trim()) {
-            setResults([])
-            return
-        }
+    const [input, setInput] = useState(query)
+    const [resultState, setResultState] = useState({ key: '', results: [], error: false })
+    const [recent, setRecent] = useState([])
+    const [recentState, setRecentState] = useState('loading')
+    const [popularAlbums, setPopularAlbums] = useState({ state: 'loading', items: [] })
+    const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
+    const debounceRef = useRef(null)
 
-        setLoading(true)
-        setVisibleLimit(20)
-        try {
-            const response = await api.get(`/api/music/search?term=${encodeURIComponent(term)}&type=${type}`)
-            setResults(response.data)
-        } catch (error) {
-            console.error('Search failed', error)
-        } finally {
-            setLoading(false)
-        }
+    // 내비게이션 검색창이나 뒤로 가기로 q가 바뀌면 입력값도 맞춘다.
+    const [syncedQuery, setSyncedQuery] = useState(query)
+    if (syncedQuery !== query) {
+        setSyncedQuery(query)
+        // 사용자가 입력 중인 값(끝 공백, 조합 중인 글자)은 덮어쓰지 않는다.
+        if (query !== input.trim()) setInput(query)
     }
 
-    const debouncedSearch = useDebounce((term, type) => searchMusic(term, type), 500)
+    useEffect(() => {
+        let active = true
 
-    const handleInput = (e) => {
-        const value = e.target.value
-        setSearchTerm(value)
-        debouncedSearch(value, searchType)
-    }
-
-    const handleTypeChange = (value) => {
-        setSearchType(value)
-        if (searchTerm) {
-            searchMusic(searchTerm, value)
-        }
-    }
-
-    const togglePreview = (e, url) => {
-        e.stopPropagation()
-
-        if (playingPreview === url) {
-            setPlayingPreview(null)
-            const audio = document.getElementById('audio-preview')
-            if (audio) audio.pause()
-            return
-        }
-
-        setPlayingPreview(url)
-        setTimeout(() => {
-            const audio = document.getElementById('audio-preview')
-            if (audio) {
-                audio.src = url
-                audio.play()
+        const searchMusic = async () => {
+            if (type === 'genre' || !query.trim()) return
+            setVisibleLimit(PAGE_SIZE)
+            try {
+                const response = await api.get(`/api/music/search?term=${encodeURIComponent(query)}&type=${type}`)
+                if (active) setResultState({ key: searchKey, results: response.data, error: false })
+            } catch (searchError) {
+                logError('Search failed', searchError)
+                if (active) setResultState({ key: searchKey, results: [], error: true })
             }
-        }, 0)
+        }
+
+        searchMusic()
+        return () => { active = false }
+    }, [query, type, searchKey])
+
+    // 대기 중인 입력 반영 타이머가 낡은 값으로 주소를 덮어쓰지 않게 한다.
+    useEffect(() => () => clearTimeout(debounceRef.current), [query, type])
+
+    useEffect(() => {
+        let active = true
+
+        const loadRecent = async () => {
+            try {
+                const response = await api.get('/api/songs?hasReviews=true&size=12&sort=id,desc')
+                if (!active) return
+                setRecent(response.data.content || response.data)
+                setRecentState('ready')
+            } catch (recentError) {
+                logError('Failed to fetch recent songs', recentError)
+                if (active) setRecentState('error')
+            }
+        }
+
+        loadRecent()
+        return () => { active = false }
+    }, [])
+
+    useEffect(() => {
+        let active = true
+
+        const loadPopularAlbums = async () => {
+            try {
+                const response = await api.get('/api/albums/popular', { params: { limit: POPULAR_ALBUM_COUNT } })
+                if (active) setPopularAlbums({ state: 'ready', items: response.data })
+            } catch (popularError) {
+                logError('Failed to fetch popular albums', popularError)
+                if (active) setPopularAlbums({ state: 'error', items: [] })
+            }
+        }
+
+        loadPopularAlbums()
+        return () => { active = false }
+    }, [])
+
+    const updateParams = (nextQuery, nextType) => {
+        const params = {}
+        if (nextType !== 'genre' && nextQuery.trim()) params.q = nextQuery.trim()
+        if (nextType !== 'song') params.type = nextType
+        setSearchParams(params, { replace: true })
     }
 
-    const goToDetail = (track) => {
-        navigate(`/songs/${track.itunesTrackId || track.trackId}`, { state: { track } })
+    const handleInput = (event) => {
+        const value = event.target.value
+        setInput(value)
+        if (debounceRef.current) clearTimeout(debounceRef.current)
+        debounceRef.current = setTimeout(() => updateParams(value, type), 400)
     }
 
-    const visibleResults = results.slice(0, visibleLimit)
+    const handleSubmit = (event) => {
+        event.preventDefault()
+        if (debounceRef.current) clearTimeout(debounceRef.current)
+        updateParams(input, type)
+    }
+
+    const handleGenreSelect = (nextGenre) => {
+        const params = { type: 'genre' }
+        if (nextGenre) params.genre = nextGenre
+        setSearchParams(params, { replace: true })
+    }
+
+    const handleTypeChange = (nextType) => {
+        if (debounceRef.current) clearTimeout(debounceRef.current)
+        updateParams(input, nextType)
+    }
+
+    const hasQuery = type !== 'genre' && Boolean(query.trim())
+    const settled = resultState.key === searchKey
+    const loading = hasQuery && !settled
+    const error = settled && resultState.error
+    const results = settled ? resultState.results : NO_RESULTS
+    const artists = useMemo(() => {
+        const names = new Set()
+        results.forEach((track) => { if (track.artistName) names.add(track.artistName) })
+        return [...names]
+    }, [results])
+    const tracks = results.slice(0, visibleLimit)
+    const total = type === 'artist' ? artists.length : results.length
 
     return (
-        <div className="min-h-screen bg-transparent pb-16 pt-24 text-[var(--mmo-ink)]">
-            <audio id="audio-preview" onEnded={() => setPlayingPreview(null)} className="hidden" />
+        <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-8 md:px-6">
+            <h1 className="text-xl font-semibold text-mb-text">음악 찾기</h1>
 
-            <div className="mx-auto max-w-7xl px-6">
-                <div className="grid gap-10 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-14">
-                    <aside className="lg:sticky lg:top-28 h-fit">
-                        <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                            Music search
-                        </p>
-                        <h1 className="font-display balance-keep mt-5 max-w-[9ch] text-[2.7rem] font-extrabold leading-[1.02] tracking-[-0.055em] text-[var(--mmo-ink)] sm:text-[3rem] md:text-[4.2rem]">
-                            <span className="block">곡을 검색하고</span>
-                            <span className="block">바로 확인하기</span>
-                        </h1>
-                        <p className="mt-6 max-w-md text-lg leading-8 text-[var(--mmo-muted)]">
-                            제목이나 아티스트 기준으로 검색합니다. 결과 목록에서 미리듣기와 상세 이동을 함께 처리합니다.
-                        </p>
+            <form role="search" aria-label="음악 검색" onSubmit={handleSubmit} className={`relative mt-4 ${type === 'genre' ? 'hidden' : ''}`}>
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
+                <input
+                    type="search"
+                    value={input}
+                    onChange={handleInput}
+                    placeholder="곡 제목 또는 아티스트를 입력하세요"
+                    aria-label="곡 제목 또는 아티스트 검색"
+                    className="h-12 w-full rounded-lg bg-mb-surface pl-12 pr-4 text-base text-mb-text placeholder:text-mb-text-2"
+                />
+            </form>
 
-                        <div className="mt-10 space-y-5 border-t border-[color:var(--mmo-rule)] pt-6">
-                            <div>
-                                <p className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                    Source
-                                </p>
-                                <p className="mt-2 text-base leading-7 text-[var(--mmo-muted)]">
-                                    iTunes 검색 결과와 커뮤니티 리뷰 데이터를 같이 보여줍니다.
-                                </p>
-                            </div>
-                            <div>
-                                <p className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                    Result count
-                                </p>
-                                <p className="mt-2 text-base leading-7 text-[var(--mmo-muted)]">
-                                    현재 {visibleResults.length}개 항목이 화면에 표시되고 있습니다.
-                                </p>
-                            </div>
-                        </div>
-                    </aside>
+            <Tabs className="mt-4" label="검색 대상" idBase="song-search" value={type} onChange={handleTypeChange} items={TYPE_ITEMS} />
 
-                    <section className="border-t border-[color:var(--mmo-rule)] pt-8">
-                        <div className="grid gap-8 lg:grid-cols-[170px_minmax(0,1fr)]">
-                            <div>
-                                <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                                    Search type
-                                </p>
-                                <div className="mt-5 flex flex-row gap-4 border-b border-[color:var(--mmo-rule)] pb-4 lg:flex-col lg:border-b-0 lg:pb-0">
-                                    {searchTypeOptions.map((option) => (
-                                        <button
-                                            key={option.value}
-                                            type="button"
-                                            onClick={() => handleTypeChange(option.value)}
-                                            className={`self-start border-b pb-2 text-[11px] uppercase tracking-[0.28em] transition-colors ${
-                                                searchType === option.value
-                                                    ? 'border-[var(--mmo-ink)] text-[var(--mmo-ink)]'
-                                                    : 'border-transparent text-[var(--mmo-muted)] hover:text-[var(--mmo-ink)]'
-                                            }`}
-                                        >
-                                            {option.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+            <p className="sr-only" role="status">
+                {loading ? '검색 중입니다' : hasQuery && !error ? `검색 결과 ${total}건` : ''}
+            </p>
 
-                            <div>
-                                <div className="flex items-center gap-4 border-b border-[color:var(--mmo-rule)] pb-4">
-                                    <Search className="h-5 w-5 text-[var(--mmo-muted)]" />
-                                    <input
-                                        type="text"
-                                        className="w-full bg-transparent text-[1.15rem] text-[var(--mmo-ink)] placeholder:text-[#988d82] outline-none"
-                                        placeholder="곡 제목 또는 아티스트를 입력하세요"
-                                        value={searchTerm}
-                                        onChange={handleInput}
-                                        autoFocus
+            <div {...tabPanelProps('song-search', type)} className="mt-6">
+                {type === 'genre' ? (
+                    <GenreBrowser selected={genre} onSelect={handleGenreSelect} />
+                ) : !hasQuery && type === 'artist' ? (
+                    <EmptyState title="아티스트 이름을 검색해 보세요" description="검색창에 이름을 입력하면 결과가 여기에 나타납니다." />
+                ) : !hasQuery ? (
+                    <>
+                    {popularAlbums.state === 'loading' && (
+                        <section className="mb-8" aria-label="인기 앨범"><SkeletonGrid count={6} /></section>
+                    )}
+                    {popularAlbums.state === 'ready' && popularAlbums.items.length > 0 && (
+                        <section className="mb-8" aria-labelledby="popular-albums-heading">
+                            <h2 id="popular-albums-heading" className="mb-3 text-xl font-semibold">인기 앨범</h2>
+                            <div className={GRID}>
+                                {popularAlbums.items.map((album) => (
+                                    <CoverCard
+                                        key={album.itunesCollectionId}
+                                        to={`/albums/${album.itunesCollectionId}`}
+                                        cover={album.imageUrl?.replace('100x100', '300x300')}
+                                        title={album.title}
+                                        artist={album.artist}
+                                        artistTo={artistSubjectPath(album.artist)}
+                                        averageRating={album.averageRating}
+                                        reviewCount={album.reviewCount}
                                     />
-                                </div>
-                                <p className="mt-4 text-sm leading-7 text-[var(--mmo-muted)]">
-                                    {searchTerm
-                                        ? `검색어 "${searchTerm}" 결과를 ${searchTypeOptions.find((option) => option.value === searchType)?.label} 기준으로 표시합니다.`
-                                        : '검색어를 입력하면 결과 목록이 아래에 나타납니다.'}
-                                </p>
+                                ))}
                             </div>
-                        </div>
-
-                        <div className="mt-10 border-t border-[color:var(--mmo-rule)]">
-                            {loading ? (
-                                Array.from({ length: 8 }).map((_, index) => (
-                                    <div
-                                        key={index}
-                                        className="grid gap-4 border-b border-[color:var(--mmo-rule)] py-5 md:grid-cols-[84px_minmax(0,1fr)_180px] md:items-center"
-                                    >
-                                        <Skeleton className="aspect-square" height={84} width={84} borderRadius={0} />
-                                        <div>
-                                            <Skeleton width="28%" height={14} className="mb-3" />
-                                            <Skeleton width="62%" height={34} className="mb-3" />
-                                            <Skeleton width="52%" height={18} />
-                                        </div>
-                                        <div className="hidden md:block">
-                                            <Skeleton width="70%" height={18} className="mb-3" />
-                                            <Skeleton width="55%" height={18} />
-                                        </div>
-                                    </div>
-                                ))
-                            ) : visibleResults.length > 0 ? (
-                                visibleResults.map((track, index) => (
-                                    <motion.button
-                                        key={track.trackId}
-                                        initial={{ opacity: 0, y: 20 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: index * 0.04 }}
-                                        onClick={() => goToDetail(track)}
-                                        className="group grid w-full gap-4 border-b border-[color:var(--mmo-rule)] py-5 text-left transition-colors hover:bg-[rgba(23,19,16,0.03)] md:grid-cols-[84px_minmax(0,1fr)_190px] md:items-center"
-                                    >
-                                        <div className="relative overflow-hidden bg-[#1c1815]">
-                                            {track.artworkUrl100 ? (
-                                                <img
-                                                    src={track.artworkUrl100.replace('100x100', '600x600')}
-                                                    alt={track.trackName}
-                                                    className="aspect-square h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                                                />
-                                            ) : (
-                                                <div className="flex aspect-square h-full w-full items-center justify-center bg-[rgba(23,19,16,0.06)]">
-                                                    <Disc className="h-8 w-8 text-[var(--mmo-muted)]" />
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="min-w-0">
-                                            <div className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                                {formatYear(track.releaseDate)} / {track.primaryGenreName || 'Music'}
-                                            </div>
-                                            <h2 className="font-display mt-2 text-[2rem] leading-[1.06] tracking-[-0.045em] text-[var(--mmo-ink)] md:text-[2.25rem]">
-                                                {track.trackName}
-                                            </h2>
-                                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--mmo-muted)]">
-                                                <span>{track.artistName}</span>
-                                                <span>{track.collectionName || 'Single'}</span>
-                                                {track.reviewCount > 0 ? (
-                                                    <span className="inline-flex items-center gap-1 text-[var(--mmo-ink)]">
-                                                        <Star className="h-4 w-4 fill-current text-[var(--mmo-accent)]" />
-                                                        {track.averageRating ? track.averageRating.toFixed(1) : '0.0'}
-                                                        <span className="text-[var(--mmo-muted)]">({track.reviewCount})</span>
-                                                    </span>
-                                                ) : (
-                                                    <span>리뷰 없음</span>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <div className="flex flex-row items-center justify-between gap-4 pt-2 md:flex-col md:items-end md:justify-center md:pt-0">
-                                            {track.previewUrl ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => togglePreview(e, track.previewUrl)}
-                                                    className="inline-flex items-center gap-2 border-b border-[color:var(--mmo-rule)] pb-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors hover:text-[var(--mmo-ink)]"
-                                                >
-                                                    {playingPreview === track.previewUrl ? (
-                                                        <>
-                                                            <Pause className="h-4 w-4" />
-                                                            미리듣기 중지
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Play className="h-4 w-4" />
-                                                            미리듣기
-                                                        </>
-                                                    )}
-                                                </button>
-                                            ) : (
-                                                <span className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                                    미리듣기 없음
-                                                </span>
-                                            )}
-
-                                            <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                                <Plus className="h-4 w-4" />
-                                                리뷰 보기
-                                                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                                            </span>
-                                        </div>
-                                    </motion.button>
-                                ))
-                            ) : searchTerm ? (
-                                <div className="flex flex-col items-center justify-center py-20 text-center text-[var(--mmo-muted)]">
-                                    <Disc className="mb-4 h-12 w-12 opacity-30" />
-                                    <p className="text-base">검색 결과가 없습니다.</p>
-                                </div>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center py-20 text-center text-[var(--mmo-muted)]">
-                                    <Search className="mb-4 h-12 w-12 opacity-30" />
-                                    <p className="text-base">검색어를 입력하면 결과를 확인할 수 있습니다.</p>
-                                </div>
-                            )}
-                        </div>
-
-                        {results.length > visibleLimit && (
-                            <div className="pt-8">
-                                <button
-                                    onClick={() => setVisibleLimit((prev) => prev + 20)}
-                                    className="inline-flex items-center gap-3 border-b-2 border-[var(--mmo-ink)] pb-2 text-[12px] font-semibold uppercase tracking-[0.28em] text-[var(--mmo-ink)] transition-colors hover:text-[var(--mmo-accent)]"
-                                >
-                                    더 보기
-                                    <span className="text-[var(--mmo-muted)]">
-                                        {visibleResults.length} / {results.length}
-                                    </span>
-                                </button>
+                        </section>
+                    )}
+                    <section>
+                        <h2 className="mb-3 text-xl font-semibold">최근 평가된 곡</h2>
+                        {recentState === 'loading' && <SkeletonGrid count={6} />}
+                        {recentState === 'error' && <ErrorNotice>최근 평가된 곡을 불러오지 못했습니다.</ErrorNotice>}
+                        {recentState === 'ready' && recent.length === 0 && (
+                            <EmptyState title="아직 평가된 곡이 없습니다" description="곡을 검색해 첫 리뷰를 남겨 보세요." />
+                        )}
+                        {recentState === 'ready' && recent.length > 0 && (
+                            <div className={GRID}>
+                                {recent.map((song) => {
+                                    const item = toRecentSong(song)
+                                    return <CoverCard key={item.key} {...item} />
+                                })}
                             </div>
                         )}
                     </section>
-                </div>
+                    </>
+                ) : loading ? (
+                    <SkeletonGrid count={12} />
+                ) : error ? (
+                    <ErrorNotice>검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                ) : total === 0 ? (
+                    <EmptyState title="검색 결과가 없습니다" description={`"${query}"에 맞는 ${type === 'artist' ? '아티스트' : '곡'}을 찾지 못했습니다. 철자를 확인해 보세요.`} />
+                ) : type === 'artist' ? (
+                    <Card padded={false} className="divide-y divide-mb-border overflow-hidden">
+                        {artists.map((name) => (
+                            <Link key={name} to={`/artists/${encodeURIComponent(name)}`} className="flex min-h-14 items-center gap-3 px-4 hover:bg-mb-surface-2">
+                                <Avatar name={name} size={40} />
+                                <span className="font-semibold text-mb-text">{name}</span>
+                            </Link>
+                        ))}
+                    </Card>
+                ) : (
+                    <>
+                        <p className="mb-3 text-sm text-mb-text-2">검색 결과 {results.length}곡</p>
+                        <div className={GRID}>
+                            {tracks.map((track) => {
+                                const item = toSearchTrack(track)
+                                return <CoverCard key={item.key} {...item} />
+                            })}
+                        </div>
+                        {results.length > visibleLimit && (
+                            <div className="mt-6 flex justify-center">
+                                <Button variant="secondary" onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}>
+                                    더 보기 ({tracks.length} / {results.length})
+                                </Button>
+                            </div>
+                        )}
+                    </>
+                )}
             </div>
         </div>
     )

@@ -1,0 +1,166 @@
+현재 `/mnt/c/users/guddn/dev/mmo` 프로젝트에 PostgreSQL 연결 상태를 확인하는
+readiness 엔드포인트와 애플리케이션 liveness 엔드포인트를 구현해줘.
+
+기준 커밋은 `c1e8b40dfaeecd43c245fc452bcaaaf38bdbc018`이며, 이 커밋에서
+Flyway와 PostgreSQL Testcontainers 기반 구성이 완료됐다. 현재 브랜치가 기준 커밋보다
+앞서 있거나 작업 트리에 사용자 변경이 있다면 되돌리지 말고 그대로 보존한다.
+
+# 목표
+
+- Render가 애플리케이션 실행 여부와 PostgreSQL 연결 가능 여부를 구분해 확인할 수 있게 한다.
+- liveness는 애플리케이션 프로세스 상태만 확인한다.
+- readiness는 실제 DataSource 상태를 포함해 PostgreSQL 연결 가능 여부를 확인한다.
+- 운영 환경에서 상태 상세 정보, DB 주소, 예외 메시지와 내부 구성은 노출하지 않는다.
+- 정상 DB와 장애 상태를 자동 테스트로 검증한다.
+
+# 작업 전 확인
+
+1. 다음 파일을 먼저 읽고 지침을 준수한다.
+   - `AGENTS.md`
+   - `.agents/skills/mmo-deploy/SKILL.md`
+   - `docs/deployment.md`
+2. `git status --short --branch`와 관련 diff를 확인한다.
+3. 현재 `build.gradle`, `SecurityConfig`, 운영 프로필, PostgreSQL 통합 테스트 지원 코드를 확인한다.
+4. 기존 사용자 변경, 비밀값, 로컬 설정과 줄바꿈 정규화 변경을 보존한다.
+
+# 구현 범위
+
+## 1. Spring Boot Actuator 추가
+
+`build.gradle`에 다음 운영 의존성을 추가한다.
+
+```gradle
+implementation 'org.springframework.boot:spring-boot-starter-actuator'
+```
+
+이번 작업에서는 Actuator 도입이 승인된 범위다. 버전은 직접 고정하지 말고 현재
+Spring Boot 3.4.3 의존성 관리를 사용한다.
+
+별도의 커스텀 상태 컨트롤러를 중복으로 만들지 말고 Actuator의 health group을 사용한다.
+
+## 2. liveness와 readiness 분리
+
+운영 프로필에서 다음 동작이 되도록 설정한다.
+
+- `/actuator/health/liveness`
+  - 애플리케이션의 liveness 상태만 포함한다.
+  - DB 장애만으로 liveness가 `DOWN`이 되면 안 된다.
+- `/actuator/health/readiness`
+  - readiness 상태와 `db` HealthIndicator를 포함한다.
+  - PostgreSQL 연결이 불가능하면 `DOWN`과 HTTP 503을 반환한다.
+- 외부에 노출하는 Actuator 웹 엔드포인트는 `health`로 제한한다.
+- health 상세 정보는 인증 여부와 관계없이 공개하지 않는다.
+- `/actuator/env`, `/actuator/configprops`, `/actuator/beans` 같은 운영 정보 엔드포인트는
+  노출하지 않는다.
+
+Spring Boot 3.4.3에서 지원하는 정확한 설정 이름을 확인해 적용하되, 설정 의도는 다음과 같다.
+
+```properties
+management.endpoints.web.exposure.include=health
+management.endpoint.health.probes.enabled=true
+management.endpoint.health.group.liveness.include=livenessState
+management.endpoint.health.group.readiness.include=readinessState,db
+management.endpoint.health.show-details=never
+```
+
+공통 설정과 운영 설정 중 어디에 둘지 기존 프로필 구조를 기준으로 판단한다. 로컬 H2 실행과
+기존 테스트가 깨지지 않아야 하며, 운영 프로필에서는 PostgreSQL readiness가 반드시 활성화돼야 한다.
+
+## 3. 보안 정책
+
+다음 두 경로만 비로그인 상태에서 접근할 수 있게 `SecurityConfig`를 수정한다.
+
+- `/actuator/health/liveness`
+- `/actuator/health/readiness`
+
+경로를 허용할 때는 기존 공개 API 정책보다 앞에서 명시적으로 처리한다.
+
+- `/actuator/health` 전체를 불필요하게 공개하지 않는다.
+- 다른 Actuator 엔드포인트를 포괄적으로 `permitAll` 처리하지 않는다.
+- 기존 JWT 인증, 공개 GET API, 콘텐츠 변경 API 정책은 바꾸지 않는다.
+- 코드 본문에 완전한 클래스 경로를 사용하지 말고 일반 import를 사용한다.
+
+## 4. 테스트
+
+기존 PostgreSQL Testcontainers 지원 코드를 재사용해 다음을 검증한다.
+
+1. 인증 정보 없이 liveness 요청 시 HTTP 200과 `UP`을 반환한다.
+2. PostgreSQL이 정상일 때 인증 정보 없이 readiness 요청 시 HTTP 200과 `UP`을 반환한다.
+3. readiness가 실제 `db` 상태를 포함한다.
+4. PostgreSQL 연결이 불가능한 상태에서는 readiness가 HTTP 503과 `DOWN`을 반환한다.
+5. DB 장애가 liveness 상태를 `DOWN`으로 만들지 않는다.
+6. 공개하지 않은 Actuator 운영 엔드포인트에는 접근할 수 없다.
+7. 기존 인증 및 공개 API 접근 정책 테스트가 그대로 통과한다.
+
+DB 장애 테스트 때문에 공용 Testcontainers 컨텍스트나 다른 테스트가 오염되지 않게 격리한다.
+공유 PostgreSQL 컨테이너를 중간에 종료해 이후 테스트를 불안정하게 만드는 방식은 피한다.
+테스트를 통과시키기 위해 DB 상태 검사를 제거하거나 readiness 응답을 항상 `UP`으로 고정하지 않는다.
+
+필요하면 기존 `SecurityAccessPolicyTests`를 보강하고, PostgreSQL 기반 readiness 통합 테스트를
+별도 클래스로 추가한다. 테스트 이름은 현재 프로젝트 스타일에 맞는 자연스러운 한국어로 작성한다.
+
+## 5. 문서 정리
+
+검증이 실제로 성공한 뒤에만 문서를 갱신한다.
+
+- `docs/deployment.md`
+  - readiness 차단 항목을 완료 처리한다.
+  - Render Health Check Path를 `/actuator/health/readiness`로 명시한다.
+  - 현재 설정과 맞지 않는 `ddl-auto=update` 안내 문단을 제거하거나 완료 상태에 맞게 고친다.
+  - 프론트엔드 lint 항목은 이번 작업 범위가 아니므로 완료 처리하지 않는다.
+- `README.md`
+  - Flyway, Hibernate `validate`, PostgreSQL Testcontainers가 아직 미완료라고 적힌 내용을
+    현재 상태에 맞게 수정한다.
+  - readiness까지 완료되면 실제 남은 배포 차단 항목만 적는다.
+
+# 제한 사항
+
+- 적용된 `V1__baseline_schema.sql`을 수정하지 않는다.
+- DB 스키마 변경이나 새 Flyway 마이그레이션을 추가하지 않는다.
+- 프론트엔드 lint 오류는 이번 작업에서 수정하지 않는다.
+- Neon, Render, Cloudflare 리소스를 생성하거나 변경하지 않는다.
+- 외부 DB에 접속하거나 운영 환경 변수를 등록하지 않는다.
+- 실제 비밀값을 파일, 문서, 명령 출력이나 로그에 기록하지 않는다.
+- 커밋하거나 push하지 않는다.
+- 작업과 무관한 리팩터링을 하지 않는다.
+
+# 검증
+
+구현 후 다음을 실행한다.
+
+```bash
+./gradlew test
+git diff --check
+git status --short
+```
+
+Docker를 사용할 수 없어 PostgreSQL Testcontainers 테스트를 실행할 수 없다면 성공했다고 보고하지
+말고, 실패 원인과 실행 가능한 나머지 검증 결과를 구분해 기록한다. readiness 테스트가 실패하면
+배포 문서의 완료 체크박스를 표시하지 않는다.
+
+# 완료 기준
+
+다음 조건이 모두 충족돼야 작업 완료로 판단한다.
+
+- liveness와 readiness가 서로 다른 책임을 가진다.
+- readiness가 PostgreSQL 연결 상태를 실제로 반영한다.
+- 지정한 두 상태 경로만 인증 없이 사용할 수 있다.
+- 상태 응답에 내부 상세 정보와 비밀값이 노출되지 않는다.
+- PostgreSQL 통합 테스트와 전체 백엔드 테스트가 성공한다.
+- 배포 문서와 실제 설정이 일치한다.
+- 작업 트리에 이번 범위의 변경만 남는다.
+
+# 완료 보고
+
+마지막 응답은 한국어로 다음 내용을 정리한다.
+
+- 변경한 파일과 핵심 동작
+- 공개한 상태 확인 경로
+- DB 정상 및 장애 상태의 테스트 결과
+- 전체 테스트와 `git diff --check` 결과
+- 실행하지 못한 검증과 남은 배포 차단 항목
+- 운영상 주의점
+
+마지막에 다음 커밋 메시지를 제안한다.
+
+`feat: [BE] DB 상태를 확인하는 readiness 엔드포인트 추가`

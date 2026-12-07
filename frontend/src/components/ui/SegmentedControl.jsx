@@ -1,0 +1,95 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
+
+const measure = (button) => ({ x: button.offsetLeft, y: button.offsetTop, width: button.offsetWidth, height: button.offsetHeight })
+
+const place = (indicator, geometry) => {
+    indicator.style.opacity = '1'
+    indicator.style.width = `${geometry.width}px`
+    indicator.style.height = `${geometry.height}px`
+    indicator.style.transform = `translate(${geometry.x}px, ${geometry.y}px)`
+}
+
+// 화면을 바꾸지 않고 지금 목록을 다르게 보는 선택(정렬 등). 화면 전환인 탭과 구분해 radiogroup
+// 흰 면 하나가 고른 칸으로 미끄러져 내려앉음(.mb-seg-indicator, Tabs segment와 같은 방식). 동작 줄이기면 이동 없이 바로 자리
+export default function SegmentedControl({ label, items, value, onChange, className = '' }) {
+    const refs = useRef([])
+    const listRef = useRef(null)
+    const indicatorRef = useRef(null)
+    const previousIndexRef = useRef(-1)
+    const placedRef = useRef('')
+    const activeIndex = items.findIndex((item) => item.key === value)
+
+    // 첫 배치는 전환 없이 제자리, 고른 칸이 바뀔 때만 스프링
+    useLayoutEffect(() => {
+        const indicator = indicatorRef.current
+        if (!indicator) return
+        const button = refs.current[activeIndex]
+        if (!button) {
+            indicator.style.opacity = '0'
+            previousIndexRef.current = -1
+            return
+        }
+        const previous = previousIndexRef.current
+        if (previous !== -1 && previous !== activeIndex) indicator.dataset.dir = 'on'
+        else delete indicator.dataset.dir
+        const geometry = measure(button)
+        place(indicator, geometry)
+        placedRef.current = JSON.stringify(geometry)
+        previousIndexRef.current = activeIndex
+    }, [activeIndex, items])
+
+    // 글꼴 로딩이나 창 크기로 칸 치수가 바뀌면 전환 없이 다시 맞춤. 배치가 그대로면 진행 중인 전환 유지
+    useEffect(() => {
+        const list = listRef.current
+        if (!list) return undefined
+        const observer = new ResizeObserver(() => {
+            const indicator = indicatorRef.current
+            const button = refs.current[previousIndexRef.current]
+            if (!indicator || !button) return
+            const geometry = measure(button)
+            if (JSON.stringify(geometry) === placedRef.current) return
+            delete indicator.dataset.dir
+            place(indicator, geometry)
+            placedRef.current = JSON.stringify(geometry)
+        })
+        observer.observe(list)
+        return () => observer.disconnect()
+    }, [items])
+
+    const handleKeyDown = (event, index) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+        if (!step) return
+        event.preventDefault()
+        const next = (index + step + items.length) % items.length
+        onChange(items[next].key)
+        refs.current[next]?.focus()
+    }
+
+    return (
+        <div ref={listRef} role="radiogroup" aria-label={label} className={`relative flex gap-1 rounded-lg bg-mb-surface-2 p-1 ${className}`}>
+            <span
+                ref={indicatorRef}
+                aria-hidden="true"
+                className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md bg-mb-surface opacity-0"
+            />
+            {items.map((item, index) => {
+                const active = item.key === value
+                return (
+                    <button
+                        key={item.key}
+                        ref={(node) => { refs.current[index] = node }}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => onChange(item.key)}
+                        onKeyDown={(event) => handleKeyDown(event, index)}
+                        className={`relative flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-offset-[-2px] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+                    >
+                        {item.label}
+                    </button>
+                )
+            })}
+        </div>
+    )
+}

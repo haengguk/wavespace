@@ -1,0 +1,51 @@
+package io.github.haengguk.wavespace;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+// V35 job_runs가 정해진 작업·계기·상태만 받고 결과 JSON을 담는지 확인
+class JobRunMigrationTests {
+
+    private static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:16-alpine");
+    private static final String INSERT = "INSERT INTO job_runs (job, trigger, status, started_at, result) "
+            + "VALUES (?, ?, ?, LOCALTIMESTAMP, CAST(? AS JSONB))";
+
+    @Test
+    void 작업_실행_기록은_정해진_작업과_계기와_상태만_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            Flyway.configure()
+                    .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                    .locations("classpath:db/migration")
+                    .target("35")
+                    .load()
+                    .migrate();
+            JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),
+                    postgres.getUsername(), postgres.getPassword()));
+
+            // 신보 수집은 해당 단위가 들어오기 전에도 받음
+            jdbc.update(INSERT, "RELEASE_SYNC", "SCHEDULE", "RUNNING", null);
+            jdbc.update(INSERT, "CONCERT_SYNC", "MANUAL", "PARTIAL", "{\"created\":3}");
+            assertThat(jdbc.queryForObject("SELECT result ->> 'created' FROM job_runs WHERE job = 'CONCERT_SYNC'",
+                    String.class)).isEqualTo("3");
+
+            assertThatThrownBy(() -> jdbc.update(INSERT, "UNKNOWN_JOB", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "CHART_SYNC", "API", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "CHART_SYNC", "SCHEDULE", "DONE", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO job_runs (job, trigger, triggered_by, status, started_at) "
+                    + "VALUES ('CHART_SYNC', 'MANUAL', 999999, 'RUNNING', LOCALTIMESTAMP)"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+}

@@ -1,31 +1,153 @@
 import axios from 'axios'
+import { AUTH_EXPIRED_EVENT } from '../utils/authChannel'
+import {
+    clearAccessToken,
+    getAccessToken,
+    getTokenEpoch,
+    msUntilExpiry,
+    setAccessToken,
+} from '../utils/tokenStore'
+import { startActivity } from '../utils/pageActivity'
 
-// 1. 환경변수에서 주소를 가져옴
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+// 환경변수에 등록된 백엔드 주소를 사용한다.
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
 
-// 2. 만약 주소 끝에 '/api'가 붙어있다면 제거 (프론트 코드에서 명시적으로 '/api/...'를 쓰기 위함)
-// 예: https://site.com/api -> https://site.com
+// 각 요청에서 /api를 붙이므로 기본 주소 끝의 /api는 제거한다.
 const baseURL = rawBaseUrl.endsWith('/api')
     ? rawBaseUrl.slice(0, -4)
-    : rawBaseUrl;
+    : rawBaseUrl
+
+// 브라우저가 직접 이동하는 주소(소셜 로그인 시작)의 출처. 개발 서버에서는 Vite 프록시를 거쳐 콜백과 같은 출처로 맞춤
+export const apiOrigin = import.meta.env.DEV ? '' : baseURL
+
+// 만료가 이 시간 안으로 다가오면 요청을 보내기 전에 먼저 갱신
+const PRE_REFRESH_MS = 30_000
 
 const api = axios.create({
-    baseURL: baseURL,
+    baseURL,
     headers: {
         'Content-Type': 'application/json',
     },
 })
 
-// Request Interceptor: Add Token
-api.interceptors.request.use(
-    (config) => {
-        const token = localStorage.getItem('token')
-        if (token) {
-            config.headers['Authorization'] = token
+const AUTH_PATH = '/api/auth/'
+// 응답이 리프레시 쿠키를 심거나 지우는 경로. 교차 출처에서는 withCredentials가 있어야 브라우저가 반영
+const COOKIE_PATHS = [AUTH_PATH, '/api/users/me/sessions/']
+
+const pathOf = (url = '') => url.replace(baseURL, '')
+const isAuthEndpoint = (url) => pathOf(url).startsWith(AUTH_PATH)
+const usesCookie = (url) => COOKIE_PATHS.some((prefix) => pathOf(url).startsWith(prefix))
+
+let inflightRefresh = null
+let bootstrap = null
+
+// 동시에 여러 곳에서 불러도 갱신 요청은 하나만 나가고 모두 같은 결과를 기다림
+export const refreshSession = () => {
+    if (!inflightRefresh) {
+        const epoch = getTokenEpoch()
+        inflightRefresh = api.post(`${AUTH_PATH}refresh`)
+            .then((response) => {
+                // 갱신 도중 로그아웃했다면 토큰을 되살리지 않음
+                if (epoch !== getTokenEpoch()) {
+                    throw new Error('세션이 종료되었습니다.')
+                }
+                setAccessToken(response.data.accessToken, response.data.expiresIn)
+                return response.data
+            })
+            .finally(() => { inflightRefresh = null })
+    }
+    return inflightRefresh
+}
+
+// 앱 시작 때 한 번. 끝나기 전에 나가는 일반 요청은 이 결과를 기다려 로그인 상태로 나감
+export const bootstrapSession = () => {
+    if (!bootstrap) {
+        bootstrap = refreshSession().finally(() => { bootstrap = null })
+    }
+    return bootstrap
+}
+
+// 세션이 끝났음을 알리고 토큰을 비움. 로그인 상태였을 때만 알림
+export const expireSession = () => {
+    const hadSession = Boolean(getAccessToken())
+    clearAccessToken()
+    if (hadSession) {
+        window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+    }
+}
+
+api.interceptors.request.use(async (config) => {
+    if (usesCookie(config.url)) {
+        config.withCredentials = true
+    }
+    // 인증 API는 토큰을 싣지 않고, 갱신 중인 요청이 스스로를 기다리는 교착도 피함
+    if (isAuthEndpoint(config.url)) return config
+
+    if (bootstrap) {
+        await bootstrap.catch(() => {})
+    }
+    if (getAccessToken() && msUntilExpiry() < PRE_REFRESH_MS) {
+        try {
+            await refreshSession()
+        } catch (error) {
+            // 네트워크 오류는 기존 토큰으로 계속 시도하고, 쿠키가 거절된 경우만 세션 종료로 처리
+            if (error.response?.status === 401) expireSession()
         }
-        return config
+    }
+
+    const token = getAccessToken()
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+})
+
+api.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        const { config, response } = error
+        if (response?.status !== 401 || !config || isAuthEndpoint(config.url) || !getAccessToken()) {
+            return Promise.reject(error)
+        }
+
+        // 한 번 다시 보냈는데도 401이면 세션이 끝난 것
+        if (config.authRetried) {
+            expireSession()
+            return Promise.reject(error)
+        }
+        config.authRetried = true
+
+        try {
+            await refreshSession()
+        } catch (refreshError) {
+            if (refreshError.response?.status === 401) expireSession()
+            return Promise.reject(error)
+        }
+
+        config.headers.Authorization = `Bearer ${getAccessToken()}`
+        return api(config)
     },
-    (error) => Promise.reject(error)
+)
+
+// 화면 내용을 받는 GET만 로딩 표시에 반영. background: true인 요청과 버튼에 자체 표시가 있는 변경 요청은 제외
+// 401 뒤 같은 설정으로 다시 보낼 때는 이미 시작한 표시를 그대로 이어 씀
+api.interceptors.request.use((config) => {
+    const method = (config.method || 'get').toLowerCase()
+    if (method === 'get' && !config.background && !config.endActivity) {
+        config.endActivity = startActivity()
+    }
+    return config
+})
+
+api.interceptors.response.use(
+    (response) => {
+        response.config?.endActivity?.()
+        return response
+    },
+    (error) => {
+        error.config?.endActivity?.()
+        return Promise.reject(error)
+    },
 )
 
 export default api

@@ -1,53 +1,228 @@
-import { Routes, Route } from 'react-router-dom'
-import { AuthProvider, useAuth } from './context/AuthContext'
+import { lazy, Suspense, useEffect } from 'react'
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom'
+import { AuthProvider } from './context/AuthContext'
+import { useAuth } from './context/authState'
+import { ToastProvider } from './context/ToastProvider'
+import { PlayerProvider } from './context/PlayerProvider'
 import Navbar from './components/layout/Navbar'
-import LandingPage from './pages/LandingPage'
-import BoardPage from './pages/BoardPage'
-import PostWritePage from './pages/PostWritePage'
-import PostDetailPage from './pages/PostDetailPage'
-import LoginPage from './pages/LoginPage'
-import SignupPage from './pages/SignupPage'
-import Dashboard from './pages/Dashboard'
+import SiteFooter from './components/layout/SiteFooter'
+import { NumericRoute, PatternRoute } from './components/layout/ParamRoutes'
+import RouteFocus from './components/layout/RouteFocus'
+import ScrollManager from './components/layout/ScrollManager'
+import Skeleton, { SkeletonTheme } from 'react-loading-skeleton'
+import 'react-loading-skeleton/dist/skeleton.css'
+import { hideBootSplash } from './utils/bootSplash'
+import { startActivity } from './utils/pageActivity'
+import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 
-import ProfilePage from './pages/ProfilePage'
-import ArtistPage from './pages/ArtistPage'
+const LandingPage = lazy(() => import('./pages/LandingPage'))
+const BoardPage = lazy(() => import('./pages/BoardPage'))
+const RatingHistoryPage = lazy(() => import('./pages/RatingHistoryPage'))
+const PostWritePage = lazy(() => import('./pages/PostWritePage'))
+const PostDetailPage = lazy(() => import('./pages/PostDetailPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const SignupPage = lazy(() => import('./pages/SignupPage'))
+const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage'))
+const SocialSignupPage = lazy(() => import('./pages/SocialSignupPage'))
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'))
+const FindAccountPage = lazy(() => import('./pages/FindAccountPage'))
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage'))
+const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
+const ArtistPage = lazy(() => import('./pages/ArtistPage'))
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const SongsPage = lazy(() => import('./pages/SongsPage'))
+const SongDetailPage = lazy(() => import('./pages/SongDetailPage'))
+const AlbumDetailPage = lazy(() => import('./pages/AlbumDetailPage'))
+const ReviewDetailPage = lazy(() => import('./pages/ReviewDetailPage'))
+const ListsPage = lazy(() => import('./pages/ListsPage'))
+const ListDetailPage = lazy(() => import('./pages/ListDetailPage'))
+const ListEditorPage = lazy(() => import('./pages/ListEditorPage'))
+const RankingsPage = lazy(() => import('./pages/RankingsPage'))
+const NewReleasesPage = lazy(() => import('./pages/NewReleasesPage'))
+const ReviewsPage = lazy(() => import('./pages/ReviewsPage'))
+const MembersPage = lazy(() => import('./pages/MembersPage'))
+const ConcertsPage = lazy(() => import('./pages/ConcertsPage'))
+const ConcertDetailPage = lazy(() => import('./pages/ConcertDetailPage'))
+const SetlistDetailPage = lazy(() => import('./pages/SetlistDetailPage'))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
+const TermsPage = lazy(() => import('./pages/TermsPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'))
+const AdminArtistsPage = lazy(() => import('./pages/AdminArtistsPage'))
+const AdminArtistDetailPage = lazy(() => import('./pages/AdminArtistDetailPage'))
+const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'))
+const AdminReportsPage = lazy(() => import('./pages/AdminReportsPage'))
+const AdminJobsPage = lazy(() => import('./pages/AdminJobsPage'))
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'))
+const AdminUserDetailPage = lazy(() => import('./pages/AdminUserDetailPage'))
+const AdminAuditPage = lazy(() => import('./pages/AdminAuditPage'))
 
-// Wrapper component to decide Home vs Dashboard
+// 화면 조각을 받는 동안 보여 주는 자리표시자. 그동안 메뉴바 로고 파형도 함께 움직임
+function RouteFallback() {
+  useEffect(() => startActivity(), [])
+  return (
+    <div className="mx-auto max-w-[1200px] px-4 pt-8 md:px-6" aria-busy="true">
+      <Skeleton height={32} width={240} />
+      <Skeleton height={200} borderRadius={8} className="mt-6" />
+    </div>
+  )
+}
+
+// Suspense 안에 두어 첫 화면 조각을 받은 뒤에만 마운트. 세션 복구까지 끝나면 시작 화면 제거
+function BootSplashRelease() {
+  const { loading } = useAuth()
+  useEffect(() => {
+    if (!loading) hideBootSplash()
+  }, [loading])
+  return null
+}
+
+// 로그인 상태에 따라 첫 화면을 나눈다.
 const HomeRoute = () => {
   const { user, loading } = useAuth()
 
-  if (loading) return null // or a spinner
+  // 로그인 사용자에게 랜딩이 번쩍이지 않도록 세션 복구가 끝날 때까지 자리표시자
+  if (loading) return <RouteFallback />
   return user ? <Dashboard /> : <LandingPage />
 }
 
-// Placeholders for now
-import SongsPage from './pages/SongsPage'
-import SongDetailPage from './pages/SongDetailPage'
+const ProtectedRoute = ({ children }) => {
+  const { user, loading } = useAuth()
+  const location = useLocation()
 
-import { SkeletonTheme } from 'react-loading-skeleton'
-import 'react-loading-skeleton/dist/skeleton.css'
+  if (loading) return <RouteFallback />
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
+
+  return children
+}
+
+// 관리자가 아니면 로그인 여부와 상관없이 관리 화면이 있다는 사실도 드러내지 않도록 404
+const AdminRoute = ({ children }) => {
+  const { user, loading } = useAuth()
+
+  if (loading) return <RouteFallback />
+  return user?.role === 'ADMIN' ? children : <NotFoundPage />
+}
 
 function App() {
   return (
     <AuthProvider>
-      <SkeletonTheme baseColor="#d8cec0" highlightColor="#f7f1e8">
-        <div className="min-h-screen bg-[var(--mmo-paper)] text-[var(--mmo-ink)] antialiased">
+      <ToastProvider>
+      <PlayerProvider>
+      <SkeletonTheme enableAnimation={false} baseColor="var(--mb-border)" highlightColor="var(--mb-surface-2)">
+        <div className="min-h-screen bg-mb-bg text-mb-text antialiased">
+          <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[60] focus:rounded-lg focus:bg-mb-surface focus:px-3 focus:py-2">본문으로 건너뛰기</a>
           <Navbar />
+          <RouteFocus />
+          <ScrollManager />
+          {/* 화면 전환 중 본문이 잠깐 짧아져도 푸터가 첫 화면 안으로 올라오지 않도록 최소 높이 확보 */}
+          <main id="main" className="min-h-dvh">
+          <Suspense fallback={<RouteFallback />}>
+          <BootSplashRelease />
           <Routes>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="/auth/callback" element={<AuthCallbackPage />} />
+            <Route path="/signup/social" element={<SocialSignupPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/find-account" element={<FindAccountPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/songs" element={<SongsPage />} />
-            <Route path="/songs/:itunesTrackId" element={<SongDetailPage />} />
+            <Route path="/songs/:itunesTrackId" element={<NumericRoute param="itunesTrackId" remount><SongDetailPage /></NumericRoute>} />
+            <Route path="/albums/:itunesCollectionId" element={<NumericRoute param="itunesCollectionId" remount><AlbumDetailPage /></NumericRoute>} />
+            <Route path="/reviews" element={<ReviewsPage />} />
+            <Route path="/reviews/:reviewId" element={<NumericRoute param="reviewId"><ReviewDetailPage /></NumericRoute>} />
+            <Route path="/lists" element={<ListsPage />} />
+            <Route path="/members" element={<MembersPage />} />
+            <Route
+              path="/lists/new"
+              element={(
+                <ProtectedRoute>
+                  <ListEditorPage />
+                </ProtectedRoute>
+              )}
+            />
+            <Route path="/lists/:listId" element={<NumericRoute param="listId"><ListDetailPage /></NumericRoute>} />
+            <Route
+              path="/lists/:listId/edit"
+              element={(
+                <ProtectedRoute>
+                  <NumericRoute param="listId"><ListEditorPage /></NumericRoute>
+                </ProtectedRoute>
+              )}
+            />
+            <Route path="/rankings" element={<RankingsPage />} />
+            <Route path="/new-releases" element={<NewReleasesPage />} />
+            <Route path="/concerts" element={<ConcertsPage />} />
+            <Route path="/concerts/:kopisId" element={<PatternRoute param="kopisId" pattern={KOPIS_ID_PATTERN}><ConcertDetailPage /></PatternRoute>} />
+            <Route path="/setlists/:setlistId" element={<PatternRoute param="setlistId" pattern={SETLIST_ID_PATTERN}><SetlistDetailPage /></PatternRoute>} />
             <Route path="/board" element={<BoardPage />} />
-            <Route path="/board/write" element={<PostWritePage />} />
-            <Route path="/board/:postId" element={<PostDetailPage />} />
+            <Route
+              path="/board/write"
+              element={(
+                <ProtectedRoute>
+                  <PostWritePage />
+                </ProtectedRoute>
+              )}
+            />
+            <Route path="/board/:postId" element={<NumericRoute param="postId"><PostDetailPage /></NumericRoute>} />
 
-            <Route path="/profile" element={<ProfilePage />} />
+            <Route
+              path="/profile"
+              element={(
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              )}
+            />
+            <Route
+              path="/profile/edit"
+              element={(
+                <ProtectedRoute>
+                  <ProfileEditPage />
+                </ProtectedRoute>
+              )}
+            />
+            <Route path="/welcome" element={<Navigate to="/welcome/1" replace />} />
+            <Route
+              path="/welcome/:step"
+              element={(
+                <ProtectedRoute>
+                  <OnboardingPage />
+                </ProtectedRoute>
+              )}
+            />
+            <Route path="/users/:userId" element={<NumericRoute param="userId"><UserProfilePage /></NumericRoute>} />
+            <Route path="/users/:userId/history" element={<NumericRoute param="userId"><RatingHistoryPage /></NumericRoute>} />
             <Route path="/artists/:artistName" element={<ArtistPage />} />
+            <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+              <Route index element={<AdminOverviewPage />} />
+              <Route path="reports" element={<AdminReportsPage />} />
+              <Route path="users" element={<AdminUsersPage />} />
+              <Route path="users/:userId" element={<NumericRoute param="userId" remount><AdminUserDetailPage /></NumericRoute>} />
+              <Route path="artists" element={<AdminArtistsPage />} />
+              <Route path="artists/:artistId" element={<NumericRoute param="artistId" remount><AdminArtistDetailPage /></NumericRoute>} />
+              <Route path="jobs" element={<AdminJobsPage />} />
+              <Route path="audit" element={<AdminAuditPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          </Suspense>
+          </main>
+          <SiteFooter />
         </div>
       </SkeletonTheme>
+      </PlayerProvider>
+      </ToastProvider>
     </AuthProvider>
   )
 }

@@ -1,0 +1,122 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { ImagePlus } from 'lucide-react'
+import { ErrorNotice } from '../ui'
+
+export const MAX_BANNER_BYTES = 5 * 1024 * 1024
+
+const OVERLAY_BUTTON = 'mb-press inline-flex h-9 items-center rounded-lg bg-mb-surface px-3 text-sm font-semibold text-mb-text hover:bg-mb-surface-2'
+
+function validate(file) {
+    if (!file.type.startsWith('image/')) return '이미지 파일만 올릴 수 있습니다.'
+    if (file.size > MAX_BANNER_BYTES) return '5MB 이하 이미지만 올릴 수 있습니다.'
+    return ''
+}
+
+// 리스트 배너 고르기. 눌러서 고르거나 끌어다 놓으면 16:9 칸에 꽉 찬 미리보기.
+// value는 { file, url }(url은 Object URL). 바꾸거나 지울 때와 화면을 떠날 때 URL 해제
+export default function ListBannerPicker({ value, onChange }) {
+    const inputRef = useRef(null)
+    const pickButtonRef = useRef(null)
+    const urlRef = useRef(value?.url ?? null)
+    const focusPickRef = useRef(false)
+    const [dragging, setDragging] = useState(false)
+    const [error, setError] = useState('')
+    const errorId = useId()
+
+    // StrictMode의 가짜 언마운트 때는 아직 고른 이미지가 없어 해제할 URL 없음
+    useEffect(() => () => {
+        if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+    }, [])
+
+    useEffect(() => {
+        if (value || !focusPickRef.current) return
+        focusPickRef.current = false
+        pickButtonRef.current?.focus()
+    }, [value])
+
+    const replace = (next) => {
+        if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+        urlRef.current = next?.url ?? null
+        onChange(next)
+    }
+
+    const accept = (file) => {
+        if (!file) return
+        const reason = validate(file)
+        setError(reason)
+        if (reason) return
+        replace({ file, url: URL.createObjectURL(file) })
+    }
+
+    const openPicker = () => inputRef.current?.click()
+
+    const remove = () => {
+        setError('')
+        focusPickRef.current = true
+        replace(null)
+    }
+
+    const dragProps = {
+        onDragOver: (event) => {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'copy'
+            setDragging(true)
+        },
+        // 안쪽 요소로 옮겨 갈 때 생기는 dragleave는 무시
+        onDragLeave: (event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false)
+        },
+        onDrop: (event) => {
+            event.preventDefault()
+            setDragging(false)
+            accept(event.dataTransfer.files?.[0])
+        },
+    }
+
+    return (
+        <div>
+            <input
+                ref={inputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => {
+                    accept(event.target.files?.[0])
+                    // 같은 파일을 지웠다가 다시 골라도 change가 오도록 비움
+                    event.target.value = ''
+                }}
+            />
+
+            {value ? (
+                <div
+                    {...dragProps}
+                    className={`group relative aspect-[16/9] overflow-hidden rounded-lg bg-mb-surface-2 ${dragging ? 'outline outline-2 outline-offset-2 outline-mb-accent' : ''}`}
+                >
+                    <img src={value.url} alt="배너 미리보기" className="h-full w-full object-cover" />
+                    {/* 포인터를 올리거나 단추에 초점이 오면 나타남. 호버가 없는 터치 기기는 늘 보임 */}
+                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                        <button type="button" onClick={openPicker} className={OVERLAY_BUTTON} aria-describedby={error ? errorId : undefined}>변경</button>
+                        <button type="button" onClick={remove} className={OVERLAY_BUTTON}>삭제</button>
+                    </div>
+                </div>
+            ) : (
+                <button
+                    type="button"
+                    ref={pickButtonRef}
+                    onClick={openPicker}
+                    {...dragProps}
+                    aria-describedby={error ? errorId : undefined}
+                    className={`flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-mb-text-2 transition-colors ${dragging ? 'border-mb-accent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-input-border bg-mb-surface-2 hover:bg-mb-bg'}`}
+                >
+                    <ImagePlus className="h-7 w-7" aria-hidden="true" />
+                    <span className="text-title font-semibold text-mb-text">배너 이미지 선택</span>
+                    <span className="text-sm">끌어다 놓거나 눌러서 고르기 · 5MB 이하</span>
+                </button>
+            )}
+
+            <ErrorNotice id={errorId} className="mt-2">{error}</ErrorNotice>
+        </div>
+    )
+}

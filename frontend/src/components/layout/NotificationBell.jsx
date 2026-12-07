@@ -1,0 +1,74 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { Bell } from 'lucide-react'
+import NotificationPanel from '../notifications/NotificationPanel'
+import { RollingNumber } from '../ui'
+
+const MAX_SHOWN = 9
+
+// 알림 종과 관리 링크가 함께 쓰는 개수 배지. 0이면 그리지 않고, 읽는 문구는 감싼 링크의 aria-label이 맡음
+export function CountBadge({ count, className = '' }) {
+    if (count <= 0) return null
+    return (
+        <span
+            aria-hidden="true"
+            className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-mb-accent px-1 text-xs font-semibold leading-none text-white ${className}`}
+        >
+            {count > MAX_SHOWN ? `${MAX_SHOWN}+` : <RollingNumber value={count} />}
+        </span>
+    )
+}
+
+// 별도 화면으로 옮기지 않고 종 바로 아래에 목록을 펼침. 열린 시점의 경로를 기억해 이동하면 자동으로 닫힘
+export default function NotificationBell({ count }) {
+    const { pathname } = useLocation()
+    const [openPath, setOpenPath] = useState(null)
+    const open = openPath === pathname
+    const wrapperRef = useRef(null)
+    const buttonRef = useRef(null)
+    const panelId = `notifications-${useId().replace(/:/g, '')}`
+
+    useEffect(() => {
+        if (!open) return undefined
+        const close = (event) => {
+            if (event.type === 'keydown') {
+                if (event.key !== 'Escape') return
+                buttonRef.current?.focus()
+            } else if (wrapperRef.current?.contains(event.target)) {
+                return
+            }
+            setOpenPath(null)
+        }
+        document.addEventListener('mousedown', close)
+        document.addEventListener('keydown', close)
+        return () => {
+            document.removeEventListener('mousedown', close)
+            document.removeEventListener('keydown', close)
+        }
+    }, [open])
+
+    // 같은 주소로 가는 알림(댓글 위치 이동 등)은 경로가 그대로라 눌렀을 때 직접 닫음
+    const handleClick = (event) => {
+        if (event.target.closest('a')) setOpenPath(null)
+    }
+
+    return (
+        <div ref={wrapperRef} className="relative" onClick={handleClick}>
+            <button
+                ref={buttonRef}
+                type="button"
+                onClick={() => setOpenPath(open ? null : pathname)}
+                aria-expanded={open}
+                aria-controls={open ? panelId : undefined}
+                aria-label={count > 0 ? `알림, 안 읽음 ${count}개` : '알림'}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${open ? 'bg-mb-surface-2 text-mb-accent-text' : 'text-mb-text'}`}
+            >
+                <Bell className="h-5 w-5" aria-hidden="true" />
+                <CountBadge count={count} className="absolute right-0.5 top-0.5" />
+            </button>
+            {/* 모바일은 화면 폭 전체로 펼쳐 아래 본문과 구분되도록 어둡힘 */}
+            {open && <div aria-hidden="true" onClick={() => setOpenPath(null)} className="fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden" />}
+            {open && <NotificationPanel id={panelId} />}
+        </div>
+    )
+}

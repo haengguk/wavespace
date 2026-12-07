@@ -1,0 +1,408 @@
+package io.github.haengguk.wavespace.services.catalog;
+
+import io.github.haengguk.wavespace.config.CatalogConfig;
+import io.github.haengguk.wavespace.config.FanartProperties;
+import io.github.haengguk.wavespace.config.WikimediaProperties;
+import io.github.haengguk.wavespace.models.Artist;
+import io.github.haengguk.wavespace.models.ArtistAliasSource;
+import io.github.haengguk.wavespace.models.ArtistImageStatus;
+import io.github.haengguk.wavespace.models.MbidSource;
+import io.github.haengguk.wavespace.repositories.ArtistRepository;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.AliasCandidate;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.ArtistLookup;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.BannerLookup;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.FanartLookup;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.ImageLookup;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.InfoLookup;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.MbidLookup;
+import io.github.haengguk.wavespace.services.catalog.FanartTvClient.ArtistImages;
+import io.github.haengguk.wavespace.services.catalog.WikimediaClient.CommonsFile;
+import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.InfoClaims;
+import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.RelatedEntity;
+import io.github.haengguk.wavespace.services.catalog.WikimediaClient.WikidataEntity;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+// 아티스트 사진·배경·MBID·별칭·정보 카드를 위키데이터 P2850 ID로만 찾아 반영. 이름으로는 맞추지 않음
+// MBID는 위키데이터 P434를 먼저 쓰고, 없으면 MusicBrainz의 Apple Music 링크 관계로 보완
+// Fanart.tv는 키가 있을 때만 그 MBID로 조회하고, 위키미디어 결과와 따로 저장
+// 외부 호출은 트랜잭션 밖에서 하고, 결과는 아티스트마다 짧은 트랜잭션으로 저장
+// 정기 배치와 아티스트 화면의 즉시 수집이 같은 조회 순서를 씀
+@Slf4j
+@Service
+public class ArtistImageSyncService {
+
+    // interrupted: 조회 실패로 남은 아티스트를 다음 실행으로 넘김. skipReason이 있으면 실행하지 않음
+    // found·none은 위키미디어 프로필 사진, banners는 위키미디어 배경, fanart는 Fanart.tv 이미지를 찾은 수
+    public record SyncResult(int checked, int found, int none, int withMusicbrainzId, int banners, int fanart,
+            boolean interrupted, String skipReason) {
+
+        static SyncResult skipped(String reason) {
+            return new SyncResult(0, 0, 0, 0, 0, 0, false, reason);
+        }
+    }
+
+    // 한 번의 실행 동안만 유지하는 상태. MusicBrainz·Fanart.tv가 실패하면 그 실행의 나머지는 해당 출처를 건너뜀
+    private static final class RunState {
+        private final boolean wikimediaEnabled;
+        private boolean musicBrainzAvailable;
+        private boolean fanartAvailable;
+
+        private RunState(boolean wikimediaEnabled, boolean musicBrainzAvailable, boolean fanartAvailable) {
+            this.wikimediaEnabled = wikimediaEnabled;
+            this.musicBrainzAvailable = musicBrainzAvailable;
+            this.fanartAvailable = fanartAvailable;
+        }
+    }
+
+    private final ArtistRepository artistRepository;
+    private final ArtistImageWriter writer;
+    private final ArtistRegistrar registrar;
+    private final WikimediaClient wikimediaClient;
+    private final ThrottledCaller wikimediaCaller;
+    private final MusicBrainzClient musicBrainzClient;
+    private final ThrottledCaller musicBrainzCaller;
+    private final FanartTvClient fanartClient;
+    private final ThrottledCaller fanartCaller;
+    private final WikimediaProperties properties;
+    private final FanartProperties fanartProperties;
+    private final AtomicBoolean running = new AtomicBoolean(false);
+
+    public ArtistImageSyncService(
+            ArtistRepository artistRepository,
+            ArtistImageWriter writer,
+            ArtistRegistrar registrar,
+            WikimediaClient wikimediaClient,
+            @Qualifier(CatalogConfig.WIKIMEDIA_CALLER) ThrottledCaller wikimediaCaller,
+            MusicBrainzClient musicBrainzClient,
+            @Qualifier(CatalogConfig.MUSICBRAINZ_CALLER) ThrottledCaller musicBrainzCaller,
+            FanartTvClient fanartClient,
+            @Qualifier(CatalogConfig.FANART_CALLER) ThrottledCaller fanartCaller,
+            WikimediaProperties properties,
+            FanartProperties fanartProperties) {
+        this.artistRepository = artistRepository;
+        this.writer = writer;
+        this.registrar = registrar;
+        this.wikimediaClient = wikimediaClient;
+        this.wikimediaCaller = wikimediaCaller;
+        this.musicBrainzClient = musicBrainzClient;
+        this.musicBrainzCaller = musicBrainzCaller;
+        this.fanartClient = fanartClient;
+        this.fanartCaller = fanartCaller;
+        this.properties = properties;
+        this.fanartProperties = fanartProperties;
+    }
+
+    // 위키미디어 User-Agent나 Fanart.tv 키 중 하나라도 있어야 수집 가능
+    public boolean canCollect() {
+        return properties.configured() || fanartClient.configured();
+    }
+
+    // 지금 설정으로 새로 알아낼 것이 남은 아티스트. Fanart.tv는 MBID가 있어야 조회 가능
+    public boolean needsCollection(Artist artist) {
+        boolean wikimediaPending = properties.configured()
+                && (artist.getImageStatus() == ArtistImageStatus.PENDING
+                        || artist.getBannerStatus() == ArtistImageStatus.PENDING
+                        || artist.getInfoStatus() == ArtistImageStatus.PENDING
+                        || (artist.getMbidCheckedAt() == null && artist.getMbidSource() != MbidSource.MANUAL));
+        boolean fanartPending = fanartClient.configured() && artist.getMusicbrainzId() != null
+                && artist.getFanartStatus() == ArtistImageStatus.PENDING;
+        return wikimediaPending || fanartPending;
+    }
+
+    // 아티스트 화면의 즉시 수집용 한 명 조회. 실패하면 기존 값을 두고 false
+    @Transactional(propagation = Propagation.NEVER)
+    public boolean syncArtist(Long artistId) {
+        if (!canCollect()) {
+            return false;
+        }
+        Optional<Artist> artist = artistRepository.findById(artistId);
+        if (artist.isEmpty()) {
+            return false;
+        }
+        try {
+            writer.record(artistId, lookUp(artist.get(), newRunState()), LocalDateTime.now());
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("아티스트 사진 즉시 수집 실패: {}", e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    private RunState newRunState() {
+        return new RunState(properties.configured(), musicBrainzClient.configured(), fanartClient.configured());
+    }
+
+    @Transactional(propagation = Propagation.NEVER)
+    public SyncResult syncImages() {
+        if (!canCollect()) {
+            log.warn("WIKIMEDIA_USER_AGENT와 FANART_API_KEY가 모두 없어 아티스트 사진 수집을 건너뜁니다.");
+            return SyncResult.skipped("WIKIMEDIA_USER_AGENT와 FANART_API_KEY가 없어 건너뜀");
+        }
+        if (!running.compareAndSet(false, true)) {
+            log.warn("아티스트 사진 수집이 이미 실행 중이어서 건너뜁니다.");
+            return SyncResult.skipped(CatalogSyncService.ALREADY_RUNNING);
+        }
+        int checked = 0;
+        int found = 0;
+        int none = 0;
+        int withMusicbrainzId = 0;
+        int banners = 0;
+        int fanart = 0;
+        boolean interrupted = false;
+        RunState state = newRunState();
+        if (!state.wikimediaEnabled) {
+            log.info("WIKIMEDIA_USER_AGENT가 없어 MBID가 있는 아티스트의 Fanart.tv 이미지만 확인합니다.");
+        } else if (!state.musicBrainzAvailable) {
+            log.info("MUSICBRAINZ_USER_AGENT가 없어 MBID는 위키데이터 값만 사용합니다.");
+        }
+        if (!state.fanartAvailable) {
+            log.info("FANART_API_KEY가 없어 Fanart.tv 이미지는 확인하지 않습니다.");
+        }
+        try {
+            int registered = registrar.registerNewArtists(properties.maxArtistsPerRun() * 5);
+            LocalDateTime now = LocalDateTime.now();
+            List<Artist> due = artistRepository.findDueForImageCheck(
+                    state.wikimediaEnabled, now.minus(properties.foundRecheck()), now.minus(properties.noneRecheck()),
+                    state.fanartAvailable, now.minus(fanartProperties.foundRecheck()),
+                    now.minus(fanartProperties.noneRecheck()), PageRequest.of(0, properties.maxArtistsPerRun()));
+            log.info("아티스트 사진 수집 시작: 새 아티스트 {}명 등록, 확인 대상 {}명", registered, due.size());
+            for (Artist artist : due) {
+                try {
+                    ArtistLookup lookup = lookUp(artist, state);
+                    writer.record(artist.getId(), lookup, LocalDateTime.now());
+                    checked++;
+                    if (lookup.image() != null && lookup.image().found()) {
+                        found++;
+                    } else if (lookup.image() != null) {
+                        none++;
+                    }
+                    if (lookup.mbid().outcome() == MbidLookup.Outcome.FOUND) {
+                        withMusicbrainzId++;
+                    }
+                    if (lookup.banner() != null && lookup.banner().found()) {
+                        banners++;
+                    }
+                    if (lookup.fanart() != null
+                            && (lookup.fanart().thumbUrl() != null || lookup.fanart().backgroundUrl() != null)) {
+                        fanart++;
+                    }
+                } catch (RuntimeException e) {
+                    // 위키미디어 호출 제한이나 장애에서는 더 부르지 않고 접음. 못 끝낸 아티스트는 다음 실행에서 이어 감
+                    log.warn("아티스트 사진 조회 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
+                    interrupted = true;
+                    break;
+                }
+            }
+        } finally {
+            running.set(false);
+        }
+        log.info("아티스트 사진 수집 완료: 확인 {}명, 사진 {}명, 없음 {}명, MBID {}명, 배경 {}명, Fanart.tv {}명", checked,
+                found, none, withMusicbrainzId, banners, fanart);
+        return new SyncResult(checked, found, none, withMusicbrainzId, banners, fanart, interrupted, null);
+    }
+
+    private ArtistLookup lookUp(Artist artist, RunState state) {
+        if (!state.wikimediaEnabled) {
+            return new ArtistLookup(null, null, MbidLookup.unknown(), null,
+                    lookUpFanart(artist.getMusicbrainzId(), state), null);
+        }
+        long itunesArtistId = artist.getItunesArtistId();
+        Optional<String> item = wikimediaCaller.call(() -> wikimediaClient.findItemByAppleMusicArtistId(itunesArtistId));
+        Optional<WikidataEntity> entity = item.isEmpty()
+                ? Optional.empty()
+                : wikimediaCaller.call(() -> wikimediaClient.findEntity(item.get()));
+        String wikidataId = entity.map(WikidataEntity::id).orElse(item.orElse(null));
+        String profileFile = entity.map(WikidataEntity::imageFile).orElse(null);
+        ImageLookup image = lookUpImage(wikidataId, profileFile);
+        BannerLookup banner = lookUpBanner(entity, profileFile, artistNames(artist.getName(), entity));
+        MbidLookup mbid = artist.getMbidSource() == MbidSource.MANUAL
+                ? MbidLookup.unknown()
+                : lookUpMusicbrainzId(itunesArtistId, entity, state);
+        FanartLookup fanart = lookUpFanart(musicbrainzIdAfter(artist, mbid), state);
+        return new ArtistLookup(image, banner, mbid, aliasCandidates(artist.getName(), entity), fanart,
+                lookUpInfo(entity));
+    }
+
+    // 장소·멤버·그룹·레이블 이름은 한 번에 묶어 조회하고, 장소가 국가가 아니면 그 국가 이름만 한 번 더 조회.
+    // 이름 조회가 실패하면 정보만 이번에 건너뛰고(null) 기존 값 유지. 사진 수집은 계속
+    private InfoLookup lookUpInfo(Optional<WikidataEntity> entity) {
+        if (entity.isEmpty()) {
+            return InfoLookup.none();
+        }
+        InfoClaims claims = entity.get().info();
+        List<String> ids = claims.relatedIds();
+        try {
+            Map<String, RelatedEntity> related = new LinkedHashMap<>();
+            if (!ids.isEmpty()) {
+                related.putAll(wikimediaCaller.call(() -> wikimediaClient.findRelatedEntities(ids)));
+            }
+            Optional<String> country = WikidataInfoParser.originCountryId(claims, related);
+            if (country.isPresent()) {
+                related.putAll(wikimediaCaller.call(() -> wikimediaClient.findRelatedEntities(List.of(country.get()))));
+            }
+            return WikidataInfoParser.build(claims, related);
+        } catch (RuntimeException e) {
+            log.warn("위키데이터 정보 이름 조회 실패, 이번에는 정보를 건너뜁니다: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private ImageLookup lookUpImage(String wikidataId, String fileName) {
+        if (fileName == null) {
+            return ImageLookup.none(wikidataId);
+        }
+        Optional<CommonsFile> file = wikimediaCaller.call(() -> wikimediaClient.findFileLicense(fileName));
+        if (file.isEmpty() || !isUsable(file.get())) {
+            return ImageLookup.none(wikidataId);
+        }
+        CommonsFile commons = file.get();
+        return new ImageLookup(wikidataId, commons.fileName(), blankToNull(commons.author()),
+                commons.licenseName(), blankToNull(commons.licenseUrl()), positiveOrNull(commons.width()),
+                positiveOrNull(commons.height()));
+    }
+
+    // 공용 분류(P373)의 사진과 페이지 배너(P948)를 후보로 가로 사진 한 장 선별
+    private BannerLookup lookUpBanner(Optional<WikidataEntity> entity, String profileFile, List<String> names) {
+        String category = entity.map(WikidataEntity::commonsCategory).orElse(null);
+        String pageBanner = entity.map(WikidataEntity::pageBanner).orElse(null);
+        if (category == null && pageBanner == null) {
+            return BannerLookup.none();
+        }
+        List<CommonsFile> candidates = new ArrayList<>();
+        if (category != null) {
+            candidates.addAll(wikimediaCaller.call(() -> wikimediaClient.findCategoryImages(category)));
+        }
+        if (pageBanner != null && candidates.stream().noneMatch(file -> sameFileName(file.fileName(), pageBanner))) {
+            wikimediaCaller.call(() -> wikimediaClient.findFileLicense(pageBanner)).ifPresent(candidates::add);
+        }
+        return ArtistBannerSelector.select(candidates, profileFile, pageBanner, names)
+                .map(file -> new BannerLookup(file.fileName(), blankToNull(file.author()), file.licenseName(),
+                        blankToNull(file.licenseUrl())))
+                .orElseGet(BannerLookup::none);
+    }
+
+    // 배경 사진 파일 이름과 맞춰 볼 이름. iTunes 이름과 위키데이터 이름·별칭
+    private static List<String> artistNames(String itunesName, Optional<WikidataEntity> entity) {
+        List<String> names = new ArrayList<>();
+        names.add(itunesName);
+        entity.ifPresent(found -> {
+            names.addAll(found.labels());
+            names.addAll(found.aliases());
+        });
+        return names;
+    }
+
+    // 이번 조회를 반영한 뒤의 MBID. Fanart.tv는 이 값으로 조회
+    private static String musicbrainzIdAfter(Artist artist, MbidLookup mbid) {
+        return switch (mbid.outcome()) {
+            case FOUND -> mbid.musicbrainzId();
+            case NONE -> null;
+            case NONE_ON_WIKIDATA -> artist.getMbidSource() == MbidSource.WIKIDATA ? null : artist.getMusicbrainzId();
+            case UNKNOWN -> artist.getMusicbrainzId();
+        };
+    }
+
+    // MBID가 없거나 Fanart.tv를 쓸 수 없으면 null로 기존 값 유지
+    private FanartLookup lookUpFanart(String musicbrainzId, RunState state) {
+        if (musicbrainzId == null || !state.fanartAvailable) {
+            return null;
+        }
+        try {
+            ArtistImages images = fanartCaller.call(() -> fanartClient.findArtistImages(musicbrainzId));
+            return new FanartLookup(images.thumbUrl(), images.backgroundUrl());
+        } catch (RuntimeException e) {
+            // Fanart.tv 장애가 위키미디어·MBID 수집까지 막지 않도록 이번 실행에서만 끄고 기존 값 유지
+            log.warn("Fanart.tv 조회 실패, 이번 실행의 나머지는 Fanart.tv를 건너뜁니다: {}", e.getClass().getSimpleName());
+            state.fanartAvailable = false;
+            return null;
+        }
+    }
+
+    // 값이 정확히 하나일 때만 사용. 둘 이상이면 모호하므로 다음 경로로 확인
+    private MbidLookup lookUpMusicbrainzId(long itunesArtistId, Optional<WikidataEntity> entity, RunState state) {
+        List<String> fromWikidata = entity.map(WikidataEntity::musicbrainzIds).orElse(List.of());
+        if (fromWikidata.size() == 1) {
+            return MbidLookup.found(fromWikidata.get(0), MbidSource.WIKIDATA);
+        }
+        if (!musicBrainzClient.configured()) {
+            return MbidLookup.noneOnWikidata();
+        }
+        if (!state.musicBrainzAvailable) {
+            return MbidLookup.unknown();
+        }
+        try {
+            for (String country : MusicBrainzClient.STORE_COUNTRIES) {
+                List<String> ids = musicBrainzCaller.call(
+                        () -> musicBrainzClient.findArtistIdsByAppleMusicUrl(country, itunesArtistId));
+                if (ids.size() == 1) {
+                    return MbidLookup.found(ids.get(0), MbidSource.MUSICBRAINZ_URL);
+                }
+                if (ids.size() > 1) {
+                    return MbidLookup.none();
+                }
+            }
+            return MbidLookup.none();
+        } catch (RuntimeException e) {
+            // MusicBrainz 장애가 사진 수집까지 막지 않도록 이번 실행에서만 끄고 기존 값 유지
+            log.warn("MusicBrainz 조회 실패, 이번 실행의 나머지는 위키데이터 값만 사용합니다: {}",
+                    e.getClass().getSimpleName());
+            state.musicBrainzAvailable = false;
+            return MbidLookup.unknown();
+        }
+    }
+
+    // 출처 우선순위(iTunes 이름 → 위키데이터 이름 → 위키데이터 별칭)는 저장할 때 반영
+    private List<AliasCandidate> aliasCandidates(String itunesName, Optional<WikidataEntity> entity) {
+        List<AliasCandidate> candidates = new ArrayList<>();
+        candidates.add(new AliasCandidate(itunesName, ArtistAliasSource.ITUNES));
+        entity.ifPresent(found -> {
+            ArtistAliasSource labelSource = labelsAreBirthNames(itunesName, found)
+                    ? ArtistAliasSource.WIKIDATA_ALIAS : ArtistAliasSource.WIKIDATA_LABEL;
+            found.labels().forEach(label -> candidates.add(new AliasCandidate(label, labelSource)));
+            found.aliases().forEach(alias -> candidates.add(new AliasCandidate(alias, ArtistAliasSource.WIKIDATA_ALIAS)));
+        });
+        return candidates;
+    }
+
+    // 활동명이 따로 있는 가수의 대표 이름이 본명이면(진영 → 박진영) 다른 언어 대표 이름도 본명 표기라
+    // 동명이인 공연에 붙지 않도록 모두 별칭 등급으로 낮춤. 본명이 곧 활동명인 가수(이무진)는 그대로
+    private static boolean labelsAreBirthNames(String itunesName, WikidataEntity entity) {
+        String stageName = ArtistNames.normalize(itunesName);
+        Set<String> birthNames = new HashSet<>();
+        entity.birthNames().forEach(name -> birthNames.add(ArtistNames.normalize(name)));
+        return entity.labels().stream()
+                .map(ArtistNames::normalize)
+                .anyMatch(label -> birthNames.contains(label) && !label.equals(stageName));
+    }
+
+    private static boolean isUsable(CommonsFile file) {
+        return ImageLicensePolicy.isUsable(file.licenseName(), file.author());
+    }
+
+    private static boolean sameFileName(String a, String b) {
+        return a.replace('_', ' ').equalsIgnoreCase(b.replace('_', ' '));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private static Integer positiveOrNull(int value) {
+        return value > 0 ? value : null;
+    }
+}

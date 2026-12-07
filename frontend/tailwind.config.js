@@ -6,10 +6,37 @@ export default {
   ],
   theme: {
     extend: {
+      // 브라우저 기본 글자 크기를 따르도록 rem. 줄 높이는 각 요소의 leading-* 또는 상속값을 쓰도록 비워 둠
+      fontSize: {
+        body: "0.9375rem",
+        title: "0.9375rem",
+        lead: "1.0625rem",
+        section: "1.25rem",
+        stat: "1.375rem",
+        "headline-sm": "1.5rem",
+        headline: "1.75rem",
+        "display-sm": "2rem",
+        "display-md": "2.25rem",
+        display: "2.5rem",
+        "display-lg": "2.75rem",
+      },
       colors: {
-        primary: "#6366F1", // Indigo-500
-        secondary: "#A855F7", // Purple-500
-        dark: "#0F172A", // Slate-900
+        mb: {
+          bg: "var(--mb-bg)",
+          surface: "var(--mb-surface)",
+          "surface-2": "var(--mb-surface-2)",
+          border: "var(--mb-border)",
+          "input-border": "var(--mb-input-border)",
+          text: "var(--mb-text)",
+          "text-2": "var(--mb-text-2)",
+          accent: "var(--mb-accent)",
+          "accent-hover": "var(--mb-accent-hover)",
+          "accent-soft": "var(--mb-accent-soft)",
+          "accent-text": "var(--mb-accent-text)",
+          star: "var(--mb-star)",
+          "star-edge": "var(--mb-star-edge)",
+          danger: "var(--mb-danger)",
+        },
       }
     },
   },

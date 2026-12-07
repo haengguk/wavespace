@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import api from '../../api/axios'
+import { useAuth } from '../../context/authState'
+import { Avatar, Button, Card, EmptyState, ErrorNotice, UserLink, FIELD_CLASS } from '../ui'
+import { formatDateTime } from '../../utils/formatDate'
+import { logError } from '../../utils/logError'
+import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
+import LikeButton from './LikeButton'
+import OwnerActions from './OwnerActions'
+import ReportButton from './ReportButton'
+
+const FIELD = `${FIELD_CLASS} py-2`
+const COMMENT_PAGE_SIZE = 50
+const COMMENT_ANCHOR = /^#comment-(\d+)$/
+// 알림 등으로 들어온 댓글을 강조해 두는 시간
+const ANCHOR_HOLD_MS = 2400
+const ANCHOR_SETTLE_MS = 1500
+const ANCHOR_LIMIT_MS = 6000
+// 화면에 막 들어왔을 때 높이 변화가 이만큼 멈추면 이동, 계속 바뀌어도 최대 대기 뒤에는 이동
+const ARRIVAL_QUIET_MS = 180
+const ARRIVAL_WAIT_MS = 900
+const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+
+// 게시글·리스트 공용 댓글 영역. baseUrl 아래 /comments 를 쓰며, 댓글 좋아요는 withLikes 일 때만 그림.
+// onChanged 는 댓글을 더하거나 지운 뒤 부모가 댓글 수를 다시 읽도록 알림.
+export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged }) {
+    const navigate = useNavigate()
+    const location = useLocation()
+    const navigationType = useNavigationType()
+    const { user } = useAuth()
+    // 뒤로·앞으로 가기로 돌아온 화면은 보던 위치 복원이 우선이라 주소 조각 이동 생략
+    const [restoring] = useState(() => navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)))
+
+    const [comments, setComments] = useState([])
+    const [commentsFailed, setCommentsFailed] = useState(false)
+    const [commentsLast, setCommentsLast] = useState(true)
+    const commentPageRef = useRef(0)
+    const loadingMoreRef = useRef(false)
+    const handledAnchorRef = useRef('')
+    const arrivalKeyRef = useRef(location.key)
+    const anchorRef = useRef({ node: null, timer: 0 })
+    const [newComment, setNewComment] = useState('')
+    const [commentLoading, setCommentLoading] = useState(false)
+    const [editingCommentId, setEditingCommentId] = useState(null)
+    const [editingComment, setEditingComment] = useState('')
+    const [commentActionLoadingId, setCommentActionLoadingId] = useState(null)
+    const [confirmCommentDeleteId, setConfirmCommentDeleteId] = useState(null)
+    const [commentError, setCommentError] = useState('')
+
+    const commentsUrl = `${baseUrl}/comments`
+    const goLogin = () => navigate('/login', { state: { from: location } })
+
+    // 더 보기로 늘린 범위를 유지하려고 지금까지 읽은 페이지 수만큼 다시 요청
+    const fetchComments = useCallback(async () => {
+        try {
+            const pages = commentPageRef.current + 1
+            let items = []
+            let last = true
+            for (let page = 0; page < pages; page += 1) {
+                const res = await api.get(`${commentsUrl}?size=${COMMENT_PAGE_SIZE}&page=${page}`)
+                items = items.concat(res.data.content || res.data)
+                last = res.data.last ?? true
+                if (last) break
+            }
+            setComments(items)
+            setCommentsLast(last)
+            setCommentsFailed(false)
+        } catch (err) {
+            logError('Failed to fetch comments', err)
+            setCommentsFailed(true)
+            setComments((prev) => prev.filter((comment) => !comment.pending))
+        }
+    }, [commentsUrl])
+
+    const loadMoreComments = useCallback(async () => {
+        if (loadingMoreRef.current) return
+        loadingMoreRef.current = true
+        try {
+            const nextPage = commentPageRef.current + 1
+            const res = await api.get(`${commentsUrl}?size=${COMMENT_PAGE_SIZE}&page=${nextPage}`)
+            commentPageRef.current = nextPage
+            setComments((prev) => prev.concat(res.data.content || []))
+            setCommentsLast(res.data.last ?? true)
+        } catch (err) {
+            logError('Failed to load more comments', err)
+            setCommentError('댓글을 더 불러오지 못했습니다.')
+        } finally {
+            loadingMoreRef.current = false
+        }
+    }, [commentsUrl])
+
+    useEffect(() => {
+        fetchComments()
+    }, [fetchComments])
+
+    // #comments 주소는 댓글 영역 머리로 부드럽게 이동.
+    // 다른 화면에서 막 들어온 경우는 맨 위에서 본문·댓글 높이가 자리 잡을 때까지 기다린 뒤 한 번에 이동,
+    // 이동 중·이동 뒤 높이가 바뀌면 같은 방식으로 목표만 다시 잡음. 높이 변화가 멈추거나 사용자가 직접 스크롤하면 중단
+    useEffect(() => {
+        if (restoring || location.hash !== '#comments') return undefined
+        const section = document.getElementById('comments')
+        if (!section) return undefined
+        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        const arrived = location.key === arrivalKeyRef.current
+
+        let moved = false
+        let initial = true
+        let quietTimer = 0
+        let settleTimer = 0
+        let waitTimer = 0
+        const stop = () => {
+            observer.disconnect()
+            window.clearTimeout(quietTimer)
+            window.clearTimeout(settleTimer)
+            window.clearTimeout(waitTimer)
+            window.clearTimeout(limitTimer)
+            USER_SCROLL_EVENTS.forEach((type) => window.removeEventListener(type, stop))
+        }
+        const move = () => {
+            window.clearTimeout(quietTimer)
+            window.clearTimeout(waitTimer)
+            window.clearTimeout(settleTimer)
+            settleTimer = window.setTimeout(stop, ANCHOR_SETTLE_MS)
+            moved = true
+            section.scrollIntoView({ behavior, block: 'start' })
+        }
+        const observer = new ResizeObserver(() => {
+            const skip = initial && moved
+            initial = false
+            if (skip) return
+            if (moved) {
+                move()
+                return
+            }
+            window.clearTimeout(quietTimer)
+            quietTimer = window.setTimeout(move, ARRIVAL_QUIET_MS)
+        })
+        observer.observe(document.body)
+        USER_SCROLL_EVENTS.forEach((type) => window.addEventListener(type, stop, { passive: true }))
+        const limitTimer = window.setTimeout(stop, ANCHOR_LIMIT_MS)
+        if (arrived) waitTimer = window.setTimeout(move, ARRIVAL_WAIT_MS)
+        else move()
+        return stop
+    }, [location.hash, location.key, restoring])
+
+    // #comment-{id} 주소는 그 댓글로 스크롤하고 잠깐 강조. 뒤쪽 페이지에 있으면 찾을 때까지 이어서 읽음.
+    // 강조는 DOM 속성으로만 걸어 목록이 다시 그려져도 타이머와 무관하게 유지
+    useEffect(() => {
+        const match = COMMENT_ANCHOR.exec(location.hash)
+        if (restoring || !match) return
+        const key = `${location.key}${location.hash}`
+        if (handledAnchorRef.current === key) return
+        const target = document.getElementById(`comment-${match[1]}`)
+        if (!target) {
+            if (!commentsLast && !commentsFailed) loadMoreComments()
+            return
+        }
+        handledAnchorRef.current = key
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+        const anchor = anchorRef.current
+        anchor.node?.removeAttribute('data-anchored')
+        window.clearTimeout(anchor.timer)
+        target.setAttribute('data-anchored', '')
+        anchor.node = target
+        anchor.timer = window.setTimeout(() => target.removeAttribute('data-anchored'), ANCHOR_HOLD_MS)
+    }, [location.hash, location.key, comments, commentsLast, commentsFailed, loadMoreComments, restoring])
+
+    useEffect(() => {
+        const anchor = anchorRef.current
+        return () => window.clearTimeout(anchor.timer)
+    }, [])
+
+    const handleCommentLike = async (commentId) => {
+        if (!user) {
+            goLogin()
+            return
+        }
+
+        const previousComments = [...comments]
+        setCommentError('')
+        setComments((prev) =>
+            prev.map((comment) =>
+                comment.id === commentId
+                    ? {
+                        ...comment,
+                        liked: !comment.liked,
+                        likeCount: Math.max((comment.likeCount || 0) + (comment.liked ? -1 : 1), 0),
+                    }
+                    : comment
+            )
+        )
+
+        try {
+            await api.post(`${commentsUrl}/${commentId}/like`)
+            fetchComments()
+        } catch (err) {
+            logError(err)
+            setCommentError('댓글 좋아요 처리에 실패했습니다.')
+            setComments(previousComments)
+        }
+    }
+
+    const handleAddComment = async (e) => {
+        e.preventDefault()
+
+        if (!newComment.trim()) return
+        if (!user) {
+            goLogin()
+            return
+        }
+
+        const tempId = Date.now()
+        const optimisticComment = {
+            id: tempId,
+            content: newComment,
+            username: user.username || '나',
+            createdAt: new Date().toISOString(),
+            likeCount: 0,
+            pending: true,
+        }
+
+        setComments((prev) => [...prev, optimisticComment])
+        const commentToSubmit = newComment
+        setNewComment('')
+        setCommentError('')
+        setCommentLoading(true)
+
+        try {
+            await api.post(commentsUrl, { comment: commentToSubmit })
+            fetchComments()
+            onChanged?.()
+        } catch (err) {
+            logError(err)
+            setCommentError('댓글 작성에 실패했습니다.')
+            setComments((prev) => prev.filter((comment) => comment.id !== tempId))
+            setNewComment(commentToSubmit)
+        } finally {
+            setCommentLoading(false)
+        }
+    }
+
+    const startCommentEdit = (comment) => {
+        setEditingCommentId(comment.id)
+        setEditingComment(comment.content)
+        setConfirmCommentDeleteId(null)
+        setCommentError('')
+    }
+
+    const cancelCommentEdit = () => {
+        setEditingCommentId(null)
+        setEditingComment('')
+    }
+
+    const handleUpdateComment = async (commentId) => {
+        if (!editingComment.trim()) return
+
+        setCommentActionLoadingId(commentId)
+        setCommentError('')
+        try {
+            const res = await api.put(`${commentsUrl}/${commentId}`, { comment: editingComment.trim() })
+            setComments((prev) => prev.map((comment) => (comment.id === commentId ? res.data : comment)))
+            cancelCommentEdit()
+        } catch (err) {
+            logError(err)
+            setCommentError(err.response?.data?.message || '댓글 수정에 실패했습니다.')
+        } finally {
+            setCommentActionLoadingId(null)
+        }
+    }
+
+    const handleDeleteComment = async (commentId) => {
+        setCommentActionLoadingId(commentId)
+        setCommentError('')
+        try {
+            await api.delete(`${commentsUrl}/${commentId}`)
+            setComments((prev) => prev.filter((comment) => comment.id !== commentId))
+            setConfirmCommentDeleteId(null)
+            onChanged?.()
+        } catch (err) {
+            logError(err)
+            setCommentError(err.response?.data?.message || '댓글 삭제에 실패했습니다.')
+        } finally {
+            setCommentActionLoadingId(null)
+        }
+    }
+
+    return (
+        <section id="comments" className="mt-8 scroll-mt-20" aria-labelledby="comments-title">
+            <h2 id="comments-title" className="mb-3 text-xl font-semibold">댓글 {count ?? comments.length}</h2>
+
+            <Card>
+                {user ? (
+                    <form onSubmit={handleAddComment}>
+                        <label htmlFor="new-comment" className="sr-only">댓글</label>
+                        <textarea
+                            id="new-comment"
+                            className={`${FIELD} h-20 resize-none`}
+                            placeholder="댓글을 입력하세요."
+                            value={newComment}
+                            onChange={(e) => setNewComment(e.target.value)}
+                            disabled={commentLoading}
+                        />
+                        <div className="mt-2 flex justify-end">
+                            <Button type="submit" loading={commentLoading} disabled={!newComment.trim()}>
+                                {commentLoading ? '등록 중' : '등록'}
+                            </Button>
+                        </div>
+                    </form>
+                ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm text-mb-text-2">로그인하면 댓글을 남길 수 있습니다.</p>
+                        <Button variant="secondary" onClick={goLogin}>로그인</Button>
+                    </div>
+                )}
+            </Card>
+
+            <ErrorNotice className="mt-3">{commentError}</ErrorNotice>
+            {commentsFailed && (
+                <div className="mt-3 flex items-center gap-2">
+                    <ErrorNotice>댓글을 불러오지 못했습니다.</ErrorNotice>
+                    <Button variant="ghost" className="h-11 px-3" onClick={fetchComments}>다시 시도</Button>
+                </div>
+            )}
+
+            {comments.length > 0 ? (
+                <ul className="mt-3 space-y-3">
+                    {comments.map((comment) => (
+                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 rounded-lg bg-mb-surface p-4">
+                            <div className="flex items-center gap-2">
+                                <UserLink userId={comment.userId} username={comment.username} className="shrink-0">
+                                    <Avatar name={comment.username || '익명'} path={comment.avatarPath} size={32} />
+                                </UserLink>
+                                <p className="text-sm text-mb-text-2">
+                                    <UserLink userId={comment.userId} username={comment.username} className="font-semibold text-mb-text hover:underline">{comment.username || '익명'}</UserLink>
+                                    {' · '}{formatDateTime(comment.createdAt)}
+                                </p>
+                            </div>
+
+                            {editingCommentId === comment.id ? (
+                                <div className="mt-2">
+                                    <label htmlFor={`edit-comment-${comment.id}`} className="sr-only">댓글 수정</label>
+                                    <textarea
+                                        id={`edit-comment-${comment.id}`}
+                                        autoFocus
+                                        value={editingComment}
+                                        onChange={(e) => setEditingComment(e.target.value)}
+                                        className={`${FIELD} min-h-24 resize-y`}
+                                    />
+                                    <div className="mt-2 flex justify-end gap-2">
+                                        <Button variant="secondary" onClick={cancelCommentEdit}>취소</Button>
+                                        <Button
+                                            onClick={() => handleUpdateComment(comment.id)}
+                                            loading={commentActionLoadingId === comment.id}
+                                            disabled={!editingComment.trim()}
+                                        >
+                                            {commentActionLoadingId === comment.id ? '저장 중' : '저장'}
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <p className="mt-2 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:anywhere]">
+                                        {comment.content}
+                                    </p>
+                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        {withLikes && !comment.pending ? (
+                                            <LikeButton label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} onClick={() => handleCommentLike(comment.id)} />
+                                        ) : <span />}
+                                        {!comment.pending && user?.username === comment.username && (
+                                            <OwnerActions
+                                                itemLabel="댓글"
+                                                confirming={confirmCommentDeleteId === comment.id}
+                                                loading={commentActionLoadingId === comment.id}
+                                                onEdit={() => startCommentEdit(comment)}
+                                                onRequestDelete={() => setConfirmCommentDeleteId(comment.id)}
+                                                onConfirmDelete={() => handleDeleteComment(comment.id)}
+                                                onCancelDelete={() => setConfirmCommentDeleteId(null)}
+                                            />
+                                        )}
+                                        {!comment.pending && user?.username !== comment.username && (
+                                            <ReportButton targetType={reportType} targetId={comment.id} />
+                                        )}
+                                    </div>
+                                </>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                !commentsFailed && <EmptyState className="mt-3" title="아직 댓글이 없습니다" description="첫 댓글을 남겨 보세요." />
+            )}
+            {!commentsLast && (
+                <div className="mt-3 flex justify-center">
+                    <Button variant="secondary" onClick={loadMoreComments}>댓글 더 보기</Button>
+                </div>
+            )}
+        </section>
+    )
+}

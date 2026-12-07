@@ -1,0 +1,155 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { renderWithProviders } from '../test/render'
+import AdminJobsPage from './AdminJobsPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+
+const ADMIN = { id: 1, username: 'admin', role: 'ADMIN' }
+
+const run = (id, patch = {}) => ({
+    id,
+    job: 'CONCERT_SYNC',
+    trigger: 'SCHEDULE',
+    triggeredBy: null,
+    status: 'SUCCEEDED',
+    startedAt: '2026-12-02T05:30:00',
+    finishedAt: '2026-12-02T05:42:00',
+    summary: '목록 성공, 신규 3건',
+    result: null,
+    error: null,
+    ...patch,
+})
+
+const job = (key, patch = {}) => ({
+    job: key,
+    label: key,
+    group: 'EXTERNAL',
+    schedule: '매일 05:30',
+    nextRunAt: '2026-12-04T05:30:00',
+    enabled: true,
+    manual: { allowed: true, reason: null, availableAt: null },
+    running: null,
+    lastRun: run(10, { job: key }),
+    lastSuccessAt: '2026-12-02T05:42:00',
+    consecutiveFailures: 0,
+    gauges: [],
+    ...patch,
+})
+
+const list = (jobs) => ({
+    jobs,
+    external: { setlistFm: { configured: true, usedToday: 312, dailyLimit: 1000, pausedUntil: null } },
+})
+
+function mockGet(listData, runs = { items: [run(10)] }) {
+    api.get.mockImplementation((url) => {
+        if (url === '/api/admin/jobs') return Promise.resolve({ data: listData })
+        if (String(url).includes('/runs?')) return Promise.resolve({ data: runs })
+        return Promise.reject(new Error(`unexpected ${url}`))
+    })
+}
+
+describe('AdminJobsPage', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('구역별 행에 예약과 마지막 결과를 보이고 연속 실패는 빨간 글자로', async () => {
+        mockGet(list([
+            job('CONCERT_SYNC', {
+                label: '공연 동기화(KOPIS)',
+                lastRun: run(11, { status: 'FAILED', error: 'KopisException 400' }),
+                consecutiveFailures: 2,
+            }),
+            job('CHART_SYNC', { label: '차트 동기화', enabled: false, nextRunAt: null, schedule: '매일 04:00' }),
+            job('STATS_RETENTION', { label: '통계 보관 정리', group: 'CLEANUP', manual: null, schedule: '매일 03:50' }),
+        ]))
+
+        renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs', user: ADMIN })
+
+        const external = await screen.findByRole('region', { name: '외부 데이터' })
+        const concert = within(external).getByRole('button', { name: /공연 동기화\(KOPIS\)/ })
+        expect(within(concert).getByText('실패 · 2회 연속')).toHaveClass('text-mb-danger')
+        expect(within(external).getByRole('button', { name: /차트 동기화/ })).toHaveTextContent('매일 04:00 · 이 서버에서 꺼짐')
+        expect(within(screen.getByRole('region', { name: '정리' })).getByRole('button', { name: /통계 보관 정리/ })).toBeInTheDocument()
+        expect(screen.getByText('312')).toBeInTheDocument()
+    })
+
+    it('#작업으로 열면 그 행이 펼쳐지고 막힌 이유를 단추 옆에 보인다', async () => {
+        mockGet(list([
+            job('CONCERT_SYNC', {
+                label: '공연 동기화(KOPIS)',
+                manual: { allowed: false, reason: '30분 안에 실행한 작업입니다. 14:50부터 다시 실행할 수 있습니다.', availableAt: null },
+                gauges: [{ label: '검수 대기 연결', value: 3, hint: '제안 단계라 공연 화면에 아직 보이지 않음' }],
+            }),
+        ]), { items: [run(10, { trigger: 'MANUAL', triggeredBy: { id: 1, username: 'haengguk' } })] })
+
+        renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs#CONCERT_SYNC', user: ADMIN })
+
+        const toggle = await screen.findByRole('button', { name: /공연 동기화/ })
+        expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        expect(await screen.findByText('수동 · haengguk')).toBeInTheDocument()
+        expect(screen.getByText('검수 대기 연결')).toBeInTheDocument()
+        expect(screen.getByText(/부터 기록한 1회 전부입니다/)).toBeInTheDocument()
+        const runButton = screen.getByRole('button', { name: '지금 실행' })
+        expect(runButton).toBeDisabled()
+        expect(runButton).toHaveAccessibleDescription('30분 안에 실행한 작업입니다. 14:50부터 다시 실행할 수 있습니다.')
+    })
+
+    it('확인 대화상자를 거쳐 실행하고 목록을 다시 받는다', async () => {
+        mockGet(list([job('CONCERT_SYNC', { label: '공연 동기화(KOPIS)' })]))
+        api.post.mockResolvedValue({ data: { runId: 99 } })
+
+        const { events } = renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs#CONCERT_SYNC', user: ADMIN })
+
+        await events.click(await screen.findByRole('button', { name: '지금 실행' }))
+        const dialog = screen.getByRole('dialog', { name: '공연 동기화를 지금 실행할까요?' })
+        expect(dialog).toHaveTextContent('KOPIS 호출이 최대 500회')
+        await events.click(within(dialog).getByRole('button', { name: '지금 실행' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/jobs/CONCERT_SYNC/runs')
+        expect(await screen.findByText('공연 동기화를 시작했습니다')).toBeInTheDocument()
+        await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === '/api/admin/jobs')).toHaveLength(2))
+    })
+
+    it('서버가 막으면 그 이유를 대화상자에 보인다', async () => {
+        mockGet(list([job('CONCERT_SYNC', { label: '공연 동기화(KOPIS)' })]))
+        api.post.mockRejectedValue({ response: { status: 409, data: { code: 'CONFLICT', message: '실행 중입니다. 끝난 뒤에 다시 실행할 수 있습니다.' } } })
+
+        const { events } = renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs#CONCERT_SYNC', user: ADMIN })
+
+        await events.click(await screen.findByRole('button', { name: '지금 실행' }))
+        const dialog = screen.getByRole('dialog')
+        await events.click(within(dialog).getByRole('button', { name: '지금 실행' }))
+
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent('실행 중입니다. 끝난 뒤에 다시 실행할 수 있습니다.')
+    })
+
+    it('실행 중인 작업은 5초마다 다시 읽고 끝나면 토스트로 알린다', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const running = run(50, { status: 'RUNNING', finishedAt: null, startedAt: '2026-12-03T05:30:00' })
+        mockGet(list([job('CONCERT_SYNC', { label: '공연 동기화(KOPIS)', running })]))
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url) => (url === '/api/admin/jobs/runs/50'
+            ? Promise.resolve({ data: { ...running, status: 'SUCCEEDED', finishedAt: '2026-12-03T05:40:00' } })
+            : fallback(url)))
+
+        renderWithProviders(<AdminJobsPage />, {
+            route: '/admin/jobs',
+            user: ADMIN,
+            userEventOptions: { advanceTimers: vi.advanceTimersByTime },
+        })
+
+        expect(await screen.findByText(/실행 중 ·/)).toBeInTheDocument()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(5000)
+        })
+
+        expect(await screen.findByText('공연 동기화 실행이 끝났습니다 · 성공')).toBeInTheDocument()
+        expect(api.get).toHaveBeenCalledWith('/api/admin/jobs/runs/50')
+    })
+})

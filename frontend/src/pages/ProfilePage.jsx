@@ -1,349 +1,310 @@
-import { useState, useEffect } from 'react'
-import { Save, AlertCircle, MessageSquare, Star, Calendar, ArrowRight } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
+import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
+import FeedItem from '../components/home/FeedItem'
+import FollowListDialog from '../components/follow/FollowListDialog'
+import RecentActivity from '../components/follow/RecentActivity'
+import UserLists from '../components/lists/UserLists'
+import DiaryTab from '../components/profile/DiaryTab'
+import ListenLaterTab from '../components/profile/ListenLaterTab'
+import PostRows from '../components/profile/PostRows'
+import ProfileHeader, { ProfileHeaderSkeleton } from '../components/profile/ProfileHeader'
+import { PROFILE_CONTAINER } from '../components/profile/profileLayout'
+import ProfilePicks from '../components/profile/ProfilePicks'
+import RatingSummaryCard from '../components/profile/RatingSummaryCard'
+import { Button, CoverCard, EmptyState, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../components/ui'
+import { logError } from '../utils/logError'
+import { reviewAsFeedItem } from '../utils/reviewFeedItem'
+import useDocumentTitle from '../hooks/useDocumentTitle'
 
-const formatDate = (dateString) =>
-    new Date(dateString).toLocaleDateString('ko-KR', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    })
+const TAB_ITEMS = [
+    { key: 'reviews', label: '리뷰' },
+    { key: 'diary', label: '다이어리' },
+    { key: 'listenLater', label: '나중에 듣기' },
+    { key: 'liked', label: '좋아요한 곡' },
+    { key: 'posts', label: '게시글' },
+    { key: 'lists', label: '리스트' },
+]
 
-const truncate = (text, limit = 90) => {
-    if (!text) return ''
-    return text.length > limit ? `${text.slice(0, limit)}...` : text
+// 한 번에 불러오는 활동(리뷰·좋아요한 곡·게시글) 탭. 다이어리·나중에 듣기·리스트는 탭이 직접 불러옴
+const ACTIVITY_TABS = ['reviews', 'liked', 'posts']
+
+const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
+
+// 좋아요한 곡 그리드
+function SongGrid({ items, emptyTitle, emptyDescription, actionLabel, removingId, onRemove }) {
+    if (items.length === 0) {
+        return <EmptyState title={emptyTitle} description={emptyDescription} actionLabel="곡 찾기" actionTo="/songs" />
+    }
+
+    return (
+        <ul className={GRID}>
+            {items.map((song) => (
+                <li key={song.id} className="min-w-0">
+                    <CoverCard
+                        to={`/songs/${song.itunesTrackId || song.id}`}
+                        cover={song.imageUrl?.replace('100x100', '300x300')}
+                        title={song.title}
+                        artist={song.artist}
+                        averageRating={song.averageRating}
+                        reviewCount={song.reviewCount || 0}
+                    />
+                    <Button
+                        variant="ghost"
+                        className="mt-1 px-2"
+                        onClick={() => onRemove(song)}
+                        loading={removingId === song.id}
+                    >
+                        {actionLabel}
+                    </Button>
+                </li>
+            ))}
+        </ul>
+    )
 }
 
+// 예전 설정 탭 주소(?tab=settings, 소셜 연결 복귀 포함)는 프로필 수정 화면으로 연결
 export default function ProfilePage() {
-    const navigate = useNavigate()
+    const location = useLocation()
+    const [searchParams] = useSearchParams()
+    if ((location.state?.tab ?? searchParams.get('tab')) === 'settings') {
+        const rest = new URLSearchParams(searchParams)
+        rest.delete('tab')
+        const query = rest.toString()
+        return <Navigate to={`/profile/edit${query ? `?${query}` : ''}`} replace state={{ focus: location.state?.focus }} />
+    }
+    return <MyProfile />
+}
 
-    const [userInfo, setUserInfo] = useState({
-        username: '',
-        bio: '',
-    })
-    const [password, setPassword] = useState('')
+function MyProfile() {
+    useDocumentTitle('내 프로필')
+    const [userInfo, setUserInfo] = useState({ id: null, username: '', bio: '', listenCount: null, email: null, emailVerified: false, hasPassword: true, linkedProviders: [] })
+    const [followCounts, setFollowCounts] = useState({ followerCount: null, followingCount: null })
+    const [followDialog, setFollowDialog] = useState(null)
     const [loading, setLoading] = useState(true)
-    const [message, setMessage] = useState({ type: '', text: '' })
-    const [activeTab, setActiveTab] = useState('reviews')
+    const [infoError, setInfoError] = useState(false)
+    const [activityLoading, setActivityLoading] = useState(true)
+    const [activityError, setActivityError] = useState('')
+    const location = useLocation()
+    const [searchParams] = useSearchParams()
+    const navigate = useNavigate()
+    const [activeTab, setActiveTab] = useState(() => {
+        const requested = location.state?.tab ?? searchParams.get('tab')
+        return TAB_ITEMS.some((item) => item.key === requested) ? requested : 'reviews'
+    })
     const [myReviews, setMyReviews] = useState([])
     const [myPosts, setMyPosts] = useState([])
-
-    useEffect(() => {
-        fetchUserInfo()
-        fetchMyActivity()
-    }, [])
+    const [likedSongs, setLikedSongs] = useState([])
+    const [removingSongId, setRemovingSongId] = useState(null)
+    const panelRef = useRef(null)
 
     const fetchUserInfo = async () => {
+        setInfoError(false)
         try {
-            const res = await api.get('/api/users/me')
+            const response = await api.get('/api/users/me')
             setUserInfo({
-                username: res.data.username,
-                bio: res.data.bio || '',
+                id: response.data.id,
+                username: response.data.username,
+                avatarPath: response.data.avatarPath || null,
+                bio: response.data.bio || '',
+                listenCount: response.data.listenCount ?? null,
+                email: response.data.email || null,
+                emailVerified: Boolean(response.data.emailVerified),
+                hasPassword: response.data.hasPassword !== false,
+                linkedProviders: response.data.linkedProviders || [],
             })
-        } catch (err) {
-            console.error('Failed to fetch user info', err)
+            // 팔로워·팔로잉 수는 공개 프로필 응답에만 있음. 실패해도 프로필은 보여 주고 수만 '—'
+            api.get(`/api/users/${response.data.id}`)
+                .then((profile) => setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount }))
+                .catch((countError) => logError('팔로우 수를 불러오지 못했습니다.', countError))
+        } catch (error) {
+            logError('내 정보를 불러오지 못했습니다.', error)
+            setInfoError(true)
         } finally {
             setLoading(false)
         }
     }
 
     const fetchMyActivity = async () => {
+        setActivityLoading(true)
+        setActivityError('')
         try {
-            const [reviewsRes, postsRes] = await Promise.all([
+            const [reviewsResponse, postsResponse, likedResponse] = await Promise.all([
                 api.get('/api/users/me/reviews'),
                 api.get('/api/users/me/posts'),
+                api.get('/api/users/me/liked-songs'),
             ])
-            setMyReviews(reviewsRes.data)
-            setMyPosts(postsRes.data)
-        } catch (err) {
-            console.error('Failed to fetch activity', err)
+            setMyReviews(reviewsResponse.data)
+            setMyPosts(postsResponse.data)
+            setLikedSongs(likedResponse.data)
+        } catch (error) {
+            logError('내 활동을 불러오지 못했습니다.', error)
+            setActivityError('활동 내역을 불러오지 못했습니다.')
+        } finally {
+            setActivityLoading(false)
         }
     }
 
-    const handleUpdate = async (e) => {
-        e.preventDefault()
-        setMessage({ type: '', text: '' })
+    useEffect(() => {
+        fetchUserInfo()
+        fetchMyActivity()
+    }, [])
 
+    const handleRemoveLiked = async (song) => {
+        setRemovingSongId(song.id)
         try {
-            await api.put('/api/users/me', {
-                bio: userInfo.bio,
-                password: password || undefined,
-            })
-            setMessage({ type: 'success', text: '정보가 성공적으로 수정되었습니다.' })
-            setPassword('')
-        } catch (err) {
-            console.error(err)
-            setMessage({ type: 'error', text: '정보 수정에 실패했습니다.' })
+            await api.post(`/api/songs/${song.id}/like`)
+            setLikedSongs((current) => current.filter((item) => item.id !== song.id))
+            // 누른 버튼이 사라지므로 목록 영역으로 포커스를 옮긴다.
+            panelRef.current?.focus()
+        } catch (error) {
+            logError('곡 활동을 변경하지 못했습니다.', error)
+            setActivityError('곡 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        } finally {
+            setRemovingSongId(null)
         }
     }
+
+    // 다이어리 기록을 지우면 통계의 들은 기록 수를 맞추고, 사라진 버튼 대신 목록 영역으로 포커스를 옮김
+    const handleDiaryRemoved = () => {
+        setUserInfo((current) => ({ ...current, listenCount: current.listenCount == null ? null : Math.max(0, current.listenCount - 1) }))
+        panelRef.current?.focus()
+    }
+
+    const openEmailSettings = () => navigate('/profile/edit', { state: { focus: 'email' } })
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-transparent px-6 pt-28 text-center text-[var(--mmo-muted)]">
-                마이페이지를 불러오는 중입니다.
+            <div aria-busy="true">
+                <ProfileHeaderSkeleton />
+                <div className={`${PROFILE_CONTAINER} pb-16 pt-8`}>
+                    <Skeleton height={300} borderRadius={8} />
+                </div>
             </div>
         )
     }
 
-    return (
-        <div className="min-h-screen bg-transparent pb-16 pt-24 text-[var(--mmo-ink)]">
-            <div className="mx-auto max-w-7xl px-6">
-                <div className="grid gap-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-14">
-                    <aside className="h-fit lg:sticky lg:top-28">
-                        <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                            My page
-                        </p>
-                        <h1 className="font-display balance-keep mt-4 max-w-[10ch] text-[2.8rem] font-extrabold leading-[1.02] tracking-[-0.055em] text-[var(--mmo-ink)] sm:text-[3.2rem]">
-                            {userInfo.username}
-                        </h1>
-
-                        <div className="mt-8 flex h-28 w-28 items-center justify-center border border-[color:var(--mmo-rule)] bg-[var(--mmo-paper-deep)] text-4xl font-extrabold text-[var(--mmo-ink)]">
-                            {userInfo.username?.charAt(0)?.toUpperCase() || 'M'}
-                        </div>
-
-                        <div className="mt-6 space-y-4 border-t border-[color:var(--mmo-rule)] pt-5 text-sm leading-7 text-[var(--mmo-muted)]">
-                            <div>{userInfo.bio || '아직 소개글이 없습니다.'}</div>
-                        </div>
-
-                        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-[color:var(--mmo-rule)] pt-5">
-                            <div>
-                                <div className="font-display text-[2.3rem] font-bold leading-none tracking-[-0.05em] text-[var(--mmo-ink)]">
-                                    {myReviews.length}
-                                </div>
-                                <div className="mt-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                    Reviews
-                                </div>
-                            </div>
-                            <div>
-                                <div className="font-display text-[2.3rem] font-bold leading-none tracking-[-0.05em] text-[var(--mmo-ink)]">
-                                    {myPosts.length}
-                                </div>
-                                <div className="mt-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                    Posts
-                                </div>
-                            </div>
-                        </div>
-                    </aside>
-
-                    <section className="space-y-12 border-t border-[color:var(--mmo-rule)] pt-8">
-                        <section>
-                            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-                                <div>
-                                    <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                                        Profile
-                                    </p>
-                                    <h2 className="font-display mt-3 text-[2.3rem] font-bold tracking-[-0.05em] text-[var(--mmo-ink)] md:text-[3rem]">
-                                        내 정보 수정
-                                    </h2>
-                                </div>
-                                <div className="text-sm leading-7 text-[var(--mmo-muted)]">
-                                    닉네임은 변경할 수 없고 소개글과 비밀번호만 수정할 수 있습니다.
-                                </div>
-                            </div>
-
-                            <form onSubmit={handleUpdate} className="mt-8">
-                                <div className="border-y border-[color:var(--mmo-rule)]">
-                                    <div className="grid gap-5 border-b border-[color:var(--mmo-rule)] py-6 lg:grid-cols-[170px_minmax(0,1fr)]">
-                                        <label className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                            Username
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={userInfo.username}
-                                            disabled
-                                            className="w-full border-b border-[color:var(--mmo-rule)] bg-transparent px-0 py-3 text-[1.1rem] text-[var(--mmo-muted)] outline-none"
-                                        />
-                                    </div>
-
-                                    <div className="grid gap-5 border-b border-[color:var(--mmo-rule)] py-6 lg:grid-cols-[170px_minmax(0,1fr)]">
-                                        <label className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                            Bio
-                                        </label>
-                                        <textarea
-                                            value={userInfo.bio}
-                                            onChange={(e) => setUserInfo({ ...userInfo, bio: e.target.value })}
-                                            className="h-28 w-full border border-[color:var(--mmo-rule)] bg-transparent px-4 py-4 text-base leading-8 text-[var(--mmo-ink)] outline-none placeholder:text-[#988d82] resize-none"
-                                            placeholder="나를 표현하는 한 줄 소개를 입력하세요."
-                                        />
-                                    </div>
-
-                                    <div className="grid gap-5 py-6 lg:grid-cols-[170px_minmax(0,1fr)]">
-                                        <div>
-                                            <div className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                                Password
-                                            </div>
-                                            <div className="mt-4 inline-flex items-start gap-2 text-sm leading-7 text-[var(--mmo-muted)]">
-                                                <AlertCircle className="mt-1 h-4 w-4 shrink-0" />
-                                                새 비밀번호를 입력한 경우에만 변경됩니다.
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <input
-                                                type="password"
-                                                value={password}
-                                                onChange={(e) => setPassword(e.target.value)}
-                                                className="w-full border-b border-[color:var(--mmo-rule)] bg-transparent px-0 py-3 text-[1.1rem] text-[var(--mmo-ink)] outline-none placeholder:text-[#988d82]"
-                                                placeholder="새 비밀번호 입력"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {message.text && (
-                                    <div
-                                        className={`mt-5 text-sm leading-7 ${
-                                            message.type === 'success'
-                                                ? 'text-[var(--mmo-accent)]'
-                                                : 'text-[#a84635]'
-                                        }`}
-                                    >
-                                        {message.text}
-                                    </div>
-                                )}
-
-                                <div className="flex justify-end pt-8">
-                                    <button
-                                        type="submit"
-                                        className="inline-flex items-center gap-2 border-b-2 border-[var(--mmo-ink)] pb-2 text-[12px] font-semibold uppercase tracking-[0.28em] text-[var(--mmo-ink)] transition-colors hover:text-[var(--mmo-accent)]"
-                                    >
-                                        <Save className="h-4 w-4" />
-                                        저장하기
-                                    </button>
-                                </div>
-                            </form>
-                        </section>
-
-                        <section className="border-t border-[color:var(--mmo-rule)] pt-8">
-                            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-                                <div>
-                                    <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                                        Activity
-                                    </p>
-                                    <h2 className="font-display mt-3 text-[2.3rem] font-bold tracking-[-0.05em] text-[var(--mmo-ink)] md:text-[3rem]">
-                                        내 활동
-                                    </h2>
-                                </div>
-
-                                <div className="flex gap-6 border-b border-[color:var(--mmo-rule)] pb-2">
-                                    <button
-                                        onClick={() => setActiveTab('reviews')}
-                                        className={`text-[11px] uppercase tracking-[0.28em] transition-colors ${
-                                            activeTab === 'reviews'
-                                                ? 'text-[var(--mmo-ink)]'
-                                                : 'text-[var(--mmo-muted)] hover:text-[var(--mmo-ink)]'
-                                        }`}
-                                    >
-                                        나의 리뷰
-                                    </button>
-                                    <button
-                                        onClick={() => setActiveTab('posts')}
-                                        className={`text-[11px] uppercase tracking-[0.28em] transition-colors ${
-                                            activeTab === 'posts'
-                                                ? 'text-[var(--mmo-ink)]'
-                                                : 'text-[var(--mmo-muted)] hover:text-[var(--mmo-ink)]'
-                                        }`}
-                                    >
-                                        나의 게시글
-                                    </button>
-                                </div>
-                            </div>
-
-                            {activeTab === 'reviews' && (
-                                <div className="mt-6 border-b border-[color:var(--mmo-rule)]">
-                                    {myReviews.length > 0 ? (
-                                        myReviews.map((review) => (
-                                            <button
-                                                key={review.id}
-                                                type="button"
-                                                onClick={() => navigate(`/songs/${review.songId}`)}
-                                                className="group grid w-full gap-5 border-t border-[color:var(--mmo-rule)] py-6 text-left transition-colors hover:bg-[rgba(23,19,16,0.03)] lg:grid-cols-[88px_minmax(0,1fr)_130px]"
-                                            >
-                                                <img
-                                                    src={review.songImageUrl || 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=2070&auto=format&fit=crop'}
-                                                    alt={review.songTitle}
-                                                    className="h-[88px] w-[88px] object-cover"
-                                                />
-                                                <div className="min-w-0">
-                                                    <div className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                                        Review
-                                                    </div>
-                                                    <h3 className="font-display mt-2 truncate text-[1.8rem] leading-[1.06] tracking-[-0.045em] text-[var(--mmo-ink)]">
-                                                        {review.songTitle}
-                                                    </h3>
-                                                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[var(--mmo-accent)]">
-                                                        {[...Array(review.rating)].map((_, index) => (
-                                                            <Star key={index} className="h-4 w-4 fill-current" />
-                                                        ))}
-                                                    </div>
-                                                    <p className="mt-3 text-base leading-8 text-[var(--mmo-muted)]">
-                                                        {truncate(review.comment)}
-                                                    </p>
-                                                </div>
-                                                <div className="flex flex-col items-start gap-3 text-sm leading-7 text-[var(--mmo-muted)] lg:items-end">
-                                                    <span>{formatDate(review.createdAt)}</span>
-                                                    <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.28em] transition-colors group-hover:text-[var(--mmo-ink)]">
-                                                        상세 보기
-                                                        <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                                                    </span>
-                                                </div>
-                                            </button>
-                                        ))
-                                    ) : (
-                                        <div className="py-16 text-center text-[var(--mmo-muted)]">
-                                            작성한 리뷰가 없습니다.
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {activeTab === 'posts' && (
-                                <div className="mt-6 border-b border-[color:var(--mmo-rule)]">
-                                    {myPosts.length > 0 ? (
-                                        myPosts.map((post) => (
-                                            <button
-                                                key={post.id}
-                                                type="button"
-                                                onClick={() => navigate(`/board/${post.id}`)}
-                                                className="group grid w-full gap-5 border-t border-[color:var(--mmo-rule)] py-6 text-left transition-colors hover:bg-[rgba(23,19,16,0.03)] lg:grid-cols-[160px_minmax(0,1fr)_130px]"
-                                            >
-                                                <div className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                                    {post.category === 'RECOMMEND' ? 'Song pick' : 'Free board'}
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <h3 className="font-display text-[1.9rem] leading-[1.06] tracking-[-0.045em] text-[var(--mmo-ink)]">
-                                                        {post.title}
-                                                    </h3>
-                                                    <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-[var(--mmo-muted)]">
-                                                        <span className="inline-flex items-center gap-1.5">
-                                                            <Calendar className="h-4 w-4" />
-                                                            {formatDate(post.createdAt)}
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-1.5">
-                                                            <MessageSquare className="h-4 w-4" />
-                                                            댓글 {post.commentCount || 0}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-start text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] lg:justify-end">
-                                                    <span className="inline-flex items-center gap-2 transition-colors group-hover:text-[var(--mmo-ink)]">
-                                                        상세 보기
-                                                        <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                                                    </span>
-                                                </div>
-                                            </button>
-                                        ))
-                                    ) : (
-                                        <div className="py-16 text-center text-[var(--mmo-muted)]">
-                                            작성한 게시글이 없습니다.
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </section>
-                    </section>
-                </div>
+    if (infoError) {
+        return (
+            <div className={`${PROFILE_CONTAINER} pb-16 pt-10`}>
+                <EmptyState
+                    title="프로필을 불러오지 못했습니다"
+                    description="네트워크 상태를 확인하고 다시 시도해 주세요."
+                    actionLabel="다시 시도"
+                    onAction={() => { setLoading(true); fetchUserInfo() }}
+                />
             </div>
-        </div>
+        )
+    }
+
+    const known = !activityLoading && !activityError
+    const count = (items) => (known ? items.length : null)
+    const stats = [
+        { label: '리뷰', value: count(myReviews) },
+        { label: '좋아요한 곡', value: count(likedSongs) },
+        { label: '들은 기록', value: userInfo.listenCount },
+        { label: '게시글', value: count(myPosts) },
+    ]
+
+    return (
+        <>
+            <ProfileHeader
+                username={userInfo.username}
+                avatarPath={userInfo.avatarPath}
+                onAvatarChanged={(avatarPath) => setUserInfo((current) => ({ ...current, avatarPath }))}
+                bio={userInfo.bio}
+                {...followCounts}
+                onOpenFollow={setFollowDialog}
+                stats={stats}
+                action={(
+                    <div className="flex gap-2">
+                        <Button variant="secondary" className="h-12 flex-1" to="/profile/edit" state={{ focus: 'bio' }}>프로필 수정</Button>
+                        <Button variant="secondary" className="h-12" to="/welcome/3">선호 장르 바꾸기</Button>
+                    </div>
+                )}
+            />
+            {/* 머리 띠 아래 본문. 첫 구역이 mt-6을 가져 띠와 32px 간격 */}
+            <div className={`${PROFILE_CONTAINER} pb-16 pt-2`}>
+            <EmailVerifyBanner
+                email={userInfo.email}
+                verified={userInfo.emailVerified}
+                onRegister={openEmailSettings}
+                className="mt-6"
+            />
+
+            <ProfilePicks userId={userInfo.id} editable />
+
+            <RecentActivity userId={userInfo.id} />
+
+            <Tabs className="mt-6" label="내 활동" idBase="my-activity" value={activeTab} onChange={setActiveTab} items={TAB_ITEMS} />
+
+            <div {...tabPanelProps('my-activity', activeTab)} ref={panelRef} tabIndex={-1} className="mt-6 outline-none">
+                {ACTIVITY_TABS.includes(activeTab) && activityError && (
+                    <div className="mb-4 flex items-center gap-2">
+                        <ErrorNotice>{activityError}</ErrorNotice>
+                        <Button variant="ghost" className="h-11 px-3" onClick={fetchMyActivity}>다시 불러오기</Button>
+                    </div>
+                )}
+
+                {ACTIVITY_TABS.includes(activeTab) && activityLoading && (
+                    <div className="space-y-3" aria-busy="true">
+                        <Skeleton height={140} borderRadius={8} count={2} />
+                    </div>
+                )}
+
+                {activeTab === 'reviews' && !activityLoading && (
+                    myReviews.length > 0 ? (
+                        <>
+                        <RatingSummaryCard url="/api/users/me/rating-stats" className="mb-4" />
+                        <ul className="space-y-3">
+                            {myReviews.map((review) => (
+                                <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} /></li>
+                            ))}
+                        </ul>
+                        </>
+                    ) : (
+                        <EmptyState title="작성한 리뷰가 없습니다" description="곡을 찾아 첫 평점과 리뷰를 남겨 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                    )
+                )}
+
+                {activeTab === 'liked' && !activityLoading && (
+                    <SongGrid
+                        items={likedSongs}
+                        emptyTitle="좋아요한 곡이 없습니다"
+                        emptyDescription="마음에 드는 곡에 좋아요를 눌러 보세요."
+                        actionLabel="좋아요 취소"
+                        removingId={removingSongId}
+                        onRemove={handleRemoveLiked}
+                    />
+                )}
+
+                {activeTab === 'posts' && !activityLoading && (
+                    <PostRows
+                        posts={myPosts}
+                        empty={<EmptyState title="작성한 게시글이 없습니다" description="커뮤니티에 첫 글을 남겨 보세요." actionLabel="글쓰기" actionTo="/board/write" />}
+                    />
+                )}
+
+                {activeTab === 'diary' && <DiaryTab userId={userInfo.id} mine onRemoved={handleDiaryRemoved} />}
+
+                {activeTab === 'listenLater' && <ListenLaterTab userId={userInfo.id} mine onRemoved={() => panelRef.current?.focus()} />}
+
+                {activeTab === 'lists' && <UserLists userId={userInfo.id} mine />}
+
+            </div>
+
+            {followDialog && (
+                <FollowListDialog
+                    userId={userInfo.id}
+                    username={userInfo.username}
+                    initialTab={followDialog}
+                    mine
+                    onMyFollowingChange={(delta) => setFollowCounts((current) => ({ ...current, followingCount: Math.max(0, (current.followingCount ?? 0) + delta) }))}
+                    onClose={() => setFollowDialog(null)}
+                />
+            )}
+            </div>
+        </>
     )
 }

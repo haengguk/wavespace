@@ -43,3 +43,24 @@ out/
 frontend/.env
 src/main/resources/application-local.properties
 src/main/resources/application-*.local.properties
+
+### Local Runtime Data ###
+/data/
+/.ops/
+*.age
+*.dump
+*.backup
+/.codex
+/.codex-log/
+
+### Docs (local only) ###
+/docs/design/
+/docs/plan/
+/docs/qa/
+/docs/velog/
+
+# Claude Code 로컬 설정
+/.claude/
+
+# 로컬 실행 스크립트
+/dev.ps1

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap');
+@import './pretendard.css';
 
 @tailwind base;
 @tailwind components;
@@ -6,44 +6,764 @@
 
 @layer base {
   :root {
-    --mmo-paper: #f3ede2;
-    --mmo-paper-deep: #e6dac7;
-    --mmo-ink: #171310;
-    --mmo-muted: #6b6157;
-    --mmo-accent: #9f4332;
-    --mmo-accent-soft: #ccb3a4;
-    --mmo-rule: rgba(23, 19, 16, 0.14);
-    --mmo-shadow: rgba(23, 19, 16, 0.08);
+    --mb-bg: #f2f3f5;
+    --mb-surface: #ffffff;
+    --mb-surface-2: #f7f8fa;
+    --mb-border: #e3e5e8;
+    --mb-input-border: #8a9097;
+    --mb-text: #16181b;
+    --mb-text-2: #5e6369;
+    --mb-accent: #0077cc;
+    --mb-accent-hover: #0066b0;
+    --mb-accent-soft: #e6f2fb;
+    --mb-accent-text: #0066b0;
+    --mb-star: #f5a800;
+    --mb-star-edge: #b87e00;
+    --mb-danger: #c62828;
+
+    /* 아바타 데이터 색 10쌍(바탕 / 글자, 모두 7:1 이상). 작성자 구별 전용이라 버튼·배지에 쓰지 않음 */
+    --mb-avatar-blue: #dbeafe;
+    --mb-avatar-blue-ink: #1e40af;
+    --mb-avatar-violet: #ede9fe;
+    --mb-avatar-violet-ink: #5b21b6;
+    --mb-avatar-pink: #fce7f3;
+    --mb-avatar-pink-ink: #9d174d;
+    --mb-avatar-orange: #ffedd5;
+    --mb-avatar-orange-ink: #9a3412;
+    --mb-avatar-amber: #fef3c7;
+    --mb-avatar-amber-ink: #92400e;
+    --mb-avatar-green: #dcfce7;
+    --mb-avatar-green-ink: #166534;
+    --mb-avatar-teal: #ccfbf1;
+    --mb-avatar-teal-ink: #115e59;
+    --mb-avatar-cyan: #cffafe;
+    --mb-avatar-cyan-ink: #155e75;
+    --mb-avatar-rose: #ffe4e6;
+    --mb-avatar-rose-ink: #9f1239;
+    --mb-avatar-indigo: #e0e7ff;
+    --mb-avatar-indigo-ink: #3730a3;
+
+    /* 로고 파형의 브랜드 자산 색. UI 코발트를 대신하지 않음 */
+    --mb-logo: #0001fb;
+
+    /* 구글 로그인 버튼 공식 Light 테마 색. 제공자 가이드를 따르는 예외라 다른 곳에 쓰지 않음 */
+    --social-google-fill: #ffffff;
+    --social-google-border: #747775;
+    --social-google-text: #1f1f1f;
+    --social-google-hover: #eeeeee;
+    --social-google-press: #e6e6e6;
+
+    /* 카카오 로그인 버튼 디자인 가이드 색. 구글과 같은 예외 */
+    --social-kakao-fill: #fee500;
+    --social-kakao-symbol: #000000;
+    --social-kakao-text: rgba(0, 0, 0, 0.85);
+
+    /* 모션: 지속 시간과 이징(SEED Design 수치) */
+    --mb-dur-1: 100ms;
+    --mb-dur-2: 150ms;
+    --mb-dur-3: 200ms;
+    --mb-dur-4: 250ms;
+    --mb-dur-5: 300ms;
+    --mb-ease-standard: cubic-bezier(0.35, 0, 0.35, 1);
+    --mb-ease-enter: cubic-bezier(0, 0, 0.15, 1);
+    --mb-ease-exit: cubic-bezier(0.35, 0, 1, 1);
+    --mb-ease-expressive: cubic-bezier(0.03, 0.4, 0.1, 1);
+
+    /* 스프링: linear()를 못 쓰는 브라우저에서는 근사 cubic-bezier로 내려앉는다 */
+    --mb-spring-settle: cubic-bezier(0.22, 1.1, 0.36, 1);
+    --mb-spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --mb-spring-fade: cubic-bezier(0.2, 1, 0.3, 1);
+    --mb-spring-soft: cubic-bezier(0.22, 1.05, 0.36, 1);
+    --mb-spring-lead: cubic-bezier(0.16, 1.05, 0.3, 1);
+    --mb-spring-trail: cubic-bezier(0.3, 1.05, 0.4, 1);
+    --mb-spring-settle-time: 680ms;
+    --mb-spring-pop-time: 970ms;
+    --mb-spring-fade-time: 460ms;
+    --mb-spring-soft-time: 560ms;
+    --mb-spring-lead-time: 460ms;
+    --mb-spring-trail-time: 800ms;
+  }
+
+  @supports (transition-timing-function: linear(0, 1)) {
+    :root {
+      --mb-spring-settle: linear(0, 0.037, 0.127, 0.248, 0.381, 0.515, 0.639, 0.748, 0.841, 0.915, 0.971, 1.012, 1.039, 1.055, 1.063, 1.063, 1.06, 1.053, 1.045, 1.036, 1.028, 1.02, 1.014, 1.008, 1.004, 1.001, 0.999, 0.997, 0.996, 0.996, 0.996, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 0.999, 1, 1, 1);
+      --mb-spring-pop: linear(0, 0.137, 0.44, 0.789, 1.073, 1.251, 1.307, 1.269, 1.178, 1.07, 0.982, 0.925, 0.906, 0.916, 0.943, 0.977, 1.004, 1.022, 1.029, 1.026, 1.018, 1.008, 0.999, 0.993, 0.991, 0.992, 0.994, 0.997, 1, 1.002, 1.003, 1.003, 1.002, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 1, 1);
+      --mb-spring-fade: linear(0, 0.042, 0.139, 0.264, 0.391, 0.518, 0.633, 0.728, 0.809, 0.873, 0.921, 0.957, 0.983, 1, 1.011, 1.016, 1.019, 1.019, 1.017, 1.015, 1.013, 1.01, 1.008, 1.006, 1.004, 1.003, 1.002, 1.001, 1.001, 1, 1, 1);
+      --mb-spring-soft: linear(0, 0.029, 0.096, 0.188, 0.295, 0.402, 0.505, 0.602, 0.692, 0.767, 0.831, 0.884, 0.927, 0.96, 0.985, 1.004, 1.016, 1.024, 1.028, 1.029, 1.029, 1.027, 1.025, 1.022, 1.019, 1.015, 1.012, 1.01, 1.007, 1.006, 1.004, 1.002, 1.001, 1.001, 1, 1, 0.999, 1);
+      --mb-spring-lead: linear(0, 0.06, 0.196, 0.361, 0.52, 0.667, 0.788, 0.878, 0.946, 0.991, 1.017, 1.031, 1.036, 1.035, 1.031, 1.025, 1.019, 1.014, 1.009, 1.005, 1.003, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 1, 1);
+      --mb-spring-trail: linear(0, 0.034, 0.119, 0.232, 0.358, 0.484, 0.603, 0.709, 0.8, 0.874, 0.933, 0.978, 1.009, 1.03, 1.043, 1.049, 1.05, 1.047, 1.042, 1.036, 1.03, 1.024, 1.018, 1.013, 1.009, 1.005, 1.003, 1.001, 0.999, 0.998, 0.998, 0.998, 0.998, 0.998, 0.998, 0.998, 0.999, 0.999, 0.999, 0.999, 1);
+    }
   }
 }
 
 @layer base {
+  /* 짧은 화면과 긴 화면을 오갈 때 스크롤바가 생기고 사라지며 본문이 좌우로 밀리지 않도록 자리 고정 */
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  /* Radix 선택창·대화상자의 스크롤 잠금이 스크롤바 폭만큼 body에 오른쪽 여백을 더하는데, 위의 자리 고정으로 이미 비워 둔 폭이라
+     두 번 빠지며 본문이 좌우로 흔들림. 잠금 중에도 여백을 더하지 않음 */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+
   body {
-    background:
-      radial-gradient(circle at top left, rgba(159, 67, 50, 0.12), transparent 28%),
-      radial-gradient(circle at bottom right, rgba(110, 81, 53, 0.08), transparent 24%),
-      var(--mmo-paper);
-    color: var(--mmo-ink);
-    font-family: 'Manrope', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: var(--mb-bg);
+    color: var(--mb-text);
+    font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    word-break: keep-all;
+    font-variant-numeric: tabular-nums;
     @apply antialiased;
   }
-}
 
-@layer utilities {
-  .balance-keep {
-    word-break: keep-all;
-    overflow-wrap: normal;
-    text-wrap: balance;
+  h1, h2, h3 {
+    line-height: 1.3;
   }
-}
-
-.font-display {
-  font-family: 'Manrope', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
 
 ::selection {
-  background: rgba(159, 67, 50, 0.16);
-  color: var(--mmo-ink);
+  background: var(--mb-accent-soft);
+  color: var(--mb-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--mb-accent);
+  outline-offset: 2px;
+}
+
+/* 라우트 이동 때 프로그램으로 옮긴 제목 포커스에는 고리를 그리지 않는다. */
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* 금방 끝나는 로딩에서 회색 블록이 번쩍이지 않도록 잠시 뒤에 서서히 표시. 자리는 처음부터 차지해 배치 변화 없음 */
+@keyframes mb-skeleton-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.react-loading-skeleton {
+  animation: mb-skeleton-in var(--mb-dur-5) var(--mb-ease-enter) 200ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-loading-skeleton { animation-duration: 1ms; }
+}
+
+@keyframes mb-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.mb-bar {
+  transform-origin: bottom;
+  animation: mb-grow var(--mb-dur-5) var(--mb-ease-enter);
+}
+
+/* 커버 색이 번진 면 위의 보조 글자. 회색 대신 반투명 잉크라 바탕 색을 머금고, 커버 번짐 30% 이하에서 4.5:1 유지 */
+.mb-tint {
+  --mb-text-2: rgb(22 24 27 / 0.72);
+}
+
+/* 눌림 축소 */
+.mb-press {
+  transition: transform var(--mb-dur-2) var(--mb-ease-standard), background-color var(--mb-dur-1), color var(--mb-dur-1);
+}
+.mb-press:active:not(:disabled) { transform: scale(0.94); }
+
+/* 랜딩 카드: 포인터 기기에서만 2px 올라가고 바탕이 surface-2로 바뀐다 */
+.mb-lift { transition: transform var(--mb-dur-2) var(--mb-ease-standard), background-color var(--mb-dur-2) var(--mb-ease-standard); }
+@media (hover: hover) {
+  .mb-lift:hover { transform: translateY(-2px); background-color: var(--mb-surface-2); }
+}
+
+/* 리뷰 카드: 카드 전체가 리뷰 상세 링크라 포인터 기기에서 올리면 바탕만 surface-2로.
+   카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg */
+.mb-card-hover { cursor: pointer; transition: background-color var(--mb-dur-1) var(--mb-ease-standard); }
+@media (hover: hover) {
+  .mb-card-hover:hover { background-color: var(--mb-surface-2); }
+  .mb-card-hover .hover\:bg-mb-surface-2:hover { background-color: var(--mb-bg); }
+}
+
+/* 커버 링크: 포인터 기기에서 올리면 커버만 2px 위로 */
+.mb-cover-lift { transition: transform var(--mb-dur-2) var(--mb-ease-standard); }
+@media (hover: hover) {
+  .group:hover .mb-cover-lift { transform: translateY(-2px); }
+}
+
+/* 검색 팔레트·선택 상자 활성 행: 배경 하나가 settle 스프링으로 행 사이 이동 */
+.mb-cmd-active, .mb-select-active {
+  transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle), height var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+
+/* 선택 상자 팝오버: 트리거 쪽 모서리에서 fade 스프링으로 열리고 짧은 exit 곡선으로 닫힘. 불투명도는 넘침 없는 곡선에 따로.
+   닫힘 키프레임이 끝날 때까지 Radix Presence가 목록 유지. 위로 뒤집혀 열리면 아래에서 등장 */
+.mb-select-pop { transform-origin: var(--radix-select-content-transform-origin); }
+.mb-select-pop[data-side='top'] { --mb-pop-y: 4px; }
+/* 내비 음악 메뉴 패널도 같은 열림·닫힘. 단추 왼쪽 아래 모서리 기준 */
+.mb-menu-pop { transform-origin: top left; }
+.mb-select-pop[data-state='open'], .mb-menu-pop[data-state='open'] {
+  animation: mb-select-in var(--mb-spring-fade-time) var(--mb-spring-fade) both, mb-step-fade var(--mb-dur-2) var(--mb-ease-enter) both;
+}
+.mb-select-pop[data-state='closed'], .mb-menu-pop[data-state='closed'] {
+  animation: mb-select-out var(--mb-dur-1) var(--mb-ease-exit) both;
+}
+@keyframes mb-select-in {
+  from { transform: translateY(var(--mb-pop-y, -4px)) scale(0.95); }
+  to { transform: none; }
+}
+@keyframes mb-select-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(var(--mb-pop-y, -4px)) scale(0.95); }
+}
+.mb-kbd {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--mb-border);
+  border-radius: 4px;
+  background: var(--mb-surface-2);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+  text-align: center;
+  color: var(--mb-text-2);
+}
+
+/* 메뉴바 로고: 화면 내용을 받는 동안 새로고침 시작 화면과 같은 파형 */
+@keyframes mb-logo-wave {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.45); }
+}
+.mb-logo-wave rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mb-logo-wave[data-playing] rect {
+  animation: mb-logo-wave 1100ms cubic-bezier(0.35, 0, 0.35, 1) infinite;
+}
+.mb-logo-wave[data-playing] rect:nth-child(2), .mb-logo-wave[data-playing] rect:nth-child(6) { animation-delay: 110ms; }
+.mb-logo-wave[data-playing] rect:nth-child(3), .mb-logo-wave[data-playing] rect:nth-child(5) { animation-delay: 220ms; }
+.mb-logo-wave[data-playing] rect:nth-child(4) { animation-delay: 330ms; }
+
+/* 재생 중 막대: 로고 파형과 같은 오르내림을 아래 기준으로. 막대마다 주기를 달리해 소리처럼 보이게 함 */
+.mb-eq i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: mb-logo-wave 900ms var(--mb-ease-standard) infinite;
+}
+.mb-eq i:nth-child(2) { animation-duration: 700ms; animation-delay: -200ms; }
+.mb-eq i:nth-child(3) { animation-duration: 1100ms; animation-delay: -450ms; }
+
+/* 미리듣기 막대: 아래에서 올라오고 닫을 때는 짧은 exit 곡선. 넘침이 있으면 아래 틈이 보여 넘침 없는 감속 곡선 사용 */
+.mb-player { animation: mb-player-in var(--mb-dur-5) var(--mb-ease-expressive) both; }
+.mb-player[data-closing] { animation: mb-player-out var(--mb-dur-2) var(--mb-ease-exit) both; }
+@keyframes mb-player-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes mb-player-out {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
+
+/* 미리듣기 막대가 열려 있으면 그 높이만큼 본문·토스트·하단 고정 막대를 올림(위 테두리 1px 포함) */
+:root { --mb-player-h: 0px; }
+html[data-player] { --mb-player-h: calc(65px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  html[data-player] { --mb-player-h: calc(73px + env(safe-area-inset-bottom)); }
+}
+html[data-player] body { padding-bottom: var(--mb-player-h); }
+
+/* 탐색·음량 막대: 4px 트랙의 지나온 부분은 코발트, 남은 부분은 입력칸과 같은 3:1 회색.
+   손잡이는 올리거나 잡거나 포커스할 때만 보이고 눌리는 높이는 24px */
+.mb-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.mb-range:disabled { cursor: default; }
+.mb-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--mb-accent) var(--mb-range-fill, 0%), var(--mb-input-border) var(--mb-range-fill, 0%));
+}
+.mb-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--mb-input-border);
+}
+.mb-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--mb-accent);
+}
+.mb-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 9999px;
+  background: var(--mb-accent);
+  transform: scale(0);
+  transition: transform var(--mb-dur-2) var(--mb-ease-standard);
+}
+.mb-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--mb-accent);
+  transform: scale(0);
+  transition: transform var(--mb-dur-2) var(--mb-ease-standard);
+}
+.mb-range:not(:disabled):hover::-webkit-slider-thumb,
+.mb-range:focus-visible::-webkit-slider-thumb,
+.mb-range:active::-webkit-slider-thumb { transform: scale(1); }
+.mb-range:not(:disabled):hover::-moz-range-thumb,
+.mb-range:focus-visible::-moz-range-thumb,
+.mb-range:active::-moz-range-thumb { transform: scale(1); }
+
+/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 카드에 올리면 장마다 4px씩 settle로 벌어짐 */
+.mb-fan { display: flex; }
+.mb-fan-item {
+  width: var(--fan-size);
+  height: var(--fan-size);
+  flex: none;
+  border-radius: 4px;
+  outline: 2px solid var(--mb-surface);
+  transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+.mb-fan-item + .mb-fan-item { margin-left: calc(var(--fan-step) - var(--fan-size)); }
+@media (hover: hover) {
+  .group:hover .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
+}
+
+/* 글쓰기 첨부 곡: 고른 곡 카드가 시트 머리에 settle 스프링으로 내려앉음 */
+@keyframes mb-attach-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.mb-attach-in {
+  transform-origin: top left;
+  animation: mb-attach-in var(--mb-spring-settle-time) var(--mb-spring-settle) both;
+}
+
+/* 사용자 미리보기 카드: 4px 이동하며 나타난다(위로 뒤집히면 반대 방향) */
+@keyframes mb-preview-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mb-preview-in-up {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.mb-preview { animation: mb-preview-in var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
+.mb-preview[data-placement='top'] { animation-name: mb-preview-in-up; }
+
+/* 아바타 스택: 가리킨 아바타 3px, 이웃 1px 올라가고 이름 툴팁이 뜬다 */
+.mb-stack-item { transition: transform var(--mb-dur-3) var(--mb-ease-standard); }
+.mb-stack-tip { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-stack-item:has(:focus-visible) { z-index: 1; transform: translateY(-3px); }
+.mb-stack-item:has(:focus-visible) .mb-stack-tip { opacity: 1; }
+.mb-stack-item:has(:focus-visible) + .mb-stack-item,
+.mb-stack-item:has(+ .mb-stack-item :focus-visible) { transform: translateY(-1px); }
+@media (hover: hover) {
+  .mb-stack-item:hover { z-index: 1; transform: translateY(-3px); }
+  .mb-stack-item:hover .mb-stack-tip { opacity: 1; }
+  .mb-stack-item:hover + .mb-stack-item,
+  .mb-stack-item:has(+ .mb-stack-item:hover) { transform: translateY(-1px); }
+}
+
+/* 더 보기 화살표:링크나 버튼에 올리거나 포커스하면 2px 오른쪽으로 */
+.mb-more-arrow { transition: transform var(--mb-dur-2) var(--mb-ease-standard); }
+@media (hover: hover) {
+  .mb-more:hover .mb-more-arrow { transform: translateX(2px); }
+}
+.mb-more:focus-visible .mb-more-arrow { transform: translateX(2px); }
+
+/* 바깥으로 나가는 링크(예매처·지도·출처)의 화살표는 나가는 방향인 오른쪽 위로 2px */
+.mb-ext-arrow { transition: transform var(--mb-dur-2) var(--mb-ease-standard); }
+@media (hover: hover) {
+  .mb-ext:hover .mb-ext-arrow { transform: translate(2px, -2px); }
+}
+.mb-ext:focus-visible .mb-ext-arrow { transform: translate(2px, -2px); }
+
+/* 공연 포스터: 다 받은 뒤에만 서피스 2 면 위로 드러남. 캐시에서 바로 뜬 이미지는 처음부터 보임 */
+.mb-poster-img { opacity: 0; transition: opacity var(--mb-dur-3) var(--mb-ease-enter); }
+.mb-poster-img[data-loaded] { opacity: 1; }
+
+/* 머리말 배경 사진의 아래 40%에만 까는 어두운 막. 위쪽 사진은 그대로 두고 그 위 흰 이름·통계의 대비 확보 */
+.mb-banner-scrim {
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.55) 45%,
+    rgb(0 0 0 / 0.3) 75%, transparent 100%);
+}
+
+/* 필터 칩은 색만 바뀜. SEED 필터 칩과 같은 150ms 표준 곡선 */
+.mb-chip { transition: background-color var(--mb-dur-2) var(--mb-ease-standard), color var(--mb-dur-2) var(--mb-ease-standard); }
+
+/* 조건을 바꾸는 동안 이전 결과는 자리를 지킨 채 흐려지고, 새 결과는 4px 아래에서 올라옴. 불투명도는 넘치지 않도록 이동과 따로 */
+.mb-results { transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-results[aria-busy='true'] { opacity: 0.5; }
+@keyframes mb-rise-move {
+  from { transform: translateY(4px); }
+  to { transform: none; }
+}
+.mb-rise { animation: mb-rise-move var(--mb-spring-fade-time) var(--mb-spring-fade) both, mb-step-fade var(--mb-dur-4) var(--mb-ease-enter) both; }
+
+@keyframes mb-pop {
+  from { transform: scale(0.72); }
+  to { transform: none; }
+}
+
+/* 좋아요 하트: 눌렸다가(세로로 납작) 튀어 오른다 */
+@keyframes mb-heart-on {
+  from { transform: scale(0.9, 0.7); }
+  to { transform: none; }
+}
+@keyframes mb-heart-off {
+  from { transform: scale(0.92); }
+  to { transform: none; }
+}
+
+.mb-pop { animation: mb-pop var(--mb-spring-pop-time) var(--mb-spring-pop); }
+.mb-star-pop { animation: mb-pop var(--mb-spring-pop-time) var(--mb-spring-pop); }
+.mb-heart-on { animation: mb-heart-on var(--mb-spring-pop-time) var(--mb-spring-pop); }
+.mb-heart-off { animation: mb-heart-off var(--mb-spring-fade-time) var(--mb-spring-fade); }
+
+/* 좋아요 버스트: 점 6개가 빠르게 나가 감속하며 사라진다 */
+@keyframes mb-burst-move {
+  from { transform: rotate(var(--angle)) translateY(-7px) scale(1); }
+  to { transform: rotate(var(--angle)) translateY(-17px) scale(0.5); }
+}
+@keyframes mb-burst-fade {
+  0%, 35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.mb-burst {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.mb-burst > i {
+  position: absolute;
+  left: calc(50% - 1.5px);
+  top: calc(50% - 1.5px);
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: mb-burst-move 500ms var(--mb-ease-expressive) both, mb-burst-fade 500ms linear both;
+}
+
+/* 숫자 드럼: 바뀐 자리만 구른다. --dir은 올림(1)/내림(-1) 방향, --delay는 윗자리 지연 */
+@keyframes mb-drum-in {
+  from { transform: translateY(calc(var(--dir, 1) * 70%)); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes mb-drum-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(calc(var(--dir, 1) * -70%)); opacity: 0; }
+}
+.mb-drum { position: relative; display: inline-block; overflow: clip; vertical-align: bottom; }
+.mb-drum-in { display: inline-block; animation: mb-drum-in var(--mb-spring-fade-time) var(--mb-spring-fade) var(--delay, 0ms) both; }
+.mb-drum-out { position: absolute; inset: 0; animation: mb-drum-out var(--mb-spring-fade-time) var(--mb-spring-fade) var(--delay, 0ms) both; }
+.mb-drum-grow { display: inline-grid; animation: mb-drum-grow var(--mb-spring-fade-time) var(--mb-spring-fade) var(--delay, 0ms) both; }
+.mb-drum-grow > .mb-drum-in { min-width: 0; overflow: hidden; }
+@keyframes mb-drum-grow {
+  from { grid-template-columns: 0fr; }
+  to { grid-template-columns: 1fr; }
+}
+.mb-fade-in { animation: mb-step-fade var(--mb-spring-fade-time) var(--mb-ease-enter) both; }
+
+/* 문구 교체: 이전 문구는 빠지고 새 문구가 들어온다. 폭은 settle로 맞춘다. --dir 1은 위로, -1은 아래로 */
+.mb-swap { position: relative; display: inline-block; overflow: clip; vertical-align: bottom; white-space: nowrap; }
+.mb-swap[data-anim] { transition: width var(--mb-spring-settle-time) var(--mb-spring-settle); }
+.mb-swap-in { display: inline-block; animation: mb-swap-in var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
+.mb-swap-out { position: absolute; left: 0; top: 0; animation: mb-swap-out var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
+@keyframes mb-swap-in {
+  from { transform: translateY(calc(var(--dir, 1) * 70%)); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes mb-swap-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(calc(var(--dir, 1) * -70%)); opacity: 0; }
+}
+
+/* 아이콘 교체: 앞 아이콘은 줄며 돌아 빠지고 뒤 아이콘은 pop으로 들어온다 */
+.mb-icon-swap-from { transition: transform var(--mb-spring-fade-time) var(--mb-spring-fade), opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-icon-swap-to {
+  transform: scale(0.4);
+  opacity: 0;
+  transition: transform var(--mb-spring-pop-time) var(--mb-spring-pop), opacity var(--mb-dur-2) var(--mb-ease-standard);
+}
+.mb-icon-swap[data-done] .mb-icon-swap-from { transform: rotate(-90deg) scale(0); opacity: 0; }
+.mb-icon-swap[data-done] .mb-icon-swap-to { transform: none; opacity: 1; }
+
+/* 등록 버튼 앞자리: 스피너·체크가 들어오며 자리를 연다. 닫힌 동안은 간격만큼 당겨 문구가 가운데에 남는다 */
+.mb-submit-lead {
+  display: inline-flex;
+  width: 0;
+  margin-left: -8px;
+  overflow: clip;
+  transition: width var(--mb-spring-settle-time) var(--mb-spring-settle), margin-left var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+.mb-submit-lead[data-on] { width: 16px; margin-left: 0; }
+.mb-check-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mb-check-draw var(--mb-dur-5) var(--mb-ease-enter) 120ms forwards; }
+@keyframes mb-check-draw { to { stroke-dashoffset: 0; } }
+
+/* 글자 수 카운터: 남은 글자가 적을 때만 나타난다 */
+.mb-counter { opacity: 0; transition: opacity var(--mb-dur-3) var(--mb-ease-standard); }
+.mb-counter[data-on] { opacity: 1; }
+
+/* 주소 해시로 찾아온 댓글 강조: 워시 색이 들어왔다 빠지고 위치·크기는 그대로 */
+.mb-anchor { transition: background-color var(--mb-dur-5) var(--mb-ease-standard); }
+.mb-anchor[data-anchored] { background-color: var(--mb-accent-soft); }
+
+/* 탭 표시자: 진행 방향 모서리는 lead, 반대 모서리는 trail로 늘어났다 줄어든다 */
+.mb-tab-indicator[data-dir='next'] {
+  transition: left var(--mb-spring-trail-time) var(--mb-spring-trail), right var(--mb-spring-lead-time) var(--mb-spring-lead);
+}
+.mb-tab-indicator[data-dir='prev'] {
+  transition: left var(--mb-spring-lead-time) var(--mb-spring-lead), right var(--mb-spring-trail-time) var(--mb-spring-trail);
+}
+
+/* 세그먼트 강조: 흰 면 하나가 활성 칸으로 내려앉는다 */
+.mb-seg-indicator[data-dir='on'] {
+  transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle), width var(--mb-spring-settle-time) var(--mb-spring-settle), height var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+
+/* 히스토그램 툴팁: 막대 사이를 옮겨 다니며 늘어났다 줄어든다. 뒤 모서리는 넘침 없는 감속 곡선으로 따라와 알약이 글자 폭 아래로 오그라들지 않는다 */
+.mb-tip { transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-tip[data-dir='next'] {
+  transition: opacity var(--mb-dur-2) var(--mb-ease-standard), left var(--mb-dur-5) var(--mb-ease-expressive), right var(--mb-spring-lead-time) var(--mb-spring-lead), bottom var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+.mb-tip[data-dir='prev'] {
+  transition: opacity var(--mb-dur-2) var(--mb-ease-standard), left var(--mb-spring-lead-time) var(--mb-spring-lead), right var(--mb-dur-5) var(--mb-ease-expressive), bottom var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+@keyframes mb-tip-in {
+  from { transform: translateX(calc(var(--dir, 1) * -60%)); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes mb-tip-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateX(calc(var(--dir, 1) * 60%)); opacity: 0; }
+}
+.mb-tip-in { animation: mb-tip-in var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
+.mb-tip-out { animation: mb-tip-out var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
+
+/* 토스트: 아래에서 soft 스프링으로 올라오고, 닫힐 때는 짧은 exit 곡선. 불투명도는 넘치지 않게 따로 건다 */
+.mb-toast {
+  animation: mb-toast-rise var(--mb-spring-soft-time) var(--mb-spring-soft) both, mb-step-fade var(--mb-dur-4) var(--mb-ease-enter) both;
+}
+.mb-toast[data-closing] {
+  animation: mb-toast-out var(--mb-dur-2) var(--mb-ease-exit) both;
+}
+@keyframes mb-toast-rise {
+  from { transform: translateY(24px); }
+  to { transform: none; }
+}
+@keyframes mb-toast-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(8px); opacity: 0; }
+}
+
+/* 리뷰 대화상자: 열 때 soft 스프링, 닫을 때는 짧은 exit 곡선. 불투명도는 넘치지 않게 따로 전환한다 */
+dialog.mb-dialog {
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+  transition: opacity var(--mb-dur-4) var(--mb-ease-enter), transform var(--mb-spring-soft-time) var(--mb-spring-soft);
+}
+dialog.mb-dialog[open] { opacity: 1; transform: none; }
+dialog.mb-dialog::backdrop {
+  opacity: 0;
+  transition: opacity var(--mb-dur-4) var(--mb-ease-enter);
+}
+dialog.mb-dialog[open]::backdrop { opacity: 1; }
+dialog.mb-dialog[open].mb-dialog-closing {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition: opacity var(--mb-dur-2) var(--mb-ease-exit), transform var(--mb-dur-2) var(--mb-ease-exit);
+}
+dialog.mb-dialog[open].mb-dialog-closing::backdrop {
+  opacity: 0;
+  transition-duration: var(--mb-dur-2);
+  transition-timing-function: var(--mb-ease-exit);
+}
+@starting-style {
+  dialog.mb-dialog[open] { opacity: 0; transform: translateY(16px) scale(0.97); }
+  dialog.mb-dialog[open]::backdrop { opacity: 0; }
+}
+
+/* 리뷰 본문 입력: 테두리 선 대신 고리와 채운 배경으로 넓어 보이게. 고리는 입력칸 3:1 기준인 input-border,
+   포커스는 전역 outline 대신 바깥 고리 */
+.mb-textarea {
+  padding: 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mb-surface-2);
+  color: var(--mb-text);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  box-shadow: 0 0 0 1px var(--mb-input-border);
+  transition: box-shadow var(--mb-dur-2) ease, background-color var(--mb-dur-2) ease;
+}
+.mb-textarea::placeholder { color: var(--mb-text-2); }
+/* iOS Safari의 포커스 확대 방지. 공용 입력칸(FIELD_CLASS)과 같은 기준 */
+@media (max-width: 767px) {
+  .mb-textarea { font-size: 1rem; }
+}
+.mb-textarea:hover { box-shadow: 0 0 0 1px var(--mb-text-2); }
+.mb-textarea:focus-visible {
+  outline: none;
+  background: var(--mb-surface);
+  box-shadow: 0 0 0 1px var(--mb-accent), 0 0 0 4px var(--mb-accent-soft);
+}
+
+/* 들은 날 달력: 최상위 층 popover라 위치는 DatePickerField가 fixed 좌표로 지정 */
+.mb-date-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--mb-border);
+  border-radius: 8px;
+  background: var(--mb-surface);
+  color: var(--mb-text);
+}
+.mb-date-popover .rdp-root {
+  --rdp-accent-color: var(--mb-accent);
+  --rdp-accent-background-color: var(--mb-accent-soft);
+  --rdp-today-color: var(--mb-accent-text);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-width: 38px;
+  --rdp-nav-height: 2.5rem;
+  font-size: 0.9375rem;
+}
+.mb-date-popover .rdp-selected .rdp-day_button {
+  background: var(--mb-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.mb-date-popover .rdp-dropdown_root { font-weight: 600; }
+.mb-date-popover .rdp-chevron { fill: var(--mb-text-2); }
+
+@keyframes mb-step-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mb-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes mb-step-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* 온보딩: 단계 전환은 들어오는 쪽만 움직이고, 진행선은 채워지는 방향으로 늘어난다 */
+@keyframes mb-step-in-next {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mb-step-in-prev {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.mb-step-in-next { animation: mb-step-in-next var(--mb-dur-4) var(--mb-ease-enter) both; }
+.mb-step-in-prev { animation: mb-step-in-prev var(--mb-dur-4) var(--mb-ease-enter) both; }
+
+.mb-progress-fill {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--mb-dur-5) var(--mb-ease-standard);
+}
+.mb-progress-fill[data-filled='true'] { transform: scaleX(1); }
+
+/* 신고 행 펼침과 처리 후 접혀 빠지기: 높이는 grid 행 비율로 전환 */
+.mb-reveal,
+.mb-exit {
+  display: grid;
+  transition: grid-template-rows var(--mb-dur-4) var(--mb-ease-standard), opacity var(--mb-dur-3) var(--mb-ease-standard);
+}
+.mb-reveal { grid-template-rows: 0fr; }
+.mb-reveal[data-open] { grid-template-rows: 1fr; }
+.mb-exit { grid-template-rows: 1fr; }
+.mb-exit[data-leaving] { grid-template-rows: 0fr; opacity: 0; }
+
+/* 수록곡 접힘 안개: 색이 아닌 불투명도 마스크라 행 hover 색·다크 모드와 무관. 아래 80px, 끝으로 갈수록 빨리 흐려지는 곡선 */
+.mb-fog-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), rgb(0 0 0 / 0.85) calc(100% - 56px), rgb(0 0 0 / 0.5) calc(100% - 32px), rgb(0 0 0 / 0.15) calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), rgb(0 0 0 / 0.85) calc(100% - 56px), rgb(0 0 0 / 0.5) calc(100% - 32px), rgb(0 0 0 / 0.15) calc(100% - 12px), transparent);
+}
+
+/* 펼침 단추 화살표 뒤집기 */
+.mb-chevron-flip { transition: transform var(--mb-dur-3) var(--mb-ease-standard); }
+.mb-chevron-flip[data-flipped] { transform: rotate(180deg); }
+
+/* 이동·확대 모션은 끄고 색·불투명도 변화만 남긴다 */
+@media (prefers-reduced-motion: reduce) {
+  .mb-reveal, .mb-exit { transition: none; }
+  .mb-chevron-flip { transition: none; }
+  .mb-bar, .mb-pop, .mb-star-pop, .mb-heart-on, .mb-heart-off, .mb-burst > i { animation: none; }
+  .mb-burst { display: none; }
+  .mb-drum-in, .mb-tip-in { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-drum-out, .mb-tip-out { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
+  .mb-drum-grow { animation: none; }
+  .mb-press:active:not(:disabled) { transform: none; }
+  .mb-lift:hover, .mb-more:hover .mb-more-arrow, .mb-more:focus-visible .mb-more-arrow { transform: none; }
+  .mb-lift, .mb-more-arrow { transition: none; }
+  .mb-cover-lift, .group:hover .mb-cover-lift { transition: none; transform: none; }
+  .mb-ext:hover .mb-ext-arrow, .mb-ext:focus-visible .mb-ext-arrow { transform: none; }
+  .mb-ext-arrow { transition: none; }
+  .mb-rise { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-cmd-active, .mb-select-active { transition: none; }
+  .mb-select-pop[data-state='open'], .mb-menu-pop[data-state='open'] { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-select-pop[data-state='closed'], .mb-menu-pop[data-state='closed'] { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
+  .mb-attach-in { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-logo-wave[data-playing] rect { animation: none; }
+  .mb-eq i { animation: none; }
+  .mb-fan-item, .group:hover .mb-fan-item { transition: none; transform: none; }
+  .mb-eq i:nth-child(1) { transform: scaleY(0.6); }
+  .mb-eq i:nth-child(3) { transform: scaleY(0.8); }
+  .mb-player { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-player[data-closing] { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
+  .mb-range::-webkit-slider-thumb { transition: none; }
+  .mb-range::-moz-range-thumb { transition: none; }
+  .mb-preview, .mb-preview[data-placement='top'] { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-stack-item { transition: none; }
+  .mb-stack-item, .mb-stack-item:hover, .mb-stack-item:hover + .mb-stack-item, .mb-stack-item:has(+ .mb-stack-item:hover),
+  .mb-stack-item:has(:focus-visible), .mb-stack-item:has(:focus-visible) + .mb-stack-item, .mb-stack-item:has(+ .mb-stack-item :focus-visible) { transform: none; }
+  .mb-tab-indicator[data-dir], .mb-seg-indicator[data-dir] { transition: none; }
+  .mb-toast { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-toast[data-closing] { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
+  .mb-swap[data-anim], .mb-submit-lead { transition: none; }
+  .mb-swap-in { animation: mb-step-fade var(--mb-dur-2) linear both; }
+  .mb-swap-out { display: none; }
+  .animate-spin { animation: mb-pulse 1.2s ease-in-out infinite; }
+  .mb-icon-swap-from, .mb-icon-swap-to { transition: opacity var(--mb-dur-2) linear; }
+  .mb-icon-swap[data-done] .mb-icon-swap-from { transform: none; }
+  .mb-icon-swap-to { transform: none; }
+  .mb-check-draw { animation: none; stroke-dashoffset: 0; }
+  .mb-tip, .mb-tip[data-dir] { transition: opacity var(--mb-dur-2) linear; }
+  .mb-step-in-next, .mb-step-in-prev { animation-name: mb-step-fade; }
+  .mb-progress-fill { transition: none; }
+  .mb-anchor { transition: background-color var(--mb-dur-2) linear; }
+  dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
 }
 
 ::-webkit-scrollbar {
@@ -51,14 +771,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #e2d6c5;
+  background: var(--mb-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #b29f89;
+  background: var(--mb-border);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #917e67;
+  background: #c9ccd0;
 }

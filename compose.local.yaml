@@ -1,0 +1,21 @@
+# 로컬 개발 전용 PostgreSQL. 값은 비밀이 아닌 로컬 자리표시자
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mmo-local-postgres
+    environment:
+      POSTGRES_USER: mmo
+      POSTGRES_PASSWORD: mmo
+      POSTGRES_DB: mmo_local
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - mmo_local_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmo -d mmo_local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mmo_local_pgdata:

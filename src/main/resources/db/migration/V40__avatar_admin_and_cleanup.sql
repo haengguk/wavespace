@@ -1,0 +1,10 @@
+-- 관리자 프로필 사진 삭제 감사 기록과 사진 고아 정리 작업 실행 기록 허용
+ALTER TABLE admin_audit_logs DROP CONSTRAINT ck_admin_audit_logs_action;
+ALTER TABLE admin_audit_logs ADD CONSTRAINT ck_admin_audit_logs_action CHECK (action IN (
+    'REPORT_HIDE', 'REPORT_DISMISS', 'USER_SUSPEND', 'USER_SUSPENSION_LIFT',
+    'USER_SESSIONS_REVOKE', 'USER_AVATAR_REMOVE', 'JOB_RUN'));
+
+ALTER TABLE job_runs DROP CONSTRAINT ck_job_runs_job;
+ALTER TABLE job_runs ADD CONSTRAINT ck_job_runs_job CHECK (job IN ('CHART_SYNC', 'CATALOG_REVALIDATE',
+    'ARTIST_IMAGE_SYNC', 'CONCERT_SYNC', 'RELEASE_SYNC', 'REFRESH_TOKEN_CLEANUP', 'EMAIL_TOKEN_CLEANUP',
+    'STATS_RETENTION', 'AVATAR_ORPHAN_CLEANUP'));

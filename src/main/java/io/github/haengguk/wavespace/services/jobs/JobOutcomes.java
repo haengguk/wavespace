@@ -1,0 +1,109 @@
+package io.github.haengguk.wavespace.services.jobs;
+
+import io.github.haengguk.wavespace.models.JobRunStatus;
+import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
+import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
+import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
+import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+// 서비스 결과 레코드를 실행 기록 상태로 옮김. summary 문구는 각 서비스의 완료 로그와 같음
+public final class JobOutcomes {
+
+    private JobOutcomes() {
+    }
+
+    public static JobOutcome charts(CatalogSyncService.SyncResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        JobRunStatus status = result.failedCharts() == 0 ? JobRunStatus.SUCCEEDED
+                : result.succeededCharts() == 0 ? JobRunStatus.FAILED
+                : JobRunStatus.PARTIAL;
+        return JobOutcome.of(status,
+                "성공 %d개, 실패 %d개".formatted(result.succeededCharts(), result.failedCharts()),
+                map("succeededCharts", result.succeededCharts(), "failedCharts", result.failedCharts()));
+    }
+
+    public static JobOutcome revalidation(CatalogSyncService.RevalidationResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = "호출 %d회, 갱신 %d곡, 스토어에서 사라진 곡 %d곡"
+                .formatted(result.calls(), result.updated(), result.unavailable());
+        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+                map("calls", result.calls(), "updated", result.updated(), "unavailable", result.unavailable()));
+    }
+
+    public static JobOutcome releases(ReleaseSyncResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = "채운 발매일 %d개, 차트에서 %d개, 아티스트 %d명 확인해 %d개 저장".formatted(
+                result.backfill().filled(), result.chartAdded(), result.artistsChecked(), result.artistAdded());
+        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+                map("backfillCalls", result.backfill().calls(), "backfillFilled", result.backfill().filled(),
+                        "chartAdded", result.chartAdded(), "artistsChecked", result.artistsChecked(),
+                        "artistAdded", result.artistAdded()));
+    }
+
+    public static JobOutcome artistImages(ArtistImageSyncService.SyncResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = "확인 %d명, 사진 %d명, 없음 %d명, MBID %d명, 배경 %d명, Fanart.tv %d명".formatted(
+                result.checked(), result.found(), result.none(), result.withMusicbrainzId(), result.banners(),
+                result.fanart());
+        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+                map("checked", result.checked(), "found", result.found(), "none", result.none(),
+                        "withMusicbrainzId", result.withMusicbrainzId(), "banners", result.banners(),
+                        "fanart", result.fanart()));
+    }
+
+    // 상세 일부를 다음 실행으로 넘기는 것은 상한에 따른 정상 동작이라 성공
+    public static JobOutcome concerts(ConcertSyncService.SyncResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = "목록 %s, 신규 %d건, 변경 %d건, 상세 %d건, 상세 없음 %d건, 시설 %d건".formatted(
+                result.listed() ? "성공" : "중단", result.created(), result.changed(), result.detailed(),
+                result.missing(), result.venues());
+        return JobOutcome.of(result.listed() ? JobRunStatus.SUCCEEDED : JobRunStatus.FAILED, summary,
+                map("listed", result.listed(), "created", result.created(), "changed", result.changed(),
+                        "detailed", result.detailed(), "missing", result.missing(), "venues", result.venues()));
+    }
+
+    // 지우지 못한 사진은 다음 실행에서 다시 대상이 되므로 PARTIAL
+    public static JobOutcome avatarOrphans(AvatarOrphanCleanupService.Result result) {
+        String summary = "사진 %d개 확인, 쓰이지 않는 사진 %d개 삭제".formatted(result.scanned(), result.deleted());
+        if (result.failed() > 0) {
+            summary += " · %d개는 지우지 못해 다음 실행에".formatted(result.failed());
+        }
+        return JobOutcome.of(result.failed() > 0 ? JobRunStatus.PARTIAL : JobRunStatus.SUCCEEDED, summary,
+                map("scanned", result.scanned(), "orphaned", result.orphaned(), "deleted", result.deleted(),
+                        "failed", result.failed()));
+    }
+
+    public static JobOutcome cleanup(String summary, Map<String, Object> result) {
+        return JobOutcome.of(JobRunStatus.SUCCEEDED, summary, result);
+    }
+
+    private static JobRunStatus status(boolean interrupted) {
+        return interrupted ? JobRunStatus.PARTIAL : JobRunStatus.SUCCEEDED;
+    }
+
+    private static String interrupted(String summary, boolean interrupted) {
+        return interrupted ? summary + " · 조회 실패로 남은 일은 다음 실행에" : summary;
+    }
+
+    private static Map<String, Object> map(Object... pairs) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            result.put((String) pairs[i], pairs[i + 1]);
+        }
+        return result;
+    }
+}

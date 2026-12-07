@@ -1,0 +1,24 @@
+<!--
+dev → main 머지는 "Create a merge commit"만 쓴다. squash·rebase로 합치면 main과 dev의 커밋이 갈라진다.
+main에 머지되는 즉시 Cloudflare Pages가 FE를 운영에 배포한다. BE는 머지 후 VM에서 수동 배포한다.
+-->
+
+## 변경 요약
+
+<!-- 이 PR로 운영에 나가는 내용을 기능 단위로 적는다. 예: 비슷한 아티스트 목록(DB·BE·FE) -->
+
+-
+
+## 배포 전 확인
+
+- [ ] CI `Backend`, `Frontend`가 모두 통과했다
+- [ ] Flyway는 새 버전만 추가했고, 이미 적용된 파일은 고치지 않았다
+- [ ] 컬럼 삭제·이름 변경은 추가 → 코드 전환 → 다음 배포에서 제거 순서로 나눴다
+- [ ] 호환이 깨지는 API 변경이면 BE를 먼저 배포·확인했다 (Pages는 머지 즉시 배포됨)
+- [ ] 새 환경 변수가 있으면 `.env.example`, `compose.prod.yaml`, VM의 `.env.prod`, Pages 환경 변수에 반영했다
+- [ ] 비밀값, DB 덤프, H2 파일이 커밋에 없다
+
+## 머지 후
+
+- [ ] BE 변경이 있으면 main의 `Backend` 실행 요약에 나온 digest로 VM에서 `deploy.sh`를 실행했다
+- [ ] `docs/deployment.md` 12절(배포 후 점검)을 확인했다

@@ -1,0 +1,187 @@
+import { screen, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { renderWithProviders } from '../test/render'
+import AdminUsersPage from './AdminUsersPage'
+import AdminUserDetailPage from './AdminUserDetailPage'
+import AdminAuditPage from './AdminAuditPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+
+const ADMIN = { id: 1, username: 'admin', role: 'ADMIN' }
+
+const row = (id, patch = {}) => ({
+    id,
+    username: `user${id}`,
+    role: 'USER',
+    status: 'ACTIVE',
+    createdAt: '2026-11-30T10:00:00',
+    signupMethod: 'GOOGLE',
+    lastVisitDate: null,
+    reviewCount: 12,
+    postCount: 3,
+    reportsReceived: 1,
+    suspendedUntil: null,
+    ...patch,
+})
+
+const auditItem = (id, patch = {}) => ({
+    id,
+    createdAt: '2026-12-03T14:20:00',
+    admin: { id: 1, username: 'admin' },
+    action: 'USER_SUSPEND',
+    target: { type: 'USER', id: 7, path: '/admin/users/7', label: 'someone', deleted: false },
+    subjectUser: { id: 7, username: 'someone' },
+    note: '도배',
+    details: { days: 7, until: '2026-12-10T14:20:00' },
+    ...patch,
+})
+
+const detail = (patch = {}) => ({
+    id: 7,
+    username: 'someone',
+    role: 'USER',
+    status: 'ACTIVE',
+    createdAt: '2026-11-30T10:00:00',
+    signupMethod: 'GOOGLE',
+    withdrawnAt: null,
+    suspendedUntil: null,
+    suspensionReason: null,
+    account: { emailMasked: 'so***@gmail.com', emailVerified: true, hasPassword: false, identities: [], onboardedAt: null, termsAgreedAt: null, activeSessions: 2 },
+    visits: { lastVisitDate: '2026-12-02', from: '2026-11-04', to: '2026-12-03', dates: ['2026-12-01', '2026-12-02'], visitsSince: '2026-11-20' },
+    activity: { reviews: 4, posts: 1, comments: 2, lists: 0, listens: 0, followers: 3, following: 5 },
+    recentWritings: [],
+    reports: { received: 0, hidden: 0, dismissed: 0, recent: [] },
+    auditLogs: [],
+    ...patch,
+})
+
+describe('AdminUsersPage', () => {
+    beforeEach(() => api.get.mockReset())
+
+    it('주소 조건으로 요청하고 행 전체가 상세 링크', async () => {
+        api.get.mockResolvedValue({ data: { items: [row(7, { status: 'SUSPENDED', suspendedUntil: '2026-12-10T10:00:00' })], page: 0, size: 20, totalElements: 1, totalPages: 1 } })
+
+        renderWithProviders(<AdminUsersPage />, { route: '/admin/users?status=SUSPENDED&sort=REPORTS', user: ADMIN })
+
+        const link = await screen.findByRole('link', { name: /user7/ })
+        expect(link).toHaveAttribute('href', '/admin/users/7')
+        expect(within(link).getByText('정지 중 · 12월 10일까지')).toBeInTheDocument()
+        expect(api.get.mock.calls[0][0]).toBe('/api/admin/users?status=SUSPENDED&sort=REPORTS&page=0&size=20')
+    })
+
+    it('검색 결과가 없으면 검색어와 지우기', async () => {
+        api.get.mockResolvedValue({ data: { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 } })
+
+        renderWithProviders(<AdminUsersPage />, { route: '/admin/users?q=nobody', user: ADMIN })
+
+        expect(await screen.findByText('‘nobody’와 맞는 회원이 없습니다')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '검색어 지우기' })).toBeInTheDocument()
+    })
+})
+
+describe('AdminUserDetailPage', () => {
+    beforeEach(() => api.get.mockReset())
+
+    const renderDetail = (data, user = ADMIN) => {
+        api.get.mockResolvedValue({ data })
+        return renderWithProviders(
+            <Routes><Route path="/admin/users/:userId" element={<AdminUserDetailPage />} /></Routes>,
+            { route: '/admin/users/7', user },
+        )
+    }
+
+    it('활동 중인 회원은 로그아웃·정지 동작과 방문 요약', async () => {
+        renderDetail(detail())
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'someone' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '모든 기기에서 로그아웃' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '이용 정지' })).toBeInTheDocument()
+        expect(screen.getByText('14일 중 2일 방문')).toBeInTheDocument()
+        expect(screen.getByText('받은 신고가 없습니다')).toBeInTheDocument()
+    })
+
+    it('탈퇴 회원은 동작 대신 안내 한 줄', async () => {
+        renderDetail(detail({ status: 'WITHDRAWN', username: 'deleted-7', withdrawnAt: '2026-12-01T09:00:00' }))
+
+        expect(await screen.findByText('2026.12.01에 탈퇴한 회원입니다. 기록만 볼 수 있습니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '이용 정지' })).not.toBeInTheDocument()
+    })
+
+    it('정지는 사유 없이 보내지 않음', async () => {
+        const { events: user } = renderDetail(detail())
+
+        await user.click(await screen.findByRole('button', { name: '이용 정지' }))
+        await user.click(screen.getByRole('button', { name: '정지하기' }))
+
+        expect(screen.getByText('정지 사유를 입력해 주세요.')).toBeInTheDocument()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('사진이 있는 회원만 사진 삭제가 보이고, 사유를 받아 지운 뒤 다시 읽음', async () => {
+        api.post.mockReset()
+        api.post.mockResolvedValue({})
+        const { events: user } = renderDetail(detail({ avatarPath: 'avatars/7/a.jpg' }))
+
+        await user.click(await screen.findByRole('button', { name: '사진 삭제' }))
+        const dialog = screen.getByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: '사진 삭제' }))
+        expect(within(dialog).getByText('삭제 사유를 입력해 주세요.')).toBeInTheDocument()
+        expect(api.post).not.toHaveBeenCalled()
+
+        await user.type(within(dialog).getByLabelText(/삭제 사유/), '부적절한 사진')
+        await user.click(within(dialog).getByRole('button', { name: '사진 삭제' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/users/7/avatar/remove', { reason: '부적절한 사진' })
+        await vi.waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+    })
+
+    it('사진이 없으면 사진 삭제 동작이 없음', async () => {
+        renderDetail(detail())
+
+        expect(await screen.findByRole('button', { name: '이용 정지' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '사진 삭제' })).not.toBeInTheDocument()
+    })
+
+    it('없는 회원은 404', async () => {
+        api.get.mockImplementation((url) => (String(url).startsWith('/api/admin/users/')
+            ? Promise.reject(Object.assign(new Error('not found'), { response: { status: 404 } }))
+            : Promise.resolve({ data: [] })))
+        renderWithProviders(
+            <Routes><Route path="/admin/users/:userId" element={<AdminUserDetailPage />} /></Routes>,
+            { route: '/admin/users/999', user: ADMIN },
+        )
+
+        expect(await screen.findByRole('heading', { level: 1, name: /찾을 수 없/ })).toBeInTheDocument()
+    })
+})
+
+describe('AdminAuditPage', () => {
+    beforeEach(() => api.get.mockReset())
+
+    it('날짜별로 묶고 회원 조건은 지울 수 있는 칩', async () => {
+        api.get.mockResolvedValue({ data: { items: [auditItem(2), auditItem(1, { createdAt: '2026-12-02T09:05:00' })], nextCursor: null, admins: [{ id: 1, username: 'admin' }] } })
+
+        renderWithProviders(<AdminAuditPage />, { route: '/admin/audit?subject=7', user: ADMIN })
+
+        expect(await screen.findByRole('heading', { level: 2, name: '12월 3일 목요일' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { level: 2, name: '12월 2일 수요일' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '회원 someone 조건 지우기' })).toBeInTheDocument()
+        expect(api.get.mock.calls[0][0]).toBe('/api/admin/audit-logs?size=30&subject=7')
+    })
+
+    it('다음 커서가 있으면 더 보기로 이어 붙임', async () => {
+        api.get
+            .mockResolvedValueOnce({ data: { items: [auditItem(5)], nextCursor: 5, admins: [] } })
+            .mockResolvedValueOnce({ data: { items: [auditItem(4, { note: '두 번째' })], nextCursor: null, admins: null } })
+
+        const { events: user } = renderWithProviders(<AdminAuditPage />, { route: '/admin/audit', user: ADMIN })
+
+        await user.click(await screen.findByRole('button', { name: '더 보기' }))
+
+        expect(await screen.findByText('사유: 두 번째')).toBeInTheDocument()
+        expect(api.get.mock.calls[1][0]).toBe('/api/admin/audit-logs?size=30&before=5')
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    })
+})

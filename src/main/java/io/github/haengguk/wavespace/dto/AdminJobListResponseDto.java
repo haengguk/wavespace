@@ -1,0 +1,31 @@
+package io.github.haengguk.wavespace.dto;
+
+import io.github.haengguk.wavespace.models.Job;
+import io.github.haengguk.wavespace.models.JobGroup;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public record AdminJobListResponseDto(List<JobItem> jobs, External external) {
+
+    // manual은 수동 실행 대상(외부 데이터 작업)만. lastRun은 끝난 실행 중 마지막
+    public record JobItem(Job job, String label, JobGroup group, String schedule, LocalDateTime nextRunAt,
+            boolean enabled, Manual manual, AdminJobRunDto running, AdminJobRunDto lastRun,
+            LocalDateTime lastSuccessAt, int consecutiveFailures, List<Gauge> gauges) {
+    }
+
+    // availableAt은 30분 제한에 걸렸을 때 다시 실행할 수 있는 시각
+    public record Manual(boolean allowed, String reason, LocalDateTime availableAt) {
+    }
+
+    // value는 숫자·날짜·시각 중 하나. 기록이 없으면 null
+    public record Gauge(String label, Object value, String hint) {
+    }
+
+    public record External(SetlistFm setlistFm) {
+    }
+
+    // 사용량은 메모리 기록이라 서버를 다시 띄우면 0부터
+    public record SetlistFm(boolean configured, int usedToday, int dailyLimit, LocalDateTime pausedUntil) {
+    }
+}

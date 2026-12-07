@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Wavespace PostgreSQL backup (03:00 KST, before Calfit 04:15)
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Seoul
+Persistent=true
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

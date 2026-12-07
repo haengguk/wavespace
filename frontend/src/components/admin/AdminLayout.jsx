@@ -1,0 +1,103 @@
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { NavLink, Outlet, matchPath, useLocation } from 'react-router-dom'
+import useAdminPendingCount from '../../hooks/useAdminPendingCount'
+import useNoIndex from '../../hooks/useNoIndex'
+import { CountBadge } from '../layout/NotificationBell'
+import { Skeleton } from '../ui'
+
+const LINKS = [
+    { name: '개요', path: '/admin', end: true },
+    { name: '신고', path: '/admin/reports' },
+    { name: '회원', path: '/admin/users' },
+    { name: '아티스트', path: '/admin/artists' },
+    { name: '작업', path: '/admin/jobs' },
+    { name: '기록', path: '/admin/audit' },
+]
+
+const activeIndexOf = (pathname) => LINKS.findIndex((link) => matchPath({ path: link.path, end: link.end ?? false }, pathname))
+
+// 화면 이동이라 Tabs(role=tablist) 대신 링크 줄. 모양과 밑줄 스프링은 Tabs underline과 같게
+export default function AdminLayout() {
+    useNoIndex()
+    const { pathname } = useLocation()
+    const pending = useAdminPendingCount()
+    const activeIndex = activeIndexOf(pathname)
+    const listRef = useRef(null)
+    const linkRefs = useRef([])
+    const indicatorRef = useRef(null)
+    const previousIndexRef = useRef(-1)
+    const activeIndexRef = useRef(activeIndex)
+
+    useLayoutEffect(() => {
+        activeIndexRef.current = activeIndex
+        const indicator = indicatorRef.current
+        const list = listRef.current
+        const link = linkRefs.current[activeIndex]
+        if (!indicator || !list) return
+        if (!link) {
+            indicator.style.opacity = '0'
+            previousIndexRef.current = -1
+            return
+        }
+        const previous = previousIndexRef.current
+        if (previous !== -1 && previous !== activeIndex) indicator.dataset.dir = activeIndex > previous ? 'next' : 'prev'
+        else delete indicator.dataset.dir
+        indicator.style.opacity = '1'
+        indicator.style.left = `${link.offsetLeft}px`
+        indicator.style.right = `${list.clientWidth - link.offsetLeft - link.offsetWidth}px`
+        previousIndexRef.current = activeIndex
+    }, [activeIndex])
+
+    // 글꼴 로딩·창 크기·배지 등장으로 칸 폭이 바뀌면 전환 없이 다시 맞춤
+    useEffect(() => {
+        const list = listRef.current
+        if (!list) return undefined
+        const observer = new ResizeObserver(() => {
+            const indicator = indicatorRef.current
+            const link = linkRefs.current[activeIndexRef.current]
+            if (!indicator || !link) return
+            delete indicator.dataset.dir
+            indicator.style.left = `${link.offsetLeft}px`
+            indicator.style.right = `${list.clientWidth - link.offsetLeft - link.offsetWidth}px`
+        })
+        observer.observe(list)
+        linkRefs.current.forEach((link) => link && observer.observe(link))
+        return () => observer.disconnect()
+    }, [])
+
+    return (
+        <div className="mx-auto max-w-[960px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
+            <nav aria-label="관리 메뉴" className="relative">
+                <ul ref={listRef} className="flex border-b border-mb-border">
+                    {LINKS.map((link, index) => {
+                        const reports = link.path === '/admin/reports'
+                        const label = reports && pending > 0 ? `${link.name}, 처리 대기 ${pending}건` : undefined
+                        return (
+                            <li key={link.path} className="flex min-w-0 flex-1 sm:flex-none">
+                                <NavLink
+                                    ref={(node) => { linkRefs.current[index] = node }}
+                                    to={link.path}
+                                    end={link.end}
+                                    aria-label={label}
+                                    className={({ isActive }) => `flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap px-1 py-3 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] sm:px-4 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+                                >
+                                    {link.name}
+                                    {reports && <CountBadge count={pending} />}
+                                </NavLink>
+                            </li>
+                        )
+                    })}
+                </ul>
+                <span
+                    ref={indicatorRef}
+                    aria-hidden="true"
+                    className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
+                />
+            </nav>
+            {/* 탭을 옮길 때 다음 화면 조각만 기다리고 탭 줄은 그대로 */}
+            <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
+                <Outlet />
+            </Suspense>
+        </div>
+    )
+}

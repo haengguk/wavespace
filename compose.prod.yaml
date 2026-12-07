@@ -1,0 +1,137 @@
+# 운영 VM 전용 구성. Calfit과 같은 VM을 쓰므로 프로젝트 이름·포트·볼륨을 분리.
+# compose.local.yaml과 -f로 합치지 않음(로컬 포트 공개가 섞이지 않도록).
+# 실행: docker compose -f compose.prod.yaml --env-file .env.prod --env-file .env.image ...
+name: wavespace
+
+x-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env.prod}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}
+      APP_DB_USER: ${APP_DB_USER:?Set APP_DB_USER in .env.prod}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env.prod}
+      TZ: Asia/Seoul
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=30
+    configs:
+      # 빈 데이터 디렉터리로 처음 시작할 때만 실행
+      - source: app-role-init
+        target: /docker-entrypoint-initdb.d/10-app-role.sql
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # 초기화 중 임시 서버(소켓 전용)가 아닌 실제 서버 기동을 확인하기 위한 TCP 접속
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    mem_limit: 1g
+    networks:
+      - database
+    logging: *bounded-logging
+
+  backend:
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE in .env.image}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # .env.prod 전체를 넘기지 않고 필요한 값만 전달. DB 관리자 비밀번호가 앱 컨테이너에 들어가지 않도록.
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:?Set APP_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+      APP_AUTH_COOKIE_SECURE: "true"
+      APP_SITE_NAME: ${APP_SITE_NAME:-Wavespace}
+      APP_FRONTEND_BASE_URL: ${APP_FRONTEND_BASE_URL:?Set the public frontend origin}
+      APP_CORS_ALLOWED_ORIGIN_PATTERNS: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:?Set the exact frontend origins}
+      APP_OAUTH_REDIRECT_BASE_URL: ${APP_OAUTH_REDIRECT_BASE_URL:-}
+      APP_MAIL_PROVIDER: ${APP_MAIL_PROVIDER:-resend}
+      APP_MAIL_FROM: ${APP_MAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      # 127.0.0.1에만 바인딩되고 Cloudflare Tunnel로만 들어오므로 이 헤더를 신뢰
+      APP_SECURITY_CLIENT_IP_HEADER: CF-Connecting-IP
+      APP_SEED_ENABLED: "false"
+      APP_CATALOG_SYNC_ENABLED: ${APP_CATALOG_SYNC_ENABLED:-false}
+      APP_CATALOG_RELEASES_ENABLED: ${APP_CATALOG_RELEASES_ENABLED:-false}
+      WIKIMEDIA_USER_AGENT: ${WIKIMEDIA_USER_AGENT:-}
+      MUSICBRAINZ_USER_AGENT: ${MUSICBRAINZ_USER_AGENT:-}
+      LISTENBRAINZ_USER_AGENT: ${LISTENBRAINZ_USER_AGENT:-}
+      FANART_API_KEY: ${FANART_API_KEY:-}
+      FANART_CLIENT_KEY: ${FANART_CLIENT_KEY:-}
+      KOPIS_SERVICE_KEY: ${KOPIS_SERVICE_KEY:-}
+      APP_CONCERT_SYNC_ENABLED: ${APP_CONCERT_SYNC_ENABLED:-false}
+      APP_KOPIS_MIN_INTERVAL: ${APP_KOPIS_MIN_INTERVAL:-1500ms}
+      SETLISTFM_API_KEY: ${SETLISTFM_API_KEY:-}
+      APP_MEDIA_ENABLED: ${APP_MEDIA_ENABLED:-false}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_MEDIA_ACCESS_KEY_ID: ${R2_MEDIA_ACCESS_KEY_ID:-}
+      R2_MEDIA_SECRET_ACCESS_KEY: ${R2_MEDIA_SECRET_ACCESS_KEY:-}
+      R2_MEDIA_BUCKET: ${R2_MEDIA_BUCKET:-}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=65 -XX:+ExitOnOutOfMemoryError}
+      TZ: Asia/Seoul
+    # 호스트의 cloudflared만 접속. Calfit이 127.0.0.1:8080을 사용 중.
+    ports:
+      - "127.0.0.1:${WAVESPACE_BIND_PORT:-8090}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "5", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: ${BACKEND_HEALTH_START_PERIOD:-120s}
+    mem_limit: 1536m
+    networks:
+      - database
+      - application
+    logging: *bounded-logging
+
+configs:
+  app-role-init:
+    # 앱 계정은 슈퍼유저가 아닌 DB 소유자로 생성. Flyway DDL은 가능하고 서버 수준 권한은 없음.
+    content: |
+      \getenv app_user APP_DB_USER
+      \getenv app_password APP_DB_PASSWORD
+      SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'app_user', :'app_password') \gexec
+      SELECT format('ALTER DATABASE %I OWNER TO %I', current_database(), :'app_user') \gexec
+
+networks:
+  # DB는 외부 경로 없음
+  database:
+    internal: true
+  # iTunes·위키미디어·MusicBrainz·KOPIS·setlist.fm·Resend·OAuth 제공자 호출용 송신 경로
+  application:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    # Compose가 만들거나 지우지 않도록 external. 최초 1회 docker volume create로 생성.
+    external: true
+    name: ${POSTGRES_VOLUME_NAME:-wavespace_pg16}

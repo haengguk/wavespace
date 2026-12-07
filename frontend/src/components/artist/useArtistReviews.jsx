@@ -1,0 +1,177 @@
+import { useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import api from '../../api/axios'
+import { useAuth } from '../../context/authState'
+import { useToast } from '../../context/toastState'
+import { useApiData } from '../../hooks/useApiData'
+import { usePagedList } from '../../hooks/usePagedList'
+import { logError } from '../../utils/logError'
+import { ReviewCard, ReviewDialog } from '../ui'
+
+export const ARTIST_REVIEW_SORTS = [
+    { key: 'popular', label: '인기순' },
+    { key: 'recent', label: '최신순' },
+]
+const PREVIEW_COUNT = 2
+const PAGE_SIZE = 10
+
+// 아티스트 직접 평가의 요약·목록·작성 흐름. 머리 숫자, 홈 미리보기, 리뷰 탭이 같은 상태를 공유.
+// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기
+export function useArtistReviews(artistName, artistId) {
+    const { user } = useAuth()
+    const toast = useToast()
+    const navigate = useNavigate()
+    const location = useLocation()
+    const base = artistId ? `/api/artists/${encodeURIComponent(artistName)}` : null
+    const query = `artistId=${artistId}`
+
+    const ratings = useApiData(base ? `${base}/ratings?${query}` : null)
+    const [sort, setSort] = useState('popular')
+    const popular = usePagedList(base ? `${base}/reviews?${query}&sort=popular` : null, PREVIEW_COUNT)
+    const list = usePagedList(base ? `${base}/reviews?${query}&sort=${sort}` : null, PAGE_SIZE)
+
+    const [dialog, setDialog] = useState(null)
+    const [busyId, setBusyId] = useState(null)
+    const [actionError, setActionError] = useState(null)
+    // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
+    const pendingToastRef = useRef(null)
+
+    const summary = ratings.data
+    const myReview = user ? summary?.myReview ?? null : null
+    const reviewCount = summary?.reviewCount ?? 0
+
+    const writeLabel = !user
+        ? '로그인하고 평가하기'
+        : myReview ? '내 평가 수정' : reviewCount === 0 ? '첫 평가 남기기' : '평가하기'
+
+    // 로그인 후 이 아티스트 화면으로 복귀
+    const requireLogin = () => navigate('/login', { state: { from: location } })
+
+    const refreshAll = () => {
+        ratings.retry()
+        popular.reload()
+        list.reload()
+    }
+
+    const openDialog = () => {
+        if (!user) {
+            requireLogin()
+            return
+        }
+        if (!base) return
+        setDialog(myReview ? { mode: 'edit', review: myReview } : { mode: 'create' })
+    }
+
+    // 모달이 닫힌 뒤에 띄워야 배경막 아래에 가려지지 않음
+    const showPendingToast = () => {
+        if (!pendingToastRef.current) return
+        toast(pendingToastRef.current.message, { action: pendingToastRef.current.action })
+        pendingToastRef.current = null
+    }
+
+    const submitReview = async (rating, comment, _listen, headline) => {
+        const isEdit = dialog.mode === 'edit'
+        let created
+        try {
+            if (isEdit) {
+                await api.put(`/api/reviews/${dialog.review.id}`, { rating, headline, comment })
+            } else {
+                created = (await api.post(`${base}/reviews?${query}`, { rating, headline, comment })).data
+            }
+        } catch (error) {
+            logError('Artist review submit failed', error)
+            return error.response?.data?.message
+                || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        }
+        refreshAll()
+        pendingToastRef.current = isEdit
+            ? { message: '평가를 수정했습니다' }
+            : {
+                message: '평가를 등록했습니다',
+                action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
+            }
+        return ''
+    }
+
+    const handleDelete = async (reviewId) => {
+        setBusyId(reviewId)
+        setActionError(null)
+        try {
+            await api.delete(`/api/reviews/${reviewId}`)
+            toast('평가를 삭제했습니다')
+            refreshAll()
+        } catch (error) {
+            logError('Artist review delete failed', error)
+            setActionError({
+                key: reviewId,
+                message: error.response?.data?.message || '평가를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+            })
+        } finally {
+            setBusyId(null)
+        }
+    }
+
+    const handleToggleLike = async (reviewId) => {
+        if (!user) {
+            requireLogin()
+            return
+        }
+        setActionError(null)
+        try {
+            await api.post(`/api/reviews/${reviewId}/like`)
+            popular.reload()
+            list.reload()
+        } catch (error) {
+            logError('Review like failed', error)
+            setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
+        }
+    }
+
+    const renderReview = (review, id) => (
+        <ReviewCard
+            key={review.id}
+            id={id}
+            review={review}
+            isOwner={Boolean(user) && user.username === review.username}
+            reportable
+            busy={busyId === review.id}
+            error={actionError?.key === review.id ? actionError.message : ''}
+            onToggleLike={() => handleToggleLike(review.id)}
+            onEdit={() => setDialog({ mode: 'edit', review })}
+            onDelete={() => handleDelete(review.id)}
+        />
+    )
+
+    const dialogElement = dialog && (
+        <ReviewDialog
+            key={dialog.mode}
+            title={`${artistName} 평가`}
+            placeholder="이 아티스트에 대한 생각을 남겨 주세요."
+            initialRating={Number(dialog.review?.rating) || 0}
+            initialHeadline={dialog.review?.headline || ''}
+            initialComment={dialog.review?.comment || ''}
+            submitLabel={dialog.mode === 'edit' ? '저장' : '등록'}
+            onSubmit={submitReview}
+            onClose={() => {
+                setDialog(null)
+                showPendingToast()
+            }}
+        />
+    )
+
+    return {
+        ready: Boolean(base),
+        ratings,
+        summary,
+        myReview,
+        reviewCount,
+        writeLabel,
+        openDialog,
+        sort,
+        setSort,
+        popular,
+        list,
+        renderReview,
+        dialogElement,
+    }
+}

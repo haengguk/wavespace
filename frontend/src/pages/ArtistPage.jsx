@@ -1,228 +1,380 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { ArrowLeft, Disc, Star, ExternalLink, ArrowRight } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Star } from 'lucide-react'
 import api from '../api/axios'
+import {
+    Button, Card, CoverArt, EmptyState, ErrorNotice, SectionHeader, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
+} from '../components/ui'
+import { logError } from '../utils/logError'
+import { formatAverage, formatRating } from '../utils/rating'
+import useDocumentTitle from '../hooks/useDocumentTitle'
+import ArtistConcerts from '../components/concert/ArtistConcerts'
+import ConcertRow from '../components/concert/ConcertRow'
+import ArtistHero from '../components/artist/ArtistHero'
+import ArtistReviewsTab from '../components/artist/ArtistReviewsTab'
+import ArtistInfoCard from '../components/artist/ArtistInfoCard'
+import SimilarArtists from '../components/artist/SimilarArtists'
+import useSimilarArtists from '../components/artist/useSimilarArtists'
+import ArtistSideActions from '../components/artist/ArtistSideActions'
+import useArtistPreview from '../components/artist/useArtistPreview'
+import useArtistMedia from '../components/artist/useArtistMedia'
+import { useArtistReviews } from '../components/artist/useArtistReviews'
 
-const formatYear = (dateString) => {
-    if (!dateString) return '연도 미상'
-    return new Date(dateString).getFullYear()
+const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
+const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4'
+const HOME_ALBUM_COUNT = 8
+// iTunes는 앨범 종류를 따로 주지 않아 이름 끝의 표기로 구분하고 화면에서는 그 꼬리를 뗌
+const ALBUM_KINDS = [[' - Single', '싱글'], [' - EP', 'EP']]
+const HOME_CONCERT_COUNT = 3
+// 처음 연 아티스트는 서버가 사진을 바로 모으므로 이만큼 뒤에 한 번만 다시 조회
+const PROFILE_RETRY_MS = 2500
+const STAT_STAR = 'h-4 w-4 shrink-0 sm:h-5 sm:w-5'
+
+const albumCover = (album) => album.artworkUrl100?.replace('100x100', '300x300')
+const albumYear = (album) => (album.releaseDate ? new Date(album.releaseDate).getFullYear() : null)
+
+const mostCommon = (values) => {
+    const counts = new Map()
+    values.filter(Boolean).forEach((value) => counts.set(value, (counts.get(value) || 0) + 1))
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
 }
 
-export default function ArtistPage() {
-    const { artistName } = useParams()
-    const navigate = useNavigate()
+function albumLabel(album) {
+    const name = album.collectionName ?? ''
+    const match = ALBUM_KINDS.find(([suffix]) => name.endsWith(suffix))
+    return match ? { title: name.slice(0, -match[0].length), kind: match[1] } : { title: name, kind: '앨범' }
+}
+
+// 뮤직보드 디스코그래피 구성: 흰 카드 안 4열, 커버 아래 가운데 정렬로 제목 한 줄과 '종류 · 연도'
+function AlbumGrid({ albums }) {
+    return (
+        <ul className={`rounded-lg bg-mb-surface p-4 sm:p-5 ${ALBUM_GRID}`}>
+            {albums.map((album) => {
+                const { title, kind } = albumLabel(album)
+                const year = albumYear(album)
+                return (
+                    <li key={album.collectionId} className="min-w-0">
+                        <Link to={`/albums/${album.collectionId}`} className="group block rounded text-center">
+                            <CoverArt src={albumCover(album)} alt="" className="w-full" />
+                            <p className="mt-2 truncate font-semibold text-mb-text group-hover:underline" title={title}>{title}</p>
+                            <p className="text-sm text-mb-text-2">{year ? `${kind} · ${year}` : kind}</p>
+                        </Link>
+                    </li>
+                )
+            })}
+        </ul>
+    )
+}
+
+function ArtistContent({ artistName, artistId }) {
+    useDocumentTitle(artistName)
 
     const [topTracks, setTopTracks] = useState([])
     const [albums, setAlbums] = useState([])
-    const [loading, setLoading] = useState(true)
+    const [profile, setProfile] = useState(null)
+    const [profileSettled, setProfileSettled] = useState(false)
+    const [state, setState] = useState('loading')
+    const [concerts, setConcerts] = useState({ state: 'loading', items: [] })
+    const [concertsKey, setConcertsKey] = useState(0)
+    // 세트리스트 상세에 다녀와도 공연 탭이 그대로 열려 있도록 탭은 주소에 둠
+    const [searchParams, setSearchParams] = useSearchParams()
+    const tabParam = searchParams.get('tab')
+    const tab = TAB_KEYS.includes(tabParam) ? tabParam : 'home'
+    const setTab = (key) => setSearchParams((prev) => {
+        const next = new URLSearchParams(prev)
+        if (key === 'home') next.delete('tab')
+        else next.set('tab', key)
+        return next
+    }, { replace: true })
 
     useEffect(() => {
+        let active = true
+        let retryTimer = null
+        const encoded = encodeURIComponent(artistName)
+
         const fetchData = async () => {
-            setLoading(true)
+            setState('loading')
             try {
                 const [tracksRes, albumsRes] = await Promise.all([
-                    api.get(`/api/artists/${artistName}/top-tracks`),
-                    api.get(`/api/artists/${artistName}/albums`),
+                    api.get(`/api/artists/${encoded}/top-tracks`),
+                    api.get(`/api/artists/${encoded}/albums`),
                 ])
-
+                if (!active) return
                 setTopTracks(tracksRes.data)
                 setAlbums(albumsRes.data)
+                setState('ready')
             } catch (error) {
-                console.error('Failed to fetch artist data', error)
+                logError('Failed to fetch artist data', error)
+                if (active) setState('error')
+            }
+        }
+
+        // 사진이 없어도 화면은 쓸 수 있으므로 실패하면 앨범 커버, 이니셜 순서로 대신한다.
+        // 서버가 사진·위키데이터 정보를 모으는 중(PENDING)이면 잠시 뒤 한 번만 다시 받아 실제 값으로 교체
+        const fetchProfile = async (retry) => {
+            try {
+                const response = await api.get(`/api/artists/${encoded}/profile`, {
+                    params: artistId ? { artistId } : undefined,
+                })
+                if (!active) return
+                setProfile(response.data)
+                if (retry && (response.data?.imageStatus === 'PENDING' || response.data?.infoStatus === 'PENDING')) {
+                    retryTimer = setTimeout(() => fetchProfile(false), PROFILE_RETRY_MS)
+                }
+            } catch (error) {
+                logError('Failed to fetch artist profile', error)
             } finally {
-                setLoading(false)
+                if (active) setProfileSettled(true)
             }
         }
 
         if (artistName) {
             fetchData()
+            fetchProfile(true)
         }
-    }, [artistName])
+        return () => {
+            active = false
+            clearTimeout(retryTimer)
+        }
+    }, [artistName, artistId])
 
-    const artistImage =
-        albums.length > 0
-            ? albums[0].artworkUrl100?.replace('100x100', '600x600')
-            : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=2070&auto=format&fit=crop'
+    // 공연은 홈 미리보기와 공연 탭이 함께 쓰므로 한 번만 불러옴. 실패해도 나머지 화면은 그대로
+    useEffect(() => {
+        let active = true
+        api.get(`/api/artists/${encodeURIComponent(artistName)}/concerts`, { params: artistId ? { artistId } : undefined })
+            .then((response) => {
+                if (active) setConcerts({ state: 'ready', items: response.data })
+            })
+            .catch((error) => {
+                logError('Failed to fetch artist concerts', error)
+                if (active) setConcerts({ state: 'error', items: [] })
+            })
+        return () => { active = false }
+    }, [artistName, artistId, concertsKey])
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-transparent px-6 pt-28 text-center text-[var(--mmo-muted)]">
-                아티스트 정보를 불러오는 중입니다.
-            </div>
-        )
+    const concertData = {
+        ...concerts,
+        retry: () => {
+            setConcerts({ state: 'loading', items: [] })
+            setConcertsKey((key) => key + 1)
+        },
     }
 
+    const coverUrl = useMemo(() => {
+        const album = albums.find((item) => item.artworkUrl100)
+        return album ? albumCover(album) : topTracks.find((track) => track.imageUrl)?.imageUrl
+    }, [albums, topTracks])
+
+    const info = useMemo(() => {
+        const years = albums.map(albumYear).filter(Boolean)
+        return [
+            { label: '장르', value: mostCommon(topTracks.map((track) => track.genre)) },
+            // iTunes 앨범 중 가장 이른 발매 연도라 실제 데뷔와 다를 수 있음
+            { label: '첫 발매', value: years.length > 0 ? `${Math.min(...years)}년` : null },
+            { label: '앨범', value: albums.length > 0 ? `${albums.length}장` : null },
+        ]
+    }, [albums, topTracks])
+
+    // 주소에 ID가 없으면(이름만으로 들어온 경우) 프로필이 찾은 iTunes 아티스트 ID로 평가
+    const ratingArtistId = artistId ?? profile?.itunesArtistId ?? null
+    const ratingUnavailable = !ratingArtistId && profileSettled
+    const reviews = useArtistReviews(artistName, ratingArtistId)
+    const preview = useArtistPreview(artistName, ratingArtistId, profileSettled)
+    const similar = useSimilarArtists(artistName, ratingArtistId, profileSettled)
+    const { summary, myReview } = reviews
+    const rated = summary && summary.reviewCount > 0
+
+    // 뮤직보드 머리 숫자 구성. 평가가 없으면 숫자 칸은 줄표, 버튼이 첫 평가를 권함.
+    // 별은 곡·앨범 RatingPanel과 같은 규칙: 평균은 늘 채운 별, 내 평가는 남겼을 때만 채움
+    const statItems = (onImage) => [
+        { label: '아티스트 평가', value: rated ? summary.reviewCount : null },
+        {
+            label: '평균',
+            icon: <Star className={`${STAT_STAR} fill-mb-star text-mb-star-edge`} aria-hidden="true" />,
+            value: rated ? formatAverage(summary.averageRating) : null,
+            suffix: rated ? '/ 5' : undefined,
+        },
+        {
+            label: '내 평가',
+            icon: <Star className={`${STAT_STAR} ${myReview ? 'fill-mb-star text-mb-star-edge' : onImage ? 'fill-white/30 text-white/30' : 'fill-mb-border text-mb-border'}`} aria-hidden="true" />,
+            value: myReview ? formatRating(myReview.rating) : null,
+            suffix: myReview ? '/ 5' : undefined,
+        },
+    ]
+    const tabItems = [
+        { key: 'home', label: '홈' },
+        { key: 'albums', label: '앨범' },
+        { key: 'concerts', label: '공연' },
+        { key: 'reviews', label: rated ? `리뷰 ${summary.reviewCount}` : '리뷰' },
+    ]
+    const previewReviews = reviews.popular.error ? [] : reviews.popular.items
+
+    const hasInfo = info.some((item) => item.value)
+    const media = useArtistMedia(profile, state === 'loading')
+    // 분포를 그릴 수 없고 다른 정보도 없으면 제목만 남으므로 카드째 뺌
+    const showInfoCard = !ratingUnavailable || hasInfo || Boolean(profile?.info || media.photo || media.banner)
+    const home = tab === 'home'
+    const showConcerts = concerts.state === 'ready' && concerts.items.length > 0
+    const hasHomeRest = previewReviews.length > 0 || showConcerts || albums.length > 0
+
+    // 배경 사진 띠가 있으면 머리말이 화면 폭 전체를 쓰므로 본문 폭 틀 밖에 두고, 탭을 띠 바로 아래에 붙임
+    const fullBleed = Boolean(media.banner)
+
     return (
-        <div className="min-h-screen bg-transparent pb-16 pt-24 text-[var(--mmo-ink)]">
-            <div className="mx-auto max-w-7xl px-6">
-                <div className="grid gap-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-14">
-                    <aside className="h-fit lg:sticky lg:top-28">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="inline-flex items-center gap-2 border-b border-[color:var(--mmo-rule)] pb-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors hover:text-[var(--mmo-ink)]"
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                            뒤로가기
-                        </button>
+        <div className="pb-16">
+            <ArtistHero
+                artistName={artistName}
+                loading={state === 'loading'}
+                media={media}
+                coverUrl={coverUrl}
+                renderActions={(onImage) => (
+                    <>
+                        <StatTriplet items={statItems(onImage)} onImage={onImage} />
+                        <Button className="mt-4 w-full" onClick={reviews.openDialog} disabled={ratingUnavailable}>
+                            <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                            {reviews.writeLabel}
+                        </Button>
+                        {reviews.ratings.state === 'error' && (
+                            <ErrorNotice className="mt-2">아티스트 평가를 불러오지 못했습니다.</ErrorNotice>
+                        )}
+                    </>
+                )}
+            />
 
-                        <motion.div
-                            initial={{ opacity: 0, y: 18 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="mt-8 overflow-hidden border border-[color:var(--mmo-rule)]"
-                        >
-                            <img
-                                src={artistImage}
-                                alt={artistName}
-                                className="aspect-square w-full object-cover"
-                            />
-                        </motion.div>
+            <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+                {state === 'error' && (
+                    <ErrorNotice className="mt-8">아티스트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                )}
 
-                        <p className="mt-6 text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                            Artist archive
-                        </p>
-                        <h1 className="font-display balance-keep mt-4 max-w-[10ch] text-[2.8rem] font-extrabold leading-[1.02] tracking-[-0.055em] text-[var(--mmo-ink)] sm:text-[3.2rem]">
-                            {artistName}
-                        </h1>
-
-                        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-[color:var(--mmo-rule)] pt-5">
-                            <div>
-                                <div className="font-display text-[2.3rem] font-bold leading-none tracking-[-0.05em] text-[var(--mmo-ink)]">
-                                    {topTracks.length}
-                                </div>
-                                <div className="mt-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                    Rated songs
-                                </div>
-                            </div>
-                            <div>
-                                <div className="font-display text-[2.3rem] font-bold leading-none tracking-[-0.05em] text-[var(--mmo-ink)]">
-                                    {albums.length}
-                                </div>
-                                <div className="mt-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)]">
-                                    Albums
-                                </div>
-                            </div>
+                {state === 'loading' && (
+                    <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true">
+                        <div>
+                            <Skeleton height={28} width={120} />
+                            <Skeleton height={200} borderRadius={8} className="mt-3" />
                         </div>
-                    </aside>
+                        <div className="hidden lg:block">
+                            <Skeleton height={192} borderRadius={8} />
+                            <Skeleton height={240} borderRadius={8} className="mt-6" />
+                        </div>
+                    </div>
+                )}
 
-                    <section className="space-y-12 border-t border-[color:var(--mmo-rule)] pt-8">
-                        <section>
-                            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-                                <div>
-                                    <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                                        Top rated
-                                    </p>
-                                    <h2 className="font-display mt-3 text-[2.3rem] font-bold tracking-[-0.05em] text-[var(--mmo-ink)] md:text-[3rem]">
-                                        우리들의 명곡
-                                    </h2>
-                                </div>
-                                <div className="text-sm leading-7 text-[var(--mmo-muted)]">
-                                    커뮤니티에서 높은 평점을 받은 곡 순서입니다.
-                                </div>
+                {state === 'ready' && (
+                    <>
+                        <Tabs className={fullBleed ? 'mt-6 lg:mt-0' : 'mt-8'} label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
+
+                        {/* 좁은 화면에서 상호작용이 맨 아래로 밀리지 않도록 홈 탭은 인기 곡 바로 뒤에 사이드를 끼움.
+                            사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음 */}
+                        <div {...tabPanelProps('artist', tab)} className="mt-6 grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+                            <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+                                {home ? (
+                                    <>
+                                        <section aria-labelledby="top-tracks-heading">
+                                            <h2 id="top-tracks-heading" className="mb-3 text-xl font-semibold">인기 곡</h2>
+                                            {topTracks.length === 0 ? (
+                                                <EmptyState title="아직 리뷰된 곡이 없습니다" description="이 아티스트의 곡에 첫 리뷰를 남겨 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                                            ) : (
+                                                <Card padded={false} className="divide-y divide-mb-border overflow-hidden">
+                                                    {topTracks.map((track, index) => (
+                                                        <TrackRow
+                                                            key={track.id}
+                                                            index={index + 1}
+                                                            to={`/songs/${track.itunesTrackId || track.id}`}
+                                                            title={track.title}
+                                                            artist={track.album}
+                                                            durationMs={track.durationMs}
+                                                            averageRating={track.averageRating}
+                                                            reviewCount={track.reviewCount}
+                                                        />
+                                                    ))}
+                                                </Card>
+                                            )}
+                                        </section>
+                                    </>
+                                ) : tab === 'concerts' ? (
+                                    <ArtistConcerts artistName={artistName} artistId={artistId} concerts={concertData} />
+                                ) : tab === 'reviews' ? (
+                                    <ArtistReviewsTab reviews={reviews} unavailable={ratingUnavailable} />
+                                ) : (
+                                    <section aria-labelledby="albums-heading">
+                                        <h2 id="albums-heading" className="mb-3 text-xl font-semibold">앨범</h2>
+                                        {albums.length === 0 ? (
+                                            <EmptyState title="앨범 정보가 없습니다" description="이 아티스트의 앨범을 찾지 못했습니다." />
+                                        ) : (
+                                            <AlbumGrid albums={albums} />
+                                        )}
+                                    </section>
+                                )}
                             </div>
 
-                            {topTracks.length > 0 ? (
-                                <div className="mt-6 border-b border-[color:var(--mmo-rule)]">
-                                    {topTracks.map((track, index) => (
-                                        <motion.button
-                                            key={track.id}
-                                            initial={{ opacity: 0, y: 12 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: index * 0.03 }}
-                                            onClick={() => navigate(`/songs/${track.itunesTrackId || track.id}`)}
-                                            className="group grid w-full gap-5 border-t border-[color:var(--mmo-rule)] py-6 text-left transition-colors hover:bg-[rgba(23,19,16,0.03)] lg:grid-cols-[70px_88px_minmax(0,1fr)_150px]"
-                                        >
-                                            <div className="font-display text-[2rem] font-bold leading-none tracking-[-0.05em] text-[var(--mmo-accent-soft)] transition-colors group-hover:text-[var(--mmo-accent)]">
-                                                {index + 1}
-                                            </div>
-                                            <img
-                                                src={track.imageUrl}
-                                                alt={track.title}
-                                                className="h-[88px] w-[88px] object-cover"
-                                            />
-                                            <div className="min-w-0">
-                                                <h3 className="font-display text-[1.9rem] leading-[1.06] tracking-[-0.045em] text-[var(--mmo-ink)]">
-                                                    {track.title}
-                                                </h3>
-                                                <p className="mt-2 text-sm text-[var(--mmo-muted)]">{track.album}</p>
-                                                <div className="mt-4 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors group-hover:text-[var(--mmo-ink)]">
-                                                    곡 보기
-                                                    <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                                                </div>
-                                            </div>
-                                            <div className="flex flex-col items-start gap-3 text-sm leading-7 text-[var(--mmo-muted)] lg:items-end">
-                                                <span className="inline-flex items-center gap-1.5 text-[var(--mmo-accent)]">
-                                                    <Star className="h-4 w-4 fill-current" />
-                                                    {track.averageRating.toFixed(1)}
-                                                </span>
-                                                <span>리뷰 {track.reviewCount}개</span>
-                                            </div>
-                                        </motion.button>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="mt-6 border-y border-[color:var(--mmo-rule)] py-16 text-center text-[var(--mmo-muted)]">
-                                    아직 등록된 리뷰가 없습니다. 첫 번째 리뷰를 남겨보세요.
+                            {/* 사이드가 화면보다 길어 고정하지 않음. 다른 탭의 좁은 화면에서는 긴 목록 아래 같은 블록이 반복되지 않도록 숨김 */}
+                            <aside className={`min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${home ? '' : 'hidden lg:block'}`}>
+                                <ArtistSideActions artistName={artistName} artistId={ratingArtistId} idSettled={profileSettled} preview={preview} reviews={reviews} />
+                                {showInfoCard && (
+                                    <div className="mt-6">
+                                        <ArtistInfoCard
+                                            summary={summary}
+                                            ratingsFailed={reviews.ratings.state === 'error'}
+                                            unavailable={ratingUnavailable}
+                                            info={profile?.info}
+                                            itunesItems={info}
+                                            artistId={ratingArtistId}
+                                            preview={preview}
+                                            media={media}
+                                        />
+                                    </div>
+                                )}
+                                <SimilarArtists similar={similar} idBase="similar-side" className="mt-8 hidden lg:block" />
+                            </aside>
+
+                            {home && hasHomeRest && (
+                                <div className="grid min-w-0 gap-8 lg:col-start-1 lg:row-start-2 lg:content-start">
+                                    {previewReviews.length > 0 && (
+                                        <section>
+                                            <SectionHeader title="인기 리뷰" onMore={() => setTab('reviews')} moreLabel="리뷰 탭에서 더 보기" />
+                                            <div className="grid gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
+                                        </section>
+                                    )}
+
+                                    {showConcerts && (
+                                        <section>
+                                            <SectionHeader title="다가오는 공연" onMore={() => setTab('concerts')} moreLabel="공연 탭에서 더 보기" />
+                                            <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                                                {concerts.items.slice(0, HOME_CONCERT_COUNT).map((concert) => (
+                                                    <ConcertRow key={concert.kopisId} concert={concert} />
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    )}
+
+                                    {albums.length > 0 && (
+                                        <section>
+                                            <SectionHeader title="앨범" onMore={() => setTab('albums')} moreLabel="전체 보기" />
+                                            <AlbumGrid albums={albums.slice(0, HOME_ALBUM_COUNT)} />
+                                        </section>
+                                    )}
                                 </div>
                             )}
-                        </section>
 
-                        <section className="border-t border-[color:var(--mmo-rule)] pt-8">
-                            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-                                <div>
-                                    <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                                        Latest releases
-                                    </p>
-                                    <h2 className="font-display mt-3 text-[2.3rem] font-bold tracking-[-0.05em] text-[var(--mmo-ink)] md:text-[3rem]">
-                                        최신 앨범
-                                    </h2>
-                                </div>
-                                <div className="text-sm leading-7 text-[var(--mmo-muted)]">
-                                    iTunes에서 연결된 앨범 정보입니다.
-                                </div>
-                            </div>
+                            {/* 좁은 화면에서는 홈 탭 맨 끝. 넓은 화면은 사이드에 같은 목록 */}
+                            {home && <SimilarArtists similar={similar} idBase="similar-bottom" className="lg:hidden" />}
+                        </div>
+                    </>
+                )}
 
-                            {albums.length > 0 ? (
-                                <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                                    {albums.map((album) => (
-                                        <a
-                                            key={album.collectionId}
-                                            href={album.collectionViewUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="group block"
-                                        >
-                                            <div className="overflow-hidden border border-[color:var(--mmo-rule)]">
-                                                <img
-                                                    src={album.artworkUrl100?.replace('100x100', '500x500')}
-                                                    alt={album.collectionName}
-                                                    className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                                                />
-                                            </div>
-                                            <div className="mt-4">
-                                                <h3 className="font-display text-[1.5rem] leading-[1.08] tracking-[-0.04em] text-[var(--mmo-ink)]">
-                                                    {album.collectionName}
-                                                </h3>
-                                                <div className="mt-2 flex items-center justify-between gap-4 text-sm text-[var(--mmo-muted)]">
-                                                    <span>{formatYear(album.releaseDate)}</span>
-                                                    <span className="inline-flex items-center gap-1.5 transition-colors group-hover:text-[var(--mmo-ink)]">
-                                                        <ExternalLink className="h-4 w-4" />
-                                                        이동
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </a>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="mt-6 border-y border-[color:var(--mmo-rule)] py-16 text-center text-[var(--mmo-muted)]">
-                                    앨범 정보를 불러올 수 없습니다.
-                                </div>
-                            )}
-                        </section>
-                    </section>
-                </div>
             </div>
+
+            {reviews.dialogElement}
         </div>
     )
+}
+
+// 아티스트가 바뀌면 이전 아티스트의 곡이 잠깐 보이지 않도록 상태를 새로 시작한다.
+export default function ArtistPage() {
+    const { artistName } = useParams()
+    const [searchParams] = useSearchParams()
+    // 곡 상세에서 넘어올 때 iTunes 아티스트 ID를 함께 받아 같은 이름의 다른 아티스트와 구분한다.
+    const rawId = searchParams.get('id')
+    const artistId = rawId && /^\d+$/.test(rawId) ? rawId : null
+    return <ArtistContent key={`${artistName}:${artistId ?? ''}`} artistName={artistName} artistId={artistId} />
 }

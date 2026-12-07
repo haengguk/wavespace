@@ -1,7 +1,37 @@
 .git
+.github
 .gradle
 .codex
+.agents
+.claude
+.idea
+.impeccable
+.env
+.env.*
+*.dump
+*.age
+AGENTS.md
+DESIGN.md
+PRODUCT.md
+HELP.md
+README.md
+bin
 build
+# CI의 JAR_SOURCE=prebuilt 빌드용 jar만 허용
+!build/docker/app.jar
 data
+deploy
+docs
 frontend
+out
 output
+prompts
+scripts
+compose*.yaml
+dev.ps1
+approperties.antigravityrules
+
+# 로컬 비밀값이 jar에 들어가지 않도록 제외
+src/main/resources/application-local.properties
+src/main/resources/application-*.local.properties
+src/test

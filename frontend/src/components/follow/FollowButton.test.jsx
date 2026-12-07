@@ -1,0 +1,67 @@
+import { screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../../api/axios'
+import { renderWithProviders } from '../../test/render'
+import FollowButton from './FollowButton'
+
+vi.mock('../../api/axios', () => ({ default: { put: vi.fn(), delete: vi.fn() } }))
+
+const ME = { id: 1, username: 'me' }
+
+describe('FollowButton', () => {
+    beforeEach(() => {
+        api.put.mockReset()
+        api.delete.mockReset()
+    })
+
+    it('누르면 응답을 기다리지 않고 바로 팔로잉으로 바뀜', async () => {
+        let resolve
+        api.put.mockReturnValue(new Promise((done) => { resolve = done }))
+        const onChange = vi.fn()
+        const { events } = renderWithProviders(
+            <FollowButton userId={7} username="friend" onChange={onChange} />,
+            { user: ME },
+        )
+
+        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+
+        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveTextContent('팔로잉')
+        expect(onChange).toHaveBeenLastCalledWith(true)
+        expect(api.put).toHaveBeenCalledWith('/api/users/7/follow')
+        resolve({ data: null })
+    })
+
+    it('실패하면 원래대로 되돌리고 이유를 알림', async () => {
+        api.delete.mockRejectedValue({ response: { status: 404 } })
+        const onChange = vi.fn()
+        const { events } = renderWithProviders(
+            <FollowButton userId={7} username="friend" followed onChange={onChange} />,
+            { user: ME },
+        )
+
+        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+
+        expect(await screen.findByText('탈퇴했거나 존재하지 않는 사용자입니다.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveAttribute('aria-pressed', 'true')
+        expect(onChange.mock.calls.map(([value]) => value)).toEqual([false, true])
+    })
+
+    it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳을 남김', async () => {
+        const { events, getLocation } = renderWithProviders(
+            <FollowButton userId={7} username="friend" />,
+            { route: '/users/7' },
+        )
+
+        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from.pathname).toBe('/users/7')
+        expect(api.put).not.toHaveBeenCalled()
+    })
+
+    it('자기 자신에게는 단추를 그리지 않음', () => {
+        renderWithProviders(<FollowButton userId={1} username="me" />, { user: ME })
+        expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    })
+})

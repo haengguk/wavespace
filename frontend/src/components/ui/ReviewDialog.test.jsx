@@ -1,0 +1,65 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { setReducedMotion } from '../../test/browserMocks'
+import { todayIso } from '../../utils/listenDate'
+import ReviewDialog from './ReviewDialog'
+
+describe('ReviewDialog', () => {
+    beforeEach(() => {
+        setReducedMotion(true)
+    })
+
+    it('평점 없이는 제출하지 않고 이유를 알림', async () => {
+        const onSubmit = vi.fn()
+        render(<ReviewDialog title="리뷰 쓰기" onSubmit={onSubmit} onClose={() => {}} />)
+        const user = userEvent.setup()
+
+        await user.type(screen.getByLabelText('리뷰'), '좋았어요')
+        await user.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(screen.getByRole('alert')).toHaveTextContent('평점을 선택해 주세요.')
+        expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('들은 날 선택지가 없는 대상(아티스트·수정)에는 들은 날 영역이 없음', () => {
+        render(<ReviewDialog title="아티스트 리뷰" onSubmit={vi.fn()} onClose={() => {}} />)
+
+        expect(screen.queryByRole('checkbox', { name: '들은 날 기록' })).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('들은 날')).not.toBeInTheDocument()
+    })
+
+    it('평점·제목·본문과 들은 날을 정해진 모양으로 넘김', async () => {
+        const onSubmit = vi.fn().mockResolvedValue('')
+        render(
+            <ReviewDialog
+                title="리뷰 쓰기"
+                listenOption={{ defaultRelisten: false }}
+                onSubmit={onSubmit}
+                onClose={() => {}}
+            />,
+        )
+        const user = userEvent.setup()
+
+        expect(screen.getByRole('checkbox', { name: '들은 날 기록' })).toBeChecked()
+        await user.click(screen.getByRole('radio', { name: '4.5점' }))
+        await user.type(screen.getByLabelText(/제목/), '  한 줄 요약 ')
+        await user.type(screen.getByLabelText('리뷰'), '  다시 들어도 좋은 앨범  ')
+        await user.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(onSubmit).toHaveBeenCalledWith(4.5, '다시 들어도 좋은 앨범', { listenedOn: todayIso(), relisten: false }, '한 줄 요약')
+    })
+
+    it('들은 날 기록을 끄면 들은 날 없이 넘김', async () => {
+        const onSubmit = vi.fn().mockResolvedValue('')
+        render(<ReviewDialog title="리뷰 쓰기" listenOption={{}} onSubmit={onSubmit} onClose={() => {}} />)
+        const user = userEvent.setup()
+
+        await user.click(screen.getByRole('checkbox', { name: '들은 날 기록' }))
+        await user.click(screen.getByRole('radio', { name: '3점' }))
+        await user.type(screen.getByLabelText('리뷰'), '무난')
+        await user.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(onSubmit).toHaveBeenCalledWith(3, '무난', null, '')
+    })
+})

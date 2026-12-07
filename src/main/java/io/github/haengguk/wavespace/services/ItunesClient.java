@@ -1,0 +1,212 @@
+package io.github.haengguk.wavespace.services;
+
+import io.github.haengguk.wavespace.config.CacheConfig;
+import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
+import io.github.haengguk.wavespace.dto.ItunesResponseDto;
+import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+// iTunes 호출만 담당한다. 반환값은 캐시에 보관되므로 호출자는 수정하지 않고 복사해서 써야 한다.
+@Component
+public class ItunesClient {
+
+    private static final String SERVICE_NAME = "iTunes";
+    private static final int SEARCH_LIMIT = 50;
+    private static final int ALBUM_LIMIT = 10;
+    // lookup 한 번에 묶어 보내는 ID 수
+    public static final int LOOKUP_BATCH_SIZE = 50;
+    // 아티스트 최근 앨범 lookup 한 번에 묶는 아티스트 수. limit는 아티스트마다 적용
+    public static final int ARTIST_LOOKUP_BATCH_SIZE = 10;
+    // sort=recent도 오래된 앨범이 앞에 섞여 오므로 아티스트당 넉넉히
+    private static final int RECENT_ALBUM_LIMIT = 25;
+
+    private final RestClient restClient;
+
+    public ItunesClient(RestClient.Builder builder) {
+        MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
+        converter.setSupportedMediaTypes(
+                Arrays.asList(MediaType.APPLICATION_JSON, MediaType.valueOf("text/javascript")));
+
+        this.restClient = builder
+                .baseUrl("https://itunes.apple.com")
+                .messageConverters(converters -> converters.add(converter))
+                .build();
+    }
+
+    @Cacheable(cacheNames = CacheConfig.ITUNES_SEARCH,
+            key = "#term.trim().toLowerCase() + '|' + (#type == null ? '' : #type.toLowerCase())")
+    public List<ItunesResultDto> search(String term, String type) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder
+                            .path("/search")
+                            .queryParam("term", term)
+                            .queryParam("media", "music")
+                            .queryParam("entity", "song")
+                            .queryParam("limit", SEARCH_LIMIT);
+
+                    if ("song".equalsIgnoreCase(type)) {
+                        uriBuilder.queryParam("attribute", "songTerm");
+                    } else if ("artist".equalsIgnoreCase(type)) {
+                        uriBuilder.queryParam("attribute", "artistTerm");
+                    }
+
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        return resultsOf(response);
+    }
+
+    // 아티스트 화면의 앨범 조회와 공연 조회가 동시에 같은 이름을 찾으므로 한 번만 호출
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ALBUMS, key = "#artistName.trim().toLowerCase()", sync = true)
+    public List<ItunesResultDto> searchAlbums(String artistName) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/search")
+                        .queryParam("term", artistName)
+                        .queryParam("entity", "album")
+                        .queryParam("limit", ALBUM_LIMIT)
+                        .build())
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        return resultsOf(response);
+    }
+
+    // 앨범 정보와 수록곡이 한 번에 오므로 호출 한 번으로 처리. 못 찾은 결과는 캐시하지 않음
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ALBUM, key = "#collectionId", unless = "#result == null")
+    public Optional<ItunesAlbumLookup> lookupAlbum(Long collectionId) {
+        Optional<ItunesAlbumLookup> album = lookupAlbumInStore(collectionId, null);
+        if (album.isPresent()) {
+            return album;
+        }
+        return lookupAlbumInStore(collectionId, "KR");
+    }
+
+    // 곡 생성 때 한 번만 호출되므로 캐시하지 않는다.
+    // KR 스토어는 곡 검색이 뮤직비디오만 돌려주므로 기본 스토어를 먼저 보고, 이전에 저장된 KR 항목은 KR로 보완 조회
+    public Optional<ItunesResultDto> lookup(Long trackId) {
+        Optional<ItunesResultDto> track = lookupInStore(trackId, null);
+        if (track.isPresent()) {
+            return track;
+        }
+        return lookupInStore(trackId, "KR");
+    }
+
+    // 배치 전용이다. 호출 제한(Retry-After)을 호출자가 처리할 수 있도록 HTTP 오류를 감싸지 않고 그대로 던진다.
+    public List<ItunesResultDto> lookupMany(List<Long> ids, String country) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        if (ids.size() > LOOKUP_BATCH_SIZE) {
+            throw new IllegalArgumentException("한 번에 조회할 수 있는 곡은 " + LOOKUP_BATCH_SIZE + "개까지입니다.");
+        }
+        String joined = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+        ItunesResponseDto response = restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup").queryParam("id", joined);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class);
+        return resultsOf(response);
+    }
+
+    // 신보 수집 배치 전용. 호출 제한 처리를 위해 HTTP 오류를 감싸지 않음
+    public List<ItunesResultDto> lookupRecentAlbums(List<Long> artistIds, String country) {
+        if (artistIds.isEmpty()) {
+            return List.of();
+        }
+        if (artistIds.size() > ARTIST_LOOKUP_BATCH_SIZE) {
+            throw new IllegalArgumentException("한 번에 조회할 수 있는 아티스트는 " + ARTIST_LOOKUP_BATCH_SIZE + "명까지입니다.");
+        }
+        String joined = artistIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+        ItunesResponseDto response = restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", joined)
+                            .queryParam("entity", "album")
+                            .queryParam("sort", "recent")
+                            .queryParam("limit", RECENT_ALBUM_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class);
+        return resultsOf(response);
+    }
+
+    private Optional<ItunesResultDto> lookupInStore(Long trackId, String country) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup").queryParam("id", trackId);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        return resultsOf(response).stream()
+                .filter(result -> trackId.equals(result.getTrackId()))
+                .findFirst();
+    }
+
+    private Optional<ItunesAlbumLookup> lookupAlbumInStore(Long collectionId, String country) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup").queryParam("id", collectionId).queryParam("entity", "song");
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        List<ItunesResultDto> results = resultsOf(response);
+        Optional<ItunesResultDto> album = results.stream()
+                .filter(result -> "collection".equals(result.getWrapperType())
+                        && collectionId.equals(result.getCollectionId()))
+                .findFirst();
+        return album.map(found -> new ItunesAlbumLookup(found, results.stream()
+                .filter(result -> "track".equals(result.getWrapperType())
+                        && result.getTrackId() != null
+                        && collectionId.equals(result.getCollectionId()))
+                .toList()));
+    }
+
+    private List<ItunesResultDto> resultsOf(ItunesResponseDto response) {
+        if (response == null || response.getResults() == null) {
+            return List.of();
+        }
+        return List.copyOf(response.getResults());
+    }
+
+    private ItunesResponseDto call(Supplier<ItunesResponseDto> request) {
+        try {
+            return request.get();
+        } catch (RestClientException e) {
+            throw ExternalApiErrors.toBusinessException(SERVICE_NAME, e);
+        }
+    }
+}

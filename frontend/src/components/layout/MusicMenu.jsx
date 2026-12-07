@@ -1,0 +1,214 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { CalendarDays, ChartColumn, ChevronDown, Compass, Flame, Star } from 'lucide-react'
+
+// 대상(앨범·곡·아티스트)은 순위 화면 위 탭이 고르므로 메뉴는 정렬만 정하고 기본 대상인 앨범으로 엶
+function rankingPath(sort) {
+    return sort === 'rating' ? '/rankings' : `/rankings?sort=${sort}`
+}
+
+// 연도·장르·대상을 바꿔도 같은 정렬이면 같은 메뉴 항목으로 봄
+const isRanking = (sort) => (location) => {
+    if (location.pathname !== '/rankings') return false
+    return (new URLSearchParams(location.search).get('sort') ?? 'rating') === sort
+}
+
+// '음악' 자체가 메뉴 단추라 곡 찾기·신보도 메뉴 항목으로
+const BROWSE_LINKS = [
+    { key: 'browse', name: '음악 찾기', icon: Compass, to: '/songs', isCurrent: (location) => location.pathname === '/songs' },
+    {
+        key: 'new-releases',
+        name: '새로 나온 앨범',
+        icon: CalendarDays,
+        to: '/new-releases',
+        isCurrent: (location) => location.pathname === '/new-releases',
+    },
+]
+
+const RANKING_LINKS = [
+    { sort: 'week', name: '이번 주 인기', icon: Flame },
+    { sort: 'rating', name: '평점 순위', icon: Star },
+    { sort: 'popular', name: '많이 평가된', icon: ChartColumn },
+].map(({ sort, name, icon }) => ({ key: `ranking-${sort}`, name, icon, to: rankingPath(sort), isCurrent: isRanking(sort) }))
+
+const OPEN_DELAY = 120
+// 단추에서 패널로 비스듬히 내려가는 동안 닫히지 않도록 여유
+const CLOSE_DELAY = 200
+// 닫힘 애니메이션이 끝나지 않는 환경 대비
+const EXIT_FALLBACK = 250
+
+const isMusicPath = (pathname) => ['/songs', '/rankings', '/new-releases'].some((path) => pathname.startsWith(path))
+
+function MenuLink({ link, location, linkClassName }) {
+    const current = link.isCurrent(location)
+    const Icon = link.icon
+    return (
+        <Link
+            to={link.to}
+            aria-current={current ? 'page' : undefined}
+            className={`group flex h-11 items-center gap-3 rounded-md ${linkClassName} ${current ? 'font-semibold text-mb-accent-text' : 'text-mb-text'}`}
+        >
+            <Icon
+                className={`h-[18px] w-[18px] shrink-0 ${current ? '' : 'text-mb-text-2 group-hover:text-mb-text'}`}
+                strokeWidth={2}
+                aria-hidden="true"
+            />
+            {link.name}
+        </Link>
+    )
+}
+
+function MenuLinks({ location, linkClassName, dividerClassName = '' }) {
+    const renderLink = (link) => (
+        <li key={link.key}><MenuLink link={link} location={location} linkClassName={linkClassName} /></li>
+    )
+    return (
+        <>
+            <ul>{BROWSE_LINKS.map(renderLink)}</ul>
+            {/* 찾기와 순위 바로가기의 경계 */}
+            <ul aria-label="순위" className={`relative mt-1.5 pt-1.5 before:absolute before:inset-x-0 before:top-0 before:border-t before:border-mb-border before:content-[''] ${dividerClassName}`}>
+                {RANKING_LINKS.map(renderLink)}
+            </ul>
+        </>
+    )
+}
+
+// '음악' 단추가 곡 찾기·순위 바로가기 묶음을 여닫음(APG 내비게이션 공개 패턴, menu 역할 아님).
+// 마우스는 올리고 잠시 머물면 열리고, 눌러 연 메뉴는 Esc·바깥 클릭·포커스 이탈·이동으로만 닫힘
+export function MusicMenu({ linkClassName }) {
+    const location = useLocation()
+    const idBase = useId()
+    const panelId = `${idBase}-panel`
+    // 연 이동(location.key)과 여는 방식을 함께 저장해 다른 화면으로 옮기면 저절로 닫힌 상태
+    const [menu, setMenu] = useState(null)
+    const [closingKey, setClosingKey] = useState(null)
+    const timerRef = useRef(null)
+    const wrapperRef = useRef(null)
+    const buttonRef = useRef(null)
+
+    const open = menu?.key === location.key
+    const closing = !open && closingKey === location.key
+
+    const clearTimer = () => clearTimeout(timerRef.current)
+
+    const close = () => {
+        clearTimer()
+        if (!open) return
+        setMenu(null)
+        setClosingKey(location.key)
+    }
+
+    const openVia = (via) => {
+        clearTimer()
+        setClosingKey(null)
+        setMenu({ key: location.key, via })
+    }
+
+    useEffect(() => () => clearTimeout(timerRef.current), [])
+
+    useEffect(() => {
+        if (!closing) return undefined
+        const timer = setTimeout(() => setClosingKey(null), EXIT_FALLBACK)
+        return () => clearTimeout(timer)
+    }, [closing])
+
+    useEffect(() => {
+        if (!open) return undefined
+        const onKeyDown = (event) => {
+            if (event.key !== 'Escape') return
+            close()
+            buttonRef.current?.focus()
+        }
+        const onPointerDown = (event) => {
+            if (!wrapperRef.current?.contains(event.target)) close()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        document.addEventListener('pointerdown', onPointerDown)
+        return () => {
+            document.removeEventListener('keydown', onKeyDown)
+            document.removeEventListener('pointerdown', onPointerDown)
+        }
+    })
+
+    const handlePointerEnter = (event) => {
+        if (event.pointerType !== 'mouse') return
+        clearTimer()
+        if (!open) timerRef.current = setTimeout(() => openVia('hover'), OPEN_DELAY)
+    }
+
+    const handlePointerLeave = (event) => {
+        if (event.pointerType !== 'mouse') return
+        clearTimer()
+        if (open && menu.via === 'hover') timerRef.current = setTimeout(close, CLOSE_DELAY)
+    }
+
+    // 올려서 열린 뒤 누르면 닫지 않고 붙잡아 둠. 바로 닫히면 연 직후 누른 사람에게 메뉴가 사라져 보임
+    const handleClick = () => {
+        if (!open) openVia('click')
+        else if (menu.via === 'hover') setMenu({ ...menu, via: 'click' })
+        else close()
+    }
+
+    const handleButtonKeyDown = (event) => {
+        if (event.key !== 'ArrowDown' || !open) return
+        event.preventDefault()
+        wrapperRef.current?.querySelector(`#${CSS.escape(panelId)} a`)?.focus()
+    }
+
+    return (
+        <div
+            ref={wrapperRef}
+            className="relative flex items-center"
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={handlePointerLeave}
+            onBlur={(event) => { if (!wrapperRef.current?.contains(event.relatedTarget)) close() }}
+        >
+            <button
+                ref={buttonRef}
+                type="button"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={handleClick}
+                onKeyDown={handleButtonKeyDown}
+                className={`flex h-11 items-center gap-1 rounded-sm ${linkClassName(open || isMusicPath(location.pathname))}`}
+            >
+                음악
+                <ChevronDown className="mb-chevron-flip h-4 w-4" data-flipped={open ? '' : undefined} aria-hidden="true" />
+            </button>
+
+            {(open || closing) && (
+                // 위쪽 8px 여백도 패널의 일부라 단추에서 내려가는 동안 마우스가 메뉴 밖으로 나가지 않음. 항목 아이콘이 '음악' 글자 왼쪽 끝에 맞도록 패널 안쪽 여백만큼 왼쪽으로
+                <div className="absolute -left-[18px] top-full z-10 w-60 pt-2">
+                    <div
+                        id={panelId}
+                        data-state={open ? 'open' : 'closed'}
+                        onAnimationEnd={(event) => { if (!open && event.target === event.currentTarget) setClosingKey(null) }}
+                        className="mb-menu-pop rounded-lg border border-mb-border bg-mb-surface p-1.5 data-[state=closed]:pointer-events-none"
+                    >
+                        <MenuLinks
+                            location={location}
+                            linkClassName="px-3 text-body hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
+                        />
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}
+
+// 모바일 시트에서는 접지 않고 '음악' 제목 아래에 늘 펼쳐 둠
+export function MusicSheetLinks({ linkClassName }) {
+    const location = useLocation()
+    const titleId = useId()
+    return (
+        <>
+            <p id={titleId} className={`flex h-12 items-center ${linkClassName(isMusicPath(location.pathname))}`}>
+                음악
+            </p>
+            <div role="group" aria-labelledby={titleId} className="mb-1">
+                {/* 시트 아래쪽 구역 구분선과 헷갈리지 않도록 항목 들여쓰기부터 선 시작 */}
+                <MenuLinks location={location} linkClassName="px-3 text-body" dividerClassName="before:left-3" />
+            </div>
+        </>
+    )
+}

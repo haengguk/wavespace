@@ -1,0 +1,508 @@
+# Wavespace 배포 운영 가이드
+
+이 문서는 Wavespace 배포와 운영의 기준 문서다.
+구성은 Oracle Cloud ARM VM(Calfit과 공유), Cloudflare Tunnel, Cloudflare Pages, GitHub Actions와 GHCR이다.
+실제 배포 직전에는 각 서비스의 무료 한도를 공식 문서에서 다시 확인한다.
+
+마지막 검토일: 2026-12-04
+
+## 1. 구성
+
+| 항목 | 값 |
+| --- | --- |
+| 프론트엔드 | `https://wavespace.site`, `https://www.wavespace.site` (Cloudflare Pages) |
+| API | `https://api.wavespace.site` (Cloudflare Tunnel → VM `127.0.0.1:8090`) |
+| 프로필 사진 | `https://media.wavespace.site` (R2 버킷 `wavespace-media` 커스텀 도메인) |
+| 도메인 | 가비아 등록, 네임서버는 Cloudflare(Calfit과 같은 계정, Free 플랜) |
+| 저장소 | `haengguk/wavespace`(2026-12-07 `mymusicopinions`에서 이름 변경). 기본 브랜치 `dev`, 운영 브랜치 `main` |
+| 이미지 | `ghcr.io/haengguk/wavespace-backend` |
+
+```text
+브라우저 ── https://wavespace.site ───────▶ Cloudflare Pages (React 정적 파일 + OG 미리보기 Functions)
+브라우저 ── https://media.wavespace.site ─▶ R2 wavespace-media (프로필 사진, 백엔드를 거치지 않음)
+브라우저 ── https://api.wavespace.site/api ▶ Cloudflare Tunnel (Calfit과 같은 터널, 호스트 이름만 추가)
+                                              │ 아웃바운드 연결, 인바운드 포트 없음
+Oracle VM (Ubuntu 24.04 ARM64, 2 OCPU/12GB)   ▼
+  ├─ cloudflared (호스트 systemd, Calfit이 설치·운영)
+  │    ├─ api.calfit.co.kr   → 127.0.0.1:8080  (Calfit, 변경 금지)
+  │    └─ api.wavespace.site → 127.0.0.1:8090  (Wavespace)
+  ├─ Compose 프로젝트 calfit-oracle (/opt/calfit/BE, 변경 금지)
+  └─ Compose 프로젝트 wavespace (/opt/wavespace)
+       ├─ backend   GHCR 이미지(digest 고정), 127.0.0.1:8090 → 8080
+       └─ postgres  postgres:16-alpine, internal 네트워크, 포트 공개 없음
+
+GitHub Actions ── test → ARM64 이미지 빌드 → compose.prod.yaml로 검증 → GHCR 발행
+VM ── 운영자가 digest를 골라 scripts/ops/deploy.sh 실행 → 서버가 GHCR에서 pull
+```
+
+- 프론트와 API는 **같은 등록 도메인** 아래에 둔다. 리프레시 쿠키 `wavespace_rt`가 `SameSite=Strict`라
+  `*.pages.dev`와 다른 도메인의 API를 섞으면 새로 고친 뒤 로그인이 유지되지 않는다.
+- VM에서는 Gradle을 빌드하지 않는다. 빌드 부하가 같은 VM의 Calfit에 영향을 주지 않도록 이미지는 CI에서만 만든다.
+- PostgreSQL 데이터는 external 볼륨 `wavespace_pg16`에 있다. 백엔드 교체와 무관하게 유지된다.
+- 프로필 사진은 백엔드가 검사·재인코딩해 R2 `wavespace-media`에 올린다. DB에는 객체 키만 있고, 사진은 DB 백업에 들어가지 않는다.
+
+## 2. 무료 한도 확인 항목
+
+| 서비스 | 확인할 항목 | 공식 문서 |
+| --- | --- | --- |
+| Oracle Cloud | Always Free Ampere A1 한도, 유휴 인스턴스 회수 조건(계정이 PAYG인지) | <https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm> |
+| Cloudflare Pages | 월 빌드 수, Functions 일일 요청 수(Workers 무료 한도) | <https://developers.cloudflare.com/pages/platform/limits/> |
+| Cloudflare Tunnel | 무료 사용 조건 | <https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/> |
+| Cloudflare R2 | 저장 용량(무료 한도는 Standard 클래스만), 월 요청 수, 버킷 잠금·수명 주기 규칙 | <https://developers.cloudflare.com/r2/pricing/> |
+| GitHub Actions | ARM64 러너(`ubuntu-24.04-arm`) 사용 조건(공개·비공개 저장소) | <https://docs.github.com/en/actions/using-github-hosted-runners> |
+
+GitHub ARM64 러너를 쓸 수 없는 저장소라면 `ubuntu-24.04`에서 `docker buildx build --platform linux/arm64`로 바꾼다.
+Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실행되는 것은 런타임 단계뿐이다.
+
+## 3. 공유 VM 규칙
+
+| 항목 | Calfit (변경 금지) | Wavespace |
+| --- | --- | --- |
+| Compose 프로젝트 | `calfit-oracle` | `wavespace` |
+| 경로 | `/opt/calfit/BE` | `/opt/wavespace` (저장소 clone) |
+| 호스트 바인딩 | `127.0.0.1:8080` | `127.0.0.1:8090` |
+| DB | MySQL, 볼륨 `calfit_oracle_mysql84` | PostgreSQL, 볼륨 `wavespace_pg16` |
+| 백업 | 04:15, `/var/backups/calfit/mysql`, R2 `calfit-db-backups` | 03:00, `/var/backups/wavespace/postgres`, R2 `wavespace-db-backups` |
+| 메모리 한도 | MySQL 1GB, API 1.5GB | postgres 1GB, backend 1.5GB |
+
+- `docker system prune`, `docker volume prune`, `docker network prune`처럼 프로젝트 범위를 넘는 정리 명령은 쓰지 않는다.
+  오래된 이미지는 `docker image ls ghcr.io/haengguk/wavespace-backend`로 확인하고 하나씩 지운다.
+- 스왑, 보안 업데이트, SSH, NSG, cloudflared 같은 호스트 수준 설정은 Calfit에도 영향을 준다. 현재 상태를 확인한 뒤 바꾼다.
+- 예약 작업은 서로 겹치지 않게 둔다.
+
+| 시각(KST) | 작업 |
+| --- | --- |
+| 03:00 | Wavespace DB 백업 |
+| 03:20 / 03:40 | Wavespace 리프레시 토큰 / 메일 토큰 정리 |
+| 03:30 (일요일) | Wavespace 고아 프로필 사진 정리(사진 저장소가 켜진 경우) |
+| 03:50 | Wavespace 통계 보관 정리(13개월 지난 방문 기록, 180일 지난 작업 실행 기록) |
+| 04:00 | Wavespace Apple 차트 동기화 |
+| 04:15 | Calfit DB 백업 |
+| 04:30 | Wavespace 곡 재검증 |
+| 04:45 | Wavespace 신보 수집(iTunes) |
+| 05:00 | Wavespace 아티스트 사진 수집 |
+| 05:30 | Wavespace 공연 동기화(KOPIS) |
+
+위 Wavespace 작업은 실행마다 `job_runs`에 시작·결과가 남고 관리 화면 '작업' 탭(`/admin/jobs`)에서 마지막 결과·연속 실패·다음 실행을 본다.
+외부 데이터 작업 5개(차트·재검증·신보·사진·공연)는 같은 화면에서 바로 실행할 수 있다. 이 서버에서 꺼진 작업, 실행 중인 작업,
+같은 작업이 30분 안에 시작된 경우(`APP_ADMIN_JOB_COOLDOWN`, 기본 `30m`)는 막힌다. 수동 실행은 예약 작업과 다른 스레드에서 돌고
+한 번에 하나만 받으며, 상한(KOPIS 상세 500회 등)은 예약 실행과 같다. 서버가 실행 도중 다시 뜨면 남은 기록은 '서버 재시작으로 중단' 실패로 닫힌다.
+
+## 4. 저장소의 배포 파일
+
+| 파일 | 역할 |
+| --- | --- |
+| `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`) |
+| `compose.prod.yaml` | 운영 Compose. `compose.local.yaml`과 합치지 않는다 |
+| `.env.example` | VM의 `.env.prod` 예제 |
+| `scripts/ops/deploy.sh` | 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
+| `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
+| `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
+| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증 |
+| `scripts/ci/gradle-retry.sh` | CI의 의존성 단계. Maven Central 429·5xx·연결 오류만 최대 3회 재시도(60초, 120초 대기) |
+| `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` backend `environment:`에 모두 있는지 확인 |
+| `deploy/backup/*.example` | 백업 설정과 R2 자격 증명 예제 |
+| `deploy/systemd/wavespace-backup.*` | 매일 03:00 백업 타이머 |
+| `.github/workflows/backend.yml` | 테스트, main에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행 |
+| `.github/workflows/frontend.yml` | lint, Functions 테스트, build |
+
+## 5. 환경 변수
+
+VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`이다.
+같은 내용을 비밀번호 관리자에도 보관한다(VM 손실 대비).
+배포할 이미지는 `/opt/wavespace/.env.image`의 `BACKEND_IMAGE` 한 줄로 관리하며 `deploy.sh`가 갱신한다.
+
+| 변수 | 설명 |
+| --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | DB 이름과 관리자 계정. 백업·복구에만 쓴다 |
+| `APP_DB_USER`, `APP_DB_PASSWORD` | 앱 계정. 최초 기동 때 슈퍼유저가 아닌 DB 소유자로 생성된다 |
+| `POSTGRES_VOLUME_NAME` | 기본 `wavespace_pg16` |
+| `WAVESPACE_BIND_PORT` | 기본 `8090`. Calfit이 8080을 쓴다 |
+| `JWT_SECRET_KEY` | `openssl rand -base64 64` |
+| `APP_FRONTEND_BASE_URL` | `https://wavespace.site`. 메일 링크 기준 주소 |
+| `APP_CORS_ALLOWED_ORIGIN_PATTERNS` | `https://wavespace.site,https://www.wavespace.site`. 전체 허용 금지 |
+| `APP_OAUTH_REDIRECT_BASE_URL` | `https://api.wavespace.site`. 구글·네이버·카카오 콘솔의 리디렉션 URI와 일치 |
+| `APP_MAIL_PROVIDER`, `RESEND_API_KEY`, `APP_MAIL_FROM` | 운영은 `resend`. 키와 발신 주소가 없으면 시작하지 않는다. 발신 주소는 `no-reply@wavespace.site`처럼 Resend에서 인증한 도메인을 쓴다 |
+| `GOOGLE_*`, `NAVER_*`, `KAKAO_*` | 아이디와 비밀 둘 다 있는 제공자만 켜진다. 하나도 없으면 로그인·가입 화면에 소셜 버튼이 나오지 않는다 |
+| `YOUTUBE_API_KEY` | 선택 |
+| `APP_CATALOG_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다 |
+| `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
+| `WIKIMEDIA_USER_AGENT` | `Wavespace/1.0 (https://wavespace.site)`. 비우면 사진 수집을 건너뛴다 |
+| `MUSICBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 MBID는 위키데이터 값만 쓴다 |
+| `LISTENBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 화면의 비슷한 아티스트를 수집하지 않는다 |
+| `FANART_API_KEY`, `FANART_CLIENT_KEY` | 선택. Fanart.tv 아티스트 사진·배경. 비상업 무료 키라 수익화하면 비운다. 비우면 위키미디어 사진만 쓴다 |
+| `KOPIS_SERVICE_KEY` | KOPIS 공연 정보 키. 비우면 공연 동기화를 건너뛴다. 발급 후 1년 만료, 3개월 안 쓰면 취소 |
+| `APP_CONCERT_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다. 매일 05:30 KST |
+| `APP_KOPIS_MIN_INTERVAL` | 기본 `1500ms`. KOPIS 방화벽 차단(HTTP 400)이 잦을 때만 늘린다(15절) |
+| `SETLISTFM_API_KEY` | setlist.fm 키. 비우면 세트리스트 기능을 숨긴다. 비상업적 이용만 허용 |
+| `APP_MEDIA_ENABLED` | `true`면 프로필 사진 업로드를 켠다. 켜면 아래 R2 값이 모두 있어야 시작한다 |
+| `R2_ACCOUNT_ID` | Cloudflare 계정 ID |
+| `R2_MEDIA_ACCESS_KEY_ID`, `R2_MEDIA_SECRET_ACCESS_KEY` | `wavespace-media` 버킷 하나에만 Object Read & Write 권한을 준 토큰. 백업 토큰과 따로 둔다 |
+| `R2_MEDIA_BUCKET` | `wavespace-media` |
+| `JAVA_TOOL_OPTIONS` | 기본 `-XX:MaxRAMPercentage=65 -XX:+ExitOnOutOfMemoryError` |
+| `DB_POOL_MAX_SIZE`, `DB_POOL_MIN_IDLE` | 기본 10, 2. PostgreSQL `max_connections=30` 안에서 정한다 |
+
+소셜 로그인 콘솔의 리디렉션 URI는 `<APP_OAUTH_REDIRECT_BASE_URL>/api/auth/oauth2/callback/<google|naver|kakao>`다.
+로컬은 `http://localhost:5173/api/auth/oauth2/callback/<제공자>`(Vite 프록시)로 따로 등록한다.
+
+- 카카오: 카카오 디벨로퍼스에서 앱을 만들고 '카카오 로그인'을 켠다. `KAKAO_CLIENT_ID`는 REST API 키다.
+  보안 메뉴에서 Client Secret을 발급하고 **활성화**해 `KAKAO_CLIENT_SECRET`에 넣는다(서버는 비밀이 없으면 카카오를 켜지 않는다).
+  동의 항목은 콘솔 설정을 따르고 서버는 `scope`를 보내지 않는다. 이메일(`account_email`)은 선택 동의로 두면 된다.
+  이메일을 받지 못하면 가입 화면에서 아이디만 정해 가입하고, 이메일은 나중에 프로필에서 등록한다.
+
+Compose가 고정하는 값(`.env.prod`에 넣어도 무시된다):
+`SPRING_PROFILES_ACTIVE=prod`, `APP_AUTH_COOKIE_SECURE=true`, `APP_SEED_ENABLED=false`,
+`APP_SECURITY_CLIENT_IP_HEADER=CF-Connecting-IP`(127.0.0.1 바인딩과 터널 경유가 전제), `SPRING_DATASOURCE_*`.
+
+카탈로그 배치의 시각·국가·호출 상한(`APP_CATALOG_SYNC_*`)은 기본값을 쓴다.
+배치는 iTunes에 3초 이상 간격으로 요청하고, 429를 받으면 `Retry-After` 또는 지수 백오프를 따른다.
+재검증은 스토어에서 사라진 곡을 `UNAVAILABLE`로 바꿔 목록·검색·차트에서 숨긴다.
+권리자 요청으로 내릴 곡은 `songs.catalog_status`를 `REMOVED`로 직접 바꾸며, 재검증은 이를 되살리지 않는다.
+신보 수집(`APP_CATALOG_RELEASES_*`)은 발매일이 빈 앨범 채우기(최대 10회) → 앨범 차트의 최근 발매 lookup →
+최근 180일 리뷰가 있거나 차트에 든 아티스트 순회(실행당 120명, 호출 하나에 10명, 같은 아티스트 3일 간격) 순으로 돈다.
+발매일이 최근 60일이고 미래가 아닌 앨범만 저장하며, 하루 iTunes 호출은 30회 안팎이다.
+
+### Cloudflare Pages
+
+| 변수 | 값 | 용도 |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | `https://api.wavespace.site/api` | 빌드 시 포함. 비밀값을 넣지 않는다 |
+| `VITE_MEDIA_BASE_URL` | `https://media.wavespace.site` | 프로필 사진 공개 주소. 비우면 사진 표시·업로드 화면을 숨긴다 |
+| `OG_API_BASE` | `https://api.wavespace.site` | 공유 링크 미리보기 Functions가 `/api/og/...`를 조회. 빠지면 미리보기 태그 없이 원본 페이지만 나간다 |
+| `NODE_VERSION` | `22` | `frontend/.node-version`과 같게 |
+
+미리보기 Functions의 요청은 Cloudflare 쪽 주소에서 나간다. 그래서 `/api/og` 횟수 제한(IP당 분당 120회)을
+여러 사용자가 나눠 쓸 수 있다. 제한에 걸려도 Functions는 원본 페이지를 그대로 돌려준다(fail open).
+배포 후 실제 `CF-Connecting-IP` 값을 로그로 확인한다.
+
+네 값 모두 Production 환경에 등록한다. `VITE_*`는 빌드 때 번들에 들어가므로 값을 바꾸면 다시 배포해야 반영된다.
+
+## 6. 배포 전 로컬 검증
+
+```bash
+./gradlew clean test
+cd frontend && npm ci && npm run lint && npm run test:functions && npm run build
+```
+
+```bash
+docker build -t wavespace-backend:local .
+bash scripts/ci/verify-image.sh wavespace-backend:local
+git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
+```
+
+`verify-image.sh`는 Linux 셸(CI, VM, WSL, 또는 Docker CLI 컨테이너)에서 실행한다. `bash`, `docker compose`, `unzip`이 필요하다.
+로컬은 기본값(`JAR_SOURCE=build`)으로 빌드한다. 로컬에서 만든 jar에는 Git에 없는 `application-local.properties`가 들어가므로
+`prebuilt`로 빌드하면 `verify-image.sh`가 실패한다. `prebuilt`는 그 파일이 없는 CI 체크아웃의 jar 전용이다.
+마지막 명령에서 `.env.example`을 제외한 결과가 나오면 배포 전에 추적을 해제한다.
+
+## 7. VM 최초 준비
+
+이 VM은 Calfit 운영 서버다. 아래 작업은 사용자 승인 후 수행하고, 호스트 설정은 먼저 읽기만 한다.
+
+1. 현황 확인: `df -h`, `docker system df`, `free -h`, `swapon --show`, `ss -ltn`(8090 비어 있는지),
+   `systemctl status unattended-upgrades`, `sshd -T | grep -E 'passwordauthentication|permitrootlogin'`
+2. 스왑이 없으면 4GB 스왑 파일을 만든다(2026-12-05 결정). 메모리가 부족할 때 OOM killer가 DB를 죽이는 상황을 막기 위해서다.
+   호스트 설정이라 Calfit에도 적용된다.
+   ```bash
+   swapon --show; free -h; df -h /; findmnt -no FSTYPE /; ls -la /swapfile   # 스왑 없음, 여유 공간, ext4·xfs, 파일 없음 확인
+   sudo fallocate -l 4G /swapfile        # ext4·xfs가 아니면 sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
+   sudo chmod 600 /swapfile
+   sudo mkswap /swapfile
+   sudo swapon /swapfile
+   sudo cp /etc/fstab /etc/fstab.bak-$(date +%Y%m%d)
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   sudo systemctl daemon-reload          # 바뀐 fstab을 systemd에 반영
+   sudo findmnt --verify                 # 0 errors 확인. 스왑 파일에 대한 "regular file" 경고는 정상
+   echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
+   sudo sysctl --system | grep swappiness
+   swapon --show; free -h
+   ```
+   - `vm.swappiness=10`은 메모리가 실제로 부족할 때만 스왑을 쓰게 한다(Ubuntu 기본 60). DB와 JVM이 평소에 스왑으로 밀려나 느려지는 것을 줄인다.
+   - 스왑이 생기면 Docker가 `mem_limit`만 둔 컨테이너에 같은 크기의 스왑을 더 허용한다(`memswap_limit` 기본값이 한도의 2배).
+     그래서 한도에 닿은 컨테이너가 바로 OOM으로 죽지 않고 느려질 수 있다. 감시에서 응답 지연이 보이면 `docker stats`로 확인한다.
+   - 되돌리기: `sudo swapoff /swapfile`, `/etc/fstab`의 `/swapfile` 줄 삭제, `sudo rm /swapfile`, `/etc/sysctl.d/99-swappiness.conf` 삭제 후 `sudo sysctl --system`.
+3. 저장소를 받는다.
+   ```bash
+   sudo git clone --branch main https://github.com/haengguk/wavespace.git /opt/wavespace
+   ```
+   기본 브랜치가 `dev`라 `--branch main`을 빼면 아직 배포하지 않은 Compose·스크립트를 받는다.
+   비공개 저장소면 읽기 전용 deploy key를 쓴다.
+4. 환경 파일을 만든다.
+   ```bash
+   sudo install -m 600 /dev/null /opt/wavespace/.env.prod
+   ```
+   그다음 `.env.example`을 보며 값을 직접 입력한다.
+5. 볼륨을 만든다.
+   ```bash
+   sudo docker volume create wavespace_pg16
+   ```
+6. GHCR 패키지가 비공개면 `read:packages` 권한만 있는 토큰으로 로그인한다.
+   ```bash
+   sudo docker login ghcr.io
+   ```
+7. 백업 준비
+   - `sudo apt install age`
+   - 로컬 PC에서 `age-keygen -pq=false -o wavespace-backup-x25519.key`로 **X25519** 키 쌍을 만든다.
+     age 1.4부터 기본값인 양자내성 키(`age1pq1...`)는 Ubuntu 24.04 `apt`의 age 1.1.1이 읽지 못해 서버 암호화가 실패한다.
+     공개키는 `age1`로 시작하는 62자 한 줄이다(`age-keygen -y <키 파일>`로 다시 볼 수 있다).
+     **개인키는 로컬 PC와 비밀번호 관리자 두 곳에 보관**하고, 공개키만 `/etc/wavespace/backup/recipients.txt`에 둔다.
+   - `deploy/backup/backup.env.example`을 `/etc/wavespace/backup.env`로,
+     `r2.env.example`을 `/etc/wavespace/backup/r2.env`로 복사해 채운다(chmod 600).
+   - R2 토큰은 `wavespace-db-backups` 버킷 하나로 범위를 제한한다. 30일 보존은 버킷 수명 주기 규칙으로 설정한다.
+     서버가 원격 백업을 지우지 않게 하기 위해서다. 가능하면 버킷 잠금도 건다.
+8. 백업 타이머를 설치한다(최초 배포 후 활성화).
+   ```bash
+   sudo cp /opt/wavespace/deploy/systemd/wavespace-backup.* /etc/systemd/system/
+   sudo systemctl daemon-reload
+   ```
+
+## 8. 터널과 Pages
+
+1. Cloudflare Zero Trust의 기존 Calfit 터널에 공개 호스트 이름 `api.wavespace.site`를 추가하고 서비스를 `http://127.0.0.1:8090`으로 둔다.
+   **Calfit 호스트 이름과 cloudflared 설정 파일은 수정하지 않는다.**
+2. Pages 프로젝트를 다음과 같이 설정한다(Workers 프로젝트가 아니라 Pages 프로젝트).
+   - 저장소 `haengguk/wavespace` 연결, Production branch `main`
+     (이름을 바꾸기 전에 연결해서 Pages 설정 화면에는 `haengguk/mymusicopinions`로 표시된다)
+   - Framework preset `None`, 루트 `frontend`, 빌드 명령 `npm ci && npm run build`, 출력 `dist`
+   - 5절의 환경 변수
+   - `main`에 배포할 커밋이 올라가기 전에는 Pages가 `main`의 예전 코드를 빌드한다. 커스텀 도메인은 최초 배포 때 연결해도 된다.
+3. Pages 커스텀 도메인 `wavespace.site`, `www.wavespace.site`를 연결한다.
+4. `public/_redirects`(SPA 경로), `_routes.json`(Functions 범위), `_headers`가 결과물에 포함되는지 확인한다.
+5. 프로필 사진 저장소(R2)
+   - 버킷 `wavespace-media`를 Standard 클래스로 만들고 커스텀 도메인 `media.wavespace.site`를 연결한다. `r2.dev` 공개 주소는 끈다.
+   - 이 버킷 하나에만 Object Read & Write 권한을 준 토큰을 발급해 5절의 `R2_*` 값으로 넣는다. 백업 토큰과 따로 만든다.
+   - 연결 후 `.jpg` 응답의 `cf-cache-status`로 캐시되는지 확인하고, 안 되면 캐시 규칙을 추가한다.
+     객체에는 `Cache-Control: public, max-age=31536000, immutable`이 붙는다.
+   - 사진은 회원이 다시 올릴 수 있는 데이터로 보고 따로 백업하지 않는다. 토큰이 유출되면 폐기하고 새로 발급한다.
+
+## 9. 최초 배포
+
+1. 배포 전 점검: 6절 검증, `main` 브랜치가 배포할 커밋인지, CORS·API 주소가 실제 도메인인지 확인한다.
+2. GitHub Actions `Backend` 워크플로가 main에서 성공하면 실행 요약에 배포 명령이 나온다.
+3. VM에서 실행한다. 빈 DB 최초 배포라 배포 직전 백업은 자동으로 생략된다.
+   ```bash
+   cd /opt/wavespace && sudo git pull --ff-only
+   sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<digest>
+   ```
+4. 로그를 확인한다: `sudo docker compose -p wavespace logs backend | grep -E 'Flyway|Successfully applied|validate|prod'`
+   - Flyway 최종 버전, Hibernate validate 성공, `prod` 프로필, 시드 비활성
+5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지 본다.
+   Calfit `https://api.calfit.co.kr` 헬스체크도 그대로인지 확인한다.
+6. Pages 배포 후 12절 점검 목록을 수행한다.
+7. 백업 타이머를 켜고 첫 백업을 실행한다.
+   ```bash
+   sudo systemctl enable --now wavespace-backup.timer
+   sudo systemctl start wavespace-backup.service
+   ```
+   백업을 로컬 PC로 받아 `restore-check.sh`로 복원을 확인한다.
+
+## 10. 업데이트 배포
+
+```bash
+cd /opt/wavespace && sudo git pull --ff-only
+sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<새 digest>
+```
+
+- `deploy.sh`의 순서
+  1. 이미지 pull과 구조(arm64) 확인
+  2. **배포 직전 백업**
+  3. backend만 교체
+  4. Docker 헬스체크(readiness) 대기
+  5. 실패하면 이전 이미지로 자동 롤백
+- 교체 중에는 기동 시간(약 30초~1분) 동안 API가 502를 반환한다. 무중단 배포가 아니다.
+- `git pull`은 Compose·스크립트 변경을 가져오고, 이미지는 digest로 따로 고른다. Compose 변경이 있는 배포는 diff를 먼저 확인한다.
+- 이력은 `/opt/wavespace/.ops/deploy-history.log`, 직전 정상 이미지는 `.ops/previous-image`에 남는다.
+
+### FE/BE 순서
+
+Pages는 main 머지 즉시 배포되고 BE는 수동 배포라 시점이 어긋난다.
+API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를 먼저 배포·확인한 뒤 FE를 머지한다.
+
+### 마이그레이션 규칙
+
+- 적용된 Flyway 파일은 수정하지 않는다. 변경은 새 버전으로만 한다.
+- 컬럼 삭제·이름 변경은 한 번에 하지 않는다. 추가 → 코드 전환 → 다음 배포에서 제거 순서로 나눈다.
+  이렇게 해야 이전 이미지로 롤백해도 새 스키마에서 Hibernate validate가 통과한다.
+- `flyway clean`, 운영 DB 초기화, 데이터 삭제 마이그레이션, `baseline-on-migrate=true` 상시 설정을 금지한다.
+
+## 11. 백업·복원·롤백
+
+- 매일 03:00 `wavespace-backup.timer`가 백업한다. 배포할 때마다 `predeploy` 백업이 추가로 남는다.
+- 로컬은 7일 보관한다. R2는 버킷 수명 주기 규칙으로 30일 보관한다.
+- 월 1회 R2에서 최신 백업을 로컬 PC로 받아 복원을 확인한다.
+  ```bash
+  bash scripts/ops/restore-check.sh wavespace_daily_YYYYMMDD_HHMMSS.dump.age ~/wavespace-backup-x25519.key \
+    ghcr.io/haengguk/wavespace-backend@sha256:<digest>
+  ```
+  - 임시 PostgreSQL에 복원하고 운영 이미지를 붙여 Flyway·Hibernate validate·readiness를 확인한 뒤 컨테이너를 지운다.
+- 분기 1회 age 개인키 사본과 비밀값 사본이 실제로 열리는지 확인한다.
+- 애플리케이션 롤백: `sudo bash scripts/ops/deploy.sh --rollback`(직전 정상 이미지). DB는 되돌리지 않는다.
+- 데이터 손상: 백업을 별도 DB에 먼저 복원해 범위를 확인한 뒤 복구 방법을 정한다. 검증하지 않은 덤프로 운영 DB를 덮어쓰지 않는다.
+
+### 복구 목표
+
+- RPO: 최대 24시간(일일 백업). 배포 직전에는 추가 백업이 있다.
+- RTO 목표: 이미지 문제는 10분 안, VM 손실은 반나절 안
+- VM 손실 시 순서:
+  1. 새 VM을 만든다. Calfit과 함께 복구한다.
+  2. Docker, age, cloudflared를 설치하고 터널을 연결한다.
+  3. 비밀번호 관리자에서 `.env.prod`를 복원한다.
+  4. R2 최신 백업을 복호화해 새 볼륨에 `pg_restore`한다.
+  5. 마지막 정상 digest로 `deploy.sh`를 실행한다.
+  6. 헬스체크와 터널 경로를 확인한다.
+
+## 12. 배포 후 점검
+
+- `/` 첫 화면과 직접 URL 새로고침, 공유 링크 미리보기(OG 태그)
+- 회원가입·메일 인증, 로그인, 새로 고친 뒤 로그인 유지(리프레시 쿠키), 로그아웃
+- 소셜 로그인(설정한 제공자만)
+- 음악·아티스트 검색, 곡·앨범 상세와 공개 리뷰 조회
+- 리뷰·게시글·댓글 작성·수정·삭제와 작성자 외 차단
+- 좋아요·즐겨찾기, 마이페이지 수정과 활동 목록
+- 인증 없는 공개 GET 허용, 인증 없는 변경 API 차단
+- 공연 탐색·공연 상세, 아티스트 공연 탭, 세트리스트 상세(키를 넣었을 때만). 목록·상세·푸터에 KOPIS 출처 문구가 있는지
+- 로그에 JWT, DB 접속 정보, 비밀번호, 스택트레이스가 없는지. KOPIS·setlist.fm 키가 요청 주소째 찍히지 않는지
+- 다음 날 04:00~05:30 배치 결과(관리 화면 '작업' 탭 또는 로그)와 03:00 백업 결과(공연 로그는 15절)
+
+동시 좋아요는 PostgreSQL 통합 테스트로 확인한다. 화면에서 몇 번 눌러 보는 것으로 대신하지 않는다.
+
+## 13. 감시와 알림
+
+다음 세 가지를 외부 서비스로 감시한다. 어떤 서비스를 쓸지는 정해야 한다.
+
+- 외부 업타임 체크: `https://api.wavespace.site/actuator/health/readiness`
+- 백업 성공 신호: `/etc/wavespace/backup.env`의 `BACKUP_PING_URL`. 신호가 끊기면 알림을 받는다.
+- 디스크: 백업 스크립트가 80%에서 경고하고 90%에서 실패한다. 실패하면 성공 신호가 끊겨 알림으로 이어진다.
+
+## 14. 배포 완료 기록
+
+비밀값을 빼고 남긴다.
+
+- 프론트엔드와 API 주소
+- 배포 커밋과 이미지 digest
+- Flyway 최종 버전
+- 백업 시각과 복원 확인 여부
+- 실행한 테스트와 점검 결과
+- 남은 작업과 직전 정상 digest
+
+## 15. 공연·세트리스트 운영
+
+공연은 KOPIS(공연예술통합전산망), 지난 공연의 곡 목록은 setlist.fm에서 가져온다.
+새 포트·볼륨은 없고 VM 바깥으로 나가는 호출만 늘어난다.
+
+| 구분 | 동작 |
+| --- | --- |
+| KOPIS 동기화 | 매일 05:30. 대중음악 [오늘−90일, 오늘+180일] 목록을 받고, 상세·시설 조회는 실행당 500회까지(1.5초 간격) |
+| 아티스트 연결 | 동기화가 끝나면 같은 실행에서 공연명·출연진을 아티스트 별칭과 맞춘다. 확실한 연결만 화면에 나온다 |
+| MBID | 05:00 아티스트 사진 배치가 위키데이터 P434 → MusicBrainz 순으로 채운다. 실행당 200명 |
+| setlist.fm | 사용자 요청 때만 호출. 서버 메모리 캐시 6시간, DB에 저장하지 않음. 하루 1,000회 예산, 429·503을 받으면 10분 정지 |
+
+### 키 관리
+
+| 키 | 주의 |
+| --- | --- |
+| `KOPIS_SERVICE_KEY` | 1인 1키·공유 금지. **발급 후 1년 만료** → 만료 한 달 전에 KOPIS에 연장을 요청한다. 3개월 동안 호출이 없으면 취소되지만 매일 배치가 돌면 해당 없다. 발급일을 키와 함께 비밀번호 관리자에 적어 둔다 |
+| `SETLISTFM_API_KEY` | 비상업적 이용만 허용·공유 금지. 약관(2019년판)은 배포 직전에 다시 읽는다. 호출 한도는 setlist.fm 계정의 API 설정 화면에서 확인한다 |
+
+키를 바꾸거나 이 절의 변수를 고친 뒤에는 backend만 다시 만든다. 이미지는 그대로다.
+
+```bash
+cd /opt/wavespace
+sudo docker compose -p wavespace -f compose.prod.yaml --env-file .env.prod --env-file .env.image up -d --no-deps backend
+```
+
+### 최초 적재
+
+- 첫 동기화는 배포 다음 날 05:30에 돈다. 기다리지 않으려면 관리 화면 '작업' 탭에서 공연 동기화를 바로 실행한다(30분 안 재실행은 막힘).
+- 목록(2026-12 실측 약 2,150건)은 첫 실행에 모두 저장된다. 상세는 하루 500회 상한이라 **약 5~6일에 나눠** 받는다.
+  다가오는 공연부터 받고, 그다음 지난 공연을 받는다.
+- 상세를 받기 전 공연은 탐색 목록에는 나오지만 출연진·예매처·가격이 비어 있고, 출연진 기준 아티스트 연결도 아직 없다.
+- 기존 아티스트의 MBID는 사진 배치가 하루 200명씩 채운다. MBID가 없는 아티스트는 공연 탭에서 세트리스트 구역이 보이지 않는다.
+
+### 매일 확인할 로그
+
+```bash
+sudo docker compose -p wavespace logs --since 24h backend | grep -E '공연|KOPIS|setlist.fm|MusicBrainz'
+```
+
+| 로그 | 뜻과 조치 |
+| --- | --- |
+| `공연 동기화 완료: 목록 성공, …` / `공연-아티스트 매칭 완료: …` | 정상 |
+| `공연 상세 N건은 다음 실행에서 받습니다.` | 초기 적재 중이면 정상. 적재가 끝난 뒤에도 N이 계속 늘면 상한이 모자란 것이다 |
+| `KOPIS 호출 실패(…): N초 뒤 다시 시도합니다.` | 방화벽 일시 차단(HTTP 400)이면 재시도로 이어진다. 매일 여러 번 보이면 `APP_KOPIS_MIN_INTERVAL=2000ms`로 늘린다 |
+| `KOPIS 목록 조회 실패로 이번 실행을 중단합니다` | 저장한 공연과 기준일은 그대로 두고 다음 날 같은 기간을 다시 본다. 사흘 이상 이어지면 KOPIS 공지와 키 상태를 확인한다 |
+| `KOPIS 서비스 키가 등록되지 않았거나 만료되었습니다.` | 키 연장·재발급 후 `.env.prod`를 고치고 backend를 다시 만든다 |
+| `공연-아티스트 매칭 실패` | 다음 실행에서 다시 맞춘다. 반복되면 앞뒤 로그를 본다 |
+| `setlist.fm API 키가 거절되었습니다.` | 키가 취소·변경되지 않았는지 확인한다 |
+| `setlist.fm 호출 실패: HTTP 429` | 10분 동안 캐시에 있는 것만 보여 준다. 자주 보이면 한도를 다시 확인한다 |
+
+예산(하루 1,000회)이나 정지 구간에 걸리면 캐시에 없는 세트리스트 요청만 '잠시 후 다시 시도'로 실패하고 나머지 화면은 그대로다.
+같은 IP의 세트리스트 API 요청은 분당 30회로 제한된다.
+
+### 수동 보정
+
+관리 화면이 없어 SQL로 고친다. 먼저 `SELECT`로 대상을 확인하고, `BEGIN`·`COMMIT` 안에서 바꾼다.
+공연은 `kopis_id`(공연 주소의 `PF…`), 아티스트는 `itunes_artist_id`(아티스트 주소의 `?id=`)로 찾는다.
+
+```bash
+cd /opt/wavespace
+sudo docker compose -p wavespace -f compose.prod.yaml --env-file .env.prod --env-file .env.image \
+  exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+잘못 붙은 연결을 끊는다. 거절한 연결은 남아 다음 매칭에서 다시 붙지 않는다.
+
+```sql
+UPDATE concert_artists SET status = 'REJECTED', updated_at = LOCALTIMESTAMP
+WHERE concert_id = (SELECT id FROM concerts WHERE kopis_id = 'PF000000')
+  AND artist_id = (SELECT id FROM artists WHERE itunes_artist_id = 0);
+```
+
+빠진 연결을 붙인다. 아티스트가 `artists`에 있어야 한다. `MANUAL` 연결은 매칭이 건드리지 않는다.
+
+```sql
+INSERT INTO concert_artists (concert_id, artist_id, status, match_source, created_at, updated_at)
+SELECT c.id, a.id, 'CONFIRMED', 'MANUAL', LOCALTIMESTAMP, LOCALTIMESTAMP
+FROM concerts c, artists a
+WHERE c.kopis_id = 'PF000000' AND a.itunes_artist_id = 0
+ON CONFLICT (concert_id, artist_id)
+DO UPDATE SET status = 'CONFIRMED', match_source = 'MANUAL', updated_at = LOCALTIMESTAMP;
+```
+
+별칭을 더한다(공연명에 쓰이는 다른 표기). `normalized`는 소문자로 바꾸고 공백·문장부호를 뺀 값이다.
+다음 05:30 매칭부터 지난 90일 이후 공연에 반영된다. 본명처럼 흔한 이름은 다른 사람의 공연에 붙을 수 있어 별칭 대신 공연 단위로 연결한다.
+
+```sql
+INSERT INTO artist_aliases (artist_id, alias, normalized, source)
+SELECT id, 'Example Band', 'exampleband', 'MANUAL' FROM artists WHERE itunes_artist_id = 0
+ON CONFLICT (artist_id, normalized) DO NOTHING;
+```
+
+MBID를 지정한다. musicbrainz.org 아티스트 주소의 UUID를 쓰고, setlist.fm을 이름으로 검색해 맞추지 않는다.
+`MANUAL` 값은 배치가 덮어쓰지 않는다. 세트리스트 캐시는 MBID 단위라 바로 반영된다.
+
+```sql
+UPDATE artists SET musicbrainz_id = '00000000-0000-0000-0000-000000000000', mbid_source = 'MANUAL',
+  mbid_checked_at = LOCALTIMESTAMP
+WHERE itunes_artist_id = 0;
+```
+
+권리자 요청 등으로 공연을 내린다. `REMOVED`는 배치가 되살리지 않는다.
+
+```sql
+UPDATE concerts SET catalog_status = 'REMOVED', updated_at = LOCALTIMESTAMP WHERE kopis_id = 'PF000000';
+```
+
+### 이용 조건
+
+- KOPIS 출처 문구 `출처: (재)예술경영지원센터 공연예술통합전산망(www.kopis.or.kr)`는 공연 목록·상세 아래와 푸터에서 빼지 않는다.
+- setlist.fm 링크는 원본 주소로 걸고 `nofollow`를 붙이지 않는다. 곡명·메모 원문을 번역하거나 고치지 않는다.
+- 세트리스트를 DB나 백업에 남기지 않는다. 캐시는 재시작하면 비워진다.
+- 이용약관 3조의 KOPIS·setlist.fm 제공 문구와 예매 비대행 문구를 유지한다.
+
+### 기능 끄기
+
+| 하고 싶은 것 | 방법 | 결과 |
+| --- | --- | --- |
+| 공연 배치만 멈춤 | `APP_CONCERT_SYNC_ENABLED=false` | 저장된 공연은 그대로 보이고 갱신만 멈춘다 |
+| 세트리스트 숨김 | `SETLISTFM_API_KEY` 비우기 | 아티스트 공연 탭·공연 상세의 세트리스트 구역이 사라지고 세트리스트 상세는 404 |

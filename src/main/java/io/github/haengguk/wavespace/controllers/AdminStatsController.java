@@ -1,0 +1,53 @@
+package io.github.haengguk.wavespace.controllers;
+
+import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto;
+import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.services.AdminStatsService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/admin/stats")
+public class AdminStatsController {
+
+    private final AdminStatsService adminStatsService;
+
+    public AdminStatsController(AdminStatsService adminStatsService) {
+        this.adminStatsService = adminStatsService;
+    }
+
+    @GetMapping("/overview")
+    public ResponseEntity<AdminStatsOverviewResponseDto> overview(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.overview(authUser.id(), range));
+    }
+
+    @GetMapping("/trends")
+    public ResponseEntity<AdminStatsTrendsResponseDto> trends(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.trends(authUser.id(), range));
+    }
+
+    @GetMapping("/engagement")
+    public ResponseEntity<AdminStatsEngagementResponseDto> engagement(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.engagement(authUser.id(), range));
+    }
+
+    @GetMapping("/retention")
+    public ResponseEntity<AdminStatsRetentionResponseDto> retention(
+            @RequestParam(defaultValue = "8") int weeks,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.retention(authUser.id(), weeks));
+    }
+}

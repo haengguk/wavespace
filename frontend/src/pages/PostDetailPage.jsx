@@ -1,332 +1,276 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, User, Calendar, MessageSquare, Heart, ArrowRight } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import api from '../api/axios'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/authState'
+import { useToast } from '../context/toastState'
+import CommentSection from '../components/content/CommentSection'
+import LikeButton from '../components/content/LikeButton'
+import OwnerActions from '../components/content/OwnerActions'
+import ReportButton from '../components/content/ReportButton'
+import { ArtistLink, Avatar, Button, CoverArt, EmptyState, ErrorNotice, Skeleton, UserLink, FIELD_CLASS } from '../components/ui'
+import { formatDateTime } from '../utils/formatDate'
+import { logError } from '../utils/logError'
+import useDocumentTitle from '../hooks/useDocumentTitle'
 
-const formatDate = (dateString) =>
-    new Date(dateString).toLocaleString('ko-KR', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-    })
+// 목록 화면과 달리 사이드바 없이 본문·댓글을 가운데 한 단으로
+const PAGE = 'mx-auto max-w-3xl px-4 pb-16 md:px-6'
+const FIELD = `${FIELD_CLASS} py-2`
 
 export default function PostDetailPage() {
     const { postId } = useParams()
     const navigate = useNavigate()
+    const toast = useToast()
+    const location = useLocation()
     const { user } = useAuth()
 
     const [post, setPost] = useState(null)
+    useDocumentTitle(post?.title || '게시글')
     const [loading, setLoading] = useState(true)
-    const [error, setError] = useState('')
-    const [comments, setComments] = useState([])
-    const [newComment, setNewComment] = useState('')
-    const [commentLoading, setCommentLoading] = useState(false)
+    const [loadError, setLoadError] = useState('')
+    const hasPostRef = useRef(false)
+    const likePendingRef = useRef(false)
+    const [isEditingPost, setIsEditingPost] = useState(false)
+    const [editTitle, setEditTitle] = useState('')
+    const [editContent, setEditContent] = useState('')
+    const [postActionLoading, setPostActionLoading] = useState(false)
+    const [confirmPostDelete, setConfirmPostDelete] = useState(false)
+    const [postError, setPostError] = useState('')
 
-    useEffect(() => {
-        fetchPost()
-        fetchComments()
-    }, [postId])
+    const goLogin = () => navigate('/login', { state: { from: location } })
 
-    const fetchPost = async () => {
+    const fetchPost = useCallback(async () => {
         try {
             const res = await api.get(`/api/board/${postId}`)
             setPost(res.data)
+            hasPostRef.current = true
+            setLoadError('')
         } catch (err) {
-            console.error(err)
-            setError('게시글을 불러오는데 실패했습니다.')
+            logError(err)
+            // 본문을 이미 보여 주는 중이면 갱신 실패로 화면을 바꾸지 않는다.
+            if (!hasPostRef.current) setLoadError(err.response?.status === 404 ? 'notfound' : 'failed')
         } finally {
             setLoading(false)
         }
-    }
+    }, [postId])
 
-    const fetchComments = async () => {
-        try {
-            const res = await api.get(`/api/board/${postId}/comments`)
-            setComments(res.data.content || res.data)
-        } catch (err) {
-            console.error('Failed to fetch comments', err)
-        }
-    }
+    useEffect(() => {
+        fetchPost()
+    }, [fetchPost])
 
     const handlePostLike = async () => {
         if (!user) {
-            alert('로그인이 필요합니다.')
+            goLogin()
             return
         }
+        if (likePendingRef.current) return
+        likePendingRef.current = true
 
         const previousPost = { ...post }
+        setPostError('')
         setPost((prev) => ({
             ...prev,
-            likeCount: (prev.likeCount || 0) + 1,
+            liked: !prev.liked,
+            likeCount: Math.max((prev.likeCount || 0) + (prev.liked ? -1 : 1), 0),
         }))
 
         try {
             await api.post(`/api/board/${postId}/like`)
             fetchPost()
         } catch (err) {
-            console.error(err)
-            alert('좋아요 처리에 실패했습니다.')
+            logError(err)
+            setPostError('좋아요 처리에 실패했습니다.')
             setPost(previousPost)
-        }
-    }
-
-    const handleCommentLike = async (commentId) => {
-        if (!user) {
-            alert('로그인이 필요합니다.')
-            return
-        }
-
-        const previousComments = [...comments]
-        setComments((prev) =>
-            prev.map((comment) =>
-                comment.id === commentId
-                    ? { ...comment, likeCount: (comment.likeCount || 0) + 1 }
-                    : comment
-            )
-        )
-
-        try {
-            await api.post(`/api/board/${postId}/comments/${commentId}/like`)
-            fetchComments()
-        } catch (err) {
-            console.error(err)
-            alert('댓글 좋아요 처리에 실패했습니다.')
-            setComments(previousComments)
-        }
-    }
-
-    const handleAddComment = async (e) => {
-        e.preventDefault()
-
-        if (!newComment.trim()) return
-        if (!user) {
-            alert('로그인이 필요합니다.')
-            return
-        }
-
-        const tempId = Date.now()
-        const optimisticComment = {
-            id: tempId,
-            content: newComment,
-            username: user.username || '나',
-            createdAt: new Date().toISOString(),
-            likeCount: 0,
-        }
-
-        setComments((prev) => [...prev, optimisticComment])
-        const commentToSubmit = newComment
-        setNewComment('')
-        setCommentLoading(true)
-
-        try {
-            await api.post(`/api/board/${postId}/comments`, {
-                comment: commentToSubmit,
-            })
-            fetchComments()
-        } catch (err) {
-            console.error(err)
-            alert('댓글 작성에 실패했습니다.')
-            setComments((prev) => prev.filter((comment) => comment.id !== tempId))
-            setNewComment(commentToSubmit)
         } finally {
-            setCommentLoading(false)
+            likePendingRef.current = false
         }
     }
+
+
+    const startPostEdit = () => {
+        setEditTitle(post.title)
+        setEditContent(post.content)
+        setConfirmPostDelete(false)
+        setPostError('')
+        setIsEditingPost(true)
+    }
+
+    const cancelPostEdit = () => {
+        setIsEditingPost(false)
+        setEditTitle('')
+        setEditContent('')
+    }
+
+    const handleUpdatePost = async (e) => {
+        e.preventDefault()
+        if (!editTitle.trim() || !editContent.trim()) return
+
+        setPostActionLoading(true)
+        setPostError('')
+        try {
+            const res = await api.put(`/api/board/${postId}`, {
+                title: editTitle.trim(),
+                content: editContent.trim(),
+            })
+            setPost(res.data)
+            setIsEditingPost(false)
+            toast('글을 수정했습니다')
+        } catch (err) {
+            logError(err)
+            setPostError(err.response?.data?.message || '게시글 수정에 실패했습니다.')
+        } finally {
+            setPostActionLoading(false)
+        }
+    }
+
+    const handleDeletePost = async () => {
+        setPostActionLoading(true)
+        setPostError('')
+        try {
+            await api.delete(`/api/board/${postId}`)
+            toast('글을 삭제했습니다')
+            navigate('/board', { replace: true })
+        } catch (err) {
+            logError(err)
+            setPostError(err.response?.data?.message || '게시글 삭제에 실패했습니다.')
+            setPostActionLoading(false)
+            setConfirmPostDelete(false)
+        }
+    }
+
+
+    const isPostOwner = Boolean(user?.username && post?.username === user.username)
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-transparent px-6 pt-28 text-center text-[var(--mmo-muted)]">
-                게시글을 불러오는 중입니다.
+            <div className={`${PAGE} pt-6`} aria-busy="true">
+                <Skeleton height={44} width={88} borderRadius={8} />
+                <Skeleton height={320} borderRadius={8} className="mt-2" />
             </div>
         )
     }
 
-    if (error) {
+    if (loadError || !post) {
         return (
-            <div className="min-h-screen bg-transparent px-6 pt-28 text-center text-[var(--mmo-muted)]">
-                {error}
-            </div>
-        )
-    }
-
-    if (!post) {
-        return (
-            <div className="min-h-screen bg-transparent px-6 pt-28 text-center text-[var(--mmo-muted)]">
-                게시글을 찾을 수 없습니다.
+            <div className={`${PAGE} pt-10`}>
+                <EmptyState
+                    title={loadError === 'failed' ? '게시글을 불러오지 못했습니다' : '게시글을 찾을 수 없습니다'}
+                    description={loadError === 'failed' ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : '삭제되었거나 주소가 잘못되었을 수 있습니다.'}
+                    actionLabel={loadError === 'failed' ? '다시 시도' : '목록으로'}
+                    actionTo={loadError === 'failed' ? undefined : '/board'}
+                    onAction={loadError === 'failed' ? () => { setLoading(true); fetchPost() } : undefined}
+                />
             </div>
         )
     }
 
     return (
-        <div className="min-h-screen bg-transparent pb-16 pt-24 text-[var(--mmo-ink)]">
-            <div className="mx-auto max-w-7xl px-6">
-                <div className="grid gap-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-14">
-                    <aside className="h-fit lg:sticky lg:top-28">
-                        <button
-                            onClick={() => navigate('/board')}
-                            className="inline-flex items-center gap-2 border-b border-[color:var(--mmo-rule)] pb-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors hover:text-[var(--mmo-ink)]"
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                            목록으로
-                        </button>
+        <div className={`${PAGE} pt-6`}>
+            <Button
+                variant="ghost"
+                className="-ml-3"
+                onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/board'))}
+            >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                목록
+            </Button>
 
-                        <p className="mt-8 text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                            {post.category === 'RECOMMEND' ? 'Song pick' : 'Community note'}
+            <article className="mt-2 rounded-lg bg-mb-surface p-5">
+                <div className="flex items-center gap-3">
+                    <UserLink userId={post.userId} username={post.username} className="shrink-0">
+                        <Avatar name={post.username || '익명'} path={post.avatarPath} size={40} />
+                    </UserLink>
+                    <div className="min-w-0">
+                        <p className="font-semibold text-mb-text">
+                            <UserLink userId={post.userId} username={post.username} className="hover:underline">{post.username || '익명'}</UserLink>
                         </p>
-                        <h1 className="font-display balance-keep mt-4 max-w-[10ch] text-[2.8rem] font-extrabold leading-[1.02] tracking-[-0.055em] text-[var(--mmo-ink)] sm:text-[3.2rem]">
-                            {post.title}
-                        </h1>
-
-                        <div className="mt-8 space-y-4 border-t border-[color:var(--mmo-rule)] pt-5 text-sm leading-7 text-[var(--mmo-muted)]">
-                            <div className="inline-flex items-center gap-2">
-                                <User className="h-4 w-4" />
-                                {post.username || '익명'}
-                            </div>
-                            <div className="inline-flex items-center gap-2">
-                                <Calendar className="h-4 w-4" />
-                                {formatDate(post.createdAt)}
-                            </div>
-                            <div className="inline-flex items-center gap-2">
-                                <MessageSquare className="h-4 w-4" />
-                                댓글 {comments.length}
-                            </div>
-                        </div>
-
-                        <div className="mt-8 border-t border-[color:var(--mmo-rule)] pt-5">
-                            <button
-                                type="button"
-                                onClick={handlePostLike}
-                                className="inline-flex items-center gap-2 border-b border-[color:var(--mmo-rule)] pb-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors hover:text-[var(--mmo-ink)]"
-                            >
-                                <Heart className={`h-4 w-4 ${post.likeCount > 0 ? 'fill-current text-[var(--mmo-accent)]' : ''}`} />
-                                좋아요 {post.likeCount || 0}
-                            </button>
-                        </div>
-
-                        {post.songTitle && (
-                            <button
-                                type="button"
-                                onClick={() => navigate(`/songs/${post.songId}`)}
-                                className="group mt-8 w-full border-t border-[color:var(--mmo-rule)] pt-5 text-left"
-                            >
-                                <div className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                    연결된 곡
-                                </div>
-                                <div className="mt-4 flex items-center gap-4">
-                                    {post.songImageUrl ? (
-                                        <img
-                                            src={post.songImageUrl}
-                                            alt={post.songTitle}
-                                            className="h-20 w-20 shrink-0 object-cover"
-                                        />
-                                    ) : null}
-                                    <div className="min-w-0">
-                                        <div className="truncate text-xl font-semibold text-[var(--mmo-ink)]">
-                                            {post.songTitle}
-                                        </div>
-                                        <div className="truncate text-sm text-[var(--mmo-muted)]">
-                                            {post.songArtist}
-                                        </div>
-                                        <div className="mt-2 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors group-hover:text-[var(--mmo-ink)]">
-                                            곡 보기
-                                            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                                        </div>
-                                    </div>
-                                </div>
-                            </button>
-                        )}
-                    </aside>
-
-                    <section className="border-t border-[color:var(--mmo-rule)] pt-8">
-                        <div className="border-b border-[color:var(--mmo-rule)] pb-8">
-                            <p className="max-w-3xl whitespace-pre-wrap text-[1.05rem] leading-9 text-[var(--mmo-ink)]">
-                                {post.content}
-                            </p>
-                        </div>
-
-                        <div className="pt-8">
-                            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-                                <div>
-                                    <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--mmo-accent)]">
-                                        Comments
-                                    </p>
-                                    <h2 className="font-display mt-3 text-[2.3rem] font-bold tracking-[-0.05em] text-[var(--mmo-ink)] md:text-[3rem]">
-                                        댓글
-                                    </h2>
-                                </div>
-
-                                <div className="text-sm leading-7 text-[var(--mmo-muted)]">
-                                    현재 {comments.length}개 댓글이 표시됩니다.
-                                </div>
-                            </div>
-
-                            <form onSubmit={handleAddComment} className="mt-8 border-y border-[color:var(--mmo-rule)] py-6">
-                                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_130px] lg:items-end">
-                                    <div>
-                                        <label className="text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-accent)]">
-                                            Add comment
-                                        </label>
-                                        <input
-                                            type="text"
-                                            className="mt-4 w-full border-b border-[color:var(--mmo-rule)] bg-transparent px-0 py-3 text-base text-[var(--mmo-ink)] outline-none placeholder:text-[#988d82]"
-                                            placeholder={user ? '댓글을 입력하세요.' : '로그인이 필요합니다.'}
-                                            value={newComment}
-                                            onChange={(e) => setNewComment(e.target.value)}
-                                            disabled={!user || commentLoading}
-                                        />
-                                    </div>
-
-                                    <button
-                                        type="submit"
-                                        disabled={!user || commentLoading || !newComment.trim()}
-                                        className="inline-flex items-center justify-center gap-2 border-b-2 border-[var(--mmo-ink)] pb-2 text-[12px] font-semibold uppercase tracking-[0.28em] text-[var(--mmo-ink)] transition-colors hover:text-[var(--mmo-accent)] disabled:text-[var(--mmo-muted)]"
-                                    >
-                                        {commentLoading ? '등록 중' : '등록'}
-                                    </button>
-                                </div>
-                            </form>
-
-                            <div className="border-b border-[color:var(--mmo-rule)]">
-                                {comments.length > 0 ? (
-                                    comments.map((comment) => (
-                                        <div
-                                            key={comment.id}
-                                            className="grid gap-5 border-t border-[color:var(--mmo-rule)] py-6 lg:grid-cols-[170px_minmax(0,1fr)]"
-                                        >
-                                            <div className="text-sm leading-7 text-[var(--mmo-muted)]">
-                                                <div>{comment.username || '익명'}</div>
-                                                <div>{formatDate(comment.createdAt)}</div>
-                                            </div>
-
-                                            <div>
-                                                <p className="whitespace-pre-wrap text-base leading-8 text-[var(--mmo-ink)]">
-                                                    {comment.content}
-                                                </p>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleCommentLike(comment.id)}
-                                                    className="mt-4 inline-flex items-center gap-2 border-b border-[color:var(--mmo-rule)] pb-2 text-[11px] uppercase tracking-[0.28em] text-[var(--mmo-muted)] transition-colors hover:text-[var(--mmo-ink)]"
-                                                >
-                                                    <Heart className={`h-4 w-4 ${comment.likeCount > 0 ? 'fill-current text-[var(--mmo-accent)]' : ''}`} />
-                                                    좋아요 {comment.likeCount || 0}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ))
-                                ) : (
-                                    <div className="py-16 text-center text-[var(--mmo-muted)]">
-                                        아직 댓글이 없습니다. 첫 댓글을 남겨보세요.
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </section>
+                        <p className="text-sm text-mb-text-2">
+                            {formatDateTime(post.createdAt)}
+                        </p>
+                    </div>
                 </div>
-            </div>
+
+                {isEditingPost ? (
+                    <form onSubmit={handleUpdatePost} className="mt-4">
+                        <label htmlFor="edit-title" className="block text-title font-semibold">제목</label>
+                        <input
+                            id="edit-title"
+                            autoFocus
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className={`${FIELD} mt-2`}
+                            required
+                        />
+                        <label htmlFor="edit-content" className="mt-4 block text-title font-semibold">본문</label>
+                        <textarea
+                            id="edit-content"
+                            value={editContent}
+                            onChange={(e) => setEditContent(e.target.value)}
+                            className={`${FIELD} mt-2 min-h-64 resize-y leading-relaxed`}
+                            required
+                        />
+                        <ErrorNotice className="mt-2">{postError}</ErrorNotice>
+                        <div className="mt-4 flex justify-end gap-2">
+                            <Button variant="secondary" onClick={cancelPostEdit} disabled={postActionLoading}>취소</Button>
+                            <Button type="submit" loading={postActionLoading} disabled={!editTitle.trim() || !editContent.trim()}>
+                                {postActionLoading ? '저장 중' : '변경 저장'}
+                            </Button>
+                        </div>
+                    </form>
+                ) : (
+                    <>
+                        <h1 className="mt-4 text-headline font-bold leading-tight text-mb-text [overflow-wrap:anywhere]">{post.title}</h1>
+                        <p className="mt-3 max-w-[68ch] whitespace-pre-wrap text-base leading-relaxed text-mb-text [overflow-wrap:anywhere]">
+                            {post.content}
+                        </p>
+
+                        {/* 곡 링크가 묶음 전체를 덮고, 아티스트 이름만 그 위로 올라와 아티스트 화면으로 */}
+                        {post.songTitle && (
+                            <div className="relative mt-4 flex items-center gap-3 rounded-lg bg-mb-surface-2 p-3 hover:bg-mb-border">
+                                <CoverArt src={post.songImageUrl} alt="" size={48} />
+                                <span className="min-w-0">
+                                    <Link
+                                        to={`/songs/${post.songItunesTrackId || post.songId}`}
+                                        className="block truncate rounded font-semibold text-mb-text after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-mb-accent"
+                                    >
+                                        {post.songTitle}
+                                    </Link>
+                                    <span className="block truncate text-sm text-mb-text-2">
+                                        <ArtistLink name={post.songArtist} itunesArtistId={post.songItunesArtistId} />
+                                    </span>
+                                </span>
+                            </div>
+                        )}
+
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                            <LikeButton label="게시글 좋아요" count={post.likeCount} liked={post.liked} onClick={handlePostLike} />
+                            {isPostOwner && (
+                                <OwnerActions
+                                    itemLabel="게시글"
+                                    confirming={confirmPostDelete}
+                                    loading={postActionLoading}
+                                    onEdit={startPostEdit}
+                                    onRequestDelete={() => setConfirmPostDelete(true)}
+                                    onConfirmDelete={handleDeletePost}
+                                    onCancelDelete={() => setConfirmPostDelete(false)}
+                                />
+                            )}
+                            {!isPostOwner && <ReportButton targetType="POST" targetId={post.id} />}
+                        </div>
+                        <ErrorNotice className="mt-2">{postError}</ErrorNotice>
+                    </>
+                )}
+            </article>
+
+            <CommentSection
+                key={postId}
+                baseUrl={`/api/board/${postId}`}
+                reportType="POST_COMMENT"
+                withLikes
+                count={post.commentCount}
+                onChanged={fetchPost}
+            />
         </div>
     )
 }

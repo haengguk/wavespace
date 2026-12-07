@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "include": [
+    "/songs/*",
+    "/albums/*",
+    "/lists/*",
+    "/reviews/*",
+    "/users/*",
+    "/artists/*",
+    "/board/*",
+    "/concerts/*",
+    "/setlists/*"
+  ],
+  "exclude": ["/lists/new", "/board/write"]
+}

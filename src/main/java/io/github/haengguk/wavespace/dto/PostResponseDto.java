@@ -1,0 +1,63 @@
+package io.github.haengguk.wavespace.dto;
+
+import io.github.haengguk.wavespace.models.Post;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@NoArgsConstructor
+public class PostResponseDto {
+    private Long id;
+    private String title;
+    private String content;
+    private LocalDateTime createdAt;
+    private Long userId;
+    private String username;
+    private String avatarPath;
+    private int commentCount;
+    private int likeCount;
+    private boolean liked;
+
+    // 연결된 곡 정보
+    private Long songId;
+    private String songTitle;
+    private String songArtist;
+    private String songImageUrl;
+    // 곡·아티스트 화면 주소용. 화면 주소는 내부 번호가 아니라 iTunes 번호
+    private Long songItunesTrackId;
+    private Long songItunesArtistId;
+
+    public static PostResponseDto from(Post post, boolean liked) {
+        PostResponseDto dto = from(post);
+        dto.setLiked(liked);
+        return dto;
+    }
+
+    public static PostResponseDto from(Post post) {
+        PostResponseDto dto = new PostResponseDto();
+        dto.setId(post.getId());
+        dto.setTitle(post.getTitle());
+        dto.setContent(post.getContent());
+        dto.setCreatedAt(post.getCreatedAt());
+        dto.setLikeCount(post.getLikeCount());
+        dto.setCommentCount(post.getCommentCount());
+        if (post.getUser() != null) {
+            dto.setUserId(post.getUser().getId());
+            dto.setUsername(post.getUser().getDisplayName());
+            dto.setAvatarPath(post.getUser().getAvatarPath());
+        }
+        if (post.getSong() != null) {
+            dto.setSongId(post.getSong().getId());
+            dto.setSongTitle(post.getSong().getTitle());
+            dto.setSongArtist(post.getSong().getArtist());
+            dto.setSongImageUrl(post.getSong().visibleImageUrl());
+            dto.setSongItunesTrackId(post.getSong().getItunesTrackId());
+            dto.setSongItunesArtistId(post.getSong().getItunesArtistId());
+        }
+        return dto;
+    }
+}

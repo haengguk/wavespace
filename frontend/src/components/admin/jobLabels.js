@@ -1,0 +1,80 @@
+import { addDays } from './userLabels'
+import { formatCount } from '../../utils/adminStats'
+
+export const RUN_STATUS_LABELS = {
+    RUNNING: '실행 중',
+    SUCCEEDED: '성공',
+    PARTIAL: '부분 성공',
+    FAILED: '실패',
+    SKIPPED: '건너뜀',
+}
+
+// 성공은 잉크, 실패만 경고 레드, 나머지는 뮤트. 초록을 쓰지 않음
+export const runStatusTone = (status) => {
+    if (status === 'FAILED') return 'font-semibold text-mb-danger'
+    if (status === 'SUCCEEDED') return 'text-mb-text'
+    if (status === 'RUNNING') return 'font-semibold text-mb-accent-text'
+    return 'text-mb-text-2'
+}
+
+// 수동 실행 확인 문구. 호출량과 걸리는 시간은 서버 설정 기본값 기준
+export const MANUAL_RUN_NOTES = {
+    CHART_SYNC: 'Apple 차트를 다시 받고, 차트에 새로 든 곡을 iTunes에서 찾습니다. 몇 분 걸릴 수 있습니다.',
+    CATALOG_REVALIDATE: '확인한 지 오래된 곡부터 iTunes에서 다시 조회합니다. 호출은 설정된 상한(기본 10회)까지입니다.',
+    RELEASE_SYNC: '앨범 차트와 아티스트를 돌며 최근 발매 앨범을 iTunes에서 찾습니다. 몇 분 걸릴 수 있습니다.',
+    ARTIST_IMAGE_SYNC: '사진·배경을 확인할 아티스트를 위키데이터·MusicBrainz·Fanart.tv에서 찾습니다. 한 번에 최대 200명이고 몇 분 걸릴 수 있습니다.',
+    CONCERT_SYNC: 'KOPIS 호출이 최대 500회 일어나고 10분 넘게 걸릴 수 있습니다.',
+}
+
+// 서버 시각 문자열(한국 시간, 시간대 없음)을 그대로 읽음. "오늘 05:30", "어제 05:30", "12월 1일 05:30"
+export const formatRunMoment = (value, today) => {
+    if (!value) return ''
+    const day = value.slice(0, 10)
+    const time = value.slice(11, 16)
+    if (day === today) return `오늘 ${time}`
+    if (day === addDays(today, -1)) return `어제 ${time}`
+    if (day === addDays(today, 1)) return `내일 ${time}`
+    const [year, month, date] = day.split('-').map(Number)
+    const prefix = year === Number(today.slice(0, 4)) ? '' : `${year}년 `
+    return `${prefix}${month}월 ${date}일 ${time}`
+}
+
+const minutesText = (totalMinutes) => {
+    if (totalMinutes < 60) return `${totalMinutes}분`
+    const hours = Math.floor(totalMinutes / 60)
+    const minutes = totalMinutes % 60
+    return minutes === 0 ? `${hours}시간` : `${hours}시간 ${minutes}분`
+}
+
+export const formatDuration = (startedAt, finishedAt) => {
+    if (!startedAt || !finishedAt) return ''
+    const seconds = (new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000
+    if (!Number.isFinite(seconds)) return ''
+    if (seconds < 60) return '1분 미만'
+    return minutesText(Math.floor(seconds / 60))
+}
+
+// 실행 중 경과. 시작 직후는 분 대신 "방금 시작"
+export const formatElapsed = (startedAt, now) => {
+    const minutes = Math.floor((now - new Date(startedAt).getTime()) / 60_000)
+    if (!Number.isFinite(minutes) || minutes < 1) return '방금 시작'
+    return `${minutesText(minutes)}째`
+}
+
+// 지표 값: 숫자는 천 단위, 시각은 "오늘 04:00", 날짜는 "12월 2일", 없으면 "기록 없음"
+export const formatGaugeValue = (value, today) => {
+    if (value === null || value === undefined) return '기록 없음'
+    if (typeof value === 'number') return formatCount(value)
+    if (typeof value === 'boolean') return value ? '예' : '아니요'
+    if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return formatRunMoment(value, today)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        const [year, month, date] = value.split('-').map(Number)
+        return year === Number(today.slice(0, 4)) ? `${month}월 ${date}일` : `${year}년 ${month}월 ${date}일`
+    }
+    return String(value)
+}
+
+export const triggerText = (run) => {
+    if (run.trigger !== 'MANUAL') return '예약'
+    return run.triggeredBy?.username ? `수동 · ${run.triggeredBy.username}` : '수동'
+}

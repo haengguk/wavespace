@@ -1,0 +1,14 @@
+[Unit]
+Description=Wavespace PostgreSQL backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/wavespace
+ExecStart=/usr/bin/bash /opt/wavespace/scripts/ops/backup-db.sh
+TimeoutStartSec=45min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

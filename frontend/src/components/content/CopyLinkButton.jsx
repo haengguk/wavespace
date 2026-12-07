@@ -1,0 +1,35 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, Link2 } from 'lucide-react'
+import { useToast } from '../../context/toastState'
+import { logError } from '../../utils/logError'
+import { Button, IconSwap, SwapText } from '../ui'
+
+// 현재 주소를 복사하고 2초 동안 "복사됨"으로 바뀜. 실패하면 토스트로 알림.
+export default function CopyLinkButton() {
+    const toast = useToast()
+    const [copied, setCopied] = useState(false)
+    const timerRef = useRef(null)
+    useEffect(() => () => window.clearTimeout(timerRef.current), [])
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href)
+            setCopied(true)
+            window.clearTimeout(timerRef.current)
+            timerRef.current = window.setTimeout(() => setCopied(false), 2000)
+        } catch (error) {
+            logError('Copy failed', error)
+            toast('링크를 복사하지 못했습니다')
+        }
+    }
+
+    return (
+        <>
+            <Button variant="ghost" size="sm" onClick={copy}>
+                <IconSwap from={Link2} to={Check} done={copied} />
+                <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>
+            </Button>
+            <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
+        </>
+    )
+}

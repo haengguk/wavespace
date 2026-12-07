@@ -1,0 +1,136 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { tabId } from './tabIds'
+
+function measure(tab, list, underline) {
+    if (underline) {
+        return { left: tab.offsetLeft, right: list.clientWidth - tab.offsetLeft - tab.offsetWidth }
+    }
+    return { x: tab.offsetLeft, y: tab.offsetTop, width: tab.offsetWidth, height: tab.offsetHeight }
+}
+
+// variant "underline": 상세 화면 탭, "segment": 정렬·카테고리 같은 묶음 선택.
+// fill은 underline 탭이 줄을 나눠 가짐(SEED 기준 탭 5개 이하일 때)
+export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, className = '' }) {
+    const refs = useRef([])
+    const listRef = useRef(null)
+    const indicatorRef = useRef(null)
+    const placeRef = useRef(null)
+    const previousIndexRef = useRef(-1)
+    const placedRef = useRef('')
+    const activeIndexRef = useRef(-1)
+    const underline = variant !== 'segment'
+    const activeIndex = items.findIndex((item) => item.key === value)
+
+    // 표시자는 하나의 요소다. 첫 배치와 크기 변화에는 전환을 끄고, 탭이 바뀔 때만 진행 방향을 정해 스프링으로 옮긴다.
+    useLayoutEffect(() => {
+        const indicator = indicatorRef.current
+        const list = listRef.current
+        if (!indicator || !list) return
+
+        const place = (animate) => {
+            const tab = refs.current[activeIndexRef.current]
+            if (!tab) {
+                indicator.style.opacity = '0'
+                previousIndexRef.current = -1
+                return
+            }
+            const geometry = measure(tab, list, underline)
+            const previous = previousIndexRef.current
+            const current = activeIndexRef.current
+
+            if (animate && previous !== -1 && previous !== current) {
+                indicator.dataset.dir = underline ? (current > previous ? 'next' : 'prev') : 'on'
+            } else if (!animate || previous === -1) {
+                delete indicator.dataset.dir
+            }
+
+            indicator.style.opacity = '1'
+            if (underline) {
+                indicator.style.left = `${geometry.left}px`
+                indicator.style.right = `${geometry.right}px`
+            } else {
+                indicator.style.width = `${geometry.width}px`
+                indicator.style.height = `${geometry.height}px`
+                indicator.style.transform = `translate(${geometry.x}px, ${geometry.y}px)`
+            }
+            placedRef.current = JSON.stringify(geometry)
+            previousIndexRef.current = current
+        }
+
+        activeIndexRef.current = activeIndex
+        placeRef.current = place
+        place(true)
+    }, [activeIndex, underline, items])
+
+    // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 배치가 그대로면 진행 중인 전환을 끊지 않는다.
+    useEffect(() => {
+        const list = listRef.current
+        if (!list) return undefined
+        const observer = new ResizeObserver(() => {
+            const tab = refs.current[activeIndexRef.current]
+            if (!tab) return
+            if (JSON.stringify(measure(tab, list, underline)) !== placedRef.current) placeRef.current?.(false)
+        })
+        observer.observe(list)
+        refs.current.forEach((tab) => tab && observer.observe(tab))
+        return () => observer.disconnect()
+    }, [underline, items])
+
+    const handleKeyDown = (event, index) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        let next
+        if (event.key === 'Home') next = 0
+        else if (event.key === 'End') next = items.length - 1
+        else next = (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length
+        onChange(items[next].key)
+        refs.current[next]?.focus()
+    }
+
+    // fill은 끝 탭이 줄 끝에 붙어 밑줄 스프링이 넘치는 순간 가로 스크롤바가 잠깐 생김. 탭이 줄을 나눠 가져 스크롤이 필요 없으므로 잘라냄
+    const wrapper = variant === 'segment'
+        ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1'
+        : `relative flex ${fill ? 'overflow-hidden' : 'overflow-x-auto'} border-b border-mb-border`
+
+    return (
+        <div ref={listRef} role="tablist" aria-label={label} className={`${wrapper} ${className}`}>
+            {variant === 'segment' && (
+                <span
+                    ref={indicatorRef}
+                    aria-hidden="true"
+                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md bg-mb-surface opacity-0"
+                />
+            )}
+            {items.map((item, index) => {
+                const active = item.key === value
+                const style = variant === 'segment'
+                    ? `relative rounded-md px-4 py-1.5 text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                    : `${fill ? 'min-w-0 flex-1 whitespace-nowrap px-1 sm:px-2' : 'shrink-0 px-4'} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                return (
+                    <button
+                        key={item.key}
+                        ref={(node) => { refs.current[index] = node }}
+                        type="button"
+                        role="tab"
+                        id={idBase ? tabId(idBase, item.key) : undefined}
+                        aria-controls={idBase ? `${idBase}-panel` : undefined}
+                        aria-selected={active}
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => onChange(item.key)}
+                        onKeyDown={(event) => handleKeyDown(event, index)}
+                        className={`transition-colors focus-visible:outline-offset-[-2px] ${style}`}
+                    >
+                        {item.label}
+                    </button>
+                )
+            })}
+            {underline && (
+                <span
+                    ref={indicatorRef}
+                    aria-hidden="true"
+                    className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
+                />
+            )}
+        </div>
+    )
+}
