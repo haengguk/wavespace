@@ -92,7 +92,7 @@ export default function ReviewCard({
 
             {/* 큰 아바타 옆에 두 줄(작성자 / 작성일)을 가운데 맞춰 한 덩어리로 읽히게 함. 댓글 수는 하단 동작 줄 */}
             <div className="flex items-center gap-3">
-                <UserLink userId={review.userId} username={review.username} className="shrink-0 rounded-full">
+                <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
                     <Avatar name={review.username || '익명'} path={review.avatarPath} size={56} />
                 </UserLink>
                 <div className="min-w-0">

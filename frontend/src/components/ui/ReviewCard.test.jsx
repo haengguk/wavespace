@@ -77,6 +77,17 @@ describe('ReviewCard', () => {
         expect(getLocation().pathname).toBe('/artists/Radiohead')
     })
 
+    it('작성자 프로필은 이름 링크 하나로만 거치고 옆 아바타 링크는 탭 순서와 보조기기에서 빠짐', () => {
+        const { container } = renderCards([songReview(10, 501)], idlePlayer())
+
+        const profileLinks = [...container.querySelectorAll('a[href="/users/3"]')]
+        expect(profileLinks).toHaveLength(2)
+        expect(screen.getAllByRole('link', { name: 'writer' })).toHaveLength(1)
+        const avatarLink = profileLinks.find((link) => !link.textContent.trim())
+        expect(avatarLink).toHaveAttribute('tabindex', '-1')
+        expect(avatarLink).toHaveAttribute('aria-hidden', 'true')
+    })
+
     it('미리듣기 단추는 카드 이동 없이 대표 곡을 재생하고, 재생 중인 곡을 다시 누르면 토글', async () => {
         api.get.mockResolvedValue({
             status: 200,

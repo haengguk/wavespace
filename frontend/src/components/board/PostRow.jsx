@@ -40,7 +40,7 @@ export default function PostRow({ post, now }) {
         <li>
             <article onClick={openPost} className="mb-card-hover p-4">
                 <div className="flex items-center gap-2.5">
-                    <UserLink userId={post.userId} username={author} className="shrink-0 rounded-full">
+                    <UserLink decorative userId={post.userId} username={author} className="shrink-0 rounded-full">
                         <Avatar name={author} path={post.avatarPath} size={36} />
                     </UserLink>
                     <p className="flex min-w-0 items-baseline gap-1.5 text-sm">

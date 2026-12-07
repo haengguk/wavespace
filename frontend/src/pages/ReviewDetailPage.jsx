@@ -182,7 +182,7 @@ function ReviewDetailView({ reviewId }) {
                     <article className="rounded-lg bg-mb-surface p-4 sm:p-6">
                         {/* 리뷰 카드와 같은 머리: 큰 아바타 옆에 작성자 / 작성일 두 줄을 가운데 맞춤 */}
                         <div className="flex items-center gap-3">
-                            <UserLink userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
+                            <UserLink decorative userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
                                 <Avatar name={authorName} path={author?.avatarPath} size={56} />
                             </UserLink>
                             <div className="min-w-0">

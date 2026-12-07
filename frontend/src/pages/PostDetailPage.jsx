@@ -177,7 +177,7 @@ export default function PostDetailPage() {
 
             <article className="mt-2 rounded-lg bg-mb-surface p-5">
                 <div className="flex items-center gap-3">
-                    <UserLink userId={post.userId} username={post.username} className="shrink-0">
+                    <UserLink decorative userId={post.userId} username={post.username} className="shrink-0">
                         <Avatar name={post.username || '익명'} path={post.avatarPath} size={40} />
                     </UserLink>
                     <div className="min-w-0">
