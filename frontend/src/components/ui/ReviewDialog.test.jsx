@@ -30,6 +30,36 @@ describe('ReviewDialog', () => {
         expect(selected).toHaveFocus()
     })
 
+    it('바뀐 내용이 없으면 취소로 확인 없이 바로 닫힘', async () => {
+        const onClose = vi.fn()
+        render(<ReviewDialog title="리뷰 수정" initialRating={4} initialComment="좋았어요" onSubmit={vi.fn()} onClose={onClose} />)
+        const user = userEvent.setup()
+
+        await user.click(screen.getByRole('button', { name: '취소' }))
+
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(screen.queryByRole('heading', { name: '작성 중인 내용을 버릴까요?' })).toBeNull()
+    })
+
+    it('바뀐 내용이 있으면 닫기 전 확인하고, 계속 쓰면 입력을 지키고 버리면 닫힘', async () => {
+        const onClose = vi.fn()
+        render(<ReviewDialog title="리뷰 쓰기" onSubmit={vi.fn()} onClose={onClose} />)
+        const user = userEvent.setup()
+
+        await user.type(screen.getByLabelText('리뷰'), '쓰던 글')
+        await user.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('heading', { name: '작성 중인 내용을 버릴까요?' })).toBeInTheDocument()
+
+        // 확인 창이 닫혀도 그 close 이벤트가 리뷰 창의 onClose로 번지지 않아야 함
+        await user.click(screen.getByRole('button', { name: '계속 쓰기' }))
+        expect(onClose).not.toHaveBeenCalled()
+        expect(screen.getByLabelText('리뷰')).toHaveValue('쓰던 글')
+
+        await user.click(screen.getByRole('button', { name: '취소' }))
+        await user.click(screen.getByRole('button', { name: '버리고 닫기' }))
+        expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
     it('들은 날 선택지가 없는 대상(아티스트·수정)에는 들은 날 영역이 없음', () => {
         render(<ReviewDialog title="아티스트 리뷰" onSubmit={vi.fn()} onClose={() => {}} />)
 

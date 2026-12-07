@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ArrowLeft, X } from 'lucide-react'
 import Button from './Button'
 import CoverArt from './CoverArt'
@@ -7,6 +8,7 @@ import RatingInput from './RatingInput'
 import RollingNumber from './RollingNumber'
 import SubmitButton from './SubmitButton'
 import ListenFields from '../listens/ListenFields'
+import UnsavedDialog from '../content/UnsavedDialog'
 import { kick } from '../../utils/kick'
 import { formatRating } from '../../utils/rating'
 import { MIN_LISTEN_DATE, todayIso, validateListenDate } from '../../utils/listenDate'
@@ -41,7 +43,10 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
     const [relisten, setRelisten] = useState(Boolean(listenOption?.defaultRelisten))
     const [error, setError] = useState('')
     const [status, setStatus] = useState('idle')
+    const [discardAsk, setDiscardAsk] = useState(null)
     const submitting = status !== 'idle'
+    // 연 뒤 평점·제목·본문이 바뀌었을 때만 닫기 전 확인. 들은 날은 기본값이 채워져 있어 비교에서 제외
+    const edited = rating !== initialRating || headline.trim() !== initialHeadline.trim() || comment.trim() !== initialComment.trim()
     const remaining = MAX_COMMENT - comment.length
     const showCounter = remaining <= COUNTER_FROM
 
@@ -83,6 +88,24 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
         }
         setClosing(true)
         closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
+    }
+
+    // 사용자가 닫거나 이전 단계로 갈 때의 입구. 바뀐 내용이 있으면 확인 창을 먼저 띄움
+    const askClose = () => {
+        if (submitting) return
+        if (edited) setDiscardAsk('close')
+        else requestClose()
+    }
+    const askBack = () => {
+        if (edited) setDiscardAsk('back')
+        else onBack()
+    }
+    // 확인 창을 먼저 걷어 내야 리뷰 창이 닫힐 때 브라우저가 초점을 연 단추로 돌려줌(동작 줄이기면 바로 닫히므로 필요)
+    const discard = () => {
+        const action = discardAsk
+        flushSync(() => setDiscardAsk(null))
+        if (action === 'back') onBack()
+        else requestClose()
     }
 
     // 한도에서 더 입력하려 하면 카운터를 튕겨 알린다. 조합 중인 글자와 선택 영역 교체는 제외한다.
@@ -223,119 +246,132 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
     const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:opacity-40'
 
     return (
-        <dialog
-            ref={dialogRef}
-            onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current && !submitting) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                if (!submitting) requestClose()
-            }}
-            aria-labelledby="review-dialog-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} ${target ? 'w-[min(800px,calc(100%-32px))]' :'w-[min(520px,calc(100%-32px))]'} rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
-        >
-            {target ? (
-                <form onSubmit={handleSubmit}>
-                    <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-mb-border px-2 py-1">
-                        {onBack ? (
-                            <button type="button" onClick={onBack} disabled={submitting} aria-label="다른 음악 고르기" className={iconButton}>
-                                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        <>
+            <dialog
+                ref={dialogRef}
+                onClose={onClose}
+                onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
+                onClick={(event) => {
+                    if (event.target === dialogRef.current && pressedBackdrop.current) askClose()
+                }}
+                onCancel={(event) => {
+                    event.preventDefault()
+                    askClose()
+                }}
+                aria-labelledby="review-dialog-title"
+                className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} ${target ? 'w-[min(800px,calc(100%-32px))]' :'w-[min(520px,calc(100%-32px))]'} rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
+            >
+                {target ? (
+                    <form onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-mb-border px-2 py-1">
+                            {onBack ? (
+                                <button type="button" onClick={askBack} disabled={submitting} aria-label="다른 음악 고르기" className={iconButton}>
+                                    <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                                </button>
+                            ) : <span />}
+                            <h2 id="review-dialog-title" className="text-center text-lead font-semibold">{title}</h2>
+                            <button type="button" onClick={askClose} disabled={submitting} aria-label="닫기" className={iconButton}>
+                                <X className="h-5 w-5" aria-hidden="true" />
                             </button>
-                        ) : <span />}
-                        <h2 id="review-dialog-title" className="text-center text-lead font-semibold">{title}</h2>
-                        <button type="button" onClick={requestClose} disabled={submitting} aria-label="닫기" className={iconButton}>
-                            <X className="h-5 w-5" aria-hidden="true" />
-                        </button>
-                    </div>
-
-                    <div className="max-h-[calc(100dvh-120px)] overflow-y-auto p-5 sm:grid sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-6">
-                        <CoverArt src={target.cover} alt="" className="hidden w-full rounded-lg sm:block" />
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-3">
-                                <CoverArt src={target.cover} alt="" size={64} className="rounded-lg sm:hidden" />
-                                <div className="min-w-0">
-                                    <p className="truncate text-2xl font-bold leading-tight">{target.title}</p>
-                                    {target.sub && <p className="mt-1 truncate text-mb-text-2">{target.sub}</p>}
-                                </div>
-                            </div>
-
-                            {/* 평점과 들은 기록을 한 줄에 나란히. 좁은 화면에서는 평점 아래에 두 칸 */}
-                            <div className="mt-4 grid grid-cols-2 items-start gap-x-5 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
-                                <div className="col-span-2 sm:col-span-1">
-                                    <div className="mb-1 flex items-baseline justify-between gap-3">
-                                        <p className="text-title font-semibold">평점</p>
-                                        <p aria-hidden="true" className="text-sm tabular-nums text-mb-text-2">{rating > 0 ? `${formatRating(rating)} / 5` : ''}</p>
-                                    </div>
-                                    {ratingStars(false)}
-                                </div>
-                                {listenOption && (
-                                    <>
-                                        <div className="min-w-0">
-                                            <p className="mb-1 text-title font-semibold">다시 들음</p>
-                                            <label className={`flex min-h-11 items-center gap-2 text-body ${recordListen ? 'cursor-pointer text-mb-text' : 'text-mb-text-2'}`}>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={relisten}
-                                                    disabled={!recordListen || submitting}
-                                                    onChange={(event) => setRelisten(event.target.checked)}
-                                                    className="h-5 w-5 shrink-0 accent-mb-accent"
-                                                />
-                                                다시 들은 음악
-                                            </label>
-                                        </div>
-                                        <div className="min-w-0">
-                                            <label className="mb-1 flex cursor-pointer items-center gap-2 text-title font-semibold">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={recordListen}
-                                                    disabled={submitting}
-                                                    onChange={(event) => setRecordListen(event.target.checked)}
-                                                    className="h-4 w-4 shrink-0 accent-mb-accent"
-                                                />
-                                                들은 날 기록
-                                            </label>
-                                            <DatePickerField
-                                                id="review-listen-date"
-                                                aria-label="들은 날"
-                                                value={listenDate}
-                                                onChange={setListenDate}
-                                                min={MIN_LISTEN_DATE}
-                                                max={todayIso()}
-                                                disabled={!recordListen || submitting}
-                                                className="w-full"
-                                            />
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="mt-4">{commentField}</div>
-                            <ErrorNotice className="mt-1">{error}</ErrorNotice>
-                            <div className="mt-3">{submit}</div>
                         </div>
-                    </div>
-                </form>
-            ) : (
-                <form onSubmit={handleSubmit} className="p-5">
-                    <h2 id="review-dialog-title" className="text-xl font-semibold">{title}</h2>
 
-                    <div className="mt-4">{ratingStars(true)}</div>
+                        <div className="max-h-[calc(100dvh-120px)] overflow-y-auto p-5 sm:grid sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-6">
+                            <CoverArt src={target.cover} alt="" className="hidden w-full rounded-lg sm:block" />
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-3">
+                                    <CoverArt src={target.cover} alt="" size={64} className="rounded-lg sm:hidden" />
+                                    <div className="min-w-0">
+                                        <p className="truncate text-2xl font-bold leading-tight">{target.title}</p>
+                                        {target.sub && <p className="mt-1 truncate text-mb-text-2">{target.sub}</p>}
+                                    </div>
+                                </div>
 
-                    {commentField}
+                                {/* 평점과 들은 기록을 한 줄에 나란히. 좁은 화면에서는 평점 아래에 두 칸 */}
+                                <div className="mt-4 grid grid-cols-2 items-start gap-x-5 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
+                                    <div className="col-span-2 sm:col-span-1">
+                                        <div className="mb-1 flex items-baseline justify-between gap-3">
+                                            <p className="text-title font-semibold">평점</p>
+                                            <p aria-hidden="true" className="text-sm tabular-nums text-mb-text-2">{rating > 0 ? `${formatRating(rating)} / 5` : ''}</p>
+                                        </div>
+                                        {ratingStars(false)}
+                                    </div>
+                                    {listenOption && (
+                                        <>
+                                            <div className="min-w-0">
+                                                <p className="mb-1 text-title font-semibold">다시 들음</p>
+                                                <label className={`flex min-h-11 items-center gap-2 text-body ${recordListen ? 'cursor-pointer text-mb-text' : 'text-mb-text-2'}`}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={relisten}
+                                                        disabled={!recordListen || submitting}
+                                                        onChange={(event) => setRelisten(event.target.checked)}
+                                                        className="h-5 w-5 shrink-0 accent-mb-accent"
+                                                    />
+                                                    다시 들은 음악
+                                                </label>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <label className="mb-1 flex cursor-pointer items-center gap-2 text-title font-semibold">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={recordListen}
+                                                        disabled={submitting}
+                                                        onChange={(event) => setRecordListen(event.target.checked)}
+                                                        className="h-4 w-4 shrink-0 accent-mb-accent"
+                                                    />
+                                                    들은 날 기록
+                                                </label>
+                                                <DatePickerField
+                                                    id="review-listen-date"
+                                                    aria-label="들은 날"
+                                                    value={listenDate}
+                                                    onChange={setListenDate}
+                                                    min={MIN_LISTEN_DATE}
+                                                    max={todayIso()}
+                                                    disabled={!recordListen || submitting}
+                                                    className="w-full"
+                                                />
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
 
-                    {listenField}
+                                <div className="mt-4">{commentField}</div>
+                                <ErrorNotice className="mt-1">{error}</ErrorNotice>
+                                <div className="mt-3">{submit}</div>
+                            </div>
+                        </div>
+                    </form>
+                ) : (
+                    <form onSubmit={handleSubmit} className="p-5">
+                        <h2 id="review-dialog-title" className="text-xl font-semibold">{title}</h2>
 
-                    <ErrorNotice className="mt-2">{error}</ErrorNotice>
+                        <div className="mt-4">{ratingStars(true)}</div>
 
-                    <div className="mt-4 flex justify-end gap-2">
-                        <Button variant="secondary" disabled={submitting} onClick={requestClose}>취소</Button>
-                        {submit}
-                    </div>
-                </form>
+                        {commentField}
+
+                        {listenField}
+
+                        <ErrorNotice className="mt-2">{error}</ErrorNotice>
+
+                        <div className="mt-4 flex justify-end gap-2">
+                            <Button variant="secondary" disabled={submitting} onClick={askClose}>취소</Button>
+                            {submit}
+                        </div>
+                    </form>
+                )}
+            </dialog>
+            {/* 확인 창은 리뷰 창 안이 아니라 형제로. 안에 두면 확인 창의 close·cancel 이벤트가 React 트리를 따라 리뷰 창 처리기까지 전파 */}
+            {discardAsk && (
+                <UnsavedDialog
+                    title="작성 중인 내용을 버릴까요?"
+                    description="지금 닫으면 이 창에서 바꾼 평점과 글이 사라집니다."
+                    leaveLabel={discardAsk === 'back' ? '버리고 돌아가기' : '버리고 닫기'}
+                    stayLabel="계속 쓰기"
+                    onStay={() => setDiscardAsk(null)}
+                    onLeave={discard}
+                />
             )}
-        </dialog>
+        </>
     )
 }

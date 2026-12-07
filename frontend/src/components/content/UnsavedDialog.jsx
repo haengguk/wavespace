@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Button } from '../ui'
+// ui 묶음(index)을 거치면 ui/ReviewDialog가 이 파일을 가져올 때 순환 참조가 생겨 Button 파일을 직접 가져옴
+import Button from '../ui/Button'
 
 // pending 이 있을 때만 마운트. Esc 와 배경 클릭은 편집을 계속하는 쪽으로 처리.
 export default function UnsavedDialog({
