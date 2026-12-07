@@ -59,7 +59,11 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
 
     useEffect(() => {
         const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
+        if (dialog && !dialog.open) {
+            dialog.showModal()
+            // 브라우저 기본 초점은 첫 라디오(0.5점)라 수정 중 화살표 한 번에 기존 평점이 바뀜. 선택된 별로 초점 이동
+            dialog.querySelector('input[type="radio"]:checked')?.focus()
+        }
         fitHeight()
         window.addEventListener('resize', fitHeight)
         return () => {

@@ -22,6 +22,14 @@ describe('ReviewDialog', () => {
         expect(onSubmit).not.toHaveBeenCalled()
     })
 
+    it('기존 평점으로 열면 첫 별이 아니라 선택된 별에 초점을 둠', () => {
+        render(<ReviewDialog title="리뷰 수정" initialRating={4.5} onSubmit={vi.fn()} onClose={() => {}} />)
+
+        const selected = screen.getByRole('radio', { name: '4.5점' })
+        expect(selected).toBeChecked()
+        expect(selected).toHaveFocus()
+    })
+
     it('들은 날 선택지가 없는 대상(아티스트·수정)에는 들은 날 영역이 없음', () => {
         render(<ReviewDialog title="아티스트 리뷰" onSubmit={vi.fn()} onClose={() => {}} />)
 
