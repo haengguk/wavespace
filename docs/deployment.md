@@ -14,7 +14,7 @@
 | API | `https://api.wavespace.site` (Cloudflare Tunnel → VM `127.0.0.1:8090`) |
 | 프로필 사진 | `https://media.wavespace.site` (R2 버킷 `wavespace-media` 커스텀 도메인) |
 | 도메인 | 가비아 등록, 네임서버는 Cloudflare(Calfit과 같은 계정, Free 플랜) |
-| 저장소 | `haengguk/mymusicopinions` |
+| 저장소 | `haengguk/wavespace`(2026-12-07 `mymusicopinions`에서 이름 변경). 기본 브랜치 `dev`, 운영 브랜치 `main` |
 | 이미지 | `ghcr.io/haengguk/wavespace-backend` |
 
 ```text
@@ -201,11 +201,31 @@ git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
 
 1. 현황 확인: `df -h`, `docker system df`, `free -h`, `swapon --show`, `ss -ltn`(8090 비어 있는지),
    `systemctl status unattended-upgrades`, `sshd -T | grep -E 'passwordauthentication|permitrootlogin'`
-2. 스왑이 없으면 4GB 스왑 파일을 검토한다. 메모리가 부족할 때 OOM killer가 DB를 죽이는 상황을 막기 위해서다.
+2. 스왑이 없으면 4GB 스왑 파일을 만든다(2026-12-05 결정). 메모리가 부족할 때 OOM killer가 DB를 죽이는 상황을 막기 위해서다.
+   호스트 설정이라 Calfit에도 적용된다.
+   ```bash
+   swapon --show; free -h; df -h /; findmnt -no FSTYPE /; ls -la /swapfile   # 스왑 없음, 여유 공간, ext4·xfs, 파일 없음 확인
+   sudo fallocate -l 4G /swapfile        # ext4·xfs가 아니면 sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
+   sudo chmod 600 /swapfile
+   sudo mkswap /swapfile
+   sudo swapon /swapfile
+   sudo cp /etc/fstab /etc/fstab.bak-$(date +%Y%m%d)
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   sudo systemctl daemon-reload          # 바뀐 fstab을 systemd에 반영
+   sudo findmnt --verify                 # 0 errors 확인. 스왑 파일에 대한 "regular file" 경고는 정상
+   echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
+   sudo sysctl --system | grep swappiness
+   swapon --show; free -h
+   ```
+   - `vm.swappiness=10`은 메모리가 실제로 부족할 때만 스왑을 쓰게 한다(Ubuntu 기본 60). DB와 JVM이 평소에 스왑으로 밀려나 느려지는 것을 줄인다.
+   - 스왑이 생기면 Docker가 `mem_limit`만 둔 컨테이너에 같은 크기의 스왑을 더 허용한다(`memswap_limit` 기본값이 한도의 2배).
+     그래서 한도에 닿은 컨테이너가 바로 OOM으로 죽지 않고 느려질 수 있다. 감시에서 응답 지연이 보이면 `docker stats`로 확인한다.
+   - 되돌리기: `sudo swapoff /swapfile`, `/etc/fstab`의 `/swapfile` 줄 삭제, `sudo rm /swapfile`, `/etc/sysctl.d/99-swappiness.conf` 삭제 후 `sudo sysctl --system`.
 3. 저장소를 받는다.
    ```bash
-   sudo git clone https://github.com/haengguk/mymusicopinions.git /opt/wavespace
+   sudo git clone --branch main https://github.com/haengguk/wavespace.git /opt/wavespace
    ```
+   기본 브랜치가 `dev`라 `--branch main`을 빼면 아직 배포하지 않은 Compose·스크립트를 받는다.
    비공개 저장소면 읽기 전용 deploy key를 쓴다.
 4. 환경 파일을 만든다.
    ```bash
@@ -222,7 +242,9 @@ git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
    ```
 7. 백업 준비
    - `sudo apt install age`
-   - 로컬 PC에서 `age-keygen -o wavespace-backup.key`로 키 쌍을 만든다.
+   - 로컬 PC에서 `age-keygen -pq=false -o wavespace-backup-x25519.key`로 **X25519** 키 쌍을 만든다.
+     age 1.4부터 기본값인 양자내성 키(`age1pq1...`)는 Ubuntu 24.04 `apt`의 age 1.1.1이 읽지 못해 서버 암호화가 실패한다.
+     공개키는 `age1`로 시작하는 62자 한 줄이다(`age-keygen -y <키 파일>`로 다시 볼 수 있다).
      **개인키는 로컬 PC와 비밀번호 관리자 두 곳에 보관**하고, 공개키만 `/etc/wavespace/backup/recipients.txt`에 둔다.
    - `deploy/backup/backup.env.example`을 `/etc/wavespace/backup.env`로,
      `r2.env.example`을 `/etc/wavespace/backup/r2.env`로 복사해 채운다(chmod 600).
@@ -239,7 +261,8 @@ git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
 1. Cloudflare Zero Trust의 기존 Calfit 터널에 공개 호스트 이름 `api.wavespace.site`를 추가하고 서비스를 `http://127.0.0.1:8090`으로 둔다.
    **Calfit 호스트 이름과 cloudflared 설정 파일은 수정하지 않는다.**
 2. Pages 프로젝트를 다음과 같이 설정한다(Workers 프로젝트가 아니라 Pages 프로젝트).
-   - 저장소 `haengguk/mymusicopinions` 연결, Production branch `main`
+   - 저장소 `haengguk/wavespace` 연결, Production branch `main`
+     (이름을 바꾸기 전에 연결해서 Pages 설정 화면에는 `haengguk/mymusicopinions`로 표시된다)
    - Framework preset `None`, 루트 `frontend`, 빌드 명령 `npm ci && npm run build`, 출력 `dist`
    - 5절의 환경 변수
    - `main`에 배포할 커밋이 올라가기 전에는 Pages가 `main`의 예전 코드를 빌드한다. 커스텀 도메인은 최초 배포 때 연결해도 된다.
@@ -308,7 +331,7 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 - 로컬은 7일 보관한다. R2는 버킷 수명 주기 규칙으로 30일 보관한다.
 - 월 1회 R2에서 최신 백업을 로컬 PC로 받아 복원을 확인한다.
   ```bash
-  bash scripts/ops/restore-check.sh wavespace_daily_YYYYMMDD_HHMMSS.dump.age ~/wavespace-backup.key \
+  bash scripts/ops/restore-check.sh wavespace_daily_YYYYMMDD_HHMMSS.dump.age ~/wavespace-backup-x25519.key \
     ghcr.io/haengguk/wavespace-backend@sha256:<digest>
   ```
   - 임시 PostgreSQL에 복원하고 운영 이미지를 붙여 Flyway·Hibernate validate·readiness를 확인한 뒤 컨테이너를 지운다.
