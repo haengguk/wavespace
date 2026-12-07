@@ -31,7 +31,7 @@ function Portrait({ artistName, loading, media, coverUrl }) {
 }
 
 // 아티스트 머리말. 배경이 있으면 내비게이션 바로 아래 화면 폭 전체 사진 띠 안쪽 아래에 사진·이름·평가를 올리고,
-// 아래 40%에만 어두운 막을 깔아 흰 글자 대비 확보. 이름과 부딪히는 1024px 미만은 평가 묶음을 띠 아래 밝은 바탕으로 내림.
+// 글자 묶음 높이만큼 아래쪽에 어두운 막을 깔아 흰 글자 대비 확보. 이름과 부딪히는 1024px 미만은 평가 묶음을 띠 아래 밝은 바탕으로 내림.
 // 배경이 없거나 불러오지 못하면 밝은 바탕의 기존 머리말. media는 useArtistMedia 결과이고 출처는 정보 카드가 표기.
 // renderActions(onImage)는 평가 통계·버튼을 사진 위(흰 글자)와 밝은 바탕 중 어디에 그릴지 받아 그림
 export default function ArtistHero({ artistName, loading, media, coverUrl, renderActions }) {
@@ -78,7 +78,7 @@ export default function ArtistHero({ artistName, loading, media, coverUrl, rende
                     style={{ objectPosition: `50% ${bannerFocusY(banner)}%` }}
                     className="mb-poster-img absolute inset-0 h-full w-full object-cover"
                 />
-                <div aria-hidden="true" className="mb-banner-scrim pointer-events-none absolute inset-x-0 bottom-0 h-2/5" />
+                <div aria-hidden="true" className="mb-banner-scrim pointer-events-none absolute inset-x-0 bottom-0" />
                 <div className="absolute inset-x-0 bottom-0">
                     <div className={`${CONTAINER} flex items-end justify-between gap-8 pb-6`}>
                         <div className="flex min-w-0 flex-col items-start gap-3 md:flex-row md:items-end md:gap-6">

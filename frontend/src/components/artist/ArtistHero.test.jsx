@@ -27,14 +27,17 @@ function Hero({ profile, loading = false, coverUrl }) {
 const bannerImage = (container) => container.querySelector('img[srcset]')
 
 describe('ArtistHero', () => {
-    it('배경이 있으면 화면 폭 띠 안쪽 아래에 흰 이름과 평가 묶음을 올리고 아래 40%에만 어두운 막을 깖', () => {
+    it('배경이 있으면 화면 폭 띠 안쪽 아래에 흰 이름과 평가 묶음을 올리고 그 아래쪽에 어두운 막을 깖', () => {
         const { container } = render(<Hero profile={{ image: fanartPhoto, banner: commonsBanner }} />)
 
         const banner = bannerImage(container)
         expect(banner).toHaveAttribute('alt', '')
         expect(banner.getAttribute('srcset')).toContain('width=1920 1920w')
         expect(banner.parentElement.className).not.toMatch(/rounded|max-w/)
-        expect(container.querySelector('.mb-banner-scrim').className).toContain('h-2/5')
+        // 막 높이는 띠 비율이 아니라 글자 묶음 기준 px로 index.css가 정함
+        const scrim = container.querySelector('.mb-banner-scrim')
+        expect(scrim.className).toContain('bottom-0')
+        expect(scrim.className).not.toMatch(/\bh-/)
         expect(screen.getByRole('heading', { name: 'Frank Ocean' }).className).toContain('text-white')
         expect(screen.getByAltText('Frank Ocean 사진')).toHaveAttribute('src', FANART_THUMB)
         // 1024px 이상은 띠 위, 그보다 좁으면 띠 아래 밝은 바탕

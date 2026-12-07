@@ -402,10 +402,12 @@ html[data-player] body { padding-bottom: var(--mb-player-h); }
 .mb-poster-img { opacity: 0; transition: opacity var(--mb-dur-3) var(--mb-ease-enter); }
 .mb-poster-img[data-loaded] { opacity: 1; }
 
-/* 머리말 배경 사진의 아래 40%에만 까는 어두운 막. 위쪽 사진은 그대로 두고 그 위 흰 이름·통계의 대비 확보 */
+/* 머리말 배경 사진 아래쪽의 어두운 막. 이름·통계 묶음은 띠 높이와 상관없이 아래 150px 안에 놓이므로 막도 비율이 아닌 px 고정.
+   150px까지 0.66 이상이라 흰 사진 위에서도 통계 라벨 4.5:1, 그 위는 여러 줄 이름의 3:1을 지키며 사진 쪽으로 흐려짐 */
 .mb-banner-scrim {
-  background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.55) 45%,
-    rgb(0 0 0 / 0.3) 75%, transparent 100%);
+  height: 240px;
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.66) 150px,
+    rgb(0 0 0 / 0.4) 195px, transparent 100%);
 }
 
 /* 필터 칩은 색만 바뀜. SEED 필터 칩과 같은 150ms 표준 곡선 */
