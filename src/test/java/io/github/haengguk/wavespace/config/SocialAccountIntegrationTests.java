@@ -314,11 +314,15 @@ class SocialAccountIntegrationTests {
         long ownerId = userIdOf(owner.username());
         String sub = newProviderUserId("g");
 
-        mockMvc.perform(post("/api/users/me/identities/link-ticket")
+        MockHttpServletResponse issued = mockMvc.perform(post("/api/users/me/identities/link-ticket")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.accessToken()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ticket").isNotEmpty())
-                .andExpect(jsonPath("$.expiresInSeconds").value(120));
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse();
+        // 티켓은 본문에 싣지 않고 시작 경로로만 가는 Strict 쿠키로 전달
+        assertThat(issued.getContentAsString()).isEmpty();
+        assertThat(setCookieOf(issued, SocialCookies.INTENT_COOKIE))
+                .contains("HttpOnly").contains("SameSite=Strict")
+                .contains("Path=/api/auth/oauth2/authorization").contains("Max-Age=120");
 
         MockHttpServletResponse linked = callback(google(sub, null, false), "/", ownerId);
         assertThat(linked.getRedirectedUrl()).isEqualTo(FRONTEND + "/profile?tab=settings&linked=google");
@@ -351,7 +355,7 @@ class SocialAccountIntegrationTests {
         for (int i = 0; i < 10; i++) {
             mockMvc.perform(post("/api/users/me/identities/link-ticket")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken()))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isNoContent());
         }
         mockMvc.perform(post("/api/users/me/identities/link-ticket")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken()))

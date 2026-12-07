@@ -58,7 +58,6 @@ import io.github.haengguk.wavespace.controllers.UserController;
 import io.github.haengguk.wavespace.controllers.UserEmailController;
 import io.github.haengguk.wavespace.controllers.UserIdentityController;
 import io.github.haengguk.wavespace.controllers.UserSessionController;
-import io.github.haengguk.wavespace.dto.LinkTicketResponseDto;
 import io.github.haengguk.wavespace.dto.SocialPendingResponseDto;
 import io.github.haengguk.wavespace.oauth.SocialCookies;
 import io.github.haengguk.wavespace.services.SocialAuthService;
@@ -1109,13 +1108,12 @@ class SecurityAccessPolicyTests {
     @Test
     void 로그인한_사용자는_연결_티켓을_받고_연결을_해제할_수_있다() throws Exception {
         AuthUser principal = new AuthUser(5L, "listener");
-        when(userIdentityService.issueLinkTicket(5L)).thenReturn(new LinkTicketResponseDto("link-raw", 120));
+        when(userIdentityService.issueLinkTicket(5L)).thenReturn("link-raw");
 
         mockMvc.perform(post("/api/users/me/identities/link-ticket")
                         .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ticket").value("link-raw"))
-                .andExpect(jsonPath("$.expiresInSeconds").value(120));
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString(SocialCookies.INTENT_COOKIE + "=link-raw")));
         mockMvc.perform(delete("/api/users/me/identities/google")
                         .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
                 .andExpect(status().isNoContent());

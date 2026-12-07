@@ -1,7 +1,7 @@
 package io.github.haengguk.wavespace.config;
 
 import io.github.haengguk.wavespace.oauth.SocialCookies;
-import io.github.haengguk.wavespace.services.LinkTicketStore;
+import io.github.haengguk.wavespace.services.SocialIntentStore;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class SocialStartFlowIntegrationTests {
     @Autowired
     private MockMvc mockMvc;
     @Autowired
-    private LinkTicketStore linkTicketStore;
+    private SocialIntentStore socialIntentStore;
     @Value("${app.frontend-base-url}")
     private String frontendBaseUrl;
 
@@ -114,24 +114,50 @@ class SocialStartFlowIntegrationTests {
     }
 
     @Test
-    void 유효하지_않은_연결_티켓이면_제공자로_보내지_않고_설정_화면으로_돌려보낸다() throws Exception {
-        MvcResult result = start("google", "link=not-a-real-ticket").andExpect(status().isFound()).andReturn();
+    void 연결_의도_쿠키가_없거나_유효하지_않으면_제공자로_보내지_않고_설정_화면으로_돌려보낸다() throws Exception {
+        MvcResult withoutCookie = start("google", "intent=link").andExpect(status().isFound()).andReturn();
+        MvcResult forged = startWithIntent("google", "intent=link", "not-a-real-ticket").andReturn();
 
-        assertThat(result.getResponse().getRedirectedUrl())
-                .isEqualTo(frontendBaseUrl + "/profile?tab=settings&linkError=invalid");
-        assertThat(result.getResponse().getCookie(SocialCookies.AUTHORIZATION_REQUEST_COOKIE)).isNull();
+        for (MvcResult result : new MvcResult[] {withoutCookie, forged}) {
+            assertThat(result.getResponse().getRedirectedUrl())
+                    .isEqualTo(frontendBaseUrl + "/profile?tab=settings&linkError=invalid");
+            assertThat(result.getResponse().getCookie(SocialCookies.AUTHORIZATION_REQUEST_COOKIE)).isNull();
+        }
     }
 
     @Test
-    void 연결_티켓은_시작할_때_한_번만_쓸_수_있다() throws Exception {
-        String ticket = linkTicketStore.issue(42L);
+    void 연결_티켓은_쿠키로만_받고_시작할_때_한_번만_쓸_수_있다() throws Exception {
+        String ticket = socialIntentStore.issue(42L, SocialIntentStore.Purpose.LINK);
 
-        MvcResult first = start("google", "link=" + ticket).andReturn();
-        MvcResult second = start("google", "link=" + ticket).andReturn();
+        MvcResult first = startWithIntent("google", "intent=link", ticket).andReturn();
+        MvcResult second = startWithIntent("google", "intent=link", ticket).andReturn();
 
         assertThat(first.getResponse().getRedirectedUrl()).startsWith("https://accounts.google.com");
         assertThat(first.getResponse().getRedirectedUrl()).doesNotContain(ticket);
+        // 쓴 티켓 쿠키는 바로 지움
+        assertThat(first.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .anyMatch(value -> value.startsWith(SocialCookies.INTENT_COOKIE + "=") && value.contains("Max-Age=0"));
         assertThat(second.getResponse().getRedirectedUrl()).endsWith("linkError=invalid");
+    }
+
+    @Test
+    void 주소에_실린_예전_방식의_연결_티켓은_받지_않는다() throws Exception {
+        String ticket = socialIntentStore.issue(42L, SocialIntentStore.Purpose.LINK);
+
+        MvcResult legacy = start("google", "link=" + ticket).andReturn();
+
+        assertThat(legacy.getResponse().getRedirectedUrl())
+                .isEqualTo(frontendBaseUrl + "/profile?tab=settings&linkError=invalid");
+        assertThat(legacy.getResponse().getCookie(SocialCookies.AUTHORIZATION_REQUEST_COOKIE)).isNull();
+    }
+
+    @Test
+    void 알_수_없는_의도는_티켓이_있어도_거절한다() throws Exception {
+        String ticket = socialIntentStore.issue(42L, SocialIntentStore.Purpose.LINK);
+
+        MvcResult unknown = startWithIntent("google", "intent=something", ticket).andReturn();
+
+        assertThat(unknown.getResponse().getRedirectedUrl()).endsWith("linkError=invalid");
     }
 
     @Test
@@ -201,6 +227,12 @@ class SocialStartFlowIntegrationTests {
     private ResultActions startFrom(String provider, String query, String ip) throws Exception {
         String uri = START + provider + (query == null ? "" : "?" + query);
         return mockMvc.perform(get(uri).header(IP_HEADER, ip));
+    }
+
+    private ResultActions startWithIntent(String provider, String query, String ticket) throws Exception {
+        return mockMvc.perform(get(START + provider + "?" + query)
+                .header(IP_HEADER, uniqueIp())
+                .cookie(new Cookie(SocialCookies.INTENT_COOKIE, ticket)));
     }
 
     private static String authorizationCookieHeader(MvcResult result) {
