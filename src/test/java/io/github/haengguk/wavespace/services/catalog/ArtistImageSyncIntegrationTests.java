@@ -22,6 +22,7 @@ import io.github.haengguk.wavespace.services.catalog.WikimediaClient.WikidataEnt
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,10 +37,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -660,6 +663,117 @@ class ArtistImageSyncIntegrationTests {
         Artist reloaded = artistRepository.findById(single.getId()).orElseThrow();
         assertThat(reloaded.getImageFile()).isEqualTo("Single.jpg");
         assertThat(syncService.needsCollection(reloaded)).isFalse();
+    }
+
+    @Test
+    void 즉시_수집은_Fanart_tv_사진을_먼저_저장하고_위키미디어_사진은_2차로_미룬다() {
+        when(fanartClient.configured()).thenReturn(true);
+        Artist artist = savedArtist(ArtistImageStatus.PENDING, null);
+        long itunesId = artist.getItunesArtistId();
+        when(wikimediaClient.findItemByAppleMusicArtistId(itunesId)).thenReturn(Optional.of("Q" + itunesId));
+        when(wikimediaClient.findEntity("Q" + itunesId)).thenReturn(Optional.of(entity("Q" + itunesId, "Profile.jpg",
+                List.of(MBID_A))));
+        when(fanartClient.findArtistImages(MBID_A)).thenReturn(new ArtistImages(THUMB, BACKGROUND));
+        // 2차 조회가 시작된 순간의 저장 상태
+        AtomicReference<Artist> duringSecond = new AtomicReference<>();
+        when(wikimediaClient.findFileLicense("Profile.jpg")).thenAnswer(invocation -> {
+            duringSecond.set(artistRepository.findById(artist.getId()).orElseThrow());
+            return Optional.of(new CommonsFile("Profile.jpg", "작가", CC_BY_SA,
+                    "https://creativecommons.org/licenses/by-sa/4.0", 800, 1000, "image/jpeg"));
+        });
+
+        assertThat(syncService.syncArtist(artist.getId())).isTrue();
+
+        Artist first = duringSecond.get();
+        assertThat(first.getFanartStatus()).isEqualTo(ArtistImageStatus.FOUND);
+        assertThat(first.getFanartThumbUrl()).isEqualTo(THUMB);
+        assertThat(first.getFanartBackgroundUrl()).isEqualTo(BACKGROUND);
+        assertThat(first.getMusicbrainzId()).isEqualTo(MBID_A);
+        assertThat(first.getImageStatus()).isEqualTo(ArtistImageStatus.PENDING);
+        assertThat(first.getInfoStatus()).isEqualTo(ArtistImageStatus.PENDING);
+        Artist done = artistRepository.findById(artist.getId()).orElseThrow();
+        assertThat(done.getImageFile()).isEqualTo("Profile.jpg");
+        assertThat(done.getInfoStatus()).isEqualTo(ArtistImageStatus.FOUND);
+        assertThat(done.getFanartThumbUrl()).isEqualTo(THUMB);
+        InOrder order = inOrder(fanartClient, wikimediaClient);
+        order.verify(fanartClient).findArtistImages(MBID_A);
+        order.verify(wikimediaClient).findFileLicense("Profile.jpg");
+    }
+
+    @Test
+    void Fanart_tv_사진이_없으면_위키미디어_사진을_1차로_저장하고_배경은_2차에_채운다() {
+        when(fanartClient.configured()).thenReturn(true);
+        Artist artist = savedArtist(ArtistImageStatus.PENDING, null);
+        long itunesId = artist.getItunesArtistId();
+        when(wikimediaClient.findItemByAppleMusicArtistId(itunesId)).thenReturn(Optional.of("Q" + itunesId));
+        when(wikimediaClient.findEntity("Q" + itunesId)).thenReturn(Optional.of(new WikidataEntity("Q" + itunesId,
+                "Profile.jpg", List.of(MBID_A), List.of(), List.of(), List.of(), "Category " + itunesId, null)));
+        when(fanartClient.findArtistImages(MBID_A)).thenReturn(ArtistImages.none());
+        when(wikimediaClient.findFileLicense("Profile.jpg")).thenReturn(Optional.of(new CommonsFile("Profile.jpg",
+                "작가", CC_BY_SA, "https://creativecommons.org/licenses/by-sa/4.0", 800, 1000, "image/jpeg")));
+        AtomicReference<Artist> duringSecond = new AtomicReference<>();
+        when(wikimediaClient.findCategoryImages("Category " + itunesId)).thenAnswer(invocation -> {
+            duringSecond.set(artistRepository.findById(artist.getId()).orElseThrow());
+            return List.of();
+        });
+
+        assertThat(syncService.syncArtist(artist.getId())).isTrue();
+
+        Artist first = duringSecond.get();
+        assertThat(first.getImageStatus()).isEqualTo(ArtistImageStatus.FOUND);
+        assertThat(first.getImageFile()).isEqualTo("Profile.jpg");
+        assertThat(first.getFanartStatus()).isEqualTo(ArtistImageStatus.NONE);
+        assertThat(first.getBannerStatus()).isEqualTo(ArtistImageStatus.PENDING);
+        assertThat(artistRepository.findById(artist.getId()).orElseThrow().getBannerStatus())
+                .isEqualTo(ArtistImageStatus.NONE);
+        // 위키미디어 프로필 사진은 1차에서 한 번만 확인
+        verify(wikimediaClient, times(1)).findFileLicense("Profile.jpg");
+    }
+
+    @Test
+    void 위키데이터에_MBID가_없으면_MusicBrainz로_찾은_MBID의_Fanart_tv_사진까지_1차에_정한다() {
+        when(fanartClient.configured()).thenReturn(true);
+        Artist artist = savedArtist(ArtistImageStatus.PENDING, null);
+        long itunesId = artist.getItunesArtistId();
+        when(wikimediaClient.findItemByAppleMusicArtistId(itunesId)).thenReturn(Optional.of("Q" + itunesId));
+        when(wikimediaClient.findEntity("Q" + itunesId)).thenReturn(Optional.of(entity("Q" + itunesId, "Profile.jpg",
+                List.of())));
+        when(musicBrainzClient.findArtistIdsByAppleMusicUrl("us", itunesId)).thenReturn(List.of(MBID_A));
+        when(fanartClient.findArtistImages(MBID_A)).thenReturn(new ArtistImages(THUMB, null));
+        AtomicReference<Artist> duringSecond = new AtomicReference<>();
+        when(wikimediaClient.findFileLicense("Profile.jpg")).thenAnswer(invocation -> {
+            duringSecond.set(artistRepository.findById(artist.getId()).orElseThrow());
+            return Optional.empty();
+        });
+
+        assertThat(syncService.syncArtist(artist.getId())).isTrue();
+
+        Artist first = duringSecond.get();
+        assertThat(first.getMusicbrainzId()).isEqualTo(MBID_A);
+        assertThat(first.getMbidSource()).isEqualTo(MbidSource.MUSICBRAINZ_URL);
+        assertThat(first.getFanartThumbUrl()).isEqualTo(THUMB);
+        assertThat(first.getImageStatus()).isEqualTo(ArtistImageStatus.PENDING);
+        assertThat(artistRepository.findById(artist.getId()).orElseThrow().getImageStatus())
+                .isEqualTo(ArtistImageStatus.NONE);
+    }
+
+    @Test
+    void 즉시_수집의_2차_조회가_실패해도_1차_저장분은_남는다() {
+        when(fanartClient.configured()).thenReturn(true);
+        Artist artist = savedArtist(ArtistImageStatus.PENDING, null);
+        long itunesId = artist.getItunesArtistId();
+        when(wikimediaClient.findItemByAppleMusicArtistId(itunesId)).thenReturn(Optional.of("Q" + itunesId));
+        when(wikimediaClient.findEntity("Q" + itunesId)).thenReturn(Optional.of(entity("Q" + itunesId, "Profile.jpg",
+                List.of(MBID_A))));
+        when(fanartClient.findArtistImages(MBID_A)).thenReturn(new ArtistImages(THUMB, BACKGROUND));
+        when(wikimediaClient.findFileLicense("Profile.jpg")).thenThrow(HttpClientErrorException.create(
+                HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", new HttpHeaders(), new byte[0], null));
+
+        assertThat(syncService.syncArtist(artist.getId())).isFalse();
+
+        Artist reloaded = artistRepository.findById(artist.getId()).orElseThrow();
+        assertThat(reloaded.getFanartThumbUrl()).isEqualTo(THUMB);
+        assertThat(reloaded.getImageStatus()).isEqualTo(ArtistImageStatus.PENDING);
     }
 
     // 곡만 저장된 아티스트를 등록하고 내부 번호를 돌려줌
