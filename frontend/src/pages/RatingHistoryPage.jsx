@@ -41,7 +41,7 @@ function DateBox({ value }) {
             className="flex w-12 shrink-0 flex-col items-center rounded-md border border-mb-border py-1 leading-tight"
         >
             <span className="text-base font-semibold tabular-nums text-mb-text">{date.getDate()}</span>
-            <span className="text-xs tabular-nums text-mb-text-2">{thisYear ? `${month}월` : `${String(date.getFullYear()).slice(2)}.${month}`}</span>
+            <span className="text-sm tabular-nums text-mb-text-2">{thisYear ? `${month}월` : `${String(date.getFullYear()).slice(2)}.${month}`}</span>
         </time>
     )
 }
