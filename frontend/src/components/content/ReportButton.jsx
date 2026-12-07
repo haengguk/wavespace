@@ -1,9 +1,11 @@
 import { useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Flag } from 'lucide-react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { Button, ErrorNotice, FIELD_CLASS } from '../ui'
 import { logError } from '../../utils/logError'
+import UnsavedDialog from './UnsavedDialog'
 
 const REASONS = [
     { value: 'COPYRIGHT', label: '저작권 침해 (가사 전문, 타인의 사진 등)' },
@@ -22,6 +24,7 @@ export default function ReportButton({ targetType, targetId, label = '신고' })
     const [details, setDetails] = useState('')
     const [error, setError] = useState('')
     const [status, setStatus] = useState('idle')
+    const [confirming, setConfirming] = useState(false)
     const titleId = useId()
     const detailsId = useId()
 
@@ -35,6 +38,13 @@ export default function ReportButton({ targetType, targetId, label = '신고' })
         dialogRef.current?.showModal()
     }
     const close = () => dialogRef.current?.close()
+    // 사유를 고르거나 내용을 쓴 뒤에는 닫기 전 확인. 접수 중에는 닫지 않음
+    const edited = status === 'idle' && (reason !== '' || details.trim() !== '')
+    const askClose = () => {
+        if (status === 'loading') return
+        if (edited) setConfirming(true)
+        else close()
+    }
 
     const submit = async (event) => {
         event.preventDefault()
@@ -63,6 +73,11 @@ export default function ReportButton({ targetType, targetId, label = '신고' })
             <dialog
                 ref={dialogRef}
                 aria-labelledby={titleId}
+                onCancel={(event) => {
+                    if (status !== 'loading' && !edited) return
+                    event.preventDefault()
+                    askClose()
+                }}
                 className="w-[min(520px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
             >
                 {status === 'done' ? (
@@ -107,12 +122,27 @@ export default function ReportButton({ targetType, targetId, label = '신고' })
                         <ErrorNotice className="mt-1">{error}</ErrorNotice>
 
                         <div className="mt-4 flex justify-end gap-2">
-                            <Button variant="secondary" onClick={close} disabled={status === 'loading'}>취소</Button>
+                            <Button variant="secondary" onClick={askClose} disabled={status === 'loading'}>취소</Button>
                             <Button type="submit" loading={status === 'loading'}>신고하기</Button>
                         </div>
                     </form>
                 )}
             </dialog>
+            {/* 신고 창 밖 형제로 두어 확인 창의 close·cancel 이벤트가 신고 창으로 전파되지 않게 함 */}
+            {confirming && (
+                <UnsavedDialog
+                    title="신고를 그만둘까요?"
+                    description="지금 닫으면 고른 사유와 입력한 내용이 사라집니다."
+                    leaveLabel="버리고 닫기"
+                    stayLabel="계속 쓰기"
+                    onStay={() => setConfirming(false)}
+                    onLeave={() => {
+                        // 확인 창을 먼저 걷어 내야 신고 창이 닫힐 때 브라우저가 초점을 신고 단추로 돌려줌
+                        flushSync(() => setConfirming(false))
+                        close()
+                    }}
+                />
+            )}
         </>
     )
 }
