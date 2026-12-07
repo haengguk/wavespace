@@ -17,6 +17,7 @@ public class CacheConfig {
 
     public static final String ITUNES_SEARCH = "itunesSearch";
     public static final String ITUNES_ALBUMS = "itunesAlbums";
+    public static final String ITUNES_ARTIST_ALBUMS = "itunesArtistAlbums";
     public static final String ITUNES_ALBUM = "itunesAlbum";
     public static final String ITUNES_PREVIEW = "itunesPreview";
     public static final String YOUTUBE_VIDEO = "youtubeVideo";
@@ -34,6 +35,7 @@ public class CacheConfig {
         cacheManager.setCaches(List.of(
                 cache(ITUNES_SEARCH, Duration.ofMinutes(10), 1_000),
                 cache(ITUNES_ALBUMS, Duration.ofMinutes(30), 500),
+                cache(ITUNES_ARTIST_ALBUMS, Duration.ofMinutes(30), 500),
                 cache(ITUNES_ALBUM, Duration.ofMinutes(30), 500),
                 // 리뷰 카드 미리듣기 대표 곡. 같은 카드를 여러 사람이 눌러도 iTunes는 30분에 한 번
                 cache(ITUNES_PREVIEW, Duration.ofMinutes(30), 2_000),

@@ -118,6 +118,25 @@ class ExternalApiClientTests {
     }
 
     @Test
+    void 아티스트_앨범은_아티스트_ID로_조회하고_아티스트_항목은_뺀다() {
+        itunesServer.expect(once(), requestTo(containsString("/lookup")))
+                .andExpect(queryParam("id", "512633"))
+                .andExpect(queryParam("entity", "album"))
+                .andExpect(queryParam("limit", "200"))
+                .andExpect(request -> assertThat(request.getURI().getQuery()).doesNotContain("country"))
+                .andRespond(withSuccess("""
+                        {"resultCount":2,"results":[
+                          {"wrapperType":"artist","artistId":512633,"artistName":"Oasis"},
+                          {"wrapperType":"collection","artistId":512633,"collectionId":7,"collectionName":"Be Here Now"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<ItunesResultDto> albums = itunesClient.lookupArtistAlbums(512633L, null);
+
+        assertThat(albums).extracting(ItunesResultDto::getCollectionId).containsExactly(7L);
+        itunesServer.verify();
+    }
+
+    @Test
     void iTunes_검색은_최대_50건만_요청한다() {
         itunesServer.expect(once(), requestTo(containsString("/search")))
                 .andExpect(queryParam("limit", "50"))

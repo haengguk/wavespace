@@ -62,8 +62,9 @@ public class ArtistController {
 
     @GetMapping("/{artistName}/albums")
     public ResponseEntity<List<ItunesResponseDto.ItunesResultDto>> getArtistAlbums(
-            @PathVariable("artistName") String artistName) {
-        List<ItunesResponseDto.ItunesResultDto> albums = musicSearchService.getArtistAlbums(artistName);
+            @PathVariable("artistName") String artistName,
+            @RequestParam(name = "artistId", required = false) Long artistId) {
+        List<ItunesResponseDto.ItunesResultDto> albums = musicSearchService.getArtistAlbums(artistName, artistId);
         return ResponseEntity.ok(albums);
     }
 

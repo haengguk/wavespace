@@ -30,6 +30,8 @@ public class ItunesClient {
     public static final int ARTIST_LOOKUP_BATCH_SIZE = 10;
     // sort=recent도 오래된 앨범이 앞에 섞여 오므로 아티스트당 넉넉히
     private static final int RECENT_ALBUM_LIMIT = 25;
+    // 아티스트 화면 앨범 목록. lookup limit의 최댓값
+    private static final int ARTIST_ALBUM_LIMIT = 200;
 
     private final RestClient restClient;
 
@@ -84,6 +86,29 @@ public class ItunesClient {
                 .body(ItunesResponseDto.class));
 
         return resultsOf(response);
+    }
+
+    // 아티스트 ID로 그 아티스트의 앨범 전체 조회. 이름 검색은 제목만 같은 남의 앨범이 섞이고 상위 몇 개만 와서 목록이 빔
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ARTIST_ALBUMS, key = "#artistId + '|' + (#country == null ? '' : #country)")
+    public List<ItunesResultDto> lookupArtistAlbums(Long artistId, String country) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", artistId)
+                            .queryParam("entity", "album")
+                            .queryParam("limit", ARTIST_ALBUM_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        // 첫 항목은 아티스트 자신이므로 앨범만 남김
+        return resultsOf(response).stream()
+                .filter(result -> "collection".equals(result.getWrapperType()))
+                .toList();
     }
 
     // 앨범 정보와 수록곡이 한 번에 오므로 호출 한 번으로 처리. 못 찾은 결과는 캐시하지 않음

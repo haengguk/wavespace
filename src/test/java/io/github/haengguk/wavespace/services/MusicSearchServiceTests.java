@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,16 +68,66 @@ class MusicSearchServiceTests {
 
     @Test
     void 앨범은_발매일_최신순으로_정렬하고_캐시된_목록은_바꾸지_않는다() {
-        ItunesResultDto old = result(1L, "2001-01-01");
-        ItunesResultDto recent = result(2L, "2022-01-01");
-        ItunesResultDto unknown = result(3L, null);
+        ItunesResultDto old = album(1L, "Oasis", "2001-01-01");
+        ItunesResultDto recent = album(2L, "Oasis", "2022-01-01");
+        ItunesResultDto unknown = album(3L, "Oasis", null);
         List<ItunesResultDto> cached = List.of(old, recent, unknown);
-        when(itunesClient.searchAlbums("oasis")).thenReturn(cached);
+        when(itunesClient.lookupArtistAlbums(512633L, null)).thenReturn(cached);
 
-        List<ItunesResultDto> albums = musicSearchService.getArtistAlbums("oasis");
+        List<ItunesResultDto> albums = musicSearchService.getArtistAlbums("oasis", 512633L);
 
-        assertThat(albums).extracting(ItunesResultDto::getTrackId).containsExactly(2L, 1L, 3L);
+        assertThat(albums).extracting(ItunesResultDto::getCollectionId).containsExactly(2L, 1L, 3L);
         assertThat(cached).containsExactly(old, recent, unknown);
+        verify(itunesClient, never()).searchAlbums(anyString());
+    }
+
+    @Test
+    void 아티스트_ID로_기본_스토어에_앨범이_없으면_KR_스토어로_보완한다() {
+        ItunesResultDto korean = album(9L, "새 가수", "2024-05-01");
+        when(itunesClient.lookupArtistAlbums(77L, null)).thenReturn(List.of());
+        when(itunesClient.lookupArtistAlbums(77L, "KR")).thenReturn(List.of(korean));
+
+        assertThat(musicSearchService.getArtistAlbums("새 가수", 77L))
+                .extracting(ItunesResultDto::getCollectionId).containsExactly(9L);
+        verify(itunesClient, never()).searchAlbums(anyString());
+    }
+
+    @Test
+    void 원본이_있는_앨범의_클린_판은_빼고_클린_판만_있으면_남긴다() {
+        ItunesResultDto explicit = album(1L, "John Mayer", "2021-07-16");
+        explicit.setCollectionName("Sob Rock");
+        explicit.setCollectionExplicitness("explicit");
+        ItunesResultDto cleaned = album(2L, "John Mayer", "2021-07-16");
+        cleaned.setCollectionName("Sob Rock");
+        cleaned.setCollectionExplicitness("cleaned");
+        ItunesResultDto cleanOnly = album(3L, "John Mayer", "2009-11-17");
+        cleanOnly.setCollectionName("Battle Studies");
+        cleanOnly.setCollectionExplicitness("cleaned");
+        when(itunesClient.lookupArtistAlbums(472054L, null)).thenReturn(List.of(explicit, cleaned, cleanOnly));
+
+        assertThat(musicSearchService.getArtistAlbums("John Mayer", 472054L))
+                .extracting(ItunesResultDto::getCollectionId).containsExactly(1L, 3L);
+    }
+
+    @Test
+    void 아티스트_ID를_모르면_이름_검색에서_아티스트_이름이_같은_앨범만_남긴다() {
+        ItunesResultDto own = album(1L, "Oasis", "1997-08-21");
+        ItunesResultDto sameTitle = album(2L, "J Balvin & Bad Bunny", "2019-06-28");
+        sameTitle.setCollectionName("OASIS");
+        when(itunesClient.searchAlbums("oasis")).thenReturn(List.of(sameTitle, own));
+
+        assertThat(musicSearchService.getArtistAlbums(" oasis ", null))
+                .extracting(ItunesResultDto::getCollectionId).containsExactly(1L);
+    }
+
+    @Test
+    void 아티스트_ID로_어느_스토어에서도_못_찾으면_이름_검색으로_대신한다() {
+        when(itunesClient.lookupArtistAlbums(5L, null)).thenReturn(List.of());
+        when(itunesClient.lookupArtistAlbums(5L, "KR")).thenReturn(List.of());
+        when(itunesClient.searchAlbums("oasis")).thenReturn(List.of(album(1L, "Oasis", "1997-08-21")));
+
+        assertThat(musicSearchService.getArtistAlbums("oasis", 5L))
+                .extracting(ItunesResultDto::getCollectionId).containsExactly(1L);
     }
 
     @Test
@@ -111,7 +164,16 @@ class MusicSearchServiceTests {
     @Test
     void 빈_검색어는_외부_호출_없이_빈_목록을_돌려준다() {
         assertThat(musicSearchService.searchMusic("  ", "song")).isEmpty();
-        assertThat(musicSearchService.getArtistAlbums(null)).isEmpty();
+        assertThat(musicSearchService.getArtistAlbums(null, null)).isEmpty();
+    }
+
+    private ItunesResultDto album(Long collectionId, String artistName, String releaseDate) {
+        ItunesResultDto album = new ItunesResultDto();
+        album.setWrapperType("collection");
+        album.setCollectionId(collectionId);
+        album.setArtistName(artistName);
+        album.setReleaseDate(releaseDate);
+        return album;
     }
 
     private ItunesResultDto result(Long trackId, String releaseDate) {

@@ -372,7 +372,7 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_아티스트를_조회할_수_있다() throws Exception {
-        when(musicSearchService.getArtistAlbums("oasis"))
+        when(musicSearchService.getArtistAlbums("oasis", null))
                 .thenReturn(Collections.emptyList());
 
         mockMvc.perform(get("/api/artists/oasis/albums"))
