@@ -13,6 +13,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -22,12 +24,15 @@ import java.util.Optional;
 @Service
 public class SocialAuthService {
 
+    static final Duration REAUTH_MAX_AGE = Duration.ofMinutes(5);
+
     private final UserIdentityRepository userIdentityRepository;
     private final UserRepository userRepository;
     private final RefreshTokenService refreshTokenService;
     private final SocialSignupTickets signupTickets;
     private final SocialUsernameSuggester usernameSuggester;
     private final SocialLoginProperties properties;
+    private final RecentAuthStore recentAuthStore;
     private final Clock clock;
 
     public SocialAuthService(
@@ -37,6 +42,7 @@ public class SocialAuthService {
             SocialSignupTickets signupTickets,
             SocialUsernameSuggester usernameSuggester,
             SocialLoginProperties properties,
+            RecentAuthStore recentAuthStore,
             Clock clock) {
         this.userIdentityRepository = userIdentityRepository;
         this.userRepository = userRepository;
@@ -44,6 +50,7 @@ public class SocialAuthService {
         this.signupTickets = signupTickets;
         this.usernameSuggester = usernameSuggester;
         this.properties = properties;
+        this.recentAuthStore = recentAuthStore;
         this.clock = clock;
     }
 
@@ -103,6 +110,29 @@ public class SocialAuthService {
         return LinkResult.LINKED;
     }
 
+    // 재인증으로 돌아온 소셜 계정이 그 사용자에게 연결된 계정일 때만 확인 기록을 남김. 로그인·연결·가입은 하지 않음
+    public ReauthResult reauthenticate(Long userId, SocialProfile profile, Instant authenticatedAt) {
+        User user = userRepository.findById(userId)
+                .filter(found -> !found.isWithdrawn())
+                .orElseThrow(() -> new SocialLoginException(SocialLoginFailure.FAILED));
+        if (user.isSuspendedAt(LocalDateTime.now(clock))) {
+            throw new SocialLoginException(SocialLoginFailure.SUSPENDED);
+        }
+        boolean owned = userIdentityRepository
+                .findByProviderAndProviderUserId(profile.provider(), profile.providerUserId())
+                .map(identity -> identity.getUserId().equals(user.getId()))
+                .orElse(false);
+        if (!owned) {
+            return ReauthResult.MISMATCH;
+        }
+        // 제공자가 로그인 시각을 알려 주면 남아 있던 로그인 상태로 지나온 것이 아닌지 확인
+        if (authenticatedAt != null && authenticatedAt.isBefore(clock.instant().minus(REAUTH_MAX_AGE))) {
+            return ReauthResult.STALE;
+        }
+        recentAuthStore.mark(user.getId());
+        return ReauthResult.CONFIRMED;
+    }
+
     public sealed interface LoginOutcome {
 
         // 이미 연결된 계정: 새 리프레시 토큰
@@ -116,5 +146,9 @@ public class SocialAuthService {
 
     public enum LinkResult {
         LINKED, TAKEN, ALREADY
+    }
+
+    public enum ReauthResult {
+        CONFIRMED, MISMATCH, STALE
     }
 }

@@ -187,11 +187,9 @@ public class UserService {
         User persistentUser = findUser(userId);
 
         if (requestDto.getPassword() != null && !requestDto.getPassword().isEmpty()) {
-            // 비밀번호가 없는 소셜 계정은 확인할 현재 비밀번호가 없어 "설정"으로 동작
-            if (persistentUser.hasPassword()) {
-                // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 현재 비밀번호 재확인
-                sensitiveActionGuard.confirm(persistentUser, requestDto.getCurrentPassword());
-            } else {
+            // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 본인 재확인. 비밀번호 없는 소셜 계정은 최근 재인증 뒤 "설정"으로 동작
+            sensitiveActionGuard.confirm(persistentUser, requestDto.getCurrentPassword());
+            if (!persistentUser.hasPassword()) {
                 assignLoginIdForPasswordLogin(persistentUser, requestDto.getLoginId());
             }
             persistentUser.setPassword(passwordEncoder.encode(requestDto.getPassword()));

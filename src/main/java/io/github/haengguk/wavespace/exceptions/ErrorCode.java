@@ -12,6 +12,8 @@ public enum ErrorCode {
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN),
     // 화면이 인증 대기 화면으로 보낼 수 있도록 일반 권한 없음과 구분
     EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN),
+    // 화면이 소셜 재인증 안내를 띄울 수 있도록 일반 권한 없음과 구분
+    REAUTH_REQUIRED(HttpStatus.FORBIDDEN),
     NOT_FOUND(HttpStatus.NOT_FOUND),
     CONFLICT(HttpStatus.CONFLICT),
     PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),

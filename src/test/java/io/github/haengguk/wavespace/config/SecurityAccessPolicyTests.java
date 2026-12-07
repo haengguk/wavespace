@@ -57,6 +57,7 @@ import io.github.haengguk.wavespace.controllers.UserAvatarController;
 import io.github.haengguk.wavespace.controllers.UserController;
 import io.github.haengguk.wavespace.controllers.UserEmailController;
 import io.github.haengguk.wavespace.controllers.UserIdentityController;
+import io.github.haengguk.wavespace.controllers.UserReauthController;
 import io.github.haengguk.wavespace.controllers.UserSessionController;
 import io.github.haengguk.wavespace.dto.SocialPendingResponseDto;
 import io.github.haengguk.wavespace.oauth.SocialCookies;
@@ -143,6 +144,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -178,6 +180,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         UserEmailController.class,
         SocialAuthController.class,
         UserIdentityController.class,
+        UserReauthController.class,
         SetlistController.class,
         ConcertController.class
 })
@@ -1119,6 +1122,23 @@ class SecurityAccessPolicyTests {
                 .andExpect(status().isNoContent());
 
         verify(userIdentityService).unlink(5L, "google");
+    }
+
+    @Test
+    void 소셜_재인증_티켓은_로그인한_사용자만_쿠키로_받는다() throws Exception {
+        mockMvc.perform(post("/api/users/me/reauth"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(userIdentityService);
+
+        AuthUser principal = new AuthUser(5L, "listener");
+        when(userIdentityService.issueReauthTicket(5L)).thenReturn("reauth-raw");
+        mockMvc.perform(post("/api/users/me/reauth")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE,
+                        containsString(SocialCookies.INTENT_COOKIE + "=reauth-raw")));
     }
 
     @Test

@@ -25,8 +25,10 @@ public class SocialIntentStore {
     static final long MAX_TICKETS = 10_000;
     private static final int TICKET_BYTES = 32;
 
+    // LINK: 기존 계정에 소셜 계정 연결, REAUTH: 비밀번호 없는 계정의 민감 작업 전 본인 확인
     public enum Purpose {
-        LINK
+        LINK,
+        REAUTH
     }
 
     private final Cache<String, Intent> tickets;

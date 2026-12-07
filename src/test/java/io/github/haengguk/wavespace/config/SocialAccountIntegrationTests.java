@@ -14,6 +14,7 @@ import io.github.haengguk.wavespace.oauth.SocialRedirects;
 import io.github.haengguk.wavespace.security.AuthCookies;
 import io.github.haengguk.wavespace.security.SignedTokenCodec;
 import io.github.haengguk.wavespace.services.AuthService;
+import io.github.haengguk.wavespace.services.RecentAuthStore;
 import io.github.haengguk.wavespace.services.SocialAuthService;
 import io.github.haengguk.wavespace.services.SocialSignupTickets;
 import io.github.haengguk.wavespace.support.AuthTestClient;
@@ -95,6 +96,8 @@ class SocialAccountIntegrationTests {
     private SocialCookies socialCookies;
     @Autowired
     private SocialRedirects redirects;
+    @Autowired
+    private RecentAuthStore recentAuthStore;
     @Value("${jwt.secret.key}")
     private String jwtSecret;
 
@@ -392,6 +395,17 @@ class SocialAccountIntegrationTests {
                 .andExpect(jsonPath("$.message").value("비밀번호를 먼저 설정해 주세요."));
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_identities", Integer.class)).isEqualTo(1);
 
+        // 액세스 토큰만으로는 비밀번호를 정할 수 없고 연결된 계정으로 다시 로그인해야 함
+        String loginIdBeforeReauth = "early_login_" + System.nanoTime() % 1_000_000_000L;
+        mockMvc.perform(put("/api/users/me").header(HttpHeaders.AUTHORIZATION, bearer(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"" + NEW_PASSWORD + "\",\"loginId\":\"" + loginIdBeforeReauth + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+        long userId = userIdOf(username);
+        assertThat(reauthCallback(google(sub, null, false), userId).getRedirectedUrl())
+                .isEqualTo(FRONTEND + "/profile?tab=settings&reauth=ok");
+
         // 로그인 아이디가 없는 계정은 비밀번호를 처음 설정할 때 아이디도 함께 정해야 함
         mockMvc.perform(put("/api/users/me").header(HttpHeaders.AUTHORIZATION, bearer(session))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -406,6 +420,8 @@ class SocialAccountIntegrationTests {
                         .content("{\"password\":\"" + NEW_PASSWORD + "\",\"loginId\":\"" + takenLoginId + "\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("이미 사용 중인 아이디입니다."));
+        // 실패한 요청은 재인증을 소진하지 않음
+        assertThat(recentAuthStore.isRecent(userId)).isTrue();
 
         // 현재 비밀번호 없이 비밀번호를 "설정"
         String loginId = "set_login_" + System.nanoTime() % 1_000_000_000L;
@@ -419,6 +435,7 @@ class SocialAccountIntegrationTests {
                 username)).isNotBlank();
         client.login(loginId, NEW_PASSWORD, uniqueIp()).andExpect(status().isOk());
         client.login(username, NEW_PASSWORD, uniqueIp()).andExpect(status().isUnauthorized());
+        assertThat(recentAuthStore.isRecent(userId)).as("성공한 작업이 재인증 소진").isFalse();
 
         // 비밀번호가 생긴 뒤에는 해제 가능. 이후 비밀번호 변경은 현재 비밀번호를 요구
         mockMvc.perform(delete("/api/users/me/identities/google")
@@ -444,10 +461,16 @@ class SocialAccountIntegrationTests {
     }
 
     @Test
-    void 비밀번호_없는_소셜_계정은_비밀번호_없이_탈퇴하고_연결도_함께_지워진다() throws Exception {
+    void 비밀번호_없는_소셜_계정은_재인증_뒤_비밀번호_없이_탈퇴하고_연결도_함께_지워진다() throws Exception {
         String sub = newProviderUserId("g");
         String username = socialOnlyUser(sub);
         Session session = socialSession(sub);
+
+        mockMvc.perform(post("/api/users/me/withdrawal").header(HttpHeaders.AUTHORIZATION, bearer(session))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+        reauthCallback(google(sub, null, false), userIdOf(username));
 
         mockMvc.perform(post("/api/users/me/withdrawal").header(HttpHeaders.AUTHORIZATION, bearer(session))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -476,6 +499,80 @@ class SocialAccountIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 재인증_티켓은_로그인한_비밀번호_없는_계정만_받는다() throws Exception {
+        mockMvc.perform(post("/api/users/me/reauth")).andExpect(status().isUnauthorized());
+
+        Session passwordUser = client.signUpAndLogin("pwreauth");
+        mockMvc.perform(post("/api/users/me/reauth").header(HttpHeaders.AUTHORIZATION, bearer(passwordUser)))
+                .andExpect(status().isBadRequest());
+
+        String sub = newProviderUserId("g");
+        socialOnlyUser(sub);
+        MockHttpServletResponse issued = mockMvc.perform(post("/api/users/me/reauth")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(socialSession(sub))))
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse();
+        assertThat(issued.getContentAsString()).isEmpty();
+        assertThat(setCookieOf(issued, SocialCookies.INTENT_COOKIE))
+                .contains("HttpOnly").contains("SameSite=Strict")
+                .contains("Path=/api/auth/oauth2/authorization").contains("Max-Age=120");
+    }
+
+    @Test
+    void 재인증은_로그인_쿠키를_주지_않고_다른_소셜_계정이면_거절한다() throws Exception {
+        String sub = newProviderUserId("g");
+        long userId = userIdOf(socialOnlyUser(sub));
+        String strangerSub = newProviderUserId("g");
+        long strangerId = userIdOf(socialOnlyUser(strangerSub));
+
+        MockHttpServletResponse mismatch = reauthCallback(google(strangerSub, null, false), userId);
+        assertThat(mismatch.getRedirectedUrl()).isEqualTo(FRONTEND + "/profile?tab=settings&reauth=mismatch");
+        MockHttpServletResponse unknown = reauthCallback(google(newProviderUserId("g"), null, false), userId);
+        assertThat(unknown.getRedirectedUrl()).isEqualTo(FRONTEND + "/profile?tab=settings&reauth=mismatch");
+        assertThat(recentAuthStore.isRecent(userId)).isFalse();
+        assertThat(recentAuthStore.isRecent(strangerId)).isFalse();
+
+        MockHttpServletResponse confirmed = reauthCallback(google(sub, null, false), userId);
+        assertThat(confirmed.getRedirectedUrl()).isEqualTo(FRONTEND + "/profile?tab=settings&reauth=ok");
+        assertThat(setCookieOf(confirmed, AuthCookies.REFRESH_COOKIE_NAME)).isNull();
+        assertThat(setCookieOf(confirmed, SocialCookies.SIGNUP_COOKIE)).isNull();
+        assertThat(recentAuthStore.isRecent(userId)).isTrue();
+        assertThat(recentAuthStore.isRecent(strangerId)).isFalse();
+    }
+
+    @Test
+    void 구글이_알려_준_로그인_시각이_오래되면_재인증을_인정하지_않는다() throws Exception {
+        String sub = newProviderUserId("g");
+        long userId = userIdOf(socialOnlyUser(sub));
+
+        MockHttpServletResponse stale = reauthCallback(
+                google(sub, null, false, Instant.now().minus(Duration.ofMinutes(30))), userId);
+        assertThat(stale.getRedirectedUrl()).isEqualTo(FRONTEND + "/profile?tab=settings&reauth=failed");
+        assertThat(recentAuthStore.isRecent(userId)).isFalse();
+
+        MockHttpServletResponse fresh = reauthCallback(google(sub, null, false, Instant.now()), userId);
+        assertThat(fresh.getRedirectedUrl()).isEqualTo(FRONTEND + "/profile?tab=settings&reauth=ok");
+    }
+
+    @Test
+    void 정지되었거나_탈퇴한_사용자의_재인증은_실패로_돌려보낸다() throws Exception {
+        String sub = newProviderUserId("g");
+        String username = socialOnlyUser(sub);
+        long userId = userIdOf(username);
+        jdbcTemplate.update("UPDATE users SET suspended_until = ?, suspension_reason = '테스트' WHERE username = ?",
+                Timestamp.valueOf(LocalDateTime.now().plusDays(7)), username);
+
+        assertThat(reauthCallback(google(sub, null, false), userId).getRedirectedUrl())
+                .isEqualTo(FRONTEND + "/profile?tab=settings&reauth=failed");
+
+        jdbcTemplate.update("UPDATE users SET suspended_until = NULL, deleted_at = CURRENT_TIMESTAMP WHERE username = ?",
+                username);
+        assertThat(reauthCallback(google(sub, null, false), userId).getRedirectedUrl())
+                .isEqualTo(FRONTEND + "/profile?tab=settings&reauth=failed");
+        assertThat(recentAuthStore.isRecent(userId)).isFalse();
     }
 
     @Test
@@ -553,13 +650,23 @@ class SocialAccountIntegrationTests {
     // 제공자 인증을 마치고 돌아온 요청을 흉내 내 성공 처리기를 호출
     private MockHttpServletResponse callback(OAuth2AuthenticationToken authentication, String next, Long linkUserId)
             throws Exception {
+        return callback(authentication, next, SocialAuthorizationRequestResolver.LINK_USER_ATTRIBUTE, linkUserId);
+    }
+
+    private MockHttpServletResponse reauthCallback(OAuth2AuthenticationToken authentication, Long reauthUserId)
+            throws Exception {
+        return callback(authentication, "/", SocialAuthorizationRequestResolver.REAUTH_USER_ATTRIBUTE, reauthUserId);
+    }
+
+    private MockHttpServletResponse callback(OAuth2AuthenticationToken authentication, String next,
+            String userAttribute, Long userId) throws Exception {
         OAuth2AuthorizationRequest loaded = OAuth2AuthorizationRequest.authorizationCode()
                 .authorizationUri("https://provider.test/authorize")
                 .clientId("client")
                 .attributes(attributes -> {
                     attributes.put(SocialAuthorizationRequestResolver.NEXT_ATTRIBUTE, next);
-                    if (linkUserId != null) {
-                        attributes.put(SocialAuthorizationRequestResolver.LINK_USER_ATTRIBUTE, String.valueOf(linkUserId));
+                    if (userId != null) {
+                        attributes.put(userAttribute, String.valueOf(userId));
                     }
                 })
                 .build();
@@ -578,9 +685,16 @@ class SocialAccountIntegrationTests {
     }
 
     private static OAuth2AuthenticationToken google(String sub, String email, boolean emailVerified) {
+        return google(sub, email, emailVerified, null);
+    }
+
+    private static OAuth2AuthenticationToken google(String sub, String email, boolean emailVerified, Instant authTime) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("iss", "https://accounts.google.com");
         claims.put("sub", sub);
+        if (authTime != null) {
+            claims.put("auth_time", authTime);
+        }
         if (email != null) {
             claims.put("email", email);
             claims.put("email_verified", emailVerified);

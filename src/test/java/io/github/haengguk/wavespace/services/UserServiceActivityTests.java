@@ -80,6 +80,7 @@ class UserServiceActivityTests {
     @InjectMocks
     private UserService userService;
 
+    private final RecentAuthStore recentAuthStore = new RecentAuthStore();
     private User user;
     private Song song;
 
@@ -87,7 +88,7 @@ class UserServiceActivityTests {
     void setUp() {
         // 비밀번호 확인은 목으로 바꾸지 않고 같은 인코더 목을 쓰는 실제 확인 로직으로 검사
         ReflectionTestUtils.setField(userService, "sensitiveActionGuard",
-                new SensitiveActionGuard(passwordEncoder, new RateLimiter()));
+                new SensitiveActionGuard(passwordEncoder, new RateLimiter(), recentAuthStore));
         user = new User();
         user.setId(1L);
         user.setUsername("musicfan");
@@ -145,7 +146,8 @@ class UserServiceActivityTests {
     }
 
     @Test
-    void 비밀번호가_없는_소셜_계정은_현재_비밀번호_없이_비밀번호와_로그인_아이디를_설정한다() {
+    void 비밀번호가_없는_소셜_계정은_재인증_뒤_현재_비밀번호_없이_비밀번호와_로그인_아이디를_설정한다() {
+        recentAuthStore.mark(1L);
         UserUpdateRequestDto request = new UserUpdateRequestDto();
         request.setPassword("new-password");
         request.setLoginId("social_fan");
@@ -159,6 +161,22 @@ class UserServiceActivityTests {
         assertThat(user.getLoginId()).isEqualTo("social_fan");
         verify(passwordEncoder, never()).matches(anyString(), anyString());
         verify(refreshTokenService).revokeAll(1L);
+    }
+
+    @Test
+    void 비밀번호가_없는_소셜_계정도_재인증_없이는_비밀번호를_설정할_수_없다() {
+        UserUpdateRequestDto request = new UserUpdateRequestDto();
+        request.setPassword("new-password");
+        request.setLoginId("social_fan");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> userService.updateUserInfo(user.getId(), request))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REAUTH_REQUIRED);
+
+        assertThat(user.hasPassword()).isFalse();
+        assertThat(user.getLoginId()).isNull();
+        verify(passwordEncoder, never()).encode(anyString());
     }
 
     @Test

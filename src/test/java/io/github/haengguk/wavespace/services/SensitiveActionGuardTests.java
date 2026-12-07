@@ -10,7 +10,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -21,11 +24,13 @@ class SensitiveActionGuardTests {
     // 해시 비교 비용을 줄이려 최소 강도 사용
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private SensitiveActionGuard guard;
+    private RecentAuthStore recentAuthStore;
     private User user;
 
     @BeforeEach
     void setUp() {
-        guard = new SensitiveActionGuard(passwordEncoder, new RateLimiter());
+        recentAuthStore = new RecentAuthStore();
+        guard = new SensitiveActionGuard(passwordEncoder, new RateLimiter(), recentAuthStore);
         user = passwordUser(1L);
     }
 
@@ -75,11 +80,47 @@ class SensitiveActionGuardTests {
     }
 
     @Test
-    void 비밀번호가_없는_소셜_계정은_확인하지_않는다() {
-        User social = User.socialSignup("listener", SocialProvider.GOOGLE);
-        social.setId(3L);
+    void 비밀번호가_없는_소셜_계정은_최근_재인증이_없으면_403이다() {
+        User social = socialUser(3L);
+
+        assertThatThrownBy(() -> guard.confirm(social, "anything"))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REAUTH_REQUIRED)
+                .hasMessage(SensitiveActionGuard.REAUTH_REQUIRED_MESSAGE);
+    }
+
+    @Test
+    void 재인증_한_번으로_작업_한_번만_통과한다() {
+        User social = socialUser(3L);
+        recentAuthStore.mark(3L);
 
         assertThatCode(() -> guard.confirm(social, null)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> guard.confirm(social, null))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REAUTH_REQUIRED);
+    }
+
+    @Test
+    void 트랜잭션_안에서는_커밋된_뒤에만_재인증을_소진한다() {
+        User social = socialUser(3L);
+        recentAuthStore.mark(3L);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            guard.confirm(social, null);
+            assertThat(recentAuthStore.isRecent(3L)).as("커밋 전").isTrue();
+
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            assertThat(recentAuthStore.isRecent(3L)).as("커밋 후").isFalse();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void 재인증은_다른_회원의_확인을_대신하지_못한다() {
+        recentAuthStore.mark(3L);
+
+        assertThatThrownBy(() -> guard.confirm(socialUser(4L), null))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REAUTH_REQUIRED);
     }
 
     private void failFiveTimes(User target) {
@@ -88,6 +129,12 @@ class SensitiveActionGuardTests {
                     .isInstanceOf(BusinessException.class)
                     .isNotInstanceOf(RateLimitExceededException.class);
         }
+    }
+
+    private static User socialUser(Long id) {
+        User social = User.socialSignup("social" + id, SocialProvider.GOOGLE);
+        social.setId(id);
+        return social;
     }
 
     private User passwordUser(Long id) {

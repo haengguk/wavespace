@@ -25,6 +25,7 @@ public class SocialStartFilter extends OncePerRequestFilter {
     private static final String START_PREFIX = SocialClientRegistrations.START_BASE_PATH + "/";
     private static final String INTENT_PARAM = "intent";
     private static final String LINK_INTENT = "link";
+    private static final String REAUTH_INTENT = "reauth";
     private static final String LEGACY_LINK_PARAM = "link";
 
     private final RateLimiter rateLimiter;
@@ -78,16 +79,19 @@ public class SocialStartFilter extends OncePerRequestFilter {
 
         String intent = request.getParameter(INTENT_PARAM);
         if (intent != null) {
-            // 티켓은 시작할 때 한 번 소비. 제공자 화면에서 오래 머물러도 연결이 끊기지 않도록 사용자는 서명한 쿠키에 묶음
+            // 티켓은 시작할 때 한 번 소비. 제공자 화면에서 오래 머물러도 이어지도록 사용자는 서명한 쿠키에 묶음
             response.addHeader(HttpHeaders.SET_COOKIE, socialCookies.clearIntent().toString());
-            Optional<Long> userId = LINK_INTENT.equals(intent)
-                    ? socialIntentStore.consume(intentTicket(request), SocialIntentStore.Purpose.LINK)
+            boolean reauth = REAUTH_INTENT.equals(intent);
+            Optional<Long> userId = LINK_INTENT.equals(intent) || reauth
+                    ? socialIntentStore.consume(intentTicket(request),
+                            reauth ? SocialIntentStore.Purpose.REAUTH : SocialIntentStore.Purpose.LINK)
                     : Optional.empty();
             if (userId.isEmpty()) {
-                response.sendRedirect(redirects.linkError("invalid"));
+                response.sendRedirect(reauth ? redirects.reauth("failed") : redirects.linkError("invalid"));
                 return;
             }
-            request.setAttribute(SocialAuthorizationRequestResolver.REQUEST_LINK_USER, userId.get());
+            request.setAttribute(reauth ? SocialAuthorizationRequestResolver.REQUEST_REAUTH_USER
+                    : SocialAuthorizationRequestResolver.REQUEST_LINK_USER, userId.get());
         }
         chain.doFilter(request, response);
     }

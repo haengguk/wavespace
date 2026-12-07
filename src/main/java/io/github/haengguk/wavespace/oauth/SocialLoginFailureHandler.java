@@ -27,8 +27,7 @@ public class SocialLoginFailureHandler implements AuthenticationFailureHandler {
         if (failure == SocialLoginFailure.FAILED) {
             log.warn("소셜 로그인 실패: {}", describe(exception));
         }
-        Long linkUserId = SocialLoginSuccessHandler.linkUserOf(request);
-        response.sendRedirect(linkUserId != null ? redirects.linkError(failure.code()) : redirects.loginError(failure));
+        response.sendRedirect(SocialLoginSuccessHandler.failureRedirect(redirects, request, failure));
     }
 
     static SocialLoginFailure failureOf(AuthenticationException exception) {

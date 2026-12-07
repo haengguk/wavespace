@@ -14,6 +14,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.List;
+import java.util.Map;
+
 import static io.github.haengguk.wavespace.support.AuthTestClient.IP_HEADER;
 import static io.github.haengguk.wavespace.support.AuthTestClient.uniqueIp;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -158,6 +161,52 @@ class SocialStartFlowIntegrationTests {
         MvcResult unknown = startWithIntent("google", "intent=something", ticket).andReturn();
 
         assertThat(unknown.getResponse().getRedirectedUrl()).endsWith("linkError=invalid");
+    }
+
+    @Test
+    void 재인증_시작은_제공자마다_다시_로그인하게_하는_파라미터를_붙인다() throws Exception {
+        Map<String, Map<String, String>> expected = Map.of(
+                "google", Map.of("max_age", "0"),
+                "naver", Map.of("auth_type", "reauthenticate"),
+                "kakao", Map.of("prompt", "login"));
+
+        for (var entry : expected.entrySet()) {
+            String ticket = socialIntentStore.issue(42L, SocialIntentStore.Purpose.REAUTH);
+            MvcResult result = startWithIntent(entry.getKey(), "intent=reauth", ticket)
+                    .andExpect(status().isFound()).andReturn();
+
+            var query = UriComponentsBuilder.fromUriString(result.getResponse().getRedirectedUrl()).build()
+                    .getQueryParams();
+            entry.getValue().forEach((name, value) -> assertThat(query.getFirst(name)).as(entry.getKey()).isEqualTo(value));
+            assertThat(result.getResponse().getRedirectedUrl()).doesNotContain(ticket).doesNotContain("wavespace_reauth");
+            assertThat(authorizationCookieHeader(result)).contains("HttpOnly");
+        }
+    }
+
+    @Test
+    void 일반_로그인_시작에는_재로그인_파라미터를_붙이지_않는다() throws Exception {
+        for (String provider : List.of("google", "naver", "kakao")) {
+            var query = UriComponentsBuilder.fromUriString(start(provider, null).andReturn().getResponse()
+                    .getRedirectedUrl()).build().getQueryParams();
+            assertThat(query.keySet()).as(provider).doesNotContain("max_age", "auth_type", "prompt");
+        }
+    }
+
+    @Test
+    void 재인증_티켓이_없거나_다른_목적이면_설정_화면에_실패를_알린다() throws Exception {
+        String linkTicket = socialIntentStore.issue(42L, SocialIntentStore.Purpose.LINK);
+        String reauthTicket = socialIntentStore.issue(42L, SocialIntentStore.Purpose.REAUTH);
+
+        MvcResult withoutCookie = start("google", "intent=reauth").andReturn();
+        MvcResult wrongPurpose = startWithIntent("google", "intent=reauth", linkTicket).andReturn();
+        MvcResult reauthAsLink = startWithIntent("google", "intent=link", reauthTicket).andReturn();
+
+        for (MvcResult result : new MvcResult[] {withoutCookie, wrongPurpose}) {
+            assertThat(result.getResponse().getRedirectedUrl())
+                    .isEqualTo(frontendBaseUrl + "/profile?tab=settings&reauth=failed");
+            assertThat(result.getResponse().getCookie(SocialCookies.AUTHORIZATION_REQUEST_COOKIE)).isNull();
+        }
+        assertThat(reauthAsLink.getResponse().getRedirectedUrl()).endsWith("linkError=invalid");
     }
 
     @Test

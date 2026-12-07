@@ -36,6 +36,10 @@ public class SocialRedirects {
         return settings("linkError", code);
     }
 
+    public String reauth(String code) {
+        return settings("reauth", code);
+    }
+
     private String settings(String key, String value) {
         return UriComponentsBuilder.fromUriString(frontendBaseUrl + "/profile")
                 .queryParam("tab", "settings")
