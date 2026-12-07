@@ -172,7 +172,7 @@ Do:
 - Do 바탕은 `mb-bg`, 카드는 `mb-surface`로 두고 구분은 바탕색 차이로 한다.
 - Do 글자 강조에는 `mb-accent-text`, 면에는 `mb-accent`, 입력칸 테두리에는 `mb-input-border`를 쓴다.
 - Do 버튼은 44px 높이, 8px 라운드의 Primary / Secondary / Danger / Ghost 네 종류만 쓴다.
-- (+5 more)
+- (+6 more)
 Map: frontend/src/index.css
 Map: frontend/tailwind.config.js
 Map: docs/design/musicboard-redesign.md
