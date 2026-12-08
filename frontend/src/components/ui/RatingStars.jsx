@@ -1,7 +1,7 @@
 import StarIcon from './StarIcon'
 import { formatRating, roundToHalf } from '../../utils/rating'
 
-const SIZES = { sm: 'h-4 w-4', md: 'h-5 w-5' }
+const SIZES = { compact: 'h-3.5 w-3.5 sm:h-4 sm:w-4', sm: 'h-4 w-4', md: 'h-5 w-5' }
 
 export default function RatingStars({ value = 0, size = 'md', className = '' }) {
     const rounded = roundToHalf(value)

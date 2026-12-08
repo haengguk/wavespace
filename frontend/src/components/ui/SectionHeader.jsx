@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
-export default function SectionHeader({ title, to, state, onMore, moreLabel = '더 보기', className = '' }) {
+export default function SectionHeader({ title, to, state, onMore, moreLabel = '더 보기', action, className = '' }) {
     const heading = <h2 className="text-xl font-semibold text-mb-text">{title}</h2>
     const label = `${title} ${moreLabel}`
     // 보이는 높이는 28px 그대로 두고 가상 요소로 눌림 영역만 44px로 넓힌다.
@@ -25,5 +25,10 @@ export default function SectionHeader({ title, to, state, onMore, moreLabel = '�
         )
     }
 
-    return <div className={`mb-3 flex items-center justify-between ${className}`}>{content}</div>
+    return (
+        <div className={`mb-3 flex items-center justify-between gap-2 ${className}`}>
+            {content}
+            {action}
+        </div>
+    )
 }
