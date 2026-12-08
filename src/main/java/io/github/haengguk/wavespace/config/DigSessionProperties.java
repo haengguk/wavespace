@@ -10,6 +10,9 @@ import java.util.List;
 public record DigSessionProperties(
         @DefaultValue("0.5") double featuredRatioUnknown,
         @DefaultValue("0.2") double featuredRatioKnown,
+        // 직접 고르기. 새로운 곡은 수록곡 쪽으로, 친숙한 곡은 아는 아티스트의 대표곡 쪽으로
+        @DefaultValue("0.4") double featuredRatioUnknownNew,
+        @DefaultValue("0.7") double featuredRatioKnownFamiliar,
         // 같은 유통사만으로도 아티스트 시드의 대체 출처로 쓰는 국내 인디 전문 유통사. 큰 유통사는 장르가 섞여 넣지 않음
         @DefaultValue({"POCLANOS", "mixtape.so"}) List<String> indieDistributors,
         // 국내 발매 앨범의 저작권 표기에 주로 적히는 국내 유통사·큰 레이블. 한글 표기가 없어도 국내로 보고,

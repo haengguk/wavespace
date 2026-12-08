@@ -7,10 +7,13 @@ import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 // 디깅 세션 후보 조회. 개인별 후보 테이블 없이 요청 때마다 최신 평가·팔로우·리스트 상태로 조립하는 집계라 네이티브 SQL
@@ -331,8 +334,8 @@ public class DigCandidateRepository {
                 """, new MapSqlParameterSource("seedItunesArtistId", seedItunesArtistId), String.class);
     }
 
-    // 장르(소문자 iTunes 장르명 가운데 하나)가 같은 다른 아티스트의 곡. 평가가 많고 높은 곡부터.
-    // domesticLabels가 있으면 국내 곡만
+    // 장르(소문자 iTunes 장르명 가운데 하나)가 같은 곡. excludedItunesArtistId가 있으면 그 아티스트는 빼고,
+    // 평가가 많고 높은 곡부터. domesticLabels가 있으면 국내 곡만
     public List<ChartRow> findGenreSongs(Long userId, Collection<String> lowerGenres, Long excludedItunesArtistId,
             Collection<String> domesticLabels, LocalDateTime skipSince, int limit) {
         if (lowerGenres.isEmpty()) {
@@ -340,14 +343,15 @@ public class DigCandidateRepository {
         }
         MapSqlParameterSource params = judged(userId, skipSince)
                 .addValue("genres", lowerGenres)
-                .addValue("excluded", excludedItunesArtistId)
+                .addValue("excluded", excludedItunesArtistId, Types.BIGINT)
                 .addValue("domesticLabels", orBlank(domesticLabels))
                 .addValue("limit", limit);
         return jdbc.query("SELECT song.genre, " + SONG_COLUMNS + """
 
                 FROM songs song
                 WHERE LOWER(song.genre) IN (:genres)
-                  AND (song.itunes_artist_id IS NULL OR song.itunes_artist_id <> :excluded) AND
+                  AND (CAST(:excluded AS BIGINT) IS NULL OR song.itunes_artist_id IS NULL
+                       OR song.itunes_artist_id <> :excluded) AND
                 """ + domesticOnly(domesticLabels) + NOT_JUDGED + """
                 ORDER BY song.review_count DESC, song.average_rating DESC, song.id
                 LIMIT :limit
@@ -441,6 +445,40 @@ public class DigCandidateRepository {
                 ORDER BY song.id, entry.rank
                 LIMIT :limit
                 """, params, (rs, row) -> new ChartRow(song(rs), rs.getString("genre")));
+    }
+
+    // 장르별 인기곡 목록(genre_top_tracks)의 곡. genre는 선호 장르 코드. 장르마다 순위 순
+    public List<ChartRow> findGenreTopSongs(Long userId, Collection<String> genreCodes, LocalDateTime skipSince,
+            int limit) {
+        if (genreCodes.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = judged(userId, skipSince)
+                .addValue("genres", genreCodes)
+                .addValue("limit", limit);
+        return jdbc.query("SELECT top.genre AS top_genre, " + SONG_COLUMNS + """
+
+                FROM genre_top_tracks top
+                JOIN songs song ON song.id = top.song_id
+                WHERE top.genre IN (:genres) AND
+                """ + NOT_JUDGED + """
+                ORDER BY top.genre, top.position
+                LIMIT :limit
+                """, params, (rs, row) -> new ChartRow(song(rs), rs.getString("top_genre")));
+    }
+
+    // 직접 고르기의 장르 거르기용 곡 장르. 장르가 비어 있는 곡은 빠짐
+    public Map<Long, String> findSongGenres(Collection<Long> songIds) {
+        if (songIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> genres = new HashMap<>();
+        jdbc.query("SELECT id, genre FROM songs WHERE id IN (:ids) AND genre IS NOT NULL",
+                new MapSqlParameterSource("ids", songIds),
+                (ResultSet rs) -> {
+                    genres.put(rs.getLong("id"), rs.getString("genre"));
+                });
+        return genres;
     }
 
     public List<String> findPreferredGenres(Long userId) {

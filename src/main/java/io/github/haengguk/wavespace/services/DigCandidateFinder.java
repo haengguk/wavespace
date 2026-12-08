@@ -63,6 +63,8 @@ public class DigCandidateFinder {
     private static final int LABEL_MATES = 20;
     private static final int FAN_ROWS = 200;
     private static final int GENRE_ROWS = 200;
+    // 장르별 인기곡 목록이 장르당 최대 100곡
+    private static final int GENRE_TOP_ROWS = 100;
 
     public record Candidate(DigSource source, List<SongRef> songs, DigReasonDto reason) {
     }
@@ -264,7 +266,7 @@ public class DigCandidateFinder {
     }
 
     // 선호 장르로 묶이는 iTunes 장르는 그 묶음 전체(예: KR 스토어의 "록"과 기본 스토어의 "Rock")로 찾고 우리 장르 이름으로 표시.
-    // 묶음 밖 장르(예: Korean Indie)는 그 표기 하나로만
+    // 묶음 밖 장르(예: Korean Rock)는 그 표기 하나로만
     private static Optional<PreferredGenre> genreGroup(String itunesGenre) {
         String lower = itunesGenre.toLowerCase(Locale.ROOT);
         return Arrays.stream(PreferredGenre.values())
@@ -323,13 +325,25 @@ public class DigCandidateFinder {
         return shuffled(candidates, context, DigSource.LIST_NEIGHBOR);
     }
 
+    public List<PreferredGenre> preferredGenres(DigContext context) {
+        return repository.findPreferredGenres(context.userId()).stream()
+                .map(PreferredGenre::findByCode)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    public Set<Long> knownArtistIds(DigContext context) {
+        return repository.findKnownItunesArtistIds(context.userId());
+    }
+
     // 내 선호 장르에 속하는 차트 곡. 근거에는 곡이 속한 선호 장르 이름. 차트에 없는 곡은 이 소스로 내지 않음
     public List<Candidate> preferredGenreCharts(DigContext context) {
-        Map<String, String> labelByGenre = new LinkedHashMap<>();
-        for (String code : repository.findPreferredGenres(context.userId())) {
-            PreferredGenre.findByCode(code).ifPresent(genre -> CatalogFilters.itunesGenreNames(genre)
-                    .forEach(name -> labelByGenre.putIfAbsent(name, genre.getLabel())));
-        }
+        return genreCharts(context, preferredGenres(context));
+    }
+
+    // 주어진 장르에 속하는 차트 곡. 근거에는 곡이 속한 장르 이름
+    public List<Candidate> genreCharts(DigContext context, Collection<PreferredGenre> genres) {
+        Map<String, String> labelByGenre = labelsByItunesGenre(genres);
         if (labelByGenre.isEmpty()) {
             return List.of();
         }
@@ -343,6 +357,65 @@ public class DigCandidateFinder {
             }
         }
         return shuffled(candidates, context, DigSource.GENRE_CHART);
+    }
+
+    // 장르별 인기곡 목록(미국 스토어 장르 피드)의 곡. 근거에는 목록의 장르 이름
+    public List<Candidate> genreTop(DigContext context, Collection<PreferredGenre> genres) {
+        List<Candidate> candidates = repository.findGenreTopSongs(context.userId(),
+                        genres.stream().map(PreferredGenre::name).toList(), context.skipSince(),
+                        GENRE_TOP_ROWS * Math.max(1, genres.size())).stream()
+                .map(row -> new Candidate(DigSource.GENRE_TOP, List.of(row.song()),
+                        DigReasonDto.ofGenre(PreferredGenre.findByCode(row.genre())
+                                .map(PreferredGenre::getLabel).orElse(row.genre()))))
+                .collect(Collectors.toCollection(ArrayList::new));
+        return shuffled(candidates, context, DigSource.GENRE_TOP);
+    }
+
+    // 직접 고르기의 마지막 보충. DB에 저장된 그 장르 곡 가운데 평가가 많고 높은 곡. 근거에는 곡이 속한 장르 이름
+    public List<Candidate> genreCatalog(DigContext context, Collection<PreferredGenre> genres) {
+        Map<String, String> labelByGenre = labelsByItunesGenre(genres);
+        List<Candidate> candidates = repository.findGenreSongs(context.userId(), labelByGenre.keySet(), null, null,
+                        context.skipSince(), GENRE_ROWS).stream()
+                .map(row -> new Candidate(DigSource.GENRE_CATALOG, List.of(row.song()),
+                        DigReasonDto.ofGenre(labelByGenre.get(row.genre().toLowerCase(Locale.ROOT)))))
+                .collect(Collectors.toCollection(ArrayList::new));
+        return shuffled(candidates, context, DigSource.GENRE_CATALOG);
+    }
+
+    // 직접 고르기 거르기. lowerGenres가 있으면 그 장르(소문자 iTunes 장르명) 곡만, excludedItunesArtistIds의 아티스트 곡은 뺌.
+    // 후보의 곡이 모두 빠지면 후보도 빠짐
+    public List<Candidate> restrict(List<Candidate> candidates, Set<String> lowerGenres,
+            Set<Long> excludedItunesArtistIds) {
+        Map<Long, String> genres = lowerGenres == null ? Map.of() : repository.findSongGenres(candidates.stream()
+                .flatMap(candidate -> candidate.songs().stream())
+                .map(SongRef::songId)
+                .collect(Collectors.toSet()));
+        List<Candidate> kept = new ArrayList<>();
+        for (Candidate candidate : candidates) {
+            List<SongRef> songs = candidate.songs().stream()
+                    .filter(song -> song.itunesArtistId() == null
+                            || !excludedItunesArtistIds.contains(song.itunesArtistId()))
+                    .filter(song -> {
+                        if (lowerGenres == null) {
+                            return true;
+                        }
+                        String genre = genres.get(song.songId());
+                        return genre != null && lowerGenres.contains(genre.toLowerCase(Locale.ROOT));
+                    })
+                    .toList();
+            if (!songs.isEmpty()) {
+                kept.add(new Candidate(candidate.source(), songs, candidate.reason()));
+            }
+        }
+        return kept;
+    }
+
+    // 소문자 iTunes 장르명 → 우리 장르 이름. 여러 장르에 걸친 표기는 앞선 장르로
+    private static Map<String, String> labelsByItunesGenre(Collection<PreferredGenre> genres) {
+        Map<String, String> labelByGenre = new LinkedHashMap<>();
+        genres.forEach(genre -> CatalogFilters.itunesGenreNames(genre)
+                .forEach(name -> labelByGenre.putIfAbsent(name, genre.getLabel())));
+        return labelByGenre;
     }
 
     // 장르와 무관한 차트 곡. 마지막 폴백

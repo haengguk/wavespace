@@ -6,6 +6,8 @@ import io.github.haengguk.wavespace.dto.DigSavedSongDto;
 import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.models.DigFamiliarity;
+import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.DigSessionService;
@@ -13,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,14 +46,26 @@ public class DigController {
         this.digFeedbackService = digFeedbackService;
     }
 
+    // 우선순위는 seed > 직접 고르기 > 내 취향. genre·familiarity 중 하나라도 있으면 직접 고르기이고 빠진 값은 장르 전체·NEW
     @GetMapping("/session")
     public ResponseEntity<DigSessionResponseDto> getSession(
             @RequestParam(value = "seed", required = false) String seed,
+            @RequestParam(value = "genre", required = false) String genre,
+            @RequestParam(value = "familiarity", required = false) String familiarity,
             @RequestParam(value = "size", defaultValue = DEFAULT_SIZE) int size,
             @AuthenticationPrincipal AuthUser authUser) {
         if (size < 1 || size > DigSessionService.MAX_SIZE) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
                     "size는 1부터 " + DigSessionService.MAX_SIZE + " 사이여야 합니다.");
+        }
+        if (seed == null && (StringUtils.hasText(genre) || StringUtils.hasText(familiarity))) {
+            PreferredGenre pickedGenre = !StringUtils.hasText(genre) ? null : PreferredGenre.findByCode(genre)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.BAD_REQUEST, "알 수 없는 장르입니다."));
+            DigFamiliarity pickedFamiliarity = !StringUtils.hasText(familiarity) ? DigFamiliarity.NEW
+                    : DigFamiliarity.findByCode(familiarity).orElseThrow(() -> new BusinessException(
+                            ErrorCode.BAD_REQUEST, "familiarity는 FAMILIAR 또는 NEW여야 합니다."));
+            return ResponseEntity.ok(
+                    digSessionService.getPickSession(authUser.id(), pickedGenre, pickedFamiliarity, size));
         }
         if (seed == null) {
             return ResponseEntity.ok(digSessionService.getTasteSession(authUser.id(), size));

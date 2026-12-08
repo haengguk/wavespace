@@ -13,7 +13,7 @@ public enum PreferredGenre {
     HIPHOP("힙합/랩", List.of("Hip-Hop/Rap", "Hip-Hop", "Rap", "힙합/랩")),
     RNB("R&B/소울", List.of("R&B/Soul", "Soul", "R&B/소울", "소울")),
     ROCK("록", List.of("Rock", "Hard Rock", "록", "하드 록")),
-    ALTERNATIVE("얼터너티브/인디", List.of("Alternative", "Indie Rock", "Indie Pop", "얼터너티브", "인디")),
+    ALTERNATIVE("얼터너티브/인디", List.of("Alternative", "Indie Rock", "Indie Pop", "Korean Indie", "얼터너티브", "인디")),
     ELECTRONIC("일렉트로닉/댄스", List.of("Electronic", "Dance", "House", "일렉트로닉", "댄스")),
     BALLAD("발라드", List.of("Ballad", "발라드")),
     JAZZ("재즈", List.of("Jazz", "재즈")),
