@@ -1,0 +1,147 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api, { bootstrapSession, refreshSession } from '../api/axios'
+import { AUTH_EXPIRED_EVENT } from '../utils/authChannel'
+import { clearAccessToken, clearLegacyStorage, setAccessToken } from '../utils/tokenStore'
+import { AuthProvider } from './AuthContext'
+import { useAuth } from './authState'
+
+vi.mock('../api/axios', () => ({
+    default: { get: vi.fn(), post: vi.fn() },
+    bootstrapSession: vi.fn(),
+    refreshSession: vi.fn(),
+}))
+
+vi.mock('../utils/tokenStore', () => ({
+    clearAccessToken: vi.fn(),
+    clearLegacyStorage: vi.fn(),
+    setAccessToken: vi.fn(),
+}))
+
+function AuthHarness() {
+    const auth = useAuth()
+    const location = useLocation()
+    return (
+        <div>
+            <p data-testid="status">{auth.status}</p>
+            <p data-testid="user">{auth.user ? auth.user.username : 'none'}</p>
+            <p data-testid="notice">{auth.notice ?? ''}</p>
+            <p data-testid="path">{location.pathname}</p>
+            <button
+                type="button"
+                onClick={() => auth.login({
+                    accessToken: 'tok-1',
+                    expiresIn: 900,
+                    user: { id: 10, username: 'alice' },
+                })}
+            >
+                login
+            </button>
+            <button type="button" onClick={() => auth.logout('직접 로그아웃했습니다')}>
+                logout
+            </button>
+            <button type="button" onClick={() => auth.updateUser({ username: 'alice_new' })}>
+                rename
+            </button>
+            <button type="button" onClick={() => auth.logoutEverywhere()}>
+                revoke-all
+            </button>
+        </div>
+    )
+}
+
+function renderAuth(initialRoute = '/songs') {
+    const events = userEvent.setup()
+    const result = render(
+        <MemoryRouter initialEntries={[initialRoute]}>
+            <AuthProvider>
+                <Routes>
+                    <Route path="*" element={<AuthHarness />} />
+                </Routes>
+            </AuthProvider>
+        </MemoryRouter>,
+    )
+    return { ...result, events }
+}
+
+describe('AuthContext', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        bootstrapSession.mockReset()
+        refreshSession.mockReset()
+        clearAccessToken.mockReset()
+        clearLegacyStorage.mockReset()
+        setAccessToken.mockReset()
+    })
+
+    it('시작할 때 레거시 저장소를 비우고 쿠키 세션 복구 성공 시 인증 상태가 됨', async () => {
+        bootstrapSession.mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
+
+        renderAuth()
+
+        expect(clearLegacyStorage).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+        expect(screen.getByTestId('user')).toHaveTextContent('wave')
+    })
+
+    it('쿠키 세션 복구가 실패하면 비로그인 상태로 정리', async () => {
+        bootstrapSession.mockRejectedValueOnce(new Error('401'))
+
+        renderAuth()
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
+        expect(screen.getByTestId('user')).toHaveTextContent('none')
+    })
+
+    it('login은 토큰 저장 후 인증 상태를 채우고, logout은 서버 실패와 무관하게 로컬 세션을 비움', async () => {
+        bootstrapSession.mockRejectedValueOnce(new Error('no session'))
+        api.post.mockRejectedValueOnce(new Error('network'))
+        const { events } = renderAuth()
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
+
+        await events.click(screen.getByRole('button', { name: 'login' }))
+        expect(setAccessToken).toHaveBeenCalledWith('tok-1', 900)
+        expect(screen.getByTestId('status')).toHaveTextContent('authenticated')
+        expect(screen.getByTestId('user')).toHaveTextContent('alice')
+
+        await events.click(screen.getByRole('button', { name: 'rename' }))
+        expect(screen.getByTestId('user')).toHaveTextContent('alice_new')
+
+        await events.click(screen.getByRole('button', { name: 'logout' }))
+        expect(clearAccessToken).toHaveBeenCalled()
+        expect(api.post).toHaveBeenCalledWith('/api/auth/logout')
+        expect(screen.getByTestId('status')).toHaveTextContent('anonymous')
+        expect(screen.getByTestId('notice')).toHaveTextContent('직접 로그아웃했습니다')
+    })
+
+    it('세션 만료 이벤트를 받으면 세션을 비우고 로그인 화면으로 이동', async () => {
+        bootstrapSession.mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
+        renderAuth('/profile')
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+
+        act(() => {
+            window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+        })
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
+        expect(clearAccessToken).toHaveBeenCalled()
+        expect(screen.getByTestId('path')).toHaveTextContent('/login')
+    })
+
+    it('모든 기기 로그아웃은 서버 폐기 성공 뒤 세션을 비움', async () => {
+        bootstrapSession.mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
+        api.post.mockResolvedValueOnce({})
+        const { events } = renderAuth()
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+        await events.click(screen.getByRole('button', { name: 'revoke-all' }))
+
+        await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/users/me/sessions/revoke-all'))
+        expect(screen.getByTestId('status')).toHaveTextContent('anonymous')
+    })
+})
