@@ -43,6 +43,7 @@ describe('ArtistPage 사이드', () => {
 
     beforeEach(() => {
         api.get.mockReset()
+        api.post.mockReset()
         api.put.mockReset()
         api.delete.mockReset()
     })
@@ -86,6 +87,41 @@ describe('ArtistPage 사이드', () => {
 
         const list = await actions()
         await waitFor(() => expect(list.getByRole('button', { name: '내 평가 수정' })).toBeEnabled())
+    })
+
+    it('히어로 별을 누르면 1탭으로 즉시 평점을 남기고 되돌리기 토스트를 보임', async () => {
+        mockApi()
+        api.post.mockResolvedValueOnce({ data: { id: 91, rating: 4.5, headline: '', comment: '' } })
+        api.delete.mockResolvedValueOnce({})
+        const { events } = renderArtist('가수 즉시별점', { user: { username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy', 'true'))
+
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4.5점' }))
+
+        await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+            expect.stringContaining('/reviews?artistId=123'),
+            { rating: 4.5, headline: '', comment: '' },
+        ))
+        expect(await screen.findByText('4.5점으로 기록했습니다')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/91'))
+        expect(await screen.findByText('별점 기록을 되돌렸습니다')).toBeInTheDocument()
+    })
+
+    it('비로그인으로 히어로 별을 누르면 로그인 화면으로 이동', async () => {
+        mockApi()
+        const { events, getLocation } = renderArtist('가수 비로그인별점')
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy', 'true'))
+
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+
+        expect(getLocation().pathname).toBe('/login')
+        expect(api.post).not.toHaveBeenCalled()
     })
 
     it('아티스트 ID를 확인하지 못하면 리뷰를 막고 안내하며 배지와 분포를 숨김', async () => {

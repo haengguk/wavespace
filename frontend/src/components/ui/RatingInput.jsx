@@ -14,7 +14,17 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 // showScore: 별 아래에 점수 문구를 두고 값이 바뀔 때 숫자 드럼으로 굴림
 // half=false: 폭이 좁은 카드용으로 별 하나가 라디오 하나인 정수 입력. 표시는 반 별도 그대로
 // 터치 기기에서는 좌우로 밀어 반별(0.5점) 미리보기 후 손을 떼면 확정
-export default function RatingInput({ value = 0, onChange, size = 32, disabled = false, label = '평점', showScore = false, half = true, className = '' }) {
+export default function RatingInput({
+    value = 0,
+    onChange,
+    size = 32,
+    disabled = false,
+    label = '평점',
+    showScore = false,
+    half = true,
+    emptyClassName = 'fill-transparent text-mb-text-2',
+    className = '',
+}) {
     const name = useId()
     const [hovered, setHovered] = useState(0)
     const [scrub, setScrub] = useState(null)
@@ -132,7 +142,7 @@ export default function RatingInput({ value = 0, onChange, size = 32, disabled =
                     >
                         <StarIcon
                             fill={Math.min(Math.max(shown - (n - 1), 0), 1)}
-                            emptyClassName="fill-transparent text-mb-text-2"
+                            emptyClassName={emptyClassName}
                             delay={n <= shown && !scrub ? (n - 1) * FILL_STEP_MS : 0}
                             style={{ width: size, height: size }}
                         />

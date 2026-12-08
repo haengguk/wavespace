@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Search } from 'lucide-react'
 import api from '../../api/axios'
-import { Button, EmptyState, ErrorNotice, ReviewDialog, Skeleton, FIELD_CLASS } from '../ui'
+import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
 import OnboardingRateCard from './OnboardingRateCard'
 import { StepFrame } from './OnboardingLayout'
@@ -93,22 +92,16 @@ export default function StepRate({ me }) {
     useEffect(() => {
         if (!term) return undefined
         let active = true
-        const timer = setTimeout(() => {
-            setSearch({ term, items: [], state: 'loading', visible: PAGE_SIZE })
-            api.get(`/api/music/search?term=${encodeURIComponent(term)}`)
-                .then((response) => {
-                    if (!active) return
-                    setSearch({ term, items: dedupe(response.data.map(fromItunes)), state: 'ready', visible: PAGE_SIZE })
-                })
-                .catch((error) => {
-                    logError('곡 검색에 실패했습니다.', error)
-                    if (active) setSearch({ term, items: [], state: 'error', visible: PAGE_SIZE })
-                })
-        }, SEARCH_DEBOUNCE_MS)
-        return () => {
-            active = false
-            clearTimeout(timer)
-        }
+        api.get(`/api/music/search?term=${encodeURIComponent(term)}`)
+            .then((response) => {
+                if (!active) return
+                setSearch({ term, items: dedupe(response.data.map(fromItunes)), state: 'ready', visible: PAGE_SIZE })
+            })
+            .catch((error) => {
+                logError('곡 검색에 실패했습니다.', error)
+                if (active) setSearch({ term, items: [], state: 'error', visible: PAGE_SIZE })
+            })
+        return () => { active = false }
     }, [term, retryKey])
 
     const retry = () => {
@@ -232,17 +225,14 @@ export default function StepRate({ me }) {
                 </div>
             )}
         >
-            <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
-                <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="좋아하는 곡을 검색해 보세요"
-                    aria-label="곡 검색"
-                    className={`h-11 ${FIELD_CLASS} pl-9`}
-                />
-            </div>
+            <SearchInput
+                value={query}
+                onChange={setQuery}
+                debounceMs={SEARCH_DEBOUNCE_MS}
+                placeholder="좋아하는 곡을 검색해 보세요"
+                label="곡 검색"
+                formLabel="곡 검색"
+            />
 
             {entriesState === 'error' && (
                 <ErrorNotice className="mt-3">이전에 남긴 평가를 불러오지 못했습니다. 이미 평가한 곡은 별이 비어 보일 수 있습니다.</ErrorNotice>

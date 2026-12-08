@@ -6,6 +6,7 @@ import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { usePagedList } from '../../hooks/usePagedList'
 import { logError } from '../../utils/logError'
+import { formatRating } from '../../utils/rating'
 import { ReviewCard, ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
@@ -33,6 +34,8 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
     const [actionError, setActionError] = useState(null)
+    const [quickRatingBusy, setQuickRatingBusy] = useState(false)
+    const [quickRatingError, setQuickRatingError] = useState('')
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
     const pendingToastRef = useRef(null)
 
@@ -91,6 +94,76 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                 action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
+    }
+
+    // 히어로 별 클릭 즉시 아티스트 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
+    const handleQuickRate = async (rating) => {
+        if (!user) {
+            requireLogin()
+            return
+        }
+        if (!base || quickRatingBusy) return
+        setQuickRatingBusy(true)
+        setQuickRatingError('')
+        try {
+            if (myReview) {
+                const saved = (await api.put(`/api/reviews/${myReview.id}`, {
+                    rating,
+                    headline: myReview.headline || '',
+                    comment: myReview.comment || '',
+                })).data
+                const prevRating = Number(myReview.rating)
+                const undo = async () => {
+                    try {
+                        await api.put(`/api/reviews/${myReview.id}`, {
+                            rating: prevRating,
+                            headline: myReview.headline || '',
+                            comment: myReview.comment || '',
+                        })
+                        toast('이전 별점으로 되돌렸습니다')
+                        refreshAll()
+                    } catch (undoError) {
+                        logError('Artist quick rating undo failed', undoError)
+                    }
+                }
+                const hasText = Boolean(myReview.comment?.trim())
+                toast(`${formatRating(rating)}점으로 수정했습니다`, {
+                    secondaryAction: { label: '되돌리기', onClick: undo },
+                    action: {
+                        label: hasText ? '리뷰 수정' : '리뷰 쓰기',
+                        onClick: () => setDialog({ mode: 'edit', review: saved }),
+                    },
+                })
+            } else {
+                const saved = (await api.post(`${base}/reviews?${query}`, {
+                    rating,
+                    headline: '',
+                    comment: '',
+                })).data
+                const undo = async () => {
+                    try {
+                        await api.delete(`/api/reviews/${saved.id}`)
+                        toast('별점 기록을 되돌렸습니다')
+                        refreshAll()
+                    } catch (undoError) {
+                        logError('Artist quick rating undo failed', undoError)
+                    }
+                }
+                toast(`${formatRating(rating)}점으로 기록했습니다`, {
+                    secondaryAction: { label: '되돌리기', onClick: undo },
+                    action: {
+                        label: '리뷰 쓰기',
+                        onClick: () => setDialog({ mode: 'edit', review: saved }),
+                    },
+                })
+            }
+            refreshAll()
+        } catch (error) {
+            logError('Artist quick rating failed', error)
+            setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        } finally {
+            setQuickRatingBusy(false)
+        }
     }
 
     const handleDelete = async (reviewId) => {
@@ -173,6 +246,9 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         reviewCount,
         writeLabel,
         openDialog,
+        handleQuickRate,
+        quickRatingBusy,
+        quickRatingError,
         sort,
         setSort,
         popular,

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { Star } from 'lucide-react'
 import api from '../api/axios'
 import {
-    BackButton, Button, Card, CoverArt, EmptyState, ErrorNotice, SectionHeader, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
+    BackButton, Button, Card, CoverArt, EmptyState, ErrorNotice, RatingInput, SectionHeader, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
 } from '../components/ui'
 import { logError } from '../utils/logError'
 import { formatAverage, formatRating } from '../utils/rating'
@@ -303,7 +303,28 @@ function ArtistContent({ artistName, artistId }) {
                 renderActions={(onImage) => (
                     <>
                         <StatTriplet items={statItems(onImage)} onImage={onImage} />
-                        <Button className="mt-4 w-full" onClick={reviews.openDialog} disabled={ratingUnavailable}>
+                        {!ratingUnavailable && (
+                            <div className={`mt-3 border-t pt-2.5 sm:mt-4 sm:pt-3 ${onImage ? 'border-white/20' : 'border-mb-border/80'}`}>
+                                <div className={`flex items-center justify-between gap-2 text-sm ${onImage ? 'text-white/80' : 'text-mb-text-2'}`}>
+                                    <span>{myReview ? '별을 누르거나 밀어 수정' : '별을 누르거나 밀어 바로 평가'}</span>
+                                    {reviews.quickRatingBusy && <span aria-live="polite">저장 중</span>}
+                                </div>
+                                <div className="mt-0.5 flex justify-center sm:mt-1">
+                                    <RatingInput
+                                        value={Number(myReview?.rating) || 0}
+                                        size={24}
+                                        disabled={reviews.quickRatingBusy || !reviews.ready}
+                                        label="바로 별점 남기기"
+                                        emptyClassName={onImage ? 'fill-transparent text-white/55' : undefined}
+                                        onChange={reviews.handleQuickRate}
+                                    />
+                                </div>
+                                <ErrorNotice className={onImage ? 'mt-1 rounded-md bg-mb-surface/95 px-2.5 py-1 text-center' : 'mt-1 text-center'}>
+                                    {reviews.quickRatingError}
+                                </ErrorNotice>
+                            </div>
+                        )}
+                        <Button className="mt-3 w-full" onClick={reviews.openDialog} disabled={ratingUnavailable}>
                             <Star className="h-4 w-4 fill-current" aria-hidden="true" />
                             {reviews.writeLabel}
                         </Button>
