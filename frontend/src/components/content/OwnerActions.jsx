@@ -1,3 +1,4 @@
+import { withObjectParticle } from '../../utils/korean'
 import { Button } from '../ui'
 
 export default function OwnerActions({
@@ -14,7 +15,7 @@ export default function OwnerActions({
     if (confirming) {
         return (
             <span className="inline-flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-sm text-mb-text">{itemLabel}을 삭제할까요?</span>
+                <span className="mr-1 text-sm text-mb-text">{withObjectParticle(itemLabel)} 삭제하시겠습니까?</span>
                 <Button variant="ghost" size="sm" className="text-mb-danger hover:text-mb-danger" onClick={onConfirmDelete} loading={loading}>
                     삭제
                 </Button>

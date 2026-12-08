@@ -45,9 +45,6 @@ export const summarizeReasons = (reasons = {}) => Object.entries(reasons)
 // 서버가 무기한 정지를 9999년 날짜로 표현
 export const isIndefinite = (value) => typeof value === 'string' && value.startsWith('9999')
 
-// 받침 유무로 목적격 조사 선택. "리뷰를", "게시글을"
-export const withObjectParticle = (word) => {
-    const code = word.charCodeAt(word.length - 1) - 0xac00
-    if (code < 0 || code > 11171) return `${word}을(를)`
-    return `${word}${code % 28 === 0 ? '를' : '을'}`
-}
+import { withObjectParticle } from '../../utils/korean'
+
+export { withObjectParticle }

@@ -110,6 +110,8 @@ export default function Navbar() {
         if (sheetClosing) setSheetClosing(false)
         if (userMenuOpen) setUserMenuOpen(false)
         if (userMenuClosing) setUserMenuClosing(false)
+        if (reviewOpen) setReviewOpen(false)
+        if (paletteOpen) setPaletteOpen(false)
     }
     const userMenuRef = useRef(null)
     const userMenuButtonRef = useRef(null)

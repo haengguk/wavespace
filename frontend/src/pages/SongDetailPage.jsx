@@ -49,8 +49,8 @@ const YouTube = lazy(() => import('react-youtube'))
 
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
 const SORT_ITEMS = [
-    { key: 'likes', label: '인기순' },
     { key: 'latest', label: '최신순' },
+    { key: 'likes', label: '인기순' },
 ]
 
 // 스토어에서 내려간 곡은 Apple 자산(커버, 미리듣기, 스토어 링크)을 쓰지 않는다.
@@ -241,6 +241,10 @@ export default function SongDetailPage() {
         return resolvedSong.id
     }
 
+    const userId = user?.id ?? null
+    const ytArtist = songInfo?.artistName || ''
+    const ytTrack = songInfo?.trackName || ''
+
     useEffect(() => {
         let active = true
 
@@ -279,7 +283,7 @@ export default function SongDetailPage() {
             setResolvedSongRecord({ trackKey: itunesTrackId, id: dbSong.id || null })
             setLikeCount(dbSong.likeCount || 0)
 
-            if (user && dbSong.id) {
+            if (userId && dbSong.id) {
                 try {
                     const statusRes = await api.get(`/api/songs/${dbSong.id}/status`)
                     if (active) {
@@ -305,7 +309,7 @@ export default function SongDetailPage() {
         return () => {
             active = false
         }
-    }, [itunesTrackId, navigate, user, retryKey])
+    }, [itunesTrackId, navigate, userId, retryKey])
 
     useEffect(() => {
         if (!resolvedSongId) return undefined
@@ -357,13 +361,12 @@ export default function SongDetailPage() {
     }, [resolvedSongId, reviewSort])
 
     useEffect(() => {
+        if (!ytArtist || !ytTrack) return undefined
         let active = true
 
         const fetchYoutubeVideo = async () => {
-            if (!songInfo?.artistName || !songInfo?.trackName) return
-
             try {
-                const queryTerm = `${songInfo.artistName} ${songInfo.trackName} official audio`
+                const queryTerm = `${ytArtist} ${ytTrack} official audio`
                 const res = await api.get(`/api/music/youtube-video?term=${encodeURIComponent(queryTerm)}`)
                 if (active && res.data?.videoId) {
                     setVideoId(res.data.videoId)
@@ -373,14 +376,12 @@ export default function SongDetailPage() {
             }
         }
 
-        if (songInfo) {
-            fetchYoutubeVideo()
-        }
+        fetchYoutubeVideo()
 
         return () => {
             active = false
         }
-    }, [songInfo])
+    }, [ytArtist, ytTrack])
 
     const handleToggleLike = async () => {
         if (!user) {

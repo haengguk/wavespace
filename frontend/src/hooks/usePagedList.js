@@ -9,29 +9,49 @@ const EMPTY = { items: [], page: 0, last: true, loading: true, error: false }
 // url이 없으면 선행 데이터(대상 ID 등)를 기다리는 중이라 요청 없이 loading 유지
 export function usePagedList(url, pageSize = 10) {
     const { restored, save } = useListSnapshot(url)
+    const [prevUrl, setPrevUrl] = useState(url)
     const [state, setState] = useState(() => (restored ? { ...restored, loading: false, error: false } : EMPTY))
+    if (url !== prevUrl) {
+        setPrevUrl(url)
+        setState(EMPTY)
+    }
     // 스냅숏으로 시작한 주소는 첫 페이지로 덮어쓰지 않음. 다른 주소로 바뀌면 그때부터는 처음부터 불러옴
     const restoredUrlRef = useRef(restored ? url : null)
+    const requestIdRef = useRef(0)
+    const loadingRef = useRef(false)
 
-    const load = (page) => api.get(url, { params: { page, size: pageSize } })
-        .then((response) => {
-            setState((prev) => ({
-                items: page === 0 ? response.data.content : [...prev.items, ...response.data.content],
-                page,
-                last: response.data.last,
-                loading: false,
-                error: false,
-            }))
-        })
-        .catch((error) => {
-            logError('목록을 불러오지 못했습니다.', error)
-            setState((prev) => ({ ...prev, loading: false, error: true }))
-        })
+    const load = (page) => {
+        const requestId = ++requestIdRef.current
+        loadingRef.current = true
+        return api.get(url, { params: { page, size: pageSize } })
+            .then((response) => {
+                if (requestId !== requestIdRef.current) return
+                loadingRef.current = false
+                setState((prev) => ({
+                    items: page === 0 ? response.data.content : [...prev.items, ...response.data.content],
+                    page,
+                    last: response.data.last,
+                    loading: false,
+                    error: false,
+                }))
+            })
+            .catch((error) => {
+                if (requestId !== requestIdRef.current) return
+                loadingRef.current = false
+                logError('목록을 불러오지 못했습니다.', error)
+                setState((prev) => ({ ...prev, loading: false, error: true }))
+            })
+    }
 
     useEffect(() => {
-        if (!url || restoredUrlRef.current === url) return
+        if (!url) return undefined
+        if (restoredUrlRef.current === url) return undefined
         restoredUrlRef.current = null
         load(0)
+        return () => {
+            requestIdRef.current += 1
+            loadingRef.current = false
+        }
     }, [url]) // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
@@ -41,6 +61,7 @@ export function usePagedList(url, pageSize = 10) {
 
     const start = (page) => {
         if (!url) return
+        if (page > 0 && loadingRef.current) return
         setState((prev) => ({ ...prev, loading: true, error: false }))
         load(page)
     }

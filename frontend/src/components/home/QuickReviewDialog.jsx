@@ -187,11 +187,11 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                     </div>
                     {!trimmed && (
                         <div className="mt-3 grid grid-cols-2 gap-3">
-                            <Link to="/songs" className={SHORTCUT}>
+                            <Link to="/songs" onClick={onClose} className={SHORTCUT}>
                                 <Compass className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
                                 음악 둘러보기
                             </Link>
-                            <Link to="/lists/new" className={SHORTCUT}>
+                            <Link to="/lists/new" onClick={onClose} className={SHORTCUT}>
                                 <ListPlus className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
                                 새 리스트 만들기
                             </Link>
