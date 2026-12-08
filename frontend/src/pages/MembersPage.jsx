@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/authState'
 import FollowSuggestions from '../components/follow/FollowSuggestions'
 import MemberRow from '../components/members/MemberRow'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, InlineSelect, Pagination, SearchInput, Skeleton } from '../components/ui'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, Pagination, SearchInput, Select, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useKeptResult } from '../hooks/useKeptResult'
 
@@ -122,9 +122,7 @@ export default function MembersPage() {
                     <div className="space-y-2 lg:hidden">
                         <div className="flex items-center gap-2">
                             <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1" />
-                            <InlineSelect label="정렬" value={filters.sort} display={sortLabel(filters.sort)} onChange={(sort) => update({ sort })}>
-                                {SORTS.map((sort) => <option key={sort.value} value={sort.value}>{sort.label}</option>)}
-                            </InlineSelect>
+                            <Select label="정렬" value={filters.sort} display={sortLabel(filters.sort)} options={SORTS} onChange={(sort) => update({ sort })} />
                         </div>
                         <SortNote sort={filters.sort} />
                     </div>

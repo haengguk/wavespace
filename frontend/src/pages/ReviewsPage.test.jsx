@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -50,11 +50,13 @@ describe('ReviewsPage 요즘 뜨는순', () => {
     it('정렬 선택지는 핵심 5종으로 정리되고 기본값은 인기순', async () => {
         respond([review(1)])
 
-        renderWithProviders(<ReviewsPage />, { route: '/reviews' })
+        const { events } = renderWithProviders(<ReviewsPage />, { route: '/reviews' })
 
-        // 좁은 화면용 기본 선택 상자의 선택지 순서로 확인
-        const select = await screen.findByRole('combobox', { name: '정렬' })
-        const labels = within(select).getAllByRole('option').map((option) => option.textContent)
+        // 기본 정렬은 그대로 인기순
+        expect(await screen.findByRole('heading', { level: 1, name: '인기 리뷰' })).toBeInTheDocument()
+        // 좁은 화면용 선택 상자를 열어 선택지 순서 확인
+        await events.click(screen.getByRole('combobox', { name: '정렬 인기순' }))
+        const labels = screen.getAllByRole('option').map((option) => option.textContent)
         expect(labels).toEqual([
             '요즘 뜨는순 (최근 7일 반응)',
             '인기순 (전체 기간)',
@@ -62,8 +64,6 @@ describe('ReviewsPage 요즘 뜨는순', () => {
             '별점 높은순',
             '별점 낮은순',
         ])
-        // 기본 정렬은 그대로 인기순
-        expect(screen.getByRole('heading', { level: 1, name: '인기 리뷰' })).toBeInTheDocument()
     })
 
     it('반응 받은 리뷰가 없으면 이유를 알리고 인기순으로 옮김', async () => {

@@ -7,9 +7,9 @@ import {
     EmptyState,
     ErrorNotice,
     FilterDisclosure,
-    InlineSelect,
     Pagination,
     SegmentedControl,
+    Select,
     Skeleton,
 } from '../components/ui'
 import { useApiData } from '../hooks/useApiData'
@@ -201,22 +201,20 @@ function CompactFilters({ filters, genreOptions, onChange }) {
             />
             {/* 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤 */}
             <div className="-ml-2 mt-3 flex flex-wrap items-center gap-1">
-                <InlineSelect
+                <Select
                     label="종류"
                     value={filters.type}
                     display={optionLabel(TYPE_OPTIONS, filters.type)}
+                    options={TYPE_OPTIONS}
                     onChange={(type) => onChange({ type })}
-                >
-                    {TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </InlineSelect>
-                <InlineSelect
+                />
+                <Select
                     label="장르"
                     value={filters.genre}
                     display={optionLabel(genreOptions, filters.genre)}
+                    options={genreOptions}
                     onChange={(genre) => onChange({ genre })}
-                >
-                    {genreOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </InlineSelect>
+                />
             </div>
             <p className="mt-1 text-sm text-mb-text-2">최근 4주 · Apple Music 발매일 기준</p>
         </div>

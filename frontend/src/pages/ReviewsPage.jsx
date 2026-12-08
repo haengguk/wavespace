@@ -7,8 +7,8 @@ import {
     EmptyState,
     ErrorNotice,
     FilterDisclosure,
-    InlineSelect,
     Pagination,
+    Select,
     Skeleton,
 } from '../components/ui'
 import { useApiData } from '../hooks/useApiData'
@@ -126,40 +126,36 @@ function CompactFilters({ filters, genreOptions, onChange, onReset }) {
         // 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤
         <div className="-ml-2 flex flex-wrap items-center gap-1 lg:hidden">
             <h2 className="sr-only">필터</h2>
-            <InlineSelect
+            <Select
                 label="정렬"
                 value={filters.order}
                 display={ORDERS.find((item) => item.key === filters.order).short}
+                options={ORDER_OPTIONS}
                 onChange={(order) => onChange({ order })}
-            >
-                {ORDERS.map((order) => <option key={order.key} value={order.key}>{order.option}</option>)}
-            </InlineSelect>
-            <InlineSelect
+            />
+            <Select
                 label="유형"
                 value={filters.type}
                 display={optionLabel(TYPE_OPTIONS, filters.type)}
+                options={TYPE_OPTIONS}
                 onChange={(type) => onChange({ type })}
-            >
-                {TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </InlineSelect>
+            />
             {hasCatalogFilters(filters) && (
                 <>
-                    <InlineSelect
+                    <Select
                         label="장르"
                         value={filters.genre}
                         display={optionLabel(genreOptions, filters.genre)}
+                        options={genreOptions}
                         onChange={(genre) => onChange({ genre })}
-                    >
-                        {genreOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </InlineSelect>
-                    <InlineSelect
+                    />
+                    <Select
                         label="발매 연도"
                         value={filters.period}
                         display={optionLabel(YEAR_OPTIONS, filters.period)}
+                        options={YEAR_OPTIONS}
                         onChange={(period) => onChange({ period })}
-                    >
-                        {YEAR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </InlineSelect>
+                    />
                 </>
             )}
             {filtered && <Button variant="ghost" className="h-11 px-3" onClick={onReset}>필터 초기화</Button>}
