@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronUp, ListMusic, LoaderCircle, Pause, Play, Repeat, SkipBack, SkipForward, Star, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
+import { usePlayerProgress } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -19,26 +20,8 @@ const formatTime = (seconds) => {
 
 const ICON_BUTTON = 'mb-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 
-// 재생 위치는 timeupdate로 이 막대 안에서만 갱신해 앱 전체가 다시 그려지지 않게 함
-function usePlaybackTime(audioRef) {
-    const [time, setTime] = useState({ current: 0, duration: 0 })
-    useEffect(() => {
-        const audio = audioRef.current
-        if (!audio) return undefined
-        const update = () => setTime({
-            current: audio.currentTime || 0,
-            duration: Number.isFinite(audio.duration) ? audio.duration : 0,
-        })
-        const events = ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked', 'emptied']
-        events.forEach((type) => audio.addEventListener(type, update))
-        return () => events.forEach((type) => audio.removeEventListener(type, update))
-    }, [audioRef])
-    return time
-}
-
 // 화면 아래에 붙는 미리듣기 막대. 모바일은 제목 가독성을 확보한 축소 바 + 확장 재생 시트, 데스크톱은 3열 풀 컨트롤 표시
 export default function PlayerBar({
-    audioRef,
     item,
     queue = [],
     index = 0,
@@ -63,7 +46,7 @@ export default function PlayerBar({
     const toast = useToast()
     const navigate = useNavigate()
     const location = useLocation()
-    const { current, duration } = usePlaybackTime(audioRef)
+    const { current, duration } = usePlayerProgress()
     const progress = duration > 0 ? Math.min(current / duration, 1) : 0
 
     const [queueOpen, setQueueOpen] = useState(false)
