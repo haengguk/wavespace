@@ -46,6 +46,7 @@ public class ItunesResponseDto {
         private Integer discNumber;
         private Integer trackCount; // 앨범 결과의 수록곡 수
         private String collectionViewUrl; // Apple 스토어 앨범 페이지 주소
+        private String copyright; // 앨범 결과의 저작권 표기. 예: "℗ 2021 EMA Recordings, under license to YG PLUS"
 
         // 내부 DB에서 채우는 통계
         private int reviewCount;

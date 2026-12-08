@@ -23,5 +23,7 @@ public record DigPoolProperties(
         // 리뷰 저장 직후 즉시 수집
         @DefaultValue("true") boolean onDemandEnabled,
         @DefaultValue("10m") Duration onDemandCooldown,
-        @DefaultValue("100") int onDemandQueueCapacity) {
+        @DefaultValue("100") int onDemandQueueCapacity,
+        // 대표곡은 이미 모았지만 레이블·유통사를 아직 읽지 않은 아티스트를 실행마다 이만큼 보충. iTunes 호출 하나가 최대 10명
+        @DefaultValue("100") int maxLabelArtists) {
 }

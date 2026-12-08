@@ -91,6 +91,8 @@ class ArtistDigTrackSyncIntegrationTests {
 
     private final Map<Long, List<ItunesResultDto>> defaultStore = new HashMap<>();
     private final Map<Long, List<ItunesResultDto>> krStore = new HashMap<>();
+    private final Map<Long, List<ItunesResultDto>> defaultAlbums = new HashMap<>();
+    private final Map<Long, List<ItunesResultDto>> krAlbums = new HashMap<>();
     private final List<Long> itunesArtistIds = new ArrayList<>();
 
     @BeforeEach
@@ -99,6 +101,16 @@ class ArtistDigTrackSyncIntegrationTests {
         when(itunesClient.lookupArtistTopTracks(anyList(), any())).thenAnswer(invocation -> {
             List<Long> ids = invocation.getArgument(0);
             Map<Long, List<ItunesResultDto>> store = KR.equals(invocation.getArgument(1)) ? krStore : defaultStore;
+            List<ItunesResultDto> results = new ArrayList<>();
+            for (Long id : ids) {
+                results.add(artistEntry(id));
+                results.addAll(store.getOrDefault(id, List.of()));
+            }
+            return results;
+        });
+        when(itunesClient.lookupRecentAlbums(anyList(), any())).thenAnswer(invocation -> {
+            List<Long> ids = invocation.getArgument(0);
+            Map<Long, List<ItunesResultDto>> store = KR.equals(invocation.getArgument(1)) ? krAlbums : defaultAlbums;
             List<ItunesResultDto> results = new ArrayList<>();
             for (Long id : ids) {
                 results.add(artistEntry(id));
@@ -244,6 +256,28 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
+    void 대표곡을_모을_때_앨범_저작권_표기에서_레이블과_유통사를_읽고_대체_출처_이웃의_대표곡도_모은다() {
+        long seed = registered("레이블 가수");
+        long neighbor = registered("이웃 가수");
+        defaultStore.put(seed, List.of(track(seed, IDS.incrementAndGet(), "시드 곡")));
+        long neighborTrack = IDS.incrementAndGet();
+        defaultStore.put(neighbor, List.of(track(neighbor, neighborTrack, "이웃 곡")));
+        defaultAlbums.put(seed, List.of(collection(seed, "℗ 2021 작은 레이블, under license to POCLANOS"),
+                collection(seed, "℗ 2019 레이블 가수"), collection(seed, null)));
+        krAlbums.put(neighbor, List.of(collection(neighbor, "℗ 2020 Other Label")));
+        long neighborId = artistRepository.findByItunesArtistId(neighbor).orElseThrow().getId();
+
+        syncService.collectForSeed(seed, "레이블 가수", List.of(neighborId));
+
+        assertThat(labels(seed)).containsExactly("LABEL:작은 레이블", "DISTRIBUTOR:POCLANOS");
+        assertThat(labels(neighbor)).containsExactly("LABEL:Other Label");
+        assertThat(artistRepository.findByItunesArtistId(seed).orElseThrow().getLabelsCheckedAt()).isNotNull();
+        assertThat(digTrackIds(neighbor)).containsExactly(neighborTrack);
+        verify(itunesClient, never()).lookupRecentAlbums(List.of(seed), KR);
+        verify(itunesClient).lookupRecentAlbums(List.of(neighbor), KR);
+    }
+
+    @Test
     void iTunes_조회가_실패하면_등록한_시드는_남기고_부분_성공으로_기록한다() {
         User user = userRepository.save(new User("dig-fail-" + IDS.incrementAndGet(), "encoded"));
         long rated = newItunesArtistId();
@@ -337,6 +371,24 @@ class ArtistDigTrackSyncIntegrationTests {
     private void listenLaterAlbum(User user, long albumId) {
         jdbc.update("INSERT INTO listen_later (user_id, album_id, created_at) VALUES (?, ?, LOCALTIMESTAMP)",
                 user.getId(), albumId);
+    }
+
+    private List<String> labels(long itunesArtistId) {
+        return jdbc.queryForList("""
+                SELECT label.kind || ':' || label.name
+                FROM artist_labels label JOIN artists artist ON artist.id = label.artist_id
+                WHERE artist.itunes_artist_id = ?
+                ORDER BY label.id
+                """, String.class, itunesArtistId);
+    }
+
+    private static ItunesResultDto collection(long itunesArtistId, String copyright) {
+        ItunesResultDto album = new ItunesResultDto();
+        album.setWrapperType("collection");
+        album.setArtistId(itunesArtistId);
+        album.setCollectionId(IDS.incrementAndGet());
+        album.setCopyright(copyright);
+        return album;
     }
 
     private static ItunesResultDto artistEntry(long itunesArtistId) {

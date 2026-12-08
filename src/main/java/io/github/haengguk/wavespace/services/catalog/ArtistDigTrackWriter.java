@@ -7,6 +7,7 @@ import io.github.haengguk.wavespace.repositories.ArtistDigTrackRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.services.catalog.ArtistLabelParser.ParsedLabel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,5 +60,11 @@ public class ArtistDigTrackWriter {
         }
         artist.applyDigChecked(position > 0, checkedAt);
         return position;
+    }
+
+    // 레이블·유통사 목록을 아티스트 단위로 통째 교체
+    @Transactional
+    public void replaceLabels(Long artistId, List<ParsedLabel> labels, LocalDateTime checkedAt) {
+        poolRepository.replaceLabels(artistId, labels, checkedAt);
     }
 }

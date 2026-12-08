@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.repositories;
 
 import io.github.haengguk.wavespace.dto.ArtistSeed;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.services.catalog.ArtistLabelParser.ParsedLabel;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -111,6 +112,42 @@ public class DigPoolRepository {
                 ORDER BY artist.dig_checked_at ASC NULLS FIRST, artist.id
                 LIMIT :limit
                 """, params, Long.class);
+    }
+
+    // 대표곡을 모은 아티스트 가운데 레이블·유통사를 아직 읽지 않은 아티스트. 최근에 대표곡을 확인한 아티스트부터
+    public List<Long> findArtistIdsWithoutLabels(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        return jdbc.queryForList("""
+                SELECT artist.id FROM artists artist
+                WHERE artist.labels_checked_at IS NULL AND artist.dig_status = 'FOUND'
+                ORDER BY artist.dig_checked_at DESC NULLS LAST, artist.id
+                LIMIT :limit
+                """, new MapSqlParameterSource("limit", limit), Long.class);
+    }
+
+    // 아티스트 단위로 통째 교체하고 확인 시각을 남김. 호출자 트랜잭션 안에서 실행
+    public void replaceLabels(Long artistId, List<ParsedLabel> labels, LocalDateTime checkedAt) {
+        MapSqlParameterSource artist = new MapSqlParameterSource()
+                .addValue("artistId", artistId)
+                .addValue("checkedAt", Timestamp.valueOf(checkedAt));
+        jdbc.update("DELETE FROM artist_labels WHERE artist_id = :artistId", artist);
+        if (!labels.isEmpty()) {
+            SqlParameterSource[] rows = labels.stream()
+                    .map(label -> new MapSqlParameterSource()
+                            .addValue("artistId", artistId)
+                            .addValue("kind", label.kind().name())
+                            .addValue("name", label.name())
+                            .addValue("normalized", label.normalized()))
+                    .toArray(SqlParameterSource[]::new);
+            jdbc.batchUpdate("""
+                    INSERT INTO artist_labels (artist_id, kind, name, normalized)
+                    VALUES (:artistId, :kind, :name, :normalized)
+                    ON CONFLICT (artist_id, kind, normalized) DO NOTHING
+                    """, rows);
+        }
+        jdbc.update("UPDATE artists SET labels_checked_at = :checkedAt WHERE id = :artistId", artist);
     }
 
     // 사용자가 그 사이 먼저 만든 곡은 리뷰·좋아요·메타데이터를 덮어쓰지 않고 그대로 둠

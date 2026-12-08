@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ public class ArtistDigTrackSyncService {
     // KR 스토어 응답은 인기순이 아니라 리믹스가 앞에 옴. 기본 스토어에 곡이 없는 아티스트만 보완
     private static final String FALLBACK_STORE = "KR";
     private static final String TRACK_WRAPPER = "track";
+    private static final String COLLECTION_WRAPPER = "collection";
 
     // interrupted: iTunes 조회 실패로 남은 아티스트를 다음 실행으로 넘김. skipReason이 있으면 실행하지 않음
     public record SyncResult(int seeds, int registered, int mediaChecked, int similarChecked, int artistsChecked,
@@ -59,6 +61,7 @@ public class ArtistDigTrackSyncService {
         private int artistsChecked;
         private int artistsFound;
         private int tracks;
+        private int labelsChecked;
     }
 
     private final ArtistRepository artistRepository;
@@ -120,6 +123,8 @@ public class ArtistDigTrackSyncService {
                 });
             }
             collect(dueArtists(seedIds, now, properties.maxArtists()), tally);
+            collectLabels(artistRepository.findAllById(
+                    poolRepository.findArtistIdsWithoutLabels(properties.maxLabelArtists())), tally);
         } catch (RuntimeException e) {
             // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
             log.warn("디깅 대표곡 조회 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
@@ -127,9 +132,9 @@ public class ArtistDigTrackSyncService {
         } finally {
             running.set(false);
         }
-        log.info("디깅 대표곡 수집 완료: 시드 {}명(새 등록 {}명), MBID 확인 {}명, 비슷한 아티스트 수집 {}명, 대표곡 확인 {}명 중 {}명에서 {}곡",
+        log.info("디깅 대표곡 수집 완료: 시드 {}명(새 등록 {}명), MBID 확인 {}명, 비슷한 아티스트 수집 {}명, 대표곡 확인 {}명 중 {}명에서 {}곡, 레이블 확인 {}명",
                 seedCount, tally.registered, tally.mediaChecked, tally.similarChecked, tally.artistsChecked,
-                tally.artistsFound, tally.tracks);
+                tally.artistsFound, tally.tracks, tally.labelsChecked);
         return new SyncResult(seedCount, tally.registered, tally.mediaChecked, tally.similarChecked,
                 tally.artistsChecked, tally.artistsFound, tally.tracks, interrupted, null);
     }
@@ -138,6 +143,12 @@ public class ArtistDigTrackSyncService {
     // 실패는 기록만 하고 다음 요청·배치에 맡김
     @Transactional(propagation = Propagation.NEVER)
     public void collectForSeed(Long itunesArtistId, String artistName) {
+        collectForSeed(itunesArtistId, artistName, List.of());
+    }
+
+    // 아티스트 시드 디깅의 대체 출처(역방향 연결·같은 레이블)로 고른 아티스트의 대표곡까지 이어서 모음
+    @Transactional(propagation = Propagation.NEVER)
+    public void collectForSeed(Long itunesArtistId, String artistName, Collection<Long> neighborArtistIds) {
         Tally tally = new Tally();
         Optional<Artist> seed = findOrRegister(itunesArtistId, artistName, tally);
         if (seed.isEmpty()) {
@@ -147,9 +158,17 @@ public class ArtistDigTrackSyncService {
         LocalDateTime now = LocalDateTime.now();
         if (needsCollection(seed.get(), now)) {
             collect(List.of(seed.get()), tally);
+        } else if (seed.get().getLabelsCheckedAt() == null) {
+            collectLabels(List.of(seed.get()), tally);
         }
         prepareSeed(seedId, now, tally, false);
         collect(dueArtists(List.of(seedId), now, ArtistSimilarSyncService.LINKED_TARGET), tally);
+        if (!neighborArtistIds.isEmpty()) {
+            collect(artistRepository.findAllById(neighborArtistIds).stream()
+                    .filter(neighbor -> needsCollection(neighbor, now))
+                    .limit(ArtistSimilarSyncService.LINKED_TARGET)
+                    .toList(), tally);
+        }
     }
 
     // 곡·앨범만 평가된 아티스트는 artists에 없을 수 있음. 곡에 적힌 iTunes ID와 이름으로 외부 호출 없이 등록
@@ -221,7 +240,49 @@ public class ArtistDigTrackSyncService {
             for (Artist artist : batch) {
                 save(artist, picked.getOrDefault(artist.getItunesArtistId(), List.of()), tally);
             }
+            collectLabels(batch, tally);
         }
+    }
+
+    // 최근 앨범의 저작권 표기에서 레이블·유통사를 읽음. 기본 스토어에 앨범이 없는 아티스트만 KR 스토어로 보완.
+    // 앨범이 하나도 없어도 확인 시각은 남김
+    private void collectLabels(List<Artist> artists, Tally tally) {
+        for (int from = 0; from < artists.size(); from += ItunesClient.ARTIST_LOOKUP_BATCH_SIZE) {
+            List<Artist> batch = artists.subList(from,
+                    Math.min(from + ItunesClient.ARTIST_LOOKUP_BATCH_SIZE, artists.size()));
+            List<Long> ids = batch.stream().map(Artist::getItunesArtistId).toList();
+            Map<Long, List<String>> copyrights = copyrights(
+                    itunesCaller.call(() -> itunesClient.lookupRecentAlbums(ids, null)), ids);
+            List<Long> missing = ids.stream().filter(id -> !copyrights.containsKey(id)).toList();
+            if (!missing.isEmpty()) {
+                copyrights.putAll(copyrights(
+                        itunesCaller.call(() -> itunesClient.lookupRecentAlbums(missing, FALLBACK_STORE)), missing));
+            }
+            LocalDateTime checkedAt = LocalDateTime.now();
+            for (Artist artist : batch) {
+                try {
+                    writer.replaceLabels(artist.getId(), ArtistLabelParser.parseAll(
+                            copyrights.getOrDefault(artist.getItunesArtistId(), List.of()), artist.getName()), checkedAt);
+                    tally.labelsChecked++;
+                } catch (DataAccessException e) {
+                    log.warn("디깅 레이블 저장 실패, 다음 아티스트로 넘어갑니다: {}", e.getClass().getSimpleName());
+                }
+            }
+        }
+    }
+
+    // 아티스트마다 저작권 표기가 있는 앨범 결과. 앨범이 하나도 없는 아티스트는 빠짐
+    static Map<Long, List<String>> copyrights(List<ItunesResultDto> results, List<Long> itunesArtistIds) {
+        Map<Long, List<String>> byArtist = new HashMap<>();
+        for (ItunesResultDto result : results) {
+            if (COLLECTION_WRAPPER.equals(result.getWrapperType()) && itunesArtistIds.contains(result.getArtistId())) {
+                List<String> copyrights = byArtist.computeIfAbsent(result.getArtistId(), id -> new ArrayList<>());
+                if (result.getCopyright() != null && !result.getCopyright().isBlank()) {
+                    copyrights.add(result.getCopyright());
+                }
+            }
+        }
+        return byArtist;
     }
 
     private void save(Artist artist, List<ItunesResultDto> tracks, Tally tally) {

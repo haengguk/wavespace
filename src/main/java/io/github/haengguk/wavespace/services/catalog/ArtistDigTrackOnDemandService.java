@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -50,8 +51,13 @@ public class ArtistDigTrackOnDemandService {
         return request(itunesArtistId, artistName);
     }
 
-    // 같은 아티스트는 쿨다운 안에 한 번만. 수집이 큐에 있거나 진행 중이면 true
     public boolean request(Long itunesArtistId, String artistName) {
+        return request(itunesArtistId, artistName, List.of());
+    }
+
+    // 같은 아티스트는 쿨다운 안에 한 번만. 수집이 큐에 있거나 진행 중이면 true.
+    // neighborArtistIds는 아티스트 시드 디깅의 대체 출처로 고른 아티스트(artists.id)이고 대표곡을 이어서 모음
+    public boolean request(Long itunesArtistId, String artistName, List<Long> neighborArtistIds) {
         if (!properties.onDemandEnabled() || itunesArtistId == null) {
             return false;
         }
@@ -69,7 +75,8 @@ public class ArtistDigTrackOnDemandService {
         pruneCooldowns(now);
         lastRequested.put(itunesArtistId, now);
         try {
-            executor.execute(() -> collect(itunesArtistId, artistName));
+            List<Long> neighbors = List.copyOf(neighborArtistIds);
+            executor.execute(() -> collect(itunesArtistId, artistName, neighbors));
             return true;
         } catch (RejectedExecutionException e) {
             inFlight.remove(itunesArtistId);
@@ -78,9 +85,13 @@ public class ArtistDigTrackOnDemandService {
         }
     }
 
-    private void collect(Long itunesArtistId, String artistName) {
+    private void collect(Long itunesArtistId, String artistName, List<Long> neighborArtistIds) {
         try {
-            syncService.collectForSeed(itunesArtistId, artistName);
+            if (neighborArtistIds.isEmpty()) {
+                syncService.collectForSeed(itunesArtistId, artistName);
+            } else {
+                syncService.collectForSeed(itunesArtistId, artistName, neighborArtistIds);
+            }
         } catch (RuntimeException e) {
             log.warn("디깅 대표곡 즉시 수집 실패: {}", e.getClass().getSimpleName());
         } finally {
