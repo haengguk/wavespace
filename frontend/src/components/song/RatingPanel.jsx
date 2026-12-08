@@ -3,17 +3,33 @@ import { Star } from 'lucide-react'
 import { Button, ErrorNotice, RatingInput, RollingNumber, Skeleton } from '../ui'
 import { formatAverage, formatRating } from '../../utils/rating'
 
-function Stat({ label, icon, value, suffix }) {
-    return (
-        <div className="flex flex-col-reverse px-2 text-center sm:px-3 first:pl-0 last:pr-0">
-            <dt className="mt-1 text-sm text-mb-text-2">{label}</dt>
-            <dd className="flex items-center justify-center gap-1 whitespace-nowrap text-section font-bold sm:gap-1.5 sm:text-headline-sm leading-tight text-mb-text">
+function Stat({ label, icon, value, suffix, onClick }) {
+    const content = (
+        <>
+            <dt className="mt-0.5 text-sm text-mb-text-2">{label}</dt>
+            <dd className="flex items-center justify-center gap-1 whitespace-nowrap text-section font-bold leading-tight text-mb-text sm:gap-1.5 sm:text-headline-sm">
                 {icon}
                 <span>
                     {value == null ? '—' : <RollingNumber value={value} />}
                     {suffix && value != null && <span className="font-normal text-mb-text-2"> {suffix}</span>}
                 </span>
             </dd>
+        </>
+    )
+    if (onClick) {
+        return (
+            <button
+                type="button"
+                onClick={onClick}
+                className="flex flex-col-reverse items-center rounded-md px-2 py-0.5 text-center transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] sm:px-3"
+            >
+                {content}
+            </button>
+        )
+    }
+    return (
+        <div className="flex flex-col-reverse px-2 py-0.5 text-center sm:px-3 first:pl-0 last:pr-0">
+            {content}
         </div>
     )
 }
@@ -26,6 +42,7 @@ export default function RatingPanel({
     myRating,
     writeLabel,
     onWrite,
+    onShowReviews,
     onDelete,
     deleting = false,
     onQuickRate,
@@ -46,7 +63,7 @@ export default function RatingPanel({
         <div>
             {summary ? (
                 <dl className="grid grid-cols-3 divide-x divide-mb-border">
-                    <Stat label="총 평가" value={summary.reviewCount} />
+                    <Stat label="총 평가" value={summary.reviewCount} onClick={onShowReviews} />
                     <Stat
                         label="평균 평점"
                         icon={<Star className="h-4 w-4 shrink-0 fill-mb-star sm:h-5 sm:w-5 text-mb-star-edge" aria-hidden="true" />}
@@ -70,12 +87,12 @@ export default function RatingPanel({
             )}
             {children}
             {onQuickRate && (
-                <div className="mt-4 border-t border-mb-border/80 pt-3">
+                <div className="mt-3 border-t border-mb-border/80 pt-2.5 sm:mt-4 sm:pt-3">
                     <div className="flex items-center justify-between gap-2 text-sm text-mb-text-2">
                         <span>{myRating ? '별을 누르거나 밀어 수정' : '별을 누르거나 밀어 바로 평가'}</span>
                         {ratingBusy && <span aria-live="polite">저장 중</span>}
                     </div>
-                    <div className="mt-1 flex justify-center">
+                    <div className="mt-0.5 flex justify-center sm:mt-1">
                         <RatingInput
                             value={myRating || 0}
                             size={24}

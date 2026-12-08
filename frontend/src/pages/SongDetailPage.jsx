@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, ChevronRight, Clock, Headphones, Heart, Link2, Play, Star, X } from 'lucide-react'
+import { Check, ChevronRight, Clock, Headphones, Heart, Link2, MoreHorizontal, Play, Star, X } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
@@ -16,6 +16,7 @@ import RelatedLists from '../components/lists/RelatedLists'
 import { useApiData } from '../hooks/useApiData'
 import {
     ActionList,
+    ActionSheet,
     AppleMusicLink,
     AvatarStack,
     BackButton,
@@ -27,6 +28,7 @@ import {
     IconSwap,
     InfoGrid,
     NowPlayingBars,
+    PlayButton,
     PreviewCredit,
     RatingHistogram,
     ReviewCard,
@@ -157,6 +159,7 @@ export default function SongDetailPage() {
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
+    const [actionSheetOpen, setActionSheetOpen] = useState(false)
     const [copied, setCopied] = useState(false)
     const toast = useToast()
     const player = usePlayer()
@@ -791,6 +794,7 @@ export default function SongDetailPage() {
             onClick: guarded(handleToggleListenLater),
             active: status.listenLater,
             disabled: songLoadError,
+            keepOpen: true,
         },
         { key: 'addToList', label: '리스트에 추가', onClick: openListDialog },
         // 다른 토글 항목의 체크 대신 리스트 상세와 같은 하트. 꺼져 있을 때도 빈 하트로 좋아요 항목임을 표시
@@ -801,6 +805,7 @@ export default function SongDetailPage() {
             active: status.liked,
             disabled: isUnsavedSong || songLoadError,
             leading: <LikeIcon icon={Heart} liked={status.liked} className="h-4 w-4" />,
+            keepOpen: true,
         },
         previewUrl
             ? {
@@ -848,47 +853,76 @@ export default function SongDetailPage() {
 
     return (
         <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
-            {/* 곡은 앨범에 속하므로 앨범이 있으면 앨범으로 돌아가는 길 제공 */}
-            {albumLink ? (
+            {/* 좌측은 직전 화면 뒤로가기, 우측은 앨범 바로가기 + 모바일 액션 시트(⋯)로 역할 분리 */}
+            <div className="mb-2 flex items-center justify-between gap-2 md:mb-4">
                 <BackButton
-                    to={albumLink}
-                    label={songInfo.collectionName ? `${songInfo.collectionName} 앨범으로` : '앨범으로'}
-                    className="mb-2 md:mb-4"
+                    onClick={goBack}
+                    label={location.state?.backLabel || (location.key === 'default' ? '음악' : '뒤로')}
                 />
-            ) : (
-                <BackButton onClick={goBack} className="mb-2 md:mb-4" />
-            )}
+                <div className="flex shrink-0 items-center gap-0.5">
+                    {albumLink && (
+                        <Link
+                            to={albumLink}
+                            className="mb-more inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        >
+                            앨범 보기
+                            <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
+                        </Link>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setActionSheetOpen(true)}
+                        aria-haspopup="dialog"
+                        aria-label="들은 날·나중에 듣기 등 더 보기"
+                        className="mb-press flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text lg:hidden"
+                    >
+                        <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                </div>
+            </div>
 
             <DetailHero
                 backdrop={artworkUrl}
                 cover={albumLink ? (
-                    <Link to={albumLink} aria-label={`${songInfo.collectionName || '앨범'} 앨범 보기`} className="shrink-0 self-start rounded-lg sm:self-center">
-                        <CoverArt src={artworkUrl} alt="" priority className="h-[120px] w-[120px] rounded-lg sm:h-[168px] sm:w-[168px]" />
+                    <Link to={albumLink} aria-label={`${songInfo.collectionName || '앨범'} 앨범 보기`} className="shrink-0 rounded-lg">
+                        <CoverArt src={artworkUrl} alt="" priority className="h-[148px] w-[148px] rounded-lg sm:h-[168px] sm:w-[168px]" />
                     </Link>
                 ) : (
-                    <CoverArt src={artworkUrl} alt={`${songInfo.trackName || '곡'} 커버`} priority className="h-[120px] w-[120px] rounded-lg sm:h-[168px] sm:w-[168px]" />
+                    <CoverArt src={artworkUrl} alt={`${songInfo.trackName || '곡'} 커버`} priority className="h-[148px] w-[148px] rounded-lg sm:h-[168px] sm:w-[168px]" />
                 )}
                 info={(
                     <>
-                        <p className="text-sm font-semibold text-mb-text-2">곡</p>
-                        <h1 className="mt-1 text-display-sm font-bold leading-tight text-mb-text sm:text-display-lg">
+                        <p className="hidden text-sm font-semibold text-mb-text-2 sm:block">곡</p>
+                        <h1 className="text-headline-sm font-bold leading-tight text-mb-text sm:mt-1 sm:text-display-lg">
                             {songInfo.trackName || '제목 정보 없음'}
                         </h1>
                         {trackLine && (
-                            <p className="mt-1 text-mb-text-2">
+                            <p className="mt-1 text-sm text-mb-text-2 sm:text-body">
                                 {albumLink ? <Link to={albumLink} className="rounded font-medium text-mb-text hover:underline">{trackLine}</Link> : trackLine}
                             </p>
                         )}
                         {songInfo.artistName && (
                             <Link
                                 to={`/artists/${encodeURIComponent(songInfo.artistName)}${artistIdQuery}`}
-                                className="mb-more mt-2.5 inline-flex items-center gap-1 rounded text-lead font-semibold text-mb-text transition-colors hover:text-mb-accent-text hover:underline"
+                                className="mb-more mt-1.5 inline-flex items-center gap-1 rounded text-lead font-semibold text-mb-text transition-colors hover:text-mb-accent-text hover:underline sm:mt-2.5"
                             >
                                 {songInfo.artistName}
                                 <ChevronRight className="mb-more-arrow h-4 w-4 text-mb-text-2" aria-hidden="true" />
                             </Link>
                         )}
-                        {subline && <p className="mt-2 text-sm text-mb-text-2">{subline}</p>}
+                        {subline && <p className="mt-1 text-sm text-mb-text-2 sm:mt-2">{subline}</p>}
+                        {previewUrl && (
+                            <div className="mt-3 flex justify-center sm:justify-start">
+                                <PlayButton
+                                    variant="pill"
+                                    label={previewPlaying ? '일시정지' : '미리듣기'}
+                                    playing={previewPlaying}
+                                    loaded={previewLoaded}
+                                    onClick={togglePreview}
+                                    aria-label={previewPlaying ? `${songInfo.trackName} 미리듣기 일시정지` : `${songInfo.trackName} 미리듣기`}
+                                />
+                            </div>
+                        )}
                     </>
                 )}
                 panel={(
@@ -899,25 +933,27 @@ export default function SongDetailPage() {
                         myRating={myReview ? Number(myReview.rating) : 0}
                         writeLabel={writeLabel}
                         onWrite={openReviewDialog}
+                        onShowReviews={() => changeTab('reviews')}
                         onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
                         deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
                         onQuickRate={handleQuickRate}
                         ratingBusy={quickRatingBusy}
                         ratingError={quickRatingError}
                     >
-                        <AvatarStack songId={resolvedSongId} refreshKey={summaryData?.reviewCount} className="mt-3" />
+                        <AvatarStack songId={resolvedSongId} refreshKey={summaryData?.reviewCount} className="mt-2.5 hidden sm:flex" />
                     </RatingPanel>
                 )}
             />
 
             {isStoreUnavailable(songInfo) && (
-                <p role="status" className="mt-6 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm text-mb-text-2">
+                <p role="status" className="mt-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm text-mb-text-2 md:mt-6">
                     이 곡은 현재 Apple Music에서 제공되지 않아 커버와 스토어 링크를 보여 주지 않습니다. 남겨 둔 리뷰는 그대로 볼 수 있습니다.
                 </p>
             )}
 
             <Tabs
-                className="mt-5 md:mt-8"
+                fill
+                className="mt-4 md:mt-8"
                 label="곡 상세 탭"
                 idBase="song-detail"
                 value={tab}
@@ -929,7 +965,7 @@ export default function SongDetailPage() {
             />
 
             {tab === 'home' ? (
-                <div {...tabPanelProps('song-detail', tab)} className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div {...tabPanelProps('song-detail', tab)} className="mt-5 grid grid-cols-1 gap-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-4">
                     <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                         <section aria-labelledby="info-heading">
                             <h2 id="info-heading" className="mb-3 text-xl font-semibold">정보</h2>
@@ -964,7 +1000,7 @@ export default function SongDetailPage() {
                         </section>
 
 
-                        <section className="mt-8">
+                        <section className="mt-5 md:mt-8">
                             <SectionHeader title="인기 리뷰" onMore={() => changeTab('reviews')} />
                             {listState === 'loading' && reviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
                             {listState === 'error' && reviewsError}
@@ -1001,8 +1037,8 @@ export default function SongDetailPage() {
                         )}
                     </div>
 
-                    {/* 사이드바가 화면보다 길어 고정하지 않음 */}
-                    <aside className="row-start-1 lg:col-start-2 lg:row-start-1">
+                    {/* 모바일은 정보·인기 리뷰를 먼저 보여주고 동작 목록은 아래에 배치(Musicboard 모바일 구조) */}
+                    <aside className="lg:col-start-2 lg:row-start-1">
                         <ActionList items={actionItems} />
                         <div className="mt-2 flex flex-col items-start">
                             <AppleMusicLink href={songInfo.storeUrl} />
@@ -1019,54 +1055,97 @@ export default function SongDetailPage() {
                     </aside>
                 </div>
             ) : (
-                <div {...tabPanelProps('song-detail', tab)} className="mt-6 max-w-[760px]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
-                        {ratingFilter != null && (
-                            <button
-                                type="button"
-                                onClick={() => setRatingFilter(null)}
-                                aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
-                                className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent-soft px-3 text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-soft/80"
-                            >
-                                <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                                {formatRating(ratingFilter)}점만 보기
-                                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
+                <div {...tabPanelProps('song-detail', tab)} className="mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
+                            {ratingFilter != null && (
+                                <button
+                                    type="button"
+                                    onClick={() => setRatingFilter(null)}
+                                    aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
+                                    className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent-soft px-3 text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-soft/80"
+                                >
+                                    <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                                    {formatRating(ratingFilter)}점만 보기
+                                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+
+                        {myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter) && (
+                            <section className="mt-4">
+                                <h2 className="mb-2 text-xl font-semibold">내 리뷰</h2>
+                                {renderReview(myReview, 'my-review')}
+                            </section>
                         )}
+
+                        {(() => {
+                            const visibleOther = ratingFilter == null
+                                ? otherReviews
+                                : otherReviews.filter((review) => roundToHalf(Number(review.rating)) === ratingFilter)
+                            const visibleMine = myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+                            return (
+                                <div className="mt-4 grid gap-3">
+                                    {listState === 'loading' && reviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
+                                    {listState === 'error' && reviewsError}
+                                    {listState === 'ready' && visibleOther.length === 0 && !visibleMine && (
+                                        ratingFilter != null ? (
+                                            <EmptyState
+                                                title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
+                                                description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
+                                                actionLabel="전체 리뷰 보기"
+                                                onAction={() => setRatingFilter(null)}
+                                            />
+                                        ) : emptyReviews
+                                    )}
+                                    {listState !== 'error' && visibleOther.map((review) => renderReview(review))}
+                                </div>
+                            )
+                        })()}
                     </div>
 
-                    {myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter) && (
-                        <section className="mt-4">
-                            <h2 className="mb-2 text-xl font-semibold">내 리뷰</h2>
-                            {renderReview(myReview, 'my-review')}
-                        </section>
-                    )}
-
-                    {(() => {
-                        const visibleOther = ratingFilter == null
-                            ? otherReviews
-                            : otherReviews.filter((review) => roundToHalf(Number(review.rating)) === ratingFilter)
-                        const visibleMine = myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
-                        return (
-                            <div className="mt-4 grid gap-3">
-                                {listState === 'loading' && reviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
-                                {listState === 'error' && reviewsError}
-                                {listState === 'ready' && visibleOther.length === 0 && !visibleMine && (
-                                    ratingFilter != null ? (
-                                        <EmptyState
-                                            title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
-                                            description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
-                                            actionLabel="전체 리뷰 보기"
-                                            onAction={() => setRatingFilter(null)}
-                                        />
-                                    ) : emptyReviews
-                                )}
-                                {listState !== 'error' && visibleOther.map((review) => renderReview(review))}
+                    {/* 데스크톱 리뷰 탭 우측 사이드바: 별점 분포 필터와 동작 목록 유지 */}
+                    <aside className="hidden space-y-6 lg:sticky lg:top-20 lg:block lg:self-start">
+                        <Card>
+                            <h2 className="mb-3 text-lg font-semibold">별점 분포</h2>
+                            {summaryData ? (
+                                <RatingHistogram
+                                    distribution={summaryData.distribution}
+                                    selectedRating={ratingFilter}
+                                    onSelectRating={setRatingFilter}
+                                />
+                            ) : summaryFailed ? (
+                                <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
+                            ) : (
+                                <Skeleton height={124} />
+                            )}
+                        </Card>
+                        <div>
+                            <ActionList items={actionItems} />
+                            <div className="mt-2 flex flex-col items-start">
+                                <AppleMusicLink href={songInfo.storeUrl} />
                             </div>
-                        )
-                    })()}
+                        </div>
+                    </aside>
                 </div>
+            )}
+
+            {actionSheetOpen && (
+                <ActionSheet
+                    title={songInfo.trackName}
+                    sub={songInfo.artistName}
+                    cover={artworkUrl}
+                    items={actionItems}
+                    footer={(
+                        <div className="flex flex-col items-start gap-1">
+                            <AppleMusicLink href={songInfo.storeUrl} />
+                            {isUnsavedSong && <p className="text-sm text-mb-text-2">리뷰를 남기면 좋아요를 쓸 수 있습니다.</p>}
+                            {actionError?.key === 'panel' && <ErrorNotice>{actionError.message}</ErrorNotice>}
+                        </div>
+                    )}
+                    onClose={() => setActionSheetOpen(false)}
+                />
             )}
 
             {listDialogOpen && (

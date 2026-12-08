@@ -237,6 +237,7 @@ export default function PostDetailPage() {
                                 <span className="min-w-0">
                                     <Link
                                         to={`/songs/${post.songItunesTrackId || post.songId}`}
+                                        state={{ backLabel: '게시글' }}
                                         className="block truncate rounded font-semibold text-mb-text after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-mb-accent"
                                     >
                                         {post.songTitle}
