@@ -140,14 +140,15 @@ export default function DigSession() {
         load()
     }
 
-    const judge = (action) => {
-        if (busyRef.current || phase !== 'playing' || index >= total) return
+    // 스와이프로 넘기면 from에 놓은 위치·회전이 담겨 떠나는 카드가 그 자리에서 이어 나감. 받아들였으면 true
+    const judge = (action, from) => {
+        if (busyRef.current || phase !== 'playing' || index >= total) return false
         const card = cards[index]
         const next = cards[index + 1]
         const previousCanUndo = canUndo
         busyRef.current = true
         playCard(next)
-        setLeaving({ card, dir: action === 'SAVE' ? 'right' : 'left', key: `${card.song.itunesTrackId}-${judgments.length}` })
+        setLeaving({ card, dir: action === 'SAVE' ? 'right' : 'left', key: `${card.song.itunesTrackId}-${judgments.length}`, from })
         setJudgments((list) => [...list, { card, action }])
         setIndex(index + 1)
         setCanUndo(true)
@@ -164,7 +165,10 @@ export default function DigSession() {
                 toast(SAVE_FAILED)
             })
             .finally(() => { busyRef.current = false })
+        return true
     }
+
+    const swipe = (direction, from) => judge(direction === 'right' ? 'SAVE' : 'SKIP', from)
 
     // 직전 한 장만 되돌림. 화면과 재생을 먼저 돌려 클릭 안에서 재생을 시작하고, 실패하면 다시 앞으로
     const undo = () => {
@@ -357,7 +361,7 @@ export default function DigSession() {
                     <span className="truncate">{modeLabel}</span>
                     <span className="shrink-0 font-semibold text-mb-text">{index + 1} / {total}</span>
                 </p>
-                <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} progress={`${index + 1} / ${total}`} />
+                <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={`${index + 1} / ${total}`} />
                 <DigActions
                     canUndo={canUndo}
                     onSkip={() => judge('SKIP')}

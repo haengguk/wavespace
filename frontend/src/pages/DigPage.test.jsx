@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
@@ -136,6 +136,31 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
         expect(within(summary).getByRole('link', { name: '디깅한 곡 보기' })).toHaveAttribute('href', '/dig/saved')
+    })
+
+    it('카드를 오른쪽으로 밀면 담고 왼쪽으로 밀면 넘기며, 놓는 순간 다음 곡을 재생함', async () => {
+        mockSession(READY)
+        const { events, player, container } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        const drag = (toX) => {
+            const front = container.querySelector('[data-front]')
+            front.getBoundingClientRect = () => ({ width: 360, height: 520, top: 0, left: 0, right: 360, bottom: 520, x: 0, y: 0 })
+            fireEvent.pointerDown(front, { pointerId: 1, clientX: 180, clientY: 200, button: 0, pointerType: 'touch' })
+            fireEvent.pointerMove(front, { pointerId: 1, clientX: 180 + Math.sign(toX - 180) * 12, clientY: 201 })
+            fireEvent.pointerMove(front, { pointerId: 1, clientX: toX, clientY: 204 })
+            fireEvent.pointerUp(front, { pointerId: 1, clientX: toX, clientY: 204 })
+        }
+
+        act(() => drag(330))
+        expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'SAVE', source: 'SIMILAR_ARTIST' }))
+        expect(playedIds(player)).toEqual([['101', true], ['102', true]])
+        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+
+        await waitFor(() => expect(container.querySelector('[data-front]')).not.toBeNull())
+        act(() => drag(20))
+        await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/api/dig/feedback/102', expect.objectContaining({ action: 'SKIP' })))
+        expect(await screen.findByRole('region', { name: '2곡 중 1곡을 담았습니다.' })).toBeInTheDocument()
     })
 
     it('방향키로 담고 넘기며, 재생 막대에 포커스가 있으면 방향키는 판단하지 않고 Z로 직전 판단을 되돌림', async () => {

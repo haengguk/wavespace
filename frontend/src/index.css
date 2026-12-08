@@ -959,23 +959,43 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   transform-origin: 50% 100%;
   transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft);
 }
-/* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위 */
+/* 앞 카드 끌기. 위치·회전·라벨은 useSwipe가 묶음 요소에 쓰는 CSS 변수를 따라감 */
+@media (pointer: fine) {
+  .mb-dig-card[data-front] { cursor: grab; }
+}
+.mb-dig-deck[data-dragging],
+.mb-dig-deck[data-dragging] * { cursor: grabbing; user-select: none; }
+.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; }
+.mb-dig-deck[data-dragging] .mb-dig-card[data-front] {
+  transform: translateX(var(--drag-x, 0px)) rotate(var(--drag-r, 0deg));
+}
+/* 임계 거리 전에 놓으면 제자리로 */
+.mb-dig-deck[data-settling] .mb-dig-card[data-front] {
+  transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
+}
+.mb-dig-stamp { transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-dig-deck[data-dragging] .mb-dig-stamp { transition: none; }
+/* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서 출발 */
 .mb-dig-leave {
   pointer-events: none;
+  transform-origin: 50% 100%;
   animation: mb-dig-leave-right var(--mb-dur-3) var(--mb-ease-exit) forwards;
 }
 .mb-dig-leave[data-dir='left'] { animation-name: mb-dig-leave-left; }
 .mb-dig-leave[data-dir='up'] { animation-name: mb-dig-leave-up; }
 @keyframes mb-dig-leave-right {
-  to { transform: translateX(140%) rotate(8deg); opacity: 0; }
+  from { transform: translateX(var(--leave-x, 0px)) rotate(var(--leave-r, 0deg)); }
+  to { transform: translateX(140%) rotate(12deg); opacity: 0; }
 }
 @keyframes mb-dig-leave-left {
-  to { transform: translateX(-140%) rotate(-8deg); opacity: 0; }
+  from { transform: translateX(var(--leave-x, 0px)) rotate(var(--leave-r, 0deg)); }
+  to { transform: translateX(-140%) rotate(-12deg); opacity: 0; }
 }
 @keyframes mb-dig-leave-up {
   to { transform: translateY(-24%); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mb-dig-card { transition: none; }
+  .mb-dig-card,
+  .mb-dig-deck[data-settling] .mb-dig-card[data-front] { transition: none; }
   .mb-dig-leave { display: none; }
 }
