@@ -17,29 +17,31 @@ const yearOptionsOf = (years) => [
 
 const VIEW_BUTTON = 'mb-press flex h-11 w-11 items-center justify-center rounded-lg'
 
-// 리스트 항목 막대: 정렬·종류·장르·발매 연도와 격자/목록 전환. 장르·연도는 이 리스트에 있는 값만 고를 수 있음
+// 리스트 항목 막대: 모바일은 1줄 가로 스크롤 필터 + 우측 보기 전환 고정, 데스크톱(sm+)은 기존 줄바꿈 배치 유지
 export default function ListToolbar({ filters, genres, years, onChange, view, onView }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-1 rounded-lg border border-mb-border/80 bg-mb-surface px-1">
-            <Select label="정렬" value={filters.sort} options={toOptions(ITEM_SORTS)} onChange={(value) => onChange('sort', value)} />
-            <Select label="종류" value={filters.type} options={toOptions(ITEM_TYPES)} onChange={(value) => onChange('type', value)} />
-            <Select
-                label="장르"
-                value={filters.genre}
-                options={[{ value: 'all', label: '전체' }, ...genres.map((genre) => ({ value: genre, label: genre }))]}
-                onChange={(value) => onChange('genre', value)}
-                disabled={genres.length === 0}
-            />
-            <Select
-                label="발매 연도"
-                value={filters.year}
-                display={yearLabel(filters.year)}
-                options={yearOptionsOf(years)}
-                onChange={(value) => onChange('year', value)}
-                disabled={years.length === 0}
-            />
+        <div className="flex items-center gap-1 rounded-lg border border-mb-border/80 bg-mb-surface px-1 sm:flex-wrap">
+            <div className="mb-scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap sm:contents">
+                <Select label="정렬" value={filters.sort} options={toOptions(ITEM_SORTS)} onChange={(value) => onChange('sort', value)} />
+                <Select label="종류" value={filters.type} options={toOptions(ITEM_TYPES)} onChange={(value) => onChange('type', value)} />
+                <Select
+                    label="장르"
+                    value={filters.genre}
+                    options={[{ value: 'all', label: '전체' }, ...genres.map((genre) => ({ value: genre, label: genre }))]}
+                    onChange={(value) => onChange('genre', value)}
+                    disabled={genres.length === 0}
+                />
+                <Select
+                    label="발매 연도"
+                    value={filters.year}
+                    display={yearLabel(filters.year)}
+                    options={yearOptionsOf(years)}
+                    onChange={(value) => onChange('year', value)}
+                    disabled={years.length === 0}
+                />
+            </div>
 
-            <div role="group" aria-label="보기 방식" className="ml-auto flex">
+            <div role="group" aria-label="보기 방식" className="ml-auto flex shrink-0 border-l border-mb-border/70 pl-0.5 sm:border-l-0 sm:pl-0">
                 <button
                     type="button"
                     onClick={() => onView('grid')}

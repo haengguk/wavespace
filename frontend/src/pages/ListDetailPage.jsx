@@ -342,12 +342,15 @@ function ListDetailView({ listId }) {
                         <h1 className="mt-1 text-headline-sm font-bold leading-tight text-mb-text sm:text-display-sm [overflow-wrap:anywhere]">{list.title}</h1>
 
                         {list.description && (
-                            <div className="text-left">
-                                <ExpandableComment text={list.description} />
+                            <div className="text-center sm:text-left">
+                                <ExpandableComment
+                                    text={list.description}
+                                    className="mx-auto mt-2 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word] sm:mx-0"
+                                />
                             </div>
                         )}
 
-                        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:justify-start">
+                        <div className="mt-3 flex flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-x-3 sm:gap-y-2">
                             <div className="flex items-center gap-2">
                                 <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
                                     <Avatar name={list.owner.username} path={list.owner.avatarPath} size={28} />
@@ -356,15 +359,25 @@ function ListDetailView({ listId }) {
                                     {list.owner.username}
                                 </UserLink>
                             </div>
-                            <span className="text-sm text-mb-text-2">· {formatDate(list.updatedAt)} 업데이트</span>
-                            <span className="text-sm tabular-nums text-mb-text-2">· 항목 {list.itemCount}개</span>
+                            <p className="flex items-center justify-center gap-1.5 text-sm tabular-nums text-mb-text-2 sm:justify-start">
+                                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                                <span>{formatDate(list.updatedAt)}<span className="hidden sm:inline"> 업데이트</span></span>
+                                <span aria-hidden="true">·</span>
+                                <span><span className="hidden sm:inline">항목 </span>{list.itemCount}개</span>
+                            </p>
                         </div>
 
-                        <div className="mt-3 flex flex-wrap items-center justify-center gap-1 border-t border-mb-border/70 pt-2.5 sm:justify-start lg:hidden">
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 border-t border-mb-border/70 pt-2.5 sm:justify-start lg:hidden">
                             <LikeButton label="리스트 좋아요" count={list.likeCount} liked={list.liked} onClick={handleLike} />
-                            <CopyLinkButton />
+                            {canShare ? (
+                                <span className="hidden sm:inline-flex">
+                                    <CopyLinkButton />
+                                </span>
+                            ) : (
+                                <CopyLinkButton />
+                            )}
                             {canShare && (
-                                <Button variant="ghost" size="sm" onClick={share}>
+                                <Button variant="ghost" onClick={share} className="px-3">
                                     <Share2 className="h-4 w-4" aria-hidden="true" />
                                     공유
                                 </Button>
