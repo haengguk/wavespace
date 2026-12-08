@@ -13,7 +13,8 @@ public record DigReasonDto(
         List<UserRef> users,
         int totalUserCount,
         ListRef list,
-        String genreLabel) {
+        String genreLabel,
+        LabelRef label) {
 
     public record ArtistRef(String name, Long itunesArtistId) {
     }
@@ -24,19 +25,38 @@ public record DigReasonDto(
     public record ListRef(Long id, String title) {
     }
 
+    // kind는 LABEL(레이블)·DISTRIBUTOR(유통사)
+    public record LabelRef(String name, String kind) {
+    }
+
     public static DigReasonDto ofSeed(ArtistRef seedArtist, DigSeedKind seedKind, BigDecimal rating) {
-        return new DigReasonDto(seedArtist, seedKind, rating, List.of(), 0, null, null);
+        return new DigReasonDto(seedArtist, seedKind, rating, List.of(), 0, null, null, null);
     }
 
     public static DigReasonDto ofUsers(List<UserRef> users, int totalUserCount) {
-        return new DigReasonDto(null, null, null, List.copyOf(users), totalUserCount, null, null);
+        return new DigReasonDto(null, null, null, List.copyOf(users), totalUserCount, null, null, null);
     }
 
     public static DigReasonDto ofList(ListRef list) {
-        return new DigReasonDto(null, null, null, List.of(), 0, list, null);
+        return new DigReasonDto(null, null, null, List.of(), 0, list, null, null);
     }
 
     public static DigReasonDto ofGenre(String genreLabel) {
-        return new DigReasonDto(null, null, null, List.of(), 0, null, genreLabel);
+        return new DigReasonDto(null, null, null, List.of(), 0, null, genreLabel, null);
+    }
+
+    // 아티스트 시드의 대체 출처. 시드와 같은 레이블·유통사
+    public static DigReasonDto ofSeedLabel(ArtistRef seedArtist, LabelRef label) {
+        return new DigReasonDto(seedArtist, DigSeedKind.SEED, null, List.of(), 0, null, null, label);
+    }
+
+    // 아티스트 시드의 대체 출처. 시드를 높게 평가한 사람 가운데 이 곡도 높게 평가한 인원만 담고 누구인지는 담지 않음
+    public static DigReasonDto ofSeedFans(ArtistRef seedArtist, int fanCount) {
+        return new DigReasonDto(seedArtist, DigSeedKind.SEED, null, List.of(), fanCount, null, null, null);
+    }
+
+    // 아티스트 시드의 대체 출처. 시드 곡과 같은 장르
+    public static DigReasonDto ofSeedGenre(ArtistRef seedArtist, String genreLabel) {
+        return new DigReasonDto(seedArtist, DigSeedKind.SEED, null, List.of(), 0, null, genreLabel, null);
     }
 }

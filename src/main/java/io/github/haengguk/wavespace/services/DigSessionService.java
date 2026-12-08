@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -62,6 +63,12 @@ public class DigSessionService {
             new Slot(DigSource.LIST_NEIGHBOR, 1),
             new Slot(DigSource.KNOWN_ARTIST, 2));
     private static final List<DigSource> TASTE_FALLBACKS = List.of(DigSource.GENRE_CHART, DigSource.CHART);
+    // 아티스트 시드에서 비슷한 아티스트가 모자랄 때 채우는 순서
+    private static final List<DigSource> SEED_FALLBACKS = List.of(DigSource.LABEL_MATE, DigSource.FAN_RATING,
+            DigSource.GENRE_CATALOG);
+    // 국내 시드의 국내 곡 몫(12장 기준). ListenBrainz 비슷한 아티스트가 해외 감상 기록 위주라 넉넉해도 국내 곡이 빠지는 문제 보완
+    private static final int DOMESTIC_QUOTA = 4;
+    private static final String DOMESTIC_POOL = "domestic";
 
     private final DigCandidateFinder finder;
     private final SongRepository songRepository;
@@ -101,46 +108,88 @@ public class DigSessionService {
         sources.put(DigSource.GENRE_CHART, () -> finder.preferredGenreCharts(context));
         sources.put(DigSource.CHART, () -> finder.charts(context));
 
-        List<DigCardDto> cards = cards(context, size, TASTE_SLOTS, TASTE_FALLBACKS, sources);
+        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
+        for (Slot slot : TASTE_SLOTS) {
+            deck.fill(slot.source(), scaled(slot.quota(), size));
+        }
+        for (Slot slot : TASTE_SLOTS) {
+            deck.fill(slot.source(), Integer.MAX_VALUE);
+        }
+        for (DigSource fallback : TASTE_FALLBACKS) {
+            deck.fill(fallback, Integer.MAX_VALUE);
+        }
+        List<DigCardDto> cards = deal(context, deck, size);
         return new DigSessionResponseDto(cards.isEmpty() ? DigSessionStatus.EMPTY : DigSessionStatus.READY, null,
                 null, null, cards);
     }
 
-    // 아티스트 화면에서 시작한 세션. 비슷한 아티스트·대표곡을 아직 모으는 중이면 즉시 수집에 넣고,
-    // 모인 곡이 하나도 없을 때만 PREPARING
+    // 아티스트 화면에서 시작한 세션. 비슷한 아티스트(역방향 포함)로 채우고, 10장이 안 되면 같은 레이블·유통사 →
+    // 시드를 높게 평가한 사람들의 평가 → 같은 장르 순으로 채움. 국내 시드는 국내 곡 몫을 먼저 채움.
+    // 아직 모으는 중이면 즉시 수집에 넣고, 비슷한 아티스트 카드가 10장이 안 되면 PREPARING.
+    // 이때 지금까지 고른 카드는 함께 내려 화면이 기다리다 그대로 쓸 수 있게 함
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public DigSessionResponseDto getSeedSession(Long userId, Long seedItunesArtistId, int size) {
         Artist seed = artistRepository.findByItunesArtistId(seedItunesArtistId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 아티스트가 없습니다."));
         DigContext context = new DigContext(userId, LocalDateTime.now(clock));
-        SeedArtistCandidates found = finder.seedArtist(context, seed, properties.featuredRatioUnknown());
-        List<DigCardDto> cards = cards(context, size, List.of(new Slot(DigSource.SIMILAR_ARTIST, DEFAULT_SIZE)), List.of(),
-                Map.of(DigSource.SIMILAR_ARTIST, found::candidates));
+        double ratio = properties.featuredRatioUnknown();
+        SeedArtistCandidates similar = finder.seedArtist(context, seed, ratio);
+        SeedArtistCandidates labelMates = finder.seedLabelMates(context, seed, ratio, properties.indieDistributors(),
+                properties.domesticLabels());
+        Map<DigSource, Supplier<List<Candidate>>> sources = new EnumMap<>(DigSource.class);
+        sources.put(DigSource.SIMILAR_ARTIST, similar::candidates);
+        sources.put(DigSource.LABEL_MATE, labelMates::candidates);
+        sources.put(DigSource.FAN_RATING, () -> finder.seedFans(context, seed, null));
+        sources.put(DigSource.GENRE_CATALOG, () -> finder.seedGenre(context, seed));
+        List<String> domesticLabels = properties.domesticLabels();
+        boolean domestic = finder.isDomestic(seed, domesticLabels);
+        // 관계가 가까운 순서: 국내 비슷한 아티스트 → 같은 레이블 국내 아티스트 → 국내 곡 평가 → 국내 같은 장르
+        Supplier<List<Candidate>> domesticPool = () -> {
+            List<Candidate> pool = new ArrayList<>(finder.domesticArtists(similar.candidates(), domesticLabels));
+            pool.addAll(finder.domesticArtists(labelMates.candidates(), domesticLabels));
+            pool.addAll(finder.seedFans(context, seed, domesticLabels));
+            pool.addAll(finder.seedDomesticGenre(context, seed, domesticLabels));
+            return pool;
+        };
 
-        boolean collecting = found.pending()
-                || (seed.getSimilarStatus() == ArtistImageStatus.PENDING && similarSync.canCollect());
-        if (collecting) {
-            digTrackOnDemand.request(seed.getItunesArtistId(), seed.getName());
+        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
+        if (domestic) {
+            deck.fill(DOMESTIC_POOL, domesticPool, scaled(DOMESTIC_QUOTA, size));
         }
-        DigSessionStatus status = !cards.isEmpty() ? DigSessionStatus.READY
-                : collecting ? DigSessionStatus.PREPARING
+        deck.fill(DigSource.SIMILAR_ARTIST, Integer.MAX_VALUE);
+        // 비슷한 아티스트는 한 사람당 한 곡이라 최대 10장. 10장을 채우면 대체 출처를 섞지 않아 연결이 넉넉한 아티스트는 예전 구성 그대로
+        boolean enoughSimilar = deck.count(DigSource.SIMILAR_ARTIST)
+                >= Math.min(size, ArtistSimilarSyncService.LINKED_TARGET);
+        if (!enoughSimilar) {
+            if (domestic) {
+                deck.fill(DOMESTIC_POOL, domesticPool, Integer.MAX_VALUE);
+            }
+            for (DigSource fallback : SEED_FALLBACKS) {
+                deck.fill(fallback, Integer.MAX_VALUE);
+            }
+        }
+        List<DigCardDto> cards = deal(context, deck, size);
+
+        // 시드 자신의 수집 사슬(레이블·MBID·비슷한 아티스트와 그 대표곡)이 남았으면 기다릴 만함. 같은 레이블 이웃의 대표곡은
+        // 대체 출처라 모으기만 하고 기다리게 하지 않음
+        boolean seedCollecting = similar.pending()
+                || (seed.getSimilarStatus() == ArtistImageStatus.PENDING && similarSync.canCollect())
+                || seed.getLabelsCheckedAt() == null;
+        if (seedCollecting || labelMates.pending()) {
+            List<Long> neighbors = new ArrayList<>(similar.pendingNeighborIds());
+            labelMates.pendingNeighborIds().stream().filter(id -> !neighbors.contains(id)).forEach(neighbors::add);
+            digTrackOnDemand.request(seed.getItunesArtistId(), seed.getName(),
+                    neighbors.stream().limit(ArtistSimilarSyncService.LINKED_TARGET).toList());
+        }
+        DigSessionStatus status = seedCollecting && !enoughSimilar ? DigSessionStatus.PREPARING
+                : !cards.isEmpty() ? DigSessionStatus.READY
                 : DigSessionStatus.EMPTY;
         return new DigSessionResponseDto(status, new ArtistRef(seed.getName(), seed.getItunesArtistId()), null, null,
                 cards);
     }
 
-    private List<DigCardDto> cards(DigContext context, int size, List<Slot> slots, List<DigSource> fallbacks,
-            Map<DigSource, Supplier<List<Candidate>>> sources) {
-        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
-        for (Slot slot : slots) {
-            deck.fill(slot.source(), scaled(slot.quota(), size));
-        }
-        for (Slot slot : slots) {
-            deck.fill(slot.source(), Integer.MAX_VALUE);
-        }
-        for (DigSource fallback : fallbacks) {
-            deck.fill(fallback, Integer.MAX_VALUE);
-        }
+    // 고른 순서대로 미리듣기가 있는 곡을 size장까지 카드로. 앞쪽(몫)이 예비 카드보다 먼저 들어감
+    private List<DigCardDto> deal(DigContext context, Deck deck, int size) {
         if (deck.picked.isEmpty()) {
             return List.of();
         }
@@ -184,7 +233,7 @@ public class DigSessionService {
         private final int target;
         private final Set<String> blockedKeys;
         private final Map<DigSource, Supplier<List<Candidate>>> sources;
-        private final Map<DigSource, Iterator<Candidate>> cursors = new EnumMap<>(DigSource.class);
+        private final Map<String, Iterator<Candidate>> cursors = new HashMap<>();
         private final Set<Long> songIds = new HashSet<>();
         private final Set<String> artists = new HashSet<>();
         private final List<Pick> picked = new ArrayList<>();
@@ -195,16 +244,23 @@ public class DigSessionService {
             this.sources = sources;
         }
 
-        // 소스 목록은 처음 필요할 때 한 번만 조회
         private void fill(DigSource source, int limit) {
-            Iterator<Candidate> cursor = cursors.computeIfAbsent(source,
-                    key -> sources.getOrDefault(key, List::of).get().iterator());
+            fill(source.name(), sources.getOrDefault(source, List::of), limit);
+        }
+
+        // 후보 목록은 처음 필요할 때 한 번만 조회. 같은 이름으로 다시 채우면 남은 후보부터 이어 감
+        private void fill(String name, Supplier<List<Candidate>> candidates, int limit) {
+            Iterator<Candidate> cursor = cursors.computeIfAbsent(name, key -> candidates.get().iterator());
             int taken = 0;
             while (taken < limit && picked.size() < target && cursor.hasNext()) {
                 if (take(cursor.next())) {
                     taken++;
                 }
             }
+        }
+
+        private long count(DigSource source) {
+            return picked.stream().filter(pick -> pick.source() == source).count();
         }
 
         private boolean take(Candidate candidate) {

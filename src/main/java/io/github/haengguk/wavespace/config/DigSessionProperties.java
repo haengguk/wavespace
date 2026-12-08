@@ -3,9 +3,20 @@ package io.github.haengguk.wavespace.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import java.util.List;
+
 // 디깅 세션 조립 설정. 대표곡 비율은 한 아티스트에서 고를 곡을 1~2위 대표곡에서 뽑을 확률
 @ConfigurationProperties("app.dig.session")
 public record DigSessionProperties(
         @DefaultValue("0.5") double featuredRatioUnknown,
-        @DefaultValue("0.2") double featuredRatioKnown) {
+        @DefaultValue("0.2") double featuredRatioKnown,
+        // 같은 유통사만으로도 아티스트 시드의 대체 출처로 쓰는 국내 인디 전문 유통사. 큰 유통사는 장르가 섞여 넣지 않음
+        @DefaultValue({"POCLANOS", "mixtape.so"}) List<String> indieDistributors,
+        // 국내 발매 앨범의 저작권 표기에 주로 적히는 국내 유통사·큰 레이블. 한글 표기가 없어도 국내로 보고,
+        // 레이블 칸에 적혀도 장르가 섞여 인디 유통사가 아니면 같은 레이블 근거로 쓰지 않음
+        @DefaultValue({"POCLANOS", "mixtape.so", "YG PLUS", "Kakao Entertainment", "Kakao M", "LOEN Entertainment",
+                "Genie Music", "Genie Music Corporation", "KT Music", "NHN Bugs", "NHN Bugs Corp", "Dreamus",
+                "Dreamus Company", "STONE MUSIC", "Stone Music Entertainment", "CJ E&M", "CJ ENM", "THE VAULT", "MOAH",
+                "Mirrorball Music", "Danal Entertainment", "Sony Music Entertainment Korea", "Warner Music Korea"})
+        List<String> domesticLabels) {
 }

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface DigFeedbackRepository extends JpaRepository<DigFeedback, Long> {
@@ -54,17 +55,62 @@ public interface DigFeedbackRepository extends JpaRepository<DigFeedback, Long> 
     @Query("update DigFeedback feedback set feedback.viaUserId = null where feedback.viaUserId = :userId")
     int clearViaUser(@Param("userId") Long userId);
 
-    // 시드 아티스트와 곡 아티스트(둘 다 iTunes ID)가 비슷한 아티스트로 이어져 있으면 시드의 artists.id
+    // 시드 아티스트와 곡 아티스트(둘 다 iTunes ID)가 비슷한 아티스트로 이어져 있으면 시드의 artists.id.
+    // 곡 아티스트가 시드를 비슷한 아티스트로 둔 역방향(시드 MBID로만 적힌 줄 포함)도 인정
     @Query(value = """
             select seed.id
-            from artist_similars link
-            join artists seed on seed.id = link.artist_id
-            join artists target on target.id = link.similar_artist_id
-            where seed.itunes_artist_id = :seedItunesArtistId and target.itunes_artist_id = :songItunesArtistId
+            from artists seed
+            join artists target on target.itunes_artist_id = :songItunesArtistId
+            join artist_similars link
+                 on (link.artist_id = seed.id and link.similar_artist_id = target.id)
+                 or (link.artist_id = target.id and link.similar_artist_id = seed.id)
+                 or (link.artist_id = target.id and link.similar_mbid = seed.musicbrainz_id)
+            where seed.itunes_artist_id = :seedItunesArtistId and seed.id <> target.id
             limit 1
             """, nativeQuery = true)
     Optional<Long> findLinkedSeedArtistId(@Param("seedItunesArtistId") Long seedItunesArtistId,
             @Param("songItunesArtistId") Long songItunesArtistId);
+
+    // 곡 아티스트가 시드와 같은 레이블을 쓰거나, 허용한 유통사를 함께 쓰면 시드의 artists.id.
+    // 레이블 칸에 적힌 큰 유통사는 같은 레이블로 보지 않음
+    @Query(value = """
+            select seed.id
+            from artists seed
+            join artist_labels seed_label on seed_label.artist_id = seed.id
+            join artists target on target.itunes_artist_id = :songItunesArtistId and target.id <> seed.id
+            join artist_labels target_label on target_label.artist_id = target.id
+                 and target_label.kind = seed_label.kind and target_label.normalized = seed_label.normalized
+            where seed.itunes_artist_id = :seedItunesArtistId
+              and ((seed_label.kind = 'LABEL' and seed_label.normalized not in (:largeDistributors))
+                   or seed_label.normalized in (:distributors))
+            limit 1
+            """, nativeQuery = true)
+    Optional<Long> findLabelMateSeedArtistId(@Param("seedItunesArtistId") Long seedItunesArtistId,
+            @Param("songItunesArtistId") Long songItunesArtistId, @Param("distributors") Collection<String> distributors,
+            @Param("largeDistributors") Collection<String> largeDistributors);
+
+    // 나 아닌 누군가가 시드 아티스트 곡을 높게 평가(또는 디깅에서 담기)하고 이 곡도 높게 평가했으면 시드의 artists.id
+    @Query(value = """
+            select seed.id
+            from artists seed
+            where seed.itunes_artist_id = :seedItunesArtistId
+              and exists (
+                  select 1 from reviews fan_review
+                  join users fan on fan.id = fan_review.user_id and fan.deleted_at is null
+                  where fan_review.song_id = :songId and fan_review.deleted_at is null
+                    and fan_review.rating_half >= :minRatingHalf and fan_review.user_id <> :userId
+                    and fan_review.user_id in (
+                        select review.user_id from reviews review join songs liked on liked.id = review.song_id
+                        where liked.itunes_artist_id = seed.itunes_artist_id and review.deleted_at is null
+                          and review.rating_half >= :minRatingHalf
+                        union
+                        select judged.user_id from dig_feedback judged join songs liked on liked.id = judged.song_id
+                        where liked.itunes_artist_id = seed.itunes_artist_id and judged.action = 'SAVE'))
+            limit 1
+            """, nativeQuery = true)
+    Optional<Long> findFanSeedArtistId(@Param("userId") Long userId,
+            @Param("seedItunesArtistId") Long seedItunesArtistId, @Param("songId") Long songId,
+            @Param("minRatingHalf") int minRatingHalf);
 
     @Query(value = """
             select exists (

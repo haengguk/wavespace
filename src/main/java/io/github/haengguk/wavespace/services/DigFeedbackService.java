@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
 import io.github.haengguk.wavespace.dto.DigFeedbackResponseDto;
 import io.github.haengguk.wavespace.dto.DigSavedSongDto;
@@ -18,6 +19,7 @@ import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.services.catalog.ArtistNames;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -60,11 +62,13 @@ public class DigFeedbackService {
     private final FollowRepository followRepository;
     private final ListenLaterRepository listenLaterRepository;
     private final DigCandidateRepository candidateRepository;
+    private final DigSessionProperties sessionProperties;
     private final Clock clock;
 
     public DigFeedbackService(DigFeedbackRepository feedbackRepository, SongRepository songRepository,
             ArtistRepository artistRepository, ReviewRepository reviewRepository, FollowRepository followRepository,
-            ListenLaterRepository listenLaterRepository, DigCandidateRepository candidateRepository, Clock clock) {
+            ListenLaterRepository listenLaterRepository, DigCandidateRepository candidateRepository,
+            DigSessionProperties sessionProperties, Clock clock) {
         this.feedbackRepository = feedbackRepository;
         this.songRepository = songRepository;
         this.artistRepository = artistRepository;
@@ -72,6 +76,7 @@ public class DigFeedbackService {
         this.followRepository = followRepository;
         this.listenLaterRepository = listenLaterRepository;
         this.candidateRepository = candidateRepository;
+        this.sessionProperties = sessionProperties;
         this.clock = clock;
     }
 
@@ -134,8 +139,37 @@ public class DigFeedbackService {
             case KNOWN_ARTIST -> knownArtist(userId, song, request.seedArtistId());
             case FRIEND_RATING -> friendRating(userId, song, request.viaUserId());
             case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
+            case LABEL_MATE -> labelMate(song, request.seedArtistId());
+            case FAN_RATING -> fanRating(userId, song, request.seedArtistId());
             case GENRE_TOP, CONCERT_ARTIST, GENRE_CHART, GENRE_CATALOG, CHART -> Origin.sourceOnly(source);
         };
+    }
+
+    private Origin labelMate(Song song, Long seedItunesArtistId) {
+        if (seedItunesArtistId == null || song.getItunesArtistId() == null) {
+            return Origin.NONE;
+        }
+        return feedbackRepository.findLabelMateSeedArtistId(seedItunesArtistId, song.getItunesArtistId(),
+                        normalized(sessionProperties.indieDistributors()),
+                        normalized(sessionProperties.domesticLabels()))
+                .map(seedArtistId -> new Origin(DigSource.LABEL_MATE, seedArtistId, null, null))
+                .orElse(Origin.NONE);
+    }
+
+    // 레이블 표의 정규화 이름과 같은 규칙. 빈 목록의 IN ()은 문법 오류라 빈 문자열 하나로 갈음
+    private static List<String> normalized(List<String> names) {
+        List<String> values = names.stream().map(ArtistNames::normalize).filter(name -> !name.isEmpty()).toList();
+        return values.isEmpty() ? List.of("") : values;
+    }
+
+    private Origin fanRating(Long userId, Song song, Long seedItunesArtistId) {
+        if (seedItunesArtistId == null) {
+            return Origin.NONE;
+        }
+        return feedbackRepository.findFanSeedArtistId(userId, seedItunesArtistId, song.getId(),
+                        DigCandidateFinder.HIGH_RATING_HALF)
+                .map(seedArtistId -> new Origin(DigSource.FAN_RATING, seedArtistId, null, null))
+                .orElse(Origin.NONE);
     }
 
     private Origin similarArtist(Song song, Long seedItunesArtistId) {

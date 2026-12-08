@@ -167,6 +167,57 @@ class DigFeedbackApiIntegrationTests {
     }
 
     @Test
+    void 아티스트_시드의_대체_출처도_서버가_다시_확인한_것만_저장한다() throws Exception {
+        User me = user("dig-fallback-origin");
+        User fan = user("dig-fallback-fan");
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes);
+
+        long reverseItunes = IDS.incrementAndGet();
+        long reverseArtist = artist(reverseItunes);
+        jdbc.update("""
+                INSERT INTO artist_similars (artist_id, position, similar_mbid, similar_name, score, similar_artist_id)
+                VALUES (?, 1, ?, '시드', 50, ?)
+                """, reverseArtist, "mbid-" + seedArtist, seedArtist);
+        assertOrigin(me, song(reverseItunes), "SIMILAR_ARTIST", "\"seedArtistId\":" + seedItunes, "SIMILAR_ARTIST",
+                seedArtist, null, null);
+
+        long labelItunes = IDS.incrementAndGet();
+        long labelArtist = artist(labelItunes);
+        long distributorItunes = IDS.incrementAndGet();
+        long distributorArtist = artist(distributorItunes);
+        long bigItunes = IDS.incrementAndGet();
+        long bigArtist = artist(bigItunes);
+        label(seedArtist, "LABEL", "작은 레이블 " + seedItunes);
+        label(labelArtist, "LABEL", "작은 레이블 " + seedItunes);
+        label(seedArtist, "DISTRIBUTOR", "poclanos");
+        label(distributorArtist, "DISTRIBUTOR", "poclanos");
+        label(seedArtist, "DISTRIBUTOR", "ygplus");
+        label(bigArtist, "DISTRIBUTOR", "ygplus");
+        // 레이블 칸에 적힌 큰 유통사
+        long stoneItunes = IDS.incrementAndGet();
+        long stoneArtist = artist(stoneItunes);
+        label(seedArtist, "LABEL", "stonemusic");
+        label(stoneArtist, "LABEL", "stonemusic");
+        assertOrigin(me, song(stoneItunes), "LABEL_MATE", "\"seedArtistId\":" + seedItunes, null, null, null, null);
+        assertOrigin(me, song(labelItunes), "LABEL_MATE", "\"seedArtistId\":" + seedItunes, "LABEL_MATE",
+                seedArtist, null, null);
+        assertOrigin(me, song(distributorItunes), "LABEL_MATE", "\"seedArtistId\":" + seedItunes, "LABEL_MATE",
+                seedArtist, null, null);
+        assertOrigin(me, song(bigItunes), "LABEL_MATE", "\"seedArtistId\":" + seedItunes, null, null, null, null);
+
+        review(fan, song(seedItunes), 9);
+        long fanSong = song(IDS.incrementAndGet());
+        review(fan, fanSong, 8);
+        long myOwnSong = song(IDS.incrementAndGet());
+        review(me, song(seedItunes), 10);
+        review(me, myOwnSong, 10);
+        assertOrigin(me, fanSong, "FAN_RATING", "\"seedArtistId\":" + seedItunes, "FAN_RATING", seedArtist, null,
+                null);
+        assertOrigin(me, myOwnSong, "FAN_RATING", "\"seedArtistId\":" + seedItunes, null, null, null, null);
+    }
+
+    @Test
     void 되돌리기는_판단만_지우고_나중에_듣기는_건드리지_않으며_평가는_막는다() throws Exception {
         User me = user("dig-undo");
         long saved = song(IDS.incrementAndGet());
@@ -325,6 +376,11 @@ class DigFeedbackApiIntegrationTests {
 
     private long trackIdOf(long songId) {
         return jdbc.queryForObject("SELECT itunes_track_id FROM songs WHERE id = ?", Long.class, songId);
+    }
+
+    private void label(long artistId, String kind, String normalized) {
+        jdbc.update("INSERT INTO artist_labels (artist_id, kind, name, normalized) VALUES (?, ?, ?, ?)", artistId, kind,
+                normalized, normalized);
     }
 
     private void review(User user, long songId, int ratingHalf) {
