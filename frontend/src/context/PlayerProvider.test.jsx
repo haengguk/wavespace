@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../test/render'
 import { PlayerProvider } from './PlayerProvider'
 import { usePlayer } from './playerState'
@@ -31,6 +31,11 @@ describe('PlayerProvider', () => {
     let playSpy
     let pauseSpy
     let loadSpy
+
+    // 플레이어 바는 지연 로딩이라 첫 변환이 대기 시간을 넘기지 않도록 미리 불러 둠
+    beforeAll(async () => {
+        await import('../components/player/PlayerBar')
+    })
 
     beforeEach(() => {
         playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function playMock() {
