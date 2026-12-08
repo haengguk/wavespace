@@ -10,7 +10,7 @@ const COMMUNITY_PREFIXES = ['/board', '/lists', '/reviews', '/concerts', '/setli
 const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
 const TAB_CLASS = (active) =>
-    `flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+    `mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
 
 // 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기에서는 숨김
 export default function MobileBottomNav() {
@@ -54,11 +54,11 @@ export default function MobileBottomNav() {
         >
             <div className="mx-auto grid max-w-[1200px] grid-cols-5">
                 <Link to="/" aria-current={homeActive ? 'page' : undefined} className={TAB_CLASS(homeActive)}>
-                    <Home className="h-5 w-5" aria-hidden="true" />
+                    <Home className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>홈</span>
                 </Link>
                 <Link to="/songs" aria-current={discoverActive ? 'page' : undefined} className={TAB_CLASS(discoverActive)}>
-                    <Search className="h-5 w-5" aria-hidden="true" />
+                    <Search className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>찾기</span>
                 </Link>
                 <div className="flex h-14 items-center justify-center">
@@ -75,7 +75,7 @@ export default function MobileBottomNav() {
                     </button>
                 </div>
                 <Link to="/board" aria-current={communityActive ? 'page' : undefined} className={TAB_CLASS(communityActive)}>
-                    <MessageSquare className="h-5 w-5" aria-hidden="true" />
+                    <MessageSquare className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>커뮤니티</span>
                 </Link>
                 <Link
@@ -83,7 +83,7 @@ export default function MobileBottomNav() {
                     aria-current={meActive ? 'page' : undefined}
                     className={TAB_CLASS(meActive)}
                 >
-                    <User className="h-5 w-5" aria-hidden="true" />
+                    <User className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>{user ? '나' : '로그인'}</span>
                 </Link>
             </div>

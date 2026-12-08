@@ -188,6 +188,16 @@ h1[tabindex='-1']:focus-visible {
 }
 .mb-press:active:not(:disabled) { transform: scale(0.94); }
 
+/* 버튼·칩 절제된 눌림 축소 (SEED pressed-scale) */
+.mb-tap {
+  transition: transform var(--mb-dur-1) var(--mb-ease-enter), background-color var(--mb-dur-2) var(--mb-ease-standard), border-color var(--mb-dur-2) var(--mb-ease-standard), color var(--mb-dur-2) var(--mb-ease-standard);
+}
+.mb-tap:active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.97); }
+
+/* 하단 탭바 아이콘 눌림: 라벨 글자는 번지지 않게 아이콘만 살짝 축소 */
+.mb-nav-icon { transition: transform var(--mb-dur-2) var(--mb-ease-enter); }
+.mb-nav-tab:active .mb-nav-icon { transform: scale(0.86); }
+
 /* 랜딩 카드: 포인터 기기에서만 2px 올라가고 바탕이 surface-2로 바뀐다 */
 .mb-lift { transition: transform var(--mb-dur-2) var(--mb-ease-standard), background-color var(--mb-dur-2) var(--mb-ease-standard); }
 @media (hover: hover) {
@@ -197,16 +207,18 @@ h1[tabindex='-1']:focus-visible {
 /* 리뷰 카드: 카드 전체가 리뷰 상세 링크라 포인터 기기에서 올리면 바탕만 surface-2로.
    카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg */
 .mb-card-hover { cursor: pointer; transition: background-color var(--mb-dur-1) var(--mb-ease-standard); }
+.mb-card-hover:active { background-color: var(--mb-surface-2); }
 @media (hover: hover) {
   .mb-card-hover:hover { background-color: var(--mb-surface-2); }
   .mb-card-hover .hover\:bg-mb-surface-2:hover { background-color: var(--mb-bg); }
 }
 
-/* 커버 링크: 포인터 기기에서 올리면 커버만 2px 위로 */
+/* 커버 링크: 포인터 기기에서 올리면 커버만 2px 위로, 누르면 미세 축소 */
 .mb-cover-lift { transition: transform var(--mb-dur-2) var(--mb-ease-standard); }
 @media (hover: hover) {
   .group:hover .mb-cover-lift { transform: translateY(-2px); }
 }
+.group:active .mb-cover-lift { transform: scale(0.97); }
 
 /* 검색 팔레트·선택 상자 활성 행: 배경 하나가 settle 스프링으로 행 사이 이동 */
 .mb-cmd-active, .mb-select-active {
@@ -487,13 +499,31 @@ body { padding-bottom: var(--mb-bottom-h); }
 }
 .mb-play-swap { animation: mb-play-swap var(--mb-dur-2) var(--mb-ease-enter) both; }
 
-/* 모바일 햄버거 메뉴 드로어 열림 전환 */
+/* 모바일 햄버거 메뉴 드로어 열림·닫힘 전환 (열림 200ms enter, 닫힘 150ms exit) */
 @keyframes mb-drawer-in {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes mb-drawer-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-10px); }
+}
 .mb-drawer-in { animation: mb-drawer-in var(--mb-dur-3) var(--mb-ease-enter) both; }
+.mb-drawer-out { animation: mb-drawer-out var(--mb-dur-2) var(--mb-ease-exit) both; }
 .mb-backdrop-in { animation: mb-step-fade var(--mb-dur-2) var(--mb-ease-enter) both; }
+.mb-backdrop-out { animation: mb-step-fade-out var(--mb-dur-2) var(--mb-ease-exit) both; }
+
+/* 경로·탭 전환 진입: 짧고 절제된 상승 페이드 (animationend 후 클래스 제거로 sticky·fixed 간섭 방지) */
+@keyframes mb-page-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+.mb-page-in { animation: mb-page-in var(--mb-dur-3) var(--mb-ease-enter); }
+@keyframes mb-tab-panel {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.mb-tab-panel { animation: mb-tab-panel var(--mb-dur-2) var(--mb-ease-enter); }
 
 /* 좋아요 하트: 눌렸다가(세로로 납작) 튀어 오른다 */
 @keyframes mb-heart-on {
@@ -738,7 +768,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   box-shadow: 0 0 0 1px var(--mb-accent), 0 0 0 4px var(--mb-accent-soft);
 }
 
-/* 들은 날 달력: 최상위 층 popover라 위치는 DatePickerField가 fixed 좌표로 지정 */
+/* 들은 날 달력: 최상위 층 popover라 위치는 DatePickerField가 fixed 좌표로 지정. 열림·닫힘은 @starting-style로 처리 */
 .mb-date-popover {
   position: fixed;
   inset: auto;
@@ -748,6 +778,21 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   border-radius: 8px;
   background: var(--mb-surface);
   color: var(--mb-text);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top left;
+  transition: opacity var(--mb-dur-2) var(--mb-ease-exit), transform var(--mb-dur-2) var(--mb-ease-exit), overlay var(--mb-dur-2) allow-discrete, display var(--mb-dur-2) allow-discrete;
+}
+.mb-date-popover:popover-open {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--mb-dur-2) var(--mb-ease-enter), transform var(--mb-dur-3) var(--mb-ease-enter), overlay var(--mb-dur-3) allow-discrete, display var(--mb-dur-3) allow-discrete;
+}
+@starting-style {
+  .mb-date-popover:popover-open {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
 }
 .mb-date-popover .rdp-root {
   --rdp-accent-color: var(--mb-accent);
@@ -874,7 +919,13 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
   dialog.mb-sheet, dialog.mb-sheet[open], dialog.mb-sheet[open].mb-dialog-closing { transform: none; }
   .mb-shake, .mb-bell-ring, .mb-play-swap, .mb-drawer-in, .mb-backdrop-in { animation: none; }
+  .mb-drawer-out, .mb-backdrop-out { animation: mb-step-fade-out var(--mb-dur-1) linear both; }
+  .mb-page-in, .mb-tab-panel { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-play-btn, .mb-play-btn:hover, .mb-play-btn:active { transition: none; transform: none; }
+  .mb-tap, .mb-tap:active:not(:disabled):not([aria-disabled='true']) { transition: none; transform: none; }
+  .mb-nav-icon, .mb-nav-tab:active .mb-nav-icon { transition: none; transform: none; }
+  .group:active .mb-cover-lift { transform: none; }
+  .mb-date-popover, .mb-date-popover:popover-open { transform: none; }
 }
 
 ::-webkit-scrollbar {
@@ -892,4 +943,13 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #cac6bc;
+}
+
+/* 가로 스크롤 캐러셀 영역 스크롤바 숨김 */
+.mb-scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.mb-scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

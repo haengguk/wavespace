@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/authState'
@@ -124,6 +124,37 @@ const AdminRoute = ({ children }) => {
   return user?.role === 'ADMIN' ? children : <NotFoundPage />
 }
 
+// 경로(pathname)가 바뀔 때만 본문에 짧은 진입 페이드를 걸고, 애니메이션 종료 뒤 클래스를 지워 sticky·fixed 간섭 방지
+function RouteTransition({ children }) {
+  const { pathname } = useLocation()
+  const lastPathRef = useRef(pathname)
+  const nodeRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const prev = lastPathRef.current
+    if (prev === pathname) return
+    lastPathRef.current = pathname
+    // 온보딩 단계 이동은 자체 방향 슬라이드 사용
+    if (prev.startsWith('/welcome') && pathname.startsWith('/welcome')) return
+    const node = nodeRef.current
+    if (!node) return
+    node.classList.remove('mb-page-in')
+    void node.offsetWidth
+    node.classList.add('mb-page-in')
+  }, [pathname])
+
+  return (
+    <div
+      ref={nodeRef}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.classList.remove('mb-page-in')
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -140,6 +171,7 @@ function App() {
           <Suspense fallback={<RouteFallback />}>
           <BootSplashRelease />
           <EmailVerificationGate>
+          <RouteTransition>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/login" element={<LoginPage />} />
@@ -240,6 +272,7 @@ function App() {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          </RouteTransition>
           </EmailVerificationGate>
           </Suspense>
           </main>

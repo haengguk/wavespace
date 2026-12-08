@@ -15,7 +15,7 @@ function PeriodChips({ value, onChange }) {
                         type="button"
                         aria-pressed={on}
                         onClick={() => onChange(period.key)}
-                        className={`mb-chip relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
+                        className={`mb-chip mb-tap relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
                     >
                         {period.label}
                     </button>

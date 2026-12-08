@@ -25,7 +25,7 @@ export default function Button({
     children,
     ...rest
 }) {
-    const classes = `inline-flex ${SIZES[size]} items-center justify-center gap-2 rounded-lg text-title font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`
+    const classes = `mb-tap inline-flex ${SIZES[size]} items-center justify-center gap-2 rounded-lg text-title font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`
 
     if (to) {
         return (

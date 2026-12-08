@@ -5,7 +5,7 @@ import { Avatar } from '../ui'
 import QuickReviewDialog from './QuickReviewDialog'
 import { selectHomePrompt } from './homePrompts'
 
-const ACTION_CLASS = "relative flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-mb-text before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2"
+const ACTION_CLASS = "mb-tap relative flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-mb-text before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2"
 
 // 홈 맨 위 기록 시작점. 입력처럼 보이는 단추와 평가 단추 모두 곡·앨범을 골라 바로 평가하는 창을 엶
 export default function HomeComposer({ username, avatarPath }) {
@@ -21,7 +21,7 @@ export default function HomeComposer({ username, avatarPath }) {
                     type="button"
                     onClick={() => setOpen(true)}
                     aria-haspopup="dialog"
-                    className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-mb-bg px-3.5 text-left text-sm text-mb-text-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:text-mb-text sm:text-body"
+                    className="mb-tap relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-mb-bg px-3.5 text-left text-sm text-mb-text-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:text-mb-text sm:text-body"
                 >
                     <span className="truncate">{prompt}</span>
                 </button>
