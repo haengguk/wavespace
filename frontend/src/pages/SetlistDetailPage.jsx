@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Route, Search } from 'lucide-react'
+import { CalendarDays, ChevronRight, MapPin, Route, Search } from 'lucide-react'
 import api from '../api/axios'
 import ConcertBadge from '../components/concert/ConcertBadge'
 import { SetlistFmCredit } from '../components/concert/SourceCredit'
-import { Button, ErrorNotice, Skeleton } from '../components/ui'
+import { BackButton, Button, ErrorNotice, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
 import { formatConcertPeriod } from '../utils/concert'
@@ -103,7 +103,7 @@ function SetlistSets({ setlist }) {
             {numberSets(setlist.sets).map((set, setIndex) => (
                 <section key={setIndex} aria-labelledby={`setlist-set-${setIndex}`}>
                     <h2 id={`setlist-set-${setIndex}`} className="mb-3 text-xl font-semibold text-mb-text">{set.title}</h2>
-                    <ol className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                    <ol className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
                         {set.songs.map(({ song, number }, songIndex) => (
                             <SongRow key={`${songIndex}-${song.name}`} song={song} number={number} artistName={artistName} />
                         ))}
@@ -117,18 +117,16 @@ function SetlistSets({ setlist }) {
 // setlist.fm 아티스트 이름으로 아티스트 페이지 공연 탭을 엶. iTunes 아티스트 ID는 응답에 없음
 const artistConcertsPath = (name) => `/artists/${encodeURIComponent(name)}?tab=concerts`
 
-function BackButton({ artistName }) {
+function SetlistBackButton({ artistName }) {
     const navigate = useNavigate()
     const location = useLocation()
-    const className = 'mb-more -ml-1 inline-flex h-11 items-center gap-0.5 rounded px-1 text-sm font-semibold text-mb-text-2 hover:text-mb-text'
-    const icon = <ChevronLeft className="h-4 w-4" aria-hidden="true" />
     // 바로 들어온 주소면 돌아갈 기록이 없으니 그 아티스트의 공연 탭으로
     if (location.key === 'default') {
         return artistName
-            ? <Link to={artistConcertsPath(artistName)} className={className}>{icon}{artistName}</Link>
-            : <Link to="/concerts" className={className}>{icon}공연</Link>
+            ? <BackButton to={artistConcertsPath(artistName)} label={artistName} />
+            : <BackButton to="/concerts" label="공연" />
     }
-    return <button type="button" onClick={() => navigate(-1)} className={className}>{icon}뒤로</button>
+    return <BackButton onClick={() => navigate(-1)} />
 }
 
 export default function SetlistDetailPage() {
@@ -148,10 +146,10 @@ export default function SetlistDetailPage() {
     const place = data ? [data.venueName, data.cityName, data.countryName].filter(Boolean).join(', ') : ''
 
     return (
-        <div className="mx-auto max-w-[760px] px-4 pb-16 pt-4 md:px-6">
-            <BackButton artistName={artistName} />
+        <div className="mx-auto max-w-[760px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-4">
+            <SetlistBackButton artistName={artistName} />
 
-            <div className="mt-2">
+            <div className="mt-1 md:mt-2">
                 {setlist.state === 'loading' && (
                     <div aria-busy="true">
                         <Skeleton height={40} width="70%" />
@@ -205,21 +203,21 @@ export default function SetlistDetailPage() {
                                 {linkedCount > 0 && <> · Wavespace에 있는 곡 <span className="font-semibold text-mb-text">{linkedCount}</span>개</>}
                             </p>
                             {data.info && (
-                                <p className="mt-4 rounded-lg bg-mb-surface px-4 py-3 text-sm text-mb-text-2">{data.info}</p>
+                                <p className="mt-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm text-mb-text-2">{data.info}</p>
                             )}
                         </header>
 
-                        <div className="mt-10">
+                        <div className="mt-6 md:mt-10">
                             {data.sets.length > 0 ? (
                                 <SetlistSets setlist={data} />
                             ) : (
-                                <p className="rounded-lg bg-mb-surface px-4 py-5 text-sm text-mb-text-2">
+                                <p className="rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-5 text-sm text-mb-text-2">
                                     setlist.fm에 이 공연의 곡 목록이 아직 없습니다.
                                 </p>
                             )}
                         </div>
 
-                        <div className="mt-10 border-t border-mb-border pt-4">
+                        <div className="mt-6 border-t border-mb-border pt-4 md:mt-10">
                             <SetlistFmCredit url={data.url} label={`${artistName ?? ''} setlist on setlist.fm`.trim()} />
                             <p className="mt-1 text-sm text-mb-text-2">곡 순서나 곡명이 틀렸다면 setlist.fm에서 고칠 수 있습니다.</p>
                         </div>

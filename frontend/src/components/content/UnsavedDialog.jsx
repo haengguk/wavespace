@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
-// ui 묶음(index)을 거치면 ui/ReviewDialog가 이 파일을 가져올 때 순환 참조가 생겨 Button 파일을 직접 가져옴
+import { useRef } from 'react'
+// ui 묶음(index)을 거치면 ui/ReviewDialog가 이 파일을 가져올 때 순환 참조가 생겨 직접 가져옴
 import Button from '../ui/Button'
+import DialogShell from '../ui/DialogShell'
 
-// pending 이 있을 때만 마운트. Esc 와 배경 클릭은 편집을 계속하는 쪽으로 처리.
+// pending 이 있을 때만 마운트. Esc와 배경 클릭은 편집을 계속하는 쪽으로 처리
 export default function UnsavedDialog({
     onStay,
     onLeave,
@@ -12,23 +13,17 @@ export default function UnsavedDialog({
     stayLabel = '계속 편집',
 }) {
     const dialogRef = useRef(null)
-
     const stayRef = useRef(null)
 
-    // showModal 은 문서 순서상 첫 단추(나가기)에 초점을 주므로, 열린 뒤에 안전한 쪽으로 옮김
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        stayRef.current?.focus()
-    }, [])
-
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="sheet"
+            animateClose={false}
+            initialFocusRef={stayRef}
             onClose={onStay}
             aria-labelledby="unsaved-title"
             aria-describedby="unsaved-desc"
-            className="mb-dialog w-[min(440px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <div className="p-5">
                 <h2 id="unsaved-title" className="text-xl font-semibold">{title}</h2>
@@ -40,6 +35,6 @@ export default function UnsavedDialog({
                     <Button ref={stayRef} onClick={() => dialogRef.current?.close()}>{stayLabel}</Button>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

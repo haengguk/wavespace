@@ -18,7 +18,7 @@ const BADGE_STYLES = {
 
 function Badge({ tone, children }) {
     return (
-        <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold leading-4 ${BADGE_STYLES[tone]}`}>
+        <span className={`shrink-0 rounded px-1.5 py-0.5 text-sm font-semibold leading-5 ${BADGE_STYLES[tone]}`}>
             {children}
         </span>
     )

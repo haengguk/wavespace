@@ -1,33 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
-import { Button, Card, CoverArt, FilterDisclosure, Skeleton } from '../ui'
+import { Button, Card, CoverArt, FilterDisclosure, SegmentedControl, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
 import { SORT_ITEMS } from './boardFilters'
 
 const TOP_RANKS = 3
-
-function SortToggle({ value, onChange }) {
-    return (
-        <div role="group" aria-label="정렬" className="inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1">
-            {SORT_ITEMS.map((item) => {
-                const active = item.key === value
-                return (
-                    <button
-                        key={item.key}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => onChange(item.key)}
-                        className={`relative rounded-md px-4 py-1.5 text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'bg-mb-surface text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
-                    >
-                        {item.label}
-                    </button>
-                )
-            })}
-        </div>
-    )
-}
-
 const SORT_OPTIONS = SORT_ITEMS.map((item) => ({ value: item.key, label: `${item.label}순` }))
 
 // 넓은 화면은 다른 필터 화면과 같은 '정렬 기준' 펼침 카드, 좁은 화면은 목록 위 칸 나눔 단추
@@ -42,14 +20,12 @@ export function BoardFilterPanel({ sort, onSortChange }) {
                     value={sort}
                     onChange={onSortChange}
                     clearable={false}
+                    defaultOpen
                 />
             </div>
-            <Card className="lg:hidden">
-                <h2 className="text-sm font-semibold text-mb-text">정렬</h2>
-                <div className="mt-2">
-                    <SortToggle value={sort} onChange={onSortChange} />
-                </div>
-            </Card>
+            <div className="lg:hidden">
+                <SegmentedControl label="정렬" items={SORT_ITEMS} value={sort} onChange={onSortChange} className="w-full sm:inline-flex sm:w-auto" />
+            </div>
         </>
     )
 }

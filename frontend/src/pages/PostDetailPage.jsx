@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -8,13 +7,15 @@ import CommentSection from '../components/content/CommentSection'
 import LikeButton from '../components/content/LikeButton'
 import OwnerActions from '../components/content/OwnerActions'
 import ReportButton from '../components/content/ReportButton'
-import { ArtistLink, Avatar, Button, CoverArt, EmptyState, ErrorNotice, Skeleton, UserLink, FIELD_CLASS } from '../components/ui'
+import UnsavedDialog from '../components/content/UnsavedDialog'
+import { ArtistLink, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, Skeleton, UserLink, FIELD_CLASS } from '../components/ui'
 import { formatDateTime } from '../utils/formatDate'
 import { logError } from '../utils/logError'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useUnsavedGuard from '../hooks/useUnsavedGuard'
 
 // 목록 화면과 달리 사이드바 없이 본문·댓글을 가운데 한 단으로
-const PAGE = 'mx-auto max-w-3xl px-4 pb-16 md:px-6'
+const PAGE = 'mx-auto max-w-3xl px-4 pb-8 md:px-6 md:pb-16'
 const FIELD = `${FIELD_CLASS} py-2`
 
 export default function PostDetailPage() {
@@ -36,6 +37,8 @@ export default function PostDetailPage() {
     const [postActionLoading, setPostActionLoading] = useState(false)
     const [confirmPostDelete, setConfirmPostDelete] = useState(false)
     const [postError, setPostError] = useState('')
+    const editDirty = isEditingPost && Boolean(post) && (editTitle !== (post.title || '') || editContent !== (post.content || ''))
+    const { pending: unsavedPending, confirmLeave, stay } = useUnsavedGuard(editDirty)
 
     const goLogin = () => navigate('/login', { state: { from: location } })
 
@@ -165,17 +168,10 @@ export default function PostDetailPage() {
     }
 
     return (
-        <div className={`${PAGE} pt-6`}>
-            <Button
-                variant="ghost"
-                className="-ml-3"
-                onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/board'))}
-            >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                목록
-            </Button>
+        <div className={`${PAGE} pt-2 md:pt-6`}>
+            <BackButton label="목록" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/board'))} />
 
-            <article className="mt-2 rounded-lg bg-mb-surface p-5">
+            <article className="mt-1 rounded-lg border border-mb-border/80 bg-mb-surface p-4 md:mt-2 md:p-5">
                 <div className="flex items-center gap-3">
                     <UserLink decorative userId={post.userId} username={post.username} className="shrink-0">
                         <Avatar name={post.username || '익명'} path={post.avatarPath} size={40} />
@@ -191,7 +187,16 @@ export default function PostDetailPage() {
                 </div>
 
                 {isEditingPost ? (
-                    <form onSubmit={handleUpdatePost} className="mt-4">
+                    <form
+                        onSubmit={handleUpdatePost}
+                        onKeyDown={(event) => {
+                            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing && !postActionLoading) {
+                                event.preventDefault()
+                                event.currentTarget.requestSubmit()
+                            }
+                        }}
+                        className="mt-4"
+                    >
                         <label htmlFor="edit-title" className="block text-title font-semibold">제목</label>
                         <input
                             id="edit-title"
@@ -271,6 +276,7 @@ export default function PostDetailPage() {
                 count={post.commentCount}
                 onChanged={fetchPost}
             />
+            {unsavedPending && <UnsavedDialog onStay={stay} onLeave={confirmLeave} />}
         </div>
     )
 }

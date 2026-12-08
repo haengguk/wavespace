@@ -97,12 +97,12 @@ export default function ConcertsPage() {
     const enter = concerts.changed ? 'mb-rise' : 'mb-fade-in'
 
     return (
-        <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-8 md:px-6">
-            <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display">공연</h1>
+        <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-4 md:px-6 md:pb-16 md:pt-8">
+            <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display-sm">공연</h1>
             <p className="mt-1 text-mb-text-2">KOPIS에 등록된 국내 대중음악 공연입니다.</p>
 
             <Tabs
-                className="mt-6"
+                className="mt-4 md:mt-6"
                 label="공연 상태"
                 idBase="concert-status"
                 value={filters.status}
@@ -123,7 +123,7 @@ export default function ConcertsPage() {
                         </p>
                         {/* 결과가 없으면 빈 상태 안의 버튼이 같은 일을 하므로 하나만 */}
                         {filtered && hasResults && (
-                            <Button variant="ghost" className="h-9 px-3" onClick={resetFilters}>필터 초기화</Button>
+                            <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
                         )}
                     </div>
                 </div>
@@ -161,7 +161,7 @@ export default function ConcertsPage() {
                                     </li>
                                 ))}
                             </ul>
-                            <div className="mt-10 flex justify-center">
+                            <div className="mt-6 flex justify-center md:mt-10">
                                 <Pagination page={filters.page} totalPages={totalPages} onChange={changePage} label="공연 목록 페이지" />
                             </div>
                         </div>

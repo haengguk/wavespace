@@ -128,13 +128,13 @@ export default function BoardPage() {
         >
             <div>
                 {posts.length > 0 && (
-                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
                         {posts.map((post) => <PostRow key={post.id} post={post} now={now} />)}
                     </ul>
                 )}
 
                 {loading && posts.length === 0 && (
-                    <div className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface" aria-busy="true">
+                    <div className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-busy="true">
                         {Array.from({ length: 4 }, (_, index) => (
                             <div key={index} className="flex gap-4 p-4">
                                 <Skeleton width={40} height={40} circle />

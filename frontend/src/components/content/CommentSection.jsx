@@ -287,7 +287,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     }
 
     return (
-        <section id="comments" className="mt-8 scroll-mt-20" aria-labelledby="comments-title">
+        <section id="comments" className="mt-5 scroll-mt-20 md:mt-8" aria-labelledby="comments-title">
             <h2 id="comments-title" className="mb-3 text-xl font-semibold">댓글 {count ?? comments.length}</h2>
 
             <Card>
@@ -327,7 +327,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             {comments.length > 0 ? (
                 <ul className="mt-3 space-y-3">
                     {comments.map((comment) => (
-                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 rounded-lg bg-mb-surface p-4">
+                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 rounded-lg border border-mb-border/80 bg-mb-surface p-4">
                             <div className="flex items-center gap-2">
                                 <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
                                     <Avatar name={comment.username || '익명'} path={comment.avatarPath} size={32} />

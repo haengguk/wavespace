@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, ChevronRight, MapPin } from 'lucide-react'
 import api from '../api/axios'
 import ConcertBadge from '../components/concert/ConcertBadge'
 import ConcertMeta from '../components/concert/ConcertMeta'
@@ -8,7 +8,7 @@ import ConcertPoster from '../components/concert/ConcertPoster'
 import ConcertSetlists from '../components/concert/ConcertSetlists'
 import TicketLinks from '../components/concert/TicketLinks'
 import { KopisCredit } from '../components/concert/SourceCredit'
-import { Button, ErrorNotice, Skeleton } from '../components/ui'
+import { BackButton, Button, ErrorNotice, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
 import { STATUS_LABELS, areaLabel, artistPath, formatConcertPeriod, naverMapUrl } from '../utils/concert'
@@ -42,12 +42,7 @@ function useConcert(kopisId) {
 }
 
 function BackLink() {
-    return (
-        <Link to="/concerts" className="mb-more -ml-1 inline-flex h-11 items-center gap-0.5 rounded px-1 text-sm font-semibold text-mb-text-2 hover:text-mb-text">
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            공연
-        </Link>
-    )
+    return <BackButton to="/concerts" label="공연" />
 }
 
 function DetailSkeleton() {
@@ -120,7 +115,7 @@ function ConcertHeader({ concert }) {
                                 <li key={artist.itunesArtistId ?? artist.name}>
                                     <Link
                                         to={artistPath(artist)}
-                                        className="mb-chip mb-more relative inline-flex h-9 items-center before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] gap-0.5 rounded-full bg-mb-surface pl-3.5 pr-2.5 text-sm font-semibold text-mb-text hover:bg-mb-surface-2"
+                                        className="mb-chip mb-more relative inline-flex h-9 items-center gap-0.5 rounded-full border border-mb-border/80 bg-mb-surface pl-3.5 pr-2.5 text-sm font-semibold text-mb-text before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:bg-mb-surface-2"
                                     >
                                         {artist.name}
                                         <ChevronRight className="mb-more-arrow h-4 w-4 text-mb-text-2" aria-hidden="true" />
@@ -149,10 +144,10 @@ export default function ConcertDetailPage() {
     const showSetlists = data && data.status !== 'UPCOMING' && data.artists.length > 0
 
     return (
-        <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-4 md:px-6">
+        <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-4">
             <BackLink />
 
-            <div className="mt-2">
+            <div className="mt-1 md:mt-2">
                 {concert.state === 'loading' && <DetailSkeleton />}
                 {concert.state === 'error' && (
                     <div className="flex items-center gap-2">
@@ -165,18 +160,11 @@ export default function ConcertDetailPage() {
                     <div className="mb-fade-in">
                         <ConcertHeader concert={data} />
 
-                        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-                            {showTickets && (
-                                <aside aria-labelledby="concert-tickets-heading" className="lg:order-2">
-                                    <h2 id="concert-tickets-heading" className="mb-3 text-xl font-semibold text-mb-text">예매처</h2>
-                                    <TicketLinks links={data.ticketLinks} />
-                                </aside>
-                            )}
-
-                            <div className="min-w-0 space-y-10 lg:order-1">
+                        <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 md:mt-10 md:gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+                            <div className="min-w-0 space-y-6 md:space-y-10">
                                 <section aria-labelledby="concert-info-heading">
                                     <h2 id="concert-info-heading" className="mb-3 text-xl font-semibold text-mb-text">공연 정보</h2>
-                                    <div className="rounded-lg bg-mb-surface p-4 sm:p-5">
+                                    <div className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5">
                                         {pending && (
                                             <p className="mb-4 text-sm text-mb-text-2">
                                                 시간·가격·출연진은 아직 불러오지 못했습니다. 다음 동기화 뒤에 채워집니다.
@@ -201,6 +189,13 @@ export default function ConcertDetailPage() {
 
                                 {showSetlists && <ConcertSetlists kopisId={data.kopisId} />}
                             </div>
+
+                            {showTickets && (
+                                <aside aria-labelledby="concert-tickets-heading" className="row-start-1 lg:row-start-auto">
+                                    <h2 id="concert-tickets-heading" className="mb-3 text-xl font-semibold text-mb-text">예매처</h2>
+                                    <TicketLinks links={data.ticketLinks} />
+                                </aside>
+                            )}
                         </div>
                     </div>
                 )}

@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { ArrowLeft, Music, X } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { Music, X } from 'lucide-react'
 import api from '../api/axios'
 import AttachedSongCard from '../components/board/AttachedSongCard'
 import UnsavedDialog from '../components/content/UnsavedDialog'
 import PickDialog from '../components/profile/PickDialog'
 import { useToast } from '../context/toastState'
-import { Button, ErrorNotice, SubmitButton } from '../components/ui'
+import { BackButton, Button, ErrorNotice, SubmitButton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { kick } from '../utils/kick'
@@ -160,13 +160,7 @@ export default function PostWritePage() {
             <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="pb-16">
                 <div className="sticky top-16 z-30 border-b border-mb-border bg-mb-surface">
                     <div className="mx-auto grid h-14 max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 md:px-6">
-                        <Link
-                            to="/board"
-                            className="-ml-2 inline-flex h-11 items-center gap-1.5 justify-self-start rounded-lg px-2 text-title font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
-                        >
-                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                            커뮤니티
-                        </Link>
+                        <BackButton to="/board" label="커뮤니티" className="justify-self-start" />
                         <h1 className="text-lead font-semibold text-mb-text">새 글</h1>
                         <SubmitButton
                             status={status}
@@ -180,7 +174,7 @@ export default function PostWritePage() {
                 </div>
 
                 <div className="mx-auto max-w-[760px] px-4 pt-6 md:px-6">
-                    <div className="flex min-h-[calc(100dvh-64px-56px-24px-64px)] flex-col rounded-lg bg-mb-surface">
+                    <div className="flex min-h-[calc(100dvh-64px-56px-24px-64px)] flex-col rounded-lg border border-mb-border/80 bg-mb-surface">
                         <div className="flex flex-1 cursor-text flex-col px-5 pb-6 pt-6 sm:px-8 sm:pt-8" onClick={focusBody}>
                             {song && (
                                 <AttachedSongCard
@@ -214,7 +208,7 @@ export default function PostWritePage() {
                                 aria-describedby={attempted && errors.title ? 'post-title-error' : undefined}
                                 autoComplete="off"
                                 placeholder="제목"
-                                className="w-full bg-transparent text-headline-sm font-bold leading-tight text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none sm:text-headline"
+                                className="-mx-1 w-full rounded bg-transparent px-1 text-headline-sm font-bold leading-tight text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mb-accent sm:text-headline"
                             />
                             {attempted && <ErrorNotice id="post-title-error" className="mt-2">{errors.title}</ErrorNotice>}
 
@@ -232,7 +226,7 @@ export default function PostWritePage() {
                                 aria-describedby={attempted && errors.content ? 'post-content-error' : undefined}
                                 rows={8}
                                 placeholder={song ? '이 곡에 대한 이야기를 자유롭게 적어 보세요.' : '요즘 듣는 음악, 추천하고 싶은 앨범을 자유롭게 적어 보세요.'}
-                                className="min-h-[200px] w-full resize-none overflow-hidden bg-transparent text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
+                                className="-mx-1 min-h-[200px] w-full resize-none overflow-hidden rounded bg-transparent px-1 text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mb-accent"
                             />
                         </div>
 

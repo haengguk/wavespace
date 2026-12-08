@@ -20,6 +20,7 @@ const MAX_DETAILS = 1000
 export default function ReportButton({ targetType, targetId, label = '신고' }) {
     const { user } = useAuth()
     const dialogRef = useRef(null)
+    const pressedBackdrop = useRef(false)
     const [reason, setReason] = useState('')
     const [details, setDetails] = useState('')
     const [error, setError] = useState('')
@@ -73,12 +74,19 @@ export default function ReportButton({ targetType, targetId, label = '신고' })
             <dialog
                 ref={dialogRef}
                 aria-labelledby={titleId}
+                onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
+                onClick={(event) => {
+                    if (event.target === dialogRef.current && pressedBackdrop.current) {
+                        if (status === 'done') close()
+                        else askClose()
+                    }
+                }}
                 onCancel={(event) => {
                     if (status !== 'loading' && !edited) return
                     event.preventDefault()
                     askClose()
                 }}
-                className="w-[min(520px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
+                className="mb-dialog w-[min(520px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
             >
                 {status === 'done' ? (
                     <div className="p-5">
