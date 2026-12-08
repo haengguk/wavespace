@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { handleReportGroup } from '../../api/admin'
-import { Button, ErrorNotice } from '../ui'
+import { Button, DialogShell, ErrorNotice } from '../ui'
 import { logError } from '../../utils/logError'
 import { suspendDays, suspendLabel, targetNoun, withObjectParticle } from './reportLabels'
 
@@ -17,13 +17,6 @@ export default function ReportActionDialog({ group, action, note, suspend, reaso
     const author = group.target.author?.username
     const suspending = suspend !== 'none'
     const trimmedNote = note.trim()
-
-    // showModal은 첫 단추(실행 쪽)에 초점을 주므로 열린 뒤 취소로 옮김
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        cancelRef.current?.focus()
-    }, [])
 
     const confirm = async () => {
         setBusy(true)
@@ -47,13 +40,16 @@ export default function ReportActionDialog({ group, action, note, suspend, reaso
     const title = hide ? `이 ${withObjectParticle(noun)} 숨기시겠습니까?` : `신고 ${group.reportCount}건을 기각하시겠습니까?`
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="modal"
+            sizeClass="w-[min(480px,calc(100%-32px))]"
+            preventClose={busy}
+            animateClose={false}
+            initialFocusRef={cancelRef}
             onClose={onCancel}
-            onCancel={(event) => { if (busy) event.preventDefault() }}
             aria-labelledby={titleId}
             aria-describedby={descId}
-            className="mb-dialog w-[min(480px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <div className="p-5">
                 <h2 id={titleId} className="text-xl font-semibold">{title}</h2>
@@ -91,6 +87,6 @@ export default function ReportActionDialog({ group, action, note, suspend, reaso
                     <Button ref={cancelRef} variant="secondary" disabled={busy} onClick={() => dialogRef.current?.close()}>취소</Button>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

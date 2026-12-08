@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
 import api from '../../api/axios'
-import { Button, ErrorNotice } from '../ui'
+import { Button, DialogShell, ErrorNotice } from '../ui'
 import { MAX_ZOOM, MIN_ZOOM, clamp, clampOffset, renderCrop } from '../../utils/avatarCrop'
 import { logError } from '../../utils/logError'
 
@@ -22,12 +22,6 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
     const width = image.naturalWidth
     const height = image.naturalHeight
     const short = Math.min(width, height)
-
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        viewRef.current?.focus()
-    }, [])
 
     const applyZoom = useCallback((next) => {
         const nextZoom = clamp(next, MIN_ZOOM, MAX_ZOOM)
@@ -113,13 +107,16 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
     }
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="modal"
+            sizeClass="w-[min(400px,calc(100%-32px))]"
+            closeOnBackdrop={false}
+            preventClose={saving}
+            initialFocusRef={viewRef}
             onClose={onCancel}
-            onCancel={(event) => { if (saving) event.preventDefault() }}
             aria-labelledby="avatar-crop-title"
             aria-describedby="avatar-crop-desc"
-            className="mb-dialog w-[min(400px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <div className="p-5">
                 <h2 id="avatar-crop-title" className="text-xl font-semibold">사진 자르기</h2>
@@ -193,6 +190,6 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
                     <Button loading={saving} onClick={handleSave}>{saving ? '올리는 중' : '저장'}</Button>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

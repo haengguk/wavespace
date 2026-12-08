@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import ReportButton from './ReportButton'
@@ -13,7 +13,7 @@ describe('ReportButton', () => {
 
         await events.click(screen.getByRole('button', { name: '신고' }))
         await events.click(screen.getByRole('button', { name: '취소' }))
-        expect(reportDialog().open).toBe(false)
+        await waitFor(() => expect(screen.queryByText('콘텐츠 신고')).toBeNull())
         expect(screen.queryByRole('heading', { name: '신고를 그만두시겠습니까?' })).toBeNull()
 
         await events.click(screen.getByRole('button', { name: '신고' }))
@@ -27,6 +27,6 @@ describe('ReportButton', () => {
 
         await events.click(screen.getByRole('button', { name: '취소' }))
         await events.click(screen.getByRole('button', { name: '버리고 닫기' }))
-        expect(reportDialog().open).toBe(false)
+        await waitFor(() => expect(screen.queryByText('콘텐츠 신고')).toBeNull())
     })
 })

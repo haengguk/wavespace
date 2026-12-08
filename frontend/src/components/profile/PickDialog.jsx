@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
-import { CoverArt, ErrorNotice, Skeleton } from '../ui'
-
-const CLOSE_MS = 150
+import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
 
 function ResultRow({ item, taken, takenLabel, pickLabel, onPick }) {
     return (
@@ -45,30 +43,9 @@ export default function PickDialog({
 }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const [closing, setClosing] = useState(false)
     const [query, setQuery] = useState('')
     const trimmed = query.trim()
     const { albums, songs, error, stale } = useSearchResults(query)
-
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        inputRef.current?.focus()
-        return () => clearTimeout(closeTimerRef.current)
-    }, [])
-
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
 
     // iTunes 번호가 없는 내부 곡은 서버에 보낼 수 없어 제외
     const albumItems = types.includes('ALBUM') ? albums.map((album) => ({ ...album, type: 'ALBUM' })) : []
@@ -86,26 +63,20 @@ export default function PickDialog({
     ].filter((group) => group.items.length > 0)
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="fullscreen"
+            sizeClass="w-[min(520px,calc(100%-32px))]"
+            initialFocusRef={inputRef}
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-labelledby="pick-dialog-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(520px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[min(620px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
                 <div className="flex items-center justify-between gap-2 pl-5 pr-2 pt-3">
                     <h2 id="pick-dialog-title" className="min-w-0 truncate text-xl font-semibold">{title}</h2>
                     <button
                         type="button"
-                        onClick={requestClose}
+                        onClick={() => dialogRef.current?.close()}
                         aria-label="닫기"
                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
@@ -127,7 +98,7 @@ export default function PickDialog({
                     />
                 </div>
 
-                <div className="min-h-[200px] flex-1 overflow-y-auto pb-2" aria-busy={stale || undefined}>
+                <div className="min-h-[200px] flex-1 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]" aria-busy={stale || undefined}>
                     {notice && <ErrorNotice className="px-5 pt-3">{notice}</ErrorNotice>}
                     {!trimmed && <p className="px-5 py-8 text-center text-mb-text-2">{hint}</p>}
                     {loadingEmpty && (
@@ -152,6 +123,6 @@ export default function PickDialog({
                     ))}
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

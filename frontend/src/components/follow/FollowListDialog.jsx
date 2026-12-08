@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { usePagedList } from '../../hooks/usePagedList'
-import { Avatar, Button, ErrorNotice, Skeleton, Tabs, UserLink, tabPanelProps } from '../ui'
+import { Avatar, Button, DialogShell, ErrorNotice, Skeleton, Tabs, UserLink, tabPanelProps } from '../ui'
 import FollowButton from './FollowButton'
 
-const CLOSE_MS = 150
 const PAGE_SIZE = 20
 const TAB_ITEMS = [
     { key: 'followers', label: '팔로워' },
@@ -80,49 +79,22 @@ function FollowRows({ userId, tab, mine, onMyFollowingChange }) {
 // 내 목록에서 사람을 팔로우·언팔로우하면 내 팔로잉 수가 바뀌므로 onMyFollowingChange로 알림.
 export default function FollowListDialog({ userId, username, initialTab = 'followers', mine = false, onMyFollowingChange, onClose }) {
     const dialogRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const [closing, setClosing] = useState(false)
     const [tab, setTab] = useState(initialTab)
 
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        return () => clearTimeout(closeTimerRef.current)
-    }, [])
-
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
-
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="sheet"
+            sizeClass="w-[min(480px,calc(100%-32px))]"
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-labelledby="follow-dialog-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(480px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
         >
             <div className="flex max-h-[min(640px,calc(100dvh-48px))] flex-col">
                 <div className="flex items-center justify-between gap-2 pl-5 pr-2 pt-3">
                     <h2 id="follow-dialog-title" className="min-w-0 truncate text-xl font-semibold [overflow-wrap:anywhere]">{username}</h2>
                     <button
                         type="button"
-                        onClick={requestClose}
+                        onClick={() => dialogRef.current?.close()}
                         aria-label="닫기"
                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
@@ -134,6 +106,6 @@ export default function FollowListDialog({ userId, username, initialTab = 'follo
                     <FollowRows key={tab} userId={userId} tab={tab} mine={mine} onMyFollowingChange={onMyFollowingChange} />
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

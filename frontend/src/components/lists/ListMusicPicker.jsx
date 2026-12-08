@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
-import { Button, ErrorNotice, Skeleton, SubjectArt } from '../ui'
+import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt } from '../ui'
 import { itemKey, itemSub } from './listItemUtils'
 
-const CLOSE_MS = 150
 const BASE_ALBUMS = 5
 const BASE_SONGS = 6
 const MORE_ALBUMS = 10
@@ -69,8 +68,7 @@ const fromSong = (song) => ({
 export default function ListMusicPicker({ initial, max, onDone, onClose }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const [closing, setClosing] = useState(false)
+    const doneRef = useRef(false)
     const [query, setQuery] = useState('')
     const [selection, setSelection] = useState(initial)
     const [notice, setNotice] = useState('')
@@ -85,23 +83,11 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
         songLimit: songsOpen ? MORE_SONGS : BASE_SONGS,
     })
 
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        inputRef.current?.focus()
-        return () => clearTimeout(closeTimerRef.current)
-    }, [])
-
     const close = (apply) => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
+        if (doneRef.current) return
+        doneRef.current = true
         if (apply) onDone(selection)
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
+        dialogRef.current?.close()
     }
 
     const selectedKeys = new Set(selection.map(itemKey))
@@ -131,15 +117,14 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
     const loadingEmpty = trimmed !== '' && stale && albumEntries.length === 0 && songEntries.length === 0
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="fullscreen"
+            sizeClass="w-[min(560px,calc(100%-32px))]"
+            closeOnBackdrop={false}
+            initialFocusRef={inputRef}
             onClose={onClose}
-            onCancel={(event) => {
-                event.preventDefault()
-                close(false)
-            }}
             aria-labelledby="list-picker-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(560px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex h-[min(760px,calc(100dvh-48px))] flex-col max-md:h-full">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-2">
@@ -232,6 +217,6 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                     </p>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

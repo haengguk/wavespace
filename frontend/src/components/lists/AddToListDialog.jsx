@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import api from '../../api/axios'
 import { logError } from '../../utils/logError'
-import { Button, ErrorNotice, Skeleton, FIELD_CLASS } from '../ui'
+import { Button, DialogShell, ErrorNotice, Skeleton, FIELD_CLASS } from '../ui'
 
-const CLOSE_MS = 150
 const MAX_TITLE = 100
 const FIELD = `${FIELD_CLASS} py-2`
 
@@ -12,12 +11,9 @@ const FIELD = `${FIELD_CLASS} py-2`
 // 이미 담긴 리스트는 서버가 contains 로 알려 주며, 항목 삭제 API가 없어 여기서는 담기만 지원.
 export default function AddToListDialog({ type, itunesId, targetTitle, onClose }) {
     const dialogRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const pressedBackdrop = useRef(false)
     const titleInputRef = useRef(null)
     const openCreateRef = useRef(null)
     const restoreFocusRef = useRef(false)
-    const [closing, setClosing] = useState(false)
     const [lists, setLists] = useState([])
     const [state, setState] = useState('loading')
     const [busyId, setBusyId] = useState(null)
@@ -42,10 +38,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
     }, [type, itunesId])
 
     useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
         load()
-        return () => clearTimeout(closeTimerRef.current)
     }, [load])
 
     useEffect(() => {
@@ -56,17 +49,6 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             openCreateRef.current?.focus()
         }
     }, [creating, state])
-
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
 
     const addTo = async (list) => {
         if (busyId || list.contains) return
@@ -119,19 +101,12 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
     }
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="fullscreen"
+            sizeClass="w-[min(480px,calc(100%-32px))]"
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-labelledby="add-to-list-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(480px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[min(560px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
                 <div className="flex items-start justify-between gap-2 pl-5 pr-2 pt-3">
@@ -141,7 +116,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                     </div>
                     <button
                         type="button"
-                        onClick={requestClose}
+                        onClick={() => dialogRef.current?.close()}
                         aria-label="닫기"
                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
@@ -223,6 +198,6 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                     </div>
                 )}
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

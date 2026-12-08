@@ -14,6 +14,7 @@ const DialogShell = forwardRef(function DialogShell({
     variant = 'modal',
     sizeClass = 'w-[min(440px,calc(100%-32px))]',
     preventClose = false,
+    closeOnBackdrop = true,
     animateClose = true,
     onClose,
     onRequestClose,
@@ -28,12 +29,8 @@ const DialogShell = forwardRef(function DialogShell({
     const dragRef = useRef({ active: false, startY: 0, deltaY: 0 })
     const [closing, setClosing] = useState(false)
 
-    const requestClose = () => {
+    const performClose = () => {
         if (preventClose) return
-        if (onRequestClose) {
-            onRequestClose()
-            return
-        }
         const dialog = dialogRef.current
         if (!dialog || closeTimerRef.current) return
         if (!animateClose || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -42,6 +39,15 @@ const DialogShell = forwardRef(function DialogShell({
         }
         setClosing(true)
         closeTimerRef.current = window.setTimeout(() => dialog.close(), CLOSE_MS)
+    }
+
+    const requestClose = () => {
+        if (preventClose) return
+        if (onRequestClose) {
+            onRequestClose()
+            return
+        }
+        performClose()
     }
 
     const handleGrabDown = (event) => {
@@ -73,7 +79,7 @@ const DialogShell = forwardRef(function DialogShell({
     }
 
     useImperativeHandle(ref, () => ({
-        close: requestClose,
+        close: performClose,
         closeNow: () => dialogRef.current?.close(),
         node: dialogRef.current,
     }))
@@ -91,7 +97,7 @@ const DialogShell = forwardRef(function DialogShell({
             onClose={onClose}
             onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
             onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
+                if (closeOnBackdrop && event.target === dialogRef.current && pressedBackdrop.current) requestClose()
             }}
             onCancel={(event) => {
                 event.preventDefault()
