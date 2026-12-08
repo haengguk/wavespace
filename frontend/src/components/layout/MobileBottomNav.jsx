@@ -5,14 +5,14 @@ import { useAuth } from '../../context/authState'
 import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
 
 const DISCOVER_PREFIXES = ['/songs', '/rankings', '/new-releases', '/albums', '/artists']
-const COMMUNITY_PREFIXES = ['/board', '/lists', '/reviews', '/concerts', '/setlists']
+const COMMUNITY_PREFIXES = ['/board', '/lists', '/reviews', '/concerts', '/setlists', '/members']
 
 const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
 const TAB_CLASS = (active) =>
-    `flex h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+    `flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
 
-// 모바일(<md) 엄지 영역 고정 5탭 내비게이션. 온보딩·글쓰기·이메일 인증 대기에서는 숨김
+// 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기에서는 숨김
 export default function MobileBottomNav() {
     const { user } = useAuth()
     const { pathname } = useLocation()
@@ -61,19 +61,19 @@ export default function MobileBottomNav() {
                     <Search className="h-5 w-5" aria-hidden="true" />
                     <span>찾기</span>
                 </Link>
-                <button
-                    type="button"
-                    onClick={handleRate}
-                    onPointerEnter={preloadQuickReview}
-                    onFocus={preloadQuickReview}
-                    aria-haspopup={user ? 'dialog' : undefined}
-                    className="flex h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none text-mb-accent-text focus-visible:outline-offset-[-2px]"
-                >
-                    <span className="flex h-7 w-10 items-center justify-center rounded-full bg-mb-accent text-white">
-                        <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-                    </span>
-                    <span>평가</span>
-                </button>
+                <div className="flex h-14 items-center justify-center">
+                    <button
+                        type="button"
+                        onClick={handleRate}
+                        onPointerEnter={preloadQuickReview}
+                        onFocus={preloadQuickReview}
+                        aria-label="곡·앨범 평가하기"
+                        aria-haspopup={user ? 'dialog' : undefined}
+                        className="mb-press relative flex h-10 w-10 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover focus-visible:outline-offset-2 before:absolute before:-inset-0.5 before:content-['']"
+                    >
+                        <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
+                    </button>
+                </div>
                 <Link to="/board" aria-current={communityActive ? 'page' : undefined} className={TAB_CLASS(communityActive)}>
                     <MessageSquare className="h-5 w-5" aria-hidden="true" />
                     <span>커뮤니티</span>

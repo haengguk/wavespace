@@ -46,7 +46,7 @@ function MenuLink({ link, location, linkClassName }) {
         <Link
             to={link.to}
             aria-current={current ? 'page' : undefined}
-            className={`group flex h-11 items-center gap-3 rounded-md ${linkClassName} ${current ? 'font-semibold text-mb-accent-text' : 'text-mb-text'}`}
+            className={`group flex h-11 items-center gap-3 rounded-md ${linkClassName} ${current ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`}
         >
             <Icon
                 className={`h-[18px] w-[18px] shrink-0 ${current ? '' : 'text-mb-text-2 group-hover:text-mb-text'}`}
@@ -58,13 +58,18 @@ function MenuLink({ link, location, linkClassName }) {
     )
 }
 
-function MenuLinks({ location, linkClassName, dividerClassName = '' }) {
+function MenuLinks({ location, linkClassName, dividerClassName = '', excludeBrowse = false }) {
+    const browseLinks = excludeBrowse ? BROWSE_LINKS.filter((link) => link.key !== 'browse') : BROWSE_LINKS
     const renderLink = (link) => (
         <li key={link.key}><MenuLink link={link} location={location} linkClassName={linkClassName} /></li>
     )
+    // 모바일 시트는 '음악 찾기'가 빠져 신보·순위를 구분선 없이 한 묶음으로 배치
+    if (excludeBrowse) {
+        return <ul>{[...browseLinks, ...RANKING_LINKS].map(renderLink)}</ul>
+    }
     return (
         <>
-            <ul>{BROWSE_LINKS.map(renderLink)}</ul>
+            <ul>{browseLinks.map(renderLink)}</ul>
             {/* 찾기와 순위 바로가기의 경계 */}
             <ul aria-label="순위" className={`relative mt-1.5 pt-1.5 before:absolute before:inset-x-0 before:top-0 before:border-t before:border-mb-border before:content-[''] ${dividerClassName}`}>
                 {RANKING_LINKS.map(renderLink)}
@@ -196,19 +201,22 @@ export function MusicMenu({ linkClassName }) {
     )
 }
 
-// 모바일 시트에서는 접지 않고 '음악' 제목 아래에 늘 펼쳐 둠
-export function MusicSheetLinks({ linkClassName }) {
+// 모바일 시트에서는 접지 않고 '음악' 카테고리 라벨 아래에 한 묶음으로 펼쳐 둠
+export function MusicSheetLinks({ excludeBrowse = false }) {
     const location = useLocation()
     const titleId = useId()
     return (
-        <>
-            <p id={titleId} className={`flex h-12 items-center ${linkClassName(isMusicPath(location.pathname))}`}>
+        <div>
+            <p id={titleId} className="px-3 pb-1 pt-1.5 text-xs font-semibold text-mb-text-2">
                 음악
             </p>
-            <div role="group" aria-labelledby={titleId} className="mb-1">
-                {/* 시트 아래쪽 구역 구분선과 헷갈리지 않도록 항목 들여쓰기부터 선 시작 */}
-                <MenuLinks location={location} linkClassName="px-3 text-body" dividerClassName="before:left-3" />
+            <div role="group" aria-labelledby={titleId}>
+                <MenuLinks
+                    location={location}
+                    linkClassName="px-3 text-body hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
+                    excludeBrowse={excludeBrowse}
+                />
             </div>
-        </>
+        </div>
     )
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { LogOut, Menu, Plus, Search, User, X } from 'lucide-react'
+import { ListMusic, LogOut, Menu, MessageSquareText, Search, Settings, ShieldCheck, Ticket, User, Users, X } from 'lucide-react'
 import { SITE_NAME } from '../../brand'
 import { useAuth } from '../../context/authState'
 import useUnreadCount from '../../hooks/useUnreadCount'
@@ -11,7 +11,7 @@ import BrandLogo from './BrandLogo'
 import { MusicMenu, MusicSheetLinks } from './MusicMenu'
 import NotificationBell, { CountBadge } from './NotificationBell'
 import QuickReviewButton from './QuickReviewButton'
-import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog, preloadQuickReview } from '../../utils/quickReview'
+import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog } from '../../utils/quickReview'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
 
 // 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림
@@ -21,16 +21,22 @@ const NAV_LINKS = [
     { name: '공연', path: '/concerts' },
     { name: '커뮤니티', path: '/board' },
 ]
+// 모바일 햄버거 메뉴는 하단 탭바(홈·찾기·+·커뮤니티·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
+const MOBILE_EXTRA_LINKS = [
+    { name: '리뷰', path: '/reviews', icon: MessageSquareText },
+    { name: '리스트', path: '/lists', icon: ListMusic },
+    { name: '공연', path: '/concerts', icon: Ticket },
+    { name: '회원', path: '/members', icon: Users },
+]
 
 // 콘솔 어느 화면에서나 활성(NavLink 기본 하위 경로 일치). 배지는 신고 대기 수
 const ADMIN_LINK = { name: '관리', path: '/admin' }
 
-const navLinkClass = (active) =>
-    `text-title font-semibold transition-colors ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
 const desktopNavLinkClass = (active) =>
     `inline-flex h-10 items-center rounded-lg px-3 text-title font-semibold transition-colors ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
-const menuLinkClass = ({ isActive }) => navLinkClass(isActive)
 const desktopMenuLinkClass = ({ isActive }) => desktopNavLinkClass(isActive)
+const mobileSheetLinkClass = ({ isActive }) =>
+    `group flex h-11 items-center gap-3 rounded-md px-3 text-body transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${isActive ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -242,21 +248,25 @@ export default function Navbar() {
                     )}
                 </div>
 
+                {/* 모바일 상단 우측: 검색은 하단 '찾기' 탭으로 이동해 알림과 메뉴만 간결하게 배치 */}
                 <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:hidden">
-                    {!onLanding && <SearchIconButton onOpen={() => setPaletteOpen(true)} className="flex" />}
                     {user && <NotificationBell count={unreadCount} closeSignal={bellCloseSignal} onBeforeOpen={() => setSheetOpen(false)} />}
                     <button
                         ref={sheetButtonRef}
                         type="button"
-                        onClick={() => {
+                        onClick={(event) => {
                             if (!sheetOpen) setBellCloseSignal((n) => n + 1)
+                            // 터치·포인터 클릭 시 닫기 버튼에 기본 포커스 링이 남지 않도록 해제
+                            if (event.detail > 0) event.currentTarget.blur()
                             setSheetOpen((open) => !open)
                         }}
                         aria-label={`${sheetOpen ? '메뉴 닫기' : '메뉴 열기'}${isAdmin && pendingReports > 0 ? `, 신고 처리 대기 ${pendingReports}건` : ''}`}
                         aria-expanded={sheetOpen}
-                        className="relative flex h-11 w-11 items-center justify-center rounded-lg text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
+                        className="relative flex h-11 w-11 items-center justify-center rounded-lg text-mb-text hover:bg-mb-surface-2 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mb-accent"
                     >
-                        {sheetOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+                        <span key={sheetOpen ? 'close' : 'menu'} className="mb-play-swap flex items-center justify-center">
+                            {sheetOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+                        </span>
                         {isAdmin && !sheetOpen && <CountBadge count={pendingReports} className="absolute right-0.5 top-0.5" />}
                     </button>
                 </div>
@@ -275,55 +285,80 @@ export default function Navbar() {
 
             {sheetOpen && (
                 <>
-                    <div aria-hidden="true" onClick={() => setSheetOpen(false)} className="fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden" />
+                    <div
+                        aria-hidden="true"
+                        onClick={() => setSheetOpen(false)}
+                        className="mb-backdrop-in fixed inset-x-0 bottom-0 top-16 z-40 bg-black/35 md:hidden"
+                    />
                     <nav
                         aria-label="모바일 메뉴"
                         onClick={(event) => { if (event.target.closest('a')) setSheetOpen(false) }}
-                        className="relative z-10 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-mb-border bg-mb-surface px-4 pb-[calc(1rem+var(--mb-bottom-h))] pt-2 md:hidden"
+                        className="mb-drawer-in fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 md:hidden"
                     >
-                    {user && (
-                        <button
-                            type="button"
-                            onClick={() => { setSheetOpen(false); setReviewOpen(true) }}
-                            onPointerEnter={preloadQuickReview}
-                            aria-haspopup="dialog"
-                            className="flex h-12 w-full items-center gap-2 text-title font-semibold text-mb-text sm:hidden"
-                        >
-                            <Plus className="h-5 w-5 text-mb-accent-text" strokeWidth={2.25} aria-hidden="true" />
-                            곡·앨범 평가하기
-                        </button>
-                    )}
-                    <MusicSheetLinks linkClassName={navLinkClass} />
-                    {NAV_LINKS.map((link) => (
-                        <NavLink key={link.path} to={link.path} className={(state) => `flex h-12 items-center ${menuLinkClass(state)}`}>
-                            {link.name}
-                        </NavLink>
-                    ))}
-                    {isAdmin && (
-                        <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={(state) => `flex h-12 items-center gap-1.5 ${menuLinkClass(state)}`}>
-                            {ADMIN_LINK.name}
-                            <CountBadge count={pendingReports} />
-                        </NavLink>
-                    )}
-                    <div className="mt-1 border-t border-mb-border pt-2">
-                        {loading ? (
-                            <div className="h-12" aria-hidden="true" />
-                        ) : user ? (
-                            <>
-                                <div className="flex h-12 items-center gap-2">
-                                    <Avatar name={user.username} path={user.avatarPath} size={32} />
-                                    <span className="font-semibold text-mb-text">{user.username}</span>
+                        <MusicSheetLinks excludeBrowse />
+                        <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">
+                            {MOBILE_EXTRA_LINKS.map((link) => {
+                                const Icon = link.icon
+                                return (
+                                    <NavLink key={link.path} to={link.path} className={mobileSheetLinkClass}>
+                                        {({ isActive }) => (
+                                            <>
+                                                <Icon
+                                                    className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
+                                                    strokeWidth={2}
+                                                    aria-hidden="true"
+                                                />
+                                                {link.name}
+                                            </>
+                                        )}
+                                    </NavLink>
+                                )
+                            })}
+                            {isAdmin && (
+                                <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={mobileSheetLinkClass}>
+                                    {({ isActive }) => (
+                                        <>
+                                            <ShieldCheck
+                                                className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
+                                            <span className="flex items-center gap-1.5">
+                                                {ADMIN_LINK.name}
+                                                <CountBadge count={pendingReports} />
+                                            </span>
+                                        </>
+                                    )}
+                                </NavLink>
+                            )}
+                        </div>
+                        <div className="mt-2 border-t border-mb-border/80 pt-3">
+                            {loading ? (
+                                <div className="h-11" aria-hidden="true" />
+                            ) : user ? (
+                                <>
+                                    <div className="flex items-center gap-3 rounded-xl border border-mb-border/60 bg-mb-bg p-3">
+                                        <Avatar name={user.username} path={user.avatarPath} size={36} />
+                                        <span className="min-w-0 truncate text-title font-semibold text-mb-text">{user.username}</span>
+                                    </div>
+                                    <div className="mt-1.5 space-y-0.5">
+                                        <Link to="/profile/edit" className="group flex h-11 items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                            <Settings className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
+                                            프로필 설정
+                                        </Link>
+                                        <button type="button" onClick={handleLogout} className="group flex h-11 w-full items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                            <LogOut className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
+                                            로그아웃
+                                        </button>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex gap-2 py-1">
+                                    <Button variant="secondary" to="/login" className="flex-1">로그인</Button>
+                                    <Button to="/signup" className="flex-1">회원가입</Button>
                                 </div>
-                                <Link to="/profile" className="flex h-12 items-center text-body text-mb-text">내 프로필</Link>
-                                <button type="button" onClick={handleLogout} className="flex h-12 w-full items-center text-body text-mb-text">로그아웃</button>
-                            </>
-                        ) : (
-                            <div className="flex gap-2 py-2">
-                                <Button variant="secondary" to="/login" className="flex-1">로그인</Button>
-                                <Button to="/signup" className="flex-1">회원가입</Button>
-                            </div>
-                        )}
-                    </div>
+                            )}
+                        </div>
                     </nav>
                 </>
             )}

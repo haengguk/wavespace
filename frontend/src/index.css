@@ -299,7 +299,7 @@ h1[tabindex='-1']:focus-visible {
   --mb-onboarding-pb: env(safe-area-inset-bottom);
 }
 html[data-bottom-nav] {
-  --mb-bottom-nav-h: calc(61px + env(safe-area-inset-bottom));
+  --mb-bottom-nav-h: calc(57px + env(safe-area-inset-bottom));
   --mb-player-safe-pb: 0px;
 }
 html[data-player] {
@@ -486,6 +486,14 @@ body { padding-bottom: var(--mb-bottom-h); }
   to { opacity: 1; transform: none; }
 }
 .mb-play-swap { animation: mb-play-swap var(--mb-dur-2) var(--mb-ease-enter) both; }
+
+/* 모바일 햄버거 메뉴 드로어 열림 전환 */
+@keyframes mb-drawer-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+.mb-drawer-in { animation: mb-drawer-in var(--mb-dur-3) var(--mb-ease-enter) both; }
+.mb-backdrop-in { animation: mb-step-fade var(--mb-dur-2) var(--mb-ease-enter) both; }
 
 /* 좋아요 하트: 눌렸다가(세로로 납작) 튀어 오른다 */
 @keyframes mb-heart-on {
@@ -865,7 +873,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-anchor { transition: background-color var(--mb-dur-2) linear; }
   dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
   dialog.mb-sheet, dialog.mb-sheet[open], dialog.mb-sheet[open].mb-dialog-closing { transform: none; }
-  .mb-shake, .mb-bell-ring, .mb-play-swap { animation: none; }
+  .mb-shake, .mb-bell-ring, .mb-play-swap, .mb-drawer-in, .mb-backdrop-in { animation: none; }
   .mb-play-btn, .mb-play-btn:hover, .mb-play-btn:active { transition: none; transform: none; }
 }
 

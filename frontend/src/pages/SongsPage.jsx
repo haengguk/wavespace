@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Clock, X } from 'lucide-react'
+import { ChevronRight, Clock, Users, X } from 'lucide-react'
 import api from '../api/axios'
 import GenreBrowser from '../components/song/GenreBrowser'
 import { artistSubjectPath } from '../utils/reviewSubject'
@@ -191,7 +191,17 @@ export default function SongsPage() {
 
     return (
         <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-4 md:px-6 md:pb-16 md:pt-8">
-            <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display-sm">음악 찾기</h1>
+            <div className="flex items-center justify-between gap-3">
+                <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display-sm">음악 찾기</h1>
+                <Link
+                    to="/members"
+                    className="mb-more inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-mb-text-2 hover:text-mb-accent-text"
+                >
+                    <Users className="h-4 w-4" aria-hidden="true" />
+                    회원 찾기
+                    <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
+                </Link>
+            </div>
 
             <Tabs className="mt-4" label="검색 대상" idBase="song-search" value={type} onChange={handleTypeChange} items={TYPE_ITEMS} />
 

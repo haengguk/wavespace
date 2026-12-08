@@ -5,7 +5,7 @@ import { OPEN_QUICK_REVIEW_EVENT } from '../../utils/quickReview'
 import MobileBottomNav from './MobileBottomNav'
 
 describe('MobileBottomNav', () => {
-    it('5개 하단 탭을 표시하고 로그인 상태에서 평가 탭이 빠른 평가 이벤트를 보냄', async () => {
+    it('5개 하단 슬롯을 표시하고 로그인 상태에서 중앙 + 버튼이 빠른 평가 이벤트를 보냄', async () => {
         const onQuickReview = vi.fn()
         window.addEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReview)
         try {
@@ -18,7 +18,7 @@ describe('MobileBottomNav', () => {
             expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
             expect(document.documentElement.dataset.bottomNav).toBe('1')
 
-            await events.click(screen.getByRole('button', { name: '평가' }))
+            await events.click(screen.getByRole('button', { name: '곡·앨범 평가하기' }))
             expect(onQuickReview).toHaveBeenCalledTimes(1)
         } finally {
             window.removeEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReview)
