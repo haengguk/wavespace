@@ -52,7 +52,28 @@ class FlywayPostgreSqlIntegrationTests {
 
         assertThat(success).isEqualTo(37);
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("46");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("47");
+    }
+
+    @Test
+    void 아티스트_레이블은_아티스트_종류_이름마다_하나이고_새_MBID_출처와_디깅_출처를_받는다() {
+        jdbcTemplate.update("INSERT INTO artists (itunes_artist_id, name) VALUES (947001, '레이블 가수')");
+        Long artistId = jdbcTemplate.queryForObject("SELECT id FROM artists WHERE itunes_artist_id = 947001",
+                Long.class);
+
+        assertThat(uniqueConstraintsOf("artist_labels")).containsExactly("artist_labels:artist_id,kind,normalized");
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO artist_labels (artist_id, kind, name, normalized) VALUES (?, 'OWNER', '레이블', '레이블')
+                """, artistId)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> jdbcTemplate.update("""
+                UPDATE artists SET musicbrainz_id = 'mbid-947001', mbid_source = 'MUSICBRAINZ_NAME',
+                                   labels_checked_at = now()
+                WHERE id = ?
+                """, artistId)).doesNotThrowAnyException();
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_dig_feedback_source'
+                """, String.class)).contains("LABEL_MATE", "FAN_RATING");
+        jdbcTemplate.update("DELETE FROM artists WHERE id = ?", artistId);
     }
 
     @Test
