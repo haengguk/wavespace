@@ -41,15 +41,17 @@ export default function ArtistHero({ artistName, loading, media, coverUrl, rende
 
     if (!banner) {
         return (
-            <header className={`${CONTAINER} pt-8`}>
-                <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                    <div className="flex items-center gap-4 sm:gap-6">
-                        <div className="shrink-0 rounded-full">{portrait}</div>
-                        <h1 className="min-w-0 text-headline font-bold leading-tight text-mb-text [overflow-wrap:anywhere] sm:text-display">
-                            {artistName}
-                        </h1>
+            <header className="border-b border-mb-border bg-mb-surface">
+                <div className={`${CONTAINER} py-8`}>
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <div className="flex items-center gap-4 sm:gap-6">
+                            <div className="shrink-0 rounded-full">{portrait}</div>
+                            <h1 className="min-w-0 text-headline font-bold leading-tight text-mb-text [overflow-wrap:anywhere] sm:text-display">
+                                {artistName}
+                            </h1>
+                        </div>
+                        <div className="w-full lg:w-[320px] lg:shrink-0">{renderActions(false)}</div>
                     </div>
-                    <div className="w-full lg:w-[320px] lg:shrink-0">{renderActions(false)}</div>
                 </div>
             </header>
         )

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Headphones, MessageSquare } from 'lucide-react'
+import { Headphones, MessageSquare } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -11,15 +11,15 @@ import OwnerActions from '../components/content/OwnerActions'
 import ReportButton from '../components/content/ReportButton'
 import ReviewSideLists from '../components/review/ReviewSideLists'
 import ReviewTargetCard from '../components/review/ReviewTargetCard'
-import { Avatar, Button, EmptyState, ErrorNotice, RatingStars, ReviewDialog, Skeleton, UserLink } from '../components/ui'
+import { Avatar, BackButton, Button, EmptyState, ErrorNotice, RatingStars, ReviewDialog, Skeleton, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
 import { formatListenDate } from '../utils/listenDate'
 import { logError } from '../utils/logError'
 import { formatRating } from '../utils/rating'
-import { reviewTargetPath } from '../utils/reviewSubject'
+import { SUBJECT_KIND_LABEL, reviewTargetPath } from '../utils/reviewSubject'
 
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-16 md:px-6'
+const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
 const WITHDRAWN_NAME = '탈퇴한 사용자'
 // 곡은 대화상자 기본 안내 사용
 const PLACEHOLDERS = {
@@ -169,17 +169,12 @@ function ReviewDetailView({ reviewId }) {
     }
 
     return (
-        <div className={`${SHELL} pt-6`}>
-            <Button variant="ghost" className="-ml-3" onClick={goBack}>
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                뒤로
-            </Button>
+        <div className={`${SHELL} pt-2 md:pt-6`}>
+            <BackButton onClick={goBack} />
 
-            <div className="mt-2 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-                <ReviewTargetCard target={target} className="lg:col-start-2 lg:row-start-1 lg:self-start" />
-
+            <div className="mt-1 grid grid-cols-1 gap-4 md:mt-2 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
                 <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-                    <article className="rounded-lg bg-mb-surface p-4 sm:p-6">
+                    <article className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-6">
                         {/* 리뷰 카드와 같은 머리: 큰 아바타 옆에 작성자 / 작성일 두 줄을 가운데 맞춤 */}
                         <div className="flex items-center gap-3">
                             <UserLink decorative userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
@@ -262,12 +257,20 @@ function ReviewDetailView({ reviewId }) {
                     />
                 </div>
 
+                <ReviewTargetCard target={target} className="row-start-1 lg:col-start-2 lg:row-start-1 lg:self-start" />
                 <ReviewSideLists review={review} className="lg:col-start-2 lg:row-start-2" />
             </div>
 
             {dialogOpen && (
                 <ReviewDialog
-                    title={`${target.title} 리뷰`}
+                    title="평가 수정"
+                    target={{
+                        shape: target.type === 'ARTIST' ? 'round' : 'square',
+                        cover: target.imageUrl?.replace('100x100', '300x300'),
+                        photo: target.artistImage,
+                        title: target.title,
+                        sub: [target.type !== 'ARTIST' ? target.artist : null, SUBJECT_KIND_LABEL[target.type] ?? '곡', target.releaseYear].filter(Boolean).join(' · '),
+                    }}
                     placeholder={PLACEHOLDERS[target.type]}
                     initialRating={Number(review.rating) || 0}
                     initialHeadline={review.headline || ''}

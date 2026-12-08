@@ -20,13 +20,10 @@ import { YEAR_OPTIONS, genreOptions as toGenreOptions, optionLabel, periodParams
 const PAGE_SIZE = 20
 
 // option은 펼친 목록의 줄, short는 접힌 머리와 좁은 화면 선택 상자에 보이는 현재 값
-// 요즘 뜨는순은 쓴 시점과 무관한 최근 반응, 이번 주는 이번 주에 쓴 리뷰라 문구로 차이를 드러냄
 const ORDERS = [
     { key: 'trending', option: '요즘 뜨는순 (최근 7일 반응)', short: '요즘 뜨는순', heading: '요즘 뜨는 리뷰' },
     { key: 'popular', option: '인기순 (전체 기간)', short: '인기순', heading: '인기 리뷰' },
-    { key: 'week', option: '이번 주에 쓴 리뷰 인기순', short: '이번 주 인기순', heading: '이번 주 인기 리뷰' },
     { key: 'latest', option: '최신순', short: '최신순', heading: '최신 리뷰' },
-    { key: 'oldest', option: '오래된순', short: '오래된순', heading: '오래된 리뷰' },
     { key: 'highest', option: '별점 높은순', short: '별점 높은순', heading: '별점 높은 리뷰' },
     { key: 'lowest', option: '별점 낮은순', short: '별점 낮은순', heading: '별점 낮은 리뷰' },
 ]
@@ -91,6 +88,7 @@ function SideFilters({ filters, genreOptions, onChange }) {
                 value={filters.order}
                 onChange={(order) => onChange({ order })}
                 clearable={false}
+                defaultOpen
             />
             <FilterDisclosure
                 label="유형"
@@ -121,7 +119,7 @@ function SideFilters({ filters, genreOptions, onChange }) {
     )
 }
 
-// lg 미만에서는 목록 위 한 줄. 정렬이 일곱 가지라 칸 나눔 대신 선택 상자
+// lg 미만에서는 목록 위 한 줄. 정렬이 다섯 가지라 칸 나눔 대신 선택 상자
 function CompactFilters({ filters, genreOptions, onChange, onReset }) {
     const filtered = Boolean(filters.type || filters.genre || filters.period)
     return (
@@ -173,7 +171,7 @@ function CardSkeletons() {
     return (
         <div aria-hidden="true" className="space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
-                <div key={index} className="rounded-lg bg-mb-surface p-4 sm:p-5">
+                <div key={index} className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5">
                     <div className="flex items-center gap-3">
                         <Skeleton width={56} height={56} borderRadius={4} />
                         <div className="flex-1">
@@ -228,8 +226,6 @@ export default function ReviewsPage() {
         emptyCopy = { title: '조건에 맞는 리뷰가 없습니다', description: '유형이나 장르, 발매 연도를 넓혀 보세요.', actionLabel: '필터 초기화', onAction: resetFilters }
     } else if (filters.order === 'trending') {
         emptyCopy = { title: '최근 7일 동안 반응을 받은 리뷰가 없습니다', description: '좋아요와 댓글이 모이는 리뷰가 여기에 올라옵니다.', actionLabel: '인기순으로 보기', onAction: () => update({ order: 'popular' }) }
-    } else if (filters.order === 'week') {
-        emptyCopy = { title: '최근 7일 동안 쓰인 리뷰가 없습니다', description: '전체 기간 인기 리뷰는 계속 볼 수 있습니다.', actionLabel: '인기 리뷰 보기', onAction: () => update({ order: 'popular' }) }
     } else {
         emptyCopy = { title: '아직 리뷰가 없습니다', description: '곡을 찾아 첫 리뷰를 남겨 보세요.', actionLabel: '곡 찾기', actionTo: '/songs' }
     }
@@ -244,6 +240,7 @@ export default function ReviewsPage() {
                 </>
             )}
             sideLabel="리뷰 조건"
+            stickySide
             mainRef={listRef}
         >
             {reviews.error && (

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, Clock, Headphones, Link2 } from 'lucide-react'
+import { Check, ChevronRight, Clock, Headphones, Link2, Star, X } from 'lucide-react'
 import api from '../api/axios'
-import { addListenLater, listenSavedToast, removeListenLater } from '../api/listens'
+import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { useApiData } from '../hooks/useApiData'
@@ -11,7 +11,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import {
     ActionList,
     AppleMusicLink,
-    Avatar,
+    BackButton,
     Button,
     Card,
     CoverArt,
@@ -35,18 +35,19 @@ import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
 import { logError } from '../utils/logError'
+import { formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
 
 const SORT_ITEMS = [
     { key: 'createdAt', label: '최신순' },
-    { key: 'likeCount', label: '추천순' },
+    { key: 'likeCount', label: '인기순' },
 ]
 const POPULAR_COUNT = 3
 const REVIEW_PAGE_SIZE = 10
 const OTHER_ALBUM_COUNT = 8
 
 function PageShell({ children }) {
-    return <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-6 md:px-6">{children}</div>
+    return <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">{children}</div>
 }
 
 // 같은 아티스트의 다른 앨범. 불러오지 못하면 조용히 뺌
@@ -92,6 +93,7 @@ export default function AlbumDetailPage() {
     const ratings = useApiData(`/api/albums/${itunesCollectionId}/ratings`)
     const status = useApiData(user ? `/api/albums/${itunesCollectionId}/status` : null)
     const [reviewSort, setReviewSort] = useState('createdAt')
+    const [ratingFilter, setRatingFilter] = useState(null)
     const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=likeCount`, POPULAR_COUNT)
     const list = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}`, REVIEW_PAGE_SIZE)
 
@@ -104,6 +106,8 @@ export default function AlbumDetailPage() {
     const [actionError, setActionError] = useState(null)
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
     const pendingToastRef = useRef(null)
+    const [quickRatingBusy, setQuickRatingBusy] = useState(false)
+    const [quickRatingError, setQuickRatingError] = useState('')
     const copiedTimerRef = useRef(null)
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
 
@@ -125,6 +129,7 @@ export default function AlbumDetailPage() {
     const requireLogin = () => navigate('/login', { state: { from: location } })
 
     const changeTab = (key) => {
+        if (key !== 'reviews') setRatingFilter(null)
         setSearchParams(key === 'reviews' ? { tab: 'reviews' } : {}, { replace: true })
     }
 
@@ -149,7 +154,9 @@ export default function AlbumDetailPage() {
             requireLogin()
             return
         }
-        setDialog(myReview ? { mode: 'edit', review: myReview } : { mode: 'create' })
+        setDialog(myReview
+            ? { mode: 'edit', review: myReview, allowListen: !myReview.comment?.trim() && listenCount === 0 }
+            : { mode: 'create' })
     }
 
     // 모달이 닫힌 뒤에 띄워야 배경막 아래에 가려지지 않음
@@ -165,6 +172,14 @@ export default function AlbumDetailPage() {
         try {
             if (isEdit) {
                 await api.put(`/api/reviews/${dialog.review.id}`, { rating, headline, comment })
+                if (listen) {
+                    await createListen({
+                        type: 'ALBUM',
+                        itunesId: Number(itunesCollectionId),
+                        listenedOn: listen.listenedOn,
+                        relisten: listen.relisten,
+                    })
+                }
             } else {
                 const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
                 created = (await api.post(`/api/albums/${itunesCollectionId}/reviews`, { rating, headline, comment, ...listenFields })).data
@@ -176,12 +191,83 @@ export default function AlbumDetailPage() {
         }
         refreshAll()
         pendingToastRef.current = isEdit
-            ? { message: '리뷰를 수정했습니다' }
+            ? { message: listen ? '리뷰를 저장하고 들은 기록에 남겼습니다' : '리뷰를 수정했습니다' }
             : {
                 message: listen ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다',
                 action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
+    }
+
+    // 히어로 별 클릭 즉시 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
+    const handleQuickRate = async (rating) => {
+        if (!user) {
+            requireLogin()
+            return
+        }
+        if (quickRatingBusy) return
+        setQuickRatingBusy(true)
+        setQuickRatingError('')
+        try {
+            let saved
+            if (myReview) {
+                saved = (await api.put(`/api/reviews/${myReview.id}`, {
+                    rating,
+                    headline: myReview.headline || '',
+                    comment: myReview.comment || '',
+                })).data
+                const prevRating = Number(myReview.rating)
+                const undo = async () => {
+                    try {
+                        await api.put(`/api/reviews/${myReview.id}`, {
+                            rating: prevRating,
+                            headline: myReview.headline || '',
+                            comment: myReview.comment || '',
+                        })
+                        toast('이전 별점으로 되돌렸습니다')
+                        refreshAll()
+                    } catch (undoError) {
+                        logError('Album quick rating undo failed', undoError)
+                    }
+                }
+                const hasText = Boolean(myReview.comment?.trim())
+                toast(`${formatRating(rating)}점으로 수정했습니다`, {
+                    secondaryAction: { label: '되돌리기', onClick: undo },
+                    action: {
+                        label: hasText ? '리뷰 수정' : '리뷰 쓰기',
+                        onClick: () => setDialog({ mode: 'edit', review: saved, allowListen: !hasText }),
+                    },
+                })
+            } else {
+                saved = (await api.post(`/api/albums/${itunesCollectionId}/reviews`, {
+                    rating,
+                    headline: '',
+                    comment: '',
+                })).data
+                const undo = async () => {
+                    try {
+                        await api.delete(`/api/reviews/${saved.id}`)
+                        toast('별점 기록을 되돌렸습니다')
+                        refreshAll()
+                    } catch (undoError) {
+                        logError('Album quick rating undo failed', undoError)
+                    }
+                }
+                toast(`${formatRating(rating)}점으로 기록했습니다`, {
+                    secondaryAction: { label: '되돌리기', onClick: undo },
+                    action: {
+                        label: '리뷰 쓰기',
+                        onClick: () => setDialog({ mode: 'edit', review: saved, allowListen: true }),
+                    },
+                })
+            }
+            refreshAll()
+        } catch (error) {
+            logError('Album quick rating failed', error)
+            setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        } finally {
+            setQuickRatingBusy(false)
+        }
     }
 
     const handleDelete = async (reviewId) => {
@@ -256,7 +342,7 @@ export default function AlbumDetailPage() {
         )
     }
 
-    const writeLabel = !user ? '로그인하고 평가하기' : myReview ? '리뷰 수정' : '평가하기'
+    const writeLabel = !user ? '로그인하고 평가하기' : myReview ? '내 평가 수정' : '평가하기'
     const unavailable = Boolean(data.catalogStatus) && data.catalogStatus !== 'ACTIVE'
     const cover = data.imageUrl?.replace('100x100', '300x300')
     const artistPath = `/artists/${encodeURIComponent(data.artist)}${data.itunesArtistId ? `?id=${data.itunesArtistId}` : ''}`
@@ -375,14 +461,7 @@ export default function AlbumDetailPage() {
 
     return (
         <PageShell>
-            <button
-                type="button"
-                onClick={goBack}
-                className="relative mb-6 inline-flex h-9 items-center gap-1.5 rounded-full before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] bg-mb-surface pl-3 pr-4 text-sm font-medium text-mb-text hover:bg-mb-border"
-            >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                뒤로
-            </button>
+            <BackButton onClick={goBack} className="mb-2 md:mb-4" />
 
             <DetailHero
                 backdrop={cover}
@@ -391,16 +470,16 @@ export default function AlbumDetailPage() {
                         src={cover}
                         alt={`${data.title} 커버`}
                         priority
-                        className="h-[160px] w-[160px] rounded-lg shadow-xl sm:h-[220px] sm:w-[220px]"
+                        className="h-[160px] w-[160px] rounded-lg sm:h-[220px] sm:w-[220px]"
                     />
                 )}
                 info={(
                     <>
                         <p className="text-sm font-semibold text-mb-text-2">{[releaseKind, year].filter(Boolean).join(' · ')}</p>
                         <h1 className="mt-1 text-display-sm font-bold leading-tight text-mb-text sm:text-display-lg">{releaseName.title}</h1>
-                        <Link to={artistPath} className="mt-3 inline-flex items-center gap-2 rounded font-semibold text-mb-text hover:underline">
-                            <Avatar name={data.artist} size={32} />
+                        <Link to={artistPath} className="mb-more mt-2.5 inline-flex items-center gap-1 rounded text-lead font-semibold text-mb-text transition-colors hover:text-mb-accent-text hover:underline">
                             {data.artist}
+                            <ChevronRight className="mb-more-arrow h-4 w-4 text-mb-text-2" aria-hidden="true" />
                         </Link>
                         {subline && <p className="mt-2 text-mb-text-2">{subline}</p>}
                     </>
@@ -413,18 +492,23 @@ export default function AlbumDetailPage() {
                         myRating={myReview ? Number(myReview.rating) : 0}
                         writeLabel={writeLabel}
                         onWrite={openReviewDialog}
+                        onDelete={myReview ? () => handleDelete(myReview.id) : undefined}
+                        deleting={Boolean(myReview && busyId === myReview.id)}
+                        onQuickRate={handleQuickRate}
+                        ratingBusy={quickRatingBusy}
+                        ratingError={quickRatingError}
                     />
                 )}
             />
 
             {unavailable && (
-                <p role="status" className="mt-6 rounded-lg bg-mb-surface px-4 py-3 text-sm text-mb-text-2">
+                <p role="status" className="mt-6 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm text-mb-text-2">
                     이 앨범은 현재 Apple Music에서 제공되지 않아 커버와 스토어 링크를 보여 주지 않습니다. 남겨 둔 리뷰는 그대로 볼 수 있습니다.
                 </p>
             )}
 
             <Tabs
-                className="mt-8"
+                className="mt-5 md:mt-8"
                 label="앨범 상세 탭"
                 idBase="album-detail"
                 value={tab}
@@ -438,7 +522,7 @@ export default function AlbumDetailPage() {
             {tab === 'home' ? (
                 // 수록곡은 본문 맨 위, 정보는 사이드바. 좁은 화면에서도 수록곡이 정보보다 먼저 오도록 영역을 나눠 배치
                 // 사이드바가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 수록곡과 리뷰 사이가 벌어지지 않음
-                <div {...tabPanelProps('album-detail', tab)} className="mt-6 grid grid-cols-1 gap-x-4 gap-y-8 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div {...tabPanelProps('album-detail', tab)} className="mt-5 grid grid-cols-1 gap-x-4 gap-y-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
                     {tracks.length > 0 && (
                         <AlbumTracklist key={itunesCollectionId} tracks={tracks} cover={data.imageUrl} collapsible className="min-w-0 md:col-start-1 md:row-start-1" />
                     )}
@@ -455,7 +539,14 @@ export default function AlbumDetailPage() {
                             <Card>
                                 <h2 id="album-info-heading" className="mb-3 text-lg font-semibold">정보</h2>
                                 {summary ? (
-                                    <RatingHistogram distribution={summary.distribution} />
+                                    <RatingHistogram
+                                        distribution={summary.distribution}
+                                        selectedRating={tab === 'reviews' ? ratingFilter : null}
+                                        onSelectRating={(next) => {
+                                            setRatingFilter(next)
+                                            if (next != null) changeTab('reviews')
+                                        }}
+                                    />
                                 ) : ratings.state === 'error' ? (
                                     <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
                                 ) : (
@@ -502,26 +593,59 @@ export default function AlbumDetailPage() {
                 </div>
             ) : (
                 <div {...tabPanelProps('album-detail', tab)} className="mt-6 max-w-[760px]">
-                    <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
+                        {ratingFilter != null && (
+                            <button
+                                type="button"
+                                onClick={() => setRatingFilter(null)}
+                                aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
+                                className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent-soft px-3 text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-soft/80"
+                            >
+                                <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                                {formatRating(ratingFilter)}점만 보기
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                        )}
+                    </div>
 
-                    {myReview && (
+                    {myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter) && (
                         <section className="mt-4">
                             <h2 className="mb-2 text-xl font-semibold">내 리뷰</h2>
                             {renderReview(myReview, 'my-review')}
                         </section>
                     )}
 
-                    <div className="mt-4 grid gap-3">
-                        {list.loading && list.items.length === 0 && <Skeleton height={140} borderRadius={8} />}
-                        {list.error && reviewError(list.items.length === 0 ? list.reload : list.loadMore)}
-                        {!list.loading && !list.error && otherReviews.length === 0 && !myReview && emptyReviews}
-                        {otherReviews.map((review) => renderReview(review))}
-                    </div>
-                    {!list.last && !list.error && (
-                        <div className="mt-4 flex justify-center">
-                            <Button variant="secondary" loading={list.loading} onClick={list.loadMore}>더 보기</Button>
-                        </div>
-                    )}
+                    {(() => {
+                        const visibleOther = ratingFilter == null
+                            ? otherReviews
+                            : otherReviews.filter((review) => roundToHalf(Number(review.rating)) === ratingFilter)
+                        const visibleMine = myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+                        return (
+                            <>
+                                <div className="mt-4 grid gap-3">
+                                    {list.loading && list.items.length === 0 && <Skeleton height={140} borderRadius={8} />}
+                                    {list.error && reviewError(list.items.length === 0 ? list.reload : list.loadMore)}
+                                    {!list.loading && !list.error && visibleOther.length === 0 && !visibleMine && (
+                                        ratingFilter != null ? (
+                                            <EmptyState
+                                                title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
+                                                description="불러온 리뷰 중 해당 별점이 없습니다. 필터를 해제하거나 더 불러와 보세요."
+                                                actionLabel="전체 리뷰 보기"
+                                                onAction={() => setRatingFilter(null)}
+                                            />
+                                        ) : emptyReviews
+                                    )}
+                                    {visibleOther.map((review) => renderReview(review))}
+                                </div>
+                                {!list.last && !list.error && (
+                                    <div className="mt-4 flex justify-center">
+                                        <Button variant="secondary" loading={list.loading} onClick={list.loadMore}>더 보기</Button>
+                                    </div>
+                                )}
+                            </>
+                        )
+                    })()}
                 </div>
             )}
 
@@ -553,14 +677,19 @@ export default function AlbumDetailPage() {
 
             {dialog && (
                 <ReviewDialog
-                    key={dialog.mode}
-                    title={`${data.title} 리뷰`}
+                    key={`${dialog.mode}-${dialog.review?.id ?? 'new'}-${dialog.allowListen ? 'listen' : 'plain'}`}
+                    title={dialog.mode === 'edit' && !dialog.allowListen ? '평가 수정' : '평가 남기기'}
+                    target={{
+                        cover,
+                        title: releaseName.title,
+                        sub: [data.artist, releaseKind || '앨범', year].filter(Boolean).join(' · '),
+                    }}
                     placeholder="이 앨범에 대한 생각을 남겨 주세요."
                     initialRating={Number(dialog.review?.rating) || 0}
                     initialHeadline={dialog.review?.headline || ''}
                     initialComment={dialog.review?.comment || ''}
-                    submitLabel={dialog.mode === 'edit' ? '저장' : '등록'}
-                    listenOption={dialog.mode === 'edit' ? null : { defaultRelisten: listenCount > 0 }}
+                    submitLabel={dialog.mode === 'edit' && !dialog.allowListen ? '저장' : '평가 등록'}
+                    listenOption={dialog.mode === 'edit' && !dialog.allowListen ? null : { defaultRelisten: listenCount > 0 }}
                     onSubmit={submitReview}
                     onClose={() => {
                         setDialog(null)

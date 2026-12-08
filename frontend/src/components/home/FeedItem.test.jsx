@@ -4,7 +4,7 @@ import { PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
 import FeedItem from './FeedItem'
 
-vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 
 const idlePlayer = { current: null, playing: false, play: vi.fn(), toggle: vi.fn(), isCurrent: () => false }
 
@@ -28,11 +28,12 @@ const reviewItem = (review) => ({
     },
 })
 
-function renderItem(item) {
+function renderItem(item, options) {
     return renderWithProviders(
         <PlayerContext.Provider value={idlePlayer}>
             <FeedItem item={item} />
         </PlayerContext.Provider>,
+        options,
     )
 }
 
@@ -48,5 +49,17 @@ describe('FeedItem', () => {
 
         expect(screen.getByRole('link', { name: /앨범 안에서 가장 친절한 곡/ })).toHaveAttribute('href', '/reviews/411')
         expect(screen.queryByRole('link', { name: /^리뷰 보기/ })).toBeNull()
+    })
+
+    it('다른 사람 리뷰에는 신고 단추를, 본인 리뷰에는 수정·삭제 단추를 보임', () => {
+        const { unmount } = renderItem(reviewItem({ rating: 4 }), { user: { id: 99, username: 'other' } })
+        expect(screen.getByRole('button', { name: '신고' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '수정' })).toBeNull()
+        unmount()
+
+        renderItem(reviewItem({ rating: 4 }), { user: { id: 6, username: 'vinyl_hunter' } })
+        expect(screen.getByRole('button', { name: '수정' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
     })
 })

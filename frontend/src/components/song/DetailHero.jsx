@@ -1,7 +1,7 @@
 // 앨범·곡 상세 공통 히어로. 커버 색을 배경에 번지게 해 대상마다 다른 첫인상
 export default function DetailHero({ backdrop, cover, info, panel }) {
     return (
-        <header className="mb-tint relative isolate overflow-hidden rounded-2xl bg-mb-surface">
+        <header className="mb-tint relative isolate overflow-hidden rounded-xl border border-mb-border/80 bg-mb-surface">
             {backdrop && (
                 <div aria-hidden="true" className="absolute inset-0 -z-10">
                     {/* 검은 커버에서도 mb-tint 보조 글자가 4.5:1을 넘는 번짐 세기 상한 */}

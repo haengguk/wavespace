@@ -17,7 +17,7 @@ const PAGE_SIZE = 10
 
 // 아티스트 직접 평가의 요약·목록·작성 흐름. 머리 숫자, 홈 미리보기, 리뷰 탭이 같은 상태를 공유.
 // artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기
-export function useArtistReviews(artistName, artistId) {
+export function useArtistReviews(artistName, artistId, artistImage = null) {
     const { user } = useAuth()
     const toast = useToast()
     const navigate = useNavigate()
@@ -144,13 +144,19 @@ export function useArtistReviews(artistName, artistId) {
 
     const dialogElement = dialog && (
         <ReviewDialog
-            key={dialog.mode}
-            title={`${artistName} 평가`}
+            key={`${dialog.mode}-${dialog.review?.id ?? 'new'}`}
+            title={dialog.mode === 'edit' ? '평가 수정' : '평가 남기기'}
+            target={{
+                shape: 'round',
+                photo: artistImage,
+                title: artistName,
+                sub: '아티스트',
+            }}
             placeholder="이 아티스트에 대한 생각을 남겨 주세요."
             initialRating={Number(dialog.review?.rating) || 0}
             initialHeadline={dialog.review?.headline || ''}
             initialComment={dialog.review?.comment || ''}
-            submitLabel={dialog.mode === 'edit' ? '저장' : '등록'}
+            submitLabel={dialog.mode === 'edit' ? '저장' : '평가 등록'}
             onSubmit={submitReview}
             onClose={() => {
                 setDialog(null)

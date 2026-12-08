@@ -2,10 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { flushSync } from 'react-dom'
 import { ArrowLeft, X } from 'lucide-react'
 import Button from './Button'
-import CoverArt from './CoverArt'
 import ErrorNotice from './ErrorNotice'
 import RatingInput from './RatingInput'
 import RollingNumber from './RollingNumber'
+import SubjectArt from './SubjectArt'
 import SubmitButton from './SubmitButton'
 import ListenFields from '../listens/ListenFields'
 import UnsavedDialog from '../content/UnsavedDialog'
@@ -122,16 +122,18 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
         if (event.clipboardData.getData('text').length > room) kick(counterRef.current)
     }
 
+    const handleFormKeyDown = (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing && !submitting) {
+            event.preventDefault()
+            event.currentTarget.requestSubmit()
+        }
+    }
+
     const handleSubmit = async (event) => {
         event.preventDefault()
         if (rating < 0.5) {
             setError('평점을 선택해 주세요.')
             kick(ratingRef.current)
-            return
-        }
-        if (!comment.trim()) {
-            setError('리뷰 내용을 입력해 주세요.')
-            kick(commentRef.current)
             return
         }
         const listenInvalid = listenOption && recordListen ? validateListenDate(listenDate) : ''
@@ -179,7 +181,9 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
     const commentField = (
         <>
             {headlineField}
-            <label htmlFor="review-comment" className={`${target && !withHeadline ? '' : 'mt-4'} block text-title font-semibold`}>리뷰</label>
+            <label htmlFor="review-comment" className={`${target && !withHeadline ? '' : 'mt-4'} block text-title font-semibold`}>
+                리뷰 <span className="font-normal text-mb-text-2">(선택)</span>
+            </label>
             <textarea
                 id="review-comment"
                 ref={commentRef}
@@ -190,7 +194,7 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                 aria-describedby={showCounter ? 'review-counter' : undefined}
                 maxLength={MAX_COMMENT}
                 placeholder={placeholder}
-                className={`mb-textarea mt-2 block w-full resize-none overflow-y-auto ${target ? 'min-h-[220px] max-h-[min(26rem,50vh)]' : 'min-h-[160px] max-h-[min(20rem,45vh)]'}`}
+                className={`mb-textarea mt-2 block w-full resize-none overflow-y-auto ${target ? 'min-h-[220px] max-h-[min(26rem,50dvh)]' : 'min-h-[160px] max-h-[min(20rem,45dvh)]'}`}
             />
 
             <p className="mt-1 flex h-5 justify-end text-sm text-mb-text-2">
@@ -259,11 +263,11 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                     askClose()
                 }}
                 aria-labelledby="review-dialog-title"
-                className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} ${target ? 'w-[min(800px,calc(100%-32px))]' :'w-[min(520px,calc(100%-32px))]'} rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
+                className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} ${target ? 'w-[min(800px,calc(100%-32px))] max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none' : 'w-[min(520px,calc(100%-32px))]'} rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
             >
                 {target ? (
-                    <form onSubmit={handleSubmit}>
-                        <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-mb-border px-2 py-1">
+                    <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="flex max-h-[calc(100dvh-32px)] flex-col max-md:h-full max-md:max-h-none">
+                        <div className="grid shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-mb-border px-2 py-1">
                             {onBack ? (
                                 <button type="button" onClick={askBack} disabled={submitting} aria-label="다른 음악 고르기" className={iconButton}>
                                     <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -275,20 +279,34 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                             </button>
                         </div>
 
-                        <div className="max-h-[calc(100dvh-120px)] overflow-y-auto p-5 sm:grid sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-6">
-                            <CoverArt src={target.cover} alt="" className="hidden w-full rounded-lg sm:block" />
+                        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:grid sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-6">
+                            <SubjectArt
+                                shape={target.shape}
+                                name={target.title}
+                                src={target.cover}
+                                photo={target.photo}
+                                size={target.shape === 'round' ? 148 : undefined}
+                                className="hidden w-full rounded-lg sm:block"
+                            />
                             <div className="min-w-0">
                                 <div className="flex items-center gap-3">
-                                    <CoverArt src={target.cover} alt="" size={64} className="rounded-lg sm:hidden" />
+                                    <SubjectArt
+                                        shape={target.shape}
+                                        name={target.title}
+                                        src={target.cover}
+                                        photo={target.photo}
+                                        size={64}
+                                        className="shrink-0 rounded-lg sm:hidden"
+                                    />
                                     <div className="min-w-0">
                                         <p className="truncate text-2xl font-bold leading-tight">{target.title}</p>
                                         {target.sub && <p className="mt-1 truncate text-mb-text-2">{target.sub}</p>}
                                     </div>
                                 </div>
 
-                                {/* 평점과 들은 기록을 한 줄에 나란히. 좁은 화면에서는 평점 아래에 두 칸 */}
-                                <div className="mt-4 grid grid-cols-2 items-start gap-x-5 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
-                                    <div className="col-span-2 sm:col-span-1">
+                                {/* 평점과 들은 기록을 한 줄에 나란히. 360px 좁은 화면에서는 날짜 버튼이 줄바꿈되지 않도록 세로 배치 */}
+                                <div className="mt-4 grid grid-cols-1 items-start gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:gap-x-5">
+                                    <div>
                                         <div className="mb-1 flex items-baseline justify-between gap-3">
                                             <p className="text-title font-semibold">평점</p>
                                             <p aria-hidden="true" className="text-sm tabular-nums text-mb-text-2">{rating > 0 ? `${formatRating(rating)} / 5` : ''}</p>
@@ -298,26 +316,13 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                                     {listenOption && (
                                         <>
                                             <div className="min-w-0">
-                                                <p className="mb-1 text-title font-semibold">다시 들음</p>
-                                                <label className={`flex min-h-11 items-center gap-2 text-body ${recordListen ? 'cursor-pointer text-mb-text' : 'text-mb-text-2'}`}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={relisten}
-                                                        disabled={!recordListen || submitting}
-                                                        onChange={(event) => setRelisten(event.target.checked)}
-                                                        className="h-5 w-5 shrink-0 accent-mb-accent"
-                                                    />
-                                                    다시 들은 음악
-                                                </label>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <label className="mb-1 flex cursor-pointer items-center gap-2 text-title font-semibold">
+                                                <label className="mb-1 flex min-h-11 cursor-pointer items-center gap-2 text-title font-semibold">
                                                     <input
                                                         type="checkbox"
                                                         checked={recordListen}
                                                         disabled={submitting}
                                                         onChange={(event) => setRecordListen(event.target.checked)}
-                                                        className="h-4 w-4 shrink-0 accent-mb-accent"
+                                                        className="h-5 w-5 shrink-0 accent-mb-accent"
                                                     />
                                                     들은 날 기록
                                                 </label>
@@ -332,18 +337,34 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                                                     className="w-full"
                                                 />
                                             </div>
+                                            <div className="min-w-0">
+                                                <p className="mb-1 flex min-h-11 items-center text-title font-semibold">다시 들음</p>
+                                                <label className={`flex min-h-11 items-center gap-2 text-body ${recordListen ? 'cursor-pointer text-mb-text' : 'text-mb-text-2'}`}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={relisten}
+                                                        disabled={!recordListen || submitting}
+                                                        onChange={(event) => setRelisten(event.target.checked)}
+                                                        className="h-5 w-5 shrink-0 accent-mb-accent"
+                                                    />
+                                                    다시 들은 음악
+                                                </label>
+                                            </div>
                                         </>
                                     )}
                                 </div>
 
                                 <div className="mt-4">{commentField}</div>
                                 <ErrorNotice className="mt-1">{error}</ErrorNotice>
-                                <div className="mt-3">{submit}</div>
                             </div>
+                        </div>
+
+                        <div className="shrink-0 border-t border-mb-border bg-mb-surface px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:border-t-0 sm:bg-transparent sm:pb-5 sm:pl-[calc(148px+2.75rem)] sm:pt-0">
+                            {submit}
                         </div>
                     </form>
                 ) : (
-                    <form onSubmit={handleSubmit} className="p-5">
+                    <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="max-h-[calc(100dvh-32px)] overflow-y-auto p-5">
                         <h2 id="review-dialog-title" className="text-xl font-semibold">{title}</h2>
 
                         <div className="mt-4">{ratingStars(true)}</div>

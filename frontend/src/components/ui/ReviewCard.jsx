@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart, LoaderCircle, MessageSquare } from 'lucide-react'
 import ReportButton from '../content/ReportButton'
@@ -12,10 +12,28 @@ import RollingNumber from './RollingNumber'
 import SubjectArt from './SubjectArt'
 import SubjectSubline from './SubjectSubline'
 import UserLink from './UserLink'
+import { formatRating, roundToHalf } from '../../utils/rating'
 import { artistSubjectPath, reviewSubject } from '../../utils/reviewSubject'
 import { useCardLink } from '../../hooks/useCardLink'
 import { previewTargetOf } from '../../utils/reviewPreview'
 import PreviewButton from '../review/PreviewButton'
+
+// 피드 카드에서 본문이 다섯 줄을 넘으면 아래를 흐리게 자르고 상세 링크 표시
+function useOverflow(text, enabled) {
+    const ref = useRef(null)
+    const [overflowing, setOverflowing] = useState(false)
+    useLayoutEffect(() => {
+        if (!enabled) return undefined
+        const node = ref.current
+        if (!node) return undefined
+        const check = () => setOverflowing(node.scrollHeight > node.clientHeight + 1)
+        check()
+        const observer = new ResizeObserver(check)
+        observer.observe(node)
+        return () => observer.disconnect()
+    }, [text, enabled])
+    return [ref, enabled && overflowing]
+}
 
 const formatDate = (value) => {
     if (!value) return ''
@@ -29,10 +47,10 @@ const formatDate = (value) => {
 const ACTION_LINK = "relative inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
 
 // 대상 링크가 묶음 전체를 덮고 아티스트 링크만 그 위로 올림. 링크 대상이 없으면 글자로만
-function SubjectHeader({ subject, previewTarget }) {
+function SubjectHeader({ subject, withKind = false, previewTarget }) {
     return (
         <div className={`mb-4 flex items-center gap-3 ${subject.to ? 'relative' : ''}`}>
-            <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover} photo={subject.photo} size={56} />
+            <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover?.replace('100x100', '200x200')} photo={subject.photo} size={56} />
             <div className="min-w-0">
                 {subject.to ? (
                     <Link
@@ -44,7 +62,7 @@ function SubjectHeader({ subject, previewTarget }) {
                 ) : (
                     <p className="truncate font-semibold text-mb-text">{subject.title}</p>
                 )}
-                <SubjectSubline subject={subject} className="truncate text-sm text-mb-text-2" />
+                <SubjectSubline subject={subject} withKind={withKind} className="truncate text-sm text-mb-text-2" />
             </div>
             {/* 대상 링크가 덮은 묶음 위로 올려 단추만 따로 눌림 */}
             {previewTarget && <PreviewButton target={previewTarget} title={subject.title} className="z-10 ml-auto" />}
@@ -56,6 +74,8 @@ function SubjectHeader({ subject, previewTarget }) {
 export default function ReviewCard({
     review,
     showSong = false,
+    subjectWithKind = false,
+    linkBody = false,
     songTo,
     songTitle,
     songArtist,
@@ -70,10 +90,13 @@ export default function ReviewCard({
     id,
 }) {
     const [confirming, setConfirming] = useState(false)
-    const openReview = useCardLink(`/reviews/${review.id}`)
+    const reviewUrl = `/reviews/${review.id}`
+    const openReview = useCardLink(reviewUrl)
     const comment = review.comment || ''
-    // 앨범·아티스트 리뷰는 곡 props 대신 리뷰 자체의 대상 정보 사용
-    const subject = review.targetType && review.targetType !== 'SONG'
+    const trimmedComment = comment.trim()
+    const [excerptRef, overflowing] = useOverflow(trimmedComment, linkBody && trimmedComment !== '')
+    // songTo·songTitle을 직접 넘기지 않으면 리뷰 자체의 대상 정보(곡·앨범·아티스트) 사용
+    const subject = (review.targetType && review.targetType !== 'SONG') || (!songTo && !songTitle)
         ? reviewSubject(review)
         : {
             kind: 'SONG',
@@ -87,33 +110,71 @@ export default function ReviewCard({
 
     return (
         // 카드 빈 곳 어디를 눌러도 리뷰 상세. 안쪽 링크·단추는 useCardLink가 걸러 각자 동작
-        <article id={id} onClick={openReview} className="mb-card-hover rounded-lg bg-mb-surface p-4">
-            {showSong && <SubjectHeader subject={subject} previewTarget={previewTargetOf(review)} />}
+        <article id={id} onClick={openReview} className="mb-card-hover rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5">
+            {showSong && <SubjectHeader subject={subject} withKind={subjectWithKind} previewTarget={previewTargetOf(review)} />}
 
-            {/* 큰 아바타 옆에 두 줄(작성자 / 작성일)을 가운데 맞춰 한 덩어리로 읽히게 함. 댓글 수는 하단 동작 줄 */}
-            <div className="flex items-center gap-3">
+            {/* 작성자 아바타·이름·작성일을 한 줄로 정리해 본문과 별점에 시선 집중 */}
+            <div className="flex items-center gap-2.5">
                 <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
-                    <Avatar name={review.username || '익명'} path={review.avatarPath} size={56} />
+                    <Avatar name={review.username || '익명'} path={review.avatarPath} size={32} />
                 </UserLink>
-                <div className="min-w-0">
-                    <p className="truncate text-body leading-[1.375rem] text-mb-text-2">
-                        리뷰 · <UserLink userId={review.userId} username={review.username} className="font-semibold text-mb-text hover:underline">{review.username || '익명'}</UserLink>
-                    </p>
-                    <Link
-                        to={`/reviews/${review.id}`}
-                        className="inline-flex h-6 items-center rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline"
-                    >
-                        {formatDate(review.createdAt)} 작성
-                    </Link>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-mb-text-2">
+                    <UserLink userId={review.userId} username={review.username} className="truncate text-body font-semibold text-mb-text hover:underline">
+                        {review.username || '익명'}
+                    </UserLink>
+                    {formatDate(review.createdAt) && (
+                        <>
+                            <span aria-hidden="true">·</span>
+                            <Link
+                                to={reviewUrl}
+                                className="inline-flex items-center rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline"
+                            >
+                                {formatDate(review.createdAt)}
+                            </Link>
+                        </>
+                    )}
                 </div>
             </div>
 
-            {review.headline && (
-                <p className="mt-3 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</p>
+            {linkBody ? (
+                <>
+                    {/* 평점만 남긴 평가는 링크 안 글자가 별 대체 문구뿐이라 목적지를 앞에 붙인 이름 지정 */}
+                    <Link
+                        to={reviewUrl}
+                        aria-label={!review.headline && !trimmedComment ? `리뷰 보기, 5점 만점에 ${formatRating(roundToHalf(review.rating))}점` : undefined}
+                        className="mt-3 block rounded"
+                    >
+                        {review.headline && (
+                            <p className="font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</p>
+                        )}
+                        <RatingStars value={review.rating} className={review.headline ? 'mt-1.5' : ''} />
+                        {trimmedComment !== '' && (
+                            <p
+                                ref={excerptRef}
+                                className={`mt-2 line-clamp-5 whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word] ${overflowing ? '[mask-image:linear-gradient(to_bottom,#000_55%,transparent)]' : ''}`}
+                            >
+                                {trimmedComment}
+                            </p>
+                        )}
+                    </Link>
+                    {overflowing && (
+                        <Link
+                            to={reviewUrl}
+                            className="mb-press mt-2 flex h-11 items-center justify-center rounded-lg border border-mb-border text-sm font-semibold text-mb-text hover:bg-mb-surface-2"
+                        >
+                            더 보기
+                        </Link>
+                    )}
+                </>
+            ) : (
+                <>
+                    {review.headline && (
+                        <p className="mt-3 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</p>
+                    )}
+                    <RatingStars value={review.rating} className={review.headline ? 'mt-1.5' : 'mt-3'} />
+                    {trimmedComment !== '' && <ExpandableComment text={comment} />}
+                </>
             )}
-            <RatingStars value={review.rating} className={review.headline ? 'mt-1.5' : 'mt-3'} />
-
-            {comment.trim() !== '' && <ExpandableComment text={comment} />}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 {/* 아이콘이 위 본문 왼쪽 선에 맞도록 버튼 안쪽 여백만큼 당김 */}

@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { Star } from 'lucide-react'
-import { Button, ErrorNotice, RollingNumber, Skeleton } from '../ui'
+import { Button, ErrorNotice, RatingInput, RollingNumber, Skeleton } from '../ui'
 import { formatAverage, formatRating } from '../../utils/rating'
 
 function Stat({ label, icon, value, suffix }) {
@@ -17,9 +18,29 @@ function Stat({ label, icon, value, suffix }) {
     )
 }
 
-// 총 평가·평균·내 평점을 카드 없이 나란히 두고 아래에 평가 버튼
-export default function RatingPanel({ summary, failed, onRetry, myRating, writeLabel, onWrite, children }) {
+// 총 평가·평균·내 평점 아래에 1클릭 즉시 별점과 리뷰 작성·삭제 단추 배치
+export default function RatingPanel({
+    summary,
+    failed,
+    onRetry,
+    myRating,
+    writeLabel,
+    onWrite,
+    onDelete,
+    deleting = false,
+    onQuickRate,
+    ratingBusy = false,
+    ratingError = '',
+    children,
+}) {
+    const [confirming, setConfirming] = useState(false)
     const hasRatings = Boolean(summary) && summary.reviewCount > 0
+    const canDelete = Boolean(myRating && onDelete)
+
+    const confirmDelete = async () => {
+        await onDelete?.()
+        setConfirming(false)
+    }
 
     return (
         <div>
@@ -48,10 +69,55 @@ export default function RatingPanel({ summary, failed, onRetry, myRating, writeL
                 <Skeleton height={58} />
             )}
             {children}
-            <Button className="mt-4 w-full" onClick={onWrite}>
-                <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-                {writeLabel}
-            </Button>
+            {onQuickRate && (
+                <div className="mt-4 border-t border-mb-border/80 pt-3">
+                    <div className="flex items-center justify-between gap-2 text-sm text-mb-text-2">
+                        <span>{myRating ? '별을 누르거나 밀어 수정' : '별을 누르거나 밀어 바로 평가'}</span>
+                        {ratingBusy && <span aria-live="polite">저장 중</span>}
+                    </div>
+                    <div className="mt-1 flex justify-center">
+                        <RatingInput
+                            value={myRating || 0}
+                            size={24}
+                            disabled={ratingBusy || deleting}
+                            label="바로 별점 남기기"
+                            onChange={onQuickRate}
+                        />
+                    </div>
+                    <ErrorNotice className="mt-1 text-center">{ratingError}</ErrorNotice>
+                </div>
+            )}
+            {canDelete && confirming ? (
+                <div className="mt-3 flex min-h-11 items-center justify-between gap-2 rounded-lg border border-mb-border bg-mb-surface-2 px-3 py-1">
+                    <span className="text-sm font-medium text-mb-text">내 평가를 삭제할까요?</span>
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            loading={deleting}
+                            className="text-mb-danger hover:text-mb-danger"
+                            onClick={confirmDelete}
+                        >
+                            삭제
+                        </Button>
+                        <Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirming(false)}>
+                            취소
+                        </Button>
+                    </div>
+                </div>
+            ) : (
+                <div className="mt-3 flex items-center gap-2">
+                    <Button className="flex-1" disabled={deleting} onClick={onWrite}>
+                        <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                        {writeLabel}
+                    </Button>
+                    {canDelete && (
+                        <Button variant="danger" disabled={ratingBusy || deleting} onClick={() => setConfirming(true)}>
+                            삭제
+                        </Button>
+                    )}
+                </div>
+            )}
         </div>
     )
 }

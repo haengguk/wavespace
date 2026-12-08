@@ -158,7 +158,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                 requestClose()
             }}
             aria-labelledby="quick-review-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[12vh] max-h-[calc(100dvh-12vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
+            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[12vh] max-h-[calc(100dvh-12vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[inherit] flex-col max-md:h-full">
                 <div className="grid shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-mb-border px-2 py-1">

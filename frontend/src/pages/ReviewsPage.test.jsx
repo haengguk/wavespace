@@ -47,7 +47,7 @@ describe('ReviewsPage 요즘 뜨는순', () => {
         expect(requestedReviewUrls()[0]).toContain('order=trending')
     })
 
-    it('정렬 선택지 맨 앞은 요즘 뜨는순, 이번 주는 쓴 시점 기준 문구', async () => {
+    it('정렬 선택지는 핵심 5종으로 정리되고 기본값은 인기순', async () => {
         respond([review(1)])
 
         renderWithProviders(<ReviewsPage />, { route: '/reviews' })
@@ -55,9 +55,13 @@ describe('ReviewsPage 요즘 뜨는순', () => {
         // 좁은 화면용 기본 선택 상자의 선택지 순서로 확인
         const select = await screen.findByRole('combobox', { name: '정렬' })
         const labels = within(select).getAllByRole('option').map((option) => option.textContent)
-        expect(labels[0]).toBe('요즘 뜨는순 (최근 7일 반응)')
-        expect(labels).toContain('이번 주에 쓴 리뷰 인기순')
-        expect(labels).not.toContain('인기순 (이번 주)')
+        expect(labels).toEqual([
+            '요즘 뜨는순 (최근 7일 반응)',
+            '인기순 (전체 기간)',
+            '최신순',
+            '별점 높은순',
+            '별점 낮은순',
+        ])
         // 기본 정렬은 그대로 인기순
         expect(screen.getByRole('heading', { level: 1, name: '인기 리뷰' })).toBeInTheDocument()
     })

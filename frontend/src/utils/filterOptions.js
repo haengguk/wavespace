@@ -6,10 +6,10 @@ function yearOptions() {
     const thisYear = new Date().getFullYear()
     const options = [{ value: '', label: '전체' }]
     for (let year = thisYear; year >= NEWEST_SINGLE_YEAR_FLOOR; year -= 1) {
-        options.push({ value: `y${year}`, label: `${year}년` })
+        options.push({ value: `y${year}`, label: `${year}년`, group: '최근' })
     }
     for (let decade = NEWEST_SINGLE_YEAR_FLOOR - 10; decade >= FIRST_DECADE; decade -= 10) {
-        options.push({ value: `d${decade}`, label: `${decade}년대` })
+        options.push({ value: `d${decade}`, label: `${decade}년대`, group: '연대별' })
     }
     return options
 }
