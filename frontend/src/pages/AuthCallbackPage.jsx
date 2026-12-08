@@ -27,7 +27,7 @@ export default function AuthCallbackPage() {
     }, [status, user, next, navigate])
 
     return (
-        <AuthCard title="로그인하고 있어요">
+        <AuthCard title="로그인하고 있습니다">
             <p role="status" className="mt-3 text-body text-mb-text-2">잠시만 기다려 주세요.</p>
         </AuthCard>
     )

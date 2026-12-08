@@ -44,10 +44,10 @@ export const oauthErrorMessage = (code) => {
 // 설정 화면으로 돌아온 연결 결과의 안내 문구
 export const linkErrorMessage = (code) => {
     switch (code) {
-        case 'invalid': return '연결 시간이 지났어요. 다시 시도해 주세요.'
-        case 'taken': return '이미 다른 계정에 연결된 소셜 계정이에요.'
-        case 'already': return '이미 연결된 소셜 계정이에요.'
-        case 'cancelled': return '연결을 취소했어요.'
-        default: return '연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
+        case 'invalid': return '연결 시간이 지났습니다. 다시 시도해 주세요.'
+        case 'taken': return '이미 다른 계정에 연결된 소셜 계정입니다.'
+        case 'already': return '이미 연결된 소셜 계정입니다.'
+        case 'cancelled': return '연결을 취소했습니다.'
+        default: return '연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
     }
 }

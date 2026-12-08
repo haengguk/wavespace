@@ -13,8 +13,8 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import { OPERATOR, operatorValue } from '../legal/operator'
 
 const NOTICE_TEXT = {
-    passwordChanged: '비밀번호를 바꿨어요. 새 비밀번호로 다시 로그인해 주세요.',
-    passwordSet: '비밀번호를 설정했어요. 이제 아이디와 비밀번호로도 로그인할 수 있어요. 다시 로그인해 주세요.',
+    passwordChanged: '비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.',
+    passwordSet: '비밀번호를 설정했습니다. 이제 아이디와 비밀번호로도 로그인할 수 있습니다. 다시 로그인해 주세요.',
 }
 
 const FIELD = `mt-2 h-11 ${FIELD_CLASS}`

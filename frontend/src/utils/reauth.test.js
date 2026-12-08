@@ -32,6 +32,6 @@ describe('reauth', () => {
 
     it('다른 계정으로 확인한 경우와 그 밖의 실패를 다르게 안내함', () => {
         expect(reauthErrorMessage('mismatch')).toContain('다른 소셜 계정')
-        expect(reauthErrorMessage('failed')).toBe('본인 확인을 마치지 못했어요. 다시 시도해 주세요.')
+        expect(reauthErrorMessage('failed')).toBe('본인 확인을 마치지 못했습니다. 잠시 후 다시 시도해 주세요.')
     })
 })

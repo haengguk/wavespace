@@ -40,7 +40,7 @@ describe('VerifyEmailPendingPage', () => {
         await events.click(screen.getByRole('button', { name: '인증 메일 다시 보내기' }))
 
         expect(api.post).toHaveBeenCalledWith('/api/users/me/email/verification')
-        expect(await screen.findByText('인증 메일을 다시 보냈어요.')).toBeInTheDocument()
+        expect(await screen.findByText('인증 메일을 다시 보냈습니다.')).toBeInTheDocument()
     })
 
     it('재발송 한도를 넘으면 기다릴 시간을 알림', async () => {
@@ -60,7 +60,7 @@ describe('VerifyEmailPendingPage', () => {
         await events.click(screen.getByRole('button', { name: '확인하기' }))
 
         expect(auth.reloadUser).toHaveBeenCalled()
-        expect(await screen.findByText('아직 인증되지 않았어요. 메일의 버튼을 눌렀는지 확인해 주세요.')).toBeInTheDocument()
+        expect(await screen.findByText('아직 인증되지 않았습니다. 메일의 버튼을 눌렀는지 확인해 주세요.')).toBeInTheDocument()
         expect(getLocation().pathname).toBe('/verify-email/pending')
     })
 
@@ -84,7 +84,7 @@ describe('VerifyEmailPendingPage', () => {
             currentPassword: 'secret-pass',
         })
         expect(auth.reloadUser).toHaveBeenCalled()
-        expect(await screen.findByText('new@mail.test로 인증 메일을 보냈어요.')).toBeInTheDocument()
+        expect(await screen.findByText('new@mail.test로 인증 메일을 보냈습니다.')).toBeInTheDocument()
         expect(screen.queryByLabelText('새 이메일')).not.toBeInTheDocument()
     })
 

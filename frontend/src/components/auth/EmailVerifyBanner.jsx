@@ -25,24 +25,24 @@ export default function EmailVerifyBanner({ email, verified, onRegister, classNa
         setSending(true)
         try {
             await api.post('/api/users/me/email/verification')
-            toast('인증 메일을 보냈어요. 메일함을 확인해 주세요.')
+            toast('인증 메일을 보냈습니다. 메일함을 확인해 주세요.')
         } catch (error) {
             logError('인증 메일을 다시 보내지 못했습니다.', error)
             toast(isRateLimited(error)
                 ? rateLimitMessage(error, '인증 메일 요청')
-                : error.response?.data?.message || '인증 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.')
+                : error.response?.data?.message || '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setSending(false)
         }
     }
 
     return (
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-mb-surface py-1 pl-4 pr-1 ${className}`}>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-mb-border/80 bg-mb-surface py-1 pl-4 pr-1 ${className}`}>
             <Mail className="h-5 w-5 shrink-0 text-mb-accent-text" aria-hidden="true" />
             <p className="min-w-0 flex-1 basis-60 py-2 text-body leading-snug text-mb-text">
                 {email
-                    ? '이메일을 인증하면 비밀번호를 잊었을 때 찾을 수 있어요'
-                    : '이메일을 등록하면 비밀번호를 잊었을 때 찾을 수 있어요'}
+                    ? '이메일을 인증하면 비밀번호를 잊었을 때 찾을 수 있습니다'
+                    : '이메일을 등록하면 비밀번호를 잊었을 때 찾을 수 있습니다'}
             </p>
             {email ? (
                 <Button variant="ghost" size="sm" loading={sending} onClick={resend}>다시 보내기</Button>

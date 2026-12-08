@@ -18,7 +18,7 @@ const SAME_EMAIL = 409
 
 const failureMessage = (error, action) => {
     if (isRateLimited(error)) return rateLimitMessage(error, action)
-    return error.response?.data?.message || `${action}하지 못했어요. 잠시 후 다시 시도해 주세요.`
+    return error.response?.data?.message || `${action}하지 못했습니다. 잠시 후 다시 시도해 주세요.`
 }
 
 // 비밀번호로 가입한 계정이 이메일 인증을 마칠 때까지 머무는 화면.
@@ -48,7 +48,7 @@ export default function VerifyEmailPendingPage() {
     // 인증을 마치면 온보딩(또는 홈)으로. 처음부터 인증된 계정이 주소로 들어온 경우에는 알림 없이 이동
     useEffect(() => {
         if (!user || user.emailVerificationPending) return
-        if (wasPending.current) toast('이메일 인증을 마쳤어요.')
+        if (wasPending.current) toast('이메일 인증을 마쳤습니다.')
         navigate(afterLoginPath(user), { replace: true })
     }, [user, navigate, toast])
 
@@ -81,11 +81,11 @@ export default function VerifyEmailPendingPage() {
         try {
             const result = await reload()
             if (result?.emailVerificationPending) {
-                setCheckNotice('아직 인증되지 않았어요. 메일의 버튼을 눌렀는지 확인해 주세요.')
+                setCheckNotice('아직 인증되지 않았습니다. 메일의 버튼을 눌렀는지 확인해 주세요.')
             }
         } catch (error) {
             logError('이메일 인증 상태를 확인하지 못했습니다.', error)
-            setCheckNotice('상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')
+            setCheckNotice('상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setChecking(false)
         }
@@ -96,7 +96,7 @@ export default function VerifyEmailPendingPage() {
         setResendError('')
         try {
             await api.post('/api/users/me/email/verification')
-            toast('인증 메일을 다시 보냈어요.')
+            toast('인증 메일을 다시 보냈습니다.')
         } catch (error) {
             logError('인증 메일을 다시 보내지 못했습니다.', error)
             // 다른 탭에서 이미 인증한 경우 서버는 409. 상태를 다시 읽으면 다음 화면으로 넘어감
@@ -143,7 +143,7 @@ export default function VerifyEmailPendingPage() {
             await reload().catch(() => {})
             closeForm()
             setResendError('')
-            toast(`${address}로 인증 메일을 보냈어요.`)
+            toast(`${address}로 인증 메일을 보냈습니다.`)
         } catch (error) {
             logError('이메일을 바꾸지 못했습니다.', error)
             setFormError(failureMessage(error, email ? '이메일 변경' : '이메일 등록'))
@@ -181,7 +181,7 @@ export default function VerifyEmailPendingPage() {
                 autoComplete="email"
                 aria-describedby="pending-email-hint"
             />
-            <p id="pending-email-hint" className="mt-1 text-sm text-mb-text-2">{EMAIL_HINT} 인증 메일을 보내 드려요.</p>
+            <p id="pending-email-hint" className="mt-1 text-sm text-mb-text-2">{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>
 
             {needsPassword && (
                 <>
@@ -213,10 +213,10 @@ export default function VerifyEmailPendingPage() {
                 <>
                     <p className="mt-3 text-body leading-relaxed text-mb-text-2">
                         <strong className="font-semibold text-mb-text [overflow-wrap:anywhere]">{email}</strong>로
-                        인증 메일을 보냈어요. 메일의 &lsquo;이메일 인증하기&rsquo; 버튼을 누르면 가입이 끝나요.
+                        인증 메일을 보냈습니다. 메일의 &lsquo;이메일 인증하기&rsquo; 버튼을 누르면 가입이 완료됩니다.
                     </p>
                     <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                        메일이 보이지 않으면 스팸함도 확인해 주세요. 링크는 24시간 동안 쓸 수 있어요.
+                        메일이 보이지 않으면 스팸함도 확인해 주세요. 링크는 24시간 동안 사용할 수 있습니다.
                     </p>
                     {editing ? form : (
                         <>
@@ -231,7 +231,7 @@ export default function VerifyEmailPendingPage() {
             ) : (
                 <>
                     <p className="mt-3 text-body leading-relaxed text-mb-text-2">
-                        비밀번호를 잊었을 때 계정을 찾을 수 있도록 이메일을 인증해야 서비스를 이용할 수 있어요.
+                        비밀번호를 잊었을 때 계정을 찾을 수 있도록 이메일을 인증해야 서비스를 이용할 수 있습니다.
                     </p>
                     {form}
                 </>

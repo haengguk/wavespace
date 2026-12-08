@@ -70,15 +70,15 @@ export default function ResetPasswordPage() {
 
         // 서버가 모든 로그인 유지를 끊었으므로 이 기기의 로그인 상태도 정리한 뒤 새 비밀번호로 로그인
         if (user) logout()
-        toast('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.')
+        toast('비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.')
         navigate('/login', { replace: true })
     }
 
     if (linkInvalid) {
         return (
-            <AuthCard title="재설정 링크를 쓸 수 없어요">
+            <AuthCard title="재설정 링크를 사용할 수 없습니다">
                 <p role="alert" className="mt-3 text-body leading-relaxed text-mb-text-2">
-                    링크가 만료되었거나 이미 사용했어요. 재설정 링크는 메일을 받고 30분 동안, 한 번만 쓸 수 있습니다.
+                    링크가 만료되었거나 이미 사용되었습니다. 재설정 링크는 메일을 받고 30분 동안 한 번만 사용할 수 있습니다.
                 </p>
                 <Button to="/find-account" className="mt-5 w-full">재설정 메일 다시 받기</Button>
             </AuthCard>
@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
                 />
                 {shown.password
                     ? <ErrorNotice id="reset-password-note" className="mt-1">{shown.password}</ErrorNotice>
-                    : <p id="reset-password-note" className={HINT}>{PASSWORD_HINT} 바꾸면 모든 기기에서 로그아웃돼요.</p>}
+                    : <p id="reset-password-note" className={HINT}>{PASSWORD_HINT} 변경하면 모든 기기에서 로그아웃됩니다.</p>}
 
                 <label htmlFor="reset-confirm" className="mt-4 block text-title font-semibold">새 비밀번호 확인</label>
                 <input

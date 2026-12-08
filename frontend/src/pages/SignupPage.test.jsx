@@ -50,7 +50,7 @@ describe('SignupPage', () => {
         // 대문자는 소문자로 받아 줌
         await fill(events, { loginId: 'Wave_Fan' })
         expect(screen.getByLabelText('아이디')).toHaveValue('wave_fan')
-        expect(await screen.findByText('사용할 수 있는 이름이에요.')).toBeInTheDocument()
+        expect(await screen.findByText('사용할 수 있는 이름입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '회원가입' }))
 
         await vi.waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/auth/signup', expect.objectContaining({

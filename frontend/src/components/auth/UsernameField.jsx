@@ -1,6 +1,6 @@
 import { Check, LoaderCircle } from 'lucide-react'
 
-const AVAILABLE_TEXT = '사용할 수 있는 이름이에요.'
+const AVAILABLE_TEXT = '사용할 수 있는 이름입니다.'
 
 // 끝쪽 확인 표시. 확인 중엔 스피너, 쓸 수 있으면 체크로 바꿔 끼우고 그 밖에는 자리만 차지
 function StatusMark({ status }) {

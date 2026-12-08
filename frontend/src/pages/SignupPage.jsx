@@ -127,7 +127,7 @@ export default function SignupPage() {
     if (success) {
         return (
             <AuthCard title="가입이 완료되었습니다">
-                <p className="mt-3 text-body text-mb-text-2" role="status">인증 메일을 보냈어요. 메일의 버튼을 눌러 인증한 뒤 같은 아이디와 비밀번호로 로그인해 주세요.</p>
+                <p className="mt-3 text-body text-mb-text-2" role="status">인증 메일을 보냈습니다. 메일의 버튼을 눌러 인증한 뒤 같은 아이디와 비밀번호로 로그인해 주세요.</p>
                 <Button to="/login" className="mt-5 w-full">로그인 화면으로 이동</Button>
             </AuthCard>
         )
@@ -157,7 +157,7 @@ export default function SignupPage() {
                 />
                 {shown.loginId
                     ? <ErrorNotice id="signup-loginId-note" className="mt-1">{shown.loginId}</ErrorNotice>
-                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않아요. {LOGIN_ID_HINT}</p>}
+                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. {LOGIN_ID_HINT}</p>}
 
                 <label htmlFor="signup-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <input
@@ -184,7 +184,7 @@ export default function SignupPage() {
                     onBlur={() => touch('username')}
                     error={touched.username ? validateUsername(formData.username) || serverErrors.username || '' : ''}
                     availability={availability}
-                    hint={`리뷰와 댓글에 보이는 이름이고 나중에 바꿀 수 있어요. ${USERNAME_HINT}`}
+                    hint={`리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. ${USERNAME_HINT}`}
                 />
 
                 <label htmlFor="signup-email" className="mt-4 block text-title font-semibold">이메일</label>
@@ -203,7 +203,7 @@ export default function SignupPage() {
                 />
                 {shown.email
                     ? <ErrorNotice id="signup-email-note" className="mt-1">{shown.email}</ErrorNotice>
-                    : <p id="signup-email-note" className={HINT}>{EMAIL_HINT} 인증 메일을 보내 드려요.</p>}
+                    : <p id="signup-email-note" className={HINT}>{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>}
 
                 <SignupAgreements
                     value={agreements}
