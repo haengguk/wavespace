@@ -27,20 +27,23 @@ export default function DigPage() {
     else content = <DigSession key={location.search} />
 
     return (
-        <div className="mx-auto max-w-[640px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
-            {/* 로그인 후에는 첫 탭 이름이 같은 제목 역할. 노트북 높이에서도 카드와 버튼이 한 화면에 들어오도록 제목 줄 생략 */}
-            <h1 className={`text-headline font-bold leading-tight text-mb-text sm:text-display-sm ${user ? 'sr-only' : ''}`}>디깅</h1>
-            {user && (
-                <Tabs
-                    label="디깅 보기"
-                    idBase="dig"
-                    value={tab}
-                    onChange={(key) => navigate(key === 'saved' ? SAVED_PATH : '/dig')}
-                    items={TAB_ITEMS}
-                />
-            )}
-            <div {...(user ? tabPanelProps('dig', tab) : {})} className="mt-3 md:mt-5">
-                {content}
+        // 끌거나 넘긴 카드가 화면 밖으로 나가도 가로 스크롤이 생기지 않도록 화면 폭에서 잘라냄
+        <div className="overflow-x-clip">
+            <div className="mx-auto max-w-[640px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
+                {/* 로그인 후에는 첫 탭 이름이 같은 제목 역할. 노트북 높이에서도 카드와 버튼이 한 화면에 들어오도록 제목 줄 생략 */}
+                <h1 className={`text-headline font-bold leading-tight text-mb-text sm:text-display-sm ${user ? 'sr-only' : ''}`}>디깅</h1>
+                {user && (
+                    <Tabs
+                        label="디깅 보기"
+                        idBase="dig"
+                        value={tab}
+                        onChange={(key) => navigate(key === 'saved' ? SAVED_PATH : '/dig')}
+                        items={TAB_ITEMS}
+                    />
+                )}
+                <div {...(user ? tabPanelProps('dig', tab) : {})} className="mt-3 md:mt-5">
+                    {content}
+                </div>
             </div>
         </div>
     )
