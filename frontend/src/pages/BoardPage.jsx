@@ -28,6 +28,7 @@ export default function BoardPage() {
     const hasMoreRef = useRef(true)
     const requestIdRef = useRef(0)
     const initializedKeyRef = useRef(null)
+    const sentinelRef = useRef(null)
     const goWrite = useGoWrite()
 
     const fetchPosts = useCallback(async (sortKey, pageNum, replace = false) => {
@@ -84,7 +85,7 @@ export default function BoardPage() {
     }, [sort, fetchPosts])
 
     useEffect(() => {
-        if (loading || !hasMore) return
+        if (loading || !hasMore) return undefined
 
         const observer = new IntersectionObserver(
             (entries) => {
@@ -92,10 +93,10 @@ export default function BoardPage() {
                     fetchPosts(sort, pageRef.current + 1)
                 }
             },
-            { threshold: 1.0 }
+            { rootMargin: '200px', threshold: 0 }
         )
 
-        const sentinel = document.getElementById('scroll-sentinel')
+        const sentinel = sentinelRef.current
         if (sentinel) observer.observe(sentinel)
 
         return () => observer.disconnect()
@@ -165,7 +166,7 @@ export default function BoardPage() {
                 )}
             </div>
 
-            <div id="scroll-sentinel" className="flex h-12 items-center text-sm text-mb-text-2" role="status">
+            <div ref={sentinelRef} className="flex h-12 items-center text-sm text-mb-text-2" role="status">
                 {loading && posts.length > 0 ? '게시글을 더 불러오는 중입니다' : ''}
             </div>
         </BrowseLayout>

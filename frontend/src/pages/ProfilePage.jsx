@@ -98,11 +98,13 @@ function MyProfile() {
     const [likedSongs, setLikedSongs] = useState([])
     const [removingSongId, setRemovingSongId] = useState(null)
     const panelRef = useRef(null)
+    const mountedRef = useRef(true)
 
     const fetchUserInfo = async () => {
         setInfoError(false)
         try {
             const response = await api.get('/api/users/me')
+            if (!mountedRef.current) return
             setUserInfo({
                 id: response.data.id,
                 username: response.data.username,
@@ -116,39 +118,44 @@ function MyProfile() {
             })
             // 팔로워·팔로잉 수는 공개 프로필 응답에만 있음. 실패해도 프로필은 보여 주고 수만 '—'
             api.get(`/api/users/${response.data.id}`)
-                .then((profile) => setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount }))
+                .then((profile) => {
+                    if (mountedRef.current) setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount })
+                })
                 .catch((countError) => logError('팔로우 수를 불러오지 못했습니다.', countError))
         } catch (error) {
             logError('내 정보를 불러오지 못했습니다.', error)
-            setInfoError(true)
+            if (mountedRef.current) setInfoError(true)
         } finally {
-            setLoading(false)
+            if (mountedRef.current) setLoading(false)
         }
     }
 
     const fetchMyActivity = async () => {
         setActivityLoading(true)
         setActivityError('')
-        try {
-            const [reviewsResponse, postsResponse, likedResponse] = await Promise.all([
-                api.get('/api/users/me/reviews'),
-                api.get('/api/users/me/posts'),
-                api.get('/api/users/me/liked-songs'),
-            ])
-            setMyReviews(reviewsResponse.data)
-            setMyPosts(postsResponse.data)
-            setLikedSongs(likedResponse.data)
-        } catch (error) {
-            logError('내 활동을 불러오지 못했습니다.', error)
-            setActivityError('활동 내역을 불러오지 못했습니다.')
-        } finally {
-            setActivityLoading(false)
-        }
+        // 세 묶음을 독립 처리해 한 API 실패가 다른 활동 탭을 가리지 않음
+        const [reviewsResult, postsResult, likedResult] = await Promise.allSettled([
+            api.get('/api/users/me/reviews'),
+            api.get('/api/users/me/posts'),
+            api.get('/api/users/me/liked-songs'),
+        ])
+        if (!mountedRef.current) return
+        let failed = 0
+        if (reviewsResult.status === 'fulfilled') setMyReviews(reviewsResult.value.data)
+        else { logError('내 리뷰를 불러오지 못했습니다.', reviewsResult.reason); failed += 1 }
+        if (postsResult.status === 'fulfilled') setMyPosts(postsResult.value.data)
+        else { logError('내 게시글을 불러오지 못했습니다.', postsResult.reason); failed += 1 }
+        if (likedResult.status === 'fulfilled') setLikedSongs(likedResult.value.data)
+        else { logError('좋아요한 곡을 불러오지 못했습니다.', likedResult.reason); failed += 1 }
+        if (failed > 0) setActivityError('일부 활동 내역을 불러오지 못했습니다.')
+        setActivityLoading(false)
     }
 
     useEffect(() => {
+        mountedRef.current = true
         fetchUserInfo()
         fetchMyActivity()
+        return () => { mountedRef.current = false }
     }, [])
 
     const handleRemoveLiked = async (song) => {

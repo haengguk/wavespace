@@ -88,15 +88,37 @@ export function PopularSongsPanel() {
     )
 }
 
+// 데스크톱(lg+) 여부 구독. 모바일에서 숨겨진 인기 곡 패널의 불필요한 API 호출 방지
+function useIsDesktopLg() {
+    const [matches, setMatches] = useState(() => (
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+            ? window.matchMedia('(min-width: 1024px)').matches
+            : true
+    ))
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+        const mq = window.matchMedia('(min-width: 1024px)')
+        const onChange = (event) => setMatches(event.matches)
+        mq.addEventListener('change', onChange)
+        return () => mq.removeEventListener('change', onChange)
+    }, [])
+
+    return matches
+}
+
 // 정렬, 글쓰기, 요즘 이야기되는 곡 순서. 곡 목록은 좁은 화면에서 숨김
 export default function BoardSidebar({ onWrite, ...filterProps }) {
+    const isDesktop = useIsDesktopLg()
     return (
         <div className="space-y-4 lg:space-y-3">
             <BoardFilterPanel {...filterProps} />
             <Button className="hidden w-full lg:flex" onClick={onWrite}>글쓰기</Button>
-            <div className="hidden lg:block">
-                <PopularSongsPanel />
-            </div>
+            {isDesktop && (
+                <div className="hidden lg:block">
+                    <PopularSongsPanel />
+                </div>
+            )}
             <Link to="/members" className="hidden h-11 items-center justify-center rounded-lg text-title font-semibold text-mb-accent-text hover:bg-mb-surface-2 lg:flex">
                 회원 둘러보기
             </Link>

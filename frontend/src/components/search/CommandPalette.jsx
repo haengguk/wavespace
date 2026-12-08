@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Clock, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
@@ -90,6 +90,7 @@ export default function CommandPalette({ onClose }) {
     const inputRef = useRef(null)
     const pressedBackdrop = useRef(false)
     const closeTimerRef = useRef(null)
+    useEffect(() => () => clearTimeout(closeTimerRef.current), [])
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
     const rowRefs = useRef(new Map())

@@ -4,6 +4,7 @@ import { Clock, ListMusic } from 'lucide-react'
 import api from '../../api/axios'
 import { Card, CoverArt, RatingStars } from '../ui'
 import { SITE_NAME } from '../../brand'
+import { logError } from '../../utils/logError'
 import { StepFrame } from './OnboardingLayout'
 
 const MAX_COVERS = 5
@@ -46,7 +47,7 @@ export default function StepTour({ onLeave }) {
                 const popular = (await api.get(`/api/songs/popular?size=${MAX_COVERS}`)).data.content
                 return popular.filter((song) => song.imageUrl).map((song) => ({ key: song.id, src: song.imageUrl, rating: 0 }))
             } catch (error) {
-                console.error('미리보기 표지를 불러오지 못했습니다.', error)
+                logError('미리보기 표지를 불러오지 못했습니다.', error)
                 return []
             }
         }
@@ -54,7 +55,7 @@ export default function StepTour({ onLeave }) {
             try {
                 return (await api.get('/api/board?size=2&sort=createdAt,desc')).data.content || []
             } catch (error) {
-                console.error('최근 글을 불러오지 못했습니다.', error)
+                logError('최근 글을 불러오지 못했습니다.', error)
                 return []
             }
         }

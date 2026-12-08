@@ -46,22 +46,24 @@ function UserProfileView({ userId }) {
         TAB_ITEMS.some((item) => item.key === location.state?.tab) ? location.state.tab : 'reviews'
     ))
     const [followDialog, setFollowDialog] = useState(null)
-    const reviews = usePagedList(`/api/users/${userId}/reviews`)
-    const posts = usePagedList(`/api/users/${userId}/posts`)
-
-    const fetchProfile = () => api.get(`/api/users/${userId}`)
-        .then((response) => {
-            setProfile(response.data)
-            setStatus('ready')
-        })
-        .catch((error) => {
-            logError('프로필을 불러오지 못했습니다.', error)
-            setStatus(error.response?.status === 404 ? 'notFound' : 'error')
-        })
+    const [retryKey, setRetryKey] = useState(0)
+    const reviews = usePagedList(activeTab === 'reviews' ? `/api/users/${userId}/reviews` : null)
+    const posts = usePagedList(activeTab === 'posts' ? `/api/users/${userId}/posts` : null)
 
     useEffect(() => {
-        fetchProfile()
-    }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
+        let active = true
+        api.get(`/api/users/${userId}`)
+            .then((response) => {
+                if (!active) return
+                setProfile(response.data)
+                setStatus('ready')
+            })
+            .catch((error) => {
+                logError('프로필을 불러오지 못했습니다.', error)
+                if (active) setStatus(error.response?.status === 404 ? 'notFound' : 'error')
+            })
+        return () => { active = false }
+    }, [userId, retryKey])
 
     if (status === 'loading') {
         return (
@@ -83,7 +85,7 @@ function UserProfileView({ userId }) {
                     description={notFound ? '탈퇴했거나 존재하지 않는 사용자입니다.' : '네트워크 상태를 확인하고 다시 시도해 주세요.'}
                     actionLabel={notFound ? '커뮤니티로' : '다시 시도'}
                     actionTo={notFound ? '/board' : undefined}
-                    onAction={notFound ? undefined : () => { setStatus('loading'); fetchProfile() }}
+                    onAction={notFound ? undefined : () => { setStatus('loading'); setRetryKey((k) => k + 1) }}
                 />
             </div>
         )

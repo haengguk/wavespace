@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AudioWaveform, Clapperboard, Disc3, Glasses, Guitar, Heart, MicVocal, Music2, Piano, Radio, Sparkles, TreePine, X } from 'lucide-react'
 import api from '../../api/axios'
 import { Button, Card, ErrorNotice, Skeleton } from '../ui'
+import { logError } from '../../utils/logError'
 import { StepFrame } from './OnboardingLayout'
 
 const GENRE_ICONS = {
@@ -34,7 +35,7 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef }) {
                 setState('ready')
             })
             .catch((error) => {
-                console.error('장르 목록을 불러오지 못했습니다.', error)
+                logError('장르 목록을 불러오지 못했습니다.', error)
                 if (active) setState('error')
             })
         return () => { active = false }

@@ -1,8 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Bell } from 'lucide-react'
-import NotificationPanel from '../notifications/NotificationPanel'
 import { RollingNumber } from '../ui'
+
+const loadNotificationPanel = () => import('../notifications/NotificationPanel')
+const NotificationPanel = lazy(loadNotificationPanel)
+const preloadPanel = () => { loadNotificationPanel() }
 
 const MAX_SHOWN = 9
 const EXIT_FALLBACK = 180
@@ -103,6 +106,8 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
                         setOpen(true)
                     }
                 }}
+                onPointerEnter={preloadPanel}
+                onFocus={preloadPanel}
                 aria-expanded={open}
                 aria-controls={open ? panelId : undefined}
                 aria-label={count > 0 ? `알림, 안 읽음 ${count}개` : '알림'}
@@ -120,11 +125,13 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
                 />
             )}
             {(open || closing) && (
-                <NotificationPanel
-                    id={panelId}
-                    state={open ? 'open' : 'closed'}
-                    onExitEnd={() => setClosing(false)}
-                />
+                <Suspense fallback={null}>
+                    <NotificationPanel
+                        id={panelId}
+                        state={open ? 'open' : 'closed'}
+                        onExitEnd={() => setClosing(false)}
+                    />
+                </Suspense>
             )}
         </div>
     )

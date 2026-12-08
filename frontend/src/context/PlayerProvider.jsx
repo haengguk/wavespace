@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import PlayerBar from '../components/player/PlayerBar'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PlayerContext } from './playerState'
+
+// 재생 전까지 초기 번들에서 분리
+const PlayerBar = lazy(() => import('../components/player/PlayerBar'))
 
 const RESTART_AFTER_S = 3
 const EXIT_MS = 150
@@ -197,28 +199,30 @@ export function PlayerProvider({ children }) {
                 }}
             />
             {current && (
-                <PlayerBar
-                    audioRef={audioRef}
-                    item={current}
-                    queue={queue}
-                    index={index}
-                    playing={playing}
-                    hasNext={index < queue.length - 1 || (repeat && queue.length > 1)}
-                    repeat={repeat}
-                    volume={volume}
-                    muted={muted}
-                    error={error}
-                    closing={closing}
-                    onToggle={toggle}
-                    onPrev={prev}
-                    onNext={next}
-                    onSelectIndex={(nextIndex) => startAt(queueRef.current, nextIndex)}
-                    onSeek={seek}
-                    onToggleRepeat={toggleRepeat}
-                    onVolume={setVolume}
-                    onToggleMute={toggleMute}
-                    onClose={close}
-                />
+                <Suspense fallback={null}>
+                    <PlayerBar
+                        audioRef={audioRef}
+                        item={current}
+                        queue={queue}
+                        index={index}
+                        playing={playing}
+                        hasNext={index < queue.length - 1 || (repeat && queue.length > 1)}
+                        repeat={repeat}
+                        volume={volume}
+                        muted={muted}
+                        error={error}
+                        closing={closing}
+                        onToggle={toggle}
+                        onPrev={prev}
+                        onNext={next}
+                        onSelectIndex={(nextIndex) => startAt(queueRef.current, nextIndex)}
+                        onSeek={seek}
+                        onToggleRepeat={toggleRepeat}
+                        onVolume={setVolume}
+                        onToggleMute={toggleMute}
+                        onClose={close}
+                    />
+                </Suspense>
             )}
         </PlayerContext.Provider>
     )

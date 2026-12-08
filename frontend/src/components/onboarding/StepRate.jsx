@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Search } from 'lucide-react'
 import api from '../../api/axios'
 import { Button, EmptyState, ErrorNotice, ReviewDialog, Skeleton, FIELD_CLASS } from '../ui'
+import { logError } from '../../utils/logError'
 import OnboardingRateCard from './OnboardingRateCard'
 import { StepFrame } from './OnboardingLayout'
 
@@ -68,7 +69,7 @@ export default function StepRate({ me }) {
                 setEntriesState('ready')
             })
             .catch((error) => {
-                console.error('내 평가를 불러오지 못했습니다.', error)
+                logError('내 평가를 불러오지 못했습니다.', error)
                 if (active) setEntriesState('error')
             })
         return () => { active = false }
@@ -83,7 +84,7 @@ export default function StepRate({ me }) {
                 setPopular({ items: dedupe(response.data.content.map(fromSong)), page: 0, last: response.data.last, state: 'ready', loadingMore: false })
             })
             .catch((error) => {
-                console.error('추천 곡을 불러오지 못했습니다.', error)
+                logError('추천 곡을 불러오지 못했습니다.', error)
                 if (active) setPopular((prev) => ({ ...prev, state: 'error' }))
             })
         return () => { active = false }
@@ -100,7 +101,7 @@ export default function StepRate({ me }) {
                     setSearch({ term, items: dedupe(response.data.map(fromItunes)), state: 'ready', visible: PAGE_SIZE })
                 })
                 .catch((error) => {
-                    console.error('곡 검색에 실패했습니다.', error)
+                    logError('곡 검색에 실패했습니다.', error)
                     if (active) setSearch({ term, items: [], state: 'error', visible: PAGE_SIZE })
                 })
         }, SEARCH_DEBOUNCE_MS)
@@ -131,7 +132,7 @@ export default function StepRate({ me }) {
                 loadingMore: false,
             }))
         } catch (error) {
-            console.error('추천 곡을 더 불러오지 못했습니다.', error)
+            logError('추천 곡을 더 불러오지 못했습니다.', error)
             setPopular((prev) => ({ ...prev, loadingMore: false }))
         }
     }
@@ -177,7 +178,7 @@ export default function StepRate({ me }) {
             }))
             return ''
         } catch (error) {
-            console.error('평가를 저장하지 못했습니다.', error)
+            logError('평가를 저장하지 못했습니다.', error)
             return error.response?.data?.message || SAVE_ERROR
         }
     }
@@ -203,7 +204,7 @@ export default function StepRate({ me }) {
                 return next
             })
         } catch (error) {
-            console.error('평가를 지우지 못했습니다.', error)
+            logError('평가를 지우지 못했습니다.', error)
             setCardError(item.trackId, error.response?.data?.message || '평가를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setCardBusy(item.trackId, false)

@@ -19,6 +19,22 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // 공용 런타임·아이콘을 안정적 캐시 청크로 묶어 1KB 미만 소형 청크 폭증 방지
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('lucide-react')) return 'vendor-icons'
+          if (id.includes('axios')) return 'vendor-axios'
+          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\') || id.includes('scheduler')) {
+            return 'vendor-react'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   // 테스트 변환에도 적용. 로그 검사는 console 대신 logError 모듈 대체로 확인
   esbuild: {
     drop: ['console', 'debugger'],
