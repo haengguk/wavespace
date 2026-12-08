@@ -6,19 +6,19 @@
 
 @layer base {
   :root {
-    --mb-bg: #f2f3f5;
+    --mb-bg: #f5f4f0;
     --mb-surface: #ffffff;
-    --mb-surface-2: #f7f8fa;
-    --mb-border: #e3e5e8;
-    --mb-input-border: #8a9097;
-    --mb-text: #16181b;
-    --mb-text-2: #5e6369;
-    --mb-accent: #0077cc;
-    --mb-accent-hover: #0066b0;
-    --mb-accent-soft: #e6f2fb;
-    --mb-accent-text: #0066b0;
-    --mb-star: #f5a800;
-    --mb-star-edge: #b87e00;
+    --mb-surface-2: #efede7;
+    --mb-border: #e2dfd7;
+    --mb-input-border: #8c887f;
+    --mb-text: #171614;
+    --mb-text-2: #625f58;
+    --mb-accent: #1d4ed8;
+    --mb-accent-hover: #1e40af;
+    --mb-accent-soft: #eaf0fe;
+    --mb-accent-text: #1d4ed8;
+    --mb-star: #e59a00;
+    --mb-star-edge: #b57600;
     --mb-danger: #c62828;
 
     /* 아바타 데이터 색 10쌍(바탕 / 글자, 모두 7:1 이상). 작성자 구별 전용이라 버튼·배지에 쓰지 않음 */
@@ -43,8 +43,8 @@
     --mb-avatar-indigo: #e0e7ff;
     --mb-avatar-indigo-ink: #3730a3;
 
-    /* 로고 파형의 브랜드 자산 색. UI 코발트를 대신하지 않음 */
-    --mb-logo: #0001fb;
+    /* 로고 파형의 브랜드 자산 색. UI 강조색과 동일 계열로 통일 */
+    --mb-logo: #1d4ed8;
 
     /* 구글 로그인 버튼 공식 Light 테마 색. 제공자 가이드를 따르는 예외라 다른 곳에 쓰지 않음 */
     --social-google-fill: #ffffff;
@@ -121,6 +121,15 @@
 
   h1, h2, h3 {
     line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  h1 {
+    letter-spacing: -0.025em;
+  }
+
+  h2 {
+    letter-spacing: -0.015em;
   }
 }
 
@@ -165,7 +174,12 @@ h1[tabindex='-1']:focus-visible {
 
 /* 커버 색이 번진 면 위의 보조 글자. 회색 대신 반투명 잉크라 바탕 색을 머금고, 커버 번짐 30% 이하에서 4.5:1 유지 */
 .mb-tint {
-  --mb-text-2: rgb(22 24 27 / 0.72);
+  --mb-text-2: rgb(23 22 20 / 0.72);
+}
+
+/* 장식용 모노그램 이니셜. DOM 텍스트·복사에 섞이지 않도록 의사 요소로 표기 */
+.mb-avatar-initial::before {
+  content: attr(data-initial);
 }
 
 /* 눌림 축소 */
@@ -203,8 +217,10 @@ h1[tabindex='-1']:focus-visible {
    닫힘 키프레임이 끝날 때까지 Radix Presence가 목록 유지. 위로 뒤집혀 열리면 아래에서 등장 */
 .mb-select-pop { transform-origin: var(--radix-select-content-transform-origin); }
 .mb-select-pop[data-side='top'] { --mb-pop-y: 4px; }
-/* 내비 음악 메뉴 패널도 같은 열림·닫힘. 단추 왼쪽 아래 모서리 기준 */
+/* 내비 메뉴·알림·플레이어 큐 팝오버 열림·닫힘 */
 .mb-menu-pop { transform-origin: top left; }
+.mb-menu-pop-right { transform-origin: top right; }
+.mb-menu-pop-up { transform-origin: bottom right; --mb-pop-y: 4px; }
 .mb-select-pop[data-state='open'], .mb-menu-pop[data-state='open'] {
   animation: mb-select-in var(--mb-spring-fade-time) var(--mb-spring-fade) both, mb-step-fade var(--mb-dur-2) var(--mb-ease-enter) both;
 }
@@ -274,22 +290,48 @@ h1[tabindex='-1']:focus-visible {
   to { transform: translateY(100%); }
 }
 
-/* 미리듣기 막대가 열려 있으면 그 높이만큼 본문·토스트·하단 고정 막대를 올림(위 테두리 1px 포함) */
-:root { --mb-player-h: 0px; }
-html[data-player] { --mb-player-h: calc(65px + env(safe-area-inset-bottom)); }
-@media (min-width: 768px) {
-  html[data-player] { --mb-player-h: calc(73px + env(safe-area-inset-bottom)); }
+/* 하단 모바일 탭 바·미리듣기 막대 높이를 합산해 본문·토스트·고정 막대 위치 동기화(위 테두리 1px 포함) */
+:root {
+  --mb-bottom-nav-h: 0px;
+  --mb-player-h: 0px;
+  --mb-bottom-h: calc(var(--mb-bottom-nav-h) + var(--mb-player-h));
+  --mb-player-safe-pb: env(safe-area-inset-bottom);
+  --mb-onboarding-pb: env(safe-area-inset-bottom);
 }
-html[data-player] body { padding-bottom: var(--mb-player-h); }
+html[data-bottom-nav] {
+  --mb-bottom-nav-h: calc(61px + env(safe-area-inset-bottom));
+  --mb-player-safe-pb: 0px;
+}
+html[data-player] {
+  --mb-player-h: calc(65px + env(safe-area-inset-bottom));
+  --mb-onboarding-pb: 0px;
+}
+html[data-player][data-bottom-nav] {
+  --mb-player-h: 65px;
+}
+@media (min-width: 768px) {
+  html[data-bottom-nav] {
+    --mb-bottom-nav-h: 0px;
+    --mb-player-safe-pb: env(safe-area-inset-bottom);
+  }
+  html[data-player],
+  html[data-player][data-bottom-nav] {
+    --mb-player-h: calc(85px + env(safe-area-inset-bottom));
+  }
+}
+body { padding-bottom: var(--mb-bottom-h); }
 
 /* 탐색·음량 막대: 4px 트랙의 지나온 부분은 코발트, 남은 부분은 입력칸과 같은 3:1 회색.
-   손잡이는 올리거나 잡거나 포커스할 때만 보이고 눌리는 높이는 24px */
+   포인터 기기에서는 올리거나 잡거나 포커스할 때만 손잡이를 보이고, 터치 기기에서는 44px 터치 영역과 손잡이 상시 표시 */
 .mb-range {
   -webkit-appearance: none;
   appearance: none;
   height: 24px;
   background: transparent;
   cursor: pointer;
+}
+@media (pointer: coarse) {
+  .mb-range { height: 44px; }
 }
 .mb-range:disabled { cursor: default; }
 .mb-range::-webkit-slider-runnable-track {
@@ -325,6 +367,10 @@ html[data-player] body { padding-bottom: var(--mb-player-h); }
   background: var(--mb-accent);
   transform: scale(0);
   transition: transform var(--mb-dur-2) var(--mb-ease-standard);
+}
+@media (hover: none) {
+  .mb-range:not(:disabled)::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; transform: scale(1); }
+  .mb-range:not(:disabled)::-moz-range-thumb { width: 16px; height: 16px; transform: scale(1); }
 }
 .mb-range:not(:disabled):hover::-webkit-slider-thumb,
 .mb-range:focus-visible::-webkit-slider-thumb,
@@ -607,6 +653,44 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   dialog.mb-dialog[open]::backdrop { opacity: 0; }
 }
 
+/* 모바일 바텀 시트 변형: 768px 미만에서 아래에서 미끄러져 올라오고 짧은 exit로 내려감 */
+@media (max-width: 767px) {
+  dialog.mb-sheet {
+    transform: translateY(100%);
+    transition: opacity var(--mb-dur-3) var(--mb-ease-enter), transform var(--mb-dur-5) var(--mb-ease-expressive);
+  }
+  dialog.mb-sheet[open] { opacity: 1; transform: none; }
+  dialog.mb-sheet[open].mb-dialog-closing {
+    opacity: 0;
+    transform: translateY(100%);
+    transition: opacity var(--mb-dur-2) var(--mb-ease-exit), transform var(--mb-dur-2) var(--mb-ease-exit);
+  }
+  @starting-style {
+    dialog.mb-sheet[open] { opacity: 0; transform: translateY(100%); }
+  }
+}
+
+/* 오류 피드백 미세 흔들림: 폼 검증·제출 실패 시 한 번만 짧게 알림 */
+@keyframes mb-shake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-3px); }
+  48% { transform: translateX(3px); }
+  74% { transform: translateX(-2px); }
+}
+.mb-shake { animation: mb-shake 240ms var(--mb-ease-standard); }
+
+/* 새 알림 도착 시 종 아이콘 한 번만 짧게 울림 */
+@keyframes mb-bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(12deg); }
+  45% { transform: rotate(-10deg); }
+  70% { transform: rotate(6deg); }
+}
+.mb-bell-ring {
+  transform-origin: top center;
+  animation: mb-bell-ring 340ms var(--mb-ease-standard);
+}
+
 /* 리뷰 본문 입력: 테두리 선 대신 고리와 채운 배경으로 넓어 보이게. 고리는 입력칸 3:1 기준인 input-border,
    포커스는 전역 outline 대신 바깥 고리 */
 .mb-textarea {
@@ -766,6 +850,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-progress-fill { transition: none; }
   .mb-anchor { transition: background-color var(--mb-dur-2) linear; }
   dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
+  dialog.mb-sheet, dialog.mb-sheet[open], dialog.mb-sheet[open].mb-dialog-closing { transform: none; }
+  .mb-shake, .mb-bell-ring { animation: none; }
 }
 
 ::-webkit-scrollbar {
@@ -782,5 +868,5 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #c9ccd0;
+  background: #cac6bc;
 }
