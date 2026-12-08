@@ -11,8 +11,10 @@ const STRETCHED = "after:absolute after:inset-0 after:rounded after:content-['']
 export default function CoverCard({ to, state, cover, art, title, artist, artistTo, averageRating, reviewCount, meta, footer }) {
     const titleClass = 'mt-2 line-clamp-2 font-semibold leading-snug text-mb-text'
     return (
-        <div className={`min-w-0 ${to ? 'relative' : ''}`}>
-            {art ?? <CoverArt src={cover} alt="" className="w-full" />}
+        <div className={`min-w-0 ${to ? 'group relative' : ''}`}>
+            <div className={to ? 'mb-cover-lift' : undefined}>
+                {art ?? <CoverArt src={cover} alt="" className="w-full" />}
+            </div>
             {to ? (
                 <Link to={to} state={state} className={`block ${STRETCHED}`}>
                     <span className={titleClass}>{title}</span>

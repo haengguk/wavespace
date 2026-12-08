@@ -140,7 +140,7 @@ function UserProfileView({ userId }) {
 
             <Tabs className="mt-6" label={`${profile.username}의 활동`} idBase="user-activity" value={activeTab} onChange={setActiveTab} items={TAB_ITEMS} />
 
-            <div {...tabPanelProps('user-activity', activeTab)} className="mt-6">
+            <div key={activeTab} {...tabPanelProps('user-activity', activeTab)} className="mb-tab-panel mt-6">
                 {listTab && list.error && (
                     <div className="mb-4 flex items-center gap-2">
                         <ErrorNotice>목록을 불러오지 못했습니다.</ErrorNotice>

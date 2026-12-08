@@ -9,7 +9,7 @@ function measure(tab, list, underline) {
 }
 
 // variant "underline": 상세 화면 탭, "segment": 정렬·카테고리 같은 묶음 선택.
-// fill은 underline 탭이 줄을 나눠 가짐(SEED 기준 탭 5개 이하일 때)
+// fill: true는 모든 폭에서 균등 분할, "mobile"은 모바일(<md)만 균등 분할하고 데스크톱은 콘텐츠 폭 유지
 export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, className = '' }) {
     const refs = useRef([])
     const listRef = useRef(null)
@@ -20,6 +20,8 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     const activeIndexRef = useRef(-1)
     const [fadeRight, setFadeRight] = useState(false)
     const underline = variant !== 'segment'
+    const fullFill = fill === true
+    const mobileFill = fill === 'mobile'
     const activeIndex = items.findIndex((item) => item.key === value)
 
     // 표시자는 하나의 요소다. 첫 배치와 크기 변화에는 전환을 끄고, 탭이 바뀔 때만 진행 방향을 정해 스프링으로 옮긴다.
@@ -61,7 +63,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
         activeIndexRef.current = activeIndex
         placeRef.current = place
         place(true)
-        if (underline && !fill && list.scrollWidth > list.clientWidth) {
+        if (underline && !fullFill && list.scrollWidth > list.clientWidth) {
             const tab = refs.current[activeIndex]
             if (tab) {
                 const tabLeft = tab.offsetLeft
@@ -70,14 +72,14 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 else if (tabRight > list.scrollLeft + list.clientWidth) list.scrollLeft = tabRight - list.clientWidth
             }
         }
-    }, [activeIndex, underline, fill, items])
+    }, [activeIndex, underline, fullFill, items])
 
     // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 가로 스크롤 가능 시 오른쪽 페이드 힌트 갱신
     useEffect(() => {
         const list = listRef.current
         if (!list) return undefined
         const updateFade = () => {
-            if (!underline || fill) {
+            if (!underline || fullFill) {
                 setFadeRight(false)
                 return
             }
@@ -97,7 +99,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
             observer.disconnect()
             list.removeEventListener('scroll', updateFade)
         }
-    }, [underline, fill, items])
+    }, [underline, fullFill, items])
 
     const handleKeyDown = (event, index) => {
         if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
@@ -111,9 +113,10 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     }
 
     // fill은 끝 탭이 줄 끝에 붙어 밑줄 스프링이 넘치는 순간 가로 스크롤바가 잠깐 생김. 탭이 줄을 나눠 가져 스크롤이 필요 없으므로 잘라냄
+    const overflowClass = fullFill ? 'overflow-hidden' : mobileFill ? 'max-md:overflow-hidden md:overflow-x-auto' : 'overflow-x-auto'
     const wrapper = variant === 'segment'
         ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1 ring-1 ring-black/[0.05]'
-        : `relative flex ${fill ? 'overflow-hidden' : 'overflow-x-auto'} ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
+        : `relative flex ${overflowClass} ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
 
     return (
         <div ref={listRef} role="tablist" aria-label={label} className={`${wrapper} ${className}`}>
@@ -126,9 +129,14 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
             )}
             {items.map((item, index) => {
                 const active = item.key === value
+                const underlineSize = fullFill
+                    ? 'min-w-0 flex-1 whitespace-nowrap px-1 sm:px-2'
+                    : mobileFill
+                        ? 'min-w-0 flex-1 whitespace-nowrap px-1 md:flex-none md:shrink-0 md:px-5'
+                        : 'shrink-0 px-4'
                 const style = variant === 'segment'
                     ? `relative rounded-md px-4 py-1.5 text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
-                    : `${fill ? 'min-w-0 flex-1 whitespace-nowrap px-1 sm:px-2' : 'shrink-0 px-4'} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                    : `${underlineSize} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
                 return (
                     <button
                         key={item.key}

@@ -48,7 +48,7 @@ function ListFeed({ sort, canCreate, onCreate }) {
             )}
 
             {lists.items.length > 0 && (
-                <ul className="space-y-4">
+                <ul className="mb-rise space-y-4">
                     {lists.items.map((list) => (
                         <li key={list.id} className="rounded-lg border border-mb-border/80 bg-mb-surface"><ListFeedCard list={list} /></li>
                     ))}

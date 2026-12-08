@@ -239,7 +239,7 @@ function MyProfile() {
 
             <Tabs className="mt-6" label="내 활동" idBase="my-activity" value={activeTab} onChange={setActiveTab} items={TAB_ITEMS} />
 
-            <div {...tabPanelProps('my-activity', activeTab)} ref={panelRef} tabIndex={-1} className="mt-6 outline-none">
+            <div key={activeTab} {...tabPanelProps('my-activity', activeTab)} ref={panelRef} tabIndex={-1} className="mb-tab-panel mt-6 outline-none">
                 {ACTIVITY_TABS.includes(activeTab) && activityError && (
                     <div className="mb-4 flex items-center gap-2">
                         <ErrorNotice>{activityError}</ErrorNotice>

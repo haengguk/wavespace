@@ -546,7 +546,7 @@ export default function AlbumDetailPage() {
             )}
 
             <Tabs
-                fill
+                fill="mobile"
                 className="mt-4 md:mt-8"
                 label="앨범 상세 탭"
                 idBase="album-detail"
@@ -560,7 +560,7 @@ export default function AlbumDetailPage() {
 
             {tab === 'home' ? (
                 // 모바일은 수록곡 → 인기 리뷰 → 리스트 → 동작·정보 순(Musicboard 모바일 구조), 데스크톱은 2열 유지
-                <div {...tabPanelProps('album-detail', tab)} className="mt-5 grid grid-cols-1 gap-x-4 gap-y-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div key="home" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-4 gap-y-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
                     {tracks.length > 0 && (
                         <AlbumTracklist key={itunesCollectionId} tracks={tracks} cover={data.imageUrl} collapsible className="min-w-0 md:col-start-1 md:row-start-1" />
                     )}
@@ -630,7 +630,7 @@ export default function AlbumDetailPage() {
                     </aside>
                 </div>
             ) : (
-                <div {...tabPanelProps('album-detail', tab)} className="mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div key="reviews" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />

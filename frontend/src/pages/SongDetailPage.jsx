@@ -952,7 +952,7 @@ export default function SongDetailPage() {
             )}
 
             <Tabs
-                fill
+                fill="mobile"
                 className="mt-4 md:mt-8"
                 label="곡 상세 탭"
                 idBase="song-detail"
@@ -965,7 +965,7 @@ export default function SongDetailPage() {
             />
 
             {tab === 'home' ? (
-                <div {...tabPanelProps('song-detail', tab)} className="mt-5 grid grid-cols-1 gap-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-4">
+                <div key="home" {...tabPanelProps('song-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-4">
                     <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                         <section aria-labelledby="info-heading">
                             <h2 id="info-heading" className="mb-3 text-xl font-semibold">정보</h2>
@@ -1055,7 +1055,7 @@ export default function SongDetailPage() {
                     </aside>
                 </div>
             ) : (
-                <div {...tabPanelProps('song-detail', tab)} className="mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div key="reviews" {...tabPanelProps('song-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />

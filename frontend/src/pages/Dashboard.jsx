@@ -86,7 +86,7 @@ export default function Dashboard() {
                         />
                     </div>
 
-                    <div {...tabPanelProps('home-feed', tab ?? 'all')} className="mt-4">
+                    <div key={tab ?? 'waiting'} {...tabPanelProps('home-feed', tab ?? 'all')} className="mb-tab-panel mt-4">
                         {waiting && <Skeleton height={176} borderRadius={8} count={2} className="mb-3" />}
                         {tab === 'friends' && <FriendsFeed followingCount={followingCount} refreshKey={feedVersion} />}
                         {tab === 'all' && <AllFeed refreshKey={feedVersion} />}

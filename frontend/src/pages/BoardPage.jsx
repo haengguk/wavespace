@@ -17,8 +17,10 @@ export default function BoardPage() {
     useDocumentTitle('커뮤니티')
     const [sort, setSort] = useState(readSavedSort)
     const [posts, setPosts] = useState([])
+    const [settledSort, setSettledSort] = useState(sort)
     const [hasMore, setHasMore] = useState(true)
     const [loading, setLoading] = useState(true)
+    const [replacing, setReplacing] = useState(false)
     const [error, setError] = useState(false)
     const [now] = useState(() => Date.now())
     const pageRef = useRef(0)
@@ -46,11 +48,13 @@ export default function BoardPage() {
             pageRef.current = pageNum
             hasMoreRef.current = !isLast
             setPosts((prev) => (replace ? newPosts : [...prev, ...newPosts]))
+            if (replace) setSettledSort(sortKey)
             setHasMore(!isLast)
         } catch (fetchError) {
             if (requestId !== requestIdRef.current) return
 
             logError('Failed to fetch posts', fetchError)
+            if (replace) setPosts([])
             hasMoreRef.current = false
             setHasMore(false)
             setError(true)
@@ -58,6 +62,7 @@ export default function BoardPage() {
             if (requestId === requestIdRef.current) {
                 loadingRef.current = false
                 setLoading(false)
+                setReplacing(false)
             }
         }
     }, [])
@@ -65,6 +70,7 @@ export default function BoardPage() {
     useEffect(() => {
         if (initializedKeyRef.current === sort) return
 
+        const hadInitial = initializedKeyRef.current !== null
         initializedKeyRef.current = sort
         requestIdRef.current += 1
         loadingRef.current = false
@@ -72,7 +78,8 @@ export default function BoardPage() {
         hasMoreRef.current = true
         saveBoardFilter(SORT_STORAGE_KEY, sort)
         setHasMore(true)
-        setPosts([])
+        // 정렬 교체 중에는 이전 목록을 흐리게 유지하고 새 목록 수신 뒤 상승 페이드로 교체
+        if (hadInitial) setReplacing(true)
         fetchPosts(sort, 0, true)
     }, [sort, fetchPosts])
 
@@ -94,17 +101,11 @@ export default function BoardPage() {
         return () => observer.disconnect()
     }, [sort, fetchPosts, hasMore, loading])
 
-    const resetList = () => {
-        setPosts([])
-        setError(false)
-        setLoading(true)
-    }
-
     const handleSortChange = (next) => {
         if (next === sort) return
         // 목록이 비워지며 위치가 중간에 걸리지 않도록 새 정렬은 맨 위에서 시작
         window.scrollTo(0, 0)
-        resetList()
+        setError(false)
         setSort(next)
     }
 
@@ -126,9 +127,9 @@ export default function BoardPage() {
             stickySide
             mainLabel="게시글 목록"
         >
-            <div>
+            <div className="mb-results" aria-busy={replacing || undefined}>
                 {posts.length > 0 && (
-                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                    <ul key={settledSort} className="mb-rise divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
                         {posts.map((post) => <PostRow key={post.id} post={post} now={now} />)}
                     </ul>
                 )}

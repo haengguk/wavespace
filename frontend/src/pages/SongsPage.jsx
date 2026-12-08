@@ -253,7 +253,7 @@ export default function SongsPage() {
                 {loading ? '검색 중입니다' : hasQuery && !error ? `검색 결과 ${total}건` : ''}
             </p>
 
-            <div {...tabPanelProps('song-search', type)} className="mt-6">
+            <div key={type} {...tabPanelProps('song-search', type)} className="mb-tab-panel mt-6">
                 {type === 'genre' ? (
                     <GenreBrowser selected={genre} onSelect={handleGenreSelect} />
                 ) : !hasQuery && type === 'artist' ? (
