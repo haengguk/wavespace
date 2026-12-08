@@ -28,6 +28,7 @@ describe('ProfilePicks 편집 모드 토글', () => {
         expect(screen.getByRole('button', { name: '완료' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Parachutes 바꾸기' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Parachutes 빼기' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Parachutes 편집 옵션 열기' })).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '완료' }))
         expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument()

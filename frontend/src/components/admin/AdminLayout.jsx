@@ -74,7 +74,7 @@ export default function AdminLayout() {
     return (
         <div className="mx-auto max-w-[960px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
             <nav aria-label="관리 메뉴">
-                <ul ref={listRef} className="relative flex overflow-x-auto border-b border-mb-border">
+                <ul ref={listRef} className="mb-scrollbar-none relative flex overflow-x-auto border-b border-mb-border">
                     {LINKS.map((link, index) => {
                         const reports = link.path === '/admin/reports'
                         const label = reports && pending > 0 ? `${link.name}, 처리 대기 ${pending}건` : undefined

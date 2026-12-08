@@ -67,10 +67,23 @@ export default function PlayerBar({
     const progress = duration > 0 ? Math.min(current / duration, 1) : 0
 
     const [queueOpen, setQueueOpen] = useState(false)
+    const [queueClosing, setQueueClosing] = useState(false)
     const [sheetOpen, setSheetOpen] = useState(false)
     const sheetRef = useRef(null)
     const queueWrapRef = useRef(null)
     const queueButtonRef = useRef(null)
+
+    const closeQueue = () => {
+        if (!queueOpen) return
+        setQueueOpen(false)
+        setQueueClosing(true)
+    }
+
+    useEffect(() => {
+        if (!queueClosing) return undefined
+        const timer = window.setTimeout(() => setQueueClosing(false), 140)
+        return () => window.clearTimeout(timer)
+    }, [queueClosing])
 
     const [ratingLoading, setRatingLoading] = useState(false)
     const [rateModal, setRateModal] = useState(null)
@@ -92,6 +105,7 @@ export default function PlayerBar({
             if (event.type === 'keydown') queueButtonRef.current?.focus()
             if (event.type === 'mousedown' && queueWrapRef.current?.contains(event.target)) return
             setQueueOpen(false)
+            setQueueClosing(true)
         }
         document.addEventListener('mousedown', close)
         document.addEventListener('keydown', close)
@@ -298,7 +312,13 @@ export default function PlayerBar({
                                 <button
                                     ref={queueButtonRef}
                                     type="button"
-                                    onClick={() => setQueueOpen((open) => !open)}
+                                    onClick={() => {
+                                        if (queueOpen) closeQueue()
+                                        else {
+                                            setQueueClosing(false)
+                                            setQueueOpen(true)
+                                        }
+                                    }}
                                     aria-expanded={queueOpen}
                                     aria-controls={queueOpen ? 'player-queue' : undefined}
                                     aria-label={`재생 목록 (${index + 1}/${queue.length})`}
@@ -307,13 +327,14 @@ export default function PlayerBar({
                                 >
                                     <ListMusic className="h-5 w-5" aria-hidden="true" />
                                 </button>
-                                {queueOpen && (
+                                {(queueOpen || queueClosing) && (
                                     <div
                                         id="player-queue"
                                         role="region"
                                         aria-label="재생 목록"
-                                        data-state="open"
-                                        className="mb-menu-pop mb-menu-pop-up absolute bottom-full right-0 z-10 mb-3 flex w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface"
+                                        data-state={queueOpen ? 'open' : 'closed'}
+                                        onAnimationEnd={(event) => { if (!queueOpen && event.target === event.currentTarget) setQueueClosing(false) }}
+                                        className="mb-menu-pop mb-menu-pop-up absolute bottom-full right-0 z-10 mb-3 flex w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface data-[state=closed]:pointer-events-none"
                                     >
                                         <div className="flex items-center justify-between border-b border-mb-border px-4 py-2.5">
                                             <p className="text-title font-semibold text-mb-text">재생 목록</p>
@@ -328,7 +349,7 @@ export default function PlayerBar({
                                                             type="button"
                                                             onClick={() => {
                                                                 onSelectIndex?.(trackIndex)
-                                                                setQueueOpen(false)
+                                                                closeQueue()
                                                             }}
                                                             aria-current={active ? 'true' : undefined}
                                                             className={`flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left transition-colors ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'hover:bg-mb-surface-2'}`}
@@ -479,17 +500,7 @@ export default function PlayerBar({
                                 <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={ICON_BUTTON}>
                                     <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={openRateCurrent}
-                                    disabled={ratingLoading}
-                                    aria-label="이 곡 평가하기"
-                                    className={ICON_BUTTON}
-                                >
-                                    {ratingLoading
-                                        ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
-                                        : <Star className="h-5 w-5" aria-hidden="true" />}
-                                </button>
+                                <span className="h-11 w-11 shrink-0" aria-hidden="true" />
                             </div>
 
                             <div className="mt-4 flex gap-2">

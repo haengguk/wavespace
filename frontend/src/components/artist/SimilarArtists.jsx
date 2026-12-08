@@ -16,7 +16,7 @@ function SimilarRow({ artist }) {
             >
                 <SubjectArt shape="round" name={artist.name} photo={artist.image} size={48} className="shrink-0" />
                 <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold text-mb-text">{artist.name}</span>
+                    <span className="block truncate text-title font-semibold text-mb-text">{artist.name}</span>
                     {artist.reviewCount > 0 && (
                         <span className="flex items-center gap-1 text-sm text-mb-text-2">
                             <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />

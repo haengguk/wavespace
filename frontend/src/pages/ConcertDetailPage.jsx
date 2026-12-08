@@ -68,19 +68,31 @@ function ConcertHeader({ concert }) {
     const period = formatConcertPeriod(concert.startDate, concert.endDate, { full: true, openRun: concert.openRun })
 
     return (
-        <header className="flex gap-5 sm:gap-8">
-            <ConcertPoster src={concert.posterUrl} alt={`${concert.title} 포스터`} eager className="w-[120px] shrink-0 self-start sm:w-[220px] lg:w-[280px]" />
+        <header className="flex flex-col gap-4 sm:flex-row sm:gap-8">
+            <div className="flex items-start gap-4 sm:contents">
+                <ConcertPoster src={concert.posterUrl} alt={`${concert.title} 포스터`} eager className="w-[104px] shrink-0 self-start sm:w-[220px] lg:w-[280px]" />
+                <div className="min-w-0 flex-1 sm:hidden">
+                    <div className="flex flex-wrap gap-1">
+                        <ConcertBadge strong={concert.status === 'ONGOING'}>{STATUS_LABELS[concert.status]}</ConcertBadge>
+                        {concert.foreignTour && <ConcertBadge>내한</ConcertBadge>}
+                        {concert.festival && <ConcertBadge>페스티벌</ConcertBadge>}
+                    </div>
+                    <h1 className="mt-2 break-words text-headline-sm font-bold leading-tight text-mb-text">
+                        {concert.title}
+                    </h1>
+                </div>
+            </div>
             <div className="min-w-0 flex-1 sm:pt-2">
-                <div className="flex flex-wrap gap-1">
+                <div className="hidden flex-wrap gap-1 sm:flex">
                     <ConcertBadge strong={concert.status === 'ONGOING'}>{STATUS_LABELS[concert.status]}</ConcertBadge>
                     {concert.foreignTour && <ConcertBadge>내한</ConcertBadge>}
                     {concert.festival && <ConcertBadge>페스티벌</ConcertBadge>}
                 </div>
-                <h1 className="mt-3 break-words text-headline-sm font-bold leading-tight text-mb-text sm:text-display-sm lg:text-display">
+                <h1 className="mt-3 hidden break-words text-display-sm font-bold leading-tight text-mb-text sm:block lg:text-display">
                     {concert.title}
                 </h1>
 
-                <ul className="mt-4 space-y-2 sm:mt-6">
+                <ul className="space-y-2 sm:mt-6">
                     <li className="flex items-start gap-2 text-title font-semibold text-mb-text sm:text-lead">
                         <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2 sm:mt-1" aria-hidden="true" />
                         <span>{period}</span>
@@ -96,7 +108,7 @@ function ConcertHeader({ concert }) {
                                     href={naverMapUrl(mapQuery)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="mb-ext ml-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded text-sm font-semibold text-mb-accent-text hover:underline"
+                                    className="mb-ext relative ml-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:underline"
                                 >
                                     네이버 지도
                                     <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5" aria-hidden="true" />

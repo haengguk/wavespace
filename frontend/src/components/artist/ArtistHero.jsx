@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Avatar, CoverArt, Skeleton } from '../ui'
 import { artistBannerSrcSet, bannerFocusY } from '../../utils/commons'
 
-const PORTRAIT = 'h-40 w-40 rounded-full md:h-44 md:w-44'
+const PORTRAIT = 'h-24 w-24 rounded-full sm:h-40 sm:w-40 md:h-44 md:w-44'
 const CONTAINER = 'mx-auto max-w-[1200px] px-4 md:px-6'
 // 배경은 화면 폭 전체로 깔리므로 창 폭 기준으로 후보 선택
 const BANNER_SIZES = '100vw'
@@ -11,7 +11,8 @@ function Portrait({ artistName, loading, media, coverUrl }) {
     if (loading) {
         return (
             <>
-                <Skeleton circle width={160} height={160} className="md:hidden" />
+                <Skeleton circle width={96} height={96} className="sm:hidden" />
+                <Skeleton circle width={160} height={160} className="hidden sm:block md:hidden" />
                 <Skeleton circle width={176} height={176} className="hidden md:block" />
             </>
         )
@@ -27,7 +28,7 @@ function Portrait({ artistName, loading, media, coverUrl }) {
         )
     }
     if (coverUrl) return <CoverArt src={coverUrl} alt="" className={PORTRAIT} />
-    return <Avatar name={artistName} size={null} className="w-40 md:w-44" />
+    return <Avatar name={artistName} size={null} className="w-24 sm:w-40 md:w-44" />
 }
 
 // 아티스트 머리말. 배경이 있으면 내비게이션 바로 아래 화면 폭 전체 사진 띠 안쪽 아래에 사진·이름·평가를 올리고,

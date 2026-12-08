@@ -215,6 +215,9 @@ function CompactFilters({ filters, genreOptions, onChange }) {
                     options={genreOptions}
                     onChange={(genre) => onChange({ genre })}
                 />
+                {filters.genre && (
+                    <Button variant="ghost" className="h-11 px-3" onClick={() => onChange({ genre: '' })}>필터 초기화</Button>
+                )}
             </div>
             <p className="mt-1 text-sm text-mb-text-2">최근 4주 · Apple Music 발매일 기준</p>
         </div>

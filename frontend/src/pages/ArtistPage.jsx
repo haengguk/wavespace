@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import api from '../api/axios'
 import {
-    Button, Card, CoverArt, EmptyState, ErrorNotice, SectionHeader, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
+    BackButton, Button, Card, CoverArt, EmptyState, ErrorNotice, SectionHeader, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
 } from '../components/ui'
 import { logError } from '../utils/logError'
 import { formatAverage, formatRating } from '../utils/rating'
@@ -279,11 +279,22 @@ function ArtistContent({ artistName, artistId }) {
     const showConcerts = concerts.state === 'ready' && concerts.items.length > 0
     const hasHomeRest = previewReviews.length > 0 || showConcerts || albums.length > 0
 
+    const location = useLocation()
+    const navigate = useNavigate()
+    const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/songs'))
+
     // 배경 사진 띠가 있으면 머리말이 화면 폭 전체를 쓰므로 본문 폭 틀 밖에 두고, 탭을 띠 바로 아래에 붙임
     const fullBleed = Boolean(media.banner)
 
     return (
-        <div className="pb-16">
+        <div className="pb-8 md:pb-16">
+            {!fullBleed && (
+                <div className="border-b border-mb-border/60 bg-mb-surface">
+                    <div className="mx-auto max-w-[1200px] px-4 pt-2 md:px-6 md:pt-4">
+                        <BackButton onClick={goBack} />
+                    </div>
+                </div>
+            )}
             <ArtistHero
                 artistName={artistName}
                 loading={state === 'loading'}
@@ -304,6 +315,11 @@ function ArtistContent({ artistName, artistId }) {
             />
 
             <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+                {fullBleed && (
+                    <div className="pt-2 md:pt-4">
+                        <BackButton onClick={goBack} />
+                    </div>
+                )}
                 {state === 'error' && (
                     <ErrorNotice className="mt-8">아티스트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
                 )}
@@ -324,7 +340,7 @@ function ArtistContent({ artistName, artistId }) {
                 {state === 'ready' && (
                     <>
                         <div ref={tabsTopRef} className="scroll-mt-20" aria-hidden="true" />
-                        <Tabs className={fullBleed ? 'mt-6 lg:mt-0' : 'mt-8'} label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
+                        <Tabs fill="mobile" className={fullBleed ? 'mt-4 lg:mt-2' : 'mt-6 md:mt-8'} label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
 
                         {/* 좁은 화면에서 상호작용이 맨 아래로 밀리지 않도록 홈 탭은 인기 곡 바로 뒤에 사이드를 끼움.
                             사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음 */}
@@ -360,7 +376,7 @@ function ArtistContent({ artistName, artistId }) {
                                     </>
                                 ) : (
                                     // 탭을 바꿀 때 내용이 한 번에 갈아끼워지지 않도록 불투명도만 서서히
-                                    <div key={tab} className="mb-fade-in">
+                                    <div key={tab} className="mb-tab-panel">
                                         {tab === 'concerts' ? (
                                             <ArtistConcerts artistName={artistName} artistId={artistId} concerts={concertData} />
                                         ) : tab === 'reviews' ? (

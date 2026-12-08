@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react'
 import api from '../../api/axios'
 import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
-import { Button, CoverArt, ErrorNotice, SectionHeader, Skeleton } from '../ui'
+import { ActionSheet, Button, CoverArt, ErrorNotice, SectionHeader, Skeleton } from '../ui'
 import PickDialog from './PickDialog'
 import { PROFILE_PICKS_GRID } from './profileLayout'
 
@@ -29,25 +29,51 @@ const toBody = (slots) => slots
 
 const pickPath = (pick) => (pick.type === 'ALBUM' ? `/albums/${pick.itunesId}` : `/songs/${pick.itunesId}`)
 
-function PickCover({ pick, slot }) {
-    return (
-        <Link
-            to={pickPath(pick)}
-            aria-label={`${slot}번째 최애, ${TYPE_LABEL[pick.type]} ${pick.title}`}
-            className="group block min-w-0 rounded"
-        >
-            <div className="mb-cover-lift">
-                <CoverArt src={pick.imageUrl?.replace('100x100', '300x300')} alt="" className="w-full" />
-            </div>
+function PickCover({ pick, slot, onMobileEdit }) {
+    const cover = (
+        <div className="mb-cover-lift relative">
+            <CoverArt src={pick.imageUrl?.replace('100x100', '300x300')} alt="" className="w-full" />
+            {onMobileEdit && (
+                <span aria-hidden="true" className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-mb-text/80 text-white sm:hidden">
+                    <Pencil className="h-3.5 w-3.5" />
+                </span>
+            )}
+        </div>
+    )
+    const meta = (
+        <>
             <p className="mt-1.5 truncate text-xs font-semibold leading-snug text-mb-text sm:mt-2 sm:line-clamp-2 sm:whitespace-normal sm:text-body">{pick.title}</p>
             <p className="truncate text-xs text-mb-text-2 sm:line-clamp-2 sm:whitespace-normal sm:text-sm">
                 {[TYPE_LABEL[pick.type], pick.artist].filter(Boolean).join(' · ')}
             </p>
-        </Link>
+        </>
+    )
+    return (
+        <>
+            {onMobileEdit && (
+                <button
+                    type="button"
+                    onClick={onMobileEdit}
+                    aria-label={`${pick.title} 편집 옵션 열기`}
+                    className="group block w-full min-w-0 rounded text-left sm:hidden"
+                >
+                    {cover}
+                    {meta}
+                </button>
+            )}
+            <Link
+                to={pickPath(pick)}
+                aria-label={`${slot}번째 최애, ${TYPE_LABEL[pick.type]} ${pick.title}`}
+                className={`group block min-w-0 rounded ${onMobileEdit ? 'hidden sm:block' : ''}`}
+            >
+                {cover}
+                {meta}
+            </Link>
+        </>
     )
 }
 
-function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove }) {
+function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove, onMobileAction }) {
     const slot = index + 1
     if (!pick) {
         return (
@@ -68,57 +94,53 @@ function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove })
     }
     return (
         <li className="min-w-0" data-slot={index}>
-            <PickCover pick={pick} slot={slot} />
+            <PickCover pick={pick} slot={slot} onMobileEdit={editing ? () => onMobileAction(index) : undefined} />
             {editing && (
-                <div className="mb-fade-in mt-1.5 flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-0.5 md:gap-1">
-                    <div className="flex items-center justify-between gap-0.5 sm:contents">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            data-act="back"
-                            className="max-sm:h-7 max-sm:flex-1 max-sm:px-0 sm:px-1.5"
-                            disabled={saving || index === 0}
-                            onClick={() => onMove(index, -1)}
-                            aria-label={`${pick.title} 앞으로 옮기기`}
-                        >
-                            <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            data-act="forward"
-                            className="max-sm:h-7 max-sm:flex-1 max-sm:px-0 sm:px-1.5"
-                            disabled={saving || index === SLOT_COUNT - 1}
-                            onClick={() => onMove(index, 1)}
-                            aria-label={`${pick.title} 뒤로 옮기기`}
-                        >
-                            <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                        </Button>
-                    </div>
-                    <div className="flex items-center justify-between gap-0.5 sm:contents">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            data-act="replace"
-                            className="max-sm:h-7 max-sm:flex-1 max-sm:px-0.5 max-sm:text-xs sm:px-1.5"
-                            disabled={saving}
-                            onClick={() => onAdd(index)}
-                            aria-label={`${pick.title} 바꾸기`}
-                        >
-                            바꾸기
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            data-act="remove"
-                            className="max-sm:h-7 max-sm:flex-1 max-sm:px-0.5 max-sm:text-xs sm:px-1.5"
-                            disabled={saving}
-                            onClick={() => onRemove(index)}
-                            aria-label={`${pick.title} 빼기`}
-                        >
-                            빼기
-                        </Button>
-                    </div>
+                <div className="mb-fade-in mt-1.5 hidden flex-wrap items-center gap-0.5 sm:flex md:gap-1">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        data-act="back"
+                        className="px-1.5"
+                        disabled={saving || index === 0}
+                        onClick={() => onMove(index, -1)}
+                        aria-label={`${pick.title} 앞으로 옮기기`}
+                    >
+                        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        data-act="forward"
+                        className="px-1.5"
+                        disabled={saving || index === SLOT_COUNT - 1}
+                        onClick={() => onMove(index, 1)}
+                        aria-label={`${pick.title} 뒤로 옮기기`}
+                    >
+                        <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        data-act="replace"
+                        className="px-1.5"
+                        disabled={saving}
+                        onClick={() => onAdd(index)}
+                        aria-label={`${pick.title} 바꾸기`}
+                    >
+                        바꾸기
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        data-act="remove"
+                        className="px-1.5"
+                        disabled={saving}
+                        onClick={() => onRemove(index)}
+                        aria-label={`${pick.title} 빼기`}
+                    >
+                        빼기
+                    </Button>
                 </div>
             )}
         </li>
@@ -133,6 +155,7 @@ export default function ProfilePicks({ userId, editable = false }) {
     const [retryKey, setRetryKey] = useState(0)
     const [saving, setSaving] = useState(false)
     const [editing, setEditing] = useState(false)
+    const [sheetIndex, setSheetIndex] = useState(null)
     const [dialogIndex, setDialogIndex] = useState(null)
     const focusRef = useRef(null)
     const sectionRef = useRef(null)
@@ -209,7 +232,10 @@ export default function ProfilePicks({ userId, editable = false }) {
         <Button
             variant="ghost"
             size="sm"
-            onClick={() => setEditing((prev) => !prev)}
+            onClick={() => {
+                setSheetIndex(null)
+                setEditing((prev) => !prev)
+            }}
             aria-pressed={editing}
             className={`px-2 text-sm ${editing ? 'text-mb-accent-text' : ''}`}
         >
@@ -226,6 +252,14 @@ export default function ProfilePicks({ userId, editable = false }) {
             )}
         </Button>
     ) : null
+
+    const sheetPick = sheetIndex !== null ? slots[sheetIndex] : null
+    const sheetActions = sheetPick ? [
+        { key: 'back', label: '앞으로 옮기기', disabled: saving || sheetIndex === 0, onClick: () => handleMove(sheetIndex, -1) },
+        { key: 'forward', label: '뒤로 옮기기', disabled: saving || sheetIndex === SLOT_COUNT - 1, onClick: () => handleMove(sheetIndex, 1) },
+        { key: 'replace', label: '다른 곡·앨범으로 바꾸기', disabled: saving, onClick: () => setDialogIndex(sheetIndex) },
+        { key: 'remove', label: '최애에서 빼기', danger: true, disabled: saving, onClick: () => handleRemove(sheetIndex) },
+    ] : []
 
     return (
         <section ref={sectionRef} className="mt-6" aria-busy={state === 'loading'}>
@@ -256,6 +290,7 @@ export default function ProfilePicks({ userId, editable = false }) {
                                 onAdd={setDialogIndex}
                                 onMove={handleMove}
                                 onRemove={handleRemove}
+                                onMobileAction={setSheetIndex}
                             />
                         ))
                         : filled.map((pick) => (
@@ -264,6 +299,15 @@ export default function ProfilePicks({ userId, editable = false }) {
                             </li>
                         ))}
                 </ol>
+            )}
+            {sheetPick && (
+                <ActionSheet
+                    title={sheetPick.title}
+                    sub={[TYPE_LABEL[sheetPick.type], sheetPick.artist].filter(Boolean).join(' · ')}
+                    cover={sheetPick.imageUrl?.replace('100x100', '200x200')}
+                    items={sheetActions}
+                    onClose={() => setSheetIndex(null)}
+                />
             )}
             {dialogIndex !== null && (
                 <PickDialog title={`${dialogIndex + 1}번 칸에 넣기`} hint="최애로 걸 앨범이나 곡 이름을 입력하세요" takenKeys={takenKeys} onPick={handlePick} onClose={() => setDialogIndex(null)} />

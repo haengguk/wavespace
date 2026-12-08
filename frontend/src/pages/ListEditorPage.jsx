@@ -546,7 +546,7 @@ function ListEditor({ listId }) {
                                                                 setRankEdit(null)
                                                             }
                                                         }}
-                                                        className="h-11 w-11 rounded-md border border-mb-accent bg-mb-surface text-center text-body font-bold tabular-nums text-mb-text [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                                        className="h-11 w-11 rounded-md border border-mb-accent bg-mb-surface text-center text-base font-bold tabular-nums text-mb-text [appearance:textfield] md:text-body [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                                     />
                                                 ) : (
                                                     <button

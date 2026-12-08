@@ -20,9 +20,9 @@ function Panel({ title, to, moreLabel = '더 보기', state, empty, children }) 
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-lead font-semibold text-mb-text">{title}</h2>
                 {to && (
-                    <Link to={to} className="relative inline-flex min-h-9 items-center gap-0.5 rounded text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-mb-text">
+                    <Link to={to} className="mb-more relative inline-flex min-h-9 items-center gap-0.5 rounded text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-mb-text">
                         {moreLabel}
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
                     </Link>
                 )}
             </div>

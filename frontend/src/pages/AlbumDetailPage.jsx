@@ -99,7 +99,7 @@ export default function AlbumDetailPage() {
     const [reviewSort, setReviewSort] = useState('createdAt')
     const [ratingFilter, setRatingFilter] = useState(null)
     const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=likeCount`, POPULAR_COUNT)
-    const list = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}`, REVIEW_PAGE_SIZE)
+    const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}` : null, REVIEW_PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
@@ -482,7 +482,7 @@ export default function AlbumDetailPage() {
                     onClick={() => setActionSheetOpen(true)}
                     aria-haspopup="dialog"
                     aria-label="들은 날·나중에 듣기 등 더 보기"
-                    className="mb-press flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text md:hidden"
+                    className="mb-press flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text lg:hidden"
                 >
                     <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -559,13 +559,13 @@ export default function AlbumDetailPage() {
             />
 
             {tab === 'home' ? (
-                // 모바일은 수록곡 → 인기 리뷰 → 리스트 → 동작·정보 순(Musicboard 모바일 구조), 데스크톱은 2열 유지
-                <div key="home" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-4 gap-y-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] md:gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+                // 모바일은 수록곡 → 인기 리뷰 → 리스트 → 동작·정보 순(Musicboard 모바일 구조), 데스크톱(lg+)은 2열 유지
+                <div key="home" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-4 gap-y-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-y-8">
                     {tracks.length > 0 && (
-                        <AlbumTracklist key={itunesCollectionId} tracks={tracks} cover={data.imageUrl} collapsible className="min-w-0 md:col-start-1 md:row-start-1" />
+                        <AlbumTracklist key={itunesCollectionId} tracks={tracks} cover={data.imageUrl} collapsible className="min-w-0 lg:col-start-1 lg:row-start-1" />
                     )}
 
-                    <div className={`min-w-0 md:col-start-1 ${tracks.length > 0 ? 'md:row-start-2' : 'md:row-start-1'}`}>
+                    <div className={`min-w-0 lg:col-start-1 ${tracks.length > 0 ? 'lg:row-start-2' : 'lg:row-start-1'}`}>
                         <section>
                             <SectionHeader title="인기 리뷰" onMore={() => changeTab('reviews')} />
                             {popular.loading && popular.items.length === 0 && <Skeleton height={140} borderRadius={8} />}
@@ -582,11 +582,11 @@ export default function AlbumDetailPage() {
                         </section>
 
                         <RelatedLists key={itunesCollectionId} url={`/api/albums/${itunesCollectionId}/lists?size=3`} heading="이 앨범이 담긴 리스트" />
-                        <OtherAlbums artist={data.artist} albums={otherAlbums} className="mt-8 md:hidden" />
+                        <OtherAlbums artist={data.artist} albums={otherAlbums} className="mt-8 lg:hidden" />
                     </div>
 
                     {/* 사이드바가 화면보다 길어 고정하지 않음 */}
-                    <aside className="md:col-start-2 md:row-span-2 md:row-start-1">
+                    <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
                         <ActionList items={actionItems} />
                         <div className="mt-2 flex flex-col items-start">
                             <AppleMusicLink href={data.storeUrl} />
@@ -626,11 +626,11 @@ export default function AlbumDetailPage() {
                             </Card>
                         </section>
                         {/* 모바일에서는 본문을 먼저 보이도록 페이지 맨 아래로 이동 */}
-                        <OtherAlbums artist={data.artist} albums={otherAlbums} className="mt-6 hidden md:block" />
+                        <OtherAlbums artist={data.artist} albums={otherAlbums} className="mt-6 hidden lg:block" />
                     </aside>
                 </div>
             ) : (
-                <div key="reviews" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div key="reviews" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
@@ -688,7 +688,7 @@ export default function AlbumDetailPage() {
                     </div>
 
                     {/* 데스크톱 리뷰 탭 우측 사이드바: 별점 분포 필터와 동작 목록 유지 */}
-                    <aside className="hidden space-y-6 md:sticky md:top-20 md:block md:self-start">
+                    <aside className="hidden space-y-6 lg:sticky lg:top-20 lg:block lg:self-start">
                         <Card>
                             <h2 className="mb-3 text-lg font-semibold">별점 분포</h2>
                             {summary ? (

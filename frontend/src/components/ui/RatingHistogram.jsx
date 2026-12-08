@@ -142,6 +142,33 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                         const selectable = Boolean(onSelectRating) && count > 0
                         const selected = selectedRating === ratingValue
                         const dimmed = selectedRating != null && !selected
+                        const bar = (
+                            <div
+                                className={`mb-bar w-full rounded-t transition-colors ${selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'}`}
+                                style={{ height: `${Math.max((count / max) * 100, count > 0 ? 6 : 2)}%` }}
+                            />
+                        )
+                        if (selectable) {
+                            return (
+                                <div key={i} role="listitem" className="flex h-full flex-1">
+                                    <button
+                                        ref={(node) => { columnRefs.current[i] = node }}
+                                        type="button"
+                                        tabIndex={i === tabIndex ? 0 : -1}
+                                        aria-label={`${formatRating(ratingValue)}점 ${count}${unit}`}
+                                        aria-pressed={selected}
+                                        onPointerEnter={(event) => { if (event.pointerType !== 'touch') show(i) }}
+                                        onPointerDown={(event) => handlePointerDown(event, i)}
+                                        onClick={() => handleClick(i)}
+                                        onFocus={() => { setTabIndex(i); show(i) }}
+                                        onKeyDown={(event) => handleKeyDown(event, i)}
+                                        className="flex h-full w-full cursor-pointer items-end rounded-t focus-visible:outline-offset-[-2px]"
+                                    >
+                                        {bar}
+                                    </button>
+                                </div>
+                            )
+                        }
                         return (
                             <div
                                 key={i}
@@ -149,18 +176,14 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                                 role="listitem"
                                 tabIndex={i === tabIndex ? 0 : -1}
                                 aria-label={`${formatRating(ratingValue)}점 ${count}${unit}`}
-                                aria-current={selected ? 'true' : undefined}
                                 onPointerEnter={(event) => { if (event.pointerType !== 'touch') show(i) }}
                                 onPointerDown={(event) => handlePointerDown(event, i)}
                                 onClick={() => handleClick(i)}
                                 onFocus={() => { setTabIndex(i); show(i) }}
                                 onKeyDown={(event) => handleKeyDown(event, i)}
-                                className={`flex h-full flex-1 items-end rounded-t ${selectable ? 'cursor-pointer' : ''}`}
+                                className="flex h-full flex-1 items-end rounded-t"
                             >
-                                <div
-                                    className={`mb-bar w-full rounded-t transition-colors ${selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'}`}
-                                    style={{ height: `${Math.max((count / max) * 100, count > 0 ? 6 : 2)}%` }}
-                                />
+                                {bar}
                             </div>
                         )
                     })}

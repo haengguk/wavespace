@@ -389,17 +389,17 @@ function ListDetailView({ listId }) {
                     <div className="hidden shrink-0 flex-col items-end justify-between self-stretch lg:flex">
                         <div className="flex items-center gap-1">{manage}</div>
                         <dl className="grid grid-cols-3 divide-x divide-mb-border rounded-lg border border-mb-border/80 bg-mb-surface/80 px-1 py-2 text-center">
-                            <div className="px-3">
-                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.itemCount} /></dd>
+                            <div className="flex flex-col-reverse px-3">
                                 <dt className="text-sm text-mb-text-2">항목</dt>
+                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.itemCount} /></dd>
                             </div>
-                            <div className="px-3">
-                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.likeCount} /></dd>
+                            <div className="flex flex-col-reverse px-3">
                                 <dt className="text-sm text-mb-text-2">좋아요</dt>
+                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.likeCount} /></dd>
                             </div>
-                            <div className="px-3">
-                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.commentCount} /></dd>
+                            <div className="flex flex-col-reverse px-3">
                                 <dt className="text-sm text-mb-text-2">댓글</dt>
+                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.commentCount} /></dd>
                             </div>
                         </dl>
                     </div>

@@ -335,10 +335,6 @@ export default function RankingsPage() {
                             {items.map((item) => <RankingRow key={`${item.type}-${item.itunesId}`} item={item} />)}
                         </ol>
                     </Card>
-                    <p className="mt-4 max-w-[68ch] text-sm text-mb-text-2">
-                        {HELP[filters.sort](minRatings, type.noun)}
-                        {items.length >= RANK_LIMIT && ` 순위는 ${RANK_LIMIT}위까지 보여 줍니다.`}
-                    </p>
                 </div>
             )}
         </BrowseLayout>

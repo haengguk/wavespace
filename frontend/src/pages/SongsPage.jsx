@@ -217,7 +217,7 @@ export default function SongsPage() {
                         className="mt-4"
                     />
                     {!hasQuery && recents.length > 0 && (
-                        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="최근 검색">
+                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2.5" aria-label="최근 검색">
                             <span className="inline-flex items-center gap-1 text-sm text-mb-text-2">
                                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                                 최근 검색
@@ -225,12 +225,12 @@ export default function SongsPage() {
                             {recents.map((term) => (
                                 <span
                                     key={term}
-                                    className="inline-flex items-center overflow-hidden rounded-full border border-mb-border/80 bg-mb-surface text-sm text-mb-text-2"
+                                    className="inline-flex items-center rounded-full border border-mb-border/80 bg-mb-surface text-sm text-mb-text-2"
                                 >
                                     <button
                                         type="button"
                                         onClick={() => handlePickRecent(term)}
-                                        className="relative h-8 pl-3 pr-1.5 font-medium before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+                                        className="relative h-8 rounded-l-full pl-3 pr-1.5 font-medium before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
                                     >
                                         {term}
                                     </button>
@@ -238,7 +238,7 @@ export default function SongsPage() {
                                         type="button"
                                         onClick={() => handleRemoveRecent(term)}
                                         aria-label={`${term} 최근 검색에서 지우기`}
-                                        className="relative flex h-8 w-7 items-center justify-center before:absolute before:-inset-1.5 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+                                        className="relative flex h-8 w-8 items-center justify-center rounded-r-full before:absolute before:-inset-y-1.5 before:-inset-x-1 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
                                     >
                                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                                     </button>

@@ -71,7 +71,7 @@ function HistoryRow({ review }) {
                     className="shrink-0"
                 />
                 <span className="min-w-0 flex-1" aria-hidden="true">
-                    <span className="block truncate text-[15px] font-semibold text-mb-text">{subject.title}</span>
+                    <span className="block truncate text-title font-semibold text-mb-text">{subject.title}</span>
                     <span className="block truncate text-sm text-mb-text-2">{sub}</span>
                     {/* 좁은 화면은 제목 폭을 지키려고 별점을 셋째 줄로 내림 */}
                     <span className="mt-1 flex items-center gap-1.5 text-mb-text-2 sm:hidden">

@@ -4,32 +4,38 @@ import { Button, ErrorNotice, RatingInput, RollingNumber, Skeleton } from '../ui
 import { formatAverage, formatRating } from '../../utils/rating'
 
 function Stat({ label, icon, value, suffix, onClick }) {
-    const content = (
+    const valueNode = (
         <>
-            <dt className="mt-0.5 text-sm text-mb-text-2">{label}</dt>
-            <dd className="flex items-center justify-center gap-1 whitespace-nowrap text-section font-bold leading-tight text-mb-text sm:gap-1.5 sm:text-headline-sm">
-                {icon}
-                <span>
-                    {value == null ? '—' : <RollingNumber value={value} />}
-                    {suffix && value != null && <span className="font-normal text-mb-text-2"> {suffix}</span>}
-                </span>
-            </dd>
+            {icon}
+            <span>
+                {value == null ? '—' : <RollingNumber value={value} />}
+                {suffix && value != null && <span className="font-normal text-mb-text-2"> {suffix}</span>}
+            </span>
         </>
     )
     if (onClick) {
         return (
-            <button
-                type="button"
-                onClick={onClick}
-                className="flex flex-col-reverse items-center rounded-md px-2 py-0.5 text-center transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] sm:px-3"
-            >
-                {content}
-            </button>
+            <div className="relative flex flex-col-reverse items-center rounded-md px-2 py-0.5 text-center transition-colors hover:bg-mb-surface-2 sm:px-3">
+                <dt className="mt-0.5 text-sm text-mb-text-2">{label}</dt>
+                <dd className="flex items-center justify-center gap-1 whitespace-nowrap text-section font-bold leading-tight text-mb-text sm:gap-1.5 sm:text-headline-sm">
+                    <button
+                        type="button"
+                        onClick={onClick}
+                        aria-label={`${label} ${value ?? 0}, 리뷰 목록 보기`}
+                        className="inline-flex items-center justify-center gap-1 rounded after:absolute after:inset-0 after:content-[''] focus-visible:outline-offset-2 sm:gap-1.5"
+                    >
+                        {valueNode}
+                    </button>
+                </dd>
+            </div>
         )
     }
     return (
         <div className="flex flex-col-reverse px-2 py-0.5 text-center sm:px-3 first:pl-0 last:pr-0">
-            {content}
+            <dt className="mt-0.5 text-sm text-mb-text-2">{label}</dt>
+            <dd className="flex items-center justify-center gap-1 whitespace-nowrap text-section font-bold leading-tight text-mb-text sm:gap-1.5 sm:text-headline-sm">
+                {valueNode}
+            </dd>
         </div>
     )
 }
@@ -106,7 +112,7 @@ export default function RatingPanel({
             )}
             {canDelete && confirming ? (
                 <div className="mt-3 flex min-h-11 items-center justify-between gap-2 rounded-lg border border-mb-border bg-mb-surface-2 px-3 py-1">
-                    <span className="text-sm font-medium text-mb-text">내 평가를 삭제할까요?</span>
+                    <span className="text-sm font-medium text-mb-text">내 평가를 삭제하시겠습니까?</span>
                     <div className="flex items-center gap-1">
                         <Button
                             variant="ghost"

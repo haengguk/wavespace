@@ -26,16 +26,20 @@ describe('RatingHistogram', () => {
         expect(screen.getByText(/아직 별점 분포가 없습니다/)).toBeInTheDocument()
     })
 
-    it('선택 콜백이 있으면 평가 있는 막대를 눌러 별점 필터를 켜고 다시 눌러 끔', async () => {
+    it('선택 콜백이 있으면 평가 있는 막대를 버튼으로 노출해 별점 필터를 켜고 다시 눌러 끔', async () => {
         const onSelectRating = vi.fn()
         const user = userEvent.setup()
         const { rerender } = render(<RatingHistogram distribution={distribution} onSelectRating={onSelectRating} />)
 
-        await user.click(screen.getByRole('listitem', { name: '4.5점 2명' }))
+        const barButton = screen.getByRole('button', { name: '4.5점 2명' })
+        expect(barButton).toHaveAttribute('aria-pressed', 'false')
+        await user.click(barButton)
         expect(onSelectRating).toHaveBeenCalledWith(4.5)
 
         rerender(<RatingHistogram distribution={distribution} selectedRating={4.5} onSelectRating={onSelectRating} />)
-        await user.click(screen.getByRole('listitem', { name: '4.5점 2명' }))
+        const activeButton = screen.getByRole('button', { name: '4.5점 2명' })
+        expect(activeButton).toHaveAttribute('aria-pressed', 'true')
+        await user.click(activeButton)
         expect(onSelectRating).toHaveBeenLastCalledWith(null)
     })
 })

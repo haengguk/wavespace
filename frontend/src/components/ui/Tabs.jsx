@@ -113,7 +113,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     }
 
     // fill은 끝 탭이 줄 끝에 붙어 밑줄 스프링이 넘치는 순간 가로 스크롤바가 잠깐 생김. 탭이 줄을 나눠 가져 스크롤이 필요 없으므로 잘라냄
-    const overflowClass = fullFill ? 'overflow-hidden' : mobileFill ? 'max-md:overflow-hidden md:overflow-x-auto' : 'overflow-x-auto'
+    const overflowClass = fullFill ? 'overflow-hidden' : mobileFill ? 'max-md:overflow-hidden md:overflow-x-auto md:mb-scrollbar-none' : 'overflow-x-auto mb-scrollbar-none'
     const wrapper = variant === 'segment'
         ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1 ring-1 ring-black/[0.05]'
         : `relative flex ${overflowClass} ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
