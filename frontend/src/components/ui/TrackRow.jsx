@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { Play, Pause, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import ArtistLink from './ArtistLink'
-import NowPlayingBars from './NowPlayingBars'
+import PlayButton from './PlayButton'
 
 function formatDuration(ms) {
     if (!ms) return ''
@@ -49,22 +49,14 @@ export default function TrackRow({
             {!compact && <span className="hidden w-12 shrink-0 text-right text-sm text-mb-text-2 sm:block">{formatDuration(durationMs)}</span>}
             {/* 재생 중인 곡은 파형 막대, 그 위에 올리면 일시정지 아이콘. 플레이어에 올라 있지만 멈춘 곡은 코발트 재생 아이콘 */}
             {onPreview && (
-                <button
-                    type="button"
-                    onClick={onPreview}
+                <PlayButton
+                    playing={playing}
+                    loaded={loaded}
                     disabled={!previewUrl}
+                    onClick={onPreview}
                     aria-label={!previewUrl ? `${title} 미리듣기 없음` : playing ? `${title} 일시정지` : `${title} 미리듣기`}
-                    className={`group/play mb-press relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-mb-surface-2 disabled:opacity-40 disabled:hover:bg-transparent ${loaded ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`}
-                >
-                    {playing ? (
-                        <>
-                            <NowPlayingBars className="group-hover/play:hidden" />
-                            <Pause className="hidden h-4 w-4 fill-current group-hover/play:block" aria-hidden="true" />
-                        </>
-                    ) : (
-                        <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
-                    )}
-                </button>
+                    className="z-10"
+                />
             )}
             {/* 미리듣기 주소를 미리 모르는 목록용. 누를 때 조회하는 단추를 재생 단추 자리에 */}
             {!onPreview && previewAction}

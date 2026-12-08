@@ -473,6 +473,20 @@ body { padding-bottom: var(--mb-bottom-h); }
   to { transform: none; }
 }
 
+/* 미리듣기 재생 단추: 포인터 호버 시 미세 확대, 재생↔일시정지 아이콘 전환 */
+.mb-play-btn {
+  transition: transform var(--mb-dur-2) var(--mb-ease-standard), background-color var(--mb-dur-2) var(--mb-ease-standard), border-color var(--mb-dur-2) var(--mb-ease-standard), color var(--mb-dur-2) var(--mb-ease-standard);
+}
+.mb-play-btn:active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.93); }
+@media (hover: hover) {
+  .mb-play-btn:hover:not(:disabled):not([aria-disabled='true']) { transform: scale(1.06); }
+}
+@keyframes mb-play-swap {
+  from { opacity: 0; transform: scale(0.76); }
+  to { opacity: 1; transform: none; }
+}
+.mb-play-swap { animation: mb-play-swap var(--mb-dur-2) var(--mb-ease-enter) both; }
+
 /* 좋아요 하트: 눌렸다가(세로로 납작) 튀어 오른다 */
 @keyframes mb-heart-on {
   from { transform: scale(0.9, 0.7); }
@@ -851,7 +865,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-anchor { transition: background-color var(--mb-dur-2) linear; }
   dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
   dialog.mb-sheet, dialog.mb-sheet[open], dialog.mb-sheet[open].mb-dialog-closing { transform: none; }
-  .mb-shake, .mb-bell-ring { animation: none; }
+  .mb-shake, .mb-bell-ring, .mb-play-swap { animation: none; }
+  .mb-play-btn, .mb-play-btn:hover, .mb-play-btn:active { transition: none; transform: none; }
 }
 
 ::-webkit-scrollbar {
