@@ -66,11 +66,11 @@ export default function SegmentedControl({ label, items, value, onChange, classN
     }
 
     return (
-        <div ref={listRef} role="radiogroup" aria-label={label} className={`relative flex gap-1 rounded-lg bg-mb-surface-2 p-1 ${className}`}>
+        <div ref={listRef} role="radiogroup" aria-label={label} className={`relative flex gap-1 rounded-lg bg-mb-surface-2 p-1 ring-1 ring-black/[0.05] ${className}`}>
             <span
                 ref={indicatorRef}
                 aria-hidden="true"
-                className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md bg-mb-surface opacity-0"
+                className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md border border-black/[0.08] bg-mb-surface shadow-[0_1px_2px_rgba(23,22,20,0.06)] opacity-0"
             />
             {items.map((item, index) => {
                 const active = item.key === value

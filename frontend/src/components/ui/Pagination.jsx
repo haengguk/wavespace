@@ -22,7 +22,7 @@ function pageItems(current, total, slots) {
     return [1, 'start', ...range(first, first + middle - 1), 'end', total]
 }
 
-const SLOT = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg'
+const SLOT = "relative flex h-11 w-10 shrink-0 items-center justify-center rounded-lg before:absolute before:-inset-x-0.5 before:inset-y-0 before:content-[''] sm:w-11"
 
 // SEED Design 페이지네이션 기준: 화살표 포함 9칸(480px 미만 7칸) 고정, 처음·끝 화살표 자리는 빈칸으로 남겨 버튼 위치 유지
 export default function Pagination({ page, totalPages, onChange, label = '페이지' }) {
@@ -32,7 +32,7 @@ export default function Pagination({ page, totalPages, onChange, label = '페이
 
     return (
         <nav aria-label={label} className="flex justify-center">
-            <ul className="flex items-center gap-1">
+            <ul className="flex items-center gap-0.5 sm:gap-1">
                 <li>
                     {page > 1 ? (
                         <button type="button" onClick={() => onChange(page - 1)} aria-label="이전 페이지" className={`${SLOT} mb-press text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text`}>

@@ -11,7 +11,7 @@ export default function CoverArt({ src, alt = '', size, priority = false, classN
             <div
                 {...(decorative ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': alt })}
                 style={style}
-                className={`flex aspect-square shrink-0 items-center justify-center rounded bg-mb-surface-2 text-mb-text-2 ${className}`}
+                className={`flex aspect-square shrink-0 items-center justify-center rounded bg-mb-surface-2 text-mb-text-2 ring-1 ring-inset ring-black/[0.06] ${className}`}
             >
                 <Music className="h-1/3 w-1/3" aria-hidden="true" />
             </div>
@@ -25,7 +25,7 @@ export default function CoverArt({ src, alt = '', size, priority = false, classN
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : undefined}
             onError={() => setFailedSrc(src)}
-            className={`aspect-square shrink-0 rounded bg-mb-surface-2 object-cover ${className}`}
+            className={`aspect-square shrink-0 rounded bg-mb-surface-2 object-cover ring-1 ring-black/[0.08] shadow-sm ${className}`}
         />
     )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { tabId } from './tabIds'
 
 function measure(tab, list, underline) {
@@ -18,6 +18,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     const previousIndexRef = useRef(-1)
     const placedRef = useRef('')
     const activeIndexRef = useRef(-1)
+    const [fadeRight, setFadeRight] = useState(false)
     const underline = variant !== 'segment'
     const activeIndex = items.findIndex((item) => item.key === value)
 
@@ -60,21 +61,43 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
         activeIndexRef.current = activeIndex
         placeRef.current = place
         place(true)
-    }, [activeIndex, underline, items])
+        if (underline && !fill && list.scrollWidth > list.clientWidth) {
+            const tab = refs.current[activeIndex]
+            if (tab) {
+                const tabLeft = tab.offsetLeft
+                const tabRight = tabLeft + tab.offsetWidth
+                if (tabLeft < list.scrollLeft) list.scrollLeft = tabLeft
+                else if (tabRight > list.scrollLeft + list.clientWidth) list.scrollLeft = tabRight - list.clientWidth
+            }
+        }
+    }, [activeIndex, underline, fill, items])
 
-    // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 배치가 그대로면 진행 중인 전환을 끊지 않는다.
+    // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 가로 스크롤 가능 시 오른쪽 페이드 힌트 갱신
     useEffect(() => {
         const list = listRef.current
         if (!list) return undefined
+        const updateFade = () => {
+            if (!underline || fill) {
+                setFadeRight(false)
+                return
+            }
+            setFadeRight(list.scrollWidth - list.clientWidth - list.scrollLeft > 4)
+        }
+        updateFade()
         const observer = new ResizeObserver(() => {
+            updateFade()
             const tab = refs.current[activeIndexRef.current]
             if (!tab) return
             if (JSON.stringify(measure(tab, list, underline)) !== placedRef.current) placeRef.current?.(false)
         })
         observer.observe(list)
         refs.current.forEach((tab) => tab && observer.observe(tab))
-        return () => observer.disconnect()
-    }, [underline, items])
+        list.addEventListener('scroll', updateFade, { passive: true })
+        return () => {
+            observer.disconnect()
+            list.removeEventListener('scroll', updateFade)
+        }
+    }, [underline, fill, items])
 
     const handleKeyDown = (event, index) => {
         if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
@@ -89,8 +112,8 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
 
     // fill은 끝 탭이 줄 끝에 붙어 밑줄 스프링이 넘치는 순간 가로 스크롤바가 잠깐 생김. 탭이 줄을 나눠 가져 스크롤이 필요 없으므로 잘라냄
     const wrapper = variant === 'segment'
-        ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1'
-        : `relative flex ${fill ? 'overflow-hidden' : 'overflow-x-auto'} border-b border-mb-border`
+        ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1 ring-1 ring-black/[0.05]'
+        : `relative flex ${fill ? 'overflow-hidden' : 'overflow-x-auto'} ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
 
     return (
         <div ref={listRef} role="tablist" aria-label={label} className={`${wrapper} ${className}`}>
@@ -98,7 +121,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 <span
                     ref={indicatorRef}
                     aria-hidden="true"
-                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md bg-mb-surface opacity-0"
+                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md border border-black/[0.08] bg-mb-surface shadow-[0_1px_2px_rgba(23,22,20,0.06)] opacity-0"
                 />
             )}
             {items.map((item, index) => {

@@ -9,11 +9,11 @@ const tipText = (index, count, unit) => `${formatRating(RATING_VALUES[index])}�
 
 // distribution: API의 [{ rating, count }] 10칸(0.5점부터 5점까지)
 // unit: 한 대상의 분포는 사람마다 한 번이라 '명', 한 사용자가 여러 대상에 남긴 분포는 '건'
-export default function RatingHistogram({ distribution, unit = '명', className = '' }) {
+// onSelectRating이 주어지면 평가가 있는 막대를 클릭·Enter로 선택해 해당 별점만 필터링 가능
+export default function RatingHistogram({ distribution, unit = '명', selectedRating = null, onSelectRating, className = '' }) {
     const counts = distributionCounts(distribution)
     const total = counts.reduce((a, b) => a + b, 0)
     const max = Math.max(...counts, 1)
-    const interactive = total > 0
     const summary = total === 0
         ? '아직 평가가 없습니다'
         : `평점 분포: ${counts.map((c, i) => `${formatRating(RATING_VALUES[i])}점 ${c}${unit}`).join(', ')}`
@@ -51,9 +51,20 @@ export default function RatingHistogram({ distribution, unit = '명', className 
         tipEl.style.bottom = `${column.firstElementChild.offsetHeight + TIP_GAP}px`
     }, [tip, summary])
 
+    const toggleRating = (index) => {
+        if (!onSelectRating || counts[index] === 0) return
+        const value = RATING_VALUES[index]
+        onSelectRating(selectedRating === value ? null : value)
+    }
+
     const handleKeyDown = (event, index) => {
         if (event.key === 'Escape') {
             hide()
+            return
+        }
+        if ((event.key === 'Enter' || event.key === ' ') && onSelectRating && counts[index] > 0) {
+            event.preventDefault()
+            toggleRating(index)
             return
         }
         const last = counts.length - 1
@@ -68,15 +79,24 @@ export default function RatingHistogram({ distribution, unit = '명', className 
         columnRefs.current[target]?.focus()
     }
 
-    // 터치는 hover가 없으므로 탭으로 툴팁 토글. 포커스가 pointerdown 직후 툴팁을 먼저 띄우므로 눌리기 전 상태를 기록
+    // 터치는 hover가 없어 첫 탭은 수치 툴팁 표시, 같은 막대 두 번째 탭에서 별점 필터 토글(마우스는 즉시 필터)
     const touchRef = useRef({ touch: false, wasShown: false })
     const handlePointerDown = (event, index) => {
         touchRef.current = { touch: event.pointerType === 'touch', wasShown: tip.visible && tip.index === index }
     }
     const handleClick = (index) => {
-        if (!touchRef.current.touch) return
-        if (touchRef.current.wasShown) hide()
-        else show(index)
+        if (touchRef.current.touch) {
+            if (!touchRef.current.wasShown) {
+                show(index)
+                return
+            }
+            if (onSelectRating && counts[index] > 0) toggleRating(index)
+            hide()
+            return
+        }
+        if (onSelectRating && counts[index] > 0) {
+            toggleRating(index)
+        }
     }
 
     // 히스토그램 바깥을 탭하면 툴팁 숨김
@@ -91,6 +111,23 @@ export default function RatingHistogram({ distribution, unit = '명', className 
 
     const dir = tip.previous !== null && tip.index < tip.previous ? -1 : 1
 
+    if (total === 0) {
+        return (
+            <div className={className}>
+                <div className="flex h-10 items-end gap-1" aria-hidden="true">
+                    {counts.map((_, i) => (
+                        <div key={i} className="h-1.5 flex-1 rounded-t bg-mb-border/70" />
+                    ))}
+                </div>
+                <div className="mt-1 flex justify-between text-sm text-mb-text-2" aria-hidden="true">
+                    <span className="inline-flex items-center gap-0.5">0.5<Star className="h-3 w-3 fill-current" /></span>
+                    <span className="inline-flex items-center gap-0.5">5<Star className="h-3 w-3 fill-current" /></span>
+                </div>
+                <p className="mt-2 text-sm text-mb-text-2">아직 별점 분포가 없습니다 · 첫 평가를 남기면 채워집니다.</p>
+            </div>
+        )
+    }
+
     return (
         <div className={className}>
             <div
@@ -100,58 +137,67 @@ export default function RatingHistogram({ distribution, unit = '명', className 
                 onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide() }}
             >
                 <div className="flex h-24 items-end gap-1" role="list" aria-label={summary}>
-                    {counts.map((count, i) => (
-                        <div
-                            key={i}
-                            ref={(node) => { columnRefs.current[i] = node }}
-                            role="listitem"
-                            tabIndex={interactive ? (i === tabIndex ? 0 : -1) : undefined}
-                            aria-label={`${formatRating(RATING_VALUES[i])}점 ${count}${unit}`}
-                            onPointerEnter={interactive ? (event) => { if (event.pointerType !== 'touch') show(i) } : undefined}
-                            onPointerDown={interactive ? (event) => handlePointerDown(event, i) : undefined}
-                            onClick={interactive ? () => handleClick(i) : undefined}
-                            onFocus={interactive ? () => { setTabIndex(i); show(i) } : undefined}
-                            onKeyDown={interactive ? (event) => handleKeyDown(event, i) : undefined}
-                            className="flex h-full flex-1 items-end rounded-t"
-                        >
+                    {counts.map((count, i) => {
+                        const ratingValue = RATING_VALUES[i]
+                        const selectable = Boolean(onSelectRating) && count > 0
+                        const selected = selectedRating === ratingValue
+                        const dimmed = selectedRating != null && !selected
+                        return (
                             <div
-                                className={`mb-bar w-full rounded-t ${total === 0 ? 'bg-mb-border' : 'bg-mb-star'}`}
-                                style={{ height: total === 0 ? '12%' : `${Math.max((count / max) * 100, count > 0 ? 6 : 2)}%` }}
-                            />
-                        </div>
-                    ))}
-                </div>
-                {interactive && (
-                    <>
-                        <span ref={measureRef} aria-hidden="true" className="invisible absolute left-0 top-0 whitespace-nowrap text-sm">
-                            {tipText(tip.index, counts[tip.index], unit)}
-                        </span>
-                        <div
-                            ref={tipRef}
-                            aria-hidden="true"
-                            className={`mb-tip pointer-events-none absolute z-10 h-6 overflow-hidden whitespace-nowrap rounded-md bg-mb-text text-sm leading-6 text-white ${tip.visible ? 'opacity-100' : 'opacity-0'}`}
-                        >
-                            {tip.previous !== null && (
-                                <span key={`out-${tip.tick}`} className="mb-tip-out absolute inset-x-0 top-0 text-center" style={{ '--dir': dir }}>
-                                    {tipText(tip.previous, counts[tip.previous], unit)}
-                                </span>
-                            )}
-                            <span
-                                key={`in-${tip.tick}`}
-                                className={`absolute inset-x-0 top-0 text-center ${tip.previous !== null ? 'mb-tip-in' : ''}`}
-                                style={{ '--dir': dir }}
+                                key={i}
+                                ref={(node) => { columnRefs.current[i] = node }}
+                                role="listitem"
+                                tabIndex={i === tabIndex ? 0 : -1}
+                                aria-label={`${formatRating(ratingValue)}점 ${count}${unit}`}
+                                aria-current={selected ? 'true' : undefined}
+                                onPointerEnter={(event) => { if (event.pointerType !== 'touch') show(i) }}
+                                onPointerDown={(event) => handlePointerDown(event, i)}
+                                onClick={() => handleClick(i)}
+                                onFocus={() => { setTabIndex(i); show(i) }}
+                                onKeyDown={(event) => handleKeyDown(event, i)}
+                                className={`flex h-full flex-1 items-end rounded-t ${selectable ? 'cursor-pointer' : ''}`}
                             >
-                                {tipText(tip.index, counts[tip.index], unit)}
-                            </span>
-                        </div>
-                    </>
-                )}
+                                <div
+                                    className={`mb-bar w-full rounded-t transition-colors ${selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'}`}
+                                    style={{ height: `${Math.max((count / max) * 100, count > 0 ? 6 : 2)}%` }}
+                                />
+                            </div>
+                        )
+                    })}
+                </div>
+                <span ref={measureRef} aria-hidden="true" className="invisible absolute left-0 top-0 whitespace-nowrap text-sm">
+                    {tipText(tip.index, counts[tip.index], unit)}
+                </span>
+                <div
+                    ref={tipRef}
+                    aria-hidden="true"
+                    className={`mb-tip pointer-events-none absolute z-10 h-6 overflow-hidden whitespace-nowrap rounded-md bg-mb-text text-sm leading-6 text-white ${tip.visible ? 'opacity-100' : 'opacity-0'}`}
+                >
+                    {tip.previous !== null && (
+                        <span key={`out-${tip.tick}`} className="mb-tip-out absolute inset-x-0 top-0 text-center" style={{ '--dir': dir }}>
+                            {tipText(tip.previous, counts[tip.previous], unit)}
+                        </span>
+                    )}
+                    <span
+                        key={`in-${tip.tick}`}
+                        className={`absolute inset-x-0 top-0 text-center ${tip.previous !== null ? 'mb-tip-in' : ''}`}
+                        style={{ '--dir': dir }}
+                    >
+                        {tipText(tip.index, counts[tip.index], unit)}
+                    </span>
+                </div>
             </div>
             <div className="mt-1 flex justify-between text-sm text-mb-text-2" aria-hidden="true">
                 <span className="inline-flex items-center gap-0.5">0.5<Star className="h-3 w-3 fill-current" /></span>
                 <span className="inline-flex items-center gap-0.5">5<Star className="h-3 w-3 fill-current" /></span>
             </div>
-            {total === 0 && <p className="mt-2 text-sm text-mb-text-2">아직 평가가 없습니다</p>}
+            {onSelectRating && (
+                <p className="mt-1.5 text-sm text-mb-text-2">
+                    {selectedRating != null
+                        ? `${formatRating(selectedRating)}점 리뷰 필터 적용 중`
+                        : '막대를 눌러 해당 별점 리뷰만 볼 수 있습니다.'}
+                </p>
+            )}
         </div>
     )
 }

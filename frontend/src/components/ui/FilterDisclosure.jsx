@@ -6,9 +6,9 @@ import OptionList from './OptionList'
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // 머리를 눌러 목록을 펼치는 필터 카드. 값이 있으면 머리 오른쪽에 지우기 단추(정렬처럼 늘 값이 있는 칸은 clearable 끔)
-export default function FilterDisclosure({ label, valueLabel, options, value, onChange, clearable = true }) {
-    const [expanded, setExpanded] = useState(false)
-    const [shown, setShown] = useState(false)
+export default function FilterDisclosure({ label, valueLabel, options, value, onChange, clearable = true, defaultOpen = false }) {
+    const [expanded, setExpanded] = useState(defaultOpen)
+    const [shown, setShown] = useState(defaultOpen)
     const bodyRef = useRef(null)
     const headRef = useRef(null)
     const openingRef = useRef(false)
@@ -41,7 +41,7 @@ export default function FilterDisclosure({ label, valueLabel, options, value, on
     }
 
     return (
-        <div className="rounded-lg bg-mb-surface">
+        <div className="rounded-lg border border-mb-border/80 bg-mb-surface">
             <div className="flex items-center pr-2">
                 <button
                     ref={headRef}
@@ -64,7 +64,7 @@ export default function FilterDisclosure({ label, valueLabel, options, value, on
                             onChange('')
                         }}
                         aria-label={`${label} 조건 지우기`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
                         <X className="h-4 w-4" aria-hidden="true" />
                     </button>

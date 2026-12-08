@@ -6,7 +6,7 @@ import LikeIcon from './LikeIcon'
 // leading: 활성 체크 대신 라벨 앞에 둘 노드
 export default function ActionList({ items, className = '' }) {
     return (
-        <ul className={`divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface ${className}`}>
+        <ul className={`divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface ${className}`}>
             {items.map((item) => {
                 const tone = item.active ? 'text-mb-accent-text' : item.danger ? 'text-mb-danger' : 'text-mb-text'
                 const classes = `flex min-h-12 w-full items-center justify-center px-4 text-body font-medium mb-press transition-colors focus-visible:outline-offset-[-2px] hover:bg-mb-surface-2 disabled:cursor-not-allowed disabled:text-mb-text-2 disabled:hover:bg-transparent ${tone}`

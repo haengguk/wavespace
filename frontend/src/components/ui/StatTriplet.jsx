@@ -20,7 +20,7 @@ export default function StatTriplet({ items, variant = 'inline', onImage = false
     return (
         <dl
             className={panel
-                ? `grid gap-px overflow-hidden rounded-lg bg-mb-border ${PANEL_GRID[items.length] ?? PANEL_GRID[4]} ${className}`
+                ? `grid gap-px overflow-hidden rounded-lg border border-mb-border/80 bg-mb-border ${PANEL_GRID[items.length] ?? PANEL_GRID[4]} ${className}`
                 : `grid divide-x ${tone.divide} ${className}`}
             style={panel ? undefined : { gridTemplateColumns: inlineColumns }}
         >

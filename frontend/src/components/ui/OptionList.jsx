@@ -11,7 +11,7 @@ function OptionRow({ option, selected, onSelect, onKeyDown, buttonRef }) {
             tabIndex={selected ? 0 : -1}
             onClick={onSelect}
             onKeyDown={onKeyDown}
-            className={`flex h-10 w-full items-center gap-2 rounded-md px-2.5 text-left text-title hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${selected ? 'font-semibold text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+            className={`flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 text-left text-title hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${selected ? 'font-semibold text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
         >
             <span className="flex w-4 shrink-0 justify-center">
                 {selected && <Check className="h-4 w-4 text-mb-accent" strokeWidth={2.5} aria-hidden="true" />}

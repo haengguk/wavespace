@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import RatingHistogram from './RatingHistogram'
 
 const distribution = [{ rating: 4.5, count: 2 }, { rating: 5, count: 1 }]
@@ -16,5 +17,25 @@ describe('RatingHistogram', () => {
 
         expect(screen.getByRole('listitem', { name: '4.5점 2건' })).toBeInTheDocument()
         expect(screen.getByRole('list')).toHaveAccessibleName(expect.stringContaining('5점 1건'))
+    })
+
+    it('평가가 없으면 빈 막대 대신 한 줄 안내를 보임', () => {
+        render(<RatingHistogram distribution={[]} />)
+
+        expect(screen.queryByRole('list')).not.toBeInTheDocument()
+        expect(screen.getByText(/아직 별점 분포가 없습니다/)).toBeInTheDocument()
+    })
+
+    it('선택 콜백이 있으면 평가 있는 막대를 눌러 별점 필터를 켜고 다시 눌러 끔', async () => {
+        const onSelectRating = vi.fn()
+        const user = userEvent.setup()
+        const { rerender } = render(<RatingHistogram distribution={distribution} onSelectRating={onSelectRating} />)
+
+        await user.click(screen.getByRole('listitem', { name: '4.5점 2명' }))
+        expect(onSelectRating).toHaveBeenCalledWith(4.5)
+
+        rerender(<RatingHistogram distribution={distribution} selectedRating={4.5} onSelectRating={onSelectRating} />)
+        await user.click(screen.getByRole('listitem', { name: '4.5점 2명' }))
+        expect(onSelectRating).toHaveBeenLastCalledWith(null)
     })
 })
