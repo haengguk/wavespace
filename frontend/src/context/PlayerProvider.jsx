@@ -200,6 +200,8 @@ export function PlayerProvider({ children }) {
                 <PlayerBar
                     audioRef={audioRef}
                     item={current}
+                    queue={queue}
+                    index={index}
                     playing={playing}
                     hasNext={index < queue.length - 1 || (repeat && queue.length > 1)}
                     repeat={repeat}
@@ -210,6 +212,7 @@ export function PlayerProvider({ children }) {
                     onToggle={toggle}
                     onPrev={prev}
                     onNext={next}
+                    onSelectIndex={(nextIndex) => startAt(queueRef.current, nextIndex)}
                     onSeek={seek}
                     onToggleRepeat={toggleRepeat}
                     onVolume={setVolume}
