@@ -159,6 +159,12 @@ public class Artist {
     @Setter(AccessLevel.NONE)
     private LocalDateTime digCheckedAt;
 
+    // 앨범 저작권 표기에서 레이블·유통사를 읽은 시각. 목록은 artist_labels이고 SQL로만 갱신하므로
+    // 다른 필드를 저장할 때 예전 값으로 덮어쓰지 않도록 읽기 전용
+    @Setter(AccessLevel.NONE)
+    @Column(name = "labels_checked_at", insertable = false, updatable = false)
+    private LocalDateTime labelsCheckedAt;
+
     public Artist(Long itunesArtistId, String name) {
         this.itunesArtistId = itunesArtistId;
         this.name = name;
@@ -226,12 +232,15 @@ public class Artist {
         this.fanartCheckedAt = checkedAt;
     }
 
-    // Fanart.tv는 MBID로만 찾으므로 MBID가 바뀌면 이전 결과는 다른 아티스트 사진일 수 있음
-    private void resetFanart() {
+    // Fanart.tv·ListenBrainz는 MBID로만 찾으므로 MBID가 바뀌면 이전 결과는 다른 아티스트 것일 수 있음.
+    // 비슷한 아티스트는 새 MBID로 바로 다시 받도록 대기 상태로
+    private void resetMusicbrainzResults() {
         this.fanartThumbUrl = null;
         this.fanartBackgroundUrl = null;
         this.fanartStatus = ArtistImageStatus.PENDING;
         this.fanartCheckedAt = null;
+        this.similarStatus = ArtistImageStatus.PENDING;
+        this.similarCheckedAt = null;
     }
 
     // mbid가 null이면 연결 해제. 수동 지정 값은 배치가 덮어쓰지 않음
@@ -240,7 +249,7 @@ public class Artist {
             return;
         }
         if (!Objects.equals(musicbrainzId, mbid)) {
-            resetFanart();
+            resetMusicbrainzResults();
         }
         this.musicbrainzId = mbid;
         this.mbidSource = mbid == null ? null : source;
@@ -253,7 +262,7 @@ public class Artist {
             return;
         }
         if (mbidSource == MbidSource.WIKIDATA) {
-            resetFanart();
+            resetMusicbrainzResults();
             this.musicbrainzId = null;
             this.mbidSource = null;
         }

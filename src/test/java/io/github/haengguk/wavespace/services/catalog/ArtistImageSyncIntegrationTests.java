@@ -15,6 +15,7 @@ import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService.SyncResult;
 import io.github.haengguk.wavespace.services.catalog.FanartTvClient.ArtistImages;
+import io.github.haengguk.wavespace.services.catalog.MusicBrainzClient.ArtistCandidate;
 import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.InfoClaims;
 import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.RelatedEntity;
 import io.github.haengguk.wavespace.services.catalog.WikimediaClient.CommonsFile;
@@ -297,6 +298,66 @@ class ArtistImageSyncIntegrationTests {
         assertThat(artist.getMbidSource()).isNull();
         assertThat(artist.getMbidCheckedAt()).isNotNull();
         verify(musicBrainzClient, never()).findArtistIdsByAppleMusicUrl("kr", artistId);
+    }
+
+    @Test
+    void 새_주소에_링크가_없으면_예전_iTunes_주소_링크로_MBID를_찾는다() {
+        long artistId = newId();
+        saveSong(artistId, "예전 주소 " + artistId);
+        when(wikimediaClient.findItemByAppleMusicArtistId(artistId)).thenReturn(Optional.empty());
+        when(musicBrainzClient.findArtistIdsByLegacyItunesUrl("us", artistId)).thenReturn(List.of(MBID_B));
+
+        syncService.syncImages();
+
+        Artist artist = artistRepository.findByItunesArtistId(artistId).orElseThrow();
+        assertThat(artist.getMusicbrainzId()).isEqualTo(MBID_B);
+        assertThat(artist.getMbidSource()).isEqualTo(MbidSource.MUSICBRAINZ_URL);
+        verify(musicBrainzClient, never()).searchArtists(anyString());
+    }
+
+    @Test
+    void 링크가_없으면_이름이_같고_음반_제목이_겹치는_후보_하나만_MBID로_쓰고_비슷한_아티스트를_다시_받게_한다() {
+        long artistId = newId();
+        String name = "이름 검색 " + artistId;
+        saveSong(artistId, name, "Where We Were Together - EP");
+        when(wikimediaClient.findItemByAppleMusicArtistId(artistId)).thenReturn(Optional.empty());
+        when(musicBrainzClient.searchArtists(name)).thenReturn(List.of(
+                new ArtistCandidate(MBID_A, name, 100, List.of()),
+                new ArtistCandidate(MBID_B, name, 98, List.of()),
+                new ArtistCandidate("other", "다른 " + name, 95, List.of())));
+        when(musicBrainzClient.findReleaseGroupTitles(MBID_A)).thenReturn(List.of("Where We Were Together"));
+        when(musicBrainzClient.findReleaseGroupTitles(MBID_B)).thenReturn(List.of("Another Album"));
+
+        syncService.syncImages();
+
+        Artist artist = artistRepository.findByItunesArtistId(artistId).orElseThrow();
+        assertThat(artist.getMusicbrainzId()).isEqualTo(MBID_A);
+        assertThat(artist.getMbidSource()).isEqualTo(MbidSource.MUSICBRAINZ_NAME);
+        assertThat(artist.getSimilarStatus()).isEqualTo(ArtistImageStatus.PENDING);
+        verify(musicBrainzClient, never()).findReleaseGroupTitles("other");
+    }
+
+    @Test
+    void 이름_검색_후보가_음반이_겹치지_않거나_다른_Apple_Music_아티스트에_이어져_있으면_쓰지_않는다() {
+        long unmatched = newId();
+        saveSong(unmatched, "겹침 없음 " + unmatched, "우리 앨범");
+        long linkedElsewhere = newId();
+        saveSong(linkedElsewhere, "다른 링크 " + linkedElsewhere, "같은 앨범");
+        when(wikimediaClient.findItemByAppleMusicArtistId(anyLong())).thenReturn(Optional.empty());
+        when(musicBrainzClient.searchArtists("겹침 없음 " + unmatched)).thenReturn(List.of(
+                new ArtistCandidate(MBID_A, "겹침 없음 " + unmatched, 100, List.of())));
+        when(musicBrainzClient.findReleaseGroupTitles(MBID_A)).thenReturn(List.of("남의 앨범"));
+        when(musicBrainzClient.searchArtists("다른 링크 " + linkedElsewhere)).thenReturn(List.of(
+                new ArtistCandidate(MBID_B, "다른 링크 " + linkedElsewhere, 100, List.of())));
+        when(musicBrainzClient.findReleaseGroupTitles(MBID_B)).thenReturn(List.of("같은 앨범"));
+        when(musicBrainzClient.findAppleMusicArtistIds(MBID_B)).thenReturn(List.of(linkedElsewhere + 1));
+
+        syncService.syncImages();
+
+        assertThat(artistRepository.findByItunesArtistId(unmatched).orElseThrow().getMusicbrainzId()).isNull();
+        Artist other = artistRepository.findByItunesArtistId(linkedElsewhere).orElseThrow();
+        assertThat(other.getMusicbrainzId()).isNull();
+        assertThat(other.getMbidCheckedAt()).isNotNull();
     }
 
     @Test
@@ -824,10 +885,15 @@ class ArtistImageSyncIntegrationTests {
     }
 
     private void saveSong(long artistId, String artistName) {
+        saveSong(artistId, artistName, null);
+    }
+
+    private void saveSong(long artistId, String artistName, String album) {
         Song song = new Song();
         song.setItunesTrackId(IDS.incrementAndGet());
         song.setTitle("곡");
         song.setArtist(artistName);
+        song.setAlbum(album);
         song.setGenre("K-Pop");
         song.setItunesArtistId(artistId);
         songRepository.saveAndFlush(song);

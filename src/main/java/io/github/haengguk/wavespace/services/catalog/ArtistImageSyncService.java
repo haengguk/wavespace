@@ -4,9 +4,11 @@ import io.github.haengguk.wavespace.config.CatalogConfig;
 import io.github.haengguk.wavespace.config.FanartProperties;
 import io.github.haengguk.wavespace.config.WikimediaProperties;
 import io.github.haengguk.wavespace.models.Artist;
+import io.github.haengguk.wavespace.models.ArtistAlias;
 import io.github.haengguk.wavespace.models.ArtistAliasSource;
 import io.github.haengguk.wavespace.models.ArtistImageStatus;
 import io.github.haengguk.wavespace.models.MbidSource;
+import io.github.haengguk.wavespace.repositories.ArtistAliasRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.AliasCandidate;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.ArtistLookup;
@@ -16,6 +18,7 @@ import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.ImageLook
 import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.InfoLookup;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageWriter.MbidLookup;
 import io.github.haengguk.wavespace.services.catalog.FanartTvClient.ArtistImages;
+import io.github.haengguk.wavespace.services.catalog.MusicBrainzClient.ArtistCandidate;
 import io.github.haengguk.wavespace.services.catalog.WikimediaClient.CommonsFile;
 import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.InfoClaims;
 import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.RelatedEntity;
@@ -37,8 +40,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-// 아티스트 사진·배경·MBID·별칭·정보 카드를 위키데이터 P2850 ID로만 찾아 반영. 이름으로는 맞추지 않음
-// MBID는 위키데이터 P434를 먼저 쓰고, 없으면 MusicBrainz의 Apple Music 링크 관계로 보완
+// 아티스트 사진·배경·별칭·정보 카드를 위키데이터 P2850 ID로만 찾아 반영. 이름으로는 맞추지 않음
+// MBID는 위키데이터 P434를 먼저 쓰고, 없으면 MusicBrainz의 Apple Music 링크 관계로 보완.
+// 링크도 없으면 MusicBrainz 이름 검색 후보 가운데 음반 제목이 겹치는 아티스트 하나만 채택
 // Fanart.tv는 키가 있을 때만 그 MBID로 조회하고, 위키미디어 결과와 따로 저장
 // 외부 호출은 트랜잭션 밖에서 하고, 결과는 아티스트마다 짧은 트랜잭션으로 저장
 // 정기 배치와 아티스트 화면의 즉시 수집이 같은 조회 순서를 씀. 화면에 보일 사진을 정하는 1차 조회 뒤 배경·정보 카드·별칭의 2차 조회.
@@ -70,7 +74,12 @@ public class ArtistImageSyncService {
         }
     }
 
+    // MusicBrainz 이름 검색은 초당 1회 한도라, 아티스트 한 명에 검색 2번과 음반 대조 2명까지
+    private static final int MAX_NAME_SEARCHES = 2;
+    private static final int MAX_TITLE_CHECKS = 2;
+
     private final ArtistRepository artistRepository;
+    private final ArtistAliasRepository artistAliasRepository;
     private final ArtistImageWriter writer;
     private final ArtistRegistrar registrar;
     private final WikimediaClient wikimediaClient;
@@ -85,6 +94,7 @@ public class ArtistImageSyncService {
 
     public ArtistImageSyncService(
             ArtistRepository artistRepository,
+            ArtistAliasRepository artistAliasRepository,
             ArtistImageWriter writer,
             ArtistRegistrar registrar,
             WikimediaClient wikimediaClient,
@@ -96,6 +106,7 @@ public class ArtistImageSyncService {
             WikimediaProperties properties,
             FanartProperties fanartProperties) {
         this.artistRepository = artistRepository;
+        this.artistAliasRepository = artistAliasRepository;
         this.writer = writer;
         this.registrar = registrar;
         this.wikimediaClient = wikimediaClient;
@@ -299,7 +310,7 @@ public class ArtistImageSyncService {
         // 위키데이터에 MBID가 없으면 MusicBrainz 확인까지 1차에 포함. 2차로 미루면 위키미디어 사진 뒤 Fanart.tv 사진으로 바뀜
         MbidLookup mbid = artist.getMbidSource() == MbidSource.MANUAL
                 ? MbidLookup.unknown()
-                : lookUpMusicbrainzId(itunesArtistId, entity, state);
+                : lookUpMusicbrainzId(artist, entity, state);
         FanartLookup fanart = lookUpFanart(musicbrainzIdAfter(artist, mbid), state);
         boolean fanartShown = fanart != null && fanart.thumbUrl() != null;
         ImageLookup image = fanartShown ? null : lookUpImage(wikidataId, profileFile);
@@ -411,8 +422,9 @@ public class ArtistImageSyncService {
         }
     }
 
-    // 값이 정확히 하나일 때만 사용. 둘 이상이면 모호하므로 다음 경로로 확인
-    private MbidLookup lookUpMusicbrainzId(long itunesArtistId, Optional<WikidataEntity> entity, RunState state) {
+    // 값이 정확히 하나일 때만 사용. 둘 이상이면 모호하므로 다음 경로로 확인.
+    // 순서: 위키데이터 → Apple Music 링크(새 주소 → 예전 iTunes 주소) → 이름 검색과 음반 제목 대조
+    private MbidLookup lookUpMusicbrainzId(Artist artist, Optional<WikidataEntity> entity, RunState state) {
         List<String> fromWikidata = entity.map(WikidataEntity::musicbrainzIds).orElse(List.of());
         if (fromWikidata.size() == 1) {
             return MbidLookup.found(fromWikidata.get(0), MbidSource.WIKIDATA);
@@ -424,17 +436,13 @@ public class ArtistImageSyncService {
             return MbidLookup.unknown();
         }
         try {
-            for (String country : MusicBrainzClient.STORE_COUNTRIES) {
-                List<String> ids = musicBrainzCaller.call(
-                        () -> musicBrainzClient.findArtistIdsByAppleMusicUrl(country, itunesArtistId));
-                if (ids.size() == 1) {
-                    return MbidLookup.found(ids.get(0), MbidSource.MUSICBRAINZ_URL);
-                }
-                if (ids.size() > 1) {
-                    return MbidLookup.none();
-                }
+            Optional<MbidLookup> linked = lookUpByAppleLink(artist.getItunesArtistId());
+            if (linked.isPresent()) {
+                return linked.get();
             }
-            return MbidLookup.none();
+            return searchMusicbrainzId(artist)
+                    .map(mbid -> MbidLookup.found(mbid, MbidSource.MUSICBRAINZ_NAME))
+                    .orElseGet(MbidLookup::none);
         } catch (RuntimeException e) {
             // MusicBrainz 장애가 사진 수집까지 막지 않도록 이번 실행에서만 끄고 기존 값 유지
             log.warn("MusicBrainz 조회 실패, 이번 실행의 나머지는 위키데이터 값만 사용합니다: {}",
@@ -442,6 +450,85 @@ public class ArtistImageSyncService {
             state.musicBrainzAvailable = false;
             return MbidLookup.unknown();
         }
+    }
+
+    // 한 주소에 아티스트가 둘 이상 이어져 있으면 모호하므로 다른 주소·이름 검색까지 가지 않고 none.
+    // 어느 주소에도 링크가 없으면 빈 값
+    private Optional<MbidLookup> lookUpByAppleLink(long itunesArtistId) {
+        for (String country : MusicBrainzClient.STORE_COUNTRIES) {
+            Optional<MbidLookup> decided = decideByLink(musicBrainzCaller.call(
+                    () -> musicBrainzClient.findArtistIdsByAppleMusicUrl(country, itunesArtistId)));
+            if (decided.isPresent()) {
+                return decided;
+            }
+        }
+        for (String country : MusicBrainzClient.STORE_COUNTRIES) {
+            Optional<MbidLookup> decided = decideByLink(musicBrainzCaller.call(
+                    () -> musicBrainzClient.findArtistIdsByLegacyItunesUrl(country, itunesArtistId)));
+            if (decided.isPresent()) {
+                return decided;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<MbidLookup> decideByLink(List<String> ids) {
+        if (ids.size() == 1) {
+            return Optional.of(MbidLookup.found(ids.get(0), MbidSource.MUSICBRAINZ_URL));
+        }
+        return ids.isEmpty() ? Optional.empty() : Optional.of(MbidLookup.none());
+    }
+
+    // Apple Music 링크가 없는 아티스트. iTunes 이름으로 먼저 찾고, 이름이 같은 후보가 없을 때만 별칭으로 한 번 더 검색.
+    // 음반 제목이 겹치는 후보가 딱 하나이고, 그 후보에 다른 Apple Music 아티스트 링크가 없을 때만 채택
+    private Optional<String> searchMusicbrainzId(Artist artist) {
+        Set<String> titles = MusicbrainzNameMatch.normalizedTitles(
+                artistRepository.findKnownAlbumTitles(artist.getItunesArtistId()));
+        if (titles.isEmpty()) {
+            return Optional.empty();
+        }
+        List<String> names = searchNames(artist);
+        Set<String> normalizedNames = new HashSet<>();
+        names.forEach(name -> normalizedNames.add(ArtistNames.normalize(name)));
+        Map<String, ArtistCandidate> candidates = new LinkedHashMap<>();
+        for (String name : names.stream().limit(MAX_NAME_SEARCHES).toList()) {
+            for (ArtistCandidate candidate : musicBrainzCaller.call(() -> musicBrainzClient.searchArtists(name))) {
+                if (MusicbrainzNameMatch.sameName(candidate, normalizedNames)) {
+                    candidates.putIfAbsent(candidate.id(), candidate);
+                }
+            }
+            if (!candidates.isEmpty()) {
+                break;
+            }
+        }
+        // 같은 이름 후보가 너무 많으면 모두 대조하지 못하므로 모호한 것으로 봄
+        if (candidates.isEmpty() || candidates.size() > MAX_TITLE_CHECKS) {
+            return Optional.empty();
+        }
+        List<String> matched = new ArrayList<>();
+        for (String mbid : candidates.keySet()) {
+            List<String> groups = musicBrainzCaller.call(() -> musicBrainzClient.findReleaseGroupTitles(mbid));
+            if (MusicbrainzNameMatch.sharesTitle(groups, titles)) {
+                matched.add(mbid);
+            }
+        }
+        if (matched.size() != 1) {
+            return Optional.empty();
+        }
+        String mbid = matched.get(0);
+        List<Long> linked = musicBrainzCaller.call(() -> musicBrainzClient.findAppleMusicArtistIds(mbid));
+        return linked.isEmpty() || linked.contains(artist.getItunesArtistId()) ? Optional.of(mbid) : Optional.empty();
+    }
+
+    // iTunes 이름과 저장된 별칭. 정규화한 값이 같은 표기는 하나만
+    private List<String> searchNames(Artist artist) {
+        Map<String, String> byNormalized = new LinkedHashMap<>();
+        byNormalized.putIfAbsent(ArtistNames.normalize(artist.getName()), artist.getName());
+        for (ArtistAlias alias : artistAliasRepository.findByArtistId(artist.getId())) {
+            byNormalized.putIfAbsent(alias.getNormalized(), alias.getAlias());
+        }
+        byNormalized.remove("");
+        return List.copyOf(byNormalized.values());
     }
 
     // 출처 우선순위(iTunes 이름 → 위키데이터 이름 → 위키데이터 별칭)는 저장할 때 반영

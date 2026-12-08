@@ -34,6 +34,18 @@ public interface ArtistRepository extends JpaRepository<Artist, Long> {
     // 비슷한 아티스트 연결. 외부 호출 없이 이미 아는 MBID부터 연결
     List<Artist> findByMusicbrainzIdIn(Collection<String> musicbrainzIds);
 
+    // MusicBrainz 이름 검색 후보 확인용. 이 아티스트의 곡이 실린 앨범과 저장된 앨범의 제목
+    @Query(value = """
+            SELECT known.title FROM (
+                SELECT song.album AS title FROM songs song
+                WHERE song.itunes_artist_id = :itunesArtistId AND song.album IS NOT NULL
+                UNION
+                SELECT album.title FROM albums album WHERE album.itunes_artist_id = :itunesArtistId
+            ) known
+            LIMIT 200
+            """, nativeQuery = true)
+    List<String> findKnownAlbumTitles(@Param("itunesArtistId") Long itunesArtistId);
+
     // 저장된 곡 가운데 artists에 없는 아티스트. 이름은 곡에 적힌 표기 중 가장 앞선 것을 쓴다.
     @Query("""
             select new io.github.haengguk.wavespace.dto.ArtistSeed(song.itunesArtistId, min(song.artist))

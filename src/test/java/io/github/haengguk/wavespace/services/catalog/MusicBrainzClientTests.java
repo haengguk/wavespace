@@ -9,7 +9,10 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -59,6 +62,62 @@ class MusicBrainzClientTests {
 
         assertThat(client.findArtistIdsByAppleMusicUrl("kr", 1880244805L))
                 .containsExactly("d166e0c0-a3f8-4944-a236-dee286866945");
+        server.verify();
+    }
+
+    @Test
+    void 예전_iTunes_스토어_주소로도_링크_관계를_묻는다() {
+        String body = """
+                {"relations":[{"type":"streaming","target-type":"artist","artist":{"id":"6533674b"}}]}
+                """;
+        server.expect(once(), requestTo(startsWith(MusicBrainzClient.URL_LOOKUP_API)))
+                .andExpect(queryParam("resource", "https%3A%2F%2Fitunes.apple.com%2Fus%2Fartist%2Fid924807304"))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        assertThat(client.findArtistIdsByLegacyItunesUrl("us", 924807304L)).containsExactly("6533674b");
+        server.verify();
+    }
+
+    @Test
+    void 이름_검색은_이름과_별칭을_따옴표로_묶어_묻고_점수와_별칭을_읽는다() {
+        String body = """
+                {"artists":[
+                  {"id":"a1","name":"Say Sue Me","score":100,"aliases":[{"name":"세이수미"},{"name":""}]},
+                  {"id":"a2","name":"Say Sue","score":71},
+                  {"name":"ID 없음","score":90}
+                ]}
+                """;
+        server.expect(once(), requestTo(startsWith(MusicBrainzClient.ARTIST_SEARCH_API)))
+                .andExpect(request -> assertThat(URLDecoder.decode(request.getURI().getRawQuery(),
+                        StandardCharsets.UTF_8))
+                        .contains("query=artist:\"Say \\\"Sue\\\" Me\" OR alias:\"Say \\\"Sue\\\" Me\"")
+                        .contains("limit=5")
+                        .contains("fmt=json"))
+                .andExpect(header("User-Agent", USER_AGENT))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        assertThat(client.searchArtists("Say \"Sue\" Me")).containsExactly(
+                new MusicBrainzClient.ArtistCandidate("a1", "Say Sue Me", 100, List.of("세이수미")),
+                new MusicBrainzClient.ArtistCandidate("a2", "Say Sue", 71, List.of()));
+        server.verify();
+    }
+
+    @Test
+    void 음반_묶음_제목을_읽고_모르는_MBID는_빈_목록이다() {
+        String body = """
+                {"release-groups":[{"id":"g1","title":"Where We Were Together"},{"id":"g2","title":""},
+                                   {"id":"g3","title":"The Last Thing Left"}]}
+                """;
+        server.expect(once(), requestTo(startsWith(MusicBrainzClient.RELEASE_GROUP_BROWSE_API)))
+                .andExpect(queryParam("artist", "a1"))
+                .andExpect(queryParam("limit", "100"))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(startsWith(MusicBrainzClient.RELEASE_GROUP_BROWSE_API)))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThat(client.findReleaseGroupTitles("a1")).containsExactly("Where We Were Together",
+                "The Last Thing Left");
+        assertThat(client.findReleaseGroupTitles("a2")).isEmpty();
         server.verify();
     }
 
