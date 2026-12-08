@@ -3,6 +3,7 @@ import { useAuth } from '../../context/authState'
 import { SITE_NAME } from '../../brand'
 import { OPERATOR, operatorValue } from '../../legal/operator'
 import BrandLogo from './BrandLogo'
+import { openShortcutsDialog } from '../../utils/shortcuts'
 import { KOPIS_ATTRIBUTION } from '../../utils/concert'
 
 const LINKS = [
@@ -49,6 +50,12 @@ export default function SiteFooter() {
                                 <Link to={link.to} className={LINK_CLASS}>{link.name}</Link>
                             </li>
                         ))}
+                        <li className="hidden md:block">
+                            <button type="button" onClick={openShortcutsDialog} className={LINK_CLASS}>
+                                단축키
+                                <kbd className="mb-kbd ml-1.5 bg-mb-surface">?</kbd>
+                            </button>
+                        </li>
                     </ul>
                 </nav>
             </div>

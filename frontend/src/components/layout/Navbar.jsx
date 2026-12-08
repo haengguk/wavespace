@@ -11,7 +11,7 @@ import BrandLogo from './BrandLogo'
 import { MusicMenu, MusicSheetLinks } from './MusicMenu'
 import NotificationBell, { CountBadge } from './NotificationBell'
 import QuickReviewButton from './QuickReviewButton'
-import { loadQuickReviewDialog, preloadQuickReview } from '../../utils/quickReview'
+import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog, preloadQuickReview } from '../../utils/quickReview'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
 
 // 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림
@@ -26,8 +26,11 @@ const NAV_LINKS = [
 const ADMIN_LINK = { name: '관리', path: '/admin' }
 
 const navLinkClass = (active) =>
-    `text-title font-semibold ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
+    `text-title font-semibold transition-colors ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+const desktopNavLinkClass = (active) =>
+    `inline-flex h-10 items-center rounded-lg px-3 text-title font-semibold transition-colors ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
 const menuLinkClass = ({ isActive }) => navLinkClass(isActive)
+const desktopMenuLinkClass = ({ isActive }) => desktopNavLinkClass(isActive)
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -64,7 +67,7 @@ function SearchTrigger({ onOpen }) {
             onFocus={preloadPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="hidden h-10 w-[280px] items-center gap-2 rounded-lg bg-mb-bg px-3 text-left text-body text-mb-text-2 hover:text-mb-text lg:flex"
+            className="hidden h-10 w-[280px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex"
         >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate">음악, 회원, 리스트 검색</span>
@@ -81,15 +84,20 @@ export default function Navbar() {
     const isAdmin = user?.role === 'ADMIN'
     const adminLabel = pendingReports > 0 ? `${ADMIN_LINK.name}, 처리 대기 ${pendingReports}건` : ADMIN_LINK.name
     const location = useLocation()
-    // 열린 시점의 경로를 함께 저장해 페이지를 옮기면 자동으로 닫힌 상태가 된다
-    const [sheetPath, setSheetPath] = useState(null)
+    const onLanding = !user && !loading && location.pathname === '/'
+    // 경로·쿼리가 바뀌면 열린 메뉴를 즉시 false로 초기화해 원래 경로로 돌아와도 다시 열리지 않게 함
+    const navKey = `${location.pathname}${location.search}`
+    const [prevNavKey, setPrevNavKey] = useState(navKey)
+    const [sheetOpen, setSheetOpen] = useState(false)
+    const [bellCloseSignal, setBellCloseSignal] = useState(0)
     const [paletteOpen, setPaletteOpen] = useState(false)
     const [reviewOpen, setReviewOpen] = useState(false)
-    const [userMenuPath, setUserMenuPath] = useState(null)
-    const sheetOpen = sheetPath === location.pathname
-    const userMenuOpen = userMenuPath === location.pathname
-    const setSheetOpen = (next) => setSheetPath((prev) => ((typeof next === 'function' ? next(prev === location.pathname) : next) ? location.pathname : null))
-    const setUserMenuOpen = (next) => setUserMenuPath((prev) => ((typeof next === 'function' ? next(prev === location.pathname) : next) ? location.pathname : null))
+    const [userMenuOpen, setUserMenuOpen] = useState(false)
+    if (navKey !== prevNavKey) {
+        setPrevNavKey(navKey)
+        if (sheetOpen) setSheetOpen(false)
+        if (userMenuOpen) setUserMenuOpen(false)
+    }
     const userMenuRef = useRef(null)
     const userMenuButtonRef = useRef(null)
     const sheetButtonRef = useRef(null)
@@ -98,7 +106,7 @@ export default function Navbar() {
         if (!sheetOpen) return undefined
         const onKeyDown = (event) => {
             if (event.key !== 'Escape') return
-            setSheetPath(null)
+            setSheetOpen(false)
             sheetButtonRef.current?.focus()
         }
         document.addEventListener('keydown', onKeyDown)
@@ -111,7 +119,7 @@ export default function Navbar() {
             if (event.type === 'keydown' && event.key !== 'Escape') return
             if (event.type === 'keydown') userMenuButtonRef.current?.focus()
             if (event.type === 'mousedown' && userMenuRef.current?.contains(event.target)) return
-            setUserMenuPath(null)
+            setUserMenuOpen(false)
         }
         document.addEventListener('mousedown', close)
         document.addEventListener('keydown', close)
@@ -128,13 +136,16 @@ export default function Navbar() {
             setPaletteOpen(true)
         }
         const onOpenRequest = () => setPaletteOpen(true)
+        const onQuickReviewRequest = () => { if (user) setReviewOpen(true) }
         document.addEventListener('keydown', onKeyDown)
         window.addEventListener(OPEN_SEARCH_EVENT, onOpenRequest)
+        window.addEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReviewRequest)
         return () => {
             document.removeEventListener('keydown', onKeyDown)
             window.removeEventListener(OPEN_SEARCH_EVENT, onOpenRequest)
+            window.removeEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReviewRequest)
         }
-    }, [])
+    }, [user])
 
     const handleLogout = () => {
         setUserMenuOpen(false)
@@ -162,21 +173,22 @@ export default function Navbar() {
     return (
         <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
-                <Link to="/" className="shrink-0 rounded md:mr-2" aria-label={`${SITE_NAME} 홈`}>
-                    <BrandLogo height={28} alt="" busy={pageBusy} />
+                <Link to="/" onClick={() => setSheetOpen(false)} className="shrink-0 rounded md:mr-2" aria-label={`${SITE_NAME} 홈`}>
+                    <BrandLogo height={24} alt="" busy={pageBusy} className="sm:hidden" />
+                    <BrandLogo height={28} alt="" busy={pageBusy} className="hidden sm:flex" />
                 </Link>
 
-                <SearchTrigger onOpen={() => setPaletteOpen(true)} />
+                {!onLanding && <SearchTrigger onOpen={() => setPaletteOpen(true)} />}
 
-                <nav aria-label="주요 메뉴" className="hidden items-center gap-5 md:flex lg:gap-6">
-                    <MusicMenu linkClassName={navLinkClass} />
+                <nav aria-label="주요 메뉴" className="hidden items-center gap-1 md:flex">
+                    <MusicMenu linkClassName={desktopNavLinkClass} />
                     {NAV_LINKS.map((link) => (
-                        <NavLink key={link.path} to={link.path} className={menuLinkClass}>
+                        <NavLink key={link.path} to={link.path} className={desktopMenuLinkClass}>
                             {link.name}
                         </NavLink>
                     ))}
                     {isAdmin && (
-                        <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={(state) => `flex items-center gap-1.5 ${menuLinkClass(state)}`}>
+                        <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={(state) => `gap-1.5 ${desktopMenuLinkClass(state)}`}>
                             {ADMIN_LINK.name}
                             <CountBadge count={pendingReports} />
                         </NavLink>
@@ -184,7 +196,7 @@ export default function Navbar() {
                 </nav>
 
                 <div className="ml-auto hidden items-center gap-2 md:flex">
-                    <SearchIconButton onOpen={() => setPaletteOpen(true)} className="hidden md:flex lg:hidden" />
+                    {!onLanding && <SearchIconButton onOpen={() => setPaletteOpen(true)} className="hidden md:flex lg:hidden" />}
                     {loading ? (
                         // 세션 복구 중에는 로그인·가입 단추가 번쩍이지 않도록 같은 크기의 빈 자리 유지
                         <div className="h-11 w-[164px]" aria-hidden="true" />
@@ -195,7 +207,7 @@ export default function Navbar() {
                         <div
                             ref={userMenuRef}
                             className="relative"
-                            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setUserMenuPath(null) }}
+                            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setUserMenuOpen(false) }}
                         >
                             <button
                                 ref={userMenuButtonRef}
@@ -211,7 +223,7 @@ export default function Navbar() {
                                 <span className="hidden text-title font-semibold text-mb-text xl:inline">{user.username}</span>
                             </button>
                             {userMenuOpen && (
-                                <div id="user-menu" className="absolute right-0 top-full mt-2 w-44 overflow-hidden rounded-lg border border-mb-border bg-mb-surface py-1">
+                                <div id="user-menu" data-state="open" className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-44 overflow-hidden rounded-lg border border-mb-border bg-mb-surface py-1">
                                     <Link to="/profile" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
                                     </Link>
@@ -230,15 +242,16 @@ export default function Navbar() {
                     )}
                 </div>
 
-                <div className="ml-auto flex items-center gap-1 md:hidden">
-                    <SearchIconButton onOpen={() => setPaletteOpen(true)} className="flex" />
-                    {/* 640px 미만은 로고·검색·알림·메뉴 단추로 폭이 차서 평가 단추는 메뉴 시트 맨 위 줄로 */}
-                    {user && <QuickReviewButton open={reviewOpen} onOpen={() => setReviewOpen(true)} className="hidden sm:flex" />}
-                    {user && <NotificationBell count={unreadCount} />}
+                <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:hidden">
+                    {!onLanding && <SearchIconButton onOpen={() => setPaletteOpen(true)} className="flex" />}
+                    {user && <NotificationBell count={unreadCount} closeSignal={bellCloseSignal} onBeforeOpen={() => setSheetOpen(false)} />}
                     <button
                         ref={sheetButtonRef}
                         type="button"
-                        onClick={() => setSheetOpen((open) => !open)}
+                        onClick={() => {
+                            if (!sheetOpen) setBellCloseSignal((n) => n + 1)
+                            setSheetOpen((open) => !open)
+                        }}
                         aria-label={`${sheetOpen ? '메뉴 닫기' : '메뉴 열기'}${isAdmin && pendingReports > 0 ? `, 신고 처리 대기 ${pendingReports}건` : ''}`}
                         aria-expanded={sheetOpen}
                         className="relative flex h-11 w-11 items-center justify-center rounded-lg text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
@@ -261,7 +274,13 @@ export default function Navbar() {
             )}
 
             {sheetOpen && (
-                <nav aria-label="모바일 메뉴" className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-mb-border bg-mb-surface px-4 py-2 md:hidden">
+                <>
+                    <div aria-hidden="true" onClick={() => setSheetOpen(false)} className="fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden" />
+                    <nav
+                        aria-label="모바일 메뉴"
+                        onClick={(event) => { if (event.target.closest('a')) setSheetOpen(false) }}
+                        className="relative z-10 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-mb-border bg-mb-surface px-4 pb-[calc(1rem+var(--mb-bottom-h))] pt-2 md:hidden"
+                    >
                     {user && (
                         <button
                             type="button"
@@ -305,7 +324,8 @@ export default function Navbar() {
                             </div>
                         )}
                     </div>
-                </nav>
+                    </nav>
+                </>
             )}
         </header>
     )

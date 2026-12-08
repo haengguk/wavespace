@@ -170,7 +170,7 @@ export function MusicMenu({ linkClassName }) {
                 aria-controls={panelId}
                 onClick={handleClick}
                 onKeyDown={handleButtonKeyDown}
-                className={`flex h-11 items-center gap-1 rounded-sm ${linkClassName(open || isMusicPath(location.pathname))}`}
+                className={`gap-1 ${linkClassName(open || isMusicPath(location.pathname))}`}
             >
                 음악
                 <ChevronDown className="mb-chevron-flip h-4 w-4" data-flipped={open ? '' : undefined} aria-hidden="true" />

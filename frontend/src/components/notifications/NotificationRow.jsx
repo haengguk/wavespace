@@ -32,14 +32,14 @@ function Strong({ children }) {
 function Sentence({ item }) {
     const { type, actor, target } = item
     const name = <Strong>{actor.username}</Strong>
-    if (type === 'FOLLOW') return <>{name}님이 회원님을 팔로우했어요</>
+    if (type === 'FOLLOW') return <>{name}님이 회원님을 팔로우했습니다</>
     if (type === 'REVIEW_COMMENT') {
-        return <>{name}님이 회원님의 <Strong>&lsquo;{target.title}&rsquo;</Strong> 리뷰에 댓글을 남겼어요</>
+        return <>{name}님이 회원님의 <Strong>&lsquo;{target.title}&rsquo;</Strong> 리뷰에 댓글을 남겼습니다</>
     }
     if (type === 'POST_COMMENT' || type === 'LIST_COMMENT') {
-        return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong>에 댓글을 남겼어요</>
+        return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong>에 댓글을 남겼습니다</>
     }
-    return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong> {LIKE_OBJECT[type]} 좋아해요</>
+    return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong> {LIKE_OBJECT[type]} 좋아합니다</>
 }
 
 // 처음 보는 안 읽음 항목은 왼쪽 코발트 막대와 스크린리더용 "새 알림" 표기. 행 전체가 대상 링크

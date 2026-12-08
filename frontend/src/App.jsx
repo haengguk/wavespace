@@ -6,6 +6,8 @@ import { ToastProvider } from './context/ToastProvider'
 import { PlayerProvider } from './context/PlayerProvider'
 import Navbar from './components/layout/Navbar'
 import SiteFooter from './components/layout/SiteFooter'
+import GlobalShortcuts from './components/layout/GlobalShortcuts'
+import MobileBottomNav from './components/layout/MobileBottomNav'
 import { NumericRoute, PatternRoute } from './components/layout/ParamRoutes'
 import RouteFocus from './components/layout/RouteFocus'
 import ScrollManager from './components/layout/ScrollManager'
@@ -242,6 +244,8 @@ function App() {
           </Suspense>
           </main>
           <SiteFooter />
+          <MobileBottomNav />
+          <GlobalShortcuts />
         </div>
       </SkeletonTheme>
       </PlayerProvider>

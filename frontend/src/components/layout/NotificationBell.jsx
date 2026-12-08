@@ -19,11 +19,27 @@ export function CountBadge({ count, className = '' }) {
     )
 }
 
-// 별도 화면으로 옮기지 않고 종 바로 아래에 목록을 펼침. 열린 시점의 경로를 기억해 이동하면 자동으로 닫힘
-export default function NotificationBell({ count }) {
-    const { pathname } = useLocation()
-    const [openPath, setOpenPath] = useState(null)
-    const open = openPath === pathname
+// 별도 화면으로 옮기지 않고 종 바로 아래에 목록을 펼침. 경로가 바뀌면 닫힘 상태를 유지해 돌아와도 다시 열리지 않음
+export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 }) {
+    const { pathname, search } = useLocation()
+    const navKey = `${pathname}${search}`
+    const [prevNavKey, setPrevNavKey] = useState(navKey)
+    const [open, setOpen] = useState(false)
+    const [prevCount, setPrevCount] = useState(count)
+    const [prevCloseSignal, setPrevCloseSignal] = useState(closeSignal)
+    const [ringTick, setRingTick] = useState(0)
+    if (navKey !== prevNavKey) {
+        setPrevNavKey(navKey)
+        if (open) setOpen(false)
+    }
+    if (count !== prevCount) {
+        setPrevCount(count)
+        if (count > prevCount) setRingTick((tick) => tick + 1)
+    }
+    if (closeSignal !== prevCloseSignal) {
+        setPrevCloseSignal(closeSignal)
+        if (open) setOpen(false)
+    }
     const wrapperRef = useRef(null)
     const buttonRef = useRef(null)
     const panelId = `notifications-${useId().replace(/:/g, '')}`
@@ -37,7 +53,7 @@ export default function NotificationBell({ count }) {
             } else if (wrapperRef.current?.contains(event.target)) {
                 return
             }
-            setOpenPath(null)
+            setOpen(false)
         }
         document.addEventListener('mousedown', close)
         document.addEventListener('keydown', close)
@@ -49,7 +65,7 @@ export default function NotificationBell({ count }) {
 
     // 같은 주소로 가는 알림(댓글 위치 이동 등)은 경로가 그대로라 눌렀을 때 직접 닫음
     const handleClick = (event) => {
-        if (event.target.closest('a')) setOpenPath(null)
+        if (event.target.closest('a')) setOpen(false)
     }
 
     return (
@@ -57,17 +73,20 @@ export default function NotificationBell({ count }) {
             <button
                 ref={buttonRef}
                 type="button"
-                onClick={() => setOpenPath(open ? null : pathname)}
+                onClick={() => {
+                    if (!open) onBeforeOpen?.()
+                    setOpen((prev) => !prev)
+                }}
                 aria-expanded={open}
                 aria-controls={open ? panelId : undefined}
                 aria-label={count > 0 ? `알림, 안 읽음 ${count}개` : '알림'}
                 className={`relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${open ? 'bg-mb-surface-2 text-mb-accent-text' : 'text-mb-text'}`}
             >
-                <Bell className="h-5 w-5" aria-hidden="true" />
+                <Bell key={ringTick} className={`h-5 w-5 ${ringTick > 0 ? 'mb-bell-ring' : ''}`} aria-hidden="true" />
                 <CountBadge count={count} className="absolute right-0.5 top-0.5" />
             </button>
             {/* 모바일은 화면 폭 전체로 펼쳐 아래 본문과 구분되도록 어둡힘 */}
-            {open && <div aria-hidden="true" onClick={() => setOpenPath(null)} className="fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden" />}
+            {open && <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden" />}
             {open && <NotificationPanel id={panelId} />}
         </div>
     )

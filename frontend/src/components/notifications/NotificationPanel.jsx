@@ -46,7 +46,8 @@ export default function NotificationPanel({ id }) {
             id={id}
             role="region"
             aria-labelledby={`${id}-title`}
-            className="absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface max-md:fixed max-md:inset-x-0 max-md:top-16 max-md:mt-0 max-md:w-auto max-md:rounded-none max-md:border-x-0"
+            data-state="open"
+            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface max-md:fixed max-md:inset-x-0 max-md:top-16 max-md:mt-0 max-md:w-auto max-md:origin-top max-md:rounded-none max-md:border-x-0"
         >
             <h2 id={`${id}-title`} className="shrink-0 border-b border-mb-border px-4 py-3 text-lead font-semibold text-mb-text">알림</h2>
             <div className="max-h-[min(520px,calc(100dvh-140px))] overflow-y-auto overscroll-contain">
