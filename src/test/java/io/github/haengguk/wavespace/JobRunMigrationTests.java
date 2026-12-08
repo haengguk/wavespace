@@ -48,4 +48,42 @@ class JobRunMigrationTests {
                     .isInstanceOf(DataIntegrityViolationException.class);
         }
     }
+
+    @Test
+    void V46부터_디깅_후보_수집_작업_기록을_받고_기존_작업도_그대로_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "45").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "DIG_POOL_SYNC", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "46").migrate();
+
+            jdbc.update(INSERT, "DIG_POOL_SYNC", "MANUAL", "SUCCEEDED", "{\"collected\":12}");
+            for (String job : new String[] {"CHART_SYNC", "CATALOG_REVALIDATE", "ARTIST_IMAGE_SYNC", "CONCERT_SYNC",
+                    "RELEASE_SYNC", "REFRESH_TOKEN_CLEANUP", "EMAIL_TOKEN_CLEANUP", "STATS_RETENTION",
+                    "AVATAR_ORPHAN_CLEANUP"}) {
+                jdbc.update(INSERT, job, "SCHEDULE", "SUCCEEDED", null);
+            }
+            assertThat(jdbc.queryForObject("SELECT result ->> 'collected' FROM job_runs WHERE job = 'DIG_POOL_SYNC'",
+                    String.class)).isEqualTo("12");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Integer.class)).isEqualTo(10);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "DIG_SYNC", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    private JdbcTemplate jdbc(PostgreSQLContainer<?> postgres) {
+        return new JdbcTemplate(new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+    }
+
+    private Flyway flyway(PostgreSQLContainer<?> postgres, String target) {
+        return Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .target(target)
+                .load();
+    }
 }
