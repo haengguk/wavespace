@@ -64,6 +64,6 @@ class ArtistDigTrackOnDemandServiceTests {
 
     private static DigPoolProperties properties(boolean onDemandEnabled) {
         return new DigPoolProperties("0 15 5 * * *", 30, 30, 10, 10, 60, Duration.ofDays(30), Duration.ofDays(14),
-                onDemandEnabled, Duration.ofMinutes(10), 100, 100);
+                onDemandEnabled, Duration.ofMinutes(10), 100, 100, true);
     }
 }

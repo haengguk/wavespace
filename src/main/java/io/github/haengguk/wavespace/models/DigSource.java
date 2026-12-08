@@ -1,13 +1,13 @@
 package io.github.haengguk.wavespace.models;
 
-// 디깅 카드가 나온 후보 소스. 값은 dig_feedback.source의 CHECK 목록과 같음
+// 디깅 카드가 나온 후보 소스. 값은 dig_feedback.source의 CHECK 목록에서 가져옴.
+// CHECK 목록의 CONCERT_ARTIST는 기획에서 뺀 소스라 쓰지 않음(이미 적용된 마이그레이션이라 목록은 그대로)
 public enum DigSource {
     SIMILAR_ARTIST,
     KNOWN_ARTIST,
     FRIEND_RATING,
     LIST_NEIGHBOR,
     GENRE_TOP,
-    CONCERT_ARTIST,
     GENRE_CHART,
     GENRE_CATALOG,
     CHART,

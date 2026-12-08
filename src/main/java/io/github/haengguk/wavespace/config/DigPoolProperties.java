@@ -25,5 +25,7 @@ public record DigPoolProperties(
         @DefaultValue("10m") Duration onDemandCooldown,
         @DefaultValue("100") int onDemandQueueCapacity,
         // 대표곡은 이미 모았지만 레이블·유통사를 아직 읽지 않은 아티스트를 실행마다 이만큼 보충. iTunes 호출 하나가 최대 10명
-        @DefaultValue("100") int maxLabelArtists) {
+        @DefaultValue("100") int maxLabelArtists,
+        // 공식 안내가 없는 구형 장르 피드라 운영 중에 끌 수 있게 둠. 꺼도 저장된 목록은 그대로
+        @DefaultValue("true") boolean genreTopEnabled) {
 }

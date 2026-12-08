@@ -141,7 +141,7 @@ public class DigFeedbackService {
             case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
             case LABEL_MATE -> labelMate(song, request.seedArtistId());
             case FAN_RATING -> fanRating(userId, song, request.seedArtistId());
-            case GENRE_TOP, CONCERT_ARTIST, GENRE_CHART, GENRE_CATALOG, CHART -> Origin.sourceOnly(source);
+            case GENRE_TOP, GENRE_CHART, GENRE_CATALOG, CHART -> Origin.sourceOnly(source);
         };
     }
 

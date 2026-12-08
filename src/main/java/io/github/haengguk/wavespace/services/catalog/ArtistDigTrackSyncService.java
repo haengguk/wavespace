@@ -44,12 +44,12 @@ public class ArtistDigTrackSyncService {
     private static final String TRACK_WRAPPER = "track";
     private static final String COLLECTION_WRAPPER = "collection";
 
-    // interrupted: iTunes 조회 실패로 남은 아티스트를 다음 실행으로 넘김. skipReason이 있으면 실행하지 않음
+    // interrupted: iTunes·장르 피드 조회 실패로 남은 일을 다음 실행으로 넘김. skipReason이 있으면 실행하지 않음
     public record SyncResult(int seeds, int registered, int mediaChecked, int similarChecked, int artistsChecked,
-            int artistsFound, int tracks, boolean interrupted, String skipReason) {
+            int artistsFound, int tracks, int genresUpdated, int genreTracks, boolean interrupted, String skipReason) {
 
         static SyncResult skipped(String reason) {
-            return new SyncResult(0, 0, 0, 0, 0, 0, 0, false, reason);
+            return new SyncResult(0, 0, 0, 0, 0, 0, 0, 0, 0, false, reason);
         }
     }
 
@@ -72,13 +72,15 @@ public class ArtistDigTrackSyncService {
     private final ThrottledCaller itunesCaller;
     private final ArtistImageSyncService imageSync;
     private final ArtistSimilarSyncService similarSync;
+    private final GenreTopSyncService genreTopSync;
     private final DigPoolProperties properties;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public ArtistDigTrackSyncService(ArtistRepository artistRepository, ArtistRegistrar registrar,
             DigPoolRepository poolRepository, ArtistDigTrackWriter writer, ItunesClient itunesClient,
             @Qualifier(CatalogConfig.ITUNES_BATCH_CALLER) ThrottledCaller itunesCaller,
-            ArtistImageSyncService imageSync, ArtistSimilarSyncService similarSync, DigPoolProperties properties) {
+            ArtistImageSyncService imageSync, ArtistSimilarSyncService similarSync, GenreTopSyncService genreTopSync,
+            DigPoolProperties properties) {
         this.artistRepository = artistRepository;
         this.registrar = registrar;
         this.poolRepository = poolRepository;
@@ -87,6 +89,7 @@ public class ArtistDigTrackSyncService {
         this.itunesCaller = itunesCaller;
         this.imageSync = imageSync;
         this.similarSync = similarSync;
+        this.genreTopSync = genreTopSync;
         this.properties = properties;
     }
 
@@ -99,7 +102,8 @@ public class ArtistDigTrackSyncService {
         };
     }
 
-    // 새벽 배치. 최근 시드의 수집 사슬을 보강한 뒤 시드와 연결된 아티스트의 대표곡을 상한까지 수집.
+    // 새벽 배치. 최근 시드의 수집 사슬을 보강한 뒤 시드와 연결된 아티스트의 대표곡을 상한까지 수집하고
+    // 마지막에 장르 인기곡을 갱신. 두 단계는 서로의 실패와 관계없이 진행.
     // iTunes 조회가 실패하면 남은 아티스트를 다음 실행으로 넘기고, 그때까지 저장한 결과는 유지
     @Transactional(propagation = Propagation.NEVER)
     public SyncResult syncPool() {
@@ -110,25 +114,29 @@ public class ArtistDigTrackSyncService {
         Tally tally = new Tally();
         int seedCount = 0;
         boolean interrupted = false;
+        GenreTopSyncService.SyncResult genres = GenreTopSyncService.SyncResult.DISABLED;
         try {
-            LocalDateTime now = LocalDateTime.now();
-            List<ArtistSeed> seeds = poolRepository.findSeeds(now.minusDays(properties.seedDays()),
-                    SEED_MIN_RATING_HALF, properties.maxSeeds());
-            seedCount = seeds.size();
-            List<Long> seedIds = new ArrayList<>();
-            for (ArtistSeed seed : seeds) {
-                findOrRegister(seed.itunesArtistId(), seed.name(), tally).ifPresent(artist -> {
-                    seedIds.add(artist.getId());
-                    prepareSeed(artist.getId(), now, tally, true);
-                });
+            try {
+                LocalDateTime now = LocalDateTime.now();
+                List<ArtistSeed> seeds = poolRepository.findSeeds(now.minusDays(properties.seedDays()),
+                        SEED_MIN_RATING_HALF, properties.maxSeeds());
+                seedCount = seeds.size();
+                List<Long> seedIds = new ArrayList<>();
+                for (ArtistSeed seed : seeds) {
+                    findOrRegister(seed.itunesArtistId(), seed.name(), tally).ifPresent(artist -> {
+                        seedIds.add(artist.getId());
+                        prepareSeed(artist.getId(), now, tally, true);
+                    });
+                }
+                collect(dueArtists(seedIds, now, properties.maxArtists()), tally);
+                collectLabels(artistRepository.findAllById(
+                        poolRepository.findArtistIdsWithoutLabels(properties.maxLabelArtists())), tally);
+            } catch (RuntimeException e) {
+                // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
+                log.warn("디깅 대표곡 조회 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
+                interrupted = true;
             }
-            collect(dueArtists(seedIds, now, properties.maxArtists()), tally);
-            collectLabels(artistRepository.findAllById(
-                    poolRepository.findArtistIdsWithoutLabels(properties.maxLabelArtists())), tally);
-        } catch (RuntimeException e) {
-            // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
-            log.warn("디깅 대표곡 조회 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
-            interrupted = true;
+            genres = genreTopSync.sync();
         } finally {
             running.set(false);
         }
@@ -136,7 +144,8 @@ public class ArtistDigTrackSyncService {
                 seedCount, tally.registered, tally.mediaChecked, tally.similarChecked, tally.artistsChecked,
                 tally.artistsFound, tally.tracks, tally.labelsChecked);
         return new SyncResult(seedCount, tally.registered, tally.mediaChecked, tally.similarChecked,
-                tally.artistsChecked, tally.artistsFound, tally.tracks, interrupted, null);
+                tally.artistsChecked, tally.artistsFound, tally.tracks, genres.genresUpdated(), genres.tracks(),
+                interrupted || genres.interrupted(), null);
     }
 
     // 리뷰 저장 직후 즉시 수집. 자신의 대표곡은 등록만 끝나면 바로 모으고, 비슷한 아티스트의 대표곡은 연결을 마친 뒤 이어서 모음.

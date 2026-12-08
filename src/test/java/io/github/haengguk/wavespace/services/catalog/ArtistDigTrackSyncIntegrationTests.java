@@ -67,6 +67,8 @@ class ArtistDigTrackSyncIntegrationTests {
     private MusicSearchService musicSearchService;
     @MockitoBean
     private ArtistDigTrackOnDemandService digOnDemand;
+    @MockitoBean
+    private AppleGenreFeedClient genreFeedClient;
 
     @Autowired
     private ArtistDigTrackSyncService syncService;
@@ -97,7 +99,7 @@ class ArtistDigTrackSyncIntegrationTests {
 
     @BeforeEach
     void setUp() {
-        reset(itunesClient, imageSync, similarSync, musicSearchService, digOnDemand);
+        reset(itunesClient, imageSync, similarSync, musicSearchService, digOnDemand, genreFeedClient);
         when(itunesClient.lookupArtistTopTracks(anyList(), any())).thenAnswer(invocation -> {
             List<Long> ids = invocation.getArgument(0);
             Map<Long, List<ItunesResultDto>> store = KR.equals(invocation.getArgument(1)) ? krStore : defaultStore;
@@ -232,6 +234,8 @@ class ArtistDigTrackSyncIntegrationTests {
                 runners.body(Job.DIG_POOL_SYNC));
 
         assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
+        // 장르 피드는 가짜라 빈 목록. 기존 목록 유지로 끝나도 실행은 성공
+        assertThat(outcome.summary()).contains("장르 인기곡 0개 장르 0곡");
         Artist ratedArtist = artistRepository.findByItunesArtistId(rated).orElseThrow();
         Artist savedArtist = artistRepository.findByItunesArtistId(saved).orElseThrow();
         Artist digSavedArtist = artistRepository.findByItunesArtistId(digSaved).orElseThrow();

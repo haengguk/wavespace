@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
-// 디깅 대표곡 수집 대상 조회와 곡 삽입. 여러 테이블을 합치는 집계라 네이티브 SQL
+// 디깅 대표곡·장르 인기곡 수집 대상 조회와 저장. 여러 테이블을 합치는 집계라 네이티브 SQL
 @Repository
 public class DigPoolRepository {
 
@@ -112,6 +112,24 @@ public class DigPoolRepository {
                 ORDER BY artist.dig_checked_at ASC NULLS FIRST, artist.id
                 LIMIT :limit
                 """, params, Long.class);
+    }
+
+    // 장르 단위로 통째 교체. songIds 순서가 순위. 호출자 트랜잭션 안에서 실행
+    public void replaceGenreTopTracks(String genre, List<Long> songIds, LocalDateTime fetchedAt) {
+        jdbc.update("DELETE FROM genre_top_tracks WHERE genre = :genre", new MapSqlParameterSource("genre", genre));
+        Timestamp fetched = Timestamp.valueOf(fetchedAt);
+        SqlParameterSource[] rows = new SqlParameterSource[songIds.size()];
+        for (int i = 0; i < songIds.size(); i++) {
+            rows[i] = new MapSqlParameterSource()
+                    .addValue("genre", genre)
+                    .addValue("position", i + 1)
+                    .addValue("songId", songIds.get(i))
+                    .addValue("fetchedAt", fetched);
+        }
+        jdbc.batchUpdate("""
+                INSERT INTO genre_top_tracks (genre, position, song_id, fetched_at)
+                VALUES (:genre, :position, :songId, :fetchedAt)
+                """, rows);
     }
 
     // 대표곡을 모은 아티스트 가운데 레이블·유통사를 아직 읽지 않은 아티스트. 최근에 대표곡을 확인한 아티스트부터

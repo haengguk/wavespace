@@ -68,14 +68,17 @@ public final class JobOutcomes {
         if (result.skipReason() != null) {
             return JobOutcome.skipped(result.skipReason());
         }
-        String summary = "시드 %d명(새 등록 %d명), MBID 확인 %d명, 비슷한 아티스트 수집 %d명, 대표곡 확인 %d명 중 %d명에서 %d곡"
+        String summary = ("시드 %d명(새 등록 %d명), MBID 확인 %d명, 비슷한 아티스트 수집 %d명, "
+                + "대표곡 확인 %d명 중 %d명에서 %d곡, 장르 인기곡 %d개 장르 %d곡")
                 .formatted(result.seeds(), result.registered(), result.mediaChecked(), result.similarChecked(),
-                        result.artistsChecked(), result.artistsFound(), result.tracks());
+                        result.artistsChecked(), result.artistsFound(), result.tracks(),
+                        result.genresUpdated(), result.genreTracks());
         return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
                 map("seeds", result.seeds(), "registered", result.registered(),
                         "mediaChecked", result.mediaChecked(), "similarChecked", result.similarChecked(),
                         "artistsChecked", result.artistsChecked(), "artistsFound", result.artistsFound(),
-                        "tracks", result.tracks()));
+                        "tracks", result.tracks(), "genresUpdated", result.genresUpdated(),
+                        "genreTracks", result.genreTracks()));
     }
 
     // 상세 일부를 다음 실행으로 넘기는 것은 상한에 따른 정상 동작이라 성공
