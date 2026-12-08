@@ -93,6 +93,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     boolean existsBySongIdAndUserIdAndDeletedAtIsNull(Long songId, Long userId);
 
+    // 디깅 친구 평가 출처 확인. ratingHalf 이상인 삭제되지 않은 곡 리뷰
+    boolean existsBySongIdAndUserIdAndRatingHalfGreaterThanEqualAndDeletedAtIsNull(Long songId, Long userId,
+            byte ratingHalf);
+
     boolean existsByAlbumIdAndUserIdAndDeletedAtIsNull(Long albumId, Long userId);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})

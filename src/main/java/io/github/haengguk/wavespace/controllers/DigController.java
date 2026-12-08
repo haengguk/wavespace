@@ -1,13 +1,23 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
+import io.github.haengguk.wavespace.dto.DigFeedbackResponseDto;
+import io.github.haengguk.wavespace.dto.DigSavedSongDto;
 import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.DigSessionService;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,18 +25,22 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// 판단 저장이 로그인 기준이라 세션 조회도 로그인 필요(기존 anyRequest().authenticated())
+// 판단 저장이 로그인 기준이라 세션·담은 곡 조회도 로그인 필요(기존 anyRequest().authenticated()).
+// 이메일 인증 전 계정은 조회만 되고 판단 저장·되돌리기는 EmailVerificationGateFilter가 403
 @RestController
 @RequestMapping("/api/dig")
 public class DigController {
 
     private static final String DEFAULT_SIZE = "" + DigSessionService.DEFAULT_SIZE;
+    private static final String DEFAULT_SAVED_PAGE_SIZE = "24";
     private static final Pattern ARTIST_SEED = Pattern.compile("artist:([1-9][0-9]{0,17})");
 
     private final DigSessionService digSessionService;
+    private final DigFeedbackService digFeedbackService;
 
-    public DigController(DigSessionService digSessionService) {
+    public DigController(DigSessionService digSessionService, DigFeedbackService digFeedbackService) {
         this.digSessionService = digSessionService;
+        this.digFeedbackService = digFeedbackService;
     }
 
     @GetMapping("/session")
@@ -46,5 +60,26 @@ public class DigController {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "seed는 artist:{아티스트 ID} 형식이어야 합니다.");
         }
         return ResponseEntity.ok(digSessionService.getSeedSession(authUser.id(), Long.valueOf(matcher.group(1)), size));
+    }
+
+    @GetMapping("/saved")
+    public ResponseEntity<Page<DigSavedSongDto>> getSaved(
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = DEFAULT_SAVED_PAGE_SIZE) int size,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(digFeedbackService.getSaved(authUser.id(), page, size));
+    }
+
+    @PutMapping("/feedback/{itunesTrackId}")
+    public ResponseEntity<DigFeedbackResponseDto> saveFeedback(@PathVariable("itunesTrackId") Long itunesTrackId,
+            @Valid @RequestBody DigFeedbackRequestDto request, @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(digFeedbackService.save(authUser.id(), itunesTrackId, request));
+    }
+
+    @DeleteMapping("/feedback/{itunesTrackId}")
+    public ResponseEntity<Void> undoFeedback(@PathVariable("itunesTrackId") Long itunesTrackId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        digFeedbackService.undo(authUser.id(), itunesTrackId);
+        return ResponseEntity.noContent().build();
     }
 }

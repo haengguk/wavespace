@@ -9,6 +9,7 @@ import io.github.haengguk.wavespace.models.PostComment;
 import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.repositories.DigFeedbackRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.FollowRepository;
@@ -57,6 +58,7 @@ public class WithdrawalService {
     private final ProfilePickRepository profilePickRepository;
     private final MusicListRepository musicListRepository;
     private final MusicListLikeRepository musicListLikeRepository;
+    private final DigFeedbackRepository digFeedbackRepository;
     private final NotificationService notificationService;
     private final RefreshTokenService refreshTokenService;
     private final EmailTokenService emailTokenService;
@@ -81,6 +83,7 @@ public class WithdrawalService {
             ProfilePickRepository profilePickRepository,
             MusicListRepository musicListRepository,
             MusicListLikeRepository musicListLikeRepository,
+            DigFeedbackRepository digFeedbackRepository,
             NotificationService notificationService,
             RefreshTokenService refreshTokenService,
             EmailTokenService emailTokenService,
@@ -103,6 +106,7 @@ public class WithdrawalService {
         this.profilePickRepository = profilePickRepository;
         this.musicListRepository = musicListRepository;
         this.musicListLikeRepository = musicListLikeRepository;
+        this.digFeedbackRepository = digFeedbackRepository;
         this.notificationService = notificationService;
         this.refreshTokenService = refreshTokenService;
         this.emailTokenService = emailTokenService;
@@ -143,6 +147,9 @@ public class WithdrawalService {
         // 들은 기록과 나중에 듣기는 개인 기록이라 소프트 삭제 없이 모두 삭제
         listenRepository.deleteAllByUserId(userId);
         listenLaterRepository.deleteAllByUserId(userId);
+        // 디깅 판단도 개인 기록이라 삭제. 남이 탈퇴자를 거쳐 발견한 기록은 남기고 출처만 비움
+        digFeedbackRepository.deleteAllByUserId(userId);
+        digFeedbackRepository.clearViaUser(userId);
         // 탈퇴자는 팔로워·팔로잉 어느 쪽에서도 보이지 않도록 양쪽 관계 삭제
         followRepository.deleteAllByUserId(userId);
         profilePickRepository.deleteAllByUserId(userId);

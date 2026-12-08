@@ -89,6 +89,7 @@ import io.github.haengguk.wavespace.services.RefreshTokenService;
 import io.github.haengguk.wavespace.services.FeedService;
 import io.github.haengguk.wavespace.services.FollowService;
 import io.github.haengguk.wavespace.services.FollowSuggestionService;
+import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.DigSessionService;
 import io.github.haengguk.wavespace.services.ListenLaterService;
 import io.github.haengguk.wavespace.services.ListenService;
@@ -240,6 +241,8 @@ class SecurityAccessPolicyTests {
     private FollowSuggestionService followSuggestionService;
     @MockitoBean
     private DigSessionService digSessionService;
+    @MockitoBean
+    private DigFeedbackService digFeedbackService;
     @MockitoBean
     private ProfilePickService profilePickService;
     @MockitoBean
@@ -605,6 +608,48 @@ class SecurityAccessPolicyTests {
                 new AuthUser(5L, "listener", UserRole.USER, true));
         mockMvc.perform(get("/api/dig/session").with(authentication(pending))).andExpect(status().isOk());
         verify(digSessionService).getTasteSession(5L, DigSessionService.DEFAULT_SIZE);
+    }
+
+    @Test
+    void 디깅_판단_저장과_되돌리기는_로그인과_이메일_인증이_필요하다() throws Exception {
+        String body = "{\"action\":\"SAVE\",\"source\":\"CHART\"}";
+        mockMvc.perform(put("/api/dig/feedback/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/dig/feedback/1")).andExpect(status().isUnauthorized());
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(put("/api/dig/feedback/1").with(authentication(pending))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        mockMvc.perform(delete("/api/dig/feedback/1").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verifyNoInteractions(digFeedbackService);
+
+        UsernamePasswordAuthenticationToken verified = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(put("/api/dig/feedback/1").with(authentication(verified))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/dig/feedback/1").with(authentication(verified)))
+                .andExpect(status().isNoContent());
+        verify(digFeedbackService).save(eq(5L), eq(1L), any());
+        verify(digFeedbackService).undo(5L, 1L);
+    }
+
+    @Test
+    void 디깅한_곡_목록은_로그인이_필요하고_이메일_인증_전에도_볼_수_있다() throws Exception {
+        mockMvc.perform(get("/api/dig/saved"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(digFeedbackService);
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(get("/api/dig/saved").with(authentication(pending))).andExpect(status().isOk());
+        verify(digFeedbackService).getSaved(5L, 0, 24);
     }
 
     @Test

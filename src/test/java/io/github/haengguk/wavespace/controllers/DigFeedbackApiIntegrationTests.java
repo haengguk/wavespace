@@ -1,0 +1,346 @@
+package io.github.haengguk.wavespace.controllers;
+
+import io.github.haengguk.wavespace.config.JwtUtil;
+import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.services.WithdrawalService;
+import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// 판단 저장·되돌리기, 디깅한 곡 목록, 출처 검증, 탈퇴 정리를 실제 PostgreSQL에서 확인
+@PostgreSqlIntegrationTest
+class DigFeedbackApiIntegrationTests {
+
+    private static final AtomicLong IDS = new AtomicLong(System.nanoTime() % 1_000_000_000L * 1_000 + 900);
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JwtUtil jwtUtil;
+    @Autowired
+    private UserRepository userRepository;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WithdrawalService withdrawalService;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private final List<Long> createdUsers = new ArrayList<>();
+
+    // 같은 컨테이너의 다른 통합 테스트가 곡·사용자를 통째로 지우므로, 그 정리가 모르는 판단·리스트는 직접 삭제
+    @AfterEach
+    void tearDown() {
+        for (Long userId : createdUsers) {
+            jdbc.update("DELETE FROM dig_feedback WHERE user_id = ?", userId);
+            jdbc.update("DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = ?)", userId);
+            jdbc.update("DELETE FROM lists WHERE user_id = ?", userId);
+        }
+    }
+
+    @Test
+    void 담기는_디깅_기록에만_남고_나중에_듣기에는_넣지_않으며_다시_판단하면_같은_줄을_갱신한다() throws Exception {
+        User me = user("dig-save");
+        long song = song(IDS.incrementAndGet());
+        long track = trackIdOf(song);
+
+        judge(me, track, "{\"action\":\"SAVE\",\"source\":\"CHART\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itunesTrackId").value(track))
+                .andExpect(jsonPath("$.action").value("SAVE"))
+                .andExpect(jsonPath("$.listenLaterAdded").doesNotExist());
+        Map<String, Object> saved = feedback(me, song);
+        assertThat(saved).containsEntry("action", "SAVE").containsEntry("source", "CHART");
+        assertThat(listenLaterCount(me, song)).isZero();
+
+        judge(me, track, "{\"action\":\"SKIP\",\"source\":\"CHART\"}").andExpect(status().isOk());
+
+        Map<String, Object> skipped = feedback(me, song);
+        assertThat(skipped).containsEntry("action", "SKIP");
+        assertThat(skipped.get("created_at")).isEqualTo(saved.get("created_at"));
+        assertThat((Timestamp) skipped.get("updated_at")).isAfterOrEqualTo((Timestamp) saved.get("updated_at"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dig_feedback WHERE user_id = ?", Integer.class,
+                me.getId())).isEqualTo(1);
+        assertThat(listenLaterCount(me, song)).isZero();
+    }
+
+    @Test
+    void 없는_곡은_404이고_판단이_없거나_틀리면_400이다() throws Exception {
+        User me = user("dig-invalid");
+        long track = trackIdOf(song(IDS.incrementAndGet()));
+
+        judge(me, IDS.incrementAndGet(), "{\"action\":\"SAVE\"}").andExpect(status().isNotFound());
+        judge(me, track, "{\"source\":\"CHART\"}").andExpect(status().isBadRequest());
+        judge(me, track, "{\"action\":\"LIKE\"}").andExpect(status().isBadRequest());
+        judge(me, track, "{\"action\":\"SKIP\",\"source\":\"GUESS\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 평가는_리뷰를_남긴_곡만_기록된다() throws Exception {
+        User me = user("dig-rate");
+        long song = song(IDS.incrementAndGet());
+
+        judge(me, trackIdOf(song), "{\"action\":\"RATE\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("리뷰를 남긴 곡만 평가로 기록할 수 있습니다."));
+        review(me, song, 7);
+
+        judge(me, trackIdOf(song), "{\"action\":\"RATE\"}").andExpect(status().isOk());
+        assertThat(feedback(me, song)).containsEntry("action", "RATE");
+    }
+
+    @Test
+    void 출처는_서버가_다시_확인한_것만_저장하고_맞지_않으면_출처를_모두_비운다() throws Exception {
+        User me = user("dig-origin");
+        User friend = user("dig-origin-friend");
+        User stranger = user("dig-origin-stranger");
+        User curator = user("dig-origin-curator");
+        jdbc.update("INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, LOCALTIMESTAMP)",
+                me.getId(), friend.getId());
+
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes);
+        long similarItunes = IDS.incrementAndGet();
+        long similarArtist = artist(similarItunes);
+        jdbc.update("""
+                INSERT INTO artist_similars (artist_id, position, similar_mbid, similar_name, score, similar_artist_id)
+                VALUES (?, 1, ?, '비슷한 가수', 50, ?)
+                """, seedArtist, "mbid-" + similarArtist, similarArtist);
+        long similarSong = song(similarItunes);
+        long forgedSimilar = song(IDS.incrementAndGet());
+        assertOrigin(me, similarSong, "SIMILAR_ARTIST", "\"seedArtistId\":" + seedItunes, "SIMILAR_ARTIST",
+                seedArtist, null, null);
+        assertOrigin(me, forgedSimilar, "SIMILAR_ARTIST", "\"seedArtistId\":" + seedItunes, null, null, null, null);
+
+        long friendSong = song(IDS.incrementAndGet());
+        review(friend, friendSong, 8);
+        long strangerSong = song(IDS.incrementAndGet());
+        review(stranger, strangerSong, 10);
+        long lukewarmSong = song(IDS.incrementAndGet());
+        review(friend, lukewarmSong, 6);
+        assertOrigin(me, friendSong, "FRIEND_RATING", "\"viaUserId\":" + friend.getId(), "FRIEND_RATING", null,
+                friend.getId(), null);
+        assertOrigin(me, strangerSong, "FRIEND_RATING", "\"viaUserId\":" + stranger.getId(), null, null, null, null);
+        assertOrigin(me, lukewarmSong, "FRIEND_RATING", "\"viaUserId\":" + friend.getId(), null, null, null, null);
+
+        long listSong = song(IDS.incrementAndGet());
+        long publicList = list(curator, false);
+        listItem(publicList, listSong);
+        long privateSong = song(IDS.incrementAndGet());
+        long privateList = list(curator, true);
+        listItem(privateList, privateSong);
+        assertOrigin(me, listSong, "LIST_NEIGHBOR", "\"viaListId\":" + publicList, "LIST_NEIGHBOR", null, null,
+                publicList);
+        assertOrigin(me, privateSong, "LIST_NEIGHBOR", "\"viaListId\":" + privateList, null, null, null, null);
+
+        long knownItunes = IDS.incrementAndGet();
+        long knownArtist = artist(knownItunes);
+        review(me, song(knownItunes), 9);
+        long knownSong = song(knownItunes);
+        long mismatched = song(IDS.incrementAndGet());
+        assertOrigin(me, knownSong, "KNOWN_ARTIST", "\"seedArtistId\":" + knownItunes, "KNOWN_ARTIST", knownArtist,
+                null, null);
+        assertOrigin(me, mismatched, "KNOWN_ARTIST", "\"seedArtistId\":" + knownItunes, null, null, null, null);
+
+        long chartSong = song(IDS.incrementAndGet());
+        assertOrigin(me, chartSong, "CHART", "\"viaUserId\":" + friend.getId(), "CHART", null, null, null);
+    }
+
+    @Test
+    void 되돌리기는_판단만_지우고_나중에_듣기는_건드리지_않으며_평가는_막는다() throws Exception {
+        User me = user("dig-undo");
+        long saved = song(IDS.incrementAndGet());
+        long skipped = song(IDS.incrementAndGet());
+        long rated = song(IDS.incrementAndGet());
+        review(me, rated, 9);
+        jdbc.update("INSERT INTO listen_later (user_id, song_id, created_at) VALUES (?, ?, LOCALTIMESTAMP)",
+                me.getId(), saved);
+        judge(me, trackIdOf(saved), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(skipped), "{\"action\":\"SKIP\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(rated), "{\"action\":\"RATE\"}").andExpect(status().isOk());
+
+        undo(me, trackIdOf(saved)).andExpect(status().isNoContent());
+        undo(me, trackIdOf(skipped)).andExpect(status().isNoContent());
+        undo(me, trackIdOf(rated))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("평가한 곡은 되돌릴 수 없습니다. 리뷰 화면에서 삭제해 주세요."));
+        undo(me, trackIdOf(saved)).andExpect(status().isNoContent());
+        undo(me, IDS.incrementAndGet()).andExpect(status().isNoContent());
+
+        assertThat(feedbackCount(me, saved)).isZero();
+        assertThat(listenLaterCount(me, saved)).isEqualTo(1);
+        assertThat(feedbackCount(me, skipped)).isZero();
+        assertThat(feedbackCount(me, rated)).isEqualTo(1);
+    }
+
+    @Test
+    void 디깅한_곡은_마지막으로_담은_순으로_나오고_다시_넘긴_곡과_남의_곡은_빠진다() throws Exception {
+        User me = user("dig-saved");
+        User other = user("dig-saved-other");
+        long first = song(IDS.incrementAndGet());
+        long second = song(IDS.incrementAndGet());
+        long skipped = song(IDS.incrementAndGet());
+        long changed = song(IDS.incrementAndGet());
+        long othersSong = song(IDS.incrementAndGet());
+        judge(me, trackIdOf(first), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(second), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(skipped), "{\"action\":\"SKIP\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(changed), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(changed), "{\"action\":\"SKIP\"}").andExpect(status().isOk());
+        judge(other, trackIdOf(othersSong), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(first), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        jdbc.update("INSERT INTO listen_later (user_id, song_id, created_at) VALUES (?, ?, LOCALTIMESTAMP)",
+                me.getId(), second);
+
+        saved(me, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].song.itunesTrackId").value(trackIdOf(first)))
+                .andExpect(jsonPath("$.content[0].inListenLater").value(false))
+                .andExpect(jsonPath("$.content[0].savedAt").isNotEmpty())
+                .andExpect(jsonPath("$.content[1].song.itunesTrackId").value(trackIdOf(second)))
+                .andExpect(jsonPath("$.content[1].inListenLater").value(true));
+        saved(me, "?page=1&size=1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].song.itunesTrackId").value(trackIdOf(second)));
+        saved(me, "?page=5")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void 탈퇴하면_내_판단은_지워지고_남의_판단에서는_출처로만_빠진다() throws Exception {
+        User leaver = userRepository.save(new User("dig-leaver-" + IDS.incrementAndGet(),
+                passwordEncoder.encode("password-1")));
+        createdUsers.add(leaver.getId());
+        User follower = user("dig-follower");
+        jdbc.update("INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, LOCALTIMESTAMP)",
+                follower.getId(), leaver.getId());
+        long recommended = song(IDS.incrementAndGet());
+        review(leaver, recommended, 9);
+        judge(follower, trackIdOf(recommended),
+                "{\"action\":\"SAVE\",\"source\":\"FRIEND_RATING\",\"viaUserId\":" + leaver.getId() + "}")
+                .andExpect(status().isOk());
+        long skipped = song(IDS.incrementAndGet());
+        judge(leaver, trackIdOf(skipped), "{\"action\":\"SKIP\"}").andExpect(status().isOk());
+
+        withdrawalService.withdraw(leaver.getId(), "password-1");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dig_feedback WHERE user_id = ?", Integer.class,
+                leaver.getId())).isZero();
+        assertThat(feedback(follower, recommended))
+                .containsEntry("action", "SAVE")
+                .containsEntry("source", "FRIEND_RATING")
+                .containsEntry("via_user_id", null);
+    }
+
+    private void assertOrigin(User user, long songId, String source, String originField, String expectedSource,
+            Long expectedSeedArtist, Long expectedViaUser, Long expectedViaList) throws Exception {
+        judge(user, trackIdOf(songId), "{\"action\":\"SKIP\",\"source\":\"%s\",%s}".formatted(source, originField))
+                .andExpect(status().isOk());
+        Map<String, Object> row = feedback(user, songId);
+        assertThat(row.get("source")).isEqualTo(expectedSource);
+        assertThat(row.get("seed_artist_id")).isEqualTo(expectedSeedArtist);
+        assertThat(row.get("via_user_id")).isEqualTo(expectedViaUser);
+        assertThat(row.get("via_list_id")).isEqualTo(expectedViaList);
+    }
+
+    private ResultActions judge(User user, long itunesTrackId, String body) throws Exception {
+        return mockMvc.perform(put("/api/dig/feedback/" + itunesTrackId)
+                .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private ResultActions saved(User user, String query) throws Exception {
+        return mockMvc.perform(get("/api/dig/saved" + query)
+                .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId())));
+    }
+
+    private ResultActions undo(User user, long itunesTrackId) throws Exception {
+        return mockMvc.perform(delete("/api/dig/feedback/" + itunesTrackId)
+                .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId())));
+    }
+
+    private Map<String, Object> feedback(User user, long songId) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT action, source, seed_artist_id, via_user_id, via_list_id, created_at, updated_at
+                FROM dig_feedback WHERE user_id = ? AND song_id = ?
+                """, user.getId(), songId);
+        assertThat(rows).hasSize(1);
+        return rows.get(0);
+    }
+
+    private int feedbackCount(User user, long songId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM dig_feedback WHERE user_id = ? AND song_id = ?",
+                Integer.class, user.getId(), songId);
+    }
+
+    private int listenLaterCount(User user, long songId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM listen_later WHERE user_id = ? AND song_id = ?",
+                Integer.class, user.getId(), songId);
+    }
+
+    private User user(String prefix) {
+        User user = userRepository.save(new User(prefix + "-" + IDS.incrementAndGet(), "encoded"));
+        createdUsers.add(user.getId());
+        return user;
+    }
+
+    private long artist(long itunesArtistId) {
+        return jdbc.queryForObject("INSERT INTO artists (itunes_artist_id, name) VALUES (?, ?) RETURNING id",
+                Long.class, itunesArtistId, "가수 " + itunesArtistId);
+    }
+
+    private long song(long itunesArtistId) {
+        return jdbc.queryForObject("""
+                INSERT INTO songs (itunes_track_id, title, artist, itunes_artist_id, release_year, like_count,
+                                   average_rating, review_count)
+                VALUES (?, ?, ?, ?, 2020, 0, 0, 0) RETURNING id
+                """, Long.class, IDS.incrementAndGet(), "곡 " + IDS.incrementAndGet(), "가수 " + itunesArtistId,
+                itunesArtistId);
+    }
+
+    private long trackIdOf(long songId) {
+        return jdbc.queryForObject("SELECT itunes_track_id FROM songs WHERE id = ?", Long.class, songId);
+    }
+
+    private void review(User user, long songId, int ratingHalf) {
+        jdbc.update("INSERT INTO reviews (user_id, song_id, rating_half, created_at, like_count) "
+                + "VALUES (?, ?, ?, LOCALTIMESTAMP, 0)", user.getId(), songId, ratingHalf);
+    }
+
+    private long list(User owner, boolean isPrivate) {
+        return jdbc.queryForObject("""
+                INSERT INTO lists (user_id, title, is_private, created_at, updated_at)
+                VALUES (?, '리스트', ?, LOCALTIMESTAMP, LOCALTIMESTAMP) RETURNING id
+                """, Long.class, owner.getId(), isPrivate);
+    }
+
+    private void listItem(long listId, long songId) {
+        jdbc.update("INSERT INTO list_items (list_id, position, song_id, created_at) VALUES (?, 1, ?, LOCALTIMESTAMP)",
+                listId, songId);
+    }
+}

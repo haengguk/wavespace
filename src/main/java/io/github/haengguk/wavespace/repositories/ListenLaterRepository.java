@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 
 public interface ListenLaterRepository extends JpaRepository<ListenLater, Long> {
 
@@ -19,6 +21,10 @@ public interface ListenLaterRepository extends JpaRepository<ListenLater, Long> 
     boolean existsByArtistIdAndUserId(Long artistId, Long userId);
 
     long countByUserId(Long userId);
+
+    @Query("select l.song.id from ListenLater l where l.user.id = :userId and l.song.id in :songIds")
+    List<Long> findSongIdsByUserIdAndSongIdIn(@Param("userId") Long userId,
+            @Param("songIds") Collection<Long> songIds);
 
     // 곡·앨범·아티스트는 한 번에 함께 읽음. 최근 담은 순
     @Query(value = """

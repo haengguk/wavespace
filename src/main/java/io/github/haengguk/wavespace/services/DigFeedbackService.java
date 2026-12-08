@@ -1,0 +1,177 @@
+package io.github.haengguk.wavespace.services;
+
+import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
+import io.github.haengguk.wavespace.dto.DigFeedbackResponseDto;
+import io.github.haengguk.wavespace.dto.DigSavedSongDto;
+import io.github.haengguk.wavespace.dto.DigSongDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.models.Artist;
+import io.github.haengguk.wavespace.models.DigAction;
+import io.github.haengguk.wavespace.models.DigFeedback;
+import io.github.haengguk.wavespace.models.DigSource;
+import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.repositories.ArtistRepository;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
+import io.github.haengguk.wavespace.repositories.DigFeedbackRepository;
+import io.github.haengguk.wavespace.repositories.FollowRepository;
+import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
+import io.github.haengguk.wavespace.repositories.ReviewRepository;
+import io.github.haengguk.wavespace.repositories.SongRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+// 디깅 카드 판단 저장, 직전 판단 되돌리기, 디깅에서 담은 곡 목록. 담기는 나중에 듣기와 따로 두고 판단 기록으로만 관리
+@Service
+public class DigFeedbackService {
+
+    private static final String RATE_WITHOUT_REVIEW_MESSAGE = "리뷰를 남긴 곡만 평가로 기록할 수 있습니다.";
+    private static final String RATE_UNDO_MESSAGE = "평가한 곡은 되돌릴 수 없습니다. 리뷰 화면에서 삭제해 주세요.";
+    private static final int MAX_PAGE_SIZE = 50;
+
+    // 서버가 확인한 출처. 확인하지 못하면 모두 비움
+    private record Origin(DigSource source, Long seedArtistId, Long viaUserId, Long viaListId) {
+
+        static final Origin NONE = new Origin(null, null, null, null);
+
+        static Origin sourceOnly(DigSource source) {
+            return new Origin(source, null, null, null);
+        }
+    }
+
+    private final DigFeedbackRepository feedbackRepository;
+    private final SongRepository songRepository;
+    private final ArtistRepository artistRepository;
+    private final ReviewRepository reviewRepository;
+    private final FollowRepository followRepository;
+    private final ListenLaterRepository listenLaterRepository;
+    private final DigCandidateRepository candidateRepository;
+    private final Clock clock;
+
+    public DigFeedbackService(DigFeedbackRepository feedbackRepository, SongRepository songRepository,
+            ArtistRepository artistRepository, ReviewRepository reviewRepository, FollowRepository followRepository,
+            ListenLaterRepository listenLaterRepository, DigCandidateRepository candidateRepository, Clock clock) {
+        this.feedbackRepository = feedbackRepository;
+        this.songRepository = songRepository;
+        this.artistRepository = artistRepository;
+        this.reviewRepository = reviewRepository;
+        this.followRepository = followRepository;
+        this.listenLaterRepository = listenLaterRepository;
+        this.candidateRepository = candidateRepository;
+        this.clock = clock;
+    }
+
+    // 같은 곡을 다시 판단하면 판단·출처·판단 시각을 덮어씀. 넘긴 곡이 다시 후보가 되는 90일은 이 시각부터
+    @Transactional
+    public DigFeedbackResponseDto save(Long userId, Long itunesTrackId, DigFeedbackRequestDto request) {
+        Song song = songRepository.findByItunesTrackId(itunesTrackId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 곡이 없습니다."));
+        DigAction action = request.action();
+        if (action == DigAction.RATE && !reviewRepository.existsBySongIdAndUserIdAndDeletedAtIsNull(song.getId(),
+                userId)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, RATE_WITHOUT_REVIEW_MESSAGE);
+        }
+        Origin origin = verify(userId, song, request);
+        feedbackRepository.upsert(userId, song.getId(), action.name(),
+                origin.source() == null ? null : origin.source().name(), origin.seedArtistId(), origin.viaUserId(),
+                origin.viaListId(), LocalDateTime.now(clock));
+        return new DigFeedbackResponseDto(itunesTrackId, action);
+    }
+
+    // 판단이 없으면 그대로 성공. 평가는 리뷰와 함께 남아야 해서 지우지 않음
+    @Transactional
+    public void undo(Long userId, Long itunesTrackId) {
+        Optional<Song> song = songRepository.findByItunesTrackId(itunesTrackId);
+        if (song.isEmpty()) {
+            return;
+        }
+        Long songId = song.get().getId();
+        if (feedbackRepository.deleteUnless(userId, songId, DigAction.RATE) == 0
+                && feedbackRepository.existsByUserIdAndSongIdAndAction(userId, songId, DigAction.RATE)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, RATE_UNDO_MESSAGE);
+        }
+    }
+
+    // 마지막으로 담기를 고른 순. 다시 넘기기로 바꾼 곡은 빠짐
+    @Transactional(readOnly = true)
+    public Page<DigSavedSongDto> getSaved(Long userId, int page, int size) {
+        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+                Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
+        Page<DigFeedback> saved = feedbackRepository.findByUserIdAndAction(userId, DigAction.SAVE, pageable);
+        List<Long> songIds = saved.map(DigFeedback::getSongId).getContent();
+        if (songIds.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, saved.getTotalElements());
+        }
+        Map<Long, Song> songs = songRepository.findAllById(songIds).stream()
+                .collect(Collectors.toMap(Song::getId, Function.identity()));
+        Set<Long> inListenLater = new HashSet<>(listenLaterRepository.findSongIdsByUserIdAndSongIdIn(userId, songIds));
+        return saved.map(feedback -> new DigSavedSongDto(DigSongDto.from(songs.get(feedback.getSongId())),
+                inListenLater.contains(feedback.getSongId()), feedback.getUpdatedAt()));
+    }
+
+    // 남의 이름으로 발견 알림을 만들지 못하도록 카드가 준 출처를 지금 DB로 다시 확인
+    private Origin verify(Long userId, Song song, DigFeedbackRequestDto request) {
+        DigSource source = request.source();
+        if (source == null) {
+            return Origin.NONE;
+        }
+        return switch (source) {
+            case SIMILAR_ARTIST -> similarArtist(song, request.seedArtistId());
+            case KNOWN_ARTIST -> knownArtist(userId, song, request.seedArtistId());
+            case FRIEND_RATING -> friendRating(userId, song, request.viaUserId());
+            case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
+            case GENRE_TOP, CONCERT_ARTIST, GENRE_CHART, GENRE_CATALOG, CHART -> Origin.sourceOnly(source);
+        };
+    }
+
+    private Origin similarArtist(Song song, Long seedItunesArtistId) {
+        if (seedItunesArtistId == null || song.getItunesArtistId() == null) {
+            return Origin.NONE;
+        }
+        return feedbackRepository.findLinkedSeedArtistId(seedItunesArtistId, song.getItunesArtistId())
+                .map(seedArtistId -> new Origin(DigSource.SIMILAR_ARTIST, seedArtistId, null, null))
+                .orElse(Origin.NONE);
+    }
+
+    // 시드는 곡의 아티스트 자신이고, 내가 그 아티스트를 리뷰·들은 기록·나중에 듣기·프로필 픽으로 알고 있어야 함
+    private Origin knownArtist(Long userId, Song song, Long seedItunesArtistId) {
+        if (seedItunesArtistId == null || !seedItunesArtistId.equals(song.getItunesArtistId())
+                || !candidateRepository.findKnownItunesArtistIds(userId).contains(seedItunesArtistId)) {
+            return Origin.NONE;
+        }
+        return artistRepository.findByItunesArtistId(seedItunesArtistId)
+                .map(Artist::getId)
+                .map(seedArtistId -> new Origin(DigSource.KNOWN_ARTIST, seedArtistId, null, null))
+                .orElse(Origin.NONE);
+    }
+
+    private Origin friendRating(Long userId, Song song, Long viaUserId) {
+        if (viaUserId == null || !followRepository.existsByFollowerIdAndFolloweeId(userId, viaUserId)
+                || !reviewRepository.existsBySongIdAndUserIdAndRatingHalfGreaterThanEqualAndDeletedAtIsNull(
+                        song.getId(), viaUserId, (byte) DigCandidateFinder.HIGH_RATING_HALF)) {
+            return Origin.NONE;
+        }
+        return new Origin(DigSource.FRIEND_RATING, null, viaUserId, null);
+    }
+
+    private Origin listNeighbor(Song song, Long viaListId) {
+        if (viaListId == null || !feedbackRepository.isSongInPublicList(viaListId, song.getId())) {
+            return Origin.NONE;
+        }
+        return new Origin(DigSource.LIST_NEIGHBOR, null, null, viaListId);
+    }
+}
