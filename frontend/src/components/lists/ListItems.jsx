@@ -24,7 +24,7 @@ export function ItemGrid({ items, numbered = false }) {
                             {numbered && (
                                 <span
                                     aria-hidden="true"
-                                    className="absolute -bottom-3 left-1/2 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-full bg-mb-surface px-1.5 text-xs font-semibold text-mb-text outline outline-2 outline-mb-bg"
+                                    className="absolute -bottom-3 left-1/2 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-full border border-mb-border/80 bg-mb-surface px-1.5 text-sm font-semibold text-mb-text outline outline-2 outline-mb-bg"
                                 >
                                     {item.position}
                                 </span>

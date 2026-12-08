@@ -139,7 +139,7 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                 close(false)
             }}
             aria-labelledby="list-picker-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(560px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
+            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(560px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex h-[min(760px,calc(100dvh-48px))] flex-col max-md:h-full">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-2">

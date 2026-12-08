@@ -29,7 +29,7 @@ function ListFeed({ sort, canCreate, onCreate }) {
             {firstLoad && (
                 <div className="space-y-4" aria-busy="true">
                     {Array.from({ length: 3 }, (_, i) => (
-                        <div key={i} className="rounded-lg bg-mb-surface p-5">
+                        <div key={i} className="rounded-lg border border-mb-border/80 bg-mb-surface p-5">
                             <Skeleton height={88} width="70%" borderRadius={4} />
                             <Skeleton height={20} width="45%" className="mt-3" />
                             <Skeleton count={2} />
@@ -50,7 +50,7 @@ function ListFeed({ sort, canCreate, onCreate }) {
             {lists.items.length > 0 && (
                 <ul className="space-y-4">
                     {lists.items.map((list) => (
-                        <li key={list.id} className="rounded-lg bg-mb-surface"><ListFeedCard list={list} /></li>
+                        <li key={list.id} className="rounded-lg border border-mb-border/80 bg-mb-surface"><ListFeedCard list={list} /></li>
                     ))}
                 </ul>
             )}
@@ -83,7 +83,7 @@ export default function ListsPage() {
             title={SORTS[sort].heading}
             side={(
                 <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-mb-surface p-2 pl-3 lg:hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-mb-border/80 bg-mb-surface p-2 pl-3 lg:hidden">
                         <Select label="정렬 기준" value={sort} options={SORT_OPTIONS} onChange={changeSort} className="-ml-2" />
                         <Button onClick={create}>
                             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -99,6 +99,7 @@ export default function ListsPage() {
                             value={sort}
                             onChange={changeSort}
                             clearable={false}
+                            defaultOpen
                         />
                         <Button onClick={create} className="w-full">
                             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -108,6 +109,7 @@ export default function ListsPage() {
                 </>
             )}
             sideLabel="정렬과 만들기"
+            stickySide
         >
             <ListFeed key={sort} sort={sort} canCreate={Boolean(user)} onCreate={create} />
         </BrowseLayout>

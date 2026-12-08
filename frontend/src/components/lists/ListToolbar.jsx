@@ -20,7 +20,7 @@ const VIEW_BUTTON = 'mb-press flex h-11 w-11 items-center justify-center rounded
 // 리스트 항목 막대: 정렬·종류·장르·발매 연도와 격자/목록 전환. 장르·연도는 이 리스트에 있는 값만 고를 수 있음
 export default function ListToolbar({ filters, genres, years, onChange, view, onView }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-1 rounded-lg bg-mb-surface px-1">
+        <div className="flex flex-wrap items-center gap-x-1 rounded-lg border border-mb-border/80 bg-mb-surface px-1">
             <Select label="정렬" value={filters.sort} options={toOptions(ITEM_SORTS)} onChange={(value) => onChange('sort', value)} />
             <Select label="종류" value={filters.type} options={toOptions(ITEM_TYPES)} onChange={(value) => onChange('type', value)} />
             <Select

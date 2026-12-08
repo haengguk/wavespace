@@ -1,8 +1,8 @@
 import { Music } from 'lucide-react'
 
 const SIZES = {
-    // 모바일은 7장, sm 이상은 10장까지. 장 사이 간격(step)만큼만 보이고 나머지는 앞 장 뒤로 겹침
-    md: 'mb-fan h-[72px] [--fan-size:72px] [--fan-step:39px] sm:h-[88px] sm:[--fan-size:88px] sm:[--fan-step:52px] [&>*:nth-child(n+8)]:hidden sm:[&>*:nth-child(n+8)]:block',
+    // 모바일은 7장(360px 카드 폭에 맞게 34px 간격), sm 이상은 10장까지. 장 사이 간격(step)만큼만 보이고 나머지는 앞 장 뒤로 겹침
+    md: 'mb-fan h-[72px] [--fan-size:72px] [--fan-step:34px] sm:h-[88px] sm:[--fan-size:88px] sm:[--fan-step:52px] [&>*:nth-child(n+8)]:hidden sm:[&>*:nth-child(n+8)]:block',
     sm: 'mb-fan h-16 [--fan-size:64px] [--fan-step:36px] [&>*:nth-child(n+8)]:hidden',
 }
 

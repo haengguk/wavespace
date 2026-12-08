@@ -4,7 +4,7 @@ import { ErrorNotice } from '../ui'
 
 export const MAX_BANNER_BYTES = 5 * 1024 * 1024
 
-const OVERLAY_BUTTON = 'mb-press inline-flex h-9 items-center rounded-lg bg-mb-surface px-3 text-sm font-semibold text-mb-text hover:bg-mb-surface-2'
+const OVERLAY_BUTTON = 'mb-press inline-flex h-11 items-center rounded-lg bg-mb-surface px-3.5 text-sm font-semibold text-mb-text hover:bg-mb-surface-2'
 
 function validate(file) {
     if (!file.type.startsWith('image/')) return '이미지 파일만 올릴 수 있습니다.'

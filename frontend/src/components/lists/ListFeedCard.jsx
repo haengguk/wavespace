@@ -13,7 +13,7 @@ export default function ListFeedCard({ list, compact = false, headingLevel = 'h2
     const to = `/lists/${list.id}`
 
     return (
-        <article className={`group relative min-w-0 ${compact ? 'p-4' : 'p-4 sm:p-5'}`}>
+        <article className={`group relative min-w-0 overflow-hidden ${compact ? 'p-4' : 'p-4 sm:p-5'}`}>
             <CoverFan covers={list.previewImages} size={compact ? 'sm' : 'md'} />
             <Heading className={`mt-3 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere] ${compact ? 'text-title' : 'text-lead'}`}>
                 <Link to={to} className="rounded after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-offset-[-2px]">
@@ -57,7 +57,7 @@ export default function ListFeedCard({ list, compact = false, headingLevel = 'h2
                     <Link
                         to={`${to}#comments`}
                         aria-label={`댓글 ${list.commentCount}개`}
-                        className="relative z-10 inline-flex h-6 items-center gap-1.5 rounded hover:text-mb-text"
+                        className="relative z-10 inline-flex h-6 items-center gap-1.5 rounded before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-[''] hover:text-mb-text"
                     >
                         <MessageSquare className="h-4 w-4" aria-hidden="true" />
                         {list.commentCount}

@@ -29,7 +29,7 @@ export default function OtherLists({ ownerId, ownerName, currentId, mine = false
                 </div>
             )}
             {state === 'ready' && (
-                <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
                     {items.map((list) => (
                         <li key={list.id}><ListFeedCard list={list} compact headingLevel="h3" /></li>
                     ))}

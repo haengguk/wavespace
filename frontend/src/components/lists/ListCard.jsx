@@ -16,7 +16,7 @@ export default function ListCard({ list, owner, showPinned = false }) {
     const pinned = showPinned && list.pinned
 
     return (
-        <Link to={`/lists/${list.id}`} className="block min-w-0 rounded-lg bg-mb-surface p-3 hover:bg-mb-surface-2">
+        <Link to={`/lists/${list.id}`} className="block min-w-0 rounded-lg border border-mb-border/80 bg-mb-surface p-3 hover:bg-mb-surface-2">
             <div className="grid grid-cols-4 gap-1" aria-hidden="true">
                 {covers.map((cover, index) => (
                     cover

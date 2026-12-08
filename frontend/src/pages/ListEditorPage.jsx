@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleHelp, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, CircleHelp, GripVertical, Search, X } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -8,7 +8,7 @@ import UnsavedDialog from '../components/content/UnsavedDialog'
 import ListBannerPicker from '../components/lists/ListBannerPicker'
 import ListMusicPicker from '../components/lists/ListMusicPicker'
 import { itemKey, TYPE_LABEL } from '../components/lists/listItemUtils'
-import { Button, Card, EmptyState, ErrorNotice, Skeleton, SubjectArt, SubmitButton, FIELD_CLASS } from '../components/ui'
+import { BackButton, Card, EmptyState, ErrorNotice, Skeleton, SubjectArt, SubmitButton, FIELD_CLASS } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { kick } from '../utils/kick'
@@ -18,7 +18,7 @@ const FIELD = `${FIELD_CLASS} py-2`
 const ICON_BUTTON = 'mb-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 // 정보 카드 안 제목·설명칸. 흰 카드 위 흰 칸이라 경계는 3:1 입력 테두리, 초점은 코발트 테두리 + 옅은 고리
 const SOFT_FIELD = 'w-full rounded-lg border border-mb-input-border bg-mb-surface px-3 text-base text-mb-text placeholder:text-mb-text-2 transition-[border-color,box-shadow] duration-150 hover:border-mb-text-2 focus-visible:border-mb-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-mb-accent-soft aria-[invalid=true]:border-mb-danger md:text-body'
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-16 md:px-6'
+const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
 const MAX_ITEMS = 100
 const MAX_TITLE = 100
 const MAX_DESCRIPTION = 1000
@@ -40,6 +40,7 @@ let closeOpenHelp = null
 // 포인터를 말풍선 위로 옮겨도 유지되고, 어느 상태든 Esc로 닫힘(WCAG 1.4.13)
 function HelpTip({ id, label, text }) {
     const [open, setOpen] = useState(false)
+    const rootRef = useRef(null)
     const hoveredRef = useRef(false)
     const focusedRef = useRef(false)
     const timerRef = useRef(null)
@@ -70,11 +71,18 @@ function HelpTip({ id, label, text }) {
     useEffect(() => {
         if (!open) return undefined
         const onKeyDown = (event) => { if (event.key === 'Escape') close() }
+        const onPointerDown = (event) => {
+            if (!rootRef.current?.contains(event.target)) close()
+        }
         document.addEventListener('keydown', onKeyDown)
-        return () => document.removeEventListener('keydown', onKeyDown)
+        document.addEventListener('pointerdown', onPointerDown)
+        return () => {
+            document.removeEventListener('keydown', onKeyDown)
+            document.removeEventListener('pointerdown', onPointerDown)
+        }
     }, [open, close])
 
-    // 터치는 누르고 떼면 바로 pointerleave가 와서 초점으로만 열고 닫음
+    // 터치는 탭으로 토글하고, 마우스는 호버와 키보드 초점으로 열고 닫음
     const onPointerEnter = (event) => {
         if (event.pointerType !== 'mouse') return
         hoveredRef.current = true
@@ -85,16 +93,28 @@ function HelpTip({ id, label, text }) {
         hoveredRef.current = false
         sync(HELP_HIDE_DELAY_MS)
     }
+    const onClick = () => {
+        clearTimeout(timerRef.current)
+        if (open) {
+            close()
+            return
+        }
+        if (closeOpenHelp && closeOpenHelp !== close) closeOpenHelp()
+        closeOpenHelp = close
+        setOpen(true)
+    }
 
     return (
-        <span className="inline-flex" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+        <span ref={rootRef} className="inline-flex" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
             <button
                 type="button"
                 aria-label={`${label} 설명`}
+                aria-expanded={open}
                 aria-describedby={id}
+                onClick={onClick}
                 onFocus={() => { focusedRef.current = true; sync() }}
                 onBlur={() => { focusedRef.current = false; sync() }}
-                className="inline-flex h-11 w-6 shrink-0 items-center justify-center rounded-md text-mb-text-2 hover:text-mb-text"
+                className="relative inline-flex h-11 w-7 shrink-0 items-center justify-center rounded-md text-mb-text-2 before:absolute before:-inset-x-2 before:inset-y-0 before:content-[''] hover:text-mb-text"
             >
                 <CircleHelp className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
@@ -161,6 +181,12 @@ function ListEditor({ listId }) {
     const [submitError, setSubmitError] = useState('')
     const [pickerOpen, setPickerOpen] = useState(false)
     const [announcement, setAnnouncement] = useState('')
+    const [dragIndex, setDragIndex] = useState(null)
+    const [dropIndex, setDropIndex] = useState(null)
+    const [rankEdit, setRankEdit] = useState(null)
+    const [openNotes, setOpenNotes] = useState(() => new Set())
+    const [saveProgress, setSaveProgress] = useState(null)
+    const dragArmedUidRef = useRef(null)
     const [focusRequest, setFocusRequest] = useState(null)
 
     const titleRef = useRef(null)
@@ -244,6 +270,26 @@ function ListEditor({ listId }) {
         ].filter(Boolean).join(', '))
     }
 
+    const reorder = (fromIndex, toIndex) => {
+        const clamped = Math.max(0, Math.min(toIndex, items.length - 1))
+        if (fromIndex === clamped || fromIndex < 0 || fromIndex >= items.length) return
+        const moved = items[fromIndex]
+        setItems((prev) => {
+            const next = prev.slice()
+            next.splice(fromIndex, 1)
+            next.splice(clamped, 0, moved)
+            return next
+        })
+        setAnnouncement(`${moved.title} ${clamped + 1}번째로 이동`)
+    }
+
+    const commitRankJump = (fromIndex) => {
+        if (!rankEdit) return
+        const parsed = Number.parseInt(rankEdit.value, 10)
+        setRankEdit(null)
+        if (Number.isInteger(parsed)) reorder(fromIndex, parsed - 1)
+    }
+
     const move = (index, delta) => {
         const target = index + delta
         if (target < 0 || target >= items.length) return
@@ -302,6 +348,9 @@ function ListEditor({ listId }) {
                 setCreatedId(id)
             }
 
+            const newCount = items.filter((entry) => !entry.itemId).length
+            let addedDone = 0
+            if (newCount > 1) setSaveProgress({ done: 0, total: newCount })
             const order = []
             for (const item of items) {
                 const note = item.note.trim() || null
@@ -309,6 +358,8 @@ function ListEditor({ listId }) {
                 if (!itemId) {
                     const res = await api.post(`/api/lists/${id}/items`, { type: item.type, itunesId: item.itunesId, note })
                     itemId = res.data.itemId
+                    addedDone += 1
+                    if (newCount > 1) setSaveProgress({ done: addedDone, total: newCount })
                     setItems((prev) => prev.map((entry) => (entry.uid === item.uid ? { ...entry, itemId } : entry)))
                 }
                 order.push({ itemId, note })
@@ -317,6 +368,7 @@ function ListEditor({ listId }) {
                 await api.put(`/api/lists/${id}/items`, order)
             }
 
+            setSaveProgress(null)
             setSaved(true)
             setStatus('done')
             holdTimerRef.current = setTimeout(() => {
@@ -327,6 +379,7 @@ function ListEditor({ listId }) {
             logError('리스트를 저장하지 못했습니다.', error)
             const reason = error.response?.data?.message || '리스트를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
             setSubmitError(createdNow && id ? `${reason} 리스트는 만들어졌으니 저장을 다시 누르면 이어서 담습니다.` : reason)
+            setSaveProgress(null)
             setStatus('idle')
         }
     }
@@ -362,17 +415,40 @@ function ListEditor({ listId }) {
     const titleError = attempted && !title.trim() ? '제목을 입력해 주세요.' : ''
     const empty = items.length === 0
     const submitLabel = empty ? '음악을 담아 주세요' : listId ? '저장' : '리스트 만들기'
+    const loadingLabel = saveProgress ? `저장 중 (${saveProgress.done}/${saveProgress.total})` : '저장 중'
+    const openNote = (uid) => {
+        setOpenNotes((prev) => {
+            const next = new Set(prev)
+            next.add(uid)
+            return next
+        })
+        window.requestAnimationFrame(() => document.getElementById(`note-${uid}`)?.focus())
+    }
 
     return (
-        <div className={`${SHELL} pt-4`}>
+        <div className={`${SHELL} pt-0 lg:pt-4`}>
+            {/* 모바일(<lg)에서는 항목이 길어도 언제든 저장할 수 있도록 상단 고정 막대 제공 */}
+            <div className="sticky top-16 z-30 -mx-4 mb-3 flex items-center justify-between gap-2 border-b border-mb-border bg-mb-bg px-4 py-2 lg:hidden">
+                <BackButton to={backTo} label={listId ? '리스트로 돌아가기' : '리스트'} />
+                <SubmitButton
+                    form="list-editor-form"
+                    size="sm"
+                    status={status}
+                    label={listId ? '저장' : '만들기'}
+                    loadingLabel={loadingLabel}
+                    doneLabel="저장됨"
+                    disabled={status !== 'idle' || empty}
+                    className={empty ? 'disabled:!opacity-50' : ''}
+                />
+            </div>
+
             {/* 돌아가기 단추의 44px 눌림 영역 아래 여백만큼 제목을 당겨 위쪽이 비어 보이지 않게 함 */}
-            <Button to={backTo} variant="ghost" className="-ml-3">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                {listId ? '리스트로 돌아가기' : '리스트'}
-            </Button>
+            <div className="hidden lg:block">
+                <BackButton to={backTo} label={listId ? '리스트로 돌아가기' : '리스트'} />
+            </div>
             <h1 className="text-headline font-bold leading-tight text-mb-text">{listId ? '리스트 편집' : '리스트 만들기'}</h1>
 
-            <form onSubmit={handleSubmit} noValidate className="mt-6 grid grid-cols-1 gap-y-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-6">
+            <form id="list-editor-form" onSubmit={handleSubmit} noValidate className="mt-6 grid grid-cols-1 gap-y-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-6">
                 <section aria-labelledby="list-items-title" className="min-w-0">
                     <h2 id="list-items-title" className="text-xl font-semibold text-mb-text">
                         음악 <span className="text-base font-normal text-mb-text-2">{items.length}/{MAX_ITEMS}</span>
@@ -391,77 +467,168 @@ function ListEditor({ listId }) {
                     <p className="sr-only" role="status">{announcement}</p>
 
                     {empty ? (
-                        <div className="mt-3 rounded-lg bg-mb-surface px-4 py-14 text-center">
+                        <div className="mt-3 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-14 text-center">
                             <p className="text-mb-text">리스트가 비어 있습니다.</p>
                             <p className="mt-1 text-sm text-mb-text-2">위 검색창에서 앨범이나 곡을 찾아 여러 개를 한 번에 담을 수 있습니다.</p>
                         </div>
                     ) : (
                         <Card padded={false} className="mt-3 overflow-hidden">
                             <ol ref={listRef} className="divide-y divide-mb-border">
-                                {items.map((item, index) => (
-                                    <li
-                                        key={item.uid}
-                                        className={`grid items-center gap-x-3 gap-y-1 px-4 py-3 ${ranked ? 'grid-cols-[1.5rem_auto_minmax(0,1fr)] sm:grid-cols-[1.5rem_auto_minmax(0,1fr)_auto]' : 'grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto]'}`}
-                                    >
-                                        {ranked && (
-                                            <span className="text-right text-lg font-bold text-mb-text-2" aria-hidden="true">{index + 1}</span>
-                                        )}
-                                        <SubjectArt shape={item.type === 'ARTIST' ? 'round' : 'square'} name={item.title} photo={item.artistImage} src={item.imageUrl} size={48} />
-                                        <div className="min-w-0">
-                                            <p className="truncate font-semibold text-mb-text">{item.title}</p>
-                                            <p className="truncate text-sm text-mb-text-2">{[TYPE_LABEL[item.type], item.artist].filter(Boolean).join(' · ')}</p>
-                                        </div>
-                                        <div className="col-span-full flex items-center justify-end sm:col-span-1">
-                                            <button
-                                                type="button"
-                                                data-uid={item.uid}
-                                                data-part="up"
-                                                className={ICON_BUTTON}
-                                                disabled={index === 0}
-                                                onClick={() => move(index, -1)}
-                                                aria-label={`${item.title} 위로 옮기기`}
-                                            >
-                                                <ArrowUp className="h-5 w-5" aria-hidden="true" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                data-uid={item.uid}
-                                                data-part="down"
-                                                className={ICON_BUTTON}
-                                                disabled={index === items.length - 1}
-                                                onClick={() => move(index, 1)}
-                                                aria-label={`${item.title} 아래로 옮기기`}
-                                            >
-                                                <ArrowDown className="h-5 w-5" aria-hidden="true" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                data-uid={item.uid}
-                                                data-part="remove"
-                                                className={ICON_BUTTON}
-                                                onClick={() => remove(index)}
-                                                aria-label={`${item.title} 빼기`}
-                                            >
-                                                <X className="h-5 w-5" aria-hidden="true" />
-                                            </button>
-                                        </div>
-                                        <div className="col-span-full">
-                                            <label htmlFor={`note-${item.uid}`} className="sr-only">{item.title} 메모</label>
-                                            <textarea
-                                                id={`note-${item.uid}`}
-                                                value={item.note}
-                                                maxLength={MAX_NOTE}
-                                                rows={2}
-                                                onChange={(event) => updateNote(item.uid, event.target.value)}
-                                                placeholder="한 줄 메모 (선택)"
-                                                className={`${FIELD} resize-none`}
-                                            />
-                                            {item.note.length >= MAX_NOTE - 50 && (
-                                                <p className="mt-1 text-right text-sm text-mb-text-2">{item.note.length}/{MAX_NOTE}</p>
+                                {items.map((item, index) => {
+                                    const dragging = dragIndex === index
+                                    const dropAbove = dragIndex !== null && dropIndex === index && dragIndex > index
+                                    const dropBelow = dragIndex !== null && dropIndex === index && dragIndex < index
+                                    const editingRank = rankEdit?.uid === item.uid
+                                    return (
+                                        <li
+                                            key={item.uid}
+                                            draggable={items.length > 1}
+                                            onDragStart={(event) => {
+                                                // 메모 입력칸 텍스트 선택과 겹치지 않도록 드래그 핸들에서만 시작
+                                                if (dragArmedUidRef.current !== item.uid) {
+                                                    event.preventDefault()
+                                                    return
+                                                }
+                                                event.dataTransfer.effectAllowed = 'move'
+                                                event.dataTransfer.setData('text/plain', item.uid)
+                                                setDragIndex(index)
+                                                setDropIndex(index)
+                                            }}
+                                            onDragOver={(event) => {
+                                                if (dragIndex === null) return
+                                                event.preventDefault()
+                                                event.dataTransfer.dropEffect = 'move'
+                                                if (dropIndex !== index) setDropIndex(index)
+                                            }}
+                                            onDrop={(event) => {
+                                                event.preventDefault()
+                                                if (dragIndex !== null && dragIndex !== index) reorder(dragIndex, index)
+                                                setDragIndex(null)
+                                                setDropIndex(null)
+                                                dragArmedUidRef.current = null
+                                            }}
+                                            onDragEnd={() => {
+                                                setDragIndex(null)
+                                                setDropIndex(null)
+                                                dragArmedUidRef.current = null
+                                            }}
+                                            className={`grid items-center gap-x-2.5 gap-y-1 px-3 py-3 transition-opacity sm:gap-x-3 sm:px-4 ${ranked ? 'grid-cols-[2.75rem_auto_minmax(0,1fr)] sm:grid-cols-[2.75rem_auto_minmax(0,1fr)_auto] [@media(hover:hover)]:grid-cols-[auto_2.75rem_auto_minmax(0,1fr)] [@media(hover:hover)]:sm:grid-cols-[auto_2.75rem_auto_minmax(0,1fr)_auto]' : 'grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto] [@media(hover:hover)]:grid-cols-[auto_auto_minmax(0,1fr)] [@media(hover:hover)]:sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]'} ${dragging ? 'opacity-45' : ''} ${dropAbove ? '!border-t-2 !border-t-mb-accent' : ''} ${dropBelow ? 'border-b-2 border-b-mb-accent' : ''}`}
+                                        >
+                                            {items.length > 1 ? (
+                                                <span
+                                                    aria-hidden="true"
+                                                    title="끌어서 순서 바꾸기"
+                                                    onPointerDown={() => { dragArmedUidRef.current = item.uid }}
+                                                    onPointerUp={() => { dragArmedUidRef.current = null }}
+                                                    className="hidden h-11 w-6 cursor-grab items-center justify-center rounded text-mb-text-2 hover:text-mb-text active:cursor-grabbing [@media(hover:hover)]:flex"
+                                                >
+                                                    <GripVertical className="h-4 w-4" />
+                                                </span>
+                                            ) : <span className="hidden w-0 [@media(hover:hover)]:block" aria-hidden="true" />}
+
+                                            {ranked && (
+                                                editingRank ? (
+                                                    <input
+                                                        type="number"
+                                                        min={1}
+                                                        max={items.length}
+                                                        autoFocus
+                                                        aria-label={`${item.title} 순위 번호 입력`}
+                                                        value={rankEdit.value}
+                                                        onChange={(event) => setRankEdit({ uid: item.uid, value: event.target.value })}
+                                                        onBlur={() => commitRankJump(index)}
+                                                        onKeyDown={(event) => {
+                                                            if (event.key === 'Enter') {
+                                                                event.preventDefault()
+                                                                commitRankJump(index)
+                                                            } else if (event.key === 'Escape') {
+                                                                event.preventDefault()
+                                                                setRankEdit(null)
+                                                            }
+                                                        }}
+                                                        className="h-11 w-11 rounded-md border border-mb-accent bg-mb-surface text-center text-body font-bold tabular-nums text-mb-text [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                                    />
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        disabled={items.length <= 1}
+                                                        onClick={() => setRankEdit({ uid: item.uid, value: String(index + 1) })}
+                                                        title="눌러서 순위 번호로 이동"
+                                                        aria-label={`${item.title} ${index + 1}위, 눌러서 순위 바꾸기`}
+                                                        className="flex h-11 w-11 items-center justify-center rounded-md text-lg font-bold tabular-nums text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-accent-text disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-mb-text-2"
+                                                    >
+                                                        {index + 1}
+                                                    </button>
+                                                )
                                             )}
-                                        </div>
-                                    </li>
-                                ))}
+                                            <SubjectArt shape={item.type === 'ARTIST' ? 'round' : 'square'} name={item.title} photo={item.artistImage} src={item.imageUrl} size={48} />
+                                            <div className="min-w-0">
+                                                <p className="truncate font-semibold text-mb-text">{item.title}</p>
+                                                <p className="truncate text-sm text-mb-text-2">{[TYPE_LABEL[item.type], item.artist].filter(Boolean).join(' · ')}</p>
+                                            </div>
+                                            <div className="col-span-full flex items-center justify-end sm:col-span-1">
+                                                <button
+                                                    type="button"
+                                                    data-uid={item.uid}
+                                                    data-part="up"
+                                                    className={ICON_BUTTON}
+                                                    disabled={index === 0}
+                                                    onClick={() => move(index, -1)}
+                                                    aria-label={`${item.title} 위로 옮기기`}
+                                                >
+                                                    <ArrowUp className="h-5 w-5" aria-hidden="true" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-uid={item.uid}
+                                                    data-part="down"
+                                                    className={ICON_BUTTON}
+                                                    disabled={index === items.length - 1}
+                                                    onClick={() => move(index, 1)}
+                                                    aria-label={`${item.title} 아래로 옮기기`}
+                                                >
+                                                    <ArrowDown className="h-5 w-5" aria-hidden="true" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-uid={item.uid}
+                                                    data-part="remove"
+                                                    className={ICON_BUTTON}
+                                                    onClick={() => remove(index)}
+                                                    aria-label={`${item.title} 빼기`}
+                                                >
+                                                    <X className="h-5 w-5" aria-hidden="true" />
+                                                </button>
+                                            </div>
+                                            <div className="col-span-full">
+                                                {!(item.note.trim() || openNotes.has(item.uid)) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openNote(item.uid)}
+                                                        className="relative inline-flex h-9 items-center rounded px-1 text-sm text-mb-text-2 hover:text-mb-text before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] sm:hidden"
+                                                    >
+                                                        + 한 줄 메모 추가
+                                                    </button>
+                                                )}
+                                                <div className={item.note.trim() || openNotes.has(item.uid) ? '' : 'hidden sm:block'}>
+                                                    <label htmlFor={`note-${item.uid}`} className="sr-only">{item.title} 메모</label>
+                                                    <textarea
+                                                        id={`note-${item.uid}`}
+                                                        value={item.note}
+                                                        maxLength={MAX_NOTE}
+                                                        rows={2}
+                                                        onChange={(event) => updateNote(item.uid, event.target.value)}
+                                                        placeholder="한 줄 메모 (선택)"
+                                                        className={`${FIELD} resize-none`}
+                                                    />
+                                                    {item.note.length >= MAX_NOTE - 50 && (
+                                                        <p className="mt-1 text-right text-sm text-mb-text-2">{item.note.length}/{MAX_NOTE}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </li>
+                                    )
+                                })}
                             </ol>
                         </Card>
                     )}
@@ -472,13 +639,13 @@ function ListEditor({ listId }) {
                     <h2 id="list-info-title" className="text-xl font-semibold text-mb-text">정보</h2>
 
                     {/* 왼쪽 '음악' 검색칸과 같은 높이에서 시작하는 흰 카드 한 장: 배너 → 설정 → 제목·설명 → 저장 */}
-                    <div className="mt-3 rounded-lg bg-mb-surface p-5">
+                    <div className="mt-3 rounded-lg border border-mb-border/80 bg-mb-surface p-5">
                         <ListBannerPicker value={banner} onChange={setBanner} />
 
                         <fieldset className="relative mt-3">
                             <legend className="sr-only">설정</legend>
-                            {/* 둘째 칸은 글자 폭만큼, 첫째 칸이 남는 폭을 가져 360px 카드와 375px 화면에서 둘 다 한 줄 */}
-                            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2">
+                            {/* 400px 이상에서는 두 설정을 한 줄에 두고, 360px 좁은 모바일에서는 한 열로 정렬 */}
+                            <div className="grid grid-cols-1 gap-x-2 min-[400px]:grid-cols-[minmax(0,1fr)_auto]">
                                 <CheckOption
                                     label="비공개 리스트"
                                     checked={options.private}
@@ -540,7 +707,7 @@ function ListEditor({ listId }) {
                         <SubmitButton
                             status={status}
                             label={submitLabel}
-                            loadingLabel="저장 중"
+                            loadingLabel={loadingLabel}
                             doneLabel="저장됨"
                             disabled={status !== 'idle' || empty}
                             className={`mt-3 w-full ${empty ? 'disabled:!opacity-50' : ''}`}

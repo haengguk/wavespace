@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, Heart, Link2, ListOrdered, Lock, Pencil, Share2 } from 'lucide-react'
+import { Check, Heart, Link2, ListOrdered, Lock, Pencil, Share2 } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -16,6 +16,7 @@ import { ITEM_SORTS, arrangeItems, genreOptions, yearOptions } from '../componen
 import {
     ActionList,
     Avatar,
+    BackButton,
     Button,
     EmptyState,
     ErrorNotice,
@@ -32,7 +33,7 @@ import { formatDate } from '../utils/formatDate'
 import { logError } from '../utils/logError'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-16 md:px-6'
+const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
 const COLUMNS = 'grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]'
 const PAGE_SIZE = 30
 const VIEWS = ['grid', 'rows']
@@ -263,13 +264,10 @@ function ListDetailView({ listId }) {
     ]
 
     return (
-        <div className={`${SHELL} pt-6`}>
-            <Button variant="ghost" className="-ml-3" onClick={goBack}>
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                리스트
-            </Button>
+        <div className={`${SHELL} pt-2 md:pt-6`}>
+            <BackButton label="리스트" onClick={goBack} />
 
-            <div className={`mt-2 ${COLUMNS}`}>
+            <div className={`mt-1 md:mt-2 ${COLUMNS}`}>
                 <div className="min-w-0">
                     <header>
                         {/* 리뷰 카드와 같은 작성자 머리: 큰 아바타 옆에 작성자 / 업데이트 날짜 두 줄 */}
@@ -301,12 +299,18 @@ function ListDetailView({ listId }) {
                         <div className="-ml-2 mt-4 flex flex-wrap items-center gap-1 lg:hidden">
                             <LikeButton label="리스트 좋아요" count={list.likeCount} liked={list.liked} onClick={handleLike} />
                             <CopyLinkButton />
+                            {canShare && (
+                                <Button variant="ghost" size="sm" onClick={share}>
+                                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                                    공유
+                                </Button>
+                            )}
                             {manage}
                         </div>
                         <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
                     </header>
 
-                    <section className="mt-8" aria-label={`${list.title} 항목`}>
+                    <section className="mt-5 md:mt-8" aria-label={`${list.title} 항목`}>
                         {items.length === 0 ? (
                             <EmptyState
                                 title="아직 담긴 항목이 없습니다"
@@ -346,7 +350,7 @@ function ListDetailView({ listId }) {
                                         <ItemGrid items={pageItems} numbered={list.ranked} />
                                     )}
                                 </div>
-                                <div className="mt-8">
+                                <div className="mt-5 md:mt-8">
                                     <Pagination page={page} totalPages={totalPages} onChange={changePage} label="리스트 항목 페이지" />
                                 </div>
                             </>
