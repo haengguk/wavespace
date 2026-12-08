@@ -4,7 +4,7 @@ import { Home, MessageSquare, Plus, Search, User } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
 
-const DISCOVER_PREFIXES = ['/songs', '/rankings', '/new-releases', '/albums', '/artists']
+const DISCOVER_PREFIXES = ['/songs', '/dig', '/rankings', '/new-releases', '/albums', '/artists']
 const COMMUNITY_PREFIXES = ['/board', '/lists', '/reviews', '/concerts', '/setlists', '/members']
 
 const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Check, Clock, Link2, PencilLine, Play, Share2 } from 'lucide-react'
+import { Check, Clock, Disc3, Link2, PencilLine, Play, Share2 } from 'lucide-react'
 import { addListenLater, removeListenLater } from '../../api/listens'
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
@@ -139,6 +139,10 @@ export default function ArtistSideActions({ artistName, artistId, idSettled, pre
                 onClick: togglePreview,
                 disabled: preview === undefined,
             },
+        // 이 아티스트와 비슷한 아티스트의 곡으로만 한 판. 비로그인은 디깅 소개 화면에서 로그인 뒤 같은 주소로 돌아옴
+        artistId
+            ? { key: 'dig', label: '이 아티스트에서 디깅', leading: <Disc3 className="h-4 w-4" aria-hidden="true" />, to: `/dig?seed=artist:${artistId}` }
+            : { key: 'dig', label: '이 아티스트에서 디깅', leading: <Disc3 className="h-4 w-4" aria-hidden="true" />, disabled: true },
         {
             key: 'copy',
             label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>,

@@ -60,6 +60,7 @@ describe('ArtistPage 사이드', () => {
         // 아티스트 ID·미리듣기 조회가 끝나기 전에는 같은 이름의 비활성 버튼이 먼저 그려지므로 활성화까지 대기
         await waitFor(() => expect(list.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled())
         await waitFor(() => expect(list.getByRole('button', { name: '대표곡 미리듣기' })).toBeEnabled())
+        expect(list.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
         expect(screen.getByRole('link', { name: 'Apple Music에서 듣기' })).toHaveAttribute('href', 'https://music.apple.com/kr/artist/123')
         expect(await screen.findByRole('list', { name: /평점 분포/ })).toBeInTheDocument()
         expect(screen.getByText('첫 발매')).toBeInTheDocument()
@@ -133,6 +134,7 @@ describe('ArtistPage 사이드', () => {
         expect(list.getByRole('button', { name: '로그인하고 평가하기' })).toBeDisabled()
         expect(list.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
         expect(list.getByRole('button', { name: '리스트에 추가' })).toBeDisabled()
+        expect(list.getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()
         expect(screen.queryByRole('link', { name: 'Apple Music에서 듣기' })).toBeNull()
         expect(screen.queryByRole('list', { name: /평점 분포/ })).toBeNull()
     })

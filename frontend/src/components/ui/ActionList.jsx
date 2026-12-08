@@ -13,7 +13,10 @@ export default function ActionList({ items, className = '' }) {
                 return (
                     <li key={item.key}>
                         {item.to ? (
-                            <Link to={item.to} className={classes}><span>{item.label}</span></Link>
+                            <Link to={item.to} className={classes}>
+                                {item.leading && <span className="mr-1.5">{item.leading}</span>}
+                                <span>{item.label}</span>
+                            </Link>
                         ) : (
                             <button
                                 type="button"

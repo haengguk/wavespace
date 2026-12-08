@@ -25,6 +25,15 @@ describe('MobileBottomNav', () => {
         }
     })
 
+    it('디깅 화면과 디깅한 곡 탭에서도 찾기 탭을 현재 위치로 표시', () => {
+        const { unmount } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/dig' })
+        expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
+        unmount()
+
+        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/dig/saved' })
+        expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
+    })
+
     it('글쓰기와 온보딩 경로에서는 하단 탭을 숨기고 data-bottom-nav 속성을 제거', () => {
         const { unmount } = renderWithProviders(<MobileBottomNav />, {
             user: { id: 1, username: 'tester' },

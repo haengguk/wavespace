@@ -3,7 +3,7 @@ import { ChevronRight, Heart, MessageSquare } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
 import { formatDate } from '../../utils/formatDate'
 import FollowButton from '../follow/FollowButton'
-import { ArtistLink, Avatar, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
+import { ArtistLink, Avatar, Button, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
 
 const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
 const POPULAR_LISTS_URL = '/api/lists?sort=popular&size=3'
@@ -145,9 +145,21 @@ function RecentPosts() {
     )
 }
 
+// 불러올 데이터가 없는 고정 안내. 사이드바는 피드 옆 부가 영역이라 코발트 대신 보조 버튼
+function DigEntry() {
+    return (
+        <section className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
+            <h2 className="text-lead font-semibold text-mb-text">디깅</h2>
+            <p className="mt-1 text-body text-mb-text-2">모르는 곡을 30초씩 듣고 넘기거나 담아 보세요.</p>
+            <Button variant="secondary" to="/dig" className="mt-3 w-full">디깅 시작</Button>
+        </section>
+    )
+}
+
 export default function HomeSidebar() {
     return (
         <div className="space-y-4">
+            <DigEntry />
             <PopularSongs />
             <PopularLists />
             <RecommendedUsers />

@@ -16,6 +16,7 @@ describe('Navbar', () => {
         await events.click(screen.getByRole('button', { name: '메뉴 열기' }))
         const menu = screen.getByRole('navigation', { name: '모바일 메뉴' })
         expect(within(menu).queryByRole('link', { name: '음악 찾기' })).toBeNull()
+        expect(within(menu).getByRole('link', { name: '디깅' })).toHaveAttribute('href', '/dig')
         expect(within(menu).queryByRole('link', { name: '커뮤니티' })).toBeNull()
         expect(within(menu).queryByRole('link', { name: '내 프로필' })).toBeNull()
         expect(within(menu).getByRole('link', { name: '회원' })).toHaveAttribute('href', '/members')

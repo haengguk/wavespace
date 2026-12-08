@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { CalendarDays, ChartColumn, ChevronDown, Compass, Flame, Star } from 'lucide-react'
+import { CalendarDays, ChartColumn, ChevronDown, Compass, Disc3, Flame, Star } from 'lucide-react'
 
 // 대상(앨범·곡·아티스트)은 순위 화면 위 탭이 고르므로 메뉴는 정렬만 정하고 기본 대상인 앨범으로 엶
 function rankingPath(sort) {
@@ -13,8 +13,15 @@ const isRanking = (sort) => (location) => {
     return (new URLSearchParams(location.search).get('sort') ?? 'rating') === sort
 }
 
-// '음악' 자체가 메뉴 단추라 곡 찾기·신보도 메뉴 항목으로
+// '음악' 자체가 메뉴 단추라 곡 찾기·신보도 메뉴 항목으로. 디깅은 모르는 곡을 듣는 기본 진입이라 맨 앞
 const BROWSE_LINKS = [
+    {
+        key: 'dig',
+        name: '디깅',
+        icon: Disc3,
+        to: '/dig',
+        isCurrent: (location) => location.pathname === '/dig' || location.pathname.startsWith('/dig/'),
+    },
     { key: 'browse', name: '음악 찾기', icon: Compass, to: '/songs', isCurrent: (location) => location.pathname === '/songs' },
     {
         key: 'new-releases',
@@ -37,7 +44,7 @@ const CLOSE_DELAY = 200
 // 닫힘 애니메이션이 끝나지 않는 환경 대비
 const EXIT_FALLBACK = 250
 
-const isMusicPath = (pathname) => ['/songs', '/rankings', '/new-releases'].some((path) => pathname.startsWith(path))
+const isMusicPath = (pathname) => ['/dig', '/songs', '/rankings', '/new-releases'].some((path) => pathname.startsWith(path))
 
 function MenuLink({ link, location, linkClassName }) {
     const current = link.isCurrent(location)
