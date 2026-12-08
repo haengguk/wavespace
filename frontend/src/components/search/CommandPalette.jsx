@@ -326,10 +326,10 @@ export default function CommandPalette({ onClose }) {
                 requestClose()
             }}
             aria-label="검색"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[15vh] max-h-[calc(100dvh-15vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
+            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[15vh] max-h-[calc(100dvh-15vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
-            <div className="flex max-h-[inherit] flex-col max-md:h-full">
-                <div className="flex items-center gap-3 pl-4 pr-2">
+            <div className="flex max-h-[inherit] flex-col max-md:h-full max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]">
+                <div className="flex items-center gap-2 pl-4 pr-2">
                     <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                     <input
                         ref={inputRef}
@@ -348,13 +348,29 @@ export default function CommandPalette({ onClose }) {
                         spellCheck={false}
                         className="h-14 min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
                     />
+                    {query && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setQuery('')
+                                inputRef.current?.focus()
+                            }}
+                            aria-label="입력 지우기"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        >
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-mb-surface-2 text-mb-text-2">
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={requestClose}
                         aria-label="검색 닫기"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        className="flex h-11 shrink-0 items-center justify-center rounded-lg px-2 text-body font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text md:w-11 md:px-0"
                     >
-                        <X className="h-5 w-5" aria-hidden="true" />
+                        <span className="md:hidden">취소</span>
+                        <X className="hidden h-5 w-5 md:block" aria-hidden="true" />
                     </button>
                 </div>
                 <Tabs label="검색 범위" idBase={SCOPE_ID} value={scope.key} onChange={changeScope} items={scopeItems} fill className="shrink-0" />

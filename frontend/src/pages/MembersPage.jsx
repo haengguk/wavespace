@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import { useAuth } from '../context/authState'
 import FollowSuggestions from '../components/follow/FollowSuggestions'
 import MemberRow from '../components/members/MemberRow'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, InlineSelect, Pagination, Skeleton } from '../components/ui'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, InlineSelect, Pagination, SearchInput, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useKeptResult } from '../hooks/useKeptResult'
 
@@ -43,54 +42,23 @@ function apiUrl(filters) {
     return `/api/users?${params}`
 }
 
-// 입력을 멈춘 뒤 주소에 반영. 다른 곳(검색어 지우기·뒤로 가기)에서 주소가 바뀌면 입력칸도 따라감
 function MemberSearch({ value, onChange, className = '' }) {
-    const [input, setInput] = useState(value)
-    const [syncedValue, setSyncedValue] = useState(value)
-    const timerRef = useRef(null)
-
-    if (value !== syncedValue) {
-        setSyncedValue(value)
-        setInput(value)
-    }
-
-    useEffect(() => () => clearTimeout(timerRef.current), [])
-
     return (
-        <form
-            role="search"
-            aria-label="회원 검색"
-            onSubmit={(event) => {
-                event.preventDefault()
-                clearTimeout(timerRef.current)
-                onChange(input.trim())
-            }}
-            className={`relative ${className}`}
-        >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
-            <input
-                type="search"
-                value={input}
-                maxLength={MAX_QUERY}
-                onChange={(event) => {
-                    const next = event.target.value
-                    setInput(next)
-                    clearTimeout(timerRef.current)
-                    timerRef.current = setTimeout(() => onChange(next.trim()), 400)
-                }}
-                placeholder="아이디"
-                aria-label="회원 아이디 검색"
-                autoComplete="off"
-                spellCheck={false}
-                className="h-11 w-full rounded-lg bg-mb-surface pl-9 pr-3 text-base text-mb-text placeholder:text-mb-text-2 md:text-body"
-            />
-        </form>
+        <SearchInput
+            value={value}
+            onChange={onChange}
+            maxLength={MAX_QUERY}
+            placeholder="아이디"
+            label="회원 아이디 검색"
+            formLabel="회원 검색"
+            className={className}
+        />
     )
 }
 
 function RowSkeletons() {
     return (
-        <div className="overflow-hidden rounded-lg bg-mb-surface" aria-hidden="true">
+        <div className="overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-hidden="true">
             {Array.from({ length: 6 }, (_, index) => (
                 <div key={index} className="flex min-h-[72px] items-center gap-3 border-b border-mb-border px-4 py-3 last:border-b-0">
                     <Skeleton circle width={48} height={48} />
@@ -148,6 +116,7 @@ export default function MembersPage() {
             title="회원"
             mainRef={mainRef}
             sideLabel="회원 검색과 정렬"
+            stickySide
             side={(
                 <>
                     <div className="space-y-2 lg:hidden">
@@ -168,6 +137,7 @@ export default function MembersPage() {
                             value={filters.sort}
                             onChange={(sort) => update({ sort })}
                             clearable={false}
+                            defaultOpen
                         />
                         <SortNote sort={filters.sort} />
                     </div>
@@ -204,7 +174,7 @@ export default function MembersPage() {
 
             {hasResults && (
                 <div className="mb-results" aria-busy={members.busy}>
-                    <ul key={members.url} className={`${enter} divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface`}>
+                    <ul key={members.url} className={`${enter} divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface`}>
                         {items.map((member) => (
                             <li key={member.id}>
                                 <MemberRow

@@ -1,5 +1,6 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { CircleHelp } from 'lucide-react'
 import {
     ArtistLink,
     BrowseLayout,
@@ -87,6 +88,7 @@ function SideFilters({ filters, genreOptions, onChange }) {
                 value={filters.sort}
                 onChange={(sort) => onChange({ sort })}
                 clearable={false}
+                defaultOpen
             />
             {hasCatalogFilters(filters.type) && (
                 <>
@@ -155,16 +157,16 @@ const ROW_PATHS = {
     ARTIST: (item) => artistSubjectPath(item.title, item.itunesId),
 }
 
-// 아티스트는 커버 대신 위키미디어 사진(없으면 기본 실루엣 원)과 이름만
+// 아티스트는 커버 대신 위키미디어 사진(없으면 기본 모노그램 원)과 이름만. 1~3위는 커버·순위 숫자로 에디토리얼 위계 강조
 function RankingRow({ item }) {
     const isArtist = item.type === 'ARTIST'
     const to = (ROW_PATHS[item.type] ?? ROW_PATHS.SONG)(item)
     const top = item.rank <= TOP_RANKS
     return (
         // 제목 링크가 행 전체를 덮고 아티스트 링크만 그 위로 올림
-        <li className="relative flex min-h-[4.5rem] items-center gap-3 px-3 py-2.5 hover:bg-mb-surface-2 sm:gap-4 sm:px-4">
+        <li className={`relative flex items-center gap-3 px-3 hover:bg-mb-surface-2 sm:gap-4 sm:px-4 ${top ? 'min-h-[5.5rem] py-3.5' : 'min-h-[4.5rem] py-2.5'}`}>
             <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-semibold ${top ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2'}`}
+                className={`flex shrink-0 items-center justify-center tabular-nums ${top ? 'w-9 text-headline-sm font-bold text-mb-accent-text' : 'w-9 text-body font-semibold text-mb-text-2'}`}
             >
                 {item.rank}
                 <span className="sr-only">위</span>
@@ -174,12 +176,12 @@ function RankingRow({ item }) {
                 name={item.title}
                 src={item.imageUrl?.replace('100x100', '200x200')}
                 photo={item.artistImage}
-                size={52}
+                size={top ? 64 : 52}
             />
             <span className="min-w-0 flex-1">
                 <Link
                     to={to}
-                    className="block truncate rounded font-semibold text-mb-text after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-mb-accent"
+                    className={`block truncate rounded font-semibold text-mb-text after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-mb-accent ${top ? 'text-lead' : ''}`}
                 >
                     {item.title}
                 </Link>
@@ -190,12 +192,12 @@ function RankingRow({ item }) {
                 )}
             </span>
             <span className="shrink-0 text-right">
-                <span className="flex items-center justify-end gap-1 font-semibold text-mb-text">
+                <span className="flex items-center justify-end gap-1 font-semibold tabular-nums text-mb-text">
                     <StarIcon fill={1} className="h-4 w-4" />
                     <span className="sr-only">평균</span>
                     {formatAverage(item.averageRating)}
                 </span>
-                <span className="block text-sm text-mb-text-2">평가 {item.ratingCount.toLocaleString()}</span>
+                <span className="block text-sm tabular-nums text-mb-text-2">평가 {item.ratingCount.toLocaleString()}</span>
             </span>
         </li>
     )
@@ -223,6 +225,7 @@ export default function RankingsPage() {
     const filters = readFilters(searchParams)
     const rankings = useRetainedData(apiUrl(filters), '순위를 불러오지 못했습니다.')
     const genreOptions = toGenreOptions(useApiData('/api/genres/preferred').data)
+    const [showCriteria, setShowCriteria] = useState(false)
     const listRef = useRef(null)
 
     const type = TYPES.find((item) => item.key === filters.type)
@@ -283,10 +286,11 @@ export default function RankingsPage() {
                 </>
             )}
             sideLabel="순위 조건"
+            stickySide
             mainRef={listRef}
         >
-            {/* 메뉴는 정렬만 고르고 들어오므로 대상은 목록 바로 위에서 전환. 넓은 화면은 글자 폭만큼만 */}
-            <div className="mb-4">
+            {/* 메뉴는 정렬만 고르고 들어오므로 대상은 목록 바로 위에서 전환. 옆에 정렬 기준 안내 토글 배치 */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <SegmentedControl
                     label="순위 대상"
                     items={TYPES}
@@ -294,7 +298,23 @@ export default function RankingsPage() {
                     onChange={(next) => update({ type: next })}
                     className="w-full sm:inline-flex sm:w-auto"
                 />
+                <button
+                    type="button"
+                    aria-expanded={showCriteria}
+                    aria-controls="rankings-criteria"
+                    onClick={() => setShowCriteria((open) => !open)}
+                    className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                >
+                    <CircleHelp className="h-4 w-4" aria-hidden="true" />
+                    정렬 기준 안내
+                </button>
             </div>
+            {showCriteria && (
+                <p id="rankings-criteria" className="mb-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm leading-relaxed text-mb-text-2">
+                    {HELP[filters.sort](minRatings, type.noun)}
+                    {` 순위는 최대 ${RANK_LIMIT}위까지 집계합니다.`}
+                </p>
+            )}
 
             {rankings.error && (
                 <div className="flex flex-wrap items-center gap-2">

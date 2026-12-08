@@ -165,6 +165,7 @@ function SideFilters({ filters, genreOptions, onChange }) {
                 value={filters.sort}
                 onChange={(sort) => onChange({ sort })}
                 clearable={false}
+                defaultOpen
             />
             <FilterDisclosure
                 label="종류"
@@ -280,6 +281,7 @@ export default function NewReleasesPage() {
                 </>
             )}
             sideLabel="신보 조건"
+            stickySide
             mainRef={mainRef}
         >
             {releases.error && (
