@@ -1,0 +1,155 @@
+package io.github.haengguk.wavespace.repositories;
+
+import io.github.haengguk.wavespace.dto.ArtistSeed;
+import io.github.haengguk.wavespace.models.Song;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+// 디깅 대표곡 수집 대상 조회와 곡 삽입. 여러 테이블을 합치는 집계라 네이티브 SQL
+@Repository
+public class DigPoolRepository {
+
+    // songs의 VARCHAR 길이. 긴 값 하나로 아티스트 전체 저장이 롤백되지 않도록 글자는 자르고 주소는 비움
+    private static final int TEXT_LIMIT = 255;
+    private static final int URL_LIMIT = 512;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public DigPoolRepository(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    // since 이후 누군가 높게 평가했거나 대표 픽·나중에 듣기에 담은 대상의 아티스트. 가장 최근 흔적 순
+    public List<ArtistSeed> findSeeds(LocalDateTime since, int minRatingHalf, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("since", Timestamp.valueOf(since))
+                .addValue("minRatingHalf", minRatingHalf)
+                .addValue("limit", limit);
+        return jdbc.query("""
+                SELECT seed.itunes_artist_id, MIN(seed.name) AS name, MAX(seed.marked_at) AS last_marked_at
+                FROM (
+                    SELECT song.itunes_artist_id, song.artist AS name, review.created_at AS marked_at
+                    FROM reviews review JOIN songs song ON song.id = review.song_id
+                    WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf
+                      AND review.created_at >= :since
+                    UNION ALL
+                    SELECT album.itunes_artist_id, album.artist, review.created_at
+                    FROM reviews review JOIN albums album ON album.id = review.album_id
+                    WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf
+                      AND review.created_at >= :since
+                    UNION ALL
+                    SELECT artist.itunes_artist_id, artist.name, review.created_at
+                    FROM reviews review JOIN artists artist ON artist.id = review.artist_id
+                    WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf
+                      AND review.created_at >= :since
+                    UNION ALL
+                    SELECT song.itunes_artist_id, song.artist, pick.created_at
+                    FROM profile_picks pick JOIN songs song ON song.id = pick.song_id
+                    WHERE pick.created_at >= :since
+                    UNION ALL
+                    SELECT album.itunes_artist_id, album.artist, pick.created_at
+                    FROM profile_picks pick JOIN albums album ON album.id = pick.album_id
+                    WHERE pick.created_at >= :since
+                    UNION ALL
+                    SELECT song.itunes_artist_id, song.artist, saved.created_at
+                    FROM listen_later saved JOIN songs song ON song.id = saved.song_id
+                    WHERE saved.created_at >= :since
+                    UNION ALL
+                    SELECT album.itunes_artist_id, album.artist, saved.created_at
+                    FROM listen_later saved JOIN albums album ON album.id = saved.album_id
+                    WHERE saved.created_at >= :since
+                    UNION ALL
+                    SELECT artist.itunes_artist_id, artist.name, saved.created_at
+                    FROM listen_later saved JOIN artists artist ON artist.id = saved.artist_id
+                    WHERE saved.created_at >= :since
+                ) seed
+                WHERE seed.itunes_artist_id IS NOT NULL AND seed.name IS NOT NULL
+                GROUP BY seed.itunes_artist_id
+                ORDER BY last_marked_at DESC, seed.itunes_artist_id
+                LIMIT :limit
+                """, params, (rs, row) -> new ArtistSeed(rs.getLong("itunes_artist_id"), rs.getString("name")));
+    }
+
+    // 시드 자신과, 시드마다 점수 순 linkedPerSeed명까지의 연결된 비슷한 아티스트 가운데 대표곡을 다시 볼 차례인 아티스트.
+    // 한 번도 보지 않은 아티스트가 먼저
+    public List<Long> findDueArtistIds(Collection<Long> seedArtistIds, int linkedPerSeed, LocalDateTime foundBefore,
+            LocalDateTime noneBefore, int limit) {
+        if (seedArtistIds.isEmpty() || limit <= 0) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("seedIds", seedArtistIds)
+                .addValue("linkedPerSeed", linkedPerSeed)
+                .addValue("foundBefore", Timestamp.valueOf(foundBefore))
+                .addValue("noneBefore", Timestamp.valueOf(noneBefore))
+                .addValue("limit", limit);
+        return jdbc.queryForList("""
+                WITH linked AS (
+                    SELECT link.similar_artist_id AS artist_id,
+                           ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY link.position) AS rank
+                    FROM artist_similars link
+                    WHERE link.artist_id IN (:seedIds) AND link.similar_artist_id IS NOT NULL
+                )
+                SELECT artist.id
+                FROM artists artist
+                WHERE (artist.id IN (:seedIds)
+                       OR artist.id IN (SELECT linked.artist_id FROM linked WHERE linked.rank <= :linkedPerSeed))
+                  AND (artist.dig_status = 'PENDING'
+                       OR (artist.dig_status = 'FOUND' AND artist.dig_checked_at < :foundBefore)
+                       OR (artist.dig_status = 'NONE' AND artist.dig_checked_at < :noneBefore))
+                ORDER BY artist.dig_checked_at ASC NULLS FIRST, artist.id
+                LIMIT :limit
+                """, params, Long.class);
+    }
+
+    // 사용자가 그 사이 먼저 만든 곡은 리뷰·좋아요·메타데이터를 덮어쓰지 않고 그대로 둠
+    public void insertSongsIfAbsent(Collection<Song> songs) {
+        if (songs.isEmpty()) {
+            return;
+        }
+        SqlParameterSource[] rows = songs.stream().map(DigPoolRepository::row).toArray(SqlParameterSource[]::new);
+        jdbc.batchUpdate("""
+                INSERT INTO songs (itunes_track_id, artist, title, album, image_url, genre, release_year, duration_ms,
+                                   itunes_artist_id, itunes_collection_id, store_url, store_country, catalog_status,
+                                   metadata_checked_at, like_count, average_rating, review_count)
+                VALUES (:itunesTrackId, :artist, :title, :album, :imageUrl, :genre, :releaseYear, :durationMs,
+                        :itunesArtistId, :itunesCollectionId, :storeUrl, :storeCountry, 'ACTIVE',
+                        :metadataCheckedAt, 0, 0, 0)
+                ON CONFLICT (itunes_track_id) DO NOTHING
+                """, rows);
+    }
+
+    private static SqlParameterSource row(Song song) {
+        return new MapSqlParameterSource()
+                .addValue("itunesTrackId", song.getItunesTrackId())
+                .addValue("artist", cut(song.getArtist(), TEXT_LIMIT))
+                .addValue("title", cut(song.getTitle(), TEXT_LIMIT))
+                .addValue("album", cut(song.getAlbum(), TEXT_LIMIT))
+                .addValue("imageUrl", fitUrl(song.getImageUrl(), TEXT_LIMIT))
+                .addValue("genre", cut(song.getGenre(), TEXT_LIMIT))
+                .addValue("releaseYear", song.getReleaseYear())
+                .addValue("durationMs", song.getDurationMs())
+                .addValue("itunesArtistId", song.getItunesArtistId())
+                .addValue("itunesCollectionId", song.getItunesCollectionId())
+                .addValue("storeUrl", fitUrl(song.getStoreUrl(), URL_LIMIT))
+                .addValue("storeCountry", song.getStoreCountry())
+                .addValue("metadataCheckedAt", song.getMetadataCheckedAt() == null
+                        ? null : Timestamp.valueOf(song.getMetadataCheckedAt()));
+    }
+
+    private static String cut(String value, int limit) {
+        return value == null || value.length() <= limit ? value : value.substring(0, limit);
+    }
+
+    // 잘린 주소는 깨진 링크라 저장하지 않음
+    private static String fitUrl(String value, int limit) {
+        return value == null || value.length() <= limit ? value : null;
+    }
+}

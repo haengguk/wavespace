@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
@@ -61,6 +62,20 @@ public final class JobOutcomes {
                 map("checked", result.checked(), "found", result.found(), "none", result.none(),
                         "withMusicbrainzId", result.withMusicbrainzId(), "banners", result.banners(),
                         "fanart", result.fanart()));
+    }
+
+    public static JobOutcome digPool(ArtistDigTrackSyncService.SyncResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = "시드 %d명(새 등록 %d명), MBID 확인 %d명, 비슷한 아티스트 수집 %d명, 대표곡 확인 %d명 중 %d명에서 %d곡"
+                .formatted(result.seeds(), result.registered(), result.mediaChecked(), result.similarChecked(),
+                        result.artistsChecked(), result.artistsFound(), result.tracks());
+        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+                map("seeds", result.seeds(), "registered", result.registered(),
+                        "mediaChecked", result.mediaChecked(), "similarChecked", result.similarChecked(),
+                        "artistsChecked", result.artistsChecked(), "artistsFound", result.artistsFound(),
+                        "tracks", result.tracks()));
     }
 
     // 상세 일부를 다음 실행으로 넘기는 것은 상한에 따른 정상 동작이라 성공

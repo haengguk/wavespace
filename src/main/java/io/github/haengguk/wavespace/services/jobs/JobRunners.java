@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService;
@@ -17,15 +18,17 @@ public class JobRunners {
     private final CatalogSyncService catalogSyncService;
     private final ReleaseSyncService releaseSyncService;
     private final ArtistImageSyncService artistImageSyncService;
+    private final ArtistDigTrackSyncService artistDigTrackSyncService;
     private final ConcertSyncService concertSyncService;
     private final AvatarOrphanCleanupService avatarOrphanCleanupService;
 
     public JobRunners(CatalogSyncService catalogSyncService, ReleaseSyncService releaseSyncService,
-            ArtistImageSyncService artistImageSyncService, ConcertSyncService concertSyncService,
-            AvatarOrphanCleanupService avatarOrphanCleanupService) {
+            ArtistImageSyncService artistImageSyncService, ArtistDigTrackSyncService artistDigTrackSyncService,
+            ConcertSyncService concertSyncService, AvatarOrphanCleanupService avatarOrphanCleanupService) {
         this.catalogSyncService = catalogSyncService;
         this.releaseSyncService = releaseSyncService;
         this.artistImageSyncService = artistImageSyncService;
+        this.artistDigTrackSyncService = artistDigTrackSyncService;
         this.concertSyncService = concertSyncService;
         this.avatarOrphanCleanupService = avatarOrphanCleanupService;
     }
@@ -36,6 +39,7 @@ public class JobRunners {
             case CATALOG_REVALIDATE -> () -> JobOutcomes.revalidation(catalogSyncService.revalidate());
             case RELEASE_SYNC -> () -> JobOutcomes.releases(releaseSyncService.sync());
             case ARTIST_IMAGE_SYNC -> () -> JobOutcomes.artistImages(artistImageSyncService.syncImages());
+            case DIG_POOL_SYNC -> () -> JobOutcomes.digPool(artistDigTrackSyncService.syncPool());
             case CONCERT_SYNC -> () -> JobOutcomes.concerts(concertSyncService.sync());
             case AVATAR_ORPHAN_CLEANUP -> () -> JobOutcomes.avatarOrphans(avatarOrphanCleanupService.cleanup());
             case REFRESH_TOKEN_CLEANUP, EMAIL_TOKEN_CLEANUP, STATS_RETENTION ->

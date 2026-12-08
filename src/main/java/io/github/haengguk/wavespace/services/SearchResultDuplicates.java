@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 // 검색 결과에서 수록 앨범만 다른 같은 곡을 하나로 묶음. 라이브·리마스터처럼 제목 표기가 다른 버전은 따로 남김
-final class SearchResultDuplicates {
+public final class SearchResultDuplicates {
 
     private static final String SONG_KIND = "song";
     private static final String SINGLE_SUFFIX = " - single";
@@ -30,7 +30,7 @@ final class SearchResultDuplicates {
     }
 
     // 뮤직비디오 같은 곡 외 항목은 제외. 묶인 곡은 그룹에서 처음 나온 자리에 대표 하나만 둠
-    static List<ItunesResultDto> representatives(List<ItunesResultDto> results) {
+    public static List<ItunesResultDto> representatives(List<ItunesResultDto> results) {
         Map<String, ItunesResultDto> byKey = new LinkedHashMap<>();
         for (ItunesResultDto result : results) {
             if (!isSong(result)) {
@@ -42,7 +42,7 @@ final class SearchResultDuplicates {
         return List.copyOf(byKey.values());
     }
 
-    static boolean isSong(ItunesResultDto result) {
+    public static boolean isSong(ItunesResultDto result) {
         return result.getKind() == null || SONG_KIND.equals(result.getKind());
     }
 

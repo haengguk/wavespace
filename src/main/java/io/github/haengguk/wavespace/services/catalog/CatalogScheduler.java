@@ -51,6 +51,12 @@ public class CatalogScheduler {
         run(Job.ARTIST_IMAGE_SYNC);
     }
 
+    // 사진 수집이 채운 MBID로 비슷한 아티스트 연결까지 이어 가도록 사진 수집 뒤
+    @Scheduled(cron = "${app.dig.pool.cron:0 15 5 * * *}", zone = "${app.catalog.sync.zone:Asia/Seoul}")
+    public void syncDigPool() {
+        run(Job.DIG_POOL_SYNC);
+    }
+
     private void run(Job job) {
         recorder.run(job, JobTrigger.SCHEDULE, null, runners.body(job));
     }

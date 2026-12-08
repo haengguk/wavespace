@@ -6,6 +6,7 @@ public enum Job {
     CATALOG_REVALIDATE("곡 정보 재검증", JobGroup.EXTERNAL),
     RELEASE_SYNC("신보 수집", JobGroup.EXTERNAL),
     ARTIST_IMAGE_SYNC("아티스트 사진 수집", JobGroup.EXTERNAL),
+    DIG_POOL_SYNC("디깅 대표곡 수집", JobGroup.EXTERNAL),
     CONCERT_SYNC("공연 동기화(KOPIS)", JobGroup.EXTERNAL),
     REFRESH_TOKEN_CLEANUP("로그인 토큰 정리", JobGroup.CLEANUP),
     EMAIL_TOKEN_CLEANUP("메일 토큰 정리", JobGroup.CLEANUP),

@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.catalog;
 
 import io.github.haengguk.wavespace.config.CatalogConfig;
 import io.github.haengguk.wavespace.config.CatalogSyncProperties;
+import io.github.haengguk.wavespace.config.DigPoolProperties;
 import io.github.haengguk.wavespace.config.ReleaseSyncProperties;
 import io.github.haengguk.wavespace.config.SchedulingConfig;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
@@ -24,6 +25,7 @@ class CatalogSchedulerConfigurationTests {
             .withUserConfiguration(CatalogConfig.class, CatalogScheduler.class)
             .withBean(CatalogSyncService.class, () -> mock(CatalogSyncService.class))
             .withBean(ArtistImageSyncService.class, () -> mock(ArtistImageSyncService.class))
+            .withBean(ArtistDigTrackSyncService.class, () -> mock(ArtistDigTrackSyncService.class))
             .withBean(ReleaseSyncService.class, () -> mock(ReleaseSyncService.class))
             .withBean(ConcertSyncService.class, () -> mock(ConcertSyncService.class))
             .withBean(AvatarOrphanCleanupService.class, () -> mock(AvatarOrphanCleanupService.class))
@@ -87,6 +89,21 @@ class CatalogSchedulerConfigurationTests {
                     context.getBean(CatalogScheduler.class).syncReleases();
 
                     verify(context.getBean(ReleaseSyncService.class)).sync();
+                });
+    }
+
+    @Test
+    void 디깅_대표곡_수집은_사진_수집_뒤_05시_15분에_예약되고_예약_실행이_수집을_부른다() {
+        runner.withPropertyValues("app.catalog.sync.enabled=true")
+                .run(context -> {
+                    DigPoolProperties properties = context.getBean(DigPoolProperties.class);
+                    assertThat(properties.cron()).isEqualTo("0 15 5 * * *");
+                    assertThat(properties.maxArtists()).isEqualTo(60);
+                    assertThat(properties.onDemandEnabled()).isTrue();
+
+                    context.getBean(CatalogScheduler.class).syncDigPool();
+
+                    verify(context.getBean(ArtistDigTrackSyncService.class)).syncPool();
                 });
     }
 }

@@ -32,6 +32,8 @@ public class ItunesClient {
     private static final int RECENT_ALBUM_LIMIT = 25;
     // 아티스트 화면 앨범 목록. lookup limit의 최댓값
     private static final int ARTIST_ALBUM_LIMIT = 200;
+    // 같은 곡이 다른 음반으로 겹쳐 오므로 디깅 대표곡 10곡보다 넉넉히. limit는 아티스트마다 적용
+    private static final int ARTIST_TOP_TRACK_LIMIT = 25;
 
     private final RestClient restClient;
 
@@ -169,6 +171,32 @@ public class ItunesClient {
                             .queryParam("entity", "album")
                             .queryParam("sort", "recent")
                             .queryParam("limit", RECENT_ALBUM_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class);
+        return resultsOf(response);
+    }
+
+    // 디깅 대표곡 수집 배치 전용. 응답 순서(기본 스토어는 대표곡이 앞)를 그대로 돌려줌.
+    // 아티스트 항목도 섞여 오므로 곡 거르기는 호출자 몫. 호출 제한 처리를 위해 HTTP 오류를 감싸지 않음
+    public List<ItunesResultDto> lookupArtistTopTracks(List<Long> artistIds, String country) {
+        if (artistIds.isEmpty()) {
+            return List.of();
+        }
+        if (artistIds.size() > ARTIST_LOOKUP_BATCH_SIZE) {
+            throw new IllegalArgumentException("한 번에 조회할 수 있는 아티스트는 " + ARTIST_LOOKUP_BATCH_SIZE + "명까지입니다.");
+        }
+        String joined = artistIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+        ItunesResponseDto response = restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", joined)
+                            .queryParam("entity", "song")
+                            .queryParam("limit", ARTIST_TOP_TRACK_LIMIT);
                     if (country != null) {
                         uriBuilder.queryParam("country", country);
                     }

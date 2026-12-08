@@ -151,6 +151,14 @@ public class Artist {
     @Setter(AccessLevel.NONE)
     private LocalDateTime similarCheckedAt;
 
+    // 디깅 대표곡 수집 상태. 목록은 artist_dig_tracks
+    @Setter(AccessLevel.NONE)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dig_status", nullable = false, length = 16)
+    private ArtistImageStatus digStatus = ArtistImageStatus.PENDING;
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime digCheckedAt;
+
     public Artist(Long itunesArtistId, String name) {
         this.itunesArtistId = itunesArtistId;
         this.name = name;
@@ -343,5 +351,10 @@ public class Artist {
     public void applySimilarChecked(boolean found, LocalDateTime checkedAt) {
         this.similarStatus = found ? ArtistImageStatus.FOUND : ArtistImageStatus.NONE;
         this.similarCheckedAt = checkedAt;
+    }
+
+    public void applyDigChecked(boolean found, LocalDateTime checkedAt) {
+        this.digStatus = found ? ArtistImageStatus.FOUND : ArtistImageStatus.NONE;
+        this.digCheckedAt = checkedAt;
     }
 }

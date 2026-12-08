@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.services.jobs;
 import io.github.haengguk.wavespace.config.CatalogSyncProperties;
 import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.config.ConcertSyncProperties;
+import io.github.haengguk.wavespace.config.DigPoolProperties;
 import io.github.haengguk.wavespace.config.ReleaseSyncProperties;
 import io.github.haengguk.wavespace.media.MediaProperties;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupJob;
@@ -91,6 +92,7 @@ public class JobSchedules {
             CatalogSyncProperties catalog,
             ReleaseSyncProperties releases,
             ConcertSyncProperties concert,
+            DigPoolProperties dig,
             MediaProperties media,
             @Value("${app.auth.cleanup-cron:0 20 3 * * *}") String refreshTokenCron,
             @Value("${app.mail.token-cleanup-cron:0 40 3 * * *}") String emailTokenCron,
@@ -103,6 +105,7 @@ public class JobSchedules {
         schedules.put(Job.RELEASE_SYNC, JobSchedule.of(releases.cron(), catalogZone,
                 catalogOff != null ? catalogOff : releases.enabled() ? null : RELEASES_OFF));
         schedules.put(Job.ARTIST_IMAGE_SYNC, JobSchedule.of(catalog.artistImageCron(), catalogZone, catalogOff));
+        schedules.put(Job.DIG_POOL_SYNC, JobSchedule.of(dig.cron(), catalogZone, catalogOff));
         schedules.put(Job.CONCERT_SYNC, JobSchedule.of(concert.cron(), ZoneId.of(concert.zone()),
                 concert.enabled() ? null : CONCERT_OFF));
         schedules.put(Job.REFRESH_TOKEN_CLEANUP, JobSchedule.on(refreshTokenCron, CLEANUP_ZONE));

@@ -22,6 +22,7 @@ import io.github.haengguk.wavespace.repositories.JobGaugeRepository;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.AlbumReleases;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ArtistLookups;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ConcertBacklog;
+import io.github.haengguk.wavespace.repositories.JobGaugeRepository.DigPool;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.SongCatalog;
 import io.github.haengguk.wavespace.repositories.JobRunRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
@@ -260,6 +261,12 @@ public class AdminJobService {
                 yield List.of(
                         new Gauge("사진 확인 대기", artists.imagePending(), "아직 한 번도 찾아보지 않은 아티스트"),
                         new Gauge("MBID 없는 아티스트", artists.withoutMusicbrainzId(), null));
+            }
+            case DIG_POOL_SYNC -> {
+                DigPool pool = gaugeRepository.digPool();
+                yield List.of(
+                        new Gauge("대표곡을 모은 아티스트", pool.artistsFound(), null),
+                        new Gauge("디깅 대표곡", pool.tracks(), "아티스트당 최대 10곡"));
             }
             case CONCERT_SYNC -> {
                 ConcertBacklog concerts = gaugeRepository.concertBacklog(ConcertSyncService.CURSOR_NAME,

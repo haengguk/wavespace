@@ -29,6 +29,9 @@ public class JobGaugeRepository {
     public record ConcertBacklog(LocalDate cursorDate, long detailPending, long suggestedLinks) {
     }
 
+    public record DigPool(long artistsFound, long tracks) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public JobGaugeRepository(NamedParameterJdbcTemplate jdbc) {
@@ -78,6 +81,15 @@ public class JobGaugeRepository {
                 FROM artists
                 """, new MapSqlParameterSource(),
                 (rs, row) -> new ArtistLookups(rs.getLong("image_pending"), rs.getLong("without_mbid")));
+    }
+
+    public DigPool digPool() {
+        return jdbc.queryForObject("""
+                SELECT
+                    (SELECT COUNT(*) FROM artists WHERE dig_status = 'FOUND') AS artists_found,
+                    (SELECT COUNT(*) FROM artist_dig_tracks) AS tracks
+                """, new MapSqlParameterSource(),
+                (rs, row) -> new DigPool(rs.getLong("artists_found"), rs.getLong("tracks")));
     }
 
     // 상세 대기는 동기화가 상세를 받는 범위(지난 pastDays일 이후에 끝나는 공연)만

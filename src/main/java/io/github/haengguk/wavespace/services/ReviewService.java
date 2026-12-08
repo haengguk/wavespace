@@ -31,6 +31,7 @@ import io.github.haengguk.wavespace.repositories.ReviewLikeRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.ReviewStats;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -81,6 +82,7 @@ public class ReviewService {
     private final Clock clock;
     private final ReviewTrendingProperties trendingProperties;
     private final ArtistMediaResolver artistMedia;
+    private final ArtistDigTrackOnDemandService digTrackOnDemand;
 
     public ReviewService(ReviewRepository reviewRepository, SongService songService,
             ReviewLikeRepository reviewLikeRepository, TransactionTemplate transactionTemplate,
@@ -88,7 +90,8 @@ public class ReviewService {
             AlbumService albumService, AlbumRepository albumRepository, NotificationService notificationService,
             ListenService listenService, ReviewBrowseRepository reviewBrowseRepository,
             ArtistRepository artistRepository, ItunesArtistResolver artistResolver, Clock clock,
-            ReviewTrendingProperties trendingProperties, ArtistMediaResolver artistMedia) {
+            ReviewTrendingProperties trendingProperties, ArtistMediaResolver artistMedia,
+            ArtistDigTrackOnDemandService digTrackOnDemand) {
         this.reviewRepository = reviewRepository;
         this.songService = songService;
         this.albumService = albumService;
@@ -105,22 +108,30 @@ public class ReviewService {
         this.clock = clock;
         this.trendingProperties = trendingProperties;
         this.artistMedia = artistMedia;
+        this.digTrackOnDemand = digTrackOnDemand;
     }
 
     // 곡 조회·생성(외부 호출 포함)은 트랜잭션 밖에서 끝내고, 리뷰 저장만 하나의 트랜잭션으로 묶는다.
+    // 4.0점 이상이면 저장을 마친 뒤 그 아티스트를 디깅 시드로 즉시 수집 큐에 넣음
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ReviewResponseDto addReview(ReviewRequestDto reviewRequestDto, Long userId) {
         validateListenedOn(reviewRequestDto.getListenedOn());
-        Long songId = songService.findOrCreate(reviewRequestDto.getItunesTrackId()).getId();
-        return transactionTemplate.execute(status -> saveReview(songId, reviewRequestDto, userId));
+        Song song = songService.findOrCreate(reviewRequestDto.getItunesTrackId());
+        ReviewResponseDto saved = transactionTemplate.execute(status -> saveReview(song.getId(), reviewRequestDto,
+                userId));
+        digTrackOnDemand.requestForRating(song.getItunesArtistId(), song.getArtist(), reviewRequestDto.getRating());
+        return saved;
     }
 
     // 앨범도 곡과 같은 방식. 앨범 조회·생성은 트랜잭션 밖에서 끝내고 리뷰 저장만 하나의 트랜잭션으로 묶음
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ReviewResponseDto addAlbumReview(Long itunesCollectionId, AlbumReviewRequestDto request, Long userId) {
         validateListenedOn(request.getListenedOn());
-        Long albumId = albumService.findOrCreate(itunesCollectionId).getId();
-        return transactionTemplate.execute(status -> saveAlbumReview(albumId, request, userId));
+        Album album = albumService.findOrCreate(itunesCollectionId);
+        ReviewResponseDto saved = transactionTemplate.execute(status -> saveAlbumReview(album.getId(), request,
+                userId));
+        digTrackOnDemand.requestForRating(album.getItunesArtistId(), album.getArtist(), request.getRating());
+        return saved;
     }
 
     // 아티스트 확인·등록(외부 호출 포함)은 트랜잭션 밖에서 끝내고 리뷰 저장만 하나의 트랜잭션으로 묶음
@@ -128,7 +139,9 @@ public class ReviewService {
     public ReviewResponseDto addArtistReview(String artistName, Long itunesArtistId, ArtistReviewRequestDto request,
             Long userId) {
         Long artistId = findOrRegisterArtist(artistName, itunesArtistId);
-        return transactionTemplate.execute(status -> saveArtistReview(artistId, request, userId));
+        ReviewResponseDto saved = transactionTemplate.execute(status -> saveArtistReview(artistId, request, userId));
+        digTrackOnDemand.requestForRating(itunesArtistId, artistName, request.getRating());
+        return saved;
     }
 
     // 아티스트 화면을 열면 보통 이미 등록돼 있음. 없을 때만 iTunes로 확인해 등록하고, 확인되지 않으면 쓰지 않음
