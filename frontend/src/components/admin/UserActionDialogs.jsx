@@ -53,7 +53,7 @@ export function SuspendDialog({ user, onDone, onCancel }) {
 
     return (
         <AdminDialog
-            title={`${user.username} 님을 정지할까요?`}
+            title={`${user.username} 님을 정지하시겠습니까?`}
             description="정지 기간에는 로그인할 수 없고, 지금 열려 있는 화면도 바로 로그인이 풀립니다. 이미 쓴 글은 그대로 남고, 정지는 언제든 해제할 수 있습니다."
             confirmLabel="정지하기"
             busyLabel="정지하는 중"
@@ -84,7 +84,7 @@ export function LiftSuspensionDialog({ user, onDone, onCancel }) {
     const until = suspensionUntilText(user.suspendedUntil)
     return (
         <AdminDialog
-            title="정지를 해제할까요?"
+            title="정지를 해제하시겠습니까?"
             description={`${until} 정지를 지금 끝냅니다. 바로 다시 로그인할 수 있습니다.`}
             confirmLabel="정지 해제"
             busyLabel="해제하는 중"
@@ -103,7 +103,7 @@ export function RevokeSessionsDialog({ user, activeSessions, onDone, onCancel })
     const request = useDialogRequest('Failed to revoke sessions')
     return (
         <AdminDialog
-            title="모든 기기에서 로그아웃할까요?"
+            title="모든 기기에서 로그아웃하시겠습니까?"
             description={activeSessions > 0
                 ? `${user.username} 님이 로그인한 기기 ${activeSessions}대에서 로그인 유지가 끊깁니다. 지금 열려 있는 화면은 최대 15분 뒤에 로그아웃됩니다.`
                 : '로그인 유지 중인 기기는 없습니다. 지금 열려 있는 화면은 최대 15분 뒤에 로그아웃됩니다.'}
@@ -152,7 +152,7 @@ export function RemoveAvatarDialog({ user, onDone, onCancel }) {
 
     return (
         <AdminDialog
-            title="프로필 사진을 지울까요?"
+            title="프로필 사진을 지우시겠습니까?"
             description={`${user.username} 님의 사진을 지우고 기본 얼굴로 돌립니다. 지운 사진은 되돌릴 수 없고, 회원은 새 사진을 다시 올릴 수 있습니다.`}
             confirmLabel="사진 삭제"
             busyLabel="지우는 중"

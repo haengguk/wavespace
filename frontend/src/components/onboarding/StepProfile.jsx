@@ -23,7 +23,7 @@ export default function StepProfile({ me, updateMe, saveRef, dirtyRef }) {
     })
 
     return (
-        <StepFrame title="어떻게 소개할까요?" description="프로필에 보이는 한 줄 소개입니다. 언제든 바꿀 수 있습니다.">
+        <StepFrame title="어떻게 소개하시겠습니까?" description="프로필에 보이는 한 줄 소개입니다. 언제든 바꿀 수 있습니다.">
             <Card className="p-5 sm:p-6">
                 <div className="flex items-center gap-4">
                     <Avatar name={me.username} path={me.avatarPath} size={96} />

@@ -44,7 +44,7 @@ export default function ReportActionDialog({ group, action, note, suspend, reaso
         }
     }
 
-    const title = hide ? `이 ${withObjectParticle(noun)} 숨길까요?` : `신고 ${group.reportCount}건을 기각할까요?`
+    const title = hide ? `이 ${withObjectParticle(noun)} 숨기시겠습니까?` : `신고 ${group.reportCount}건을 기각하시겠습니까?`
 
     return (
         <dialog

@@ -385,7 +385,7 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
             {/* 확인 창은 리뷰 창 안이 아니라 형제로. 안에 두면 확인 창의 close·cancel 이벤트가 React 트리를 따라 리뷰 창 처리기까지 전파 */}
             {discardAsk && (
                 <UnsavedDialog
-                    title="작성 중인 내용을 버릴까요?"
+                    title="작성 중인 내용을 버리시겠습니까?"
                     description="지금 닫으면 이 창에서 바꾼 평점과 글이 사라집니다."
                     leaveLabel={discardAsk === 'back' ? '버리고 돌아가기' : '버리고 닫기'}
                     stayLabel="계속 쓰기"

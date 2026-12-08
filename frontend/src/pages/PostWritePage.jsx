@@ -261,7 +261,7 @@ export default function PostWritePage() {
             )}
             {pending && (
                 <UnsavedDialog
-                    title="쓰던 글을 두고 나갈까요?"
+                    title="쓰던 글을 두고 나가시겠습니까?"
                     description="아직 등록하지 않은 글입니다. 지금 나가면 쓴 내용이 사라집니다."
                     leaveLabel="나가기"
                     stayLabel="계속 쓰기"

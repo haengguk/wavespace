@@ -139,7 +139,7 @@ export default function ReportButton({ targetType, targetId, label = '신고' })
             {/* 신고 창 밖 형제로 두어 확인 창의 close·cancel 이벤트가 신고 창으로 전파되지 않게 함 */}
             {confirming && (
                 <UnsavedDialog
-                    title="신고를 그만둘까요?"
+                    title="신고를 그만두시겠습니까?"
                     description="지금 닫으면 고른 사유와 입력한 내용이 사라집니다."
                     leaveLabel="버리고 닫기"
                     stayLabel="계속 쓰기"

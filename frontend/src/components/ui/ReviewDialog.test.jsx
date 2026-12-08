@@ -49,7 +49,7 @@ describe('ReviewDialog', () => {
         await user.click(screen.getByRole('button', { name: '취소' }))
 
         expect(onClose).toHaveBeenCalledTimes(1)
-        expect(screen.queryByRole('heading', { name: '작성 중인 내용을 버릴까요?' })).toBeNull()
+        expect(screen.queryByRole('heading', { name: '작성 중인 내용을 버리시겠습니까?' })).toBeNull()
     })
 
     it('바뀐 내용이 있으면 닫기 전 확인하고, 계속 쓰면 입력을 지키고 버리면 닫힘', async () => {
@@ -59,7 +59,7 @@ describe('ReviewDialog', () => {
 
         await user.type(screen.getByLabelText(/리뷰 \(선택\)/), '쓰던 글')
         await user.click(screen.getByRole('button', { name: '취소' }))
-        expect(screen.getByRole('heading', { name: '작성 중인 내용을 버릴까요?' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: '작성 중인 내용을 버리시겠습니까?' })).toBeInTheDocument()
 
         // 확인 창이 닫혀도 그 close 이벤트가 리뷰 창의 onClose로 번지지 않아야 함
         await user.click(screen.getByRole('button', { name: '계속 쓰기' }))

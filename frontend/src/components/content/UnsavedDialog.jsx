@@ -7,7 +7,7 @@ import DialogShell from '../ui/DialogShell'
 export default function UnsavedDialog({
     onStay,
     onLeave,
-    title = '저장하지 않고 나갈까요?',
+    title = '저장하지 않고 나가시겠습니까?',
     description = '고친 내용이 저장되지 않았습니다. 지금 나가면 이 변경은 사라집니다.',
     leaveLabel = '저장하지 않고 나가기',
     stayLabel = '계속 편집',

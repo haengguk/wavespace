@@ -14,12 +14,12 @@ describe('ReportButton', () => {
         await events.click(screen.getByRole('button', { name: '신고' }))
         await events.click(screen.getByRole('button', { name: '취소' }))
         expect(reportDialog().open).toBe(false)
-        expect(screen.queryByRole('heading', { name: '신고를 그만둘까요?' })).toBeNull()
+        expect(screen.queryByRole('heading', { name: '신고를 그만두시겠습니까?' })).toBeNull()
 
         await events.click(screen.getByRole('button', { name: '신고' }))
         await events.click(screen.getByRole('radio', { name: '광고·도배' }))
         await events.click(screen.getByRole('button', { name: '취소' }))
-        expect(screen.getByRole('heading', { name: '신고를 그만둘까요?' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: '신고를 그만두시겠습니까?' })).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '계속 쓰기' }))
         expect(reportDialog().open).toBe(true)

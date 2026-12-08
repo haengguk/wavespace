@@ -210,7 +210,7 @@ export default function ReviewCard({
                 {isOwner && (
                     confirming ? (
                         <span className="inline-flex items-center gap-1">
-                            <span className="mr-1 text-sm text-mb-text">리뷰를 삭제할까요?</span>
+                            <span className="mr-1 text-sm text-mb-text">리뷰를 삭제하시겠습니까?</span>
                             <Button
                                 variant="ghost"
                                 size="sm"

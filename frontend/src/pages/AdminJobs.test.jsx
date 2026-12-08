@@ -107,7 +107,7 @@ describe('AdminJobsPage', () => {
         const { events } = renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs#CONCERT_SYNC', user: ADMIN })
 
         await events.click(await screen.findByRole('button', { name: '지금 실행' }))
-        const dialog = screen.getByRole('dialog', { name: '공연 동기화를 지금 실행할까요?' })
+        const dialog = screen.getByRole('dialog', { name: '공연 동기화를 지금 실행하시겠습니까?' })
         expect(dialog).toHaveTextContent('KOPIS 호출이 최대 500회')
         await events.click(within(dialog).getByRole('button', { name: '지금 실행' }))
 

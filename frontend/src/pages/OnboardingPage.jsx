@@ -11,6 +11,7 @@ import StepRate from '../components/onboarding/StepRate'
 import StepTour from '../components/onboarding/StepTour'
 import StepWelcome from '../components/onboarding/StepWelcome'
 import { EmptyState, Skeleton } from '../components/ui'
+import { logError } from '../utils/logError'
 
 const STEP_TITLES = ['환영', '프로필', '장르 선택', '첫 평가', '커뮤니티', '둘러보기']
 const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
@@ -44,7 +45,7 @@ export default function OnboardingPage() {
                 setLoadState('ready')
             })
             .catch((fetchError) => {
-                console.error('내 정보를 불러오지 못했습니다.', fetchError)
+                logError('내 정보를 불러오지 못했습니다.', fetchError)
                 if (active) setLoadState('error')
             })
         return () => { active = false }
@@ -99,7 +100,7 @@ export default function OnboardingPage() {
             if (!revisit) await api.post('/api/users/me/onboarding/complete')
             navigate(destination, { replace: true })
         } catch (leaveError) {
-            console.error('온보딩을 완료하지 못했습니다.', leaveError)
+            logError('온보딩을 완료하지 못했습니다.', leaveError)
             setError(leaveError.response?.data?.message || SAVE_ERROR)
             setBusy(false)
         }
@@ -116,7 +117,7 @@ export default function OnboardingPage() {
         try {
             await saveRef.current?.()
         } catch (saveError) {
-            console.error('온보딩 단계를 저장하지 못했습니다.', saveError)
+            logError('온보딩 단계를 저장하지 못했습니다.', saveError)
             setError(saveError.response?.data?.message || SAVE_ERROR)
             setBusy(false)
             return
@@ -173,7 +174,7 @@ export default function OnboardingPage() {
 
             {leaveAsk && (
                 <UnsavedDialog
-                    title="바꾼 내용을 저장하지 않고 나갈까요?"
+                    title="바꾼 내용을 저장하지 않고 나가시겠습니까?"
                     description="지금 나가면 선택한 내용이 반영되지 않습니다."
                     leaveLabel="저장하지 않고 나가기"
                     stayLabel="계속 편집"
