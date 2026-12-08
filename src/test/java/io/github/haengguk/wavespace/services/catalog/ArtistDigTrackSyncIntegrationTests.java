@@ -111,6 +111,10 @@ class ArtistDigTrackSyncIntegrationTests {
     @AfterEach
     void tearDown() {
         if (!itunesArtistIds.isEmpty()) {
+            namedJdbc.update("""
+                    DELETE FROM dig_feedback
+                    WHERE song_id IN (SELECT id FROM songs WHERE itunes_artist_id IN (:ids))
+                    """, Map.of("ids", itunesArtistIds));
             namedJdbc.update("DELETE FROM artists WHERE itunes_artist_id IN (:ids)", Map.of("ids", itunesArtistIds));
         }
     }
@@ -189,19 +193,24 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
-    void 새벽_배치는_높게_평가하거나_담은_아티스트를_시드로_등록하고_사슬을_이어_대표곡을_모은다() {
+    void 새벽_배치는_높게_평가하거나_나중에_듣기나_디깅에서_담은_아티스트를_시드로_등록하고_사슬을_이어_대표곡을_모은다() {
         User user = userRepository.save(new User("dig-seed-" + IDS.incrementAndGet(), "encoded"));
         long rated = newItunesArtistId();
         long saved = newItunesArtistId();
+        long digSaved = newItunesArtistId();
+        long digSkipped = newItunesArtistId();
         long lowRated = newItunesArtistId();
         long stale = newItunesArtistId();
         review(user, song(rated, "높게 평가한 가수"), 9, LocalDateTime.now());
         listenLaterAlbum(user, album(saved, "담아 둔 가수"));
+        digFeedback(user, song(digSaved, "디깅에서 담은 가수"), "SAVE");
+        digFeedback(user, song(digSkipped, "디깅에서 넘긴 가수"), "SKIP");
         review(user, song(lowRated, "낮게 평가한 가수"), 6, LocalDateTime.now());
         review(user, song(stale, "예전에 평가한 가수"), 10, LocalDateTime.now().minusDays(40));
         defaultStore.put(rated, List.of(track(rated, IDS.incrementAndGet(), "A"), track(rated, IDS.incrementAndGet(), "B"),
                 track(rated, IDS.incrementAndGet(), "C")));
         defaultStore.put(saved, List.of(track(saved, IDS.incrementAndGet(), "D"), track(saved, IDS.incrementAndGet(), "E")));
+        defaultStore.put(digSaved, List.of(track(digSaved, IDS.incrementAndGet(), "F")));
         when(imageSync.canCollect()).thenReturn(true);
         when(imageSync.needsCollection(any())).thenReturn(true);
         when(similarSync.needsCollection(argThat(artist -> artist != null && artist.getItunesArtistId() == rated),
@@ -213,6 +222,8 @@ class ArtistDigTrackSyncIntegrationTests {
         assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
         Artist ratedArtist = artistRepository.findByItunesArtistId(rated).orElseThrow();
         Artist savedArtist = artistRepository.findByItunesArtistId(saved).orElseThrow();
+        Artist digSavedArtist = artistRepository.findByItunesArtistId(digSaved).orElseThrow();
+        assertThat(artistRepository.findByItunesArtistId(digSkipped)).isEmpty();
         assertThat(artistRepository.findByItunesArtistId(lowRated)).isEmpty();
         assertThat(artistRepository.findByItunesArtistId(stale)).isEmpty();
         verify(imageSync).syncArtist(ratedArtist.getId());
@@ -221,13 +232,15 @@ class ArtistDigTrackSyncIntegrationTests {
         verify(similarSync, never()).syncArtist(savedArtist.getId());
         assertThat(digTrackIds(rated)).hasSize(3);
         assertThat(digTrackIds(saved)).hasSize(2);
+        verify(imageSync).syncArtist(digSavedArtist.getId());
+        assertThat(digTrackIds(digSaved)).hasSize(1);
         Map<String, Object> run = jdbc.queryForMap("""
                 SELECT status, (result ->> 'tracks')::int AS tracks, (result ->> 'registered')::int AS registered
                 FROM job_runs WHERE job = 'DIG_POOL_SYNC' ORDER BY id DESC LIMIT 1
                 """);
         assertThat(run.get("status")).isEqualTo("SUCCEEDED");
-        assertThat((Integer) run.get("tracks")).isGreaterThanOrEqualTo(5);
-        assertThat((Integer) run.get("registered")).isGreaterThanOrEqualTo(2);
+        assertThat((Integer) run.get("tracks")).isGreaterThanOrEqualTo(6);
+        assertThat((Integer) run.get("registered")).isGreaterThanOrEqualTo(3);
     }
 
     @Test
@@ -312,6 +325,13 @@ class ArtistDigTrackSyncIntegrationTests {
     private void review(User user, long songId, int ratingHalf, LocalDateTime createdAt) {
         jdbc.update("INSERT INTO reviews (user_id, song_id, rating_half, created_at, like_count) VALUES (?, ?, ?, ?, 0)",
                 user.getId(), songId, ratingHalf, Timestamp.valueOf(createdAt));
+    }
+
+    private void digFeedback(User user, long songId, String action) {
+        jdbc.update("""
+                INSERT INTO dig_feedback (user_id, song_id, action, created_at, updated_at)
+                VALUES (?, ?, ?, LOCALTIMESTAMP, LOCALTIMESTAMP)
+                """, user.getId(), songId, action);
     }
 
     private void listenLaterAlbum(User user, long albumId) {

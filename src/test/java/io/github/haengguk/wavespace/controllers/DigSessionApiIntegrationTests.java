@@ -162,6 +162,35 @@ class DigSessionApiIntegrationTests {
     }
 
     @Test
+    void 디깅에서_담은_곡의_아티스트도_다음_세션의_시드가_된다() throws Exception {
+        User me = user("dig-saved-seed");
+        long savedItunes = IDS.incrementAndGet();
+        long savedArtist = artist(savedItunes, "담은 가수");
+        long saved = song(savedItunes, "디깅에서 담은 곡");
+        feedback(me, saved, "SAVE", LocalDateTime.now().minusDays(1));
+        digTrack(savedArtist, saved, 1);
+        long otherSong = song(savedItunes, "담은 가수의 다른 곡");
+        digTrack(savedArtist, otherSong, 2);
+        long similarItunes = IDS.incrementAndGet();
+        long similarArtist = artist(similarItunes, "비슷한 가수");
+        link(savedArtist, similarArtist, 1);
+        long similarSong = song(similarItunes, "비슷한 곡");
+        digTrack(similarArtist, similarSong, 1);
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards).doesNotContainKey(trackIdOf(saved));
+        JsonNode similar = cards.get(trackIdOf(similarSong));
+        assertThat(similar.get("source").asText()).isEqualTo("SIMILAR_ARTIST");
+        assertThat(similar.at("/reason/seedArtist/name").asText()).isEqualTo("담은 가수");
+        assertThat(similar.at("/reason/seedKind").asText()).isEqualTo("DIG_SAVE");
+        assertThat(similar.at("/reason/rating").isNull()).isTrue();
+        JsonNode known = cards.get(trackIdOf(otherSong));
+        assertThat(known.get("source").asText()).isEqualTo("KNOWN_ARTIST");
+        assertThat(known.at("/reason/seedKind").asText()).isEqualTo("DIG_SAVE");
+    }
+
+    @Test
     void 이미_판단한_곡과_그_다른_판본_최근에_넘긴_곡_내린_곡은_빠지고_한_아티스트는_한_곡만_나온다() throws Exception {
         User me = user("dig-exclude");
         User other = user("dig-other");

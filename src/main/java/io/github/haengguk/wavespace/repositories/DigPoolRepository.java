@@ -26,7 +26,7 @@ public class DigPoolRepository {
         this.jdbc = jdbc;
     }
 
-    // since 이후 누군가 높게 평가했거나 대표 픽·나중에 듣기에 담은 대상의 아티스트. 가장 최근 흔적 순
+    // since 이후 누군가 높게 평가했거나 대표 픽·나중에 듣기·디깅 담기로 고른 대상의 아티스트. 가장 최근 흔적 순
     public List<ArtistSeed> findSeeds(LocalDateTime since, int minRatingHalf, int limit) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("since", Timestamp.valueOf(since))
@@ -69,6 +69,10 @@ public class DigPoolRepository {
                     SELECT artist.itunes_artist_id, artist.name, saved.created_at
                     FROM listen_later saved JOIN artists artist ON artist.id = saved.artist_id
                     WHERE saved.created_at >= :since
+                    UNION ALL
+                    SELECT song.itunes_artist_id, song.artist, judged.updated_at
+                    FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
+                    WHERE judged.action = 'SAVE' AND judged.updated_at >= :since
                 ) seed
                 WHERE seed.itunes_artist_id IS NOT NULL AND seed.name IS NOT NULL
                 GROUP BY seed.itunes_artist_id

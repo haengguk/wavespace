@@ -21,7 +21,7 @@ public class DigCandidateRepository {
     public record SongRef(Long songId, String title, String artist, Long itunesArtistId) {
     }
 
-    // 내 시드 아티스트. kind는 RATING·PICK·LISTEN_LATER이고 평가가 아니면 ratingHalf는 null
+    // 내 시드 아티스트. kind는 RATING·PICK·LISTEN_LATER·DIG_SAVE이고 평가가 아니면 ratingHalf는 null
     public record SeedRow(Long artistId, Long itunesArtistId, String name, String kind, Integer ratingHalf) {
     }
 
@@ -60,7 +60,8 @@ public class DigCandidateRepository {
         this.jdbc = jdbc;
     }
 
-    // 평가(minRatingHalf 이상) → 대표 픽 → 나중에 듣기 순으로 아티스트마다 하나만 남기고 최근 순. artists에 없는 아티스트는 제외
+    // 평가(minRatingHalf 이상) → 대표 픽 → 나중에 듣기·디깅 담기 순으로 아티스트마다 하나만 남기고 최근 순.
+    // artists에 없는 아티스트는 제외
     public List<SeedRow> findSeeds(Long userId, int minRatingHalf, int limit) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("userId", userId)
@@ -107,6 +108,10 @@ public class DigCandidateRepository {
                         SELECT saved_artist.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
                         FROM listen_later saved JOIN artists saved_artist ON saved_artist.id = saved.artist_id
                         WHERE saved.user_id = :userId
+                        UNION ALL
+                        SELECT song.itunes_artist_id, 'DIG_SAVE', 3, NULL, judged.updated_at
+                        FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
+                        WHERE judged.user_id = :userId AND judged.action = 'SAVE'
                     ) seed
                     JOIN artists artist ON artist.itunes_artist_id = seed.itunes_artist_id
                     ORDER BY artist.id, seed.priority, seed.marked_at DESC
@@ -117,7 +122,7 @@ public class DigCandidateRepository {
                 rs.getString("name"), rs.getString("kind"), (Integer) rs.getObject("rating_half")));
     }
 
-    // 내가 아는 아티스트: 곡·앨범·아티스트 리뷰, 들은 기록, 나중에 듣기, 프로필 픽 중 하나라도 남긴 아티스트
+    // 내가 아는 아티스트: 곡·앨범·아티스트 리뷰, 들은 기록, 나중에 듣기, 디깅 담기, 프로필 픽 중 하나라도 남긴 아티스트
     public Set<Long> findKnownItunesArtistIds(Long userId) {
         List<Long> ids = jdbc.queryForList("""
                 SELECT song.itunes_artist_id FROM reviews review JOIN songs song ON song.id = review.song_id
@@ -143,6 +148,9 @@ public class DigCandidateRepository {
                 UNION
                 SELECT artist.itunes_artist_id FROM listen_later saved JOIN artists artist ON artist.id = saved.artist_id
                 WHERE saved.user_id = :userId
+                UNION
+                SELECT song.itunes_artist_id FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
+                WHERE judged.user_id = :userId AND judged.action = 'SAVE'
                 UNION
                 SELECT song.itunes_artist_id FROM profile_picks pick JOIN songs song ON song.id = pick.song_id
                 WHERE pick.user_id = :userId
