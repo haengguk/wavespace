@@ -61,11 +61,11 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
         event.target.value = ''
         if (!file) return
         if (!file.type.startsWith('image/')) {
-            setError('사진 파일만 올릴 수 있어요.')
+            setError('사진 파일만 올릴 수 있습니다.')
             return
         }
         if (file.size > MAX_SOURCE_BYTES) {
-            setError('20MB 이하 사진만 열 수 있어요.')
+            setError('20MB 이하 사진만 열 수 있습니다.')
             return
         }
         const src = URL.createObjectURL(file)
@@ -79,14 +79,14 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
             setCrop({ image, src })
         } catch {
             URL.revokeObjectURL(src)
-            setError('이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요.')
+            setError('이 사진 형식은 열 수 없습니다. JPG나 PNG로 올려 주세요.')
         }
     }
 
     const handleSaved = (path) => {
         setCrop(null)
         applyChange(path)
-        toast('프로필 사진을 바꿨어요')
+        toast('프로필 사진을 변경했습니다')
     }
 
     const remove = async () => {
@@ -96,11 +96,11 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
             await api.delete('/api/users/me/avatar')
             setMenuOpen(false)
             applyChange(null)
-            toast('프로필 사진을 삭제했어요')
+            toast('프로필 사진을 삭제했습니다')
         } catch (removeError) {
             logError('프로필 사진을 삭제하지 못했습니다.', removeError)
             setMenuOpen(false)
-            setError(removeError.response?.data?.message || '사진을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+            setError(removeError.response?.data?.message || '사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setRemoving(false)
         }

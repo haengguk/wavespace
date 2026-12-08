@@ -42,7 +42,7 @@ export default function ReauthBlock({
             logError('소셜 본인 확인을 시작하지 못했습니다.', err)
             setStartError(isRateLimited(err)
                 ? rateLimitMessage(err, '본인 확인')
-                : err.response?.data?.message || '본인 확인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.')
+                : err.response?.data?.message || '본인 확인을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setBusy(null)
         }
     }
@@ -54,7 +54,7 @@ export default function ReauthBlock({
             {confirmed ? (
                 <p role="status" className="flex items-start gap-3 text-body text-mb-text">
                     <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-mb-accent-text" aria-hidden="true" />
-                    <span>본인 확인을 마쳤어요. {doneHint}</span>
+                    <span>본인 확인을 마쳤습니다. {doneHint}</span>
                 </p>
             ) : (
                 <>
@@ -62,8 +62,8 @@ export default function ReauthBlock({
                         <LockKeyhole className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                         <p className="text-body leading-relaxed text-mb-text">
                             {only
-                                ? `비밀번호 없이 ${only}로 로그인하는 계정이에요. ${action} 전에 ${only}로 한 번 더 로그인해 주세요.`
-                                : `비밀번호 없이 소셜 계정으로 로그인하는 계정이에요. ${action} 전에 연결된 계정으로 한 번 더 로그인해 주세요.`}
+                                ? `비밀번호 없이 ${only}로 로그인하는 계정입니다. ${action} 전에 ${only}로 한 번 더 로그인해 주세요.`
+                                : `비밀번호 없이 소셜 계정으로 로그인하는 계정입니다. ${action} 전에 연결된 계정으로 한 번 더 로그인해 주세요.`}
                         </p>
                     </div>
                     {usable.length > 0 ? (
@@ -83,7 +83,7 @@ export default function ReauthBlock({
                         </div>
                     ) : (
                         <p className="mt-2 text-sm text-mb-text-2 sm:pl-8">
-                            연결된 소셜 로그인을 지금 쓸 수 없어요. 잠시 후 다시 시도해 주세요.
+                            연결된 소셜 로그인을 현재 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.
                         </p>
                     )}
                     <ErrorNotice className="mt-2 sm:pl-8">{notice}</ErrorNotice>

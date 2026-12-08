@@ -98,7 +98,7 @@ export default function PickDialog({
                 requestClose()
             }}
             aria-labelledby="pick-dialog-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(520px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
+            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(520px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[min(620px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
                 <div className="flex items-center justify-between gap-2 pl-5 pr-2 pt-3">

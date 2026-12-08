@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Button, ErrorNotice } from '../ui'
+import { useRef, useState } from 'react'
+import { Button, DialogShell, ErrorNotice } from '../ui'
 import { logError } from '../../utils/logError'
 
 // 열려 있는 동안만 마운트. Esc와 배경 클릭은 취소로 처리하되 요청 중에는 닫지 않음
@@ -8,13 +8,6 @@ export default function LogoutEverywhereDialog({ onConfirm, onCancel }) {
     const cancelRef = useRef(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
-
-    // showModal은 첫 단추(위험한 쪽)에 초점을 주므로 열린 뒤에 취소로 옮김
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        cancelRef.current?.focus()
-    }, [])
 
     const handleConfirm = async () => {
         setBusy(true)
@@ -29,13 +22,14 @@ export default function LogoutEverywhereDialog({ onConfirm, onCancel }) {
     }
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="sheet"
+            preventClose={busy}
+            initialFocusRef={cancelRef}
             onClose={onCancel}
-            onCancel={(event) => { if (busy) event.preventDefault() }}
             aria-labelledby="logout-all-title"
             aria-describedby="logout-all-desc"
-            className="mb-dialog w-[min(440px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <div className="p-5">
                 <h2 id="logout-all-title" className="text-xl font-semibold">모든 기기에서 로그아웃할까요?</h2>
@@ -51,6 +45,6 @@ export default function LogoutEverywhereDialog({ onConfirm, onCancel }) {
                     <Button ref={cancelRef} variant="secondary" disabled={busy} onClick={() => dialogRef.current?.close()}>취소</Button>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

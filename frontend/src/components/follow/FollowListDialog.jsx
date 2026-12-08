@@ -115,7 +115,7 @@ export default function FollowListDialog({ userId, username, initialTab = 'follo
                 requestClose()
             }}
             aria-labelledby="follow-dialog-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(480px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
+            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(480px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
         >
             <div className="flex max-h-[min(640px,calc(100dvh-48px))] flex-col">
                 <div className="flex items-center justify-between gap-2 pl-5 pr-2 pt-3">

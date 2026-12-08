@@ -27,7 +27,7 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
             window.location.assign(socialStartUrl(provider, { intent: 'link' }))
         } catch (err) {
             logError('소셜 계정 연결을 시작하지 못했습니다.', err)
-            setError({ provider, text: err.response?.data?.message || '연결을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.' })
+            setError({ provider, text: err.response?.data?.message || '연결을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
             setBusy(null)
         }
     }
@@ -37,15 +37,15 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
         setError({ provider: null, text: '' })
         try {
             await api.delete(`/api/users/me/identities/${provider}`)
-            toast(`${providerLabel(provider)} 연결을 해제했어요.`)
+            toast(`${providerLabel(provider)} 연결을 해제했습니다.`)
             await onChanged()
         } catch (err) {
             logError('소셜 계정 연결을 해제하지 못했습니다.', err)
             setError({
                 provider,
                 text: err.response?.status === 409
-                    ? '남는 로그인 방법이 없어 해제할 수 없어요. 위 프로필 수정에서 비밀번호를 먼저 설정해 주세요.'
-                    : err.response?.data?.message || '연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.',
+                    ? '남는 로그인 방법이 없어 해제할 수 없습니다. 위 프로필 수정에서 비밀번호를 먼저 설정해 주세요.'
+                    : err.response?.data?.message || '연결을 해제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
             })
         } finally {
             setBusy(null)
@@ -57,8 +57,8 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
             <h2 className="text-xl font-semibold">로그인 연결</h2>
             <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
                 {hasPassword
-                    ? '연결한 계정으로도 로그인할 수 있어요. 연결을 해제해도 아이디와 비밀번호로는 계속 로그인할 수 있어요.'
-                    : '지금은 소셜 계정으로만 로그인해요. 비밀번호를 설정하면 아이디와 비밀번호로도 로그인할 수 있고, 연결을 해제할 수도 있어요.'}
+                    ? '연결한 계정으로도 로그인할 수 있습니다. 연결을 해제해도 아이디와 비밀번호로는 계속 로그인할 수 있습니다.'
+                    : '현재는 소셜 계정으로만 로그인합니다. 비밀번호를 설정하면 아이디와 비밀번호로도 로그인할 수 있고, 연결을 해제할 수도 있습니다.'}
             </p>
 
             <ul className="mt-4 divide-y divide-mb-border">

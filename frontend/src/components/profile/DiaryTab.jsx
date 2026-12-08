@@ -7,14 +7,14 @@ import { usePagedList } from '../../hooks/usePagedList'
 import { formatListenDate, listenDayParts, listenMonthLabel } from '../../utils/listenDate'
 import { targetPath, targetTypeLabel } from '../../utils/listenTarget'
 import { logError } from '../../utils/logError'
-import { formatRating } from '../../utils/rating'
+import { formatAverage, formatRating } from '../../utils/rating'
 import { Button, CoverArt, EmptyState, ErrorNotice, Skeleton } from '../ui'
 import OwnerActions from '../content/OwnerActions'
 import ListenDialog from '../listens/ListenDialog'
 
 const PAGE_SIZE = 30
 
-// 월 머리글 단위로 묶음. 서버가 날짜 내림차순으로 주므로 이어진 같은 달만 합치면 됨
+// 월 머리글 단위로 묶고 기록 수·다시 들음·평균 별점 요약 계산
 function groupByMonth(items) {
     const groups = []
     items.forEach((entry) => {
@@ -26,7 +26,14 @@ function groupByMonth(items) {
             groups.push({ label, entries: [entry] })
         }
     })
-    return groups
+    return groups.map((group) => {
+        const relistens = group.entries.filter((entry) => entry.relisten).length
+        const rated = group.entries.filter((entry) => entry.rating != null)
+        const average = rated.length > 0
+            ? rated.reduce((sum, entry) => sum + Number(entry.rating), 0) / rated.length
+            : null
+        return { ...group, count: group.entries.length, relistens, average }
+    })
 }
 
 function DiaryRow({ entry, mine, confirming, deleting, error, onEdit, onRequestDelete, onConfirmDelete, onCancelDelete }) {
@@ -158,8 +165,28 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
         <div>
             {groupByMonth(diary.items).map((group) => (
                 <section key={group.label} className="mt-6 first:mt-0" aria-label={group.label}>
-                    <h3 className="mb-2 text-base font-semibold text-mb-text">{group.label}</h3>
-                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 className="text-base font-semibold text-mb-text">{group.label}</h3>
+                        <p className="flex items-center gap-2 text-sm tabular-nums text-mb-text-2">
+                            <span>{group.count}건</span>
+                            {group.relistens > 0 && (
+                                <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>다시 들음 {group.relistens}</span>
+                                </>
+                            )}
+                            {group.average != null && (
+                                <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="inline-flex items-center gap-0.5">
+                                        평균 <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
+                                        <b className="font-semibold text-mb-text">{formatAverage(group.average)}</b>
+                                    </span>
+                                </>
+                            )}
+                        </p>
+                    </div>
+                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
                         {group.entries.map((entry) => (
                             <DiaryRow
                                 key={entry.id}

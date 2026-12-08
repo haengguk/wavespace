@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import api from '../api/axios'
 import ProfileSettings from '../components/profile/ProfileSettings'
-import { Button, EmptyState, Skeleton } from '../components/ui'
+import { BackButton, EmptyState, Skeleton } from '../components/ui'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
@@ -78,7 +77,7 @@ export default function ProfileEditPage() {
         const linkError = searchParams.get('linkError')
         if (linkResultHandled.current || (!linked && !linkError)) return
         linkResultHandled.current = true
-        toast(linked ? `${providerLabel(linked)} 계정을 연결했어요.` : linkErrorMessage(linkError))
+        toast(linked ? `${providerLabel(linked)} 계정을 연결했습니다.` : linkErrorMessage(linkError))
         const rest = new URLSearchParams(searchParams)
         ;['linked', 'linkError'].forEach((key) => rest.delete(key))
         setSearchParams(rest, { replace: true })
@@ -99,10 +98,7 @@ export default function ProfileEditPage() {
 
     return (
         <div className="mx-auto max-w-[720px] px-4 pb-16 pt-6 md:px-6">
-            <Button variant="ghost" size="sm" to="/profile" className="-ml-2">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                내 프로필
-            </Button>
+            <BackButton to="/profile" label="내 프로필" />
             <h1 className="mt-2 text-headline font-bold leading-tight text-mb-text">프로필 수정</h1>
 
             <div className="mt-6">

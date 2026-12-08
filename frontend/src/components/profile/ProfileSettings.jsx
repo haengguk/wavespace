@@ -194,7 +194,7 @@ export default function ProfileSettings({
 
     return (
         <div className="space-y-6">
-            <section aria-label="프로필" className="rounded-lg bg-mb-surface p-4 sm:p-6">
+            <section aria-label="프로필" className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-6">
                 <ProfileBanner
                     username={username}
                     loginId={loginId}
@@ -222,10 +222,10 @@ export default function ProfileSettings({
                         <legend className="text-title font-semibold">{hasPassword ? '비밀번호 변경' : '비밀번호 설정'}</legend>
                         <p className="mt-1 text-sm text-mb-text-2">
                             {hasPassword
-                                ? '바꿀 때만 입력하세요. 바꾸면 모든 기기에서 로그아웃돼요.'
+                                ? '바꿀 때만 입력하세요. 변경하면 모든 기기에서 로그아웃됩니다.'
                                 : needsLoginId
-                                    ? '로그인에 쓸 아이디와 비밀번호를 정하면 소셜 계정 없이도 로그인할 수 있어요. 설정하면 모든 기기에서 로그아웃돼요.'
-                                    : '설정하면 아이디와 비밀번호로도 로그인할 수 있어요. 설정하면 모든 기기에서 로그아웃돼요.'}
+                                    ? '로그인에 쓸 아이디와 비밀번호를 정하면 소셜 계정 없이도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'
+                                    : '설정하면 아이디와 비밀번호로도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'}
                         </p>
                         {socialOnly && (
                             <div className="mt-3">
@@ -256,7 +256,7 @@ export default function ProfileSettings({
                                     />
                                 </FieldBox>
                                 <p id="profile-login-id-hint" className="mt-1 text-sm text-mb-text-2">
-                                    다른 사람에게 보이지 않고 나중에 바꿀 수 없어요. {LOGIN_ID_HINT}
+                                    다른 사람에게 보이지 않으며 나중에 바꿀 수 없습니다. {LOGIN_ID_HINT}
                                 </p>
                             </>
                         )}
@@ -330,7 +330,7 @@ export default function ProfileSettings({
                 <h2 className="text-xl font-semibold">로그인 유지</h2>
                 <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
                     이 기기는 로그인한 채로 최대 30일 유지됩니다. 공용 기기에서 로그인했거나 기기를 잃어버렸다면
-                    모든 기기에서 로그아웃해 로그인 유지를 끊을 수 있어요.
+                    모든 기기에서 로그아웃해 로그인 유지를 끊을 수 있습니다.
                 </p>
                 <Button variant="secondary" className="mt-4" onClick={() => setLogoutAllOpen(true)}>모든 기기에서 로그아웃</Button>
             </Card>
@@ -359,7 +359,7 @@ export default function ProfileSettings({
                             </>
                         ) : (
                             <>
-                                <p className="text-title font-semibold">탈퇴하면 되돌릴 수 없어요.</p>
+                                <p className="text-title font-semibold">탈퇴하면 되돌릴 수 없습니다.</p>
                                 <div className="mt-3">
                                     <ReauthBlock
                                         section="withdraw"

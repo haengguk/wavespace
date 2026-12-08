@@ -1,26 +1,24 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { LoaderCircle } from 'lucide-react'
+import DialogShell from '../ui/DialogShell'
 
 const ROW = 'flex min-h-12 w-full items-center justify-center gap-2 border-t border-mb-border text-title font-semibold hover:bg-mb-surface-2 disabled:cursor-not-allowed disabled:opacity-50'
 
-// 사진이 있을 때 업로드와 삭제 중 고르는 창. 위에서 아래로 한 줄씩 누르는 목록형
+// 사진이 있을 때 업로드와 삭제 중 고르는 창. 모바일에서는 하단 바텀 시트로 열림
 export default function AvatarActionDialog({ removing, onUpload, onRemove, onCancel }) {
     const dialogRef = useRef(null)
     const uploadRef = useRef(null)
 
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        uploadRef.current?.focus()
-    }, [])
-
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="sheet"
+            sizeClass="w-[min(360px,calc(100%-32px))]"
+            preventClose={removing}
+            initialFocusRef={uploadRef}
             onClose={onCancel}
-            onCancel={(event) => { if (removing) event.preventDefault() }}
             aria-labelledby="avatar-action-title"
-            className="mb-dialog w-[min(360px,calc(100%-32px))] overflow-hidden rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
+            className="overflow-hidden"
         >
             <h2 id="avatar-action-title" className="px-5 py-5 text-center text-xl font-semibold">프로필 사진 바꾸기</h2>
             <button ref={uploadRef} type="button" onClick={onUpload} disabled={removing} className={`${ROW} text-mb-accent-text`}>
@@ -33,6 +31,6 @@ export default function AvatarActionDialog({ removing, onUpload, onRemove, onCan
             <button type="button" onClick={() => dialogRef.current?.close()} disabled={removing} className={`${ROW} font-normal text-mb-text`}>
                 취소
             </button>
-        </dialog>
+        </DialogShell>
     )
 }

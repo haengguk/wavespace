@@ -1,9 +1,9 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, MessageSquareText } from 'lucide-react'
+import { MessageSquareText } from 'lucide-react'
 import { useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import { Button, Card, EmptyState, ErrorNotice, RatingStars, Select, Skeleton, SubjectArt } from '../components/ui'
+import { BackButton, Button, Card, EmptyState, ErrorNotice, RatingStars, Select, Skeleton, SubjectArt } from '../components/ui'
 import { PROFILE_CONTAINER } from '../components/profile/profileLayout'
 import { formatRating } from '../utils/rating'
 import { reviewSubject } from '../utils/reviewSubject'
@@ -114,13 +114,10 @@ export default function RatingHistoryPage() {
     const filtered = Boolean(sort || type)
 
     return (
-        <div className={`${PROFILE_CONTAINER} pb-16 pt-6`}>
-            <Button variant="ghost" className="-ml-3" to={`/users/${userId}`}>
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                {username ?? '프로필'}
-            </Button>
+        <div className={`${PROFILE_CONTAINER} pb-8 pt-2 md:pb-16 md:pt-6`}>
+            <BackButton to={`/users/${userId}`} label={username ?? '프로필'} />
 
-            <h1 className="mt-2 text-headline font-bold leading-tight text-mb-text">
+            <h1 className="mt-1 text-headline font-bold leading-tight text-mb-text md:mt-2">
                 {username ? `${username}의 평가 기록` : '평가 기록'}
             </h1>
             {profile.state === 'error' && <ErrorNotice className="mt-2">회원 정보를 불러오지 못했습니다.</ErrorNotice>}

@@ -132,7 +132,7 @@ function UserProfileView({ userId }) {
                 )}
             />
             {/* 머리 띠 아래 본문. 첫 구역이 mt-6을 가져 띠와 32px 간격 */}
-            <div className={`${PROFILE_CONTAINER} pb-16 pt-2`}>
+            <div className={`${PROFILE_CONTAINER} pb-8 pt-2 md:pb-16`}>
 
             <ProfilePicks userId={userId} />
 

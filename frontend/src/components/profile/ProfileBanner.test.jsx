@@ -128,7 +128,7 @@ describe('ProfileBanner', () => {
 
         await events.upload(fileInput(container), new File(['raw'], 'me.heic', { type: 'image/heic' }))
 
-        expect(await screen.findByText('이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요.')).toBeInTheDocument()
+        expect(await screen.findByText('이 사진 형식은 열 수 없습니다. JPG나 PNG로 올려 주세요.')).toBeInTheDocument()
         expect(screen.queryByRole('heading', { name: '사진 자르기' })).not.toBeInTheDocument()
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picked')
     })
@@ -167,7 +167,7 @@ describe('ProfileBanner', () => {
         expect(field).toHaveFocus()
         await events.clear(field)
         await events.type(field, '새파도')
-        expect(await screen.findByText('사용할 수 있는 이름이에요.')).toBeInTheDocument()
+        expect(await screen.findByText('사용할 수 있는 이름입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '바꾸기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me/username', { username: '새파도' })
@@ -183,7 +183,7 @@ describe('ProfileBanner', () => {
         await events.click(screen.getByRole('button', { name: '바꾸기' }))
 
         expect(api.put).not.toHaveBeenCalled()
-        expect(screen.getByText('지금 쓰고 있는 사용자 이름이에요.')).toBeInTheDocument()
+        expect(screen.getByText('지금 쓰고 있는 사용자 이름입니다.')).toBeInTheDocument()
     })
 
     it('변경 간격이 지나기 전에는 이름 변경 대신 다시 바꿀 수 있는 때를 보임', () => {

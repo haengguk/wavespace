@@ -49,7 +49,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
         setSending(true)
         try {
             await api.post('/api/users/me/email/verification')
-            toast('인증 메일을 보냈어요. 메일함을 확인해 주세요.')
+            toast('인증 메일을 보냈습니다. 메일함을 확인해 주세요.')
         } catch (err) {
             logError('인증 메일을 다시 보내지 못했습니다.', err)
             toast(failureMessage(err, '인증 메일 요청'))
@@ -89,7 +89,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
             reauth?.onConsumed()
             close()
             onChanged?.()
-            toast('인증 메일을 보냈어요. 메일함을 확인해 주세요.')
+            toast('인증 메일을 보냈습니다. 메일함을 확인해 주세요.')
         } catch (err) {
             logError('이메일을 바꾸지 못했습니다.', err)
             if (reauth && isReauthRequired(err)) {
@@ -107,7 +107,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
         <Card className="p-5">
             <h2 className="text-xl font-semibold">이메일</h2>
             <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                인증된 이메일로 아이디와 비밀번호를 찾을 수 있어요. 이메일은 다른 이용자에게 보이지 않습니다.
+                인증된 이메일로 아이디와 비밀번호를 찾을 수 있습니다. 이메일은 다른 이용자에게 보이지 않습니다.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -123,13 +123,13 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                         )}
                     </>
                 ) : (
-                    <p className="text-body text-mb-text-2">등록된 이메일이 없어요.</p>
+                    <p className="text-body text-mb-text-2">등록된 이메일이 없습니다.</p>
                 )}
             </div>
 
             {pendingEmail && (
                 <p role="status" className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                    {pendingEmail}로 인증 메일을 보냈어요. 그 주소를 인증하기 전까지는 지금 이메일이 그대로 쓰입니다.
+                    {pendingEmail}로 인증 메일을 보냈습니다. 그 주소를 인증하기 전까지는 현재 이메일이 그대로 유지됩니다.
                 </p>
             )}
 
@@ -162,7 +162,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                         autoComplete="email"
                         aria-describedby="profile-email-hint"
                     />
-                    <p id="profile-email-hint" className="mt-1 text-sm text-mb-text-2">{EMAIL_HINT} 인증 메일을 보내 드려요.</p>
+                    <p id="profile-email-hint" className="mt-1 text-sm text-mb-text-2">{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>
 
                     {needsPassword && (
                         <>

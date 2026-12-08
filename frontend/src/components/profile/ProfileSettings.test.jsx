@@ -41,7 +41,7 @@ describe('ProfileSettings', () => {
         api.put.mockResolvedValue({ data: { bio: '' } })
         const { events, auth } = renderWithProviders(<ProfileSettings {...socialOnly} {...confirmedIn('password')} />, user)
 
-        expect(screen.getByText(/본인 확인을 마쳤어요/)).toBeInTheDocument()
+        expect(screen.getByText(/본인 확인을 마쳤습니다/)).toBeInTheDocument()
 
         await events.type(screen.getByLabelText('새 비밀번호'), 'secret-pass')
         await events.type(screen.getByLabelText('새 비밀번호 확인'), 'secret-pass')
@@ -95,7 +95,7 @@ describe('ProfileSettings', () => {
             user,
         )
 
-        expect(screen.getByRole('alert')).toHaveTextContent('다른 소셜 계정으로 로그인했어요')
+        expect(screen.getByRole('alert')).toHaveTextContent('다른 소셜 계정으로 로그인했습니다')
         expect(screen.getByLabelText('새 비밀번호')).toBeDisabled()
     })
 
@@ -110,7 +110,7 @@ describe('ProfileSettings', () => {
         await events.type(screen.getByLabelText('새 비밀번호 확인'), 'secret-pass')
         await events.click(screen.getByRole('button', { name: '변경 저장' }))
 
-        expect(await screen.findByText('본인 확인 시간이 지났어요. 다시 확인해 주세요.')).toBeInTheDocument()
+        expect(await screen.findByText('본인 확인 시간이 지났습니다. 다시 확인해 주세요.')).toBeInTheDocument()
         expect(screen.getByLabelText('새 비밀번호')).toBeDisabled()
         expect(screen.getByRole('button', { name: '구글로 확인하기' })).toBeInTheDocument()
         expect(auth.logout).not.toHaveBeenCalled()
