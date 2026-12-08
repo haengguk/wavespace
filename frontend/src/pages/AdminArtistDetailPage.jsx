@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import {
     adminArtistUrl, assignArtistMedia, changeArtistBannerFocus, releaseArtistMedia,
 } from '../api/admin'
 import { commonsNameOf, photoStateLabel } from '../components/admin/artistMediaLabels'
-import { ArtistPhotoCredit, Button, Card, ErrorNotice, Skeleton } from '../components/ui'
+import { ArtistPhotoCredit, BackButton, Button, Card, ErrorNotice, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import {
@@ -188,9 +188,7 @@ export default function AdminArtistDetailPage() {
 
     return (
         <div className="pt-6">
-            <Link to="/admin/artists" className="inline-flex items-center gap-1 rounded text-sm text-mb-text-2 hover:text-mb-text">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> 아티스트 목록
-            </Link>
+            <BackButton to="/admin/artists" label="아티스트 목록" />
             {fetched.error && !detail && (
                 <div className="mt-6 flex items-center gap-2">
                     <ErrorNotice>아티스트 정보를 불러오지 못했습니다.</ErrorNotice>

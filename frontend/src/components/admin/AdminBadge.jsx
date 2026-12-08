@@ -1,18 +1,18 @@
 import { UserRound } from 'lucide-react'
 import { suspensionUntilText } from './userLabels'
 
-// 같은 크기(12px Badge)에 코발트 진하기만 다르게. strong은 지금 손볼 상태, soft는 역할, plain은 끝난 상태·유형
+// 같은 크기에 코발트 진하기만 다르게 구분. strong은 지금 손볼 상태, soft는 역할, plain은 끝난 상태·유형
 const TONES = {
     strong: 'bg-mb-accent text-white',
     soft: 'bg-mb-accent-soft text-mb-accent-text',
     plain: 'bg-mb-surface-2 text-mb-text-2',
 }
 
-// onGround: 회색 페이지 바탕 위에 놓일 때. plain의 surface-2가 바탕과 거의 같아 모양이 사라지므로 흰 칩으로
+// onGround: 따뜻한 종이 바탕 위에 놓일 때 plain의 surface-2가 바탕과 가까워 흰 칩과 1px 테두리로 구분
 export default function AdminBadge({ tone = 'plain', onGround = false, className = '', children }) {
-    const toneClass = onGround && tone === 'plain' ? 'bg-mb-surface text-mb-text-2' : TONES[tone]
+    const toneClass = onGround && tone === 'plain' ? 'border border-mb-border/80 bg-mb-surface text-mb-text-2' : TONES[tone]
     return (
-        <span className={`inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-xs font-semibold ${toneClass} ${className}`}>
+        <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm font-semibold ${toneClass} ${className}`}>
             {children}
         </span>
     )

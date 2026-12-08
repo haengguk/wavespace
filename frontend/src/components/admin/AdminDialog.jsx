@@ -34,7 +34,7 @@ export default function AdminDialog({
             onCancel={(event) => { if (busy) event.preventDefault() }}
             aria-labelledby={titleId}
             aria-describedby={descId}
-            className="mb-dialog w-[min(480px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
+            className="mb-dialog w-[min(480px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <form
                 className="p-5"

@@ -13,7 +13,7 @@ import {
     formatMonthDay,
 } from '../../../utils/adminStats'
 
-const CARD = 'rounded-lg bg-mb-surface'
+const CARD = 'rounded-lg border border-mb-border/80 bg-mb-surface'
 const ROW_LINK = 'flex min-h-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] md:px-5'
 
 export function SectionTitle({ id, children }) {
@@ -135,7 +135,7 @@ export function OverviewSkeleton() {
         <div aria-busy="true">
             <Skeleton height={48} borderRadius={8} />
             <Skeleton width={180} className="mt-8" />
-            <div className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg md:grid-cols-4">
+            <div className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-mb-border/80 bg-mb-border md:grid-cols-4">
                 {Array.from({ length: 4 }, (_, index) => (
                     <div key={index} className="bg-mb-surface px-4 py-4 md:px-5">
                         <Skeleton width={48} height={26} />

@@ -21,7 +21,7 @@ const GROUPS = [
     { key: 'CLEANUP', title: '정리' },
 ]
 
-const CARD = 'rounded-lg bg-mb-surface'
+const CARD = 'rounded-lg border border-mb-border/80 bg-mb-surface'
 
 // 기기 시각 기준 YYYY-MM-DD. 서버 시각 문자열과 같은 달력으로 비교
 function dayOf(time) {

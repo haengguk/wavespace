@@ -122,7 +122,7 @@ export default function AdminUserDetailPage() {
                     </header>
 
                     {user.status === 'SUSPENDED' && (
-                        <p className="mt-4 rounded-lg bg-mb-surface px-4 py-3 text-body text-mb-text md:px-5">
+                        <p className="mt-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-body text-mb-text md:px-5">
                             <b className="font-semibold">{suspensionUntilText(user.suspendedUntil)} 정지 중</b>
                             {user.suspensionReason && <span className="text-mb-text-2"> · 사유: {user.suspensionReason}</span>}
                         </p>

@@ -45,6 +45,12 @@ export default function AdminLayout() {
         indicator.style.opacity = '1'
         indicator.style.left = `${link.offsetLeft}px`
         indicator.style.right = `${list.clientWidth - link.offsetLeft - link.offsetWidth}px`
+        if (list.scrollWidth > list.clientWidth) {
+            const linkLeft = link.offsetLeft
+            const linkRight = linkLeft + link.offsetWidth
+            if (linkLeft < list.scrollLeft) list.scrollLeft = linkLeft
+            else if (linkRight > list.scrollLeft + list.clientWidth) list.scrollLeft = linkRight - list.clientWidth
+        }
         previousIndexRef.current = activeIndex
     }, [activeIndex])
 
@@ -67,19 +73,19 @@ export default function AdminLayout() {
 
     return (
         <div className="mx-auto max-w-[960px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
-            <nav aria-label="관리 메뉴" className="relative">
-                <ul ref={listRef} className="flex border-b border-mb-border">
+            <nav aria-label="관리 메뉴">
+                <ul ref={listRef} className="relative flex overflow-x-auto border-b border-mb-border">
                     {LINKS.map((link, index) => {
                         const reports = link.path === '/admin/reports'
                         const label = reports && pending > 0 ? `${link.name}, 처리 대기 ${pending}건` : undefined
                         return (
-                            <li key={link.path} className="flex min-w-0 flex-1 sm:flex-none">
+                            <li key={link.path} className="flex flex-none">
                                 <NavLink
                                     ref={(node) => { linkRefs.current[index] = node }}
                                     to={link.path}
                                     end={link.end}
                                     aria-label={label}
-                                    className={({ isActive }) => `flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap px-1 py-3 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] sm:px-4 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+                                    className={({ isActive }) => `flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-3 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] sm:px-4 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`}
                                 >
                                     {link.name}
                                     {reports && <CountBadge count={pending} />}
@@ -87,12 +93,12 @@ export default function AdminLayout() {
                             </li>
                         )
                     })}
+                    <span
+                        ref={indicatorRef}
+                        aria-hidden="true"
+                        className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
+                    />
                 </ul>
-                <span
-                    ref={indicatorRef}
-                    aria-hidden="true"
-                    className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
-                />
             </nav>
             {/* 탭을 옮길 때 다음 화면 조각만 기다리고 탭 줄은 그대로 */}
             <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>

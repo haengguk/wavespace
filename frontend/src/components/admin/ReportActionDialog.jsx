@@ -53,7 +53,7 @@ export default function ReportActionDialog({ group, action, note, suspend, reaso
             onCancel={(event) => { if (busy) event.preventDefault() }}
             aria-labelledby={titleId}
             aria-describedby={descId}
-            className="mb-dialog w-[min(480px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
+            className="mb-dialog w-[min(480px,calc(100%-32px))] rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <div className="p-5">
                 <h2 id={titleId} className="text-xl font-semibold">{title}</h2>

@@ -12,7 +12,7 @@ import {
     summarizeReasons,
 } from './reportLabels'
 
-const BADGE = 'inline-flex h-6 items-center rounded-md bg-mb-surface-2 px-2 text-xs font-semibold text-mb-text-2'
+const BADGE = 'inline-flex h-7 items-center rounded-md bg-mb-surface-2 px-2 text-sm font-semibold text-mb-text-2'
 
 function suspensionText(until, now) {
     if (!until || new Date(until).getTime() <= now) return ''

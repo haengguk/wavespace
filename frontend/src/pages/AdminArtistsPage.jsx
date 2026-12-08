@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { adminArtistsUrl } from '../api/admin'
-import { Button, EmptyState, ErrorNotice, Pagination, Skeleton } from '../components/ui'
+import { Button, EmptyState, ErrorNotice, Pagination, SearchInput, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { photoStateLabel } from '../components/admin/artistMediaLabels'
@@ -13,47 +12,16 @@ const PAGE_SIZE = 20
 const MAX_QUERY = 100
 
 function ArtistSearch({ value, onChange }) {
-    const [input, setInput] = useState(value)
-    const [syncedValue, setSyncedValue] = useState(value)
-    const timerRef = useRef(null)
-
-    // 뒤로 가기처럼 주소가 바뀌면 입력칸도 맞춤
-    if (value !== syncedValue) {
-        setSyncedValue(value)
-        setInput(value)
-    }
-
-    useEffect(() => () => clearTimeout(timerRef.current), [])
-
     return (
-        <form
-            role="search"
-            aria-label="아티스트 검색"
-            onSubmit={(event) => {
-                event.preventDefault()
-                clearTimeout(timerRef.current)
-                onChange(input.trim())
-            }}
-            className="relative min-w-0 flex-1 md:max-w-md"
-        >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
-            <input
-                type="search"
-                value={input}
-                maxLength={MAX_QUERY}
-                onChange={(event) => {
-                    const next = event.target.value
-                    setInput(next)
-                    clearTimeout(timerRef.current)
-                    timerRef.current = setTimeout(() => onChange(next.trim()), 400)
-                }}
-                placeholder="아티스트 이름"
-                aria-label="이름으로 아티스트 검색"
-                autoComplete="off"
-                spellCheck={false}
-                className="h-11 w-full rounded-lg bg-mb-surface pl-9 pr-3 text-base text-mb-text placeholder:text-mb-text-2 md:text-body"
-            />
-        </form>
+        <SearchInput
+            value={value}
+            onChange={onChange}
+            maxLength={MAX_QUERY}
+            placeholder="아티스트 이름"
+            label="이름으로 아티스트 검색"
+            formLabel="아티스트 검색"
+            className="min-w-0 flex-1 md:max-w-md"
+        />
     )
 }
 
@@ -119,7 +87,7 @@ export default function AdminArtistsPage() {
                     </div>
                 )}
                 {!data && !artists.error && (
-                    <div className="overflow-hidden rounded-lg bg-mb-surface" aria-busy="true">
+                    <div className="overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-busy="true">
                         {Array.from({ length: 6 }, (_, index) => (
                             <div key={index} className="border-b border-mb-border px-4 py-3 last:border-b-0 md:px-5">
                                 <Skeleton height={18} width="35%" />
@@ -138,7 +106,7 @@ export default function AdminArtistsPage() {
                 )}
                 {data && !artists.error && items.length > 0 && (
                     <div className="mb-results" aria-busy={artists.busy}>
-                        <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                        <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
                             {items.map((artist) => <ArtistRow key={artist.id} artist={artist} />)}
                         </ul>
                         {data.totalPages > 1 && (
