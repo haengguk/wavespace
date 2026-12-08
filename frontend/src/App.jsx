@@ -38,6 +38,7 @@ const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
 const ArtistPage = lazy(() => import('./pages/ArtistPage'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const SongsPage = lazy(() => import('./pages/SongsPage'))
+const DigPage = lazy(() => import('./pages/DigPage'))
 const SongDetailPage = lazy(() => import('./pages/SongDetailPage'))
 const AlbumDetailPage = lazy(() => import('./pages/AlbumDetailPage'))
 const ReviewDetailPage = lazy(() => import('./pages/ReviewDetailPage'))
@@ -190,6 +191,8 @@ function App() {
             <Route path="/find-account" element={<FindAccountPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/songs" element={<SongsPage />} />
+            <Route path="/dig" element={<DigPage />} />
+            <Route path="/dig/saved" element={<DigPage />} />
             <Route path="/songs/:itunesTrackId" element={<NumericRoute param="itunesTrackId" remount><SongDetailPage /></NumericRoute>} />
             <Route path="/albums/:itunesCollectionId" element={<NumericRoute param="itunesCollectionId" remount><AlbumDetailPage /></NumericRoute>} />
             <Route path="/reviews" element={<ReviewsPage />} />

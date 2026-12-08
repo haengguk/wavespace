@@ -1,0 +1,395 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { LoaderCircle } from 'lucide-react'
+import api from '../../api/axios'
+import { feedbackBody, fetchDigSession, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
+import { usePlayer } from '../../context/playerState'
+import { useToast } from '../../context/toastState'
+import { withAndParticle, withObjectParticle } from '../../utils/korean'
+import { logError } from '../../utils/logError'
+import { notifyReviewSaved } from '../../utils/reviewEvents'
+import { Button, CoverArt, ErrorNotice, Skeleton } from '../ui'
+import DigActions from './DigActions'
+import DigDeck from './DigDeck'
+import DigSummary from './DigSummary'
+import { focusOnMount } from './focusOnMount'
+
+const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
+
+const PREPARING_RETRY_MS = 2500
+const SAVE_FAILED = '판단을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+
+const isEditableTarget = (target) => {
+    if (!target || target.nodeType !== 1) return false
+    if (target.isContentEditable) return true
+    return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) && target.type !== 'range'
+}
+
+const seedName = (session) => session?.seedArtist?.name
+
+function Panel({ children, className = '' }) {
+    return <section className={`rounded-lg border border-mb-border/80 bg-mb-surface p-5 sm:p-6 ${className}`}>{children}</section>
+}
+
+// 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림
+export default function DigSession() {
+    const [searchParams] = useSearchParams()
+    const seed = searchParams.get('seed')
+    const player = usePlayer()
+    const { play, stopHidden } = player
+    const toast = useToast()
+
+    const [phase, setPhase] = useState('loading')
+    const [error, setError] = useState('')
+    const [session, setSession] = useState(null)
+    const [index, setIndex] = useState(0)
+    const [judgments, setJudgments] = useState([])
+    const [canUndo, setCanUndo] = useState(false)
+    const [leaving, setLeaving] = useState(null)
+    const [rateCard, setRateCard] = useState(null)
+    const [announce, setAnnounce] = useState('')
+    const [nextSession, setNextSession] = useState(null)
+    const [loadKey, setLoadKey] = useState(0)
+    const busyRef = useRef(false)
+    const ratedRef = useRef(null)
+
+    const cards = session?.cards ?? []
+    const total = cards.length
+    const finished = phase === 'playing' && total > 0 && index >= total
+
+    const playCard = useCallback((card) => {
+        if (card) play([toDigQueueItem(card)], 0, { hideBar: true })
+        else stopHidden()
+    }, [play, stopHidden])
+
+    // 아티스트 시드의 곡을 아직 모으는 중이면 한 번만 다시 물음
+    useEffect(() => {
+        let active = true
+        const params = seed ? { seed } : {}
+        fetchDigSession(params)
+            .then((data) => {
+                if (!active || data.status !== 'PREPARING') return data
+                setSession(data)
+                setPhase('preparing')
+                return new Promise((resolve) => { window.setTimeout(resolve, PREPARING_RETRY_MS) })
+                    .then(() => (active ? fetchDigSession(params) : null))
+            })
+            .then((data) => {
+                if (!active || !data) return
+                setSession(data)
+                if (data.status === 'READY' && data.cards?.length) setPhase('ready')
+                else if (data.status === 'PREPARING') setPhase('preparing-stalled')
+                else setPhase('empty')
+            })
+            .catch((loadError) => {
+                if (!active) return
+                logError('디깅 세션을 불러오지 못했습니다.', loadError)
+                const status = loadError.response?.status
+                if (status === 404) {
+                    setPhase('missing')
+                    return
+                }
+                setError(status === 503
+                    ? '지금은 미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+                    : '디깅할 곡을 불러오지 못했습니다.')
+                setPhase('error')
+            })
+        return () => { active = false }
+    }, [seed, loadKey])
+
+    const load = () => {
+        setPhase('loading')
+        setError('')
+        setLoadKey((key) => key + 1)
+    }
+
+    // 화면을 떠나면 이 화면이 하단 바 없이 틀던 곡만 정지
+    useEffect(() => () => stopHidden(), [stopHidden])
+
+    // 한 판이 끝나면 다음 판을 미리 받아 [한 번 더] 클릭 안에서 바로 첫 곡을 재생
+    useEffect(() => {
+        if (!finished) return undefined
+        let alive = true
+        fetchDigSession(seed ? { seed } : {})
+            .then((data) => { if (alive) setNextSession(data) })
+            .catch(() => {})
+        return () => { alive = false }
+    }, [finished, seed])
+
+    const start = (nextCards) => {
+        busyRef.current = false
+        setIndex(0)
+        setJudgments([])
+        setCanUndo(false)
+        setLeaving(null)
+        setPhase('playing')
+        playCard(nextCards[0])
+        setAnnounce(`${nextCards.length}곡 디깅을 시작합니다. 첫 곡: ${nextCards[0].song.title}`)
+    }
+
+    // 요약 목록을 내려 [한 번 더]를 누르면 새 카드가 머리글 아래에 가리므로 맨 위로
+    const again = () => {
+        window.scrollTo({ top: 0 })
+        if (nextSession?.status === 'READY' && nextSession.cards?.length) {
+            setSession(nextSession)
+            setNextSession(null)
+            start(nextSession.cards)
+            return
+        }
+        setNextSession(null)
+        load()
+    }
+
+    const judge = (action) => {
+        if (busyRef.current || phase !== 'playing' || index >= total) return
+        const card = cards[index]
+        const next = cards[index + 1]
+        const previousCanUndo = canUndo
+        busyRef.current = true
+        playCard(next)
+        setLeaving({ card, dir: action === 'SAVE' ? 'right' : 'left', key: `${card.song.itunesTrackId}-${judgments.length}` })
+        setJudgments((list) => [...list, { card, action }])
+        setIndex(index + 1)
+        setCanUndo(true)
+        const done = action === 'SAVE' ? `${withObjectParticle(card.song.title)} 디깅한 곡에 담았습니다.` : `${withObjectParticle(card.song.title)} 넘겼습니다.`
+        setAnnounce(next ? `${done} 다음 곡: ${next.song.title}` : `${done} 마지막 곡이었습니다.`)
+        saveDigFeedback(card.song.itunesTrackId, feedbackBody(card, action))
+            .catch((saveError) => {
+                logError('디깅 판단을 저장하지 못했습니다.', saveError)
+                setJudgments((list) => list.slice(0, -1))
+                setIndex(index)
+                setCanUndo(previousCanUndo)
+                setLeaving(null)
+                playCard(card)
+                toast(SAVE_FAILED)
+            })
+            .finally(() => { busyRef.current = false })
+    }
+
+    // 직전 한 장만 되돌림. 화면과 재생을 먼저 돌려 클릭 안에서 재생을 시작하고, 실패하면 다시 앞으로
+    const undo = () => {
+        if (busyRef.current || !canUndo || phase !== 'playing') return
+        const last = judgments[judgments.length - 1]
+        if (!last || last.action === 'RATE') return
+        const back = index - 1
+        busyRef.current = true
+        setJudgments((list) => list.slice(0, -1))
+        setIndex(back)
+        setCanUndo(false)
+        setLeaving(null)
+        playCard(last.card)
+        setAnnounce(`${last.card.song.title} 카드로 돌아왔습니다.`)
+        undoDigFeedback(last.card.song.itunesTrackId)
+            .catch((undoError) => {
+                logError('디깅 판단을 되돌리지 못했습니다.', undoError)
+                setJudgments((list) => [...list, last])
+                setIndex(back + 1)
+                setCanUndo(true)
+                playCard(cards[back + 1])
+                toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            })
+            .finally(() => { busyRef.current = false })
+    }
+
+    const openRate = () => {
+        if (busyRef.current || phase !== 'playing' || index >= total) return
+        ratedRef.current = null
+        setRateCard(cards[index])
+    }
+
+    const submitRating = async (rating, comment, listen, headline) => {
+        const card = rateCard
+        if (!card) return ''
+        const { song } = card
+        const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
+        try {
+            await api.post('/api/reviews', {
+                itunesTrackId: song.itunesTrackId,
+                title: song.title,
+                artist: song.artist,
+                imageUrl: song.imageUrl,
+                rating,
+                headline,
+                comment,
+                ...listenFields,
+            })
+        } catch (submitError) {
+            logError('디깅 평가를 저장하지 못했습니다.', submitError)
+            return submitError.response?.data?.message || '평가를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        }
+        notifyReviewSaved()
+        ratedRef.current = { card, rating, listened: Boolean(listen) }
+        // 리뷰가 저장됐으면 이 곡은 다음 판부터 어차피 빠지므로 판단 기록 실패는 막지 않음
+        saveDigFeedback(song.itunesTrackId, feedbackBody(card, 'RATE'))
+            .catch((feedbackError) => logError('디깅 평가 기록을 남기지 못했습니다.', feedbackError))
+        return ''
+    }
+
+    const closeRating = () => {
+        setRateCard(null)
+        const rated = ratedRef.current
+        ratedRef.current = null
+        if (!rated) return
+        const next = cards[index + 1]
+        playCard(next)
+        setLeaving({ card: rated.card, dir: 'up', key: `${rated.card.song.itunesTrackId}-${judgments.length}` })
+        setJudgments((list) => [...list, { card: rated.card, action: 'RATE', rating: rated.rating }])
+        setIndex(index + 1)
+        setCanUndo(false)
+        setAnnounce(next ? `평가를 남겼습니다. 다음 곡: ${next.song.title}` : '평가를 남겼습니다. 마지막 곡이었습니다.')
+        toast(rated.listened ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다')
+    }
+
+    // 최신 처리 함수를 단축키 처리에서 읽도록 보관. 렌더 중에는 쓰지 않고 그린 뒤 갱신
+    const handlersRef = useRef(null)
+    useEffect(() => {
+        handlersRef.current = { judge, openRate, undo }
+    })
+
+    const keyboardActive = phase === 'playing' && index < total && !rateCard
+    useEffect(() => {
+        if (!keyboardActive) return undefined
+        const handleKeyDown = (event) => {
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+            const target = event.target
+            if (isEditableTarget(target)) return
+            if (document.querySelector('dialog[open]')) return
+            const onSlider = Boolean(target?.closest?.('input[type="range"], [role="slider"], [role="tab"]'))
+            const handlers = handlersRef.current
+            if (event.key === 'ArrowRight' && !onSlider) {
+                event.preventDefault()
+                handlers.judge('SAVE')
+            } else if (event.key === 'ArrowLeft' && !onSlider) {
+                event.preventDefault()
+                handlers.judge('SKIP')
+            } else if (event.key === 'ArrowUp' && !onSlider && !target?.closest?.('button, a')) {
+                event.preventDefault()
+                handlers.openRate()
+            } else if ((event.key === 'z' || event.key === 'Z') && !event.shiftKey) {
+                event.preventDefault()
+                handlers.undo()
+            }
+        }
+        document.addEventListener('keydown', handleKeyDown)
+        return () => document.removeEventListener('keydown', handleKeyDown)
+    }, [keyboardActive])
+
+    const clearLeaving = useCallback(() => setLeaving(null), [])
+
+    const modeLabel = seedName(session) ? `${withAndParticle(seedName(session))} 비슷한 아티스트` : '내 취향'
+
+    let body
+    if (phase === 'loading') {
+        body = (
+            <Panel>
+                <div aria-busy="true">
+                    <Skeleton height={56} width={152} borderRadius={4} />
+                    <Skeleton height={24} width="70%" className="mt-4" />
+                    <Skeleton height={18} width="55%" className="mt-2" />
+                </div>
+                <Button disabled className="mt-5 w-full">
+                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    불러오는 중
+                </Button>
+            </Panel>
+        )
+    } else if (phase === 'ready') {
+        const readyLine = seedName(session)
+            ? `${withAndParticle(seedName(session))} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
+            : `오늘 준비된 곡이 ${total}곡 있습니다.`
+        body = (
+            <Panel>
+                <div className="flex -space-x-3" aria-hidden="true">
+                    {cards.slice(0, 3).map((card) => (
+                        <CoverArt key={card.song.itunesTrackId} src={card.song.imageUrl} alt="" size={56} className="ring-2 ring-mb-surface" />
+                    ))}
+                </div>
+                <h2 className="mt-4 text-section font-bold text-mb-text">{readyLine}</h2>
+                <p className="mt-1 text-body text-mb-text-2">한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.</p>
+                <Button onClick={() => start(cards)} className="mt-5 w-full">디깅 시작</Button>
+            </Panel>
+        )
+    } else if (phase === 'preparing' || phase === 'preparing-stalled') {
+        body = (
+            <Panel>
+                <h2 className="text-section font-bold text-mb-text">비슷한 아티스트의 곡을 모으고 있습니다.</h2>
+                <p className="mt-1 text-body text-mb-text-2">
+                    {phase === 'preparing'
+                        ? '잠시만 기다려 주세요.'
+                        : '아직 모으는 중입니다. 조금 뒤 다시 들어오거나 내 취향으로 디깅해 보세요.'}
+                </p>
+                {phase === 'preparing'
+                    ? <LoaderCircle className="mt-5 h-5 w-5 animate-spin text-mb-text-2" aria-hidden="true" />
+                    : <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>}
+            </Panel>
+        )
+    } else if (phase === 'missing') {
+        body = (
+            <Panel>
+                <h2 className="text-section font-bold text-mb-text">이 아티스트를 찾지 못했습니다.</h2>
+                <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>
+            </Panel>
+        )
+    } else if (phase === 'empty') {
+        body = (
+            <Panel>
+                <h2 className="text-section font-bold text-mb-text">지금은 새로 추천할 곡이 없습니다.</h2>
+                <p className="mt-1 text-body text-mb-text-2">곡을 평가하거나 선호 장르를 고르면 추천할 곡이 늘어납니다.</p>
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                    <Button to="/songs" className="sm:flex-1">음악 찾기</Button>
+                    <Button variant="secondary" to="/welcome/3" className="sm:flex-1">선호 장르 설정</Button>
+                </div>
+            </Panel>
+        )
+    } else if (phase === 'error') {
+        body = (
+            <Panel>
+                <ErrorNotice>{error}</ErrorNotice>
+                <Button variant="secondary" onClick={load} className="mt-4">다시 시도</Button>
+            </Panel>
+        )
+    } else if (finished) {
+        body = <DigSummary total={total} judgments={judgments} onAgain={again} />
+    } else {
+        body = (
+            <div ref={focusOnMount} tabIndex={-1} role="group" aria-label="디깅 카드" className="focus:outline-none">
+                <p className="mb-3 hidden items-center justify-between gap-3 text-sm text-mb-text-2 md:flex">
+                    <span className="truncate">{modeLabel}</span>
+                    <span className="shrink-0 font-semibold text-mb-text">{index + 1} / {total}</span>
+                </p>
+                <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} progress={`${index + 1} / ${total}`} />
+                <DigActions
+                    canUndo={canUndo}
+                    onSkip={() => judge('SKIP')}
+                    onRate={openRate}
+                    onSave={() => judge('SAVE')}
+                    onUndo={undo}
+                />
+            </div>
+        )
+    }
+
+    return (
+        <div className="mx-auto w-full max-w-[400px]">
+            {body}
+            <p className="sr-only" aria-live="polite">{announce}</p>
+            {rateCard && (
+                <Suspense fallback={null}>
+                    <ReviewDialog
+                        key={rateCard.song.itunesTrackId}
+                        title="평가 남기기"
+                        submitLabel="평가 등록"
+                        listenOption={{ defaultRelisten: false }}
+                        target={{
+                            title: rateCard.song.title,
+                            sub: [rateCard.song.artist, '곡'].filter(Boolean).join(' · '),
+                            cover: rateCard.song.imageUrl?.replace('100x100', '300x300'),
+                        }}
+                        onSubmit={submitRating}
+                        onClose={closeRating}
+                    />
+                </Suspense>
+            )}
+        </div>
+    )
+}

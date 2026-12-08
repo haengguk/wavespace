@@ -1,0 +1,31 @@
+import api from './axios'
+
+export const DIG_SAVED_PAGE_SIZE = 24
+
+export const fetchDigSession = (params = {}) => api.get('/api/dig/session', { params }).then((response) => response.data)
+
+export const saveDigFeedback = (itunesTrackId, body) => api.put(`/api/dig/feedback/${itunesTrackId}`, body)
+
+export const undoDigFeedback = (itunesTrackId) => api.delete(`/api/dig/feedback/${itunesTrackId}`)
+
+// 카드가 받은 근거를 판단 저장 요청의 출처로 옮김. 서버가 다시 확인하므로 맞지 않는 값은 저장되지 않음
+export function feedbackBody(card, action) {
+    const reason = card.reason || {}
+    return {
+        action,
+        source: card.source || null,
+        seedArtistId: reason.seedArtist?.itunesArtistId ?? null,
+        viaUserId: reason.users?.[0]?.id ?? null,
+        viaListId: reason.list?.id ?? null,
+    }
+}
+
+// 카드 한 장을 전역 플레이어의 재생 목록 칸으로 변환
+export const toDigQueueItem = (card) => ({
+    id: String(card.song.itunesTrackId),
+    title: card.song.title,
+    artist: card.song.artist || '',
+    cover: card.song.imageUrl || null,
+    previewUrl: card.previewUrl,
+    to: `/songs/${card.song.itunesTrackId}`,
+})

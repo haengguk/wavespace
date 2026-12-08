@@ -1,0 +1,77 @@
+import { Link } from 'react-router-dom'
+import { toDigQueueItem } from '../../api/dig'
+import { usePlayer } from '../../context/playerState'
+import { formatRating } from '../../utils/rating'
+import { Button, CoverArt, PlayButton } from '../ui'
+import { focusOnMount } from './focusOnMount'
+import StarIcon from '../ui/StarIcon'
+
+function summaryLine(total, saved, rated) {
+    if (saved === 0 && rated === 0) return `${total}곡을 모두 넘겼습니다.`
+    if (rated === 0) return `${total}곡 중 ${saved}곡을 담았습니다.`
+    if (saved === 0) return `${total}곡 중 ${rated}곡을 평가했습니다.`
+    return `${total}곡 중 ${saved}곡을 담고 ${rated}곡을 평가했습니다.`
+}
+
+function DigSummaryRow({ entry }) {
+    const player = usePlayer()
+    const { song } = entry.card
+    const id = String(song.itunesTrackId)
+    const current = player.isCurrent(id)
+    const playing = current && player.playing
+
+    const togglePlay = () => {
+        if (current) player.toggle()
+        else player.play([toDigQueueItem(entry.card)], 0, { hideBar: true })
+    }
+
+    return (
+        <li className="flex min-h-16 items-center gap-3 px-4 py-2">
+            <CoverArt src={song.imageUrl} alt="" size={48} />
+            <div className="min-w-0 flex-1">
+                <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
+                <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
+            </div>
+            {entry.action === 'RATE' && entry.rating > 0 && (
+                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-mb-text">
+                    <StarIcon fill={1} className="h-3.5 w-3.5" />
+                    <span className="sr-only">내 별점</span>
+                    {formatRating(entry.rating)}
+                </span>
+            )}
+            <PlayButton
+                playing={playing}
+                loaded={current}
+                onClick={togglePlay}
+                aria-label={playing ? `${song.title} 일시정지` : `${song.title} 미리듣기`}
+            />
+        </li>
+    )
+}
+
+// 한 판이 끝난 뒤 결과. 담은 곡과 평가한 곡만 다시 들어 볼 수 있게 모음
+export default function DigSummary({ total, judgments, onAgain }) {
+    const kept = judgments.filter((entry) => entry.action !== 'SKIP')
+    const saved = kept.filter((entry) => entry.action === 'SAVE').length
+    const rated = kept.length - saved
+
+    return (
+        <section aria-labelledby="dig-summary-title" className="mb-fade-in rounded-lg border border-mb-border/80 bg-mb-surface">
+            <div className="px-4 pb-3 pt-5 sm:px-5">
+                <h2 id="dig-summary-title" ref={focusOnMount} tabIndex={-1} className="text-section font-bold text-mb-text focus:outline-none">{summaryLine(total, saved, rated)}</h2>
+                {kept.length === 0 && (
+                    <p className="mt-1 text-body text-mb-text-2">다음 판에는 지금 넘긴 곡과 다른 곡이 나옵니다.</p>
+                )}
+            </div>
+            {kept.length > 0 && (
+                <ul className="divide-y divide-mb-border/60 border-y border-mb-border/60">
+                    {kept.map((entry) => <DigSummaryRow key={entry.card.song.itunesTrackId} entry={entry} />)}
+                </ul>
+            )}
+            <div className="flex flex-col gap-2 p-4 sm:flex-row sm:p-5">
+                <Button onClick={onAgain} className="sm:flex-1">한 번 더</Button>
+                <Button variant="secondary" to="/dig/saved" className="sm:flex-1">디깅한 곡 보기</Button>
+            </div>
+        </section>
+    )
+}

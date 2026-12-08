@@ -1,0 +1,271 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
+import { renderWithProviders } from '../test/render'
+import DigPage from './DigPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+const USER = { id: 7, username: 'listener', role: 'USER' }
+
+const card = (id, title, extra = {}) => ({
+    song: {
+        itunesTrackId: id,
+        title,
+        artist: `가수 ${id}`,
+        itunesArtistId: id + 1000,
+        album: null,
+        imageUrl: `https://example.test/${id}/100x100bb.jpg`,
+        genre: 'Alternative',
+        releaseYear: 2020,
+        durationMs: 200000,
+        averageRating: 0,
+        reviewCount: 0,
+    },
+    previewUrl: `https://example.test/${id}.m4a`,
+    source: 'CHART',
+    reason: { seedArtist: null, seedKind: null, rating: null, users: [], totalUserCount: 0, list: null, genreLabel: null },
+    ...extra,
+})
+
+const SIMILAR = card(101, '첫 번째 곡', {
+    source: 'SIMILAR_ARTIST',
+    reason: {
+        seedArtist: { name: '검정치마', itunesArtistId: 555 },
+        seedKind: 'RATING',
+        rating: 4.5,
+        users: [],
+        totalUserCount: 0,
+        list: null,
+        genreLabel: null,
+    },
+})
+const CHART = card(102, '두 번째 곡')
+const READY = { status: 'READY', seedArtist: null, genre: null, familiarity: null, cards: [SIMILAR, CHART] }
+
+function fakePlayer() {
+    return {
+        current: null,
+        playing: false,
+        error: '',
+        play: vi.fn(),
+        toggle: vi.fn(),
+        seek: vi.fn(),
+        close: vi.fn(),
+        stopHidden: vi.fn(),
+        isCurrent: () => false,
+        subscribeProgress: () => () => {},
+        getProgress: () => IDLE_PROGRESS,
+    }
+}
+
+// 목록 스냅숏은 기록 키별로 남으므로 디깅한 곡 탭은 테스트마다 다른 키로 시작
+const renderDig = ({ route = '/dig', user = USER, player = fakePlayer() } = {}) => {
+    const result = renderWithProviders(
+        <PlayerContext.Provider value={player}>
+            <Routes>
+                <Route path="/dig" element={<DigPage />} />
+                <Route path="/dig/saved" element={<DigPage />} />
+            </Routes>
+        </PlayerContext.Provider>,
+        { route, user },
+    )
+    return { ...result, player }
+}
+
+const mockSession = (...responses) => {
+    const queue = [...responses]
+    api.get.mockImplementation((url) => {
+        if (url === '/api/dig/session') {
+            const next = queue.length > 1 ? queue.shift() : queue[0]
+            return next instanceof Error ? Promise.reject(next) : Promise.resolve({ data: next })
+        }
+        return Promise.resolve({ data: {} })
+    })
+}
+
+const playedIds = (player) => player.play.mock.calls.map(([queue, , options]) => [queue[0].id, options?.hideBar])
+
+describe('DigPage', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.put.mockReset().mockResolvedValue({ data: {} })
+        api.delete.mockReset().mockResolvedValue({})
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it('로그인하지 않으면 소개와 로그인 버튼만 보여 주고 세션을 조회하지 않음', async () => {
+        renderDig({ user: null })
+
+        expect(await screen.findByRole('heading', { name: '모르는 곡을 30초씩 들어 보세요' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '로그인하고 시작하기' })).toHaveAttribute('href', '/login')
+        expect(screen.queryByRole('tab', { name: '디깅한 곡' })).toBeNull()
+        expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('시작하면 하단 바 없이 첫 곡을 재생하고, 버튼으로 담기·넘기기를 저장한 뒤 요약을 보여 줌', async () => {
+        mockSession(READY)
+        const { events, player } = renderDig()
+
+        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '디깅 시작' }))
+
+        expect(playedIds(player)).toEqual([['101', true]])
+        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(screen.getByText('4.5점을 준 검정치마와 비슷한 아티스트')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '담기' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', {
+            action: 'SAVE', source: 'SIMILAR_ARTIST', seedArtistId: 555, viaUserId: null, viaListId: null,
+        })
+        expect(playedIds(player)).toEqual([['101', true], ['102', true]])
+        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+
+        await events.click(screen.getByRole('button', { name: '넘기기' }))
+
+        expect(api.put).toHaveBeenLastCalledWith('/api/dig/feedback/102', expect.objectContaining({ action: 'SKIP', source: 'CHART' }))
+        expect(player.stopHidden).toHaveBeenCalled()
+        const summary = await screen.findByRole('region', { name: '2곡 중 1곡을 담았습니다.' })
+        expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
+        expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
+        expect(within(summary).getByRole('link', { name: '디깅한 곡 보기' })).toHaveAttribute('href', '/dig/saved')
+    })
+
+    it('방향키로 담고 넘기며, 재생 막대에 포커스가 있으면 방향키는 판단하지 않고 Z로 직전 판단을 되돌림', async () => {
+        mockSession(READY)
+        const player = { ...fakePlayer(), isCurrent: (id) => id === '101' }
+        const { events } = renderDig({ player })
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        screen.getByRole('slider', { name: '재생 위치' }).focus()
+        await events.keyboard('{ArrowRight}')
+        expect(api.put).not.toHaveBeenCalled()
+        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+
+        screen.getByRole('button', { name: '넘기기' }).focus()
+        await events.keyboard('{ArrowRight}')
+        await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'SAVE' })))
+        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+
+        await events.keyboard('z')
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/dig/feedback/101'))
+        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(playedIds(player).at(-1)).toEqual(['101', true])
+        expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+
+        await events.keyboard('{ArrowLeft}')
+        await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'SKIP' })))
+    })
+
+    it('판단 저장에 실패하면 직전 카드로 돌아가 다시 재생하고 안내함', async () => {
+        mockSession(READY)
+        api.put.mockRejectedValueOnce(new Error('network'))
+        const { events, player } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        await events.click(screen.getByRole('button', { name: '담기' }))
+
+        expect(await screen.findByText('판단을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(playedIds(player).at(-1)).toEqual(['101', true])
+        expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+    })
+
+    it('평가는 리뷰를 등록한 뒤 평가로 기록하고, 창이 닫히면 다음 곡으로 넘어감', async () => {
+        mockSession(READY)
+        api.post.mockResolvedValue({ data: {} })
+        const { events, player } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        await events.click(screen.getByRole('button', { name: '평가' }))
+        const dialog = await screen.findByRole('dialog')
+        await events.click(within(dialog).getByRole('radio', { name: '4.5점' }))
+        await events.click(within(dialog).getByRole('button', { name: '평가 등록' }))
+
+        await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({
+            itunesTrackId: 101, title: '첫 번째 곡', rating: 4.5,
+        })))
+        await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'RATE' })))
+        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+        expect(playedIds(player).at(-1)).toEqual(['102', true])
+        expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+    })
+
+    it('추천할 곡이 없으면 빈 상태 안내를 보여 줌', async () => {
+        mockSession({ status: 'EMPTY', seedArtist: null, genre: null, familiarity: null, cards: [] })
+        renderDig()
+
+        expect(await screen.findByRole('heading', { name: '지금은 새로 추천할 곡이 없습니다.' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/3')
+    })
+
+    it('아티스트 시드의 곡을 모으는 중이면 한 번 다시 묻고, 그래도 없으면 내 취향 디깅을 권함', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const preparing = { status: 'PREPARING', seedArtist: { name: '혁오', itunesArtistId: 9 }, genre: null, familiarity: null, cards: [] }
+        mockSession(preparing)
+        renderDig({ route: '/dig?seed=artist:9' })
+
+        expect(await screen.findByText('잠시만 기다려 주세요.')).toBeInTheDocument()
+        await act(async () => { vi.advanceTimersByTime(2600) })
+
+        expect(await screen.findByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
+        expect(api.get).toHaveBeenCalledTimes(2)
+        expect(api.get).toHaveBeenCalledWith('/api/dig/session', { params: { seed: 'artist:9' } })
+    })
+
+    it('세션 조회가 503이면 잠시 뒤 다시 시도하라고 안내함', async () => {
+        mockSession(Object.assign(new Error('unavailable'), { response: { status: 503 } }))
+        renderDig()
+
+        expect(await screen.findByText('지금은 미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
+    })
+
+    it('디깅한 곡 탭에서 곡을 빼면 넘기기로 바꾸고, 안내의 되돌리기로 다시 담음', async () => {
+        const saved = {
+            content: [
+                { song: SIMILAR.song, inListenLater: false, savedAt: '2026-12-08T10:00:00' },
+                { song: CHART.song, inListenLater: true, savedAt: '2026-12-07T10:00:00' },
+            ],
+            last: true,
+        }
+        api.get.mockImplementation((url) => Promise.resolve({ data: url === '/api/dig/saved' ? saved : {} }))
+        const { events } = renderDig({ route: { pathname: '/dig/saved', key: 'saved-remove' } })
+
+        expect(await screen.findByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
+        expect(screen.getByRole('tab', { name: '디깅한 곡' })).toHaveAttribute('aria-selected', 'true')
+        expect(api.get).toHaveBeenCalledWith('/api/dig/saved', { params: { page: 0, size: 24 } })
+        expect(screen.getByRole('button', { name: '두 번째 곡 나중에 듣기' })).toHaveAttribute('aria-pressed', 'true')
+
+        await events.click(screen.getByRole('button', { name: '첫 번째 곡 디깅한 곡에서 빼기' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', { action: 'SKIP', source: null })
+        await waitFor(() => expect(screen.queryByRole('link', { name: '첫 번째 곡' })).toBeNull())
+        expect(screen.getByRole('button', { name: '두 번째 곡 디깅한 곡에서 빼기' })).toHaveFocus()
+
+        await events.click(await screen.findByRole('button', { name: '되돌리기' }))
+
+        expect(api.put).toHaveBeenLastCalledWith('/api/dig/feedback/101', { action: 'SAVE', source: null })
+        expect(await screen.findByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
+    })
+
+    it('디깅한 곡에서 나중에 듣기에도 담을 수 있음', async () => {
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/dig/saved' ? { content: [{ song: SIMILAR.song, inListenLater: false, savedAt: null }], last: true } : {},
+        }))
+        const { events } = renderDig({ route: { pathname: '/dig/saved', key: 'saved-listen-later' } })
+
+        const toggle = await screen.findByRole('button', { name: '첫 번째 곡 나중에 듣기' })
+        await events.click(toggle)
+
+        expect(api.put).toHaveBeenCalledWith('/api/users/me/listen-later/song/101')
+        await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'))
+    })
+})
