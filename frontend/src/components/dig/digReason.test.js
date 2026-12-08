@@ -26,6 +26,22 @@ describe('digReasonText', () => {
             .toBe('민수님 외 2명이 높게 평가한 곡')
     })
 
+    it('아티스트 시드의 대체 출처는 시드와 이어진 근거를 보여 줌', () => {
+        const seedArtist = { name: '불고기디스코' }
+        expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ seedArtist, label: { name: 'EMA Recordings', kind: 'LABEL' } }) }))
+            .toBe('불고기디스코와 같은 레이블(EMA Recordings)')
+        expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ seedArtist: { name: '세이수미' }, label: { name: 'POCLANOS', kind: 'DISTRIBUTOR' } }) }))
+            .toBe('세이수미와 같은 유통사(POCLANOS)')
+        expect(digReasonText({ source: 'FAN_RATING', reason: reason({ seedArtist, totalUserCount: 3 }) }))
+            .toBe('불고기디스코를 좋아한 3명이 높게 평가한 곡')
+        expect(digReasonText({ source: 'FAN_RATING', reason: reason({ seedArtist: { name: '까데호' }, totalUserCount: 1 }) }))
+            .toBe('까데호를 좋아한 다른 리스너가 높게 평가한 곡')
+        expect(digReasonText({ source: 'GENRE_CATALOG', reason: reason({ seedArtist: { name: '소음발광' }, genreLabel: 'Korean Indie' }) }))
+            .toBe('소음발광과 같은 장르(Korean Indie)')
+        expect(digReasonText({ source: 'GENRE_CATALOG', reason: reason({ genreLabel: '재즈' }) })).toBe('재즈 장르 곡')
+        expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ seedArtist }) })).toBe('')
+    })
+
     it('근거 재료가 없으면 지어내지 않고 빈 값', () => {
         expect(digReasonText({ source: 'SIMILAR_ARTIST', reason: reason({}) })).toBe('')
         expect(digReasonText({ source: 'LIST_NEIGHBOR', reason: reason({}) })).toBe('')

@@ -17,6 +17,8 @@ import { focusOnMount } from './focusOnMount'
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
 const PREPARING_RETRY_MS = 2500
+// 수집 사슬(MBID 확인·비슷한 아티스트·대표곡)이 보통 몇 초 안에 끝나므로 약 15초까지만 기다림
+const PREPARING_RETRIES = 6
 const SAVE_FAILED = '판단을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 const isEditableTarget = (target) => {
@@ -26,6 +28,10 @@ const isEditableTarget = (target) => {
 }
 
 const seedName = (session) => session?.seedArtist?.name
+
+// 아티스트 시드에 비슷한 아티스트 말고 같은 레이블·평가·장르로 고른 카드가 섞였는지. 국내 시드는 비슷한 아티스트가 넉넉해도 섞임
+const hasFallbackCards = (session) => Boolean(seedName(session))
+    && (session.cards ?? []).some((card) => card.source !== 'SIMILAR_ARTIST')
 
 function Panel({ children, className = '' }) {
     return <section className={`rounded-lg border border-mb-border/80 bg-mb-surface p-5 sm:p-6 ${className}`}>{children}</section>
@@ -52,6 +58,7 @@ export default function DigSession() {
     const [loadKey, setLoadKey] = useState(0)
     const busyRef = useRef(false)
     const ratedRef = useRef(null)
+    const startedRef = useRef(false)
 
     const cards = session?.cards ?? []
     const total = cards.length
@@ -62,39 +69,46 @@ export default function DigSession() {
         else stopHidden()
     }, [play, stopHidden])
 
-    // 아티스트 시드의 곡을 아직 모으는 중이면 한 번만 다시 물음
+    // 아티스트 시드의 곡을 아직 모으는 중이면 2.5초마다 다시 물음. 끝내 모으는 중이어도 같은 레이블·장르 등으로
+    // 채운 카드가 있으면 그 카드로 시작하고, 기다리는 동안 [지금 준비된 곡으로 시작]을 누르면 더 묻지 않음
     useEffect(() => {
         let active = true
+        let timer
+        startedRef.current = false
         const params = seed ? { seed } : {}
-        fetchDigSession(params)
+        const fail = (loadError) => {
+            if (!active) return
+            logError('디깅 세션을 불러오지 못했습니다.', loadError)
+            const status = loadError.response?.status
+            if (status === 404) {
+                setPhase('missing')
+                return
+            }
+            setError(status === 503
+                ? '지금은 미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+                : '디깅할 곡을 불러오지 못했습니다.')
+            setPhase('error')
+        }
+        const ask = (attempt) => fetchDigSession(params)
             .then((data) => {
-                if (!active || data.status !== 'PREPARING') return data
+                if (!active || startedRef.current) return
                 setSession(data)
-                setPhase('preparing')
-                return new Promise((resolve) => { window.setTimeout(resolve, PREPARING_RETRY_MS) })
-                    .then(() => (active ? fetchDigSession(params) : null))
-            })
-            .then((data) => {
-                if (!active || !data) return
-                setSession(data)
-                if (data.status === 'READY' && data.cards?.length) setPhase('ready')
-                else if (data.status === 'PREPARING') setPhase('preparing-stalled')
-                else setPhase('empty')
-            })
-            .catch((loadError) => {
-                if (!active) return
-                logError('디깅 세션을 불러오지 못했습니다.', loadError)
-                const status = loadError.response?.status
-                if (status === 404) {
-                    setPhase('missing')
-                    return
+                const hasCards = Boolean(data.cards?.length)
+                if (data.status === 'PREPARING' && attempt < PREPARING_RETRIES) {
+                    setPhase('preparing')
+                    timer = window.setTimeout(() => ask(attempt + 1), PREPARING_RETRY_MS)
+                } else if (data.status === 'PREPARING') {
+                    setPhase(hasCards ? 'ready' : 'preparing-stalled')
+                } else {
+                    setPhase(data.status === 'READY' && hasCards ? 'ready' : 'empty')
                 }
-                setError(status === 503
-                    ? '지금은 미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
-                    : '디깅할 곡을 불러오지 못했습니다.')
-                setPhase('error')
             })
-        return () => { active = false }
+            .catch(fail)
+        ask(0)
+        return () => {
+            active = false
+            window.clearTimeout(timer)
+        }
     }, [seed, loadKey])
 
     const load = () => {
@@ -117,6 +131,7 @@ export default function DigSession() {
     }, [finished, seed])
 
     const start = (nextCards) => {
+        startedRef.current = true
         busyRef.current = false
         setIndex(0)
         setJudgments([])
@@ -130,7 +145,8 @@ export default function DigSession() {
     // 요약 목록을 내려 [한 번 더]를 누르면 새 카드가 머리글 아래에 가리므로 맨 위로
     const again = () => {
         window.scrollTo({ top: 0 })
-        if (nextSession?.status === 'READY' && nextSession.cards?.length) {
+        // 모으는 중(PREPARING)이어도 대체 카드가 있으면 그대로 이어 감
+        if (nextSession?.status !== 'EMPTY' && nextSession?.cards?.length) {
             setSession(nextSession)
             setNextSession(null)
             start(nextSession.cards)
@@ -280,7 +296,11 @@ export default function DigSession() {
 
     const clearLeaving = useCallback(() => setLeaving(null), [])
 
-    const modeLabel = seedName(session) ? `${withAndParticle(seedName(session))} 비슷한 아티스트` : '내 취향'
+    const seedTitle = seedName(session)
+    const fallback = hasFallbackCards(session)
+    const modeLabel = !seedTitle ? '내 취향'
+        : fallback ? `${seedTitle}에서 시작한 디깅`
+        : `${withAndParticle(seedTitle)} 비슷한 아티스트`
 
     let body
     if (phase === 'loading') {
@@ -298,9 +318,9 @@ export default function DigSession() {
             </Panel>
         )
     } else if (phase === 'ready') {
-        const readyLine = seedName(session)
-            ? `${withAndParticle(seedName(session))} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
-            : `오늘 준비된 곡이 ${total}곡 있습니다.`
+        const readyLine = !seedTitle ? `오늘 준비된 곡이 ${total}곡 있습니다.`
+            : fallback ? `${seedTitle}에서 이어 들을 곡 ${total}곡을 준비했습니다.`
+            : `${withAndParticle(seedTitle)} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
         body = (
             <Panel>
                 <div className="flex -space-x-3" aria-hidden="true">
@@ -310,6 +330,11 @@ export default function DigSession() {
                 </div>
                 <h2 className="mt-4 text-section font-bold text-mb-text">{readyLine}</h2>
                 <p className="mt-1 text-body text-mb-text-2">한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.</p>
+                {fallback && (
+                    <p className="mt-3 text-sm text-mb-text-2">
+                        비슷한 아티스트 외에 다른 근거로 고른 곡도 함께 담았습니다. 곡마다 고른 이유가 적혀 있습니다.
+                    </p>
+                )}
                 <Button onClick={() => start(cards)} className="mt-5 w-full">디깅 시작</Button>
             </Panel>
         )
@@ -325,6 +350,19 @@ export default function DigSession() {
                 {phase === 'preparing'
                     ? <LoaderCircle className="mt-5 h-5 w-5 animate-spin text-mb-text-2" aria-hidden="true" />
                     : <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>}
+                {phase === 'preparing' && total > 0 && (
+                    <Button variant="secondary" onClick={() => start(cards)} className="mt-5 w-full">
+                        지금 준비된 {total}곡으로 시작
+                    </Button>
+                )}
+            </Panel>
+        )
+    } else if (phase === 'empty' && seedTitle) {
+        body = (
+            <Panel>
+                <h2 className="text-section font-bold text-mb-text">{seedTitle}에서 이어 들을 곡을 아직 찾지 못했습니다.</h2>
+                <p className="mt-1 text-body text-mb-text-2">비슷한 아티스트·같은 레이블·같은 장르에서 고를 곡이 아직 없습니다.</p>
+                <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>
             </Panel>
         )
     } else if (phase === 'missing') {

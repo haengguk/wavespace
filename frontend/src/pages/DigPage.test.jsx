@@ -231,18 +231,84 @@ describe('DigPage', () => {
         expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/3')
     })
 
-    it('아티스트 시드의 곡을 모으는 중이면 한 번 다시 묻고, 그래도 없으면 내 취향 디깅을 권함', async () => {
+    it('아티스트 시드의 곡을 모으는 중이면 2.5초마다 여섯 번까지 다시 묻고, 그래도 없으면 내 취향 디깅을 권함', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
         const preparing = { status: 'PREPARING', seedArtist: { name: '혁오', itunesArtistId: 9 }, genre: null, familiarity: null, cards: [] }
         mockSession(preparing)
         renderDig({ route: '/dig?seed=artist:9' })
 
         expect(await screen.findByText('잠시만 기다려 주세요.')).toBeInTheDocument()
-        await act(async () => { vi.advanceTimersByTime(2600) })
+        for (let i = 0; i < 6; i += 1) {
+            await act(async () => { vi.advanceTimersByTime(2600) })
+        }
 
         expect(await screen.findByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
-        expect(api.get).toHaveBeenCalledTimes(2)
+        expect(api.get).toHaveBeenCalledTimes(7)
         expect(api.get).toHaveBeenCalledWith('/api/dig/session', { params: { seed: 'artist:9' } })
+    })
+
+    it('모으는 중에 비슷한 아티스트 곡이 모이면 바로 준비 화면으로 넘어감', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const seedArtist = { name: '혁오', itunesArtistId: 9 }
+        mockSession(
+            { status: 'PREPARING', seedArtist, genre: null, familiarity: null, cards: [] },
+            { status: 'READY', seedArtist, genre: null, familiarity: null, cards: [SIMILAR] },
+        )
+        renderDig({ route: '/dig?seed=artist:9' })
+
+        expect(await screen.findByText('잠시만 기다려 주세요.')).toBeInTheDocument()
+        await act(async () => { vi.advanceTimersByTime(2600) })
+
+        expect(await screen.findByRole('heading', { name: '혁오와 비슷한 아티스트의 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(screen.queryByText(/다른 근거로 고른 곡/)).toBeNull()
+        expect(api.get).toHaveBeenCalledTimes(2)
+    })
+
+    it('모으는 동안 대체 카드가 있으면 기다리지 않고 시작할 수 있고, 시작한 뒤에는 더 묻지 않음', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const seedArtist = { name: '불고기디스코', itunesArtistId: 9 }
+        const labelMate = card(201, '같은 레이블 곡', {
+            source: 'LABEL_MATE',
+            reason: { seedArtist, seedKind: 'SEED', rating: null, users: [], totalUserCount: 0, list: null, genreLabel: null, label: { name: 'EMA Recordings', kind: 'LABEL' } },
+        })
+        mockSession({ status: 'PREPARING', seedArtist, genre: null, familiarity: null, cards: [labelMate] })
+        const { player } = renderDig({ route: '/dig?seed=artist:9' })
+
+        fireEvent.click(await screen.findByRole('button', { name: '지금 준비된 1곡으로 시작' }))
+        await act(async () => { vi.advanceTimersByTime(20000) })
+
+        expect(screen.getByText('불고기디스코와 같은 레이블(EMA Recordings)')).toBeInTheDocument()
+        expect(playedIds(player)).toEqual([['201', true]])
+        expect(api.get).toHaveBeenCalledTimes(2)
+    })
+
+    it('끝내 모으는 중이어도 대체 카드가 있으면 그 카드로 준비하고 섞인 이유를 알림', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const seedArtist = { name: '소음발광', itunesArtistId: 9 }
+        const genre = card(202, '같은 장르 곡', {
+            source: 'GENRE_CATALOG',
+            reason: { seedArtist, seedKind: 'SEED', rating: null, users: [], totalUserCount: 0, list: null, genreLabel: 'Korean Indie', label: null },
+        })
+        mockSession({ status: 'PREPARING', seedArtist, genre: null, familiarity: null, cards: [genre] })
+        renderDig({ route: '/dig?seed=artist:9' })
+
+        expect(await screen.findByText('잠시만 기다려 주세요.')).toBeInTheDocument()
+        for (let i = 0; i < 6; i += 1) {
+            await act(async () => { vi.advanceTimersByTime(2600) })
+        }
+
+        expect(await screen.findByRole('heading', { name: '소음발광에서 이어 들을 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(screen.getByText('비슷한 아티스트 외에 다른 근거로 고른 곡도 함께 담았습니다. 곡마다 고른 이유가 적혀 있습니다.'))
+            .toBeInTheDocument()
+    })
+
+    it('아티스트 시드에서 고를 곡이 없으면 그 아티스트 기준으로 안내하고 내 취향 디깅을 권함', async () => {
+        mockSession({ status: 'EMPTY', seedArtist: { name: '세이수미', itunesArtistId: 9 }, genre: null, familiarity: null, cards: [] })
+        renderDig({ route: '/dig?seed=artist:9' })
+
+        expect(await screen.findByRole('heading', { name: '세이수미에서 이어 들을 곡을 아직 찾지 못했습니다.' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
+        expect(screen.queryByRole('link', { name: '선호 장르 설정' })).toBeNull()
     })
 
     it('세션 조회가 503이면 잠시 뒤 다시 시도하라고 안내함', async () => {

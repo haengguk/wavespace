@@ -1,4 +1,4 @@
-import { withAndParticle } from '../../utils/korean'
+import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { formatRating } from '../../utils/rating'
 
 // 시드 아티스트를 알게 된 경로. 평가는 실제 별점을 붙임
@@ -43,9 +43,24 @@ export function digReasonText(card) {
         case 'GENRE_CHART':
             return reason.genreLabel ? `선호 장르 ${reason.genreLabel} 차트 곡` : '차트에 있는 곡'
         case 'GENRE_CATALOG':
-            return reason.genreLabel ? `${reason.genreLabel} 장르 곡` : ''
+            if (!reason.genreLabel) return ''
+            return reason.seedArtist
+                ? `${withAndParticle(reason.seedArtist.name)} 같은 장르(${reason.genreLabel})`
+                : `${reason.genreLabel} 장르 곡`
         case 'CHART':
             return '지금 차트에 있는 곡'
+        case 'LABEL_MATE': {
+            const { seedArtist, label } = reason
+            if (!seedArtist || !label?.name) return ''
+            const kind = label.kind === 'DISTRIBUTOR' ? '유통사' : '레이블'
+            return `${withAndParticle(seedArtist.name)} 같은 ${kind}(${label.name})`
+        }
+        case 'FAN_RATING': {
+            if (!reason.seedArtist) return ''
+            const fans = reason.totalUserCount || 0
+            const who = fans > 1 ? `${fans}명이` : '다른 리스너가'
+            return `${withObjectParticle(reason.seedArtist.name)} 좋아한 ${who} 높게 평가한 곡`
+        }
         default:
             return ''
     }
