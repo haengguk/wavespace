@@ -46,12 +46,16 @@ final class SongDuplicates {
     }
 
     static String keyOf(Song song) {
-        String title = normalize(song.getTitle());
-        if (title.isEmpty()) {
+        return keyOf(song.getTitle(), song.getArtist(), song.getId());
+    }
+
+    static String keyOf(String title, String artist, Long songId) {
+        String normalized = normalize(title);
+        if (normalized.isEmpty()) {
             // 제목을 알 수 없는 곡은 서로 같은 곡으로 보지 않는다.
-            return "id:" + song.getId();
+            return "id:" + songId;
         }
-        return title + "\u0000" + artistKey(song.getArtist());
+        return normalized + "\u0000" + artistKey(artist);
     }
 
     // 참여 아티스트의 나열 순서와 구분자 표기가 달라도 같은 집합이면 같은 키가 된다.

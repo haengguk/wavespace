@@ -11,6 +11,7 @@ import io.github.haengguk.wavespace.services.AdminAuditService;
 import io.github.haengguk.wavespace.services.AdminUserService;
 import io.github.haengguk.wavespace.controllers.AlbumController;
 import io.github.haengguk.wavespace.controllers.ConcertController;
+import io.github.haengguk.wavespace.controllers.DigController;
 import io.github.haengguk.wavespace.controllers.ApiAuthController;
 import io.github.haengguk.wavespace.controllers.ArtistController;
 import io.github.haengguk.wavespace.controllers.FeedController;
@@ -88,6 +89,7 @@ import io.github.haengguk.wavespace.services.RefreshTokenService;
 import io.github.haengguk.wavespace.services.FeedService;
 import io.github.haengguk.wavespace.services.FollowService;
 import io.github.haengguk.wavespace.services.FollowSuggestionService;
+import io.github.haengguk.wavespace.services.DigSessionService;
 import io.github.haengguk.wavespace.services.ListenLaterService;
 import io.github.haengguk.wavespace.services.ListenService;
 import io.github.haengguk.wavespace.services.MusicListCommentService;
@@ -182,7 +184,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         UserIdentityController.class,
         UserReauthController.class,
         SetlistController.class,
-        ConcertController.class
+        ConcertController.class,
+        DigController.class
 })
 @Import({SecurityConfig.class, ClockConfig.class, AuthCookies.class, ClientIpResolver.class, SocialCookies.class,
         EmailVerificationPolicy.class})
@@ -235,6 +238,8 @@ class SecurityAccessPolicyTests {
     private FeedService feedService;
     @MockitoBean
     private FollowSuggestionService followSuggestionService;
+    @MockitoBean
+    private DigSessionService digSessionService;
     @MockitoBean
     private ProfilePickService profilePickService;
     @MockitoBean
@@ -585,6 +590,21 @@ class SecurityAccessPolicyTests {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
         verifyNoInteractions(followSuggestionService);
+    }
+
+    @Test
+    void 디깅_세션은_로그인이_필요하고_이메일_인증_전_계정도_조회는_통과한다() throws Exception {
+        mockMvc.perform(get("/api/dig/session"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mockMvc.perform(get("/api/dig/session").param("seed", "artist:1"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(digSessionService);
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(get("/api/dig/session").with(authentication(pending))).andExpect(status().isOk());
+        verify(digSessionService).getTasteSession(5L, DigSessionService.DEFAULT_SIZE);
     }
 
     @Test

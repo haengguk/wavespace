@@ -5,25 +5,44 @@ import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
+import io.github.haengguk.wavespace.models.Song;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 // 리뷰 카드의 미리듣기 버튼이 누를 때 부르는 대표 곡 조회. 목록 응답마다 iTunes를 부르면 호출 제한에 걸려 버튼 단위로 분리
+@Slf4j
 @Service
 public class PreviewService {
+
+    private static final String KR_STORE = "KR";
+
+    // 여러 곡을 한 번에 확인하는 디깅 세션 결과. failed면 iTunes 조회가 실패해 캐시에 있던 곡만 담김
+    public record SongPreviews(Map<Long, PreviewTrackResponseDto> byTrackId, boolean failed) {
+    }
 
     private final MusicSearchService musicSearchService;
     private final ItunesClient itunesClient;
     private final SongService songService;
+    private final CacheManager cacheManager;
 
-    public PreviewService(MusicSearchService musicSearchService, ItunesClient itunesClient, SongService songService) {
+    public PreviewService(MusicSearchService musicSearchService, ItunesClient itunesClient, SongService songService,
+            CacheManager cacheManager) {
         this.musicSearchService = musicSearchService;
         this.itunesClient = itunesClient;
         this.songService = songService;
+        this.cacheManager = cacheManager;
     }
 
     @Cacheable(cacheNames = CacheConfig.ITUNES_PREVIEW, key = "'SONG:' + #itunesTrackId", unless = "#result == null")
@@ -58,6 +77,69 @@ public class PreviewService {
                         : artistName.trim().equalsIgnoreCase(track.getArtistName()))
                 .toList();
         return firstPlayable(searched);
+    }
+
+    // songPreview와 같은 캐시 칸('SONG:' + 곡 ID)에 응답 DTO 그대로 읽고 씀. @Cacheable이 Optional을 풀어 저장하므로
+    // Optional은 넣지 않고, 미리듣기가 없는 곡도 기존처럼 캐시하지 않음.
+    // 캐시에 없는 곡은 기본 스토어 묶음과 KR 전용 곡 묶음으로 iTunes를 최대 두 번 부름
+    public SongPreviews songPreviews(List<Song> songs) {
+        Cache cache = cacheManager.getCache(CacheConfig.ITUNES_PREVIEW);
+        Map<Long, PreviewTrackResponseDto> found = new HashMap<>();
+        List<Song> missing = new ArrayList<>();
+        for (Song song : songs) {
+            PreviewTrackResponseDto cached = cache == null ? null
+                    : cache.get(songPreviewKey(song.getItunesTrackId()), PreviewTrackResponseDto.class);
+            if (cached != null) {
+                found.put(song.getItunesTrackId(), cached);
+            } else {
+                missing.add(song);
+            }
+        }
+        List<Long> defaultStore = trackIds(missing, false);
+        List<Long> krStore = trackIds(missing, true);
+        boolean failed = false;
+        try {
+            lookUpPreviews(defaultStore, null, cache, found);
+            lookUpPreviews(krStore, KR_STORE, cache, found);
+        } catch (RuntimeException e) {
+            // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
+            log.warn("미리듣기 일괄 조회 실패, 캐시에 있는 곡만 사용: {}", e.getClass().getSimpleName());
+            failed = true;
+        }
+        return new SongPreviews(found, failed);
+    }
+
+    private void lookUpPreviews(List<Long> trackIds, String country, Cache cache,
+            Map<Long, PreviewTrackResponseDto> found) {
+        for (int from = 0; from < trackIds.size(); from += ItunesClient.LOOKUP_BATCH_SIZE) {
+            List<Long> batch = trackIds.subList(from, Math.min(from + ItunesClient.LOOKUP_BATCH_SIZE, trackIds.size()));
+            Set<Long> requested = Set.copyOf(batch);
+            for (ItunesResultDto track : itunesClient.lookupMany(batch, country)) {
+                if (track.getTrackId() == null || !requested.contains(track.getTrackId())
+                        || !SearchResultDuplicates.isSong(track) || !hasText(track.getPreviewUrl())) {
+                    continue;
+                }
+                PreviewTrackResponseDto preview = PreviewTrackResponseDto.from(track);
+                found.put(track.getTrackId(), preview);
+                if (cache != null) {
+                    cache.put(songPreviewKey(track.getTrackId()), preview);
+                }
+            }
+        }
+    }
+
+    // storeCountry가 KR인 곡만 KR 스토어에서 찾음. 나머지는 기본 스토어
+    private static List<Long> trackIds(List<Song> songs, boolean krOnly) {
+        return songs.stream()
+                .filter(song -> KR_STORE.equals(song.getStoreCountry()) == krOnly)
+                .map(Song::getItunesTrackId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+    private static String songPreviewKey(Long itunesTrackId) {
+        return "SONG:" + itunesTrackId;
     }
 
     private Optional<PreviewTrackResponseDto> trackPreview(Long itunesTrackId) {
