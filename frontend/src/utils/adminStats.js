@@ -15,6 +15,7 @@ export const JOB_LABELS = {
     CATALOG_REVALIDATE: '곡 정보 재검증',
     RELEASE_SYNC: '신보 수집',
     ARTIST_IMAGE_SYNC: '아티스트 사진 수집',
+    DIG_POOL_SYNC: '디깅 대표곡 수집',
     CONCERT_SYNC: '공연 동기화',
     REFRESH_TOKEN_CLEANUP: '로그인 토큰 정리',
     EMAIL_TOKEN_CLEANUP: '메일 토큰 정리',
