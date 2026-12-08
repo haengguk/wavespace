@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, Heart, Link2, ListOrdered, Lock, Pencil, Share2 } from 'lucide-react'
+import { Check, Heart, Link2, ListOrdered, Lock, Music, Pencil, Share2 } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -50,6 +50,46 @@ function readFilters(params) {
         genre: params.get('genre') || DEFAULTS.genre,
         year: /^\d{4}s?$/.test(year) ? year : DEFAULTS.year,
     }
+}
+
+// 리스트 대표 커버 모자이크(0~4장): 곡·앨범 상세의 CoverArt와 같은 링·얕은 그림자로 통일
+function ListCoverCollage({ covers }) {
+    const frame = 'relative h-[148px] w-[148px] shrink-0 overflow-hidden rounded-lg bg-mb-surface-2 ring-1 ring-black/[0.08] shadow-sm sm:h-[176px] sm:w-[176px]'
+    if (covers.length === 0) {
+        return (
+            <div aria-hidden="true" className={`${frame} flex items-center justify-center text-mb-text-2`}>
+                <Music className="h-10 w-10" />
+            </div>
+        )
+    }
+    if (covers.length === 1) {
+        return (
+            <div className={frame}>
+                <img src={covers[0]} alt="" className="h-full w-full object-cover" />
+            </div>
+        )
+    }
+    if (covers.length === 2) {
+        return (
+            <div aria-hidden="true" className={`${frame} grid grid-cols-2 gap-0.5 bg-mb-surface`}>
+                {covers.map((src, i) => <img key={i} src={src} alt="" className="h-full w-full object-cover" />)}
+            </div>
+        )
+    }
+    if (covers.length === 3) {
+        return (
+            <div aria-hidden="true" className={`${frame} grid grid-cols-2 grid-rows-2 gap-0.5 bg-mb-surface`}>
+                <img src={covers[0]} alt="" className="row-span-2 h-full w-full object-cover" />
+                <img src={covers[1]} alt="" className="h-full w-full object-cover" />
+                <img src={covers[2]} alt="" className="h-full w-full object-cover" />
+            </div>
+        )
+    }
+    return (
+        <div aria-hidden="true" className={`${frame} grid grid-cols-2 grid-rows-2 gap-0.5 bg-mb-surface`}>
+            {covers.slice(0, 4).map((src, i) => <img key={i} src={src} alt="" className="h-full w-full object-cover" />)}
+        </div>
+    )
 }
 
 // 리스트가 바뀌면 상태를 새로 시작하도록 번호를 key로 씀.
@@ -263,40 +303,64 @@ function ListDetailView({ listId }) {
         ...(canShare ? [{ key: 'share', label: '공유', leading: <Share2 className="h-4 w-4" aria-hidden="true" />, onClick: share }] : []),
     ]
 
+    const heroCovers = Array.from(new Set(
+        items
+            .map((item) => (item.imageUrl || item.artistImage?.url || '').replace('100x100', '300x300'))
+            .filter(Boolean),
+    )).slice(0, 4)
+    const backdrop = heroCovers[0] || ''
+
     return (
         <div className={`${SHELL} pt-2 md:pt-6`}>
-            <BackButton label="리스트" onClick={goBack} />
+            <div className="mb-2 flex items-center justify-between gap-2 md:mb-4">
+                <BackButton label="리스트" onClick={goBack} />
+                <div className="flex shrink-0 items-center gap-1 lg:hidden">{manage}</div>
+            </div>
 
-            <div className={`mt-1 md:mt-2 ${COLUMNS}`}>
-                <div className="min-w-0">
-                    <header>
-                        {/* 리뷰 카드와 같은 작성자 머리: 큰 아바타 옆에 작성자 / 업데이트 날짜 두 줄 */}
-                        <div className="flex items-center gap-3">
-                            <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
-                                <Avatar name={list.owner.username} path={list.owner.avatarPath} size={56} />
-                            </UserLink>
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-body leading-[1.375rem] text-mb-text-2">
-                                    리스트 · <UserLink userId={list.owner.id} username={list.owner.username} className="font-semibold text-mb-text hover:underline">{list.owner.username}</UserLink>
-                                </p>
-                                <p className="text-sm leading-6 text-mb-text-2">{formatDate(list.updatedAt)} 업데이트</p>
-                            </div>
-                            <div className="hidden shrink-0 items-center gap-1 lg:flex">{manage}</div>
-                        </div>
+            {/* 곡·앨범 상세 DetailHero와 같은 에디토리얼 카드: 커버 색 번짐 + 2×2 모자이크 + 핵심 정보 */}
+            <header className="mb-tint relative isolate overflow-hidden rounded-xl border border-mb-border/80 bg-mb-surface">
+                {backdrop && (
+                    <div aria-hidden="true" className="absolute inset-0 -z-10">
+                        <div className="absolute -inset-16 bg-cover bg-center opacity-25 blur-3xl saturate-150" style={{ backgroundImage: `url("${backdrop}")` }} />
+                        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/45 to-mb-surface" />
+                    </div>
+                )}
+                <div className="flex flex-col items-center gap-4 p-4 text-center sm:flex-row sm:items-center sm:gap-7 sm:p-7 sm:text-left">
+                    <ListCoverCollage covers={heroCovers} />
 
-                        <h1 className="mt-5 text-headline font-bold leading-tight text-mb-text sm:text-display-sm [overflow-wrap:anywhere]">{list.title}</h1>
-                        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mb-text-2">
+                    <div className="min-w-0 flex-1 max-sm:w-full">
+                        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-sm text-mb-text-2 sm:justify-start">
+                            <span className="font-semibold">리스트</span>
                             {list.ranked && (
                                 <span className="inline-flex items-center gap-1"><ListOrdered className="h-4 w-4" aria-hidden="true" />순위 리스트</span>
                             )}
-                            <span>항목 {list.itemCount}개</span>
                             {list.private && (
                                 <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" />비공개</span>
                             )}
-                        </p>
-                        {list.description && <ExpandableComment text={list.description} />}
+                        </div>
 
-                        <div className="-ml-2 mt-4 flex flex-wrap items-center gap-1 lg:hidden">
+                        <h1 className="mt-1 text-headline-sm font-bold leading-tight text-mb-text sm:text-display-sm [overflow-wrap:anywhere]">{list.title}</h1>
+
+                        {list.description && (
+                            <div className="text-left">
+                                <ExpandableComment text={list.description} />
+                            </div>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:justify-start">
+                            <div className="flex items-center gap-2">
+                                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
+                                    <Avatar name={list.owner.username} path={list.owner.avatarPath} size={28} />
+                                </UserLink>
+                                <UserLink userId={list.owner.id} username={list.owner.username} className="text-body font-semibold text-mb-text hover:underline">
+                                    {list.owner.username}
+                                </UserLink>
+                            </div>
+                            <span className="text-sm text-mb-text-2">· {formatDate(list.updatedAt)} 업데이트</span>
+                            <span className="text-sm tabular-nums text-mb-text-2">· 항목 {list.itemCount}개</span>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-1 border-t border-mb-border/70 pt-2.5 sm:justify-start lg:hidden">
                             <LikeButton label="리스트 좋아요" count={list.likeCount} liked={list.liked} onClick={handleLike} />
                             <CopyLinkButton />
                             {canShare && (
@@ -305,12 +369,33 @@ function ListDetailView({ listId }) {
                                     공유
                                 </Button>
                             )}
-                            {manage}
                         </div>
                         <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
-                    </header>
+                    </div>
 
-                    <section className="mt-5 md:mt-8" aria-label={`${list.title} 항목`}>
+                    <div className="hidden shrink-0 flex-col items-end justify-between self-stretch lg:flex">
+                        <div className="flex items-center gap-1">{manage}</div>
+                        <dl className="grid grid-cols-3 divide-x divide-mb-border rounded-lg border border-mb-border/80 bg-mb-surface/80 px-1 py-2 text-center">
+                            <div className="px-3">
+                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.itemCount} /></dd>
+                                <dt className="text-sm text-mb-text-2">항목</dt>
+                            </div>
+                            <div className="px-3">
+                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.likeCount} /></dd>
+                                <dt className="text-sm text-mb-text-2">좋아요</dt>
+                            </div>
+                            <div className="px-3">
+                                <dd className="text-section font-bold tabular-nums text-mb-text"><RollingNumber value={list.commentCount} /></dd>
+                                <dt className="text-sm text-mb-text-2">댓글</dt>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            </header>
+
+            <div className={`mt-5 md:mt-8 ${COLUMNS}`}>
+                <div className="min-w-0">
+                    <section aria-label={`${list.title} 항목`}>
                         {items.length === 0 ? (
                             <EmptyState
                                 title="아직 담긴 항목이 없습니다"
