@@ -5,6 +5,7 @@ import NotificationPanel from '../notifications/NotificationPanel'
 import { RollingNumber } from '../ui'
 
 const MAX_SHOWN = 9
+const EXIT_FALLBACK = 180
 
 // 알림 종과 관리 링크가 함께 쓰는 개수 배지. 0이면 그리지 않고, 읽는 문구는 감싼 링크의 aria-label이 맡음
 export function CountBadge({ count, className = '' }) {
@@ -25,12 +26,14 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
     const navKey = `${pathname}${search}`
     const [prevNavKey, setPrevNavKey] = useState(navKey)
     const [open, setOpen] = useState(false)
+    const [closing, setClosing] = useState(false)
     const [prevCount, setPrevCount] = useState(count)
     const [prevCloseSignal, setPrevCloseSignal] = useState(closeSignal)
     const [ringTick, setRingTick] = useState(0)
     if (navKey !== prevNavKey) {
         setPrevNavKey(navKey)
         if (open) setOpen(false)
+        if (closing) setClosing(false)
     }
     if (count !== prevCount) {
         setPrevCount(count)
@@ -39,10 +42,27 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
     if (closeSignal !== prevCloseSignal) {
         setPrevCloseSignal(closeSignal)
         if (open) setOpen(false)
+        if (closing) setClosing(false)
     }
     const wrapperRef = useRef(null)
     const buttonRef = useRef(null)
     const panelId = `notifications-${useId().replace(/:/g, '')}`
+
+    const closePanel = () => {
+        if (!open) return
+        setOpen(false)
+        setClosing(true)
+    }
+    const closeImmediate = () => {
+        setOpen(false)
+        setClosing(false)
+    }
+
+    useEffect(() => {
+        if (!closing) return undefined
+        const timer = window.setTimeout(() => setClosing(false), EXIT_FALLBACK)
+        return () => window.clearTimeout(timer)
+    }, [closing])
 
     useEffect(() => {
         if (!open) return undefined
@@ -54,6 +74,7 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
                 return
             }
             setOpen(false)
+            setClosing(true)
         }
         document.addEventListener('mousedown', close)
         document.addEventListener('keydown', close)
@@ -65,7 +86,7 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
 
     // 같은 주소로 가는 알림(댓글 위치 이동 등)은 경로가 그대로라 눌렀을 때 직접 닫음
     const handleClick = (event) => {
-        if (event.target.closest('a')) setOpen(false)
+        if (event.target.closest('a')) closeImmediate()
     }
 
     return (
@@ -74,20 +95,37 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
                 ref={buttonRef}
                 type="button"
                 onClick={() => {
-                    if (!open) onBeforeOpen?.()
-                    setOpen((prev) => !prev)
+                    if (open) {
+                        closePanel()
+                    } else {
+                        onBeforeOpen?.()
+                        setClosing(false)
+                        setOpen(true)
+                    }
                 }}
                 aria-expanded={open}
                 aria-controls={open ? panelId : undefined}
                 aria-label={count > 0 ? `알림, 안 읽음 ${count}개` : '알림'}
-                className={`relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${open ? 'bg-mb-surface-2 text-mb-accent-text' : 'text-mb-text'}`}
+                className={`mb-tap relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${open ? 'bg-mb-surface-2 text-mb-accent-text' : 'text-mb-text'}`}
             >
                 <Bell key={ringTick} className={`h-5 w-5 ${ringTick > 0 ? 'mb-bell-ring' : ''}`} aria-hidden="true" />
                 <CountBadge count={count} className="absolute right-0.5 top-0.5" />
             </button>
             {/* 모바일은 화면 폭 전체로 펼쳐 아래 본문과 구분되도록 어둡힘 */}
-            {open && <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden" />}
-            {open && <NotificationPanel id={panelId} />}
+            {(open || closing) && (
+                <div
+                    aria-hidden="true"
+                    onClick={closePanel}
+                    className={`${open ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden`}
+                />
+            )}
+            {(open || closing) && (
+                <NotificationPanel
+                    id={panelId}
+                    state={open ? 'open' : 'closed'}
+                    onExitEnd={() => setClosing(false)}
+                />
+            )}
         </div>
     )
 }

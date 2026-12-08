@@ -33,10 +33,13 @@ const MOBILE_EXTRA_LINKS = [
 const ADMIN_LINK = { name: '관리', path: '/admin' }
 
 const desktopNavLinkClass = (active) =>
-    `inline-flex h-10 items-center rounded-lg px-3 text-title font-semibold transition-colors ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
+    `mb-tap inline-flex h-10 items-center rounded-lg px-3 text-title font-semibold ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
 const desktopMenuLinkClass = ({ isActive }) => desktopNavLinkClass(isActive)
 const mobileSheetLinkClass = ({ isActive }) =>
     `group flex h-11 items-center gap-3 rounded-md px-3 text-body transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${isActive ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`
+
+const DRAWER_EXIT_FALLBACK = 180
+const MENU_EXIT_FALLBACK = 140
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -95,24 +98,56 @@ export default function Navbar() {
     const navKey = `${location.pathname}${location.search}`
     const [prevNavKey, setPrevNavKey] = useState(navKey)
     const [sheetOpen, setSheetOpen] = useState(false)
+    const [sheetClosing, setSheetClosing] = useState(false)
     const [bellCloseSignal, setBellCloseSignal] = useState(0)
     const [paletteOpen, setPaletteOpen] = useState(false)
     const [reviewOpen, setReviewOpen] = useState(false)
     const [userMenuOpen, setUserMenuOpen] = useState(false)
+    const [userMenuClosing, setUserMenuClosing] = useState(false)
     if (navKey !== prevNavKey) {
         setPrevNavKey(navKey)
         if (sheetOpen) setSheetOpen(false)
+        if (sheetClosing) setSheetClosing(false)
         if (userMenuOpen) setUserMenuOpen(false)
+        if (userMenuClosing) setUserMenuClosing(false)
     }
     const userMenuRef = useRef(null)
     const userMenuButtonRef = useRef(null)
     const sheetButtonRef = useRef(null)
+
+    const closeSheet = () => {
+        if (!sheetOpen) return
+        setSheetOpen(false)
+        setSheetClosing(true)
+    }
+    const closeSheetImmediate = () => {
+        setSheetOpen(false)
+        setSheetClosing(false)
+    }
+    const closeUserMenu = () => {
+        if (!userMenuOpen) return
+        setUserMenuOpen(false)
+        setUserMenuClosing(true)
+    }
+
+    useEffect(() => {
+        if (!sheetClosing) return undefined
+        const timer = window.setTimeout(() => setSheetClosing(false), DRAWER_EXIT_FALLBACK)
+        return () => window.clearTimeout(timer)
+    }, [sheetClosing])
+
+    useEffect(() => {
+        if (!userMenuClosing) return undefined
+        const timer = window.setTimeout(() => setUserMenuClosing(false), MENU_EXIT_FALLBACK)
+        return () => window.clearTimeout(timer)
+    }, [userMenuClosing])
 
     useEffect(() => {
         if (!sheetOpen) return undefined
         const onKeyDown = (event) => {
             if (event.key !== 'Escape') return
             setSheetOpen(false)
+            setSheetClosing(true)
             sheetButtonRef.current?.focus()
         }
         document.addEventListener('keydown', onKeyDown)
@@ -126,6 +161,7 @@ export default function Navbar() {
             if (event.type === 'keydown') userMenuButtonRef.current?.focus()
             if (event.type === 'mousedown' && userMenuRef.current?.contains(event.target)) return
             setUserMenuOpen(false)
+            setUserMenuClosing(true)
         }
         document.addEventListener('mousedown', close)
         document.addEventListener('keydown', close)
@@ -155,7 +191,8 @@ export default function Navbar() {
 
     const handleLogout = () => {
         setUserMenuOpen(false)
-        setSheetOpen(false)
+        setUserMenuClosing(false)
+        closeSheetImmediate()
         logout()
     }
 
@@ -179,7 +216,7 @@ export default function Navbar() {
     return (
         <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
-                <Link to="/" onClick={() => setSheetOpen(false)} className="shrink-0 rounded md:mr-2" aria-label={`${SITE_NAME} 홈`}>
+                <Link to="/" onClick={closeSheetImmediate} className="shrink-0 rounded md:mr-2" aria-label={`${SITE_NAME} 홈`}>
                     <BrandLogo height={24} alt="" busy={pageBusy} className="sm:hidden" />
                     <BrandLogo height={28} alt="" busy={pageBusy} className="hidden sm:flex" />
                 </Link>
@@ -213,23 +250,34 @@ export default function Navbar() {
                         <div
                             ref={userMenuRef}
                             className="relative"
-                            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setUserMenuOpen(false) }}
+                            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) closeUserMenu() }}
                         >
                             <button
                                 ref={userMenuButtonRef}
                                 type="button"
-                                onClick={() => setUserMenuOpen((open) => !open)}
+                                onClick={() => {
+                                    if (userMenuOpen) closeUserMenu()
+                                    else {
+                                        setUserMenuClosing(false)
+                                        setUserMenuOpen(true)
+                                    }
+                                }}
                                 aria-expanded={userMenuOpen}
                                 aria-controls={userMenuOpen ? 'user-menu' : undefined}
                                 aria-label={user.username}
-                                className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] xl:pr-3"
+                                className="mb-tap flex items-center gap-2 rounded-lg p-1.5 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] xl:pr-3"
                             >
                                 <Avatar name={user.username} path={user.avatarPath} size={32} />
                                 {/* 1280px 미만은 검색칸·메뉴 링크·평가·알림 단추로 자리가 차 이름 길이만큼 헤더가 넘칠 수 있어 아바타만 */}
                                 <span className="hidden text-title font-semibold text-mb-text xl:inline">{user.username}</span>
                             </button>
-                            {userMenuOpen && (
-                                <div id="user-menu" data-state="open" className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-44 overflow-hidden rounded-lg border border-mb-border bg-mb-surface py-1">
+                            {(userMenuOpen || userMenuClosing) && (
+                                <div
+                                    id="user-menu"
+                                    data-state={userMenuOpen ? 'open' : 'closed'}
+                                    onAnimationEnd={(event) => { if (!userMenuOpen && event.target === event.currentTarget) setUserMenuClosing(false) }}
+                                    className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-44 overflow-hidden rounded-lg border border-mb-border bg-mb-surface py-1 data-[state=closed]:pointer-events-none"
+                                >
                                     <Link to="/profile" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
                                     </Link>
@@ -250,19 +298,24 @@ export default function Navbar() {
 
                 {/* 모바일 상단 우측: 검색은 하단 '찾기' 탭으로 이동해 알림과 메뉴만 간결하게 배치 */}
                 <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:hidden">
-                    {user && <NotificationBell count={unreadCount} closeSignal={bellCloseSignal} onBeforeOpen={() => setSheetOpen(false)} />}
+                    {user && <NotificationBell count={unreadCount} closeSignal={bellCloseSignal} onBeforeOpen={closeSheetImmediate} />}
                     <button
                         ref={sheetButtonRef}
                         type="button"
                         onClick={(event) => {
-                            if (!sheetOpen) setBellCloseSignal((n) => n + 1)
                             // 터치·포인터 클릭 시 닫기 버튼에 기본 포커스 링이 남지 않도록 해제
                             if (event.detail > 0) event.currentTarget.blur()
-                            setSheetOpen((open) => !open)
+                            if (sheetOpen) {
+                                closeSheet()
+                            } else {
+                                setBellCloseSignal((n) => n + 1)
+                                setSheetClosing(false)
+                                setSheetOpen(true)
+                            }
                         }}
                         aria-label={`${sheetOpen ? '메뉴 닫기' : '메뉴 열기'}${isAdmin && pendingReports > 0 ? `, 신고 처리 대기 ${pendingReports}건` : ''}`}
                         aria-expanded={sheetOpen}
-                        className="relative flex h-11 w-11 items-center justify-center rounded-lg text-mb-text hover:bg-mb-surface-2 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mb-accent"
+                        className="mb-tap relative flex h-11 w-11 items-center justify-center rounded-lg text-mb-text hover:bg-mb-surface-2 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mb-accent"
                     >
                         <span key={sheetOpen ? 'close' : 'menu'} className="mb-play-swap flex items-center justify-center">
                             {sheetOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
@@ -283,17 +336,18 @@ export default function Navbar() {
                 </Suspense>
             )}
 
-            {sheetOpen && (
+            {(sheetOpen || sheetClosing) && (
                 <>
                     <div
                         aria-hidden="true"
-                        onClick={() => setSheetOpen(false)}
-                        className="mb-backdrop-in fixed inset-x-0 bottom-0 top-16 z-40 bg-black/35 md:hidden"
+                        onClick={closeSheet}
+                        className={`${sheetOpen ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 z-40 bg-black/35 md:hidden`}
                     />
                     <nav
                         aria-label="모바일 메뉴"
-                        onClick={(event) => { if (event.target.closest('a')) setSheetOpen(false) }}
-                        className="mb-drawer-in fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 md:hidden"
+                        onClick={(event) => { if (event.target.closest('a')) closeSheetImmediate() }}
+                        onAnimationEnd={(event) => { if (!sheetOpen && event.target === event.currentTarget) setSheetClosing(false) }}
+                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 md:hidden`}
                     >
                         <MusicSheetLinks excludeBrowse />
                         <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">
