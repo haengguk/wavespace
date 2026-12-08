@@ -34,12 +34,12 @@ export default function FriendsFeed({ followingCount, refreshKey = 0 }) {
         return (
             <section aria-labelledby="feed-empty-title">
                 <h2 id="feed-empty-title" className="text-xl font-semibold text-mb-text">
-                    {none ? '아직 팔로우하는 사람이 없어요' : '친구들의 새 활동이 아직 없어요'}
+                    {none ? '아직 팔로우하는 사람이 없습니다' : '친구들의 새 활동이 아직 없습니다'}
                 </h2>
                 <p className="mt-1 text-body text-mb-text-2">
                     {none
-                        ? '취향이 비슷한 사람을 팔로우하면 그 사람의 평가가 여기에 모여요.'
-                        : '팔로우한 사람이 평가를 남기면 여기에 나타나요. 다른 사람도 둘러보세요.'}
+                        ? '취향이 비슷한 사람을 팔로우하면 그 사람의 평가가 여기에 모입니다.'
+                        : '팔로우한 사람이 평가를 남기면 여기에 나타납니다. 다른 사람도 둘러보세요.'}
                 </p>
                 {followedNew && (
                     <Button variant="secondary" className="mt-4" onClick={list.retry}>피드 새로 불러오기</Button>

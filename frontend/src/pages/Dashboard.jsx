@@ -64,17 +64,17 @@ export default function Dashboard() {
     }
 
     return (
-        <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-6 md:px-6">
+        <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-4 md:px-6 md:pb-16 md:pt-6">
             {me.state === 'ready' && (
-                <EmailVerifyBanner email={me.data.email} verified={Boolean(me.data.emailVerified)} className="mb-6" />
+                <EmailVerifyBanner email={me.data.email} verified={Boolean(me.data.emailVerified)} className="mb-4 md:mb-6" />
             )}
             <h1 className="sr-only">{user?.username}님의 홈</h1>
 
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="min-w-0">
                     <HomeComposer username={user?.username} avatarPath={user?.avatarPath} />
 
-                    <div className="mt-8 flex items-center justify-between gap-3">
+                    <div className="mt-5 flex items-center justify-between gap-3 md:mt-8">
                         <h2 className="text-xl font-semibold text-mb-text">타임라인</h2>
                         <Tabs
                             variant="segment"

@@ -8,6 +8,7 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 const TRENDING_URL = '/api/reviews?order=trending&size=3'
 const POPULAR_URL = '/api/reviews?size=3&sort=likeCount,desc'
+const NEW_RELEASES_URL = '/api/albums/new-releases?sort=hot&type=album&size=6'
 
 const review = (id, comment) => ({
     id,
@@ -23,13 +24,26 @@ const review = (id, comment) => ({
     createdAt: '2026-12-01T10:00:00',
 })
 
-// 뜨는 리뷰·인기 리뷰만 지정하고 나머지 목록은 비움. 실패는 거절된 약속으로
-function respond({ trending, popular = [] }) {
+const release = (id) => ({
+    itunesCollectionId: id,
+    title: `신보 ${id}`,
+    artist: `아티스트 ${id}`,
+    imageUrl: `https://example.test/cover-${id}.jpg`,
+    releaseDate: '2026-12-01',
+    recordType: 'ALBUM',
+    ratingCount: 0,
+    averageRating: null,
+    chartRank: id,
+})
+
+// 뜨는 리뷰·인기 리뷰·신보를 지정하고 나머지 목록은 비움. 실패는 거절된 약속으로
+function respond({ trending, popular = [], releases = [] }) {
     api.get.mockImplementation((url) => {
         if (url === TRENDING_URL) {
             return trending instanceof Error ? Promise.reject(trending) : Promise.resolve({ data: { content: trending } })
         }
         if (url === POPULAR_URL) return Promise.resolve({ data: { content: popular } })
+        if (url === NEW_RELEASES_URL) return Promise.resolve({ data: { items: releases } })
         return Promise.resolve({ data: { content: [] } })
     })
 }
@@ -78,5 +92,25 @@ describe('LandingPage 첫 칸 리뷰', () => {
         expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
         await vi.waitFor(() => expect(requested(POPULAR_URL)).toBe(true))
         expect(screen.queryByRole('link', { name: /리뷰 더 보기$/ })).not.toBeInTheDocument()
+    })
+
+    it('리뷰가 비어 있어도 신보가 있으면 첫 화면 오른쪽에 커버 진열대를 세움', async () => {
+        respond({ trending: [], popular: [], releases: [release(101), release(102)] })
+
+        renderWithProviders(<LandingPage />)
+
+        expect(await screen.findByRole('region', { name: '새로 나온 앨범 미리보기' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: /신보 101/ })).toHaveAttribute('href', '/albums/101')
+    })
+
+    it('히어로 검색창의 검색 단추로 곡 검색 페이지로 이동', async () => {
+        respond({ trending: [], popular: [] })
+
+        const { events, getLocation } = renderWithProviders(<LandingPage />)
+        await events.type(screen.getByRole('searchbox', { name: '곡이나 아티스트 이름' }), 'Radiohead')
+        await events.click(screen.getByRole('button', { name: '검색' }))
+
+        expect(getLocation().pathname).toBe('/songs')
+        expect(getLocation().search).toBe('?q=Radiohead&type=song')
     })
 })

@@ -7,9 +7,9 @@ import { StepFrame } from './OnboardingLayout'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
-// 카드 폭이 별 5칸(24px씩, 120px)보다 좁아지지 않도록 420px 미만은 2열
-const GRID = 'grid grid-cols-2 gap-x-3 gap-y-6 min-[420px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5'
-const SAVE_ERROR = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+// 카드 폭이 별 5칸(28px씩, 140px)보다 좁아지지 않도록 모바일은 2열 유지
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
+const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 const fromSong = (song) => ({
     trackId: song.itunesTrackId,
@@ -204,7 +204,7 @@ export default function StepRate({ me }) {
             })
         } catch (error) {
             console.error('평가를 지우지 못했습니다.', error)
-            setCardError(item.trackId, error.response?.data?.message || '평가를 지우지 못했어요. 잠시 후 다시 시도해 주세요.')
+            setCardError(item.trackId, error.response?.data?.message || '평가를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setCardBusy(item.trackId, false)
         }
@@ -223,11 +223,11 @@ export default function StepRate({ me }) {
     return (
         <StepFrame
             title="첫 곡을 평가해 보세요"
-            description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 감상도 남길 수 있어요. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
+            description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 감상도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
             aside={(
                 <div>
                     <p aria-live="polite" className="text-title font-semibold text-mb-text">{ratedCount}곡 평가함</p>
-                    <p className="mt-1 text-sm text-mb-text-2">3곡 이상 평가하면 취향에 맞는 곡을 찾기 쉬워져요.</p>
+                    <p className="mt-1 text-sm text-mb-text-2">3곡 이상 평가하면 취향에 맞는 곡을 찾기 쉬워집니다.</p>
                 </div>
             )}
         >
@@ -244,7 +244,7 @@ export default function StepRate({ me }) {
             </div>
 
             {entriesState === 'error' && (
-                <ErrorNotice className="mt-3">이전에 남긴 평가를 불러오지 못했어요. 이미 평가한 곡은 별이 비어 보일 수 있어요.</ErrorNotice>
+                <ErrorNotice className="mt-3">이전에 남긴 평가를 불러오지 못했습니다. 이미 평가한 곡은 별이 비어 보일 수 있습니다.</ErrorNotice>
             )}
 
             <div className="mt-5">
@@ -255,13 +255,13 @@ export default function StepRate({ me }) {
                 )}
                 {listState === 'error' && (
                     <div className="flex items-center gap-2">
-                        <ErrorNotice>{searching ? '곡을 검색하지 못했어요.' : '추천 곡을 불러오지 못했어요.'}</ErrorNotice>
+                        <ErrorNotice>{searching ? '곡을 검색하지 못했습니다.' : '추천 곡을 불러오지 못했습니다.'}</ErrorNotice>
                         <Button variant="ghost" className="px-3" onClick={retry}>다시 시도</Button>
                     </div>
                 )}
                 {listState === 'ready' && items.length === 0 && (
                     <EmptyState
-                        title={searching ? `‘${term}’ 결과가 없어요.` : '아직 둘러볼 곡이 없어요.'}
+                        title={searching ? `‘${term}’ 결과가 없습니다.` : '아직 둘러볼 곡이 없습니다.'}
                         description={searching ? '다른 검색어로 찾아보세요.' : '위에서 좋아하는 곡을 검색해 보세요.'}
                     />
                 )}
@@ -297,7 +297,12 @@ export default function StepRate({ me }) {
             {dialogItem && (
                 <ReviewDialog
                     key={dialogItem.trackId}
-                    title={`${dialogItem.title} 감상 남기기`}
+                    title={entries[dialogItem.trackId]?.rating ? '평가 수정' : '평가 남기기'}
+                    target={{
+                        cover: dialogItem.imageUrl?.replace('100x100', '300x300'),
+                        title: dialogItem.title,
+                        sub: [dialogItem.artist, '곡', dialogItem.releaseYear].filter(Boolean).join(' · '),
+                    }}
                     initialRating={entries[dialogItem.trackId]?.rating || 0}
                     initialHeadline={entries[dialogItem.trackId]?.headline || ''}
                     initialComment={entries[dialogItem.trackId]?.comment || ''}

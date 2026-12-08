@@ -19,7 +19,7 @@ const GENRE_ICONS = {
     FOLK: TreePine,
 }
 
-export default function StepGenres({ me, updateMe, saveRef }) {
+export default function StepGenres({ me, updateMe, saveRef, dirtyRef }) {
     const [genres, setGenres] = useState([])
     const [state, setState] = useState('loading')
     const [retryKey, setRetryKey] = useState(0)
@@ -41,13 +41,20 @@ export default function StepGenres({ me, updateMe, saveRef }) {
     }, [retryKey])
 
     useEffect(() => {
+        if (dirtyRef) {
+            const initial = new Set(me.preferredGenres || [])
+            dirtyRef.current = selected.size !== initial.size || [...selected].some((code) => !initial.has(code))
+        }
         saveRef.current = async () => {
             if (state !== 'ready') return
             const codes = genres.map((genre) => genre.code).filter((code) => selected.has(code))
             const response = await api.put('/api/users/me/genres', { genres: codes })
             updateMe({ preferredGenres: response.data.genres })
         }
-        return () => { saveRef.current = null }
+        return () => {
+            saveRef.current = null
+            if (dirtyRef) dirtyRef.current = false
+        }
     })
 
     const toggle = (code) => {
@@ -67,7 +74,7 @@ export default function StepGenres({ me, updateMe, saveRef }) {
     return (
         <StepFrame
             title="좋아하는 장르를 골라 주세요"
-            description="고른 장르의 곡을 다음 단계에서 먼저 보여 드려요. 여러 개 골라도 돼요."
+            description="고른 장르의 곡을 다음 단계에서 먼저 보여 드립니다. 여러 개를 고를 수 있습니다."
             aside={<p aria-live="polite" className="text-title font-semibold text-mb-text">{selected.size}개 선택됨</p>}
         >
             <Card className="p-3 sm:p-4">
@@ -78,12 +85,12 @@ export default function StepGenres({ me, updateMe, saveRef }) {
                 )}
                 {state === 'error' && (
                     <div className="flex items-center gap-2 p-2">
-                        <ErrorNotice>장르 목록을 불러오지 못했어요.</ErrorNotice>
+                        <ErrorNotice>장르 목록을 불러오지 못했습니다.</ErrorNotice>
                         <Button variant="ghost" className="px-3" onClick={retry}>다시 시도</Button>
                     </div>
                 )}
                 {state === 'ready' && (
-                    <ul aria-label="장르" className="space-y-2">
+                    <ul aria-label="장르" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {genres.map((genre) => {
                             const Icon = GENRE_ICONS[genre.code] || Music2
                             const on = selected.has(genre.code)

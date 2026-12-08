@@ -51,7 +51,7 @@ export default function OnboardingRateCard({ item, entry, busy, error, onRate, o
             <p className="truncate text-sm text-mb-text-2">{item.artist}</p>
             <RatingInput
                 value={rating}
-                size={18}
+                size={24}
                 half={false}
                 disabled={busy}
                 label={`${item.title} 평점`}

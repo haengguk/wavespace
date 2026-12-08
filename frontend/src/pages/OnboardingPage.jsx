@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
 import { SITE_NAME } from '../brand'
+import UnsavedDialog from '../components/content/UnsavedDialog'
 import OnboardingLayout, { TOTAL_STEPS } from '../components/onboarding/OnboardingLayout'
 import StepGenres from '../components/onboarding/StepGenres'
 import StepCommunity from '../components/onboarding/StepCommunity'
@@ -12,7 +13,7 @@ import StepWelcome from '../components/onboarding/StepWelcome'
 import { EmptyState, Skeleton } from '../components/ui'
 
 const STEP_TITLES = ['환영', '프로필', '장르 선택', '첫 평가', '커뮤니티', '둘러보기']
-const SAVE_ERROR = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 const parseStep = (value) => {
     const number = Number(value)
@@ -29,7 +30,9 @@ export default function OnboardingPage() {
     const [retryKey, setRetryKey] = useState(0)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
+    const [leaveAsk, setLeaveAsk] = useState(false)
     const saveRef = useRef(null)
+    const dirtyRef = useRef(false)
     const direction = location.state?.dir === 'prev' ? 'prev' : 'next'
 
     useEffect(() => {
@@ -71,7 +74,7 @@ export default function OnboardingPage() {
         return (
             <div className="mx-auto max-w-[560px] px-4 pt-16 md:px-6">
                 <EmptyState
-                    title="온보딩을 불러오지 못했어요"
+                    title="온보딩을 불러오지 못했습니다"
                     description="네트워크 상태를 확인하고 다시 시도해 주세요."
                     actionLabel="다시 시도"
                     onAction={() => { setLoadState('loading'); setRetryKey((key) => key + 1) }}
@@ -80,13 +83,14 @@ export default function OnboardingPage() {
         )
     }
 
-    // 다시 보기로 들어온 사용자는 이미 완료 상태이므로 프로필로 돌려보낸다.
+    // 다시 보기로 들어온 사용자는 이미 완료 상태이므로 프로필로 복귀.
+    // 프로필에서 선호 장르(3단계)만 바꾸러 온 경우 나머지 단계를 거치지 않고 저장 즉시 복귀
     const revisit = me.onboardingCompleted
+    const singleStepEdit = revisit && step === 3
     const exitTo = revisit ? '/profile' : '/'
 
     const goTo = (target, dir) => navigate(`/welcome/${target}`, { state: { dir } })
 
-    // 완료 표시는 둘러보기 화면을 나갈 때만 한다.
     const leave = async (destination) => {
         if (busy) return
         setBusy(true)
@@ -118,29 +122,65 @@ export default function OnboardingPage() {
             return
         }
         setBusy(false)
+        if (singleStepEdit) {
+            navigate(exitTo, { replace: true })
+            return
+        }
         goTo(step + 1, 'next')
     }
 
-    const stepProps = { me, updateMe, saveRef }
+    const stepProps = { me, updateMe, saveRef, dirtyRef }
+    const nextLabel = singleStepEdit
+        ? '저장'
+        : step === TOTAL_STEPS ? (revisit ? '프로필로 돌아가기' : '시작하기') : '다음'
+
+    const exitWithoutSaving = () => {
+        setLeaveAsk(false)
+        if (singleStepEdit) navigate(exitTo, { replace: true })
+        else leave(exitTo)
+    }
+
+    const requestLater = () => {
+        if (dirtyRef.current) {
+            setLeaveAsk(true)
+            return
+        }
+        exitWithoutSaving()
+    }
 
     return (
-        <OnboardingLayout
-            step={step}
-            onPrev={() => goTo(step - 1, 'prev')}
-            onNext={handleNext}
-            nextLabel={step === TOTAL_STEPS ? (revisit ? '프로필로 돌아가기' : '시작하기') : '다음'}
-            busy={busy}
-            error={error}
-            laterTo={exitTo}
-        >
-            <div key={step} className={direction === 'prev' ? 'mb-step-in-prev' : 'mb-step-in-next'}>
-                {step === 1 && <StepWelcome me={me} />}
-                {step === 2 && <StepProfile {...stepProps} />}
-                {step === 3 && <StepGenres {...stepProps} />}
-                {step === 4 && <StepRate me={me} />}
-                {step === 5 && <StepCommunity onSkip={() => goTo(step + 1, 'next')} />}
-                {step === 6 && <StepTour onLeave={leave} />}
-            </div>
-        </OnboardingLayout>
+        <>
+            <OnboardingLayout
+                step={step}
+                singleStep={singleStepEdit}
+                onPrev={() => goTo(step - 1, 'prev')}
+                onNext={handleNext}
+                nextLabel={nextLabel}
+                busy={busy}
+                error={error}
+                laterLabel={singleStepEdit ? '취소' : '나중에 하기'}
+                onLater={requestLater}
+            >
+                <div key={step} className={direction === 'prev' ? 'mb-step-in-prev' : 'mb-step-in-next'}>
+                    {step === 1 && <StepWelcome me={me} />}
+                    {step === 2 && <StepProfile {...stepProps} />}
+                    {step === 3 && <StepGenres {...stepProps} />}
+                    {step === 4 && <StepRate me={me} />}
+                    {step === 5 && <StepCommunity onSkip={() => goTo(step + 1, 'next')} />}
+                    {step === 6 && <StepTour onLeave={leave} />}
+                </div>
+            </OnboardingLayout>
+
+            {leaveAsk && (
+                <UnsavedDialog
+                    title="바꾼 내용을 저장하지 않고 나갈까요?"
+                    description="지금 나가면 선택한 내용이 반영되지 않습니다."
+                    leaveLabel="저장하지 않고 나가기"
+                    stayLabel="계속 편집"
+                    onStay={() => setLeaveAsk(false)}
+                    onLeave={exitWithoutSaving}
+                />
+            )}
+        </>
     )
 }

@@ -14,7 +14,7 @@ export default function HomeComposer({ username, avatarPath }) {
     const prompt = selectHomePrompt(mountedAt, username)
 
     return (
-        <section aria-label="기록 시작" className="rounded-lg bg-mb-surface p-4">
+        <section aria-label="기록 시작" className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
             <div className="flex items-center gap-3">
                 <Avatar name={username} path={avatarPath} size={40} />
                 <button

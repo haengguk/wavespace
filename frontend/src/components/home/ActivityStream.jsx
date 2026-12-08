@@ -24,7 +24,7 @@ export default function ActivityStream({ list, label }) {
                     <Button variant="secondary" loading={list.loadingMore} onClick={list.loadMore}>더 보기</Button>
                 </div>
             ) : (
-                <p className="mt-6 text-center text-sm text-mb-text-2">모든 활동을 확인했어요.</p>
+                <p className="mt-6 text-center text-sm text-mb-text-2">모든 활동을 확인했습니다.</p>
             )}
         </section>
     )

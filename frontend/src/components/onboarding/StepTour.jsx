@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bookmark, Heart } from 'lucide-react'
+import { Clock, ListMusic } from 'lucide-react'
 import api from '../../api/axios'
 import { Card, CoverArt, RatingStars } from '../ui'
 import { SITE_NAME } from '../../brand'
@@ -68,8 +68,8 @@ export default function StepTour({ onLeave }) {
 
     return (
         <StepFrame
-            title={`${SITE_NAME}에서 이런 것도 할 수 있어요`}
-            description="곡을 평가하는 것 말고도 즐길 거리가 더 있어요."
+            title={`${SITE_NAME}에서 이런 기능도 이용할 수 있습니다`}
+            description="곡 평가 외에도 다양한 기능을 이용할 수 있습니다."
         >
             <div className="space-y-4">
                 <TourCard
@@ -82,9 +82,9 @@ export default function StepTour({ onLeave }) {
                                 </li>
                             ))}
                         </ul>
-                    ) : <p className="text-sm text-mb-text-2">곡을 평가하면 여기에 표지가 쌓여요.</p>}
+                    ) : <p className="text-sm text-mb-text-2">곡을 평가하면 여기에 표지가 쌓입니다.</p>}
                     title="곡 리뷰와 별점"
-                    description="곡 상세에서 별점 분포와 다른 사람의 감상을 볼 수 있어요."
+                    description="곡 상세에서 별점 분포와 다른 사람의 감상을 볼 수 있습니다."
                     linkLabel="곡 찾기"
                     to="/songs"
                     onLeave={onLeave}
@@ -93,27 +93,33 @@ export default function StepTour({ onLeave }) {
                     preview={posts.length > 0 ? (
                         <ul className="w-full space-y-2">
                             {posts.map((post) => (
-                                <li key={post.id} className="truncate rounded-lg bg-mb-surface px-3 py-2 text-body text-mb-text">{post.title}</li>
+                                <li key={post.id} className="truncate rounded-lg border border-mb-border/80 bg-mb-surface px-3 py-2 text-body text-mb-text">{post.title}</li>
                             ))}
                         </ul>
-                    ) : <p className="text-sm text-mb-text-2">아직 올라온 글이 없어요.</p>}
+                    ) : <p className="text-sm text-mb-text-2">아직 올라온 글이 없습니다.</p>}
                     title="커뮤니티"
-                    description="곡을 첨부해 글을 쓰고 다른 리스너와 이야기를 나눠요."
+                    description="곡을 첨부해 글을 쓰고 다른 리스너와 이야기를 나눌 수 있습니다."
                     linkLabel="커뮤니티"
                     to="/board"
                     onLeave={onLeave}
                 />
                 <TourCard
                     preview={(
-                        <div className="flex items-center gap-6 text-mb-text" aria-hidden="true">
-                            <span className="inline-flex items-center gap-2 text-lg font-semibold"><Heart className="h-6 w-6 text-mb-accent" />128</span>
-                            <span className="inline-flex items-center gap-2 text-lg font-semibold"><Bookmark className="h-6 w-6 text-mb-accent" />42</span>
+                        <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-mb-text" aria-hidden="true">
+                            <span className="inline-flex items-center gap-2 rounded-lg border border-mb-border/80 bg-mb-surface px-3 py-2">
+                                <Clock className="h-4 w-4 text-mb-accent" />
+                                나중에 듣기
+                            </span>
+                            <span className="inline-flex items-center gap-2 rounded-lg border border-mb-border/80 bg-mb-surface px-3 py-2">
+                                <ListMusic className="h-4 w-4 text-mb-accent" />
+                                나만의 리스트
+                            </span>
                         </div>
                     )}
-                    title="좋아요와 즐겨찾기"
-                    description="마음에 드는 곡과 리뷰를 모아 프로필에서 다시 볼 수 있어요."
-                    linkLabel="내 프로필"
-                    to="/profile"
+                    title="나중에 듣기와 리스트"
+                    description="기억해 둘 곡을 담아 두고 취향별 리스트로 묶어 프로필에 모아 둘 수 있습니다."
+                    linkLabel="리스트 둘러보기"
+                    to="/lists"
                     onLeave={onLeave}
                 />
             </div>

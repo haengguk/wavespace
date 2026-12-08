@@ -22,7 +22,7 @@ export default function AllFeed({ refreshKey = 0 }) {
     if (list.items.length === 0) {
         return (
             <EmptyState
-                title="아직 남겨진 활동이 없어요"
+                title="아직 남겨진 활동이 없습니다"
                 description="첫 리뷰를 남겨 타임라인을 채워 보세요."
                 actionLabel="곡 찾기"
                 actionTo="/songs"
