@@ -20,9 +20,15 @@
         inset: 0;
         z-index: 100;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        padding: 24px;
         background: #f5f4f0;
+        color: #171614;
+        font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+        text-align: center;
+        word-break: keep-all;
         transition: opacity 250ms cubic-bezier(0.35, 0, 1, 1);
       }
       #boot-splash[data-hide] {
@@ -43,6 +49,39 @@
       #boot-splash .bar:nth-child(2), #boot-splash .bar:nth-child(6) { animation-delay: 110ms; }
       #boot-splash .bar:nth-child(3), #boot-splash .bar:nth-child(5) { animation-delay: 220ms; }
       #boot-splash .bar:nth-child(4) { animation-delay: 330ms; }
+      /* 앱이 끝내 뜨지 않을 때의 안내. 비어 있는 동안에는 자리를 차지하지 않아 로고 위치 유지 */
+      #boot-splash .boot-message {
+        margin: 0;
+        max-width: 18rem;
+        font-size: 0.9375rem;
+        line-height: 1.6;
+      }
+      #boot-splash .boot-message:not(:empty) {
+        margin-top: 24px;
+      }
+      #boot-splash .boot-reload {
+        margin-top: 16px;
+        height: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 8px;
+        background: #1d4ed8;
+        color: #fff;
+        font: inherit;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #boot-splash .boot-reload:hover {
+        background: #1e40af;
+      }
+      #boot-splash .boot-reload:focus-visible {
+        outline: 2px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      #boot-splash[data-failed] .bar {
+        animation: none;
+      }
       @keyframes boot-in {
         from { opacity: 0; transform: scale(0.92); }
         to { opacity: 1; transform: none; }
@@ -57,6 +96,11 @@
         #boot-splash .bar { animation: none; }
       }
     </style>
+    <noscript>
+      <style>
+        #boot-splash .bar { animation: none; }
+      </style>
+    </noscript>
   </head>
   <body>
     <div id="root"></div>
@@ -73,7 +117,41 @@
           <rect class="bar" x="81.9" y="43.35" width="8.2" height="13.3" rx="4.1"/>
         </g>
       </svg>
+      <p id="boot-fail-text" class="boot-message" role="alert"></p>
+      <button id="boot-reload" class="boot-reload" type="button" hidden>새로고침</button>
+      <noscript>
+        <p class="boot-message">Wavespace를 이용하려면 브라우저에서 JavaScript를 켜 주세요.</p>
+      </noscript>
     </div>
+    <script>
+      // 엔트리 스크립트를 받지 못했거나 앱이 끝내 뜨지 않으면 시작 화면에 새로고침 안내 표시.
+      // 앱이 늦게라도 뜨면 bootSplash.js가 안내째로 시작 화면을 걷어 냄
+      (function () {
+        var LIMIT_MS = 10000;
+        var reload = document.getElementById('boot-reload');
+
+        function fail() {
+          var splash = document.getElementById('boot-splash');
+          if (!splash || splash.hasAttribute('data-hiding') || splash.hasAttribute('data-failed')) return;
+          splash.setAttribute('data-failed', '');
+          // '불러오는 중' 상태 이름이 안내를 가리지 않도록 제거
+          splash.removeAttribute('role');
+          splash.removeAttribute('aria-label');
+          document.getElementById('boot-fail-text').textContent = '화면을 불러오지 못했습니다. 새로고침해 주세요.';
+          reload.hidden = false;
+        }
+
+        reload.addEventListener('click', function () {
+          window.location.reload();
+        });
+        window.setTimeout(fail, LIMIT_MS);
+        // 모듈 스크립트(엔트리·공용 청크) 로드 실패는 기다리지 않고 바로 안내
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && target.tagName === 'SCRIPT' && target.type === 'module') fail();
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

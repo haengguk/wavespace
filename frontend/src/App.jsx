@@ -12,6 +12,7 @@ import MobileBottomNav from './components/layout/MobileBottomNav'
 import { NumericRoute, PatternRoute } from './components/layout/ParamRoutes'
 import RouteFocus from './components/layout/RouteFocus'
 import ScrollManager from './components/layout/ScrollManager'
+import { Button } from './components/ui'
 import Skeleton, { SkeletonTheme } from 'react-loading-skeleton'
 import 'react-loading-skeleton/dist/skeleton.css'
 import { hideBootSplash, scheduleBootSplashFallback } from './utils/bootSplash'
@@ -77,6 +78,18 @@ function RouteFallback() {
   )
 }
 
+// 세션 복구 요청이 서버에 닿지 못한 동안 로그인이 필요한 화면. 로그인 화면으로 보내지 않고 연결을 기다림
+function SessionOffline() {
+  const { retrySession } = useAuth()
+  return (
+    <div className="mx-auto max-w-[1200px] px-4 pt-8 md:px-6">
+      <h1 className="text-headline font-bold leading-tight text-mb-text">로그인 상태를 확인하지 못했습니다</h1>
+      <p role="status" className="mt-2 text-body text-mb-text-2">서버에 연결하지 못했습니다. 연결되면 자동으로 다시 확인합니다.</p>
+      <Button variant="secondary" onClick={retrySession} className="mt-4">다시 시도</Button>
+    </div>
+  )
+}
+
 // Suspense 안에 두어 첫 화면 조각을 받은 뒤에만 마운트. 세션 복구까지 끝나면 시작 화면 제거
 function BootSplashRelease() {
   const { loading } = useAuth()
@@ -113,10 +126,11 @@ const EmailVerificationGate = ({ children }) => {
 }
 
 const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth()
+  const { user, loading, status } = useAuth()
   const location = useLocation()
 
   if (loading) return <RouteFallback />
+  if (status === 'offline') return <SessionOffline />
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
@@ -126,9 +140,10 @@ const ProtectedRoute = ({ children }) => {
 
 // 관리자가 아니면 로그인 여부와 상관없이 관리 화면이 있다는 사실도 드러내지 않도록 404
 const AdminRoute = ({ children }) => {
-  const { user, loading } = useAuth()
+  const { user, loading, status } = useAuth()
 
   if (loading) return <RouteFallback />
+  if (status === 'offline') return <SessionOffline />
   return user?.role === 'ADMIN' ? children : <NotFoundPage />
 }
 

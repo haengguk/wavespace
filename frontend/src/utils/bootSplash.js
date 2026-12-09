@@ -5,12 +5,15 @@ const MAX_WAIT_MS = 4500
 
 let fallbackTimer = 0
 
+// main.jsx와 App이 모두 부르므로 이미 예약했거나 걷는 중이면 다시 예약하지 않음.
+// 앱이 아무것도 그리지 못했으면(루트까지 무너진 예외) 빈 화면 대신 index.html의 실패 안내가 뜨도록 시작 화면 유지
 export function scheduleBootSplashFallback() {
     if (fallbackTimer) return
     const splash = document.getElementById('boot-splash')
     if (!splash || splash.hasAttribute('data-hiding')) return
     fallbackTimer = window.setTimeout(() => {
         fallbackTimer = 0
+        if (!document.getElementById('root')?.hasChildNodes()) return
         hideBootSplash()
     }, MAX_WAIT_MS)
 }

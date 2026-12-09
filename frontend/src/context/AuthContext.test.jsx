@@ -20,6 +20,8 @@ vi.mock('../utils/tokenStore', () => ({
     setAccessToken: vi.fn(),
 }))
 
+const rejected = (status) => Object.assign(new Error(String(status)), { response: { status } })
+
 function AuthHarness() {
     const auth = useAuth()
     const location = useLocation()
@@ -87,8 +89,8 @@ describe('AuthContext', () => {
         expect(screen.getByTestId('user')).toHaveTextContent('wave')
     })
 
-    it('쿠키 세션 복구가 실패하면 비로그인 상태로 정리', async () => {
-        bootstrapSession.mockRejectedValueOnce(new Error('401'))
+    it('쿠키 세션 복구를 서버가 거절하면 비로그인 상태로 정리', async () => {
+        bootstrapSession.mockRejectedValueOnce(rejected(401))
 
         renderAuth()
 
@@ -96,8 +98,38 @@ describe('AuthContext', () => {
         expect(screen.getByTestId('user')).toHaveTextContent('none')
     })
 
+    it('서버에 닿지 못하면 비로그인으로 확정하지 않고 다시 시도해 세션을 복구', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        try {
+            bootstrapSession
+                .mockRejectedValueOnce(new Error('Network Error'))
+                .mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
+
+            renderAuth()
+
+            await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('offline'))
+            await act(async () => { vi.advanceTimersByTime(3000) })
+            await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+            expect(bootstrapSession).toHaveBeenCalledTimes(2)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('연결이 돌아오면 기다리지 않고 바로 다시 시도', async () => {
+        bootstrapSession
+            .mockRejectedValueOnce(rejected(503))
+            .mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
+
+        renderAuth()
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('offline'))
+        act(() => { window.dispatchEvent(new Event('online')) })
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+    })
+
     it('login은 토큰 저장 후 인증 상태를 채우고, logout은 서버 실패와 무관하게 로컬 세션을 비움', async () => {
-        bootstrapSession.mockRejectedValueOnce(new Error('no session'))
+        bootstrapSession.mockRejectedValueOnce(rejected(401))
         api.post.mockRejectedValueOnce(new Error('network'))
         const { events } = renderAuth()
 

@@ -28,7 +28,9 @@ export default function AuthCallbackPage() {
 
     return (
         <AuthCard title="로그인하고 있습니다">
-            <p role="status" className="mt-3 text-body text-mb-text-2">잠시만 기다려 주세요.</p>
+            <p role="status" className="mt-3 text-body text-mb-text-2">
+                {status === 'offline' ? '서버에 연결하지 못했습니다. 연결되면 자동으로 이어서 로그인합니다.' : '잠시만 기다려 주세요.'}
+            </p>
         </AuthCard>
     )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api, { bootstrapSession, refreshSession } from '../api/axios'
 import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
@@ -10,6 +10,10 @@ import { AuthContext } from './authState'
 
 const toUser = (data) => data?.user ?? null
 
+const RESTORE_RETRY_MS = [3000, 10000, 30000]
+// 응답이 없거나(연결 끊김·시간 초과) 서버 오류면 세션 유무를 알 수 없는 상태. 401·403 같은 거절만 비로그인 확정
+const isUnreachable = (error) => !error?.response || error.response.status >= 500
+
 const clearSessionCaches = () => {
     clearUserSummaryCache()
     clearSearchResultsCache()
@@ -19,28 +23,70 @@ const clearSessionCaches = () => {
 export const AuthProvider = ({ children }) => {
     const [state, setState] = useState({ status: 'loading', user: null, notice: null })
     const navigate = useNavigate()
+    // 로그인·로그아웃으로 상태가 정해지면 시작 시 세션 복구 재시도 중단. 늦게 온 복구 실패가 방금 한 로그인을 덮어쓰지 않게
+    const settledRef = useRef(false)
+    const retryRestoreRef = useRef(() => {})
 
     const applySession = useCallback((data) => {
+        settledRef.current = true
         clearSessionCaches()
         setState({ status: 'authenticated', user: toUser(data), notice: null })
     }, [])
 
     // notice는 로그인 화면이 한 번 보여 줄 로그아웃 사유
     const clearSession = useCallback((notice = null) => {
+        settledRef.current = true
         clearAccessToken()
         clearSessionCaches()
         setState({ status: 'anonymous', user: null, notice })
     }, [])
 
-    // 시작할 때 쿠키로 세션을 복구. 쿠키가 없거나 거절되면 조용히 비로그인
+    // 시작할 때 쿠키로 세션을 복구. 쿠키가 없거나 거절되면 조용히 비로그인.
+    // 서버에 닿지 못하면 비로그인으로 확정하지 않고 'offline'으로 두고 간격을 늘려 재시도, 연결 복구·탭 복귀 때는 바로 재시도
     useEffect(() => {
         let active = true
+        let attempt = 0
+        let timer
         clearLegacyStorage()
-        bootstrapSession()
-            .then((data) => { if (active) applySession(data) })
-            .catch(() => { if (active) setState({ status: 'anonymous', user: null, notice: null }) })
-        return () => { active = false }
+
+        const restore = () => {
+            window.clearTimeout(timer)
+            bootstrapSession()
+                .then((data) => { if (active && !settledRef.current) applySession(data) })
+                .catch((error) => {
+                    if (!active || settledRef.current) return
+                    if (!isUnreachable(error)) {
+                        settledRef.current = true
+                        setState({ status: 'anonymous', user: null, notice: null })
+                        return
+                    }
+                    setState({ status: 'offline', user: null, notice: null })
+                    // 숨긴 탭에서는 기다렸다가 다시 보일 때 visibilitychange로 재시도
+                    timer = window.setTimeout(() => {
+                        if (document.visibilityState !== 'hidden') restore()
+                    }, RESTORE_RETRY_MS[Math.min(attempt, RESTORE_RETRY_MS.length - 1)])
+                    attempt += 1
+                })
+        }
+        const retryNow = () => {
+            if (!active || settledRef.current || document.visibilityState === 'hidden') return
+            attempt = 0
+            restore()
+        }
+
+        retryRestoreRef.current = retryNow
+        restore()
+        window.addEventListener('online', retryNow)
+        document.addEventListener('visibilitychange', retryNow)
+        return () => {
+            active = false
+            window.clearTimeout(timer)
+            window.removeEventListener('online', retryNow)
+            document.removeEventListener('visibilitychange', retryNow)
+        }
     }, [applySession])
+
+    const retrySession = useCallback(() => retryRestoreRef.current(), [])
 
     // 요청 중 세션이 끝난 경우: 로그인 화면으로 보내되 돌아올 위치를 남김
     useEffect(() => {
@@ -133,7 +179,8 @@ export const AuthProvider = ({ children }) => {
         logoutEverywhere,
         updateUser,
         reloadUser,
-    }), [state, login, logout, logoutEverywhere, updateUser, reloadUser])
+        retrySession,
+    }), [state, login, logout, logoutEverywhere, updateUser, reloadUser, retrySession])
 
     return (
         <AuthContext.Provider value={value}>

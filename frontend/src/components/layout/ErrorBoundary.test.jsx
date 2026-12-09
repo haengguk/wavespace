@@ -58,6 +58,22 @@ describe('ErrorBoundary', () => {
         expect(screen.getByText('복구된 화면')).toBeInTheDocument()
     })
 
+    it('부팅 중 오류면 안내를 덮고 있는 시작 화면을 걷어 냄', () => {
+        const splash = document.createElement('div')
+        splash.id = 'boot-splash'
+        document.body.append(splash)
+
+        render(
+            <ErrorBoundary>
+                <Bomb shouldThrow />
+            </ErrorBoundary>,
+        )
+
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(splash).toHaveAttribute('data-hiding')
+        splash.remove()
+    })
+
     it('동적 청크 로딩 오류 패턴을 정확히 판별', () => {
         expect(isChunkLoadError(new Error('Failed to fetch dynamically imported module: /assets/Foo.js'))).toBe(true)
         expect(isChunkLoadError(Object.assign(new Error('chunk'), { name: 'ChunkLoadError' }))).toBe(true)

@@ -1,4 +1,5 @@
 import { Component } from 'react'
+import { hideBootSplash } from '../../utils/bootSplash'
 import { logError } from '../../utils/logError'
 import { Button } from '../ui'
 
@@ -8,6 +9,20 @@ const CHUNK_ERROR_PATTERN = /ChunkLoadError|Failed to fetch dynamically imported
 export function isChunkLoadError(error) {
     if (!error) return false
     return error.name === 'ChunkLoadError' || CHUNK_ERROR_PATTERN.test(error.message || '')
+}
+
+// 같은 경로에서 한 번만 새로고침. 새로고침을 시작했으면 true
+function reloadOncePerPath() {
+    try {
+        const path = window.location.pathname
+        if (window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === path) return false
+        window.sessionStorage.setItem(CHUNK_RELOAD_KEY, path)
+        window.location.reload()
+        return true
+    } catch {
+        // sessionStorage 사용 불가 시 안내 화면으로 폴백
+        return false
+    }
 }
 
 // 렌더링·지연 로딩 청크 오류를 잡아 흰 화면 방지. 배포 직후 구버전 청크 실패는 경로당 1회 자동 새로고침
@@ -23,16 +38,9 @@ export default class ErrorBoundary extends Component {
 
     componentDidCatch(error, info) {
         logError('화면 렌더링 오류', { error, componentStack: info?.componentStack })
-        if (!isChunkLoadError(error)) return
-        try {
-            const path = window.location.pathname
-            if (window.sessionStorage.getItem(CHUNK_RELOAD_KEY) !== path) {
-                window.sessionStorage.setItem(CHUNK_RELOAD_KEY, path)
-                window.location.reload()
-            }
-        } catch {
-            // sessionStorage 사용 불가 시 안내 화면으로 폴백
-        }
+        if (isChunkLoadError(error) && reloadOncePerPath()) return
+        // 부팅 중 오류면 시작 화면(z 100)이 이 안내를 덮은 채 남으므로 바로 걷어 냄
+        hideBootSplash()
     }
 
     componentDidUpdate(prevProps) {
