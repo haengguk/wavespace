@@ -32,6 +32,14 @@ const setup = (onSwipe = vi.fn(() => true), props = {}) => {
 
 const nextFrame = () => new Promise((resolve) => { window.requestAnimationFrame(resolve) })
 
+// vmThreads 등 실행 환경과 무관하게 이벤트 시각을 일정하게 고정
+function firePointerAt(element, type, init, timeStamp) {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.assign(event, init)
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+    fireEvent(element, event)
+}
+
 describe('스와이프 판정', () => {
     it('넘김 임계 거리는 카드 폭의 30%이고 최대 110px', () => {
         expect(swipeThreshold(360)).toBe(108)
@@ -100,15 +108,11 @@ describe('useSwipe', () => {
     })
 
     it('천천히 끌어 임계 거리에 못 미치면 넘기지 않고 제자리로 돌아감', () => {
-        // 이벤트 사이 시간이 0이면 속도가 무한대라 튕김으로 판정되므로 시각을 직접 진행
-        vi.useFakeTimers({ toFake: ['Date', 'performance'] })
         const { card, root, onSwipe } = setup()
 
-        fireEvent.pointerDown(card, { pointerId: 1, clientX: 100, clientY: 100, button: 0 })
-        vi.advanceTimersByTime(150)
-        fireEvent.pointerMove(card, { pointerId: 1, clientX: 160, clientY: 100 })
-        vi.advanceTimersByTime(200)
-        fireEvent.pointerUp(card, { pointerId: 1, clientX: 160, clientY: 100 })
+        firePointerAt(card, 'pointerdown', { pointerId: 1, clientX: 100, clientY: 100, button: 0 }, 1000)
+        firePointerAt(card, 'pointermove', { pointerId: 1, clientX: 160, clientY: 100 }, 1150)
+        firePointerAt(card, 'pointerup', { pointerId: 1, clientX: 160, clientY: 100 }, 1350)
 
         expect(onSwipe).not.toHaveBeenCalled()
         expect(root).toHaveAttribute('data-settling')
@@ -116,16 +120,12 @@ describe('useSwipe', () => {
     })
 
     it('빠르게 튕기면 짧게 끌어도 넘김', () => {
-        vi.useFakeTimers({ toFake: ['Date', 'performance'] })
         const { card, onSwipe } = setup()
 
-        fireEvent.pointerDown(card, { pointerId: 1, clientX: 100, clientY: 100, button: 0 })
-        vi.advanceTimersByTime(10)
-        fireEvent.pointerMove(card, { pointerId: 1, clientX: 90, clientY: 100 })
-        vi.advanceTimersByTime(30)
-        fireEvent.pointerMove(card, { pointerId: 1, clientX: 60, clientY: 100 })
-        vi.advanceTimersByTime(10)
-        fireEvent.pointerUp(card, { pointerId: 1, clientX: 60, clientY: 100 })
+        firePointerAt(card, 'pointerdown', { pointerId: 1, clientX: 100, clientY: 100, button: 0 }, 1000)
+        firePointerAt(card, 'pointermove', { pointerId: 1, clientX: 90, clientY: 100 }, 1010)
+        firePointerAt(card, 'pointermove', { pointerId: 1, clientX: 60, clientY: 100 }, 1040)
+        firePointerAt(card, 'pointerup', { pointerId: 1, clientX: 60, clientY: 100 }, 1050)
 
         // 짧게 튕기면 라벨이 다 나타나기 전이라 떠나는 카드도 그 불투명도에서 이어 감
         expect(onSwipe).toHaveBeenCalledWith('left', expect.objectContaining({ x: -40, label: labelOpacity(40 / 108) }))

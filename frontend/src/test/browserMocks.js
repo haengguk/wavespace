@@ -86,6 +86,7 @@ function cssEscape(value) {
 
 export function installBrowserMocks() {
     window.matchMedia = (query) => createMediaQueryList(query)
+    window.scrollTo = () => {}
 
     defineIfMissing(window, 'ResizeObserver', NoopObserver)
     defineIfMissing(window, 'IntersectionObserver', NoopObserver)

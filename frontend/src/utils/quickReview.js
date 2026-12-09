@@ -5,4 +5,4 @@ export const openQuickReview = () => window.dispatchEvent(new Event(OPEN_QUICK_R
 
 export const loadQuickReviewDialog = () => import('../components/home/QuickReviewDialog')
 
-export const preloadQuickReview = () => { loadQuickReviewDialog() }
+export const preloadQuickReview = () => { loadQuickReviewDialog().catch(() => {}) }

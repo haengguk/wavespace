@@ -2,21 +2,21 @@
 name: Wavespace
 description: 곡을 찾고 평점과 리뷰로 의견을 나누는 한국어 음악 리뷰 커뮤니티의 Musicboard 라이트 테마
 colors:
-  page-gray: "#f2f3f5"
+  page-gray: "#f5f4f0"
   surface: "#ffffff"
-  surface-sunken: "#f7f8fa"
-  hairline: "#e3e5e8"
-  field-border: "#8a9097"
-  ink: "#16181b"
-  ink-muted: "#5e6369"
-  cobalt: "#0077cc"
-  cobalt-deep: "#0066b0"
-  cobalt-link: "#0066b0"
-  cobalt-wash: "#e6f2fb"
-  star-amber: "#f5a800"
-  star-edge: "#b87e00"
+  surface-sunken: "#efede7"
+  hairline: "#e2dfd7"
+  field-border: "#8c887f"
+  ink: "#171614"
+  ink-muted: "#625f58"
+  cobalt: "#1d4ed8"
+  cobalt-deep: "#1e40af"
+  cobalt-link: "#1d4ed8"
+  cobalt-wash: "#eaf0fe"
+  star-amber: "#e59a00"
+  star-edge: "#b57600"
   alert-red: "#c62828"
-  logo-blue: "#0001fb"
+  logo-blue: "#1d4ed8"
 typography:
   display:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
@@ -534,7 +534,9 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
   - 오른쪽 340px: `ActionList`(좋아요 N · 링크 복사 · 기기가 지원하면 공유)와 '{작성자}의 다른 리스트 >'(사이드용 `ListFeedCard` 최대 3개, 화살표는 작성자 프로필의 리스트 탭). **리스트 편집기:** 1200px · 거터 16/24px. '← 리스트' 고스트 단추 바로 아래 28px h1(위 16px), 24px 아래에 lg 이상 `minmax(0,1fr) | 360px` 2열(열 간격 24px).
   - 왼쪽: '음악 N/100' + 다중 선택 검색 + 항목 행.
   - 오른쪽: '정보' 제목 아래 12px에서 왼쪽 검색칸과 같은 높이로 시작하는 흰 카드 한 장(8px 라운드, 20px 패딩). 순서는 배너 → 설정 → 제목·설명 → 전폭 저장.
-  - 배너(`ListBannerPicker`): 16:9 점선 칸(이미지 아이콘 · '배너 이미지 선택' · '끌어다 놓거나 눌러서 고르기 · 5MB 이하'). 끌어 오는 동안 코발트 테두리와 accent-soft 바탕. 고르면 칸을 꽉 채운 `object-cover` 미리보기와, 포인터를 올리거나 초점이 오면(터치 기기는 늘) 40% 검정 덮개 위 '변경'·'삭제' 흰 단추. 이미지가 아니거나 5MB를 넘으면 칸 아래 오류 문구. 지금은 Object URL 미리보기만이고 저장(R2 업로드)은 아직 없다.
+  - 배너(`ListBannerPicker`): 16:9 점선 칸(이미지 아이콘 · '배너 이미지 선택' · '끌어다 놓거나 눌러서 고르기 · 5MB 이하'). 끌어 오는 동안 코발트 테두리와 accent-soft 바탕. 고르면 칸을 꽉 채운 `object-cover` 미리보기와, 포인터를 올리거나 초점이 오면(터치 기기는 늘) 40% 검정 덮개 위 '변경'·'삭제' 흰 단추. 이미지가 아니거나 5MB를 넘으면 칸 아래 오류 문구. 저장 시 Cloudflare R2 업로드/삭제 API(`/api/lists/{id}/banner`)와 연동되어 리스트 상세 상단에 배너를 표시한다.
+- **디깅(`/dig`, `/dig/weekly`, `/dig/saved`):** 1장씩 카드 스와이프·키보드(`←` 넘기기, `↑` 평가, `→` 담기, `Z` 되돌리기)로 취향 기반 추천 곡을 탐색하는 화면. 카드마다 추천 근거(비슷한 아티스트, 친구·취향 이웃, 리스트 링크 등)와 30초 미리듣기 재생 바를 제공하며, 모바일 하단 액션 바를 통해 한 손 조작을 지원한다. 주간 디깅(`/dig/weekly`)은 이번 주 추천 묶음을 요약·재청취할 수 있고, 담은 곡(`/dig/saved`)은 저장한 곡을 모아 평가·관리한다.
+- **오류 경계·대화상자·모바일 하단 내비:** 전역 `ErrorBoundary`가 렌더링 예외를 한국어 복구 화면으로 감싼다. 모든 모달·바텀 시트·전체 화면 대화상자는 공용 `DialogShell`(`body:has(dialog[open])` 스크롤 잠금 포함)로 통일한다. 모바일(`md` 미만)은 하단 5탭 바(`MobileBottomNav`: 홈·찾기·평가·커뮤니티·나)와 확장형 `PlayerBar` 시트가 `--mb-bottom-nav-h` + `--mb-player-h` 변수로 간격을 맞춘다.
   - 설정: '비공개 리스트'·'내 프로필에 고정'을 한 줄 2칸(둘째 칸은 글자 폭), 그 아래 '리스트에 순위 표시'. 설명 문구는 라벨 옆 18px `CircleHelp` 단추의 말풍선(잉크 바탕 14px 흰 글자, 설정 묶음 위에 카드 폭으로 뜸)으로만 보이고 체크칸의 `aria-describedby`로 읽힌다. 말풍선은 마우스를 올리거나 초점이 오면 열리고, 말풍선 위로 포인터를 옮겨도 유지되며(단추에서 벗어난 뒤 300ms 여유), 어느 상태든 Esc로 닫힌다(WCAG 1.4.13). 한 번에 하나만 열린다. 터치는 초점으로만 여닫는다.
   - 제목·설명칸: 흰 카드 위 흰 칸이라 입력 테두리(`--mb-input-border`, 3:1)로 경계를 보이고, 포인터를 올리면 `text-2`, 초점은 코발트 테두리 + 3px accent-soft 고리. 제목이 비었는데 저장하면 테두리가 위험색. 오른쪽 열은 화면 높이 840px 이상에서만 상단 고정해 낮은 화면에서 저장 버튼이 가려지지 않는다. 저장하지 않고 나가면 확인 대화상자.
 - **공연 탐색:** 1200px. h1 '공연'(28→40px) + 'KOPIS에 등록된 국내 대중음악 공연입니다.' → 밑줄 탭(다가오는 공연 / 공연 중 / 지난 공연) → 도구 막대(검색 · 기간 칩 · '지역 ▾', lg 이상은 오른쪽 끝에 '공연 N개'와 '필터 초기화') → 포스터 격자(2 / sm 3 / md 4 / lg 5열, 행 간격 32px, 20개씩) → 페이지 이동 → KOPIS 출처. 조건은 주소에 남고 기본값은 빠진다. 빈 상태는 탭별 문구, 필터가 걸렸으면 '조건에 맞는 공연이 없습니다' + '필터 초기화'.
@@ -579,5 +581,5 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 
 - 장르 탭은 Wavespace에 저장된 곡만 대상으로 한다. 곡은 리뷰·추천글이 생길 때 저장되므로 iTunes 전체 장르를 둘러볼 수는 없다.
 - 곡 상세의 '뒤로' 버튼과 미리듣기 원형 버튼 등 일부는 Button 변형 밖의 개별 스타일이다(알약형 1곳).
-- 토큰 밖 예외 값: 스크롤바 hover(#C9CCD0), 구글 로그인 버튼 색(`index.css`의 `--social-google-*`, 구글 브랜드 가이드), 네이버 버튼 이미지의 초록(공식 PNG 그대로), 카카오 버튼 노랑(`--social-kakao-*`, 카카오 디자인 가이드), 로고 블루 #0001fb(`index.html` 시작 화면·`favicon.svg`. `BrandLogo.jsx`는 `--mb-logo`), 달력 선택일 글자 #fff(`index.css`).
+- 토큰 밖 예외 값: 구글 로그인 버튼 색(`index.css`의 `--social-google-*`, 구글 브랜드 가이드), 네이버 버튼 이미지의 초록(공식 PNG 그대로), 카카오 버튼 노랑(`--social-kakao-*`, 카카오 디자인 가이드). 로고 블루는 `--mb-logo`(#1d4ed8)로 UI 강조색과 통일되었다.
 - 리스트 편집기 폭은 1100px로 1200 / 960 / 760 단계 밖이다.
