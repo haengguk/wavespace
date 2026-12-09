@@ -6,7 +6,12 @@ export const OPERATOR = {
     rightsContactEmail: 'guddnrb14@naver.com',
     effectiveDate: '2026년 12월 9일',
     retentionAfterWithdrawal: '탈퇴 후 법령에 따라 별도로 보존하는 개인정보는 없습니다.',
-    hostingNote: '서비스 서버와 데이터베이스는 Oracle Cloud Infrastructure의 일본 도쿄 리전에서 운영되어, 이용자의 정보는 일본에 있는 서버에 저장됩니다.',
+    // Oracle Cloud 계정의 계약 법인명과 그 개인정보 문의처
+    hostingProcessor: '',
+    hostingProcessorContact: '',
+    hostingCountry: '일본 (Oracle Cloud Infrastructure 도쿄 리전)',
+    // R2 버킷(wavespace-media, wavespace-db-backups) 설정 화면의 위치 값
+    storageLocation: '',
     mailProcessorContact: 'privacy@resend.com (https://resend.com/legal/privacy-policy)',
     mailProcessorRetention: '발송 메일과 발송 로그는 발송일로부터 30일간 보관 후 삭제(Resend 정책 기준)',
     googleProfileNote: '구글 로그인 시 함께 전달되는 이름과 프로필 사진은 저장하지 않으며, 계정 고유 식별자(sub)와 이메일 주소만 사용합니다.',

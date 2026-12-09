@@ -40,7 +40,7 @@ function Stat({ label, icon, value, suffix, onClick }) {
     )
 }
 
-// 총 평가·평균·내 평점 아래에 1클릭 즉시 별점과 리뷰 작성·삭제 단추 배치
+// 총 리뷰·평균·내 평점 아래에 1클릭 즉시 별점과 리뷰 작성·삭제 단추 배치
 export default function RatingPanel({
     summary,
     failed,
@@ -70,7 +70,7 @@ export default function RatingPanel({
         <div>
             {summary ? (
                 <dl className="grid grid-cols-3 divide-x divide-mb-border">
-                    <Stat label="총 평가" value={summary.reviewCount} onClick={onShowReviews} />
+                    <Stat label="총 리뷰" value={summary.reviewCount} onClick={onShowReviews} />
                     <Stat
                         label="평균 평점"
                         icon={<Star className="h-4 w-4 shrink-0 fill-mb-star sm:h-5 sm:w-5 text-mb-star-edge" aria-hidden="true" />}

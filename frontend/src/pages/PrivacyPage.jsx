@@ -57,12 +57,29 @@ export default function PrivacyPage() {
             </LegalSection>
 
             <LegalSection title="4. 제3자 제공과 처리 위탁">
-                <p>이용자의 개인정보를 이용자 동의 없이 제3자에게 제공하지 않습니다. 서비스 운영을 위해 다음 업체에 처리를 위탁하며, 두 곳 모두 국외에 있어 개인정보가 국외로 이전됩니다.</p>
+                <p>이용자의 개인정보를 이용자 동의 없이 제3자에게 제공하지 않습니다. 서비스 운영을 위해 다음 업체에 처리를 위탁하며, 세 곳 모두 국외에 있어 개인정보가 국외로 이전됩니다.</p>
                 <Processor
                     name="서버·데이터베이스 운영 (호스팅)"
                     rows={[
+                        ['위탁받는 자', operatorValue(OPERATOR.hostingProcessor, 'Oracle Cloud 계약 법인명')],
                         ['업무', '서비스 서버와 데이터베이스 운영'],
-                        ['안내', operatorValue(OPERATOR.hostingNote, '서비스 운영을 위탁하는 업체(호스팅 등)와 국외 이전 여부')],
+                        ['이전 항목', '1항의 개인정보 전체(서버와 데이터베이스에 저장되는 정보)'],
+                        ['이전 국가', operatorValue(OPERATOR.hostingCountry, '서버가 있는 국가와 리전')],
+                        ['이전 시기·방법', '서비스를 이용할 때마다 정보통신망(암호화된 HTTPS 연결)으로 전송해 저장'],
+                        ['보유·이용 기간', '3항의 보유 기간과 같음(회원 탈퇴 또는 위탁 계약 종료 시까지)'],
+                        ['문의처', operatorValue(OPERATOR.hostingProcessorContact, 'Oracle의 개인정보 문의처')],
+                    ]}
+                />
+                <Processor
+                    name="웹사이트 전송·이미지 저장·백업 보관"
+                    rows={[
+                        ['위탁받는 자', 'Cloudflare, Inc.'],
+                        ['업무', '웹사이트 전송과 서버 연결 중계, 프로필 사진·리스트 배너 이미지 저장, 암호화한 데이터베이스 백업 보관'],
+                        ['이전 항목', '서비스를 이용하며 주고받는 정보(접속 IP 주소 포함), 프로필 사진과 리스트 배너 이미지, 암호화한 데이터베이스 백업'],
+                        ['이전 국가', `미국(본사). 전송은 Cloudflare가 여러 나라에서 운영하는 데이터센터를 거치며, 이미지와 백업은 ${operatorValue(OPERATOR.storageLocation, '저장소 위치')}에 저장`],
+                        ['이전 시기·방법', '서비스를 이용할 때마다 정보통신망(암호화된 HTTPS 연결)으로 전송, 백업은 하루 한 번 암호화해 전송'],
+                        ['보유·이용 기간', '이미지는 이용자가 바꾸거나 지울 때까지(프로필 사진은 탈퇴 시 삭제), 데이터베이스 백업은 30일'],
+                        ['문의처', 'privacyquestions@cloudflare.com (https://www.cloudflare.com/privacypolicy/)'],
                     ]}
                 />
                 <Processor
@@ -77,7 +94,7 @@ export default function PrivacyPage() {
                         ['문의처', operatorValue(OPERATOR.mailProcessorContact, 'Resend의 개인정보 문의처')],
                     ]}
                 />
-                <p>국외 이전에 동의하지 않을 수 있습니다. 다만 메일 발송을 위한 이전이므로, 동의하지 않으면 이메일 인증과 아이디·비밀번호 찾기를 이용할 수 없고 회원가입도 할 수 없습니다.</p>
+                <p>국외 이전을 거부할 수 있습니다. 다만 위 이전은 서버 운영과 메일 발송처럼 서비스 제공에 꼭 필요한 일이어서, 거부하면 회원가입과 서비스 이용을 할 수 없습니다.</p>
             </LegalSection>
 
             <LegalSection title="5. 이용자의 권리">
@@ -85,7 +102,8 @@ export default function PrivacyPage() {
             </LegalSection>
 
             <LegalSection title="6. 외부 서비스에서 가져오는 정보">
-                <p>곡 정보, 앨범 이미지, 미리듣기는 Apple(iTunes)에서, 일부 아티스트 사진은 Wikimedia Commons에서 제공받습니다. 이 과정에서 이용자의 개인정보는 전달되지 않습니다.</p>
+                <p>곡 정보, 앨범 이미지, 미리듣기, 차트는 Apple(iTunes)에서, 아티스트 사진과 정보는 Wikimedia Commons·Wikidata, fanart.tv, MusicBrainz, ListenBrainz에서, 공연 정보와 포스터는 KOPIS(공연예술통합전산망)와 setlist.fm에서, 곡 영상은 YouTube에서 제공받습니다.</p>
+                <p>서비스가 이 업체들에 회원 정보를 보내지는 않습니다. 다만 이미지, 미리듣기, 공연 포스터, 영상은 이용자의 브라우저가 각 업체의 서버에서 직접 불러오므로, 그 과정에서 IP 주소와 브라우저 정보 같은 접속 정보가 해당 업체에 전달됩니다. 곡 상세 화면에 연결된 영상이 있으면 화면을 열 때 YouTube(Google) 플레이어를 함께 불러오며, 이때 YouTube의 개인정보처리방침이 적용됩니다.</p>
             </LegalSection>
 
             <LegalSection title="7. 소셜 로그인(구글·네이버·카카오)에서 받는 정보">
