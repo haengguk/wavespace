@@ -17,6 +17,8 @@ public record TasteProperties(
         @DefaultValue("4.0") BigDecimal favoriteMinRating,
         // 순위 점수 = 퍼센트 × 겹침 / (겹침 + rank-prior). 겹침이 적은 우연한 100%가 겹침 많은 70%를 앞서지 않도록
         @DefaultValue("5") int rankPrior,
+        // 추천 사용자 맨 앞에 둘 이웃의 하한. 취향이 먼 이웃이 '취향 일치 20%' 같은 사유로 추천되지 않도록
+        @DefaultValue("50") int suggestionMinPercent,
         // 이웃 전체 계산은 외부 호출 없이 DB만 써서 카탈로그 배치와 따로 켜고 끔
         @DefaultValue("true") boolean syncEnabled,
         // 정리 작업(03:20~03:50) 뒤, 외부 데이터 작업(04:00~) 앞. 시간대는 Asia/Seoul
@@ -27,9 +29,11 @@ public record TasteProperties(
 
     public TasteProperties {
         if (minOverlap < 1 || zeroMatchGap.signum() <= 0 || zeroMatchGap.compareTo(MAX_GAP) > 0
-                || !RatingScale.isValid(favoriteMinRating) || rankPrior < 0) {
+                || !RatingScale.isValid(favoriteMinRating) || rankPrior < 0
+                || suggestionMinPercent < 0 || suggestionMinPercent > 100) {
             throw new IllegalArgumentException("app.taste: min-overlap은 1 이상, zero-match-gap은 0 초과 "
-                    + MAX_GAP + " 이하, favorite-min-rating은 0.5~5.0의 0.5 단위, rank-prior는 0 이상이어야 합니다.");
+                    + MAX_GAP + " 이하, favorite-min-rating은 0.5~5.0의 0.5 단위, rank-prior는 0 이상, "
+                    + "suggestion-min-percent는 0~100이어야 합니다.");
         }
     }
 }

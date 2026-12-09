@@ -75,6 +75,6 @@ class TasteMatchServiceTests {
 
     private static TasteProperties properties(int minOverlap, BigDecimal zeroMatchGap, BigDecimal favoriteMinRating,
             int rankPrior) {
-        return new TasteProperties(minOverlap, zeroMatchGap, favoriteMinRating, rankPrior, true, "0 55 3 * * *");
+        return new TasteProperties(minOverlap, zeroMatchGap, favoriteMinRating, rankPrior, 50, true, "0 55 3 * * *");
     }
 }

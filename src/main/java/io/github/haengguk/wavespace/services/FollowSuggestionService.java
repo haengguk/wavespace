@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.FollowSuggestionResponseDto;
 import io.github.haengguk.wavespace.dto.FollowSuggestionResponseDto.RecentSong;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
@@ -8,6 +9,8 @@ import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
+import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
+import io.github.haengguk.wavespace.repositories.TasteMatchRepository.NeighborMatch;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository.UserGenre;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,10 +39,15 @@ public class FollowSuggestionService {
 
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
+    private final TasteMatchRepository tasteMatchRepository;
+    private final TasteProperties tasteProperties;
 
-    public FollowSuggestionService(UserRepository userRepository, ReviewRepository reviewRepository) {
+    public FollowSuggestionService(UserRepository userRepository, ReviewRepository reviewRepository,
+            TasteMatchRepository tasteMatchRepository, TasteProperties tasteProperties) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
+        this.tasteMatchRepository = tasteMatchRepository;
+        this.tasteProperties = tasteProperties;
     }
 
     public List<FollowSuggestionResponseDto> getSuggestions(Long viewerId, int size) {
@@ -47,8 +56,19 @@ public class FollowSuggestionService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
         Set<PreferredGenre> myGenres = viewer.getPreferredGenres();
 
-        List<Long> candidateIds = userRepository.findSuggestedUserIds(viewerId, genreCodes(myGenres),
-                LocalDateTime.now().minusDays(ACTIVE_REVIEW_DAYS), pageSizeOf(size));
+        // 취향 이웃(순위 점수 순)을 맨 앞에, 그 뒤는 기존 순서. 기존 후보에서 이웃과 겹치는 사람은 한 번만.
+        // 기존 후보를 한 페이지만큼 읽으면 이웃과 겹쳐 빠지는 사람을 빼도 남은 자리를 채울 수 있음
+        int limit = pageSizeOf(size);
+        List<NeighborMatch> neighbors = tasteMatchRepository.findSuggestedNeighbors(viewerId,
+                tasteProperties.suggestionMinPercent(), limit);
+        Map<Long, Integer> matchPercents = neighbors.stream()
+                .collect(Collectors.toMap(NeighborMatch::neighborId, NeighborMatch::matchPercent));
+        Set<Long> ordered = new LinkedHashSet<>(neighbors.stream().map(NeighborMatch::neighborId).toList());
+        if (ordered.size() < limit) {
+            ordered.addAll(userRepository.findSuggestedUserIds(viewerId, genreCodes(myGenres),
+                    LocalDateTime.now().minusDays(ACTIVE_REVIEW_DAYS), limit));
+        }
+        List<Long> candidateIds = ordered.stream().limit(limit).toList();
         if (candidateIds.isEmpty()) {
             return List.of();
         }
@@ -67,7 +87,8 @@ public class FollowSuggestionService {
                         user.getAvatarPath(),
                         user.getBio() != null ? user.getBio() : "",
                         overlappingLabels(genresByUser.getOrDefault(user.getId(), Set.of()), myGenres),
-                        songsByUser.getOrDefault(user.getId(), List.of())))
+                        songsByUser.getOrDefault(user.getId(), List.of()),
+                        matchPercents.get(user.getId())))
                 .toList();
     }
 

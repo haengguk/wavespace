@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.repositories;
 
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -8,7 +9,10 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 // 취향 일치 재료 조회와 취향 이웃 저장. 곡·앨범·아티스트 리뷰를 사용자별 아티스트 점수로 모으는 집계라 네이티브 SQL
 @Repository
@@ -23,6 +27,9 @@ public class TasteMatchRepository {
 
     // 전체 계산의 한 쌍. userId가 작은 번호
     public record PairRow(long userId, long neighborId, int overlapCount, BigDecimal gapHalf) {
+    }
+
+    public record NeighborMatch(long neighborId, int matchPercent) {
     }
 
     // 저장할 한 쌍. 줄은 양방향 두 줄로 들어감
@@ -109,6 +116,37 @@ public class TasteMatchRepository {
                                              calculated_at)
                 VALUES (:userId, :neighborId, :overlapCount, :gapHalf, :matchPercent, :rankScore, :calculatedAt)
                 """, rows);
+    }
+
+    // 목록 한 페이지에서 내 이웃인 회원의 퍼센트. 이웃이 아니면 결과에 없음
+    public Map<Long, Integer> findMatchPercents(long viewerId, Collection<Long> neighborIds) {
+        if (neighborIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> percents = new HashMap<>();
+        jdbc.query("""
+                SELECT neighbor_id, match_percent FROM taste_neighbors
+                WHERE user_id = :viewerId AND neighbor_id IN (:neighborIds)
+                """, new MapSqlParameterSource("viewerId", viewerId).addValue("neighborIds", neighborIds),
+                (RowCallbackHandler) rs -> percents.put(rs.getLong("neighbor_id"), rs.getInt("match_percent")));
+        return percents;
+    }
+
+    // 추천 사용자 맨 앞에 둘 이웃. 팔로우하지 않았고 탈퇴하지 않은 사람을 가까운 순으로
+    public List<NeighborMatch> findSuggestedNeighbors(long viewerId, int minPercent, int limit) {
+        return jdbc.query("""
+                SELECT tn.neighbor_id, tn.match_percent
+                FROM taste_neighbors tn
+                JOIN users u ON u.id = tn.neighbor_id AND u.deleted_at IS NULL
+                WHERE tn.user_id = :viewerId AND tn.match_percent >= :minPercent
+                  AND NOT EXISTS (SELECT 1 FROM follows f
+                                  WHERE f.follower_id = :viewerId AND f.followee_id = tn.neighbor_id)
+                ORDER BY tn.rank_score DESC, tn.neighbor_id
+                LIMIT :limit
+                """, new MapSqlParameterSource("viewerId", viewerId)
+                        .addValue("minPercent", minPercent)
+                        .addValue("limit", limit),
+                (rs, row) -> new NeighborMatch(rs.getLong("neighbor_id"), rs.getInt("match_percent")));
     }
 
     // 탈퇴한 사용자가 낀 줄을 양쪽 모두. 쌍마다 두 줄이라 내 줄의 상대 번호로 반대쪽 줄을 기본 키로 찾음
