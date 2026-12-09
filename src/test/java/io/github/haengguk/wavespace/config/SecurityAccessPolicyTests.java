@@ -94,6 +94,7 @@ import io.github.haengguk.wavespace.services.DigSessionService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.ListenLaterService;
 import io.github.haengguk.wavespace.services.ListenService;
+import io.github.haengguk.wavespace.services.ListBannerService;
 import io.github.haengguk.wavespace.services.MusicListCommentService;
 import io.github.haengguk.wavespace.services.MusicListItemService;
 import io.github.haengguk.wavespace.services.MemberService;
@@ -253,6 +254,8 @@ class SecurityAccessPolicyTests {
     private ProfilePickService profilePickService;
     @MockitoBean
     private MusicListService musicListService;
+    @MockitoBean
+    private ListBannerService listBannerService;
     @MockitoBean
     private MusicListItemService musicListItemService;
     @MockitoBean
@@ -1505,6 +1508,28 @@ class SecurityAccessPolicyTests {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(adminReportService, userSuspensionService);
+    }
+
+    @Test
+    void 리스트_배너_업로드와_삭제는_인증이_필요하다() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "banner.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/lists/7/banner").file(file))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/lists/7/banner"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(listBannerService);
+
+        UsernamePasswordAuthenticationToken member = roleAuthentication(new AuthUser(3L, "tester", UserRole.USER));
+        when(listBannerService.upload(eq(7L), eq(3L), any(byte[].class))).thenReturn("banners/7/token.jpg");
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/lists/7/banner").file(file).with(authentication(member)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerPath").value("banners/7/token.jpg"));
+        mockMvc.perform(delete("/api/lists/7/banner").with(authentication(member)))
+                .andExpect(status().isNoContent());
+
+        verify(listBannerService).remove(7L, 3L);
     }
 
     private static final List<String> ADMIN_STATS_PATHS = List.of(

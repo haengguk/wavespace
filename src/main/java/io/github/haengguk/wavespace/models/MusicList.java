@@ -47,6 +47,9 @@ public class MusicList {
     @Column(name = "pinned_at")
     private LocalDateTime pinnedAt;
 
+    @Column(name = "banner_key", length = 255)
+    private String bannerKey;
+
     @Column(name = "item_count", nullable = false)
     private int itemCount = 0;
 
@@ -109,6 +112,13 @@ public class MusicList {
 
     public void touch() {
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public String replaceBannerKey(String bannerKey) {
+        String previous = this.bannerKey;
+        this.bannerKey = bannerKey;
+        touch();
+        return previous;
     }
 
     public void changeItemCount(int itemCount) {
