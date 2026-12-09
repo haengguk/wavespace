@@ -25,6 +25,7 @@ import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,15 +82,19 @@ public class DigCandidateFinder {
     public record SeedArtistCandidates(List<Candidate> candidates, boolean pending, List<Long> pendingNeighborIds) {
     }
 
-    // 요청 한 번의 기준 시각과 결정론적 섞기
-    public record DigContext(Long userId, LocalDateTime now) {
+    // 요청 한 번의 기준 시각과 결정론적 섞기. 섞기 기준 날짜는 세션이면 오늘, 주간 디깅이면 그 주 월요일
+    public record DigContext(Long userId, LocalDateTime now, LocalDate shuffleDay) {
+
+        public DigContext(Long userId, LocalDateTime now) {
+            this(userId, now, now.toLocalDate());
+        }
 
         LocalDateTime skipSince() {
             return now.minusDays(SKIP_DAYS);
         }
 
         Random random(Object... parts) {
-            return new Random(Objects.hash(userId, now.toLocalDate(), List.of(parts)));
+            return new Random(Objects.hash(userId, shuffleDay, List.of(parts)));
         }
     }
 
@@ -108,6 +113,13 @@ public class DigCandidateFinder {
     // 판본만 다른 같은 곡까지 거르는 데 쓰는 이미 판단한 곡의 키
     public Set<String> judgedKeys(DigContext context) {
         return repository.findJudgedSongs(context.userId(), context.skipSince()).stream()
+                .map(DigCandidateFinder::editionKey)
+                .collect(Collectors.toSet());
+    }
+
+    // 지난 주간 디깅 묶음(week_start가 since 이상 until 미만)에 있던 곡의 키. 판단 여부와 관계없이 판본까지 거름
+    public Set<String> weeklyDigKeys(Long userId, LocalDate since, LocalDate until) {
+        return repository.findWeeklyDigSongs(userId, since, until).stream()
                 .map(DigCandidateFinder::editionKey)
                 .collect(Collectors.toSet());
     }
@@ -182,7 +194,7 @@ public class DigCandidateFinder {
             Collection<String> distributors, Collection<String> largeDistributors) {
         List<LabelMateRow> mates = repository.findLabelMates(seed.getId(), normalizedLabels(distributors),
                 normalizedLabels(largeDistributors),
-                context.userId() + ":" + context.now().toLocalDate(), LABEL_MATES);
+                context.userId() + ":" + context.shuffleDay(), LABEL_MATES);
         ArtistRef ref = ref(seed);
         Map<Long, LabelMateRow> byArtist = new LinkedHashMap<>();
         mates.forEach(mate -> byArtist.putIfAbsent(mate.artistId(), mate));
@@ -300,8 +312,18 @@ public class DigCandidateFinder {
 
     // 팔로우한 사람이 최근 90일 안에 높게 평가한 곡. 근거에는 최근에 평가한 사람부터 두 명과 전체 인원
     public List<Candidate> friendRatings(DigContext context) {
+        return shuffled(friendRatings(context, FRIEND_DAYS), context, DigSource.FRIEND_RATING);
+    }
+
+    // 팔로우한 사람이 최근 days일 안에 높게 평가한 곡을 섞지 않고 가장 최근 평가 순으로. 주간 디깅의 이번 주 친구 평가
+    public List<Candidate> recentFriendRatings(DigContext context, int days) {
+        return friendRatings(context, days);
+    }
+
+    // 곡마다 묶어도 쿼리의 최근 평가 순서 유지
+    private List<Candidate> friendRatings(DigContext context, int days) {
         List<FriendRatingRow> rows = repository.findFriendRatings(context.userId(), HIGH_RATING_HALF,
-                context.now().minusDays(FRIEND_DAYS), context.skipSince(), FRIEND_ROWS);
+                context.now().minusDays(days), context.skipSince(), FRIEND_ROWS);
         Map<Long, List<FriendRatingRow>> bySong = rows.stream()
                 .collect(Collectors.groupingBy(row -> row.song().songId(), LinkedHashMap::new, Collectors.toList()));
         List<Candidate> candidates = new ArrayList<>();
@@ -313,7 +335,7 @@ public class DigCandidateFinder {
             candidates.add(new Candidate(DigSource.FRIEND_RATING, List.of(ratings.get(0).song()),
                     DigReasonDto.ofUsers(shown, users.size())));
         }
-        return shuffled(candidates, context, DigSource.FRIEND_RATING);
+        return candidates;
     }
 
     public List<Candidate> listNeighbors(DigContext context) {

@@ -76,6 +76,7 @@ import io.github.haengguk.wavespace.services.SongService;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.models.ReviewTargetType;
 import io.github.haengguk.wavespace.models.UserRole;
+import io.github.haengguk.wavespace.models.WeeklyDigCreatedBy;
 import io.github.haengguk.wavespace.services.AdminReportService;
 import io.github.haengguk.wavespace.services.AdminStatsService;
 import io.github.haengguk.wavespace.services.AlbumService;
@@ -91,6 +92,7 @@ import io.github.haengguk.wavespace.services.FollowService;
 import io.github.haengguk.wavespace.services.FollowSuggestionService;
 import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.DigSessionService;
+import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.ListenLaterService;
 import io.github.haengguk.wavespace.services.ListenService;
 import io.github.haengguk.wavespace.services.MusicListCommentService;
@@ -243,6 +245,8 @@ class SecurityAccessPolicyTests {
     private DigSessionService digSessionService;
     @MockitoBean
     private DigFeedbackService digFeedbackService;
+    @MockitoBean
+    private WeeklyDigService weeklyDigService;
     @MockitoBean
     private ProfilePickService profilePickService;
     @MockitoBean
@@ -637,6 +641,25 @@ class SecurityAccessPolicyTests {
                 .andExpect(status().isNoContent());
         verify(digFeedbackService).save(eq(5L), eq(1L), any());
         verify(digFeedbackService).undo(5L, 1L);
+    }
+
+    @Test
+    void 주간_디깅_생성은_로그인과_이메일_인증이_필요하다() throws Exception {
+        mockMvc.perform(post("/api/dig/weekly"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(post("/api/dig/weekly").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verifyNoInteractions(weeklyDigService);
+
+        UsernamePasswordAuthenticationToken verified = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(post("/api/dig/weekly").with(authentication(verified))).andExpect(status().isOk());
+        verify(weeklyDigService).ensureCurrent(5L, WeeklyDigCreatedBy.OPEN);
     }
 
     @Test

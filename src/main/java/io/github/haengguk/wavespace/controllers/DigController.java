@@ -4,13 +4,16 @@ import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
 import io.github.haengguk.wavespace.dto.DigFeedbackResponseDto;
 import io.github.haengguk.wavespace.dto.DigSavedSongDto;
 import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
+import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
 import io.github.haengguk.wavespace.models.PreferredGenre;
+import io.github.haengguk.wavespace.models.WeeklyDigCreatedBy;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.DigSessionService;
+import io.github.haengguk.wavespace.services.WeeklyDigService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +22,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,7 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // 판단 저장이 로그인 기준이라 세션·담은 곡 조회도 로그인 필요(기존 anyRequest().authenticated()).
-// 이메일 인증 전 계정은 조회만 되고 판단 저장·되돌리기는 EmailVerificationGateFilter가 403
+// 이메일 인증 전 계정은 조회만 되고 판단 저장·되돌리기·주간 디깅 생성은 EmailVerificationGateFilter가 403
 @RestController
 @RequestMapping("/api/dig")
 public class DigController {
@@ -40,10 +44,13 @@ public class DigController {
 
     private final DigSessionService digSessionService;
     private final DigFeedbackService digFeedbackService;
+    private final WeeklyDigService weeklyDigService;
 
-    public DigController(DigSessionService digSessionService, DigFeedbackService digFeedbackService) {
+    public DigController(DigSessionService digSessionService, DigFeedbackService digFeedbackService,
+            WeeklyDigService weeklyDigService) {
         this.digSessionService = digSessionService;
         this.digFeedbackService = digFeedbackService;
+        this.weeklyDigService = weeklyDigService;
     }
 
     // 우선순위는 seed > 직접 고르기 > 내 취향. genre·familiarity 중 하나라도 있으면 직접 고르기이고 빠진 값은 장르 전체·NEW
@@ -75,6 +82,12 @@ public class DigController {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "seed는 artist:{아티스트 ID} 형식이어야 합니다.");
         }
         return ResponseEntity.ok(digSessionService.getSeedSession(authUser.id(), Long.valueOf(matcher.group(1)), size));
+    }
+
+    // 이번 주 묶음이 없으면 만들고 있으면 그대로 두는 멱등 요청. 후보가 모자라면 만들지 않고 NONE
+    @PostMapping("/weekly")
+    public ResponseEntity<WeeklyDigResponseDto> createWeekly(@AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(weeklyDigService.ensureCurrent(authUser.id(), WeeklyDigCreatedBy.OPEN));
     }
 
     @GetMapping("/saved")

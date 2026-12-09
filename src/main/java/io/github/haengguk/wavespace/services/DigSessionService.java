@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -84,6 +85,18 @@ public class DigSessionService {
     // 국내 시드의 국내 곡 몫(12장 기준). ListenBrainz 비슷한 아티스트가 해외 감상 기록 위주라 넉넉해도 국내 곡이 빠지는 문제 보완
     private static final int DOMESTIC_QUOTA = 4;
     private static final String DOMESTIC_POOL = "domestic";
+    // 주간 디깅 구성(15장 기준 절댓값). 맨 앞 몫인 이번 주 친구 평가(지난 7일, 최근 순)는 이름이 다른 풀로 따로 채움
+    private static final int WEEKLY_FRIEND_QUOTA = 4;
+    private static final int WEEKLY_FRIEND_DAYS = 7;
+    private static final String WEEKLY_FRIEND_POOL = "weekly-friend";
+    private static final List<Slot> WEEKLY_SLOTS = List.of(
+            new Slot(DigSource.SIMILAR_ARTIST, 5),
+            new Slot(DigSource.KNOWN_ARTIST, 2),
+            new Slot(DigSource.LIST_NEIGHBOR, 1),
+            new Slot(DigSource.GENRE_TOP, 3));
+    // 친구 평가는 최근 90일로 넓혀 먼저 보충
+    private static final List<DigSource> WEEKLY_FALLBACKS = List.of(DigSource.FRIEND_RATING, DigSource.GENRE_CHART,
+            DigSource.CHART);
 
     private final DigCandidateFinder finder;
     private final SongRepository songRepository;
@@ -188,6 +201,44 @@ public class DigSessionService {
             deck.fill(fallback, Integer.MAX_VALUE);
         }
         return deal(context, deck, size);
+    }
+
+    // 주간 디깅 고르기. 카드로 바꾸기 전 결과라 미리듣기 확인(외부 호출) 없이 DB만 씀.
+    // 섞기 기준이 그 주 월요일이라 같은 주에 다시 골라도 같은 결과. excludedKeys는 지난 묶음 곡처럼 더 뺄 곡의 판본 키
+    public List<Pick> pickWeekly(Long userId, LocalDate weekStart, Set<String> excludedKeys, int size) {
+        DigContext context = new DigContext(userId, LocalDateTime.now(clock), weekStart);
+        List<Seed> seeds = finder.seeds(context);
+        Map<DigSource, Supplier<List<Candidate>>> sources = new EnumMap<>(DigSource.class);
+        sources.put(DigSource.SIMILAR_ARTIST,
+                () -> finder.similarArtists(context, seeds, properties.featuredRatioUnknown()));
+        sources.put(DigSource.KNOWN_ARTIST,
+                () -> finder.knownArtists(context, seeds, properties.featuredRatioKnown()));
+        sources.put(DigSource.LIST_NEIGHBOR, () -> finder.listNeighbors(context));
+        sources.put(DigSource.GENRE_TOP, () -> finder.restrict(
+                finder.genreTop(context, finder.preferredGenres(context)), null, finder.knownArtistIds(context)));
+        sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
+        sources.put(DigSource.GENRE_CHART, () -> finder.preferredGenreCharts(context));
+        sources.put(DigSource.CHART, () -> finder.charts(context));
+        Supplier<List<Candidate>> weeklyFriends = () -> finder.recentFriendRatings(context, WEEKLY_FRIEND_DAYS);
+
+        Set<String> blocked = new HashSet<>(finder.judgedKeys(context));
+        blocked.addAll(excludedKeys);
+        Deck deck = new Deck(size, blocked, sources);
+        deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, WEEKLY_FRIEND_QUOTA);
+        for (Slot slot : WEEKLY_SLOTS) {
+            deck.fill(slot.source(), slot.quota());
+        }
+        deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, Integer.MAX_VALUE);
+        for (Slot slot : WEEKLY_SLOTS) {
+            deck.fill(slot.source(), Integer.MAX_VALUE);
+        }
+        for (DigSource fallback : WEEKLY_FALLBACKS) {
+            deck.fill(fallback, Integer.MAX_VALUE);
+        }
+        // 소스 순서대로 몰리지 않도록 저장 순서도 섞음
+        List<Pick> picks = new ArrayList<>(deck.picked);
+        Collections.shuffle(picks, context.random("weekly"));
+        return picks;
     }
 
     private static <T> Supplier<T> memoized(Supplier<T> supplier) {
@@ -305,7 +356,8 @@ public class DigSessionService {
         return (int) Math.round(quota * size / (double) DEFAULT_SIZE);
     }
 
-    private record Pick(SongRef song, DigSource source, DigReasonDto reason) {
+    // 카드로 바꾸기 전 고른 곡 하나와 고를 당시의 출처·근거
+    public record Pick(SongRef song, DigSource source, DigReasonDto reason) {
     }
 
     // 고른 카드와 겹침 판정. 같은 곡·같은 곡의 다른 판본·이미 판단한 곡·이미 나온 아티스트는 건너뜀

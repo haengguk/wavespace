@@ -6,8 +6,10 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashMap;
@@ -503,6 +505,22 @@ public class DigCandidateRepository {
                     SELECT judged.song_id FROM dig_feedback judged
                     WHERE judged.user_id = :userId AND (judged.action <> 'SKIP' OR judged.updated_at >= :skipSince))
                 """, judged(userId, skipSince), (rs, row) -> song(rs));
+    }
+
+    // 주간 디깅 묶음(week_start가 since 이상 until 미만)에 있던 곡. 판단 여부와 관계없음
+    public List<SongRef> findWeeklyDigSongs(Long userId, LocalDate since, LocalDate until) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("since", Date.valueOf(since))
+                .addValue("until", Date.valueOf(until));
+        return jdbc.query("SELECT " + SONG_COLUMNS + """
+
+                FROM songs song
+                WHERE song.id IN (
+                    SELECT item.song_id FROM weekly_dig_items item
+                    JOIN weekly_digs dig ON dig.id = item.weekly_dig_id
+                    WHERE dig.user_id = :userId AND dig.week_start >= :since AND dig.week_start < :until)
+                """, params, (rs, row) -> song(rs));
     }
 
     private static MapSqlParameterSource judged(Long userId, LocalDateTime skipSince) {
