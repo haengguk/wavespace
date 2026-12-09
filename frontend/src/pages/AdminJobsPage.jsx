@@ -18,6 +18,7 @@ const POLL_MS = 5000
 const CLOCK_MS = 60_000
 const GROUPS = [
     { key: 'EXTERNAL', title: '외부 데이터' },
+    { key: 'GENERATE', title: '생성' },
     { key: 'CLEANUP', title: '정리' },
 ]
 

@@ -116,6 +116,24 @@ describe('AdminJobsPage', () => {
         await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === '/api/admin/jobs')).toHaveLength(2))
     })
 
+    it('주간 디깅은 생성 구역에 두고, 실행 확인에 외부 호출이 없다고 적는다', async () => {
+        mockGet(list([
+            job('CONCERT_SYNC', { label: '공연 동기화(KOPIS)' }),
+            job('WEEKLY_DIG', { label: '주간 디깅 생성', group: 'GENERATE', schedule: '매주 월요일 06:00' }),
+            job('STATS_RETENTION', { label: '통계 보관 정리', group: 'CLEANUP', manual: null, schedule: '매일 03:50' }),
+        ]))
+
+        const { events } = renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs#WEEKLY_DIG', user: ADMIN })
+
+        const generate = await screen.findByRole('region', { name: '생성' })
+        expect(within(generate).getByRole('button', { name: /주간 디깅 생성/ })).toHaveTextContent('매주 월요일 06:00')
+        expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent))
+            .toEqual(expect.arrayContaining(['외부 데이터', '생성', '정리']))
+        await events.click(within(generate).getByRole('button', { name: '지금 실행' }))
+        const dialog = screen.getByRole('dialog', { name: '주간 디깅 생성을 지금 실행하시겠습니까?' })
+        expect(dialog).toHaveTextContent('외부 호출은 없고 한 번에 최대 500명입니다.')
+    })
+
     it('서버가 막으면 그 이유를 대화상자에 보인다', async () => {
         mockGet(list([job('CONCERT_SYNC', { label: '공연 동기화(KOPIS)' })]))
         api.post.mockRejectedValue({ response: { status: 409, data: { code: 'CONFLICT', message: '실행 중입니다. 끝난 뒤에 다시 실행할 수 있습니다.' } } })

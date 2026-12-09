@@ -9,6 +9,7 @@ const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
 const POPULAR_LISTS_URL = '/api/lists?sort=popular&size=3'
 const SUGGESTIONS_URL = '/api/users/me/follow-suggestions?size=3'
 const POSTS_URL = '/api/board?size=4&sort=createdAt,desc'
+const WEEKLY_DIG_URL = '/api/dig/weekly/summary'
 
 const pageItems = (data) => (Array.isArray(data) ? data : data?.content || [])
 
@@ -145,15 +146,44 @@ function RecentPosts() {
     )
 }
 
-// 불러올 데이터가 없는 고정 안내. 사이드바는 피드 옆 부가 영역이라 코발트 대신 보조 버튼
-function DigEntry() {
+function DigPanel({ title, text, action, to }) {
     return (
         <section className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
-            <h2 className="text-lead font-semibold text-mb-text">디깅</h2>
-            <p className="mt-1 text-body text-mb-text-2">모르는 곡을 30초씩 듣고 넘기거나 담아 보세요.</p>
-            <Button variant="secondary" to="/dig" className="mt-3 w-full">디깅 시작</Button>
+            <h2 className="text-lead font-semibold text-mb-text">{title}</h2>
+            <p className="mt-1 text-body text-mb-text-2">{text}</p>
+            <Button variant="secondary" to={to} className="mt-3 w-full">{action}</Button>
         </section>
     )
+}
+
+// 이번 주 디깅 묶음이 있으면 남은 곡 수, 없거나 못 읽으면 고정 안내. 요약 API는 DB만 읽음.
+// 사이드바는 피드 옆 부가 영역이라 코발트 대신 보조 버튼이고, 읽는 동안은 고정 안내와 같은 높이의 자리만 잡음
+function DigEntry() {
+    const { data, state } = useApiData(WEEKLY_DIG_URL)
+    if (state === 'loading') {
+        return (
+            <section aria-busy="true" className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
+                <Skeleton width={96} height={24} />
+                <Skeleton height={20} className="mt-2" />
+                <Skeleton height={44} borderRadius={8} className="mt-3" />
+            </section>
+        )
+    }
+    if (state === 'ready' && data?.status === 'READY') {
+        const first = data.remaining === data.total
+        return (
+            <DigPanel
+                title="이번 주 디깅"
+                text={`${data.total}곡 중 ${data.remaining}곡이 남았습니다.`}
+                action={first ? '디깅 시작' : '이어서 듣기'}
+                to="/dig/weekly"
+            />
+        )
+    }
+    if (state === 'ready' && data?.status === 'DONE') {
+        return <DigPanel title="이번 주 디깅" text="이번 주 디깅을 모두 들었습니다." action="내 취향으로 디깅하기" to="/dig" />
+    }
+    return <DigPanel title="디깅" text="모르는 곡을 30초씩 듣고 넘기거나 담아 보세요." action="디깅 시작" to="/dig" />
 }
 
 export default function HomeSidebar() {

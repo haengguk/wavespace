@@ -17,7 +17,7 @@ export const runStatusTone = (status) => {
     return 'text-mb-text-2'
 }
 
-// 수동 실행 확인 문구. 호출량과 걸리는 시간은 서버 설정 기본값 기준
+// 수동 실행 확인 문구. 호출량·대상 수·걸리는 시간은 서버 설정 기본값 기준
 export const MANUAL_RUN_NOTES = {
     CHART_SYNC: 'Apple 차트를 다시 받고, 차트에 새로 든 곡을 iTunes에서 찾습니다. 몇 분 걸릴 수 있습니다.',
     CATALOG_REVALIDATE: '확인한 지 오래된 곡부터 iTunes에서 다시 조회합니다. 호출은 설정된 상한(기본 10회)까지입니다.',
@@ -25,6 +25,7 @@ export const MANUAL_RUN_NOTES = {
     ARTIST_IMAGE_SYNC: '사진·배경을 확인할 아티스트를 위키데이터·MusicBrainz·Fanart.tv에서 찾습니다. 한 번에 최대 200명이고 몇 분 걸릴 수 있습니다.',
     DIG_POOL_SYNC: '최근 30일에 높게 평가하거나 담은 아티스트의 비슷한 아티스트를 ListenBrainz에서 찾고, 한 번에 최대 60명의 대표곡을 iTunes에서 모읍니다. 장르별 인기곡 목록도 Apple 피드에서 새로 받습니다. 몇 분 걸릴 수 있습니다.',
     CONCERT_SYNC: 'KOPIS 호출이 최대 500회 일어나고 10분 넘게 걸릴 수 있습니다.',
+    WEEKLY_DIG: '최근 30일에 방문한 회원 가운데 이번 주 묶음이 없는 회원의 디깅 15곡을 만들고, 12주가 지난 묶음을 지웁니다. 외부 호출은 없고 한 번에 최대 500명입니다.',
 }
 
 // 서버 시각 문자열(한국 시간, 시간대 없음)을 그대로 읽음. "오늘 05:30", "어제 05:30", "12월 1일 05:30"
