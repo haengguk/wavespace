@@ -16,7 +16,15 @@ export default function useUnsavedGuard(dirty) {
     }, [dirty])
 
     useEffect(() => {
-        if (!dirty) return undefined
+        if (!dirty) {
+            // 편집을 원래대로 되돌렸을 때 남아 있던 history 경비 표식을 비움
+            if (armedRef.current && window.history.state?.wavespaceGuard) {
+                const nextState = { ...window.history.state }
+                delete nextState.wavespaceGuard
+                window.history.replaceState(nextState, '')
+            }
+            return undefined
+        }
         const onBeforeUnload = (event) => {
             event.preventDefault()
             event.returnValue = ''

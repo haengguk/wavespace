@@ -2,7 +2,8 @@ import api from './axios'
 
 export const DIG_SAVED_PAGE_SIZE = 24
 
-export const fetchDigSession = (params = {}) => api.get('/api/dig/session', { params }).then((response) => response.data)
+export const fetchDigSession = (params = {}, { background = false } = {}) =>
+    api.get('/api/dig/session', background ? { params, background: true } : { params }).then((response) => response.data)
 
 export const DIG_FAMILIARITY_ITEMS = [
     { key: 'FAMILIAR', label: '친숙한 곡' },

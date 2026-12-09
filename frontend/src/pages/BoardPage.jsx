@@ -28,7 +28,6 @@ export default function BoardPage() {
     const hasMoreRef = useRef(true)
     const requestIdRef = useRef(0)
     const initializedKeyRef = useRef(null)
-    const sentinelRef = useRef(null)
     const goWrite = useGoWrite()
 
     const fetchPosts = useCallback(async (sortKey, pageNum, replace = false) => {
@@ -83,24 +82,6 @@ export default function BoardPage() {
         if (hadInitial) setReplacing(true)
         fetchPosts(sort, 0, true)
     }, [sort, fetchPosts])
-
-    useEffect(() => {
-        if (loading || !hasMore) return undefined
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (entries[0].isIntersecting && hasMoreRef.current && !loadingRef.current) {
-                    fetchPosts(sort, pageRef.current + 1)
-                }
-            },
-            { rootMargin: '200px', threshold: 0 }
-        )
-
-        const sentinel = sentinelRef.current
-        if (sentinel) observer.observe(sentinel)
-
-        return () => observer.disconnect()
-    }, [sort, fetchPosts, hasMore, loading])
 
     const handleSortChange = (next) => {
         if (next === sort) return
@@ -166,9 +147,13 @@ export default function BoardPage() {
                 )}
             </div>
 
-            <div ref={sentinelRef} className="flex h-12 items-center text-sm text-mb-text-2" role="status">
-                {loading && posts.length > 0 ? '게시글을 더 불러오는 중입니다' : ''}
-            </div>
+            {!error && hasMore && posts.length > 0 && (
+                <div className="mt-4 flex justify-center">
+                    <Button variant="secondary" loading={loading} onClick={() => fetchPosts(sort, pageRef.current + 1)}>
+                        더 보기
+                    </Button>
+                </div>
+            )}
         </BrowseLayout>
     )
 }

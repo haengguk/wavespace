@@ -80,7 +80,7 @@ describe('useTasteMatch', () => {
         renderWithProviders(<ProfileProbe userId="2" />, { user: { id: 1, username: 'me' } })
 
         expect(await screen.findByText('취향 일치 80%')).toBeInTheDocument()
-        expect(api.get).toHaveBeenCalledWith('/api/users/2/taste-match')
+        expect(api.get).toHaveBeenCalledWith('/api/users/2/taste-match', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     })
 
     it('비로그인이거나 내 프로필이면 요청하지 않고 카드도 없다', async () => {

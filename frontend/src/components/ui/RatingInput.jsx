@@ -158,6 +158,7 @@ export default function RatingInput({
                                 name={name}
                                 value={rating}
                                 checked={value === rating}
+                                disabled={disabled}
                                 onChange={() => {
                                     if (suppressChangeRef.current) return
                                     select(rating)

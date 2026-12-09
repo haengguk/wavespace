@@ -4,8 +4,9 @@ import { logError } from '../utils/logError'
 import { useListSnapshot } from './useListSnapshot'
 
 const EMPTY = { items: [], page: 0, last: true, loading: true, error: false }
+const isCanceled = (error, signal) => signal?.aborted || error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError'
 
-// 공개 목록을 페이지 단위로 불러와 이어 붙임. url이 바뀌면 처음부터 다시 시작.
+// 공개 목록을 페이지 단위로 불러와 이어 붙임. url이 바뀌면 진행 중 요청을 취소하고 처음부터 다시 시작.
 // url이 없으면 선행 데이터(대상 ID 등)를 기다리는 중이라 요청 없이 loading 유지
 export function usePagedList(url, pageSize = 10) {
     const { restored, save } = useListSnapshot(url)
@@ -19,13 +20,17 @@ export function usePagedList(url, pageSize = 10) {
     const restoredUrlRef = useRef(restored ? url : null)
     const requestIdRef = useRef(0)
     const loadingRef = useRef(false)
+    const abortRef = useRef(null)
 
     const load = (page) => {
+        abortRef.current?.abort()
+        const controller = new AbortController()
+        abortRef.current = controller
         const requestId = ++requestIdRef.current
         loadingRef.current = true
-        return api.get(url, { params: { page, size: pageSize } })
+        return api.get(url, { params: { page, size: pageSize }, signal: controller.signal })
             .then((response) => {
-                if (requestId !== requestIdRef.current) return
+                if (requestId !== requestIdRef.current || controller.signal.aborted) return
                 loadingRef.current = false
                 setState((prev) => ({
                     items: page === 0 ? response.data.content : [...prev.items, ...response.data.content],
@@ -36,7 +41,7 @@ export function usePagedList(url, pageSize = 10) {
                 }))
             })
             .catch((error) => {
-                if (requestId !== requestIdRef.current) return
+                if (requestId !== requestIdRef.current || isCanceled(error, controller.signal)) return
                 loadingRef.current = false
                 logError('목록을 불러오지 못했습니다.', error)
                 setState((prev) => ({ ...prev, loading: false, error: true }))
@@ -51,6 +56,7 @@ export function usePagedList(url, pageSize = 10) {
         return () => {
             requestIdRef.current += 1
             loadingRef.current = false
+            abortRef.current?.abort()
         }
     }, [url]) // eslint-disable-line react-hooks/exhaustive-deps
 

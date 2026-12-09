@@ -323,7 +323,7 @@ describe('ArtistPage 사이드', () => {
         const credit = section.getByRole('link', { name: /ListenBrainz/ })
         expect(credit).toHaveAttribute('href', 'https://listenbrainz.org')
         expect(credit).toHaveAttribute('target', '_blank')
-        expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/similar'), { params: { artistId: 123 } })
+        expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/similar'), expect.objectContaining({ params: { artistId: 123 }, background: true }))
     })
 
     it('비슷한 아티스트가 없거나 기능이 꺼져 있으면 구역째 숨김', async () => {

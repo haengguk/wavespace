@@ -21,6 +21,7 @@ export default function useSimilarArtists(artistName, artistId, enabled) {
             try {
                 const { data } = await api.get(`/api/artists/${encodeURIComponent(artistName)}/similar`, {
                     params: { artistId },
+                    background: true,
                 })
                 if (!active) return
                 const items = Array.isArray(data?.items) ? data.items : []

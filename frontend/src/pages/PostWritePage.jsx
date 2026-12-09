@@ -11,13 +11,13 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { kick } from '../utils/kick'
 import { logError } from '../utils/logError'
+import { MOD_KEY } from '../utils/platform'
 
 // DB 기본 문자열 칸 길이
 const TITLE_MAX = 255
 // 등록됨 표시를 잠깐 보여 준 뒤 이동
 const DONE_HOLD_MS = 500
 const SONG_ONLY = ['SONG']
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 // 곡 상세에서 넘어온 iTunes 곡과 검색 대화상자의 결과를 같은 첨부 형식으로 맞춤
 function fromTrack(track) {
@@ -237,8 +237,15 @@ export default function PostWritePage() {
                                 <Music className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
                                 {song ? '곡 바꾸기' : '곡 첨부'}
                             </Button>
+                            <SubmitButton
+                                status={status}
+                                label="등록"
+                                loadingLabel="등록 중"
+                                doneLabel="등록됨"
+                                className="sm:hidden"
+                            />
                             <p className="hidden items-center gap-1 text-sm text-mb-text-2 sm:flex">
-                                <kbd className="mb-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
+                                <kbd className="mb-kbd">{MOD_KEY}</kbd>
                                 <kbd className="mb-kbd">Enter</kbd>
                                 <span className="ml-1">등록</span>
                             </p>

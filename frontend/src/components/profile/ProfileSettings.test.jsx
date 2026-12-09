@@ -45,7 +45,7 @@ describe('ProfileSettings', () => {
 
         await events.type(screen.getByLabelText('새 비밀번호'), 'secret-pass')
         await events.type(screen.getByLabelText('새 비밀번호 확인'), 'secret-pass')
-        await events.click(screen.getByRole('button', { name: '변경 저장' }))
+        await events.click(screen.getByRole('button', { name: '비밀번호 설정' }))
 
         // 아이디 없이 내면 아이디 칸으로 돌려보냄
         expect(api.put).not.toHaveBeenCalled()
@@ -54,7 +54,7 @@ describe('ProfileSettings', () => {
 
         await events.type(loginId, 'Wave_Login')
         expect(loginId).toHaveValue('wave_login')
-        await events.click(screen.getByRole('button', { name: '변경 저장' }))
+        await events.click(screen.getByRole('button', { name: '비밀번호 설정' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me', expect.objectContaining({
             password: 'secret-pass',
@@ -78,8 +78,9 @@ describe('ProfileSettings', () => {
         expect(screen.getByLabelText('새 비밀번호')).toBeDisabled()
         expect(screen.getByLabelText('새 비밀번호 확인')).toBeDisabled()
         expect(screen.getByLabelText('아이디', { selector: 'input' })).toBeDisabled()
-        // 소개는 그대로 저장할 수 있음
-        expect(screen.getByRole('button', { name: '변경 저장' })).toBeEnabled()
+        // 소개는 독립된 폼으로 그대로 저장 가능하고, 비밀번호 설정 버튼은 본인 확인 전 잠김
+        expect(screen.getByRole('button', { name: '소개 저장' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '비밀번호 설정' })).toBeDisabled()
 
         const buttons = screen.getAllByRole('button', { name: /로 확인하기$/ })
         // 제공자 순서는 연결 순서와 상관없이 고정
@@ -108,7 +109,7 @@ describe('ProfileSettings', () => {
 
         await events.type(screen.getByLabelText('새 비밀번호'), 'secret-pass')
         await events.type(screen.getByLabelText('새 비밀번호 확인'), 'secret-pass')
-        await events.click(screen.getByRole('button', { name: '변경 저장' }))
+        await events.click(screen.getByRole('button', { name: '비밀번호 설정' }))
 
         expect(await screen.findByText('본인 확인 시간이 지났습니다. 다시 확인해 주세요.')).toBeInTheDocument()
         expect(screen.getByLabelText('새 비밀번호')).toBeDisabled()
@@ -166,5 +167,17 @@ describe('ProfileSettings', () => {
         await events.click(screen.getByRole('button', { name: '회원 탈퇴' }))
         const form = screen.getByLabelText('현재 비밀번호', { selector: '#withdraw-password' }).closest('form')
         expect(within(form).getByRole('button', { name: '회원 탈퇴' })).toBeEnabled()
+    })
+
+    it('소개 폼은 비밀번호 폼과 독립적으로 저장됨', async () => {
+        api.put.mockResolvedValue({ data: { bio: '새 소개' } })
+        const onSaved = vi.fn()
+        const { events } = renderWithProviders(<ProfileSettings {...socialOnly} onSaved={onSaved} />, user)
+
+        await events.type(screen.getByLabelText('소개'), '새 소개')
+        await events.click(screen.getByRole('button', { name: '소개 저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/users/me', { bio: '새 소개' })
+        await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('새 소개'))
     })
 })

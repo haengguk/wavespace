@@ -28,7 +28,7 @@ describe('RecentActivity', () => {
         expect(links[4].closest('li')).toHaveClass('sm:hidden')
         expect(screen.getByRole('link', { name: '최근 활동 평가 기록 전체 보기' })).toHaveAttribute('href', '/users/7/history')
         expect(screen.getByRole('link', { name: '더 보기' })).toHaveAttribute('href', '/users/7/history')
-        expect(api.get).toHaveBeenCalledWith('/api/users/7/activities', { params: { size: 10 } })
+        expect(api.get).toHaveBeenCalledWith('/api/users/7/activities', expect.objectContaining({ params: { size: 10 } }))
     })
 
     it('다음 페이지가 없으면 끝 더 보기 카드를 숨김', async () => {

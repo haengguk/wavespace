@@ -144,6 +144,7 @@ function ArtistContent({ artistName, artistId }) {
             try {
                 const response = await api.get(`/api/artists/${encoded}/profile`, {
                     params: artistId ? { artistId } : undefined,
+                    ...(attempt > 0 ? { background: true } : {}),
                 })
                 if (!active) return
                 setProfile(response.data)

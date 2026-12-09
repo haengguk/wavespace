@@ -182,6 +182,6 @@ describe('AdminJobsPage', () => {
         })
 
         expect(await screen.findByText('공연 동기화 실행이 끝났습니다 · 성공')).toBeInTheDocument()
-        expect(api.get).toHaveBeenCalledWith('/api/admin/jobs/runs/50')
+        expect(api.get).toHaveBeenCalledWith('/api/admin/jobs/runs/50', { background: true })
     })
 })

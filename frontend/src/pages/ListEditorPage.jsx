@@ -693,7 +693,7 @@ function ListEditor({ listId }) {
                         </fieldset>
 
                         <div className="mt-3">
-                            <label htmlFor="list-title" className="sr-only">제목 (필수)</label>
+                            <label htmlFor="list-title" className="mb-1 block text-sm font-semibold text-mb-text-2">제목 <span aria-hidden="true">*</span></label>
                             <input
                                 id="list-title"
                                 ref={titleRef}
@@ -701,7 +701,7 @@ function ListEditor({ listId }) {
                                 value={title}
                                 maxLength={MAX_TITLE}
                                 onChange={(event) => setTitle(event.target.value)}
-                                placeholder="제목 *"
+                                placeholder="리스트 제목"
                                 aria-invalid={titleError ? true : undefined}
                                 aria-describedby={titleError ? 'list-title-error' : undefined}
                                 autoComplete="off"
@@ -710,7 +710,7 @@ function ListEditor({ listId }) {
                             <ErrorNotice id="list-title-error" className="mt-1">{titleError}</ErrorNotice>
                         </div>
                         <div className="mt-3">
-                            <label htmlFor="list-description" className="sr-only">설명 (선택)</label>
+                            <label htmlFor="list-description" className="mb-1 block text-sm font-semibold text-mb-text-2">설명 (선택)</label>
                             <textarea
                                 id="list-description"
                                 value={description}

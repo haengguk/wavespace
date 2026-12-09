@@ -50,12 +50,14 @@ describe('RatingInput', () => {
         expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(['1점', '2점', '3점', '4점', '5점'])
     })
 
-    it('처리 중이면 눌러도 값을 바꾸지 않음', async () => {
+    it('처리 중이면 눌러도 값을 바꾸지 않고 라디오 입력도 비활성화됨', async () => {
         const onChange = vi.fn()
         render(<Controlled disabled onChange={onChange} />)
         const user = userEvent.setup()
 
-        await user.click(screen.getByRole('radio', { name: '4점' }))
+        const radio = screen.getByRole('radio', { name: '4점' })
+        expect(radio).toBeDisabled()
+        await user.click(radio)
 
         expect(onChange).not.toHaveBeenCalled()
         expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true')

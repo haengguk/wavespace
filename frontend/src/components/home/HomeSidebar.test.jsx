@@ -32,7 +32,7 @@ describe('HomeSidebar 디깅 패널', () => {
         const panel = await digPanel('이번 주 디깅')
         expect(within(panel).getByText('15곡 중 9곡이 남았습니다.')).toBeInTheDocument()
         expect(within(panel).getByRole('link', { name: '이어서 듣기' })).toHaveAttribute('href', '/dig/weekly')
-        expect(api.get).toHaveBeenCalledWith('/api/dig/weekly/summary')
+        expect(api.get).toHaveBeenCalledWith('/api/dig/weekly/summary', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     })
 
     it('아직 한 곡도 판단하지 않았으면 디깅 시작으로 이번 주 탭에 보냄', async () => {

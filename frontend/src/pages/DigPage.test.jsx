@@ -452,7 +452,7 @@ describe('DigPage', () => {
 
         expect(await screen.findByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(screen.getByRole('tab', { name: '디깅한 곡' })).toHaveAttribute('aria-selected', 'true')
-        expect(api.get).toHaveBeenCalledWith('/api/dig/saved', { params: { page: 0, size: 24 } })
+        expect(api.get).toHaveBeenCalledWith('/api/dig/saved', expect.objectContaining({ params: { page: 0, size: 24 } }))
         expect(screen.getByRole('button', { name: '두 번째 곡 나중에 듣기' })).toHaveAttribute('aria-pressed', 'true')
 
         await events.click(screen.getByRole('button', { name: '첫 번째 곡 디깅한 곡에서 빼기' }))

@@ -153,7 +153,8 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         if (handledAnchorRef.current === key) return
         const target = document.getElementById(`comment-${match[1]}`)
         if (!target) {
-            if (!commentsLast && !commentsFailed) loadMoreComments()
+            // 없는 댓글 앵커로 끝없이 페이지를 불러오지 않도록 최대 10페이지까지만 탐색
+            if (!commentsLast && !commentsFailed && commentPageRef.current < 10) loadMoreComments()
             return
         }
         handledAnchorRef.current = key
@@ -228,8 +229,12 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         setCommentLoading(true)
 
         try {
-            await api.post(commentsUrl, { comment: commentToSubmit })
-            fetchComments()
+            const res = await api.post(commentsUrl, { comment: commentToSubmit })
+            if (res.data?.id) {
+                setComments((prev) => prev.map((comment) => (comment.id === tempId ? res.data : comment)))
+            } else {
+                fetchComments()
+            }
             onChanged?.()
         } catch (err) {
             logError(err)

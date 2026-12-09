@@ -48,7 +48,7 @@ describe('RatingHistoryPage', () => {
         // 올해가 아닌 기록은 연도를 붙여 표기
         expect(within(rows[1]).getByText('24.11')).toBeInTheDocument()
         expect(rows[1]).toHaveAccessibleName('아티스트 Frank Ocean, 5점 평가')
-        expect(api.get).toHaveBeenCalledWith('/api/users/7/reviews?sort=createdAt%2Cdesc', { params: { page: 0, size: 20 } })
+        expect(api.get).toHaveBeenCalledWith('/api/users/7/reviews?sort=createdAt%2Cdesc', expect.objectContaining({ params: { page: 0, size: 20 } }))
     })
 
     it('주소의 정렬·종류를 그대로 요청에 싣고, 결과가 없으면 조건 안내', async () => {

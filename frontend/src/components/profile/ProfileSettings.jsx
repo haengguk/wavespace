@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
+import useUnsavedGuard from '../../hooks/useUnsavedGuard'
+import UnsavedDialog from '../content/UnsavedDialog'
 import { Button, Card, ErrorNotice, FIELD_CLASS } from '../ui'
 import {
     LOGIN_ID_HINT,
@@ -58,12 +60,21 @@ export default function ProfileSettings({
     const [password, setPassword] = useState('')
     const [passwordConfirm, setPasswordConfirm] = useState('')
     const [newLoginId, setNewLoginId] = useState('')
-    const [saving, setSaving] = useState(false)
-    const [message, setMessage] = useState({ type: '', text: '' })
+    const [savingBio, setSavingBio] = useState(false)
+    const [bioError, setBioError] = useState('')
+    const [savingPassword, setSavingPassword] = useState(false)
+    const [passwordError, setPasswordError] = useState('')
 
     const [logoutAllOpen, setLogoutAllOpen] = useState(false)
     // 소셜 전용 계정은 비밀번호를 처음 설정할 때 로그인에 쓸 아이디도 함께 정함
     const needsLoginId = !hasPassword && !loginId
+
+    // 소개나 비밀번호 입력 중 저장하지 않고 이탈할 때 확인
+    const bioDirty = bio.trim() !== (savedBio || '').trim()
+    const passwordDirty = Boolean(currentPassword || password || passwordConfirm || newLoginId)
+    const { pending: unsavedPending, confirmLeave, stay } = useUnsavedGuard(
+        (bioDirty || passwordDirty) && !savingBio && !savingPassword,
+    )
 
     // 비밀번호 없는 계정의 본인 확인. 서버 기록은 회원당 하나라 세 칸이 같은 확인 상태를 나눠 씀
     const socialOnly = !hasPassword
@@ -93,66 +104,80 @@ export default function ProfileSettings({
     const [withdrawError, setWithdrawError] = useState('')
     const [withdrawing, setWithdrawing] = useState(false)
 
-    const handleUpdate = async (event) => {
+    const handleSaveBio = async (event) => {
         event.preventDefault()
-        setMessage({ type: '', text: '' })
+        setBioError('')
+        setSavingBio(true)
+        try {
+            const response = await api.put('/api/users/me', { bio: bio.trim() })
+            const nextBio = response.data.bio || ''
+            setBio(nextBio)
+            onSaved(nextBio)
+            toast('소개를 저장했습니다')
+        } catch (error) {
+            logError('프로필 소개 수정에 실패했습니다.', error)
+            setBioError(error.response?.data?.message || '소개를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        } finally {
+            setSavingBio(false)
+        }
+    }
 
-        if (password && password !== passwordConfirm) {
-            setMessage({ type: 'error', text: '새 비밀번호가 서로 일치하지 않습니다.' })
-            return
-        }
-        if (password && hasPassword && !currentPassword) {
-            setMessage({ type: 'error', text: '현재 비밀번호를 입력해 주세요.' })
-            return
-        }
-        if (password && passwordLocked) {
+    const handleSavePassword = async (event) => {
+        event.preventDefault()
+        setPasswordError('')
+
+        if (passwordLocked) {
             requireReauth('password')
             return
         }
-        const passwordError = password ? validatePassword(password) : ''
-        if (passwordError) {
-            setMessage({ type: 'error', text: passwordError })
+        if (hasPassword && !currentPassword) {
+            setPasswordError('현재 비밀번호를 입력해 주세요.')
             return
         }
-        const loginIdError = password && needsLoginId ? validateLoginId(newLoginId) : ''
+        if (!password) {
+            setPasswordError('새 비밀번호를 입력해 주세요.')
+            return
+        }
+        if (password !== passwordConfirm) {
+            setPasswordError('새 비밀번호가 서로 일치하지 않습니다.')
+            return
+        }
+        const validationError = validatePassword(password)
+        if (validationError) {
+            setPasswordError(validationError)
+            return
+        }
+        const loginIdError = needsLoginId ? validateLoginId(newLoginId) : ''
         if (loginIdError) {
-            setMessage({ type: 'error', text: loginIdError })
+            setPasswordError(loginIdError)
             document.getElementById('profile-login-id')?.focus()
             return
         }
 
-        setSaving(true)
+        setSavingPassword(true)
         try {
-            const response = await api.put('/api/users/me', {
-                bio: bio.trim(),
-                currentPassword: password && hasPassword ? currentPassword : undefined,
-                password: password || undefined,
-                loginId: password && needsLoginId ? newLoginId : undefined,
+            await api.put('/api/users/me', {
+                bio: (savedBio || '').trim(),
+                currentPassword: hasPassword ? currentPassword : undefined,
+                password,
+                loginId: needsLoginId ? newLoginId : undefined,
             })
-            const nextBio = response.data.bio || ''
-            setBio(nextBio)
-            onSaved(nextBio)
             setCurrentPassword('')
             setPassword('')
             setPasswordConfirm('')
             setNewLoginId('')
-
             // 비밀번호를 바꾸거나 처음 설정하면 서버가 이 기기를 포함한 모든 로그인 유지를 끊으므로 다시 로그인.
             // 로그인 화면 이동은 보호 라우트가 맡고, 사유만 넘김
-            if (password) {
-                logout(hasPassword ? 'passwordChanged' : 'passwordSet')
-                return
-            }
-            toast('프로필을 저장했습니다')
+            logout(hasPassword ? 'passwordChanged' : 'passwordSet')
         } catch (error) {
-            logError('프로필 수정에 실패했습니다.', error)
+            logError('비밀번호 변경에 실패했습니다.', error)
             if (isReauthRequired(error)) {
                 requireReauth('password')
                 return
             }
-            setMessage({ type: 'error', text: error.response?.data?.message || '프로필을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
+            setPasswordError(error.response?.data?.message || '비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
-            setSaving(false)
+            setSavingPassword(false)
         }
     }
 
@@ -204,7 +229,7 @@ export default function ProfileSettings({
                     onUsernameChanged={onUsernameChanged}
                 />
 
-                <form onSubmit={handleUpdate} className="mt-6">
+                <form onSubmit={handleSaveBio} className="mt-6">
                     <FieldBox id="profile-bio" label="소개">
                         <textarea
                             id="profile-bio"
@@ -217,12 +242,18 @@ export default function ProfileSettings({
                         />
                     </FieldBox>
                     <p className="mt-1 text-right text-sm text-mb-text-2">{bio.length}/200</p>
+                    <ErrorNotice className="mt-2">{bioError}</ErrorNotice>
+                    <div className="mt-4 flex justify-end">
+                        <Button type="submit" loading={savingBio}>{savingBio ? '저장 중' : '소개 저장'}</Button>
+                    </div>
+                </form>
 
-                    <fieldset className="mt-4">
+                <form onSubmit={handleSavePassword} className="mt-6 border-t border-mb-border pt-6">
+                    <fieldset>
                         <legend className="text-title font-semibold">{hasPassword ? '비밀번호 변경' : '비밀번호 설정'}</legend>
                         <p className="mt-1 text-sm text-mb-text-2">
                             {hasPassword
-                                ? '바꿀 때만 입력하세요. 변경하면 모든 기기에서 로그아웃됩니다.'
+                                ? '변경하면 모든 기기에서 로그아웃됩니다.'
                                 : needsLoginId
                                     ? '로그인에 쓸 아이디와 비밀번호를 정하면 소셜 계정 없이도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'
                                     : '설정하면 아이디와 비밀번호로도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'}
@@ -302,10 +333,12 @@ export default function ProfileSettings({
                         </div>
                     </fieldset>
 
-                    {message.type === 'error' && <ErrorNotice className="mt-3">{message.text}</ErrorNotice>}
+                    <ErrorNotice className="mt-3">{passwordError}</ErrorNotice>
 
                     <div className="mt-5 flex justify-end">
-                        <Button type="submit" loading={saving}>{saving ? '저장 중' : '변경 저장'}</Button>
+                        <Button type="submit" loading={savingPassword} disabled={passwordLocked}>
+                            {savingPassword ? '저장 중' : hasPassword ? '비밀번호 변경' : '비밀번호 설정'}
+                        </Button>
                     </div>
                 </form>
             </section>
@@ -390,6 +423,14 @@ export default function ProfileSettings({
                 <LogoutEverywhereDialog
                     onCancel={() => setLogoutAllOpen(false)}
                     onConfirm={logoutEverywhere}
+                />
+            )}
+            {unsavedPending && (
+                <UnsavedDialog
+                    title="저장하지 않은 변경 사항이 있습니다"
+                    description="지금 나가면 입력한 소개나 비밀번호 변경 내용이 사라집니다."
+                    onStay={stay}
+                    onLeave={confirmLeave}
                 />
             )}
         </div>
