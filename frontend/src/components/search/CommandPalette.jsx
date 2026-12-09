@@ -1,12 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Clock, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
-import { Avatar, CoverArt, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import { Avatar, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
 
-const CLOSE_MS = 150
 const LISTBOX_ID = 'palette-listbox'
 const SCOPE_ID = 'palette-scope'
 const optionId = (key) => `palette-option-${key}`
@@ -88,16 +87,12 @@ export default function CommandPalette({ onClose }) {
     const { user } = useAuth()
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const closeTimerRef = useRef(null)
-    useEffect(() => () => clearTimeout(closeTimerRef.current), [])
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
     const rowRefs = useRef(new Map())
     const lastSignature = useRef('')
     const [query, setQuery] = useState('')
     const [scopeKey, setScopeKey] = useState('all')
-    const [closing, setClosing] = useState(false)
     const [recents, setRecents] = useState(readRecentSearches)
     const [activeKey, setActiveKey] = useState(null)
     const trimmed = query.trim()
@@ -202,21 +197,7 @@ export default function CommandPalette({ onClose }) {
     // 회원·리스트 검색만 실패하면 그 탭에서만 오류로 알림. 전체 탭은 남은 묶음을 그대로 보임
     const scopeFailed = (scope.key === 'people' && peopleError) || (scope.key === 'lists' && listsError)
 
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
-
-    const mountDialog = (node) => {
-        dialogRef.current = node
-        if (node && !node.open) node.showModal()
-    }
+    const requestClose = () => dialogRef.current?.close()
 
     // 활성 행 배경 하나가 행 사이를 옮겨 다닌다. 목록이 바뀐 순간에는 전환 없이 자리만 잡는다.
     useLayoutEffect(() => {
@@ -315,19 +296,14 @@ export default function CommandPalette({ onClose }) {
                     : `${scope.label} 탭: ${counts}`
 
     return (
-        <dialog
-            ref={mountDialog}
+        <DialogShell
+            ref={dialogRef}
+            variant="fullscreen"
+            initialFocusRef={inputRef}
+            sizeClass="w-[min(640px,calc(100%-32px))]"
+            className="mb-auto mt-[15vh] max-h-[calc(100dvh-15vh-16px)] overflow-hidden"
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-label="검색"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[15vh] max-h-[calc(100dvh-15vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[inherit] flex-col max-md:h-full max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]">
                 <div className="flex items-center gap-2 pl-4 pr-2">
@@ -479,6 +455,6 @@ export default function CommandPalette({ onClose }) {
                 </p>
                 <div className="sr-only" role="status" aria-live="polite">{status}</div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

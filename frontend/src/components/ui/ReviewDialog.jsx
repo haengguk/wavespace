@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { flushSync } from 'react-dom'
 import { ArrowLeft, X } from 'lucide-react'
 import Button from './Button'
+import DialogShell from './DialogShell'
 import ErrorNotice from './ErrorNotice'
 import RatingInput from './RatingInput'
 import RollingNumber from './RollingNumber'
@@ -16,7 +17,6 @@ import DatePickerField from './DatePickerField'
 
 const MAX_COMMENT = 3000
 const MAX_HEADLINE = 100
-const CLOSE_MS = 150
 // 남은 글자가 이만큼 이하일 때만 카운터를 보임
 const COUNTER_FROM = 300
 // 등록됨 표시를 잠깐 보여 준 뒤 닫는다
@@ -28,13 +28,10 @@ const DONE_HOLD_MS = 500
 // target({ cover, title, sub }): 상세 화면 밖에서 열 때 무엇을 평가하는지 커버와 함께 보여 주는 넓은 배치. onBack이 있으면 이전 단계로 돌아가는 단추 표시
 export default function ReviewDialog({ title, placeholder = '이 곡에 대한 생각을 남겨 주세요.', initialRating = 0, initialHeadline = '', initialComment = '', withHeadline = true, submitLabel = '등록', listenOption = null, target = null, onBack = null, onSubmit, onClose }) {
     const dialogRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const closeTimerRef = useRef(null)
     const holdTimerRef = useRef(null)
     const ratingRef = useRef(null)
     const commentRef = useRef(null)
     const counterRef = useRef(null)
-    const [closing, setClosing] = useState(false)
     const [rating, setRating] = useState(initialRating)
     const [headline, setHeadline] = useState(initialHeadline)
     const [comment, setComment] = useState(initialComment)
@@ -63,32 +60,17 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
     }, [comment, fitHeight])
 
     useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) {
-            dialog.showModal()
-            // 브라우저 기본 초점은 첫 라디오(0.5점)라 수정 중 화살표 한 번에 기존 평점이 바뀜. 선택된 별로 초점 이동
-            dialog.querySelector('input[type="radio"]:checked')?.focus()
-        }
+        // 브라우저 기본 초점은 첫 라디오(0.5점)라 수정 중 화살표 한 번에 기존 평점이 바뀜. 선택된 별로 초점 이동
+        dialogRef.current?.node?.querySelector('input[type="radio"]:checked')?.focus()
         fitHeight()
         window.addEventListener('resize', fitHeight)
         return () => {
             window.removeEventListener('resize', fitHeight)
-            clearTimeout(closeTimerRef.current)
             clearTimeout(holdTimerRef.current)
         }
     }, [fitHeight])
 
-    // 닫힘 전환이 끝난 뒤 실제로 닫는다. 움직임을 줄이는 설정이면 바로 닫는다.
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
+    const requestClose = () => dialogRef.current?.close()
 
     // 사용자가 닫거나 이전 단계로 갈 때의 입구. 바뀐 내용이 있으면 확인 창을 먼저 띄움
     const askClose = () => {
@@ -251,19 +233,14 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
 
     return (
         <>
-            <dialog
+            <DialogShell
                 ref={dialogRef}
+                variant={target ? 'fullscreen' : 'modal'}
+                sizeClass={target ? 'w-[min(800px,calc(100%-32px))]' : 'w-[min(520px,calc(100%-32px))]'}
+                preventClose={status === 'loading'}
+                onRequestClose={askClose}
                 onClose={onClose}
-                onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-                onClick={(event) => {
-                    if (event.target === dialogRef.current && pressedBackdrop.current) askClose()
-                }}
-                onCancel={(event) => {
-                    event.preventDefault()
-                    askClose()
-                }}
                 aria-labelledby="review-dialog-title"
-                className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} ${target ? 'w-[min(800px,calc(100%-32px))] max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none' : 'w-[min(520px,calc(100%-32px))]'} rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40`}
             >
                 {target ? (
                     <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="flex max-h-[calc(100dvh-32px)] flex-col max-md:h-full max-md:max-h-none">
@@ -381,7 +358,7 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                         </div>
                     </form>
                 )}
-            </dialog>
+            </DialogShell>
             {/* 확인 창은 리뷰 창 안이 아니라 형제로. 안에 두면 확인 창의 close·cancel 이벤트가 React 트리를 따라 리뷰 창 처리기까지 전파 */}
             {discardAsk && (
                 <UnsavedDialog

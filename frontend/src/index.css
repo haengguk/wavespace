@@ -678,6 +678,11 @@ body { padding-bottom: var(--mb-bottom-h); }
   to { transform: translateY(8px); opacity: 0; }
 }
 
+/* 열린 모달 대화상자 뒤 본문 스크롤 잠금. html의 scrollbar-gutter: stable이 폭을 고정해 흔들림 없음 */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 /* 리뷰 대화상자: 열 때 soft 스프링, 닫을 때는 짧은 exit 곡선. 불투명도는 넘치지 않게 따로 전환한다 */
 dialog.mb-dialog {
   opacity: 0;
@@ -721,15 +726,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     dialog.mb-sheet[open] { opacity: 0; transform: translateY(100%); }
   }
 }
-
-/* 오류 피드백 미세 흔들림: 폼 검증·제출 실패 시 한 번만 짧게 알림 */
-@keyframes mb-shake {
-  0%, 100% { transform: translateX(0); }
-  22% { transform: translateX(-3px); }
-  48% { transform: translateX(3px); }
-  74% { transform: translateX(-2px); }
-}
-.mb-shake { animation: mb-shake 240ms var(--mb-ease-standard); }
 
 /* 새 알림 도착 시 종 아이콘 한 번만 짧게 울림 */
 @keyframes mb-bell-ring {
@@ -807,7 +803,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 .mb-date-popover .rdp-selected .rdp-day_button {
   background: var(--mb-accent);
-  color: #fff;
+  color: var(--mb-surface);
   font-weight: 600;
 }
 .mb-date-popover .rdp-dropdown_root { font-weight: 600; }
@@ -918,7 +914,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-anchor { transition: background-color var(--mb-dur-2) linear; }
   dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
   dialog.mb-sheet, dialog.mb-sheet[open], dialog.mb-sheet[open].mb-dialog-closing { transform: none; }
-  .mb-shake, .mb-bell-ring, .mb-play-swap, .mb-drawer-in, .mb-backdrop-in { animation: none; }
+  .mb-bell-ring, .mb-play-swap, .mb-drawer-in, .mb-backdrop-in { animation: none; }
   .mb-drawer-out, .mb-backdrop-out { animation: mb-step-fade-out var(--mb-dur-1) linear both; }
   .mb-page-in, .mb-tab-panel { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-play-btn, .mb-play-btn:hover, .mb-play-btn:active { transition: none; transform: none; }
@@ -942,7 +938,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #cac6bc;
+  background: var(--mb-input-border);
 }
 
 /* 가로 스크롤 캐러셀 영역 스크롤바 숨김. 반응형 변형(md:mb-scrollbar-none) 생성을 위해 utilities 레이어에 배치 */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight, Compass, ListPlus, LoaderCircle, Search, X } from 'lucide-react'
 import api from '../../api/axios'
@@ -6,9 +6,8 @@ import { useToast } from '../../context/toastState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
-import { CoverArt, ErrorNotice, ReviewDialog, Skeleton } from '../ui'
+import { CoverArt, DialogShell, ErrorNotice, ReviewDialog, Skeleton } from '../ui'
 
-const CLOSE_MS = 150
 const ICON_BUTTON = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'
 const SHORTCUT = 'flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mb-surface-2 px-3 text-title font-semibold text-mb-text hover:bg-mb-border'
 
@@ -69,35 +68,12 @@ function ResultRow({ option, busy, disabled, onPick }) {
 function MusicPicker({ query, onQueryChange, onPick, onClose }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const closeTimerRef = useRef(null)
-    const [closing, setClosing] = useState(false)
     const [busyKey, setBusyKey] = useState(null)
     const [pickError, setPickError] = useState('')
     const trimmed = query.trim()
     const { albums, songs, error, stale } = useSearchResults(query)
 
-    useEffect(() => () => clearTimeout(closeTimerRef.current), [])
-
-    // showModal이 첫 포커스 요소(닫기)로 포커스를 옮겨 autoFocus가 덮이므로 열린 직후 검색칸으로 직접 이동
-    const mountDialog = (node) => {
-        dialogRef.current = node
-        if (node && !node.open) {
-            node.showModal()
-            inputRef.current?.focus()
-        }
-    }
-
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
+    const requestClose = () => dialogRef.current?.close()
 
     const options = [
         ...albums.map((album) => ({ ...album, kind: 'album', sub: ['앨범', album.sub].filter(Boolean).join(' · ') })),
@@ -146,19 +122,14 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
     )
 
     return (
-        <dialog
-            ref={mountDialog}
+        <DialogShell
+            ref={dialogRef}
+            variant="fullscreen"
+            initialFocusRef={inputRef}
+            sizeClass="w-[min(640px,calc(100%-32px))]"
+            className="mb-auto mt-[12vh] max-h-[calc(100dvh-12vh-16px)] overflow-hidden"
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-labelledby="quick-review-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[12vh] max-h-[calc(100dvh-12vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[inherit] flex-col max-md:h-full">
                 <div className="grid shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-mb-border px-2 py-1">
@@ -219,7 +190,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                     {!trimmed ? '' : stale ? '검색 중입니다' : noMatch ? '맞는 결과가 없습니다' : `앨범 ${albumOptions.length}개, 곡 ${songOptions.length}개`}
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }
 
