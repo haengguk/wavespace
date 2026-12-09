@@ -945,13 +945,15 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   background: #cac6bc;
 }
 
-/* 가로 스크롤 캐러셀 영역 스크롤바 숨김 */
-.mb-scrollbar-none {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.mb-scrollbar-none::-webkit-scrollbar {
-  display: none;
+/* 가로 스크롤 캐러셀 영역 스크롤바 숨김. 반응형 변형(md:mb-scrollbar-none) 생성을 위해 utilities 레이어에 배치 */
+@layer utilities {
+  .mb-scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .mb-scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* 디깅 카드 더미. 뒤 카드는 아래쪽 가장자리만 비치도록 바닥 기준으로 줄이고, 앞으로 올라올 때 스프링으로 이동 */

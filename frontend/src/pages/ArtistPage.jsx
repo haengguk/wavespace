@@ -263,12 +263,13 @@ function ArtistContent({ artistName, artistId }) {
             suffix: myReview ? '/ 5' : undefined,
         },
     ]
-    const tabItems = [
+    const summaryReviewCount = rated ? summary.reviewCount : null
+    const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
         { key: 'albums', label: '앨범' },
         { key: 'concerts', label: '공연' },
-        { key: 'reviews', label: rated ? `리뷰 ${summary.reviewCount}` : '리뷰' },
-    ]
+        { key: 'reviews', label: summaryReviewCount != null ? `리뷰 ${summaryReviewCount}` : '리뷰' },
+    ], [summaryReviewCount])
     const previewReviews = reviews.popular.error ? [] : reviews.popular.items
 
     const hasInfo = info.some((item) => item.value)

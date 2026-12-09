@@ -40,8 +40,9 @@ export default function Dashboard() {
     useDocumentTitle(null)
     const { user } = useAuth()
     const me = useApiData(ME_URL)
-    // 기본 탭을 정하려면 내 팔로잉 수가 필요함. 공개 프로필 응답에만 수가 있어 내 번호로 한 번 더 부름.
-    const profile = useApiData(me.data?.id ? `/api/users/${me.data.id}` : null)
+    // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
+    const profileUserId = user?.id ?? me.data?.id ?? null
+    const profile = useApiData(profileUserId ? `/api/users/${profileUserId}` : null)
     const [chosen, setChosen] = useState(readStoredTab)
     // 작성기나 상단 바 + 단추로 평가를 남기면 올라가는 값. 타임라인이 첫 페이지를 다시 받아 방금 쓴 리뷰 표시
     const [feedVersion, setFeedVersion] = useState(0)

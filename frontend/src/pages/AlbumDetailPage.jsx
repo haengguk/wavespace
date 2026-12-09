@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight, Clock, Headphones, Link2, MoreHorizontal, Star, X } from 'lucide-react'
 import api from '../api/axios'
@@ -129,6 +129,11 @@ export default function AlbumDetailPage() {
 
     const myReview = user ? status.data?.myReview ?? null : null
     const summary = ratings.data
+    const summaryReviewCount = summary?.reviewCount ?? null
+    const tabItems = useMemo(() => [
+        { key: 'home', label: '홈' },
+        { key: 'reviews', label: summaryReviewCount != null ? `리뷰 ${summaryReviewCount}` : '리뷰' },
+    ], [summaryReviewCount])
 
     // 로그인 후 이 앨범으로 돌아오도록 현재 위치를 넘김
     const requireLogin = () => navigate('/login', { state: { from: location } })
@@ -552,10 +557,7 @@ export default function AlbumDetailPage() {
                 idBase="album-detail"
                 value={tab}
                 onChange={changeTab}
-                items={[
-                    { key: 'home', label: '홈' },
-                    { key: 'reviews', label: `리뷰${summary ? ` ${summary.reviewCount}` : ''}` },
-                ]}
+                items={tabItems}
             />
 
             {tab === 'home' ? (

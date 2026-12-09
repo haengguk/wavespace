@@ -20,6 +20,77 @@ const formatTime = (seconds) => {
 
 const ICON_BUTTON = 'mb-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 
+// 방향키는 5초씩 이동, Home·End는 기본 동작 유지
+const handleSeekKey = (event, current, duration, onSeek) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const delta = event.key === 'ArrowRight' ? KEY_SEEK_S : -KEY_SEEK_S
+    onSeek(Math.min(Math.max(current + delta, 0), duration))
+}
+
+// 재생 위치 구독을 말단 컴포넌트로 분리해 재생 중 PlayerBar 전체가 4Hz로 리렌더링되는 현상 차단
+function MobileTopProgress() {
+    const { current, duration } = usePlayerProgress()
+    const progress = duration > 0 ? Math.min(current / duration, 1) : 0
+    return (
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-mb-border md:hidden">
+            <div className="h-full origin-left bg-mb-accent" style={{ transform: `scaleX(${progress})` }} />
+        </div>
+    )
+}
+
+function DesktopSeekBar({ onSeek }) {
+    const { current, duration } = usePlayerProgress()
+    const progress = duration > 0 ? Math.min(current / duration, 1) : 0
+    return (
+        <div className="flex w-full items-center gap-2 text-sm text-mb-text-2">
+            <span className="w-10 shrink-0 text-right">{formatTime(current)}</span>
+            <input
+                type="range"
+                min={0}
+                max={duration || 0}
+                step="any"
+                value={Math.min(current, duration || 0)}
+                onChange={(event) => onSeek(Number(event.target.value))}
+                onKeyDown={(event) => handleSeekKey(event, current, duration, onSeek)}
+                disabled={!duration}
+                aria-label="재생 위치"
+                aria-valuetext={`${formatTime(current)} / ${formatTime(duration)}`}
+                style={{ '--mb-range-fill': `${progress * 100}%` }}
+                className="mb-range min-w-0 flex-1"
+            />
+            <span className="w-10 shrink-0">{formatTime(duration)}</span>
+        </div>
+    )
+}
+
+function SheetSeekBar({ onSeek }) {
+    const { current, duration } = usePlayerProgress()
+    const progress = duration > 0 ? Math.min(current / duration, 1) : 0
+    return (
+        <>
+            <input
+                type="range"
+                min={0}
+                max={duration || 0}
+                step="any"
+                value={Math.min(current, duration || 0)}
+                onChange={(event) => onSeek(Number(event.target.value))}
+                onKeyDown={(event) => handleSeekKey(event, current, duration, onSeek)}
+                disabled={!duration}
+                aria-label="재생 위치"
+                aria-valuetext={`${formatTime(current)} / ${formatTime(duration)}`}
+                style={{ '--mb-range-fill': `${progress * 100}%` }}
+                className="mb-range w-full"
+            />
+            <div className="-mt-1 flex justify-between text-sm tabular-nums text-mb-text-2">
+                <span>{formatTime(current)}</span>
+                <span>{formatTime(duration)}</span>
+            </div>
+        </>
+    )
+}
+
 // 화면 아래에 붙는 미리듣기 막대. 모바일은 제목 가독성을 확보한 축소 바 + 확장 재생 시트, 데스크톱은 3열 풀 컨트롤 표시
 export default function PlayerBar({
     item,
@@ -46,8 +117,6 @@ export default function PlayerBar({
     const toast = useToast()
     const navigate = useNavigate()
     const location = useLocation()
-    const { current, duration } = usePlayerProgress()
-    const progress = duration > 0 ? Math.min(current / duration, 1) : 0
 
     const [queueOpen, setQueueOpen] = useState(false)
     const [queueClosing, setQueueClosing] = useState(false)
@@ -71,14 +140,6 @@ export default function PlayerBar({
     const [ratingLoading, setRatingLoading] = useState(false)
     const [rateModal, setRateModal] = useState(null)
     const pendingToastRef = useRef('')
-
-    // 방향키는 5초씩 이동, Home·End는 기본 동작 유지
-    const handleSeekKey = (event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-        event.preventDefault()
-        const delta = event.key === 'ArrowRight' ? KEY_SEEK_S : -KEY_SEEK_S
-        onSeek(Math.min(Math.max(current + delta, 0), duration))
-    }
 
     // 데스크톱 재생 목록 팝오버는 바깥 클릭이나 Esc로 닫음
     useEffect(() => {
@@ -169,9 +230,7 @@ export default function PlayerBar({
                 data-closing={closing || undefined}
                 className="mb-player fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] border-t border-mb-border bg-mb-surface pb-[var(--mb-player-safe-pb)]"
             >
-                <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-mb-border md:hidden">
-                    <div className="h-full origin-left bg-mb-accent" style={{ transform: `scaleX(${progress})` }} />
-                </div>
+                <MobileTopProgress />
 
                 {/* 모바일 축소 바: 곡 제목이 압착되지 않도록 좌측 정보 영역을 넓히고 누르면 재생 시트 확장 */}
                 <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-3 md:hidden">
@@ -256,24 +315,7 @@ export default function PlayerBar({
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
                             </button>
                         </div>
-                        <div className="flex w-full items-center gap-2 text-sm text-mb-text-2">
-                            <span className="w-10 shrink-0 text-right">{formatTime(current)}</span>
-                            <input
-                                type="range"
-                                min={0}
-                                max={duration || 0}
-                                step="any"
-                                value={Math.min(current, duration || 0)}
-                                onChange={(event) => onSeek(Number(event.target.value))}
-                                onKeyDown={handleSeekKey}
-                                disabled={!duration}
-                                aria-label="재생 위치"
-                                aria-valuetext={`${formatTime(current)} / ${formatTime(duration)}`}
-                                style={{ '--mb-range-fill': `${progress * 100}%` }}
-                                className="mb-range min-w-0 flex-1"
-                            />
-                            <span className="w-10 shrink-0">{formatTime(duration)}</span>
-                        </div>
+                        <DesktopSeekBar onSeek={onSeek} />
                     </div>
 
                     <div className="flex items-center justify-end gap-1">
@@ -436,24 +478,7 @@ export default function PlayerBar({
                         )}
 
                         <div className="px-5 py-2">
-                            <input
-                                type="range"
-                                min={0}
-                                max={duration || 0}
-                                step="any"
-                                value={Math.min(current, duration || 0)}
-                                onChange={(event) => onSeek(Number(event.target.value))}
-                                onKeyDown={handleSeekKey}
-                                disabled={!duration}
-                                aria-label="재생 위치"
-                                aria-valuetext={`${formatTime(current)} / ${formatTime(duration)}`}
-                                style={{ '--mb-range-fill': `${progress * 100}%` }}
-                                className="mb-range w-full"
-                            />
-                            <div className="-mt-1 flex justify-between text-sm tabular-nums text-mb-text-2">
-                                <span>{formatTime(current)}</span>
-                                <span>{formatTime(duration)}</span>
-                            </div>
+                            <SheetSeekBar onSeek={onSeek} />
 
                             <div className="mt-2 flex items-center justify-center gap-3">
                                 <button

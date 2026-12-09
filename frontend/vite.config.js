@@ -23,6 +23,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // 8KB 미만 마이크로 청크를 상위 공용 청크로 병합해 HTTP 요청 팬아웃 완화
+        experimentalMinChunkSize: 8000,
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
           if (id.includes('lucide-react')) return 'vendor-icons'

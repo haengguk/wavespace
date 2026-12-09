@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
+import { useAuth } from '../context/authState'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import FeedItem from '../components/home/FeedItem'
 import FollowListDialog from '../components/follow/FollowListDialog'
@@ -79,7 +80,8 @@ export default function ProfilePage() {
 
 function MyProfile() {
     useDocumentTitle('내 프로필')
-    const [userInfo, setUserInfo] = useState({ id: null, username: '', bio: '', listenCount: null, email: null, emailVerified: false, hasPassword: true, linkedProviders: [] })
+    const { user } = useAuth()
+    const [userInfo, setUserInfo] = useState({ id: user?.id ?? null, username: '', bio: '', listenCount: null, email: null, emailVerified: false, hasPassword: true, linkedProviders: [] })
     const [followCounts, setFollowCounts] = useState({ followerCount: null, followingCount: null })
     const [followDialog, setFollowDialog] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -100,8 +102,19 @@ function MyProfile() {
     const panelRef = useRef(null)
     const mountedRef = useRef(true)
 
-    const fetchUserInfo = async () => {
+    const fetchFollowCounts = useCallback((id) => {
+        if (!id) return
+        api.get(`/api/users/${id}`)
+            .then((profile) => {
+                if (mountedRef.current) setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount })
+            })
+            .catch((countError) => logError('팔로우 수를 불러오지 못했습니다.', countError))
+    }, [])
+
+    const fetchUserInfo = useCallback(async () => {
         setInfoError(false)
+        // 세션의 user.id를 이미 알고 있으면 공개 프로필 팔로우 수를 /api/users/me와 병렬 조회
+        if (user?.id) fetchFollowCounts(user.id)
         try {
             const response = await api.get('/api/users/me')
             if (!mountedRef.current) return
@@ -116,19 +129,16 @@ function MyProfile() {
                 hasPassword: response.data.hasPassword !== false,
                 linkedProviders: response.data.linkedProviders || [],
             })
-            // 팔로워·팔로잉 수는 공개 프로필 응답에만 있음. 실패해도 프로필은 보여 주고 수만 '—'
-            api.get(`/api/users/${response.data.id}`)
-                .then((profile) => {
-                    if (mountedRef.current) setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount })
-                })
-                .catch((countError) => logError('팔로우 수를 불러오지 못했습니다.', countError))
+            if (!user?.id || user.id !== response.data.id) {
+                fetchFollowCounts(response.data.id)
+            }
         } catch (error) {
             logError('내 정보를 불러오지 못했습니다.', error)
             if (mountedRef.current) setInfoError(true)
         } finally {
             if (mountedRef.current) setLoading(false)
         }
-    }
+    }, [user?.id, fetchFollowCounts])
 
     const fetchMyActivity = async () => {
         setActivityLoading(true)
@@ -156,7 +166,7 @@ function MyProfile() {
         fetchUserInfo()
         fetchMyActivity()
         return () => { mountedRef.current = false }
-    }, [])
+    }, [fetchUserInfo])
 
     const handleRemoveLiked = async (song) => {
         setRemovingSongId(song.id)

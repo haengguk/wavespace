@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight, Clock, Headphones, Heart, Link2, MoreHorizontal, Play, Star, X } from 'lucide-react'
 import api from '../api/axios'
@@ -172,6 +172,11 @@ export default function SongDetailPage() {
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
     const [searchParams, setSearchParams] = useSearchParams()
     const tab = searchParams.get('tab') === 'reviews' ? 'reviews' : 'home'
+    const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.reviewCount ?? null)
+    const tabItems = useMemo(() => [
+        { key: 'home', label: '홈' },
+        { key: 'reviews', label: tabReviewCount != null ? `리뷰 ${tabReviewCount}` : '리뷰' },
+    ], [tabReviewCount])
     // 저장된 곡은 itunesCollectionId, iTunes 조회 결과는 collectionId로 온다.
     const collectionId = songInfo?.itunesCollectionId || songInfo?.collectionId || null
     const albumLink = collectionId ? `/albums/${collectionId}` : null
@@ -621,7 +626,8 @@ export default function SongDetailPage() {
                         setReviews((prev) => prev.filter((review) => review.id !== saved.id))
                         setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
                         toast('별점 기록을 되돌렸습니다')
-                        if (resolvedSongId) Promise.allSettled([refreshReviews(resolvedSongId), refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
+                        const id = resolvedSongId || (await ensureSongId())
+                        if (id) Promise.allSettled([refreshReviews(id), refreshStatus(id), refreshSummary(id)])
                     } catch (undoError) {
                         logError('Quick rating undo failed', undoError)
                     }
@@ -959,10 +965,7 @@ export default function SongDetailPage() {
                 idBase="song-detail"
                 value={tab}
                 onChange={changeTab}
-                items={[
-                    { key: 'home', label: '홈' },
-                    { key: 'reviews', label: `리뷰${summaryData ? ` ${summaryData.reviewCount}` : ''}` },
-                ]}
+                items={tabItems}
             />
 
             {tab === 'home' ? (
