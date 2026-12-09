@@ -5,11 +5,11 @@ import io.github.haengguk.wavespace.dto.DigFeedbackResponseDto;
 import io.github.haengguk.wavespace.dto.DigSavedSongDto;
 import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
 import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto;
+import io.github.haengguk.wavespace.dto.WeeklyDigSummaryDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
 import io.github.haengguk.wavespace.models.PreferredGenre;
-import io.github.haengguk.wavespace.models.WeeklyDigCreatedBy;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.DigSessionService;
@@ -84,10 +84,22 @@ public class DigController {
         return ResponseEntity.ok(digSessionService.getSeedSession(authUser.id(), Long.valueOf(matcher.group(1)), size));
     }
 
-    // 이번 주 묶음이 없으면 만들고 있으면 그대로 두는 멱등 요청. 후보가 모자라면 만들지 않고 NONE
+    // 이번 주 묶음이 없으면 만들고 있으면 그대로 두는 멱등 요청. 응답은 현재 묶음과 같고, 후보가 모자라면 만들지 않고 NONE
     @PostMapping("/weekly")
-    public ResponseEntity<WeeklyDigResponseDto> createWeekly(@AuthenticationPrincipal AuthUser authUser) {
-        return ResponseEntity.ok(weeklyDigService.ensureCurrent(authUser.id(), WeeklyDigCreatedBy.OPEN));
+    public ResponseEntity<WeeklyDigResponseDto> openWeekly(@AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(weeklyDigService.open(authUser.id()));
+    }
+
+    // 묶음이 없으면 NONE이고 화면이 POST로 만듦
+    @GetMapping("/weekly/current")
+    public ResponseEntity<WeeklyDigResponseDto> getWeekly(@AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(weeklyDigService.getCurrent(authUser.id()));
+    }
+
+    // 홈 사이드바용. 외부 호출 없이 DB만 읽음
+    @GetMapping("/weekly/summary")
+    public ResponseEntity<WeeklyDigSummaryDto> getWeeklySummary(@AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(weeklyDigService.getSummary(authUser.id()));
     }
 
     @GetMapping("/saved")

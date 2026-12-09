@@ -76,7 +76,6 @@ import io.github.haengguk.wavespace.services.SongService;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.models.ReviewTargetType;
 import io.github.haengguk.wavespace.models.UserRole;
-import io.github.haengguk.wavespace.models.WeeklyDigCreatedBy;
 import io.github.haengguk.wavespace.services.AdminReportService;
 import io.github.haengguk.wavespace.services.AdminStatsService;
 import io.github.haengguk.wavespace.services.AlbumService;
@@ -659,7 +658,25 @@ class SecurityAccessPolicyTests {
         UsernamePasswordAuthenticationToken verified = roleAuthentication(
                 new AuthUser(5L, "listener", UserRole.USER, false));
         mockMvc.perform(post("/api/dig/weekly").with(authentication(verified))).andExpect(status().isOk());
-        verify(weeklyDigService).ensureCurrent(5L, WeeklyDigCreatedBy.OPEN);
+        verify(weeklyDigService).open(5L);
+    }
+
+    @Test
+    void 주간_디깅_조회와_요약은_로그인이_필요하고_이메일_인증_전에도_볼_수_있다() throws Exception {
+        mockMvc.perform(get("/api/dig/weekly/current"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mockMvc.perform(get("/api/dig/weekly/summary"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(weeklyDigService);
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(get("/api/dig/weekly/current").with(authentication(pending))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/dig/weekly/summary").with(authentication(pending))).andExpect(status().isOk());
+        verify(weeklyDigService).getCurrent(5L);
+        verify(weeklyDigService).getSummary(5L);
     }
 
     @Test

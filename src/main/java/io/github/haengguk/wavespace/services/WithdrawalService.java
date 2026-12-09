@@ -26,6 +26,7 @@ import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.repositories.WeeklyDigRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -59,6 +60,7 @@ public class WithdrawalService {
     private final MusicListRepository musicListRepository;
     private final MusicListLikeRepository musicListLikeRepository;
     private final DigFeedbackRepository digFeedbackRepository;
+    private final WeeklyDigRepository weeklyDigRepository;
     private final NotificationService notificationService;
     private final RefreshTokenService refreshTokenService;
     private final EmailTokenService emailTokenService;
@@ -84,6 +86,7 @@ public class WithdrawalService {
             MusicListRepository musicListRepository,
             MusicListLikeRepository musicListLikeRepository,
             DigFeedbackRepository digFeedbackRepository,
+            WeeklyDigRepository weeklyDigRepository,
             NotificationService notificationService,
             RefreshTokenService refreshTokenService,
             EmailTokenService emailTokenService,
@@ -107,6 +110,7 @@ public class WithdrawalService {
         this.musicListRepository = musicListRepository;
         this.musicListLikeRepository = musicListLikeRepository;
         this.digFeedbackRepository = digFeedbackRepository;
+        this.weeklyDigRepository = weeklyDigRepository;
         this.notificationService = notificationService;
         this.refreshTokenService = refreshTokenService;
         this.emailTokenService = emailTokenService;
@@ -150,6 +154,9 @@ public class WithdrawalService {
         // 디깅 판단도 개인 기록이라 삭제. 남이 탈퇴자를 거쳐 발견한 기록은 남기고 출처만 비움
         digFeedbackRepository.deleteAllByUserId(userId);
         digFeedbackRepository.clearViaUser(userId);
+        // 주간 디깅 묶음도 개인 기록이라 삭제(항목은 연쇄 삭제). 남의 묶음 근거에 적힌 탈퇴자는 비움
+        weeklyDigRepository.deleteAllByUserId(userId);
+        weeklyDigRepository.clearViaUser(userId);
         // 탈퇴자는 팔로워·팔로잉 어느 쪽에서도 보이지 않도록 양쪽 관계 삭제
         followRepository.deleteAllByUserId(userId);
         profilePickRepository.deleteAllByUserId(userId);

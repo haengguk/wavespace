@@ -110,11 +110,15 @@ public class DigCandidateFinder {
                 .toList();
     }
 
-    // 판본만 다른 같은 곡까지 거르는 데 쓰는 이미 판단한 곡의 키
+    // 판본만 다른 같은 곡까지 거르는 데 쓰는 이미 판단한 곡의 키. 이번 주 주간 디깅 묶음의 곡도 함께 막아
+    // 같은 주에 세션에서 먼저 나오지 않게 함(묶음에서 판단한 곡은 원래 빠지므로 남은 곡만 새로 막히는 셈)
     public Set<String> judgedKeys(DigContext context) {
-        return repository.findJudgedSongs(context.userId(), context.skipSince()).stream()
+        Set<String> keys = repository.findJudgedSongs(context.userId(), context.skipSince()).stream()
                 .map(DigCandidateFinder::editionKey)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(HashSet::new));
+        LocalDate weekStart = WeeklyDigService.weekStartOf(context.now().toLocalDate());
+        keys.addAll(weeklyDigKeys(context.userId(), weekStart, weekStart.plusWeeks(1)));
+        return keys;
     }
 
     // 지난 주간 디깅 묶음(week_start가 since 이상 until 미만)에 있던 곡의 키. 판단 여부와 관계없이 판본까지 거름

@@ -1,12 +1,28 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.DigWeeklyProperties;
+import io.github.haengguk.wavespace.dto.DigCardDto;
+import io.github.haengguk.wavespace.dto.DigSongDto;
+import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
+import io.github.haengguk.wavespace.dto.WeeklyDigItemDto;
 import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto;
+import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto.Previous;
+import io.github.haengguk.wavespace.dto.WeeklyDigSummaryDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.models.DigAction;
+import io.github.haengguk.wavespace.models.DigSource;
+import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.WeeklyDigCreatedBy;
+import io.github.haengguk.wavespace.models.WeeklyDigItemState;
+import io.github.haengguk.wavespace.models.WeeklyDigStatus;
+import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository.ItemRow;
+import io.github.haengguk.wavespace.repositories.WeeklyDigRepository.ItemStateRow;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository.WeeklyDigRow;
 import io.github.haengguk.wavespace.services.DigSessionService.Pick;
+import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,63 +33,200 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
-// 주간 디깅. 사용자·주마다 고정 묶음 하나이고 주의 기준은 한국 시간 월요일
+// 주간 디깅. 사용자·주마다 고정 묶음 하나이고 주의 기준은 한국 시간 월요일.
+// 곡마다의 상태(담음·넘김·평가함)는 저장하지 않고 리뷰와 디깅 판단 기록에서 조회 때 계산
 @Service
 public class WeeklyDigService {
+
+    // 묶음 보장 결과. 배치가 실행 기록에 만든 수·후보 부족 수를 셀 때 씀
+    public enum Outcome {
+        CREATED,
+        EXISTING,
+        NOT_ENOUGH
+    }
 
     private final DigSessionService digSessionService;
     private final DigCandidateFinder finder;
     private final WeeklyDigRepository repository;
     private final WeeklyDigWriter writer;
     private final WeeklyDigReasons reasons;
+    private final SongRepository songRepository;
+    private final PreviewService previewService;
     private final DigWeeklyProperties properties;
     private final Clock clock;
 
     public WeeklyDigService(DigSessionService digSessionService, DigCandidateFinder finder,
             WeeklyDigRepository repository, WeeklyDigWriter writer, WeeklyDigReasons reasons,
-            DigWeeklyProperties properties, Clock clock) {
+            SongRepository songRepository, PreviewService previewService, DigWeeklyProperties properties,
+            Clock clock) {
         this.digSessionService = digSessionService;
         this.finder = finder;
         this.repository = repository;
         this.writer = writer;
         this.reasons = reasons;
+        this.songRepository = songRepository;
+        this.previewService = previewService;
         this.properties = properties;
         this.clock = clock;
     }
 
-    public LocalDate currentWeekStart() {
-        return LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    public static LocalDate weekStartOf(LocalDate day) {
+        return day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    // 이번 주 묶음이 없으면 만들고 있으면 그대로. 고르기는 조회가 길어 트랜잭션 밖에서 하고 저장만 짧게 묶음.
+    public LocalDate currentWeekStart() {
+        return weekStartOf(LocalDate.now(clock));
+    }
+
+    // 이번 주 묶음이 없으면 만듦. 고르기는 조회가 길고 외부 호출이 없어 트랜잭션 밖에서 하고 저장만 짧게 묶음.
     // 동시에 만들면 먼저 저장된 묶음을 씀
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public WeeklyDigResponseDto ensureCurrent(Long userId, WeeklyDigCreatedBy createdBy) {
+    public Outcome ensureCurrent(Long userId, WeeklyDigCreatedBy createdBy) {
         LocalDate weekStart = currentWeekStart();
-        Optional<WeeklyDigRow> existing = repository.find(userId, weekStart);
-        if (existing.isPresent()) {
-            return WeeklyDigResponseDto.ready(weekStart, existing.get().total());
+        if (repository.find(userId, weekStart).isPresent()) {
+            return Outcome.EXISTING;
         }
 
         Set<String> recent = finder.weeklyDigKeys(userId, weekStart.minusWeeks(properties.excludeWeeks()),
                 weekStart);
         List<Pick> picks = digSessionService.pickWeekly(userId, weekStart, recent, properties.size());
         if (picks.size() < properties.minSize()) {
-            return WeeklyDigResponseDto.notEnough();
+            return Outcome.NOT_ENOUGH;
         }
         List<ItemRow> items = new ArrayList<>();
         for (int i = 0; i < picks.size(); i++) {
             items.add(reasons.toItem(i + 1, picks.get(i)));
         }
-        if (writer.save(userId, weekStart, createdBy, LocalDateTime.now(clock), items).isPresent()) {
-            return WeeklyDigResponseDto.ready(weekStart, items.size());
+        return writer.save(userId, weekStart, createdBy, LocalDateTime.now(clock), items).isPresent()
+                ? Outcome.CREATED : Outcome.EXISTING;
+    }
+
+    // 이번 주 탭을 열었을 때. 묶음이 없으면 그 자리에서 만들고 현재 묶음을 돌려줌
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public WeeklyDigResponseDto open(Long userId) {
+        if (ensureCurrent(userId, WeeklyDigCreatedBy.OPEN) == Outcome.NOT_ENOUGH) {
+            return WeeklyDigResponseDto.notEnough();
         }
+        return getCurrent(userId);
+    }
+
+    // 미리듣기 확인에 외부 호출이 있어 트랜잭션 없이 조회만. 남은 곡이 없으면 iTunes를 부르지 않음
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public WeeklyDigResponseDto getCurrent(Long userId) {
+        LocalDate weekStart = currentWeekStart();
+        Optional<WeeklyDigRow> dig = repository.find(userId, weekStart);
+        if (dig.isEmpty()) {
+            return WeeklyDigResponseDto.none();
+        }
+
+        List<ItemStateRow> rows = repository.findItems(dig.get().id());
+        Map<Long, WeeklyDigItemState> states = new HashMap<>();
+        rows.forEach(row -> states.put(row.songId(), stateOf(row)));
+        Map<Long, Song> songs = songRepository.findAllById(rows.stream().map(ItemStateRow::songId).toList()).stream()
+                .collect(Collectors.toMap(Song::getId, Function.identity()));
+        List<Song> pending = rows.stream()
+                .filter(row -> states.get(row.songId()) == WeeklyDigItemState.PENDING)
+                .map(row -> songs.get(row.songId()))
+                .filter(song -> song != null && song.isActive())
+                .toList();
+        SongPreviews previews = pending.isEmpty() ? new SongPreviews(Map.of(), false)
+                : previewService.songPreviews(pending);
+
+        List<DigCardDto> cards = new ArrayList<>();
+        List<WeeklyDigItemDto> items = new ArrayList<>();
+        for (ItemStateRow row : rows) {
+            Song song = songs.get(row.songId());
+            WeeklyDigItemState state = states.get(row.songId());
+            if (state == WeeklyDigItemState.PENDING) {
+                PreviewTrackResponseDto preview = song == null || !song.isActive() ? null
+                        : previews.byTrackId().get(song.getItunesTrackId());
+                if (preview == null) {
+                    state = WeeklyDigItemState.UNAVAILABLE;
+                } else {
+                    cards.add(new DigCardDto(DigSongDto.from(song), preview.previewUrl(),
+                            DigSource.valueOf(row.source()), reasons.toReason(row)));
+                }
+            }
+            if (song != null) {
+                items.add(new WeeklyDigItemDto(DigSongDto.from(song), state));
+            }
+        }
+        if (cards.isEmpty() && previews.failed()) {
+            throw new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE,
+                    "미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+
+        Tally tally = Tally.of(states.values());
+        // 미리듣기가 없는 곡만 남으면 더 들을 카드가 없어 모두 들은 것으로 봄
+        WeeklyDigStatus status = cards.isEmpty() ? WeeklyDigStatus.DONE : WeeklyDigStatus.READY;
+        return new WeeklyDigResponseDto(status, null, weekStart, rows.size(), tally.count(WeeklyDigItemState.SAVED),
+                tally.count(WeeklyDigItemState.RATED), tally.count(WeeklyDigItemState.SKIPPED), cards, items,
+                previous(userId, weekStart));
+    }
+
+    // 홈 사이드바용. DB만 읽어 미리듣기가 없는 곡도 남은 곡으로 셈
+    @Transactional(readOnly = true)
+    public WeeklyDigSummaryDto getSummary(Long userId) {
+        LocalDate weekStart = currentWeekStart();
         return repository.find(userId, weekStart)
-                .map(row -> WeeklyDigResponseDto.ready(weekStart, row.total()))
-                .orElseThrow(() -> new IllegalStateException("먼저 저장된 주간 디깅 묶음을 찾지 못했습니다."));
+                .map(dig -> {
+                    List<ItemStateRow> rows = repository.findItems(dig.id());
+                    Tally tally = Tally.of(rows.stream().map(WeeklyDigService::stateOf).toList());
+                    int remaining = tally.count(WeeklyDigItemState.PENDING);
+                    return new WeeklyDigSummaryDto(remaining > 0 ? WeeklyDigStatus.READY : WeeklyDigStatus.DONE,
+                            weekStart, rows.size(), remaining, tally.count(WeeklyDigItemState.SAVED),
+                            tally.count(WeeklyDigItemState.RATED));
+                })
+                .orElseGet(WeeklyDigSummaryDto::none);
+    }
+
+    private Previous previous(Long userId, LocalDate weekStart) {
+        LocalDate previousWeek = weekStart.minusWeeks(1);
+        return repository.find(userId, previousWeek)
+                .map(dig -> {
+                    List<ItemStateRow> rows = repository.findItems(dig.id());
+                    Tally tally = Tally.of(rows.stream().map(WeeklyDigService::stateOf).toList());
+                    return new Previous(previousWeek, rows.size(), tally.count(WeeklyDigItemState.SAVED),
+                            tally.count(WeeklyDigItemState.RATED));
+                })
+                .orElse(null);
+    }
+
+    // 리뷰가 있으면 평가함. 없으면 묶음이 만들어진 뒤의 디깅 판단. 평가 판단(RATE)인데 리뷰가 없으면 리뷰를 나중에 지운
+    // 경우라 판단한 곡으로 보고 평가함
+    private static WeeklyDigItemState stateOf(ItemStateRow row) {
+        if (row.rated()) {
+            return WeeklyDigItemState.RATED;
+        }
+        if (row.action() == null) {
+            return WeeklyDigItemState.PENDING;
+        }
+        return switch (DigAction.valueOf(row.action())) {
+            case SAVE -> WeeklyDigItemState.SAVED;
+            case SKIP -> WeeklyDigItemState.SKIPPED;
+            case RATE -> WeeklyDigItemState.RATED;
+        };
+    }
+
+    private record Tally(Map<WeeklyDigItemState, Integer> counts) {
+
+        static Tally of(Iterable<WeeklyDigItemState> states) {
+            Map<WeeklyDigItemState, Integer> counts = new EnumMap<>(WeeklyDigItemState.class);
+            states.forEach(state -> counts.merge(state, 1, Integer::sum));
+            return new Tally(counts);
+        }
+
+        int count(WeeklyDigItemState state) {
+            return counts.getOrDefault(state, 0);
+        }
     }
 }

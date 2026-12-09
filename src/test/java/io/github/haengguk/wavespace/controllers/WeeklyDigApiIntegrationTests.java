@@ -1,13 +1,15 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.config.CacheConfig;
 import io.github.haengguk.wavespace.config.JwtUtil;
-import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto;
+import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.models.WeeklyDigCreatedBy;
-import io.github.haengguk.wavespace.models.WeeklyDigStatus;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.ItunesClient;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
+import io.github.haengguk.wavespace.services.WeeklyDigService.Outcome;
+import io.github.haengguk.wavespace.services.WithdrawalService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -16,7 +18,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -27,8 +31,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -39,18 +46,23 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 주간 디깅 묶음 생성을 실제 PostgreSQL에서 확인. 차트·장르 인기곡은 모든 사용자 공통이라 테스트마다 비움
+// 주간 디깅 묶음의 생성·조회·세션 제외·탈퇴 정리를 실제 PostgreSQL에서 확인. iTunes 미리듣기 조회만 가짜.
+// 차트·장르 인기곡은 모든 사용자 공통이라 테스트마다 비움
 @PostgreSqlIntegrationTest
 class WeeklyDigApiIntegrationTests {
 
     private static final AtomicLong IDS = new AtomicLong(System.nanoTime() % 1_000_000_000L * 1_000 + 480);
 
-    // 생성은 DB만 써야 하므로 iTunes 호출이 없었는지 확인하는 용도
+    // 미리듣기 조회 가짜이자, 생성이 iTunes를 부르지 않는지 확인하는 용도
     @MockitoBean
     private ItunesClient itunesClient;
     @MockitoBean
@@ -70,15 +82,40 @@ class WeeklyDigApiIntegrationTests {
     private WeeklyDigService weeklyDigService;
     @Autowired
     private Clock clock;
+    @Autowired
+    private CacheManager cacheManager;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private WithdrawalService withdrawalService;
 
     private final List<Long> createdUsers = new ArrayList<>();
+    private final Set<Long> withoutPreview = new HashSet<>();
     private final AtomicInteger chartRank = new AtomicInteger();
 
     @BeforeEach
     void setUp() {
         reset(itunesClient, digOnDemand);
+        cacheManager.getCache(CacheConfig.ITUNES_PREVIEW).clear();
         jdbc.update("DELETE FROM chart_entries");
         jdbc.update("DELETE FROM genre_top_tracks");
+        when(itunesClient.lookupMany(anyList(), any())).thenAnswer(invocation -> {
+            List<Long> ids = invocation.getArgument(0);
+            List<ItunesResultDto> results = new ArrayList<>();
+            for (Long id : ids) {
+                ItunesResultDto track = new ItunesResultDto();
+                track.setWrapperType("track");
+                track.setKind("song");
+                track.setTrackId(id);
+                track.setTrackName("곡 " + id);
+                track.setArtistName("가수");
+                if (!withoutPreview.contains(id)) {
+                    track.setPreviewUrl("https://audio-ssl.itunes.apple.com/test/" + id + ".m4a");
+                }
+                results.add(track);
+            }
+            return results;
+        });
     }
 
     // 곡·사용자를 지우는 다른 통합 테스트가 이 묶음 때문에 막히지 않도록 정리
@@ -92,33 +129,11 @@ class WeeklyDigApiIntegrationTests {
     @Test
     void 묶음을_만들면_고른_곡과_고를_당시의_근거를_저장하고_같은_주에_다시_요청해도_하나만_둔다() throws Exception {
         User me = user("weekly-me");
-        User friend = user("weekly-friend");
-        User curator = user("weekly-curator");
-        long seedItunes = IDS.incrementAndGet();
-        long seedArtist = artist(seedItunes, "시드 가수");
-        long rated = song(seedItunes, "평가한 곡");
-        review(me, rated, 9, now().minusDays(3));
-        long similarItunes = IDS.incrementAndGet();
-        long similarArtist = artist(similarItunes, "비슷한 가수");
-        link(seedArtist, similarArtist);
-        long similarSong = song(similarItunes, "비슷한 곡");
-        digTrack(similarArtist, similarSong, 1);
-        long knownSong = song(seedItunes, "시드의 다른 곡");
-        digTrack(seedArtist, knownSong, 1);
-        follow(me, friend);
-        long friendSong = song(IDS.incrementAndGet(), "친구가 이번 주에 평가한 곡");
-        review(friend, friendSong, 8, now().minusDays(2));
-        long list = list(curator, "새벽 산책");
-        listItem(list, rated, 1);
-        long listSong = song(IDS.incrementAndGet(), "리스트에 함께 담긴 곡");
-        listItem(list, listSong, 2);
-        jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
-        List<Long> genreSongs = new ArrayList<>();
-        for (int i = 1; i <= 3; i++) {
-            long genreSong = song(IDS.incrementAndGet(), "재즈 인기곡 " + i);
-            genreTop("JAZZ", genreSong, i);
-            genreSongs.add(genreSong);
-        }
+        Fixture fixture = tasteFixture(me);
+
+        // 생성 자체는 DB만 씀. 미리듣기 확인은 조회 때
+        assertThat(weeklyDigService.ensureCurrent(me.getId(), WeeklyDigCreatedBy.OPEN)).isEqualTo(Outcome.CREATED);
+        verifyNoInteractions(itunesClient, digOnDemand);
 
         JsonNode body = create(me);
 
@@ -126,18 +141,24 @@ class WeeklyDigApiIntegrationTests {
         assertThat(body.get("reason").isNull()).isTrue();
         assertThat(body.get("weekStart").asText()).isEqualTo(weeklyDigService.currentWeekStart().toString());
         assertThat(body.get("total").asInt()).isEqualTo(7);
+        assertThat(body.get("cards")).hasSize(7);
         assertThat(jdbc.queryForObject("SELECT created_by FROM weekly_digs WHERE user_id = ?", String.class,
                 me.getId())).isEqualTo("OPEN");
         Map<Long, Map<String, Object>> items = itemsBySong(me);
-        assertThat(items).containsOnlyKeys(similarSong, knownSong, friendSong, listSong, genreSongs.get(0),
-                genreSongs.get(1), genreSongs.get(2));
+        assertThat(items).containsOnlyKeys(fixture.similarSong(), fixture.knownSong(), fixture.friendSong(),
+                fixture.listSong(), fixture.genreSongs().get(0), fixture.genreSongs().get(1),
+                fixture.genreSongs().get(2));
         assertThat(items.values()).extracting(item -> ((Number) item.get("position")).intValue())
                 .containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7);
-        assertReason(items.get(similarSong), "SIMILAR_ARTIST", seedArtist, "RATING", 9, null, null, null, null);
-        assertReason(items.get(knownSong), "KNOWN_ARTIST", seedArtist, "RATING", 9, null, null, null, null);
-        assertReason(items.get(friendSong), "FRIEND_RATING", null, null, 8, friend.getId(), 1, null, null);
-        assertReason(items.get(listSong), "LIST_NEIGHBOR", null, null, null, null, null, list, null);
-        for (long genreSong : genreSongs) {
+        assertReason(items.get(fixture.similarSong()), "SIMILAR_ARTIST", fixture.seedArtist(), "RATING", 9, null,
+                null, null, null);
+        assertReason(items.get(fixture.knownSong()), "KNOWN_ARTIST", fixture.seedArtist(), "RATING", 9, null, null,
+                null, null);
+        assertReason(items.get(fixture.friendSong()), "FRIEND_RATING", null, null, 8, fixture.friend().getId(), 1,
+                null, null);
+        assertReason(items.get(fixture.listSong()), "LIST_NEIGHBOR", null, null, null, null, null, fixture.list(),
+                null);
+        for (long genreSong : fixture.genreSongs()) {
             assertReason(items.get(genreSong), "GENRE_TOP", null, null, null, null, null, null, "JAZZ");
         }
 
@@ -149,7 +170,6 @@ class WeeklyDigApiIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM weekly_digs WHERE user_id = ?", Integer.class,
                 me.getId())).isEqualTo(1);
         assertThat(orderedSongs(me)).isEqualTo(firstOrder);
-        verifyNoInteractions(itunesClient, digOnDemand);
     }
 
     @Test
@@ -188,9 +208,9 @@ class WeeklyDigApiIntegrationTests {
         for (int i = 0; i < 4; i++) {
             fresh.add(chartSong("새 차트 곡 " + i));
         }
-        pastDig(me, thisWeek.minusWeeks(1), lastWeekSong);
-        pastDig(me, thisWeek.minusWeeks(4), fourWeeksAgoSong);
-        pastDig(me, thisWeek.minusWeeks(5), fiveWeeksAgoSong);
+        dig(me, thisWeek.minusWeeks(1), now().minusWeeks(1), lastWeekSong);
+        dig(me, thisWeek.minusWeeks(4), now().minusWeeks(4), fourWeeksAgoSong);
+        dig(me, thisWeek.minusWeeks(5), now().minusWeeks(5), fiveWeeksAgoSong);
 
         JsonNode body = create(me);
 
@@ -245,14 +265,235 @@ class WeeklyDigApiIntegrationTests {
             chartSong("차트 곡 " + i);
         }
 
-        List<WeeklyDigResponseDto> responses = runTogether(6,
+        List<Outcome> outcomes = runTogether(6,
                 () -> weeklyDigService.ensureCurrent(me.getId(), WeeklyDigCreatedBy.OPEN));
 
-        assertThat(responses).hasSize(6).allMatch(response -> response.status() == WeeklyDigStatus.READY
-                && response.total() == 10);
+        assertThat(outcomes).hasSize(6).containsOnlyOnce(Outcome.CREATED).doesNotContain(Outcome.NOT_ENOUGH);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM weekly_digs WHERE user_id = ?", Integer.class,
                 me.getId())).isEqualTo(1);
         assertThat(orderedSongs(me)).hasSize(10);
+    }
+
+    @Test
+    void 현재_묶음은_곡마다_상태를_계산하고_남은_곡_가운데_미리듣기가_있는_곡만_카드로_낸다() throws Exception {
+        User me = user("weekly-state");
+        // 90일이 지나 다시 후보가 된 곡. 묶음보다 오래된 넘기기 기록은 판단으로 치지 않음
+        long oldSkip = chartSong("오래전에 넘긴 곡");
+        feedback(me, oldSkip, "SKIP", now().minusDays(100));
+        long saved = chartSong("담을 곡");
+        long skipped = chartSong("넘길 곡");
+        long reviewed = chartSong("곡 화면에서 평가할 곡");
+        long ratedThenDeleted = chartSong("디깅에서 평가하고 리뷰를 지운 곡");
+        long noPreview = chartSong("미리듣기 없는 곡");
+        long removed = chartSong("내려간 곡");
+        long remaining = chartSong("남은 곡");
+        withoutPreview.add(trackIdOf(noPreview));
+        assertThat(create(me).get("total").asInt()).isEqualTo(8);
+
+        feedback(me, saved, "SAVE", now());
+        feedback(me, skipped, "SKIP", now());
+        review(me, reviewed, 7, now());
+        feedback(me, ratedThenDeleted, "RATE", now());
+        jdbc.update("UPDATE songs SET catalog_status = 'REMOVED' WHERE id = ?", removed);
+
+        JsonNode body = current(me);
+
+        assertThat(body.get("status").asText()).isEqualTo("READY");
+        assertThat(body.get("total").asInt()).isEqualTo(8);
+        assertThat(body.get("saved").asInt()).isEqualTo(1);
+        assertThat(body.get("rated").asInt()).isEqualTo(2);
+        assertThat(body.get("skipped").asInt()).isEqualTo(1);
+        assertThat(body.get("previous").isNull()).isTrue();
+        Map<Long, String> states = statesByTrackId(body);
+        assertThat(states).containsExactlyInAnyOrderEntriesOf(Map.of(
+                trackIdOf(oldSkip), "PENDING",
+                trackIdOf(saved), "SAVED",
+                trackIdOf(skipped), "SKIPPED",
+                trackIdOf(reviewed), "RATED",
+                trackIdOf(ratedThenDeleted), "RATED",
+                trackIdOf(noPreview), "UNAVAILABLE",
+                trackIdOf(removed), "UNAVAILABLE",
+                trackIdOf(remaining), "PENDING"));
+        // 카드는 묶음 순서 그대로
+        List<Long> pendingInOrder = states.entrySet().stream()
+                .filter(entry -> entry.getValue().equals("PENDING"))
+                .map(Map.Entry::getKey)
+                .toList();
+        assertThat(cardTrackIds(body)).isEqualTo(pendingInOrder);
+
+        JsonNode summary = summary(me);
+
+        assertThat(summary.get("status").asText()).isEqualTo("READY");
+        assertThat(summary.get("total").asInt()).isEqualTo(8);
+        // 요약은 DB만 읽어 미리듣기 없는 곡·내려간 곡도 남은 곡으로 셈
+        assertThat(summary.get("remaining").asInt()).isEqualTo(4);
+        assertThat(summary.get("saved").asInt()).isEqualTo(1);
+        assertThat(summary.get("rated").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void 모두_판단하면_DONE이고_남은_곡이_없으면_iTunes를_부르지_않는다() throws Exception {
+        User me = user("weekly-done");
+        List<Long> songs = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            songs.add(chartSong("차트 곡 " + i));
+        }
+        create(me);
+        songs.forEach(songId -> feedback(me, songId, "SAVE", now()));
+        reset(itunesClient);
+
+        JsonNode body = current(me);
+
+        assertThat(body.get("status").asText()).isEqualTo("DONE");
+        assertThat(body.get("cards")).isEmpty();
+        assertThat(body.get("saved").asInt()).isEqualTo(5);
+        assertThat(statesByTrackId(body).values()).containsOnly("SAVED");
+        assertThat(summary(me).get("status").asText()).isEqualTo("DONE");
+        assertThat(summary(me).get("remaining").asInt()).isZero();
+        verifyNoInteractions(itunesClient);
+    }
+
+    @Test
+    void 미리듣기가_없는_곡만_남으면_DONE이지만_요약은_남은_곡으로_센다() throws Exception {
+        User me = user("weekly-unavailable");
+        List<Long> songs = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            songs.add(chartSong("차트 곡 " + i));
+        }
+        long noPreview = songs.get(4);
+        withoutPreview.add(trackIdOf(noPreview));
+        create(me);
+        songs.subList(0, 4).forEach(songId -> feedback(me, songId, "SKIP", now()));
+
+        JsonNode body = current(me);
+
+        assertThat(body.get("status").asText()).isEqualTo("DONE");
+        assertThat(body.get("cards")).isEmpty();
+        assertThat(statesByTrackId(body)).containsEntry(trackIdOf(noPreview), "UNAVAILABLE");
+        assertThat(summary(me).get("status").asText()).isEqualTo("READY");
+        assertThat(summary(me).get("remaining").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void 아직_묶음이_없으면_조회와_요약은_NONE이다() throws Exception {
+        User me = user("weekly-none");
+
+        JsonNode body = current(me);
+        JsonNode summary = summary(me);
+
+        assertThat(body.get("status").asText()).isEqualTo("NONE");
+        assertThat(body.get("reason").isNull()).isTrue();
+        assertThat(body.get("cards").isNull()).isTrue();
+        assertThat(summary.get("status").asText()).isEqualTo("NONE");
+        assertThat(summary.get("remaining").isNull()).isTrue();
+    }
+
+    @Test
+    void 카드_근거는_지금_이름으로_복원하고_탈퇴한_사람과_비공개가_된_리스트는_비운다() throws Exception {
+        User me = user("weekly-reason");
+        Fixture fixture = tasteFixture(me);
+        create(me);
+
+        Map<Long, JsonNode> cards = cardsByTrackId(current(me));
+        JsonNode similar = cards.get(trackIdOf(fixture.similarSong())).get("reason");
+        assertThat(similar.at("/seedArtist/name").asText()).isEqualTo("시드 가수");
+        assertThat(similar.get("seedKind").asText()).isEqualTo("RATING");
+        assertThat(similar.get("rating").decimalValue()).isEqualByComparingTo("4.5");
+        JsonNode friend = cards.get(trackIdOf(fixture.friendSong())).get("reason");
+        assertThat(friend.at("/users/0/id").asLong()).isEqualTo(fixture.friend().getId());
+        assertThat(friend.at("/users/0/username").asText()).isEqualTo(fixture.friend().getUsername());
+        assertThat(friend.at("/users/0/rating").decimalValue()).isEqualByComparingTo("4.0");
+        assertThat(friend.get("totalUserCount").asInt()).isEqualTo(1);
+        assertThat(cards.get(trackIdOf(fixture.listSong())).at("/reason/list/title").asText()).isEqualTo("새벽 산책");
+        assertThat(cards.get(trackIdOf(fixture.genreSongs().get(0))).at("/reason/genreLabel").asText())
+                .isEqualTo("재즈");
+
+        String renamed = "renamed-" + IDS.incrementAndGet();
+        jdbc.update("UPDATE users SET username = ? WHERE id = ?", renamed, fixture.friend().getId());
+        jdbc.update("UPDATE artists SET name = '이름 바뀐 시드' WHERE id = ?", fixture.seedArtist());
+        cards = cardsByTrackId(current(me));
+
+        assertThat(cards.get(trackIdOf(fixture.friendSong())).at("/reason/users/0/username").asText())
+                .isEqualTo(renamed);
+        assertThat(cards.get(trackIdOf(fixture.similarSong())).at("/reason/seedArtist/name").asText())
+                .isEqualTo("이름 바뀐 시드");
+
+        jdbc.update("UPDATE users SET deleted_at = LOCALTIMESTAMP WHERE id = ?", fixture.friend().getId());
+        jdbc.update("UPDATE lists SET is_private = TRUE WHERE id = ?", fixture.list());
+        cards = cardsByTrackId(current(me));
+
+        JsonNode emptied = cards.get(trackIdOf(fixture.friendSong()));
+        assertThat(emptied.get("source").asText()).isEqualTo("FRIEND_RATING");
+        assertThat(emptied.at("/reason/users")).isEmpty();
+        assertThat(emptied.at("/reason/totalUserCount").asInt()).isZero();
+        assertThat(cards.get(trackIdOf(fixture.listSong())).at("/reason/list").isNull()).isTrue();
+    }
+
+    @Test
+    void 지난주_묶음의_곡_수와_담은_곡_평가한_곡_수를_함께_돌려준다() throws Exception {
+        User me = user("weekly-previous");
+        LocalDate lastWeek = weeklyDigService.currentWeekStart().minusWeeks(1);
+        long savedLastWeek = song(IDS.incrementAndGet(), "지난주에 담은 곡");
+        long ratedLastWeek = song(IDS.incrementAndGet(), "지난주에 평가한 곡");
+        long leftLastWeek = song(IDS.incrementAndGet(), "지난주에 남긴 곡");
+        dig(me, lastWeek, now().minusDays(7), savedLastWeek, ratedLastWeek, leftLastWeek);
+        feedback(me, savedLastWeek, "SAVE", now().minusDays(6));
+        review(me, ratedLastWeek, 8, now().minusDays(5));
+        for (int i = 0; i < 5; i++) {
+            chartSong("차트 곡 " + i);
+        }
+
+        JsonNode previous = create(me).get("previous");
+
+        assertThat(previous.get("weekStart").asText()).isEqualTo(lastWeek.toString());
+        assertThat(previous.get("total").asInt()).isEqualTo(3);
+        assertThat(previous.get("saved").asInt()).isEqualTo(1);
+        assertThat(previous.get("rated").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void 이번_주_묶음의_곡은_디깅_세션에_나오지_않고_지난주_묶음의_곡은_다시_나온다() throws Exception {
+        User me = user("weekly-session");
+        LocalDate thisWeek = weeklyDigService.currentWeekStart();
+        long thisWeekSong = chartSong("이번 주 묶음 곡");
+        long lastWeekSong = chartSong("지난주 묶음 곡");
+        long otherSong = chartSong("다른 차트 곡");
+        dig(me, thisWeek, now(), thisWeekSong);
+        dig(me, thisWeek.minusWeeks(1), now().minusDays(7), lastWeekSong);
+
+        String body = mockMvc.perform(get("/api/dig/session")
+                        .header("Authorization", "Bearer " + jwtUtil.createJwtToken(me.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(cardTrackIds(objectMapper.readTree(body)))
+                .containsExactlyInAnyOrder(trackIdOf(lastWeekSong), trackIdOf(otherSong));
+    }
+
+    @Test
+    void 탈퇴하면_내_묶음은_지워지고_남의_묶음_근거에서는_빠진다() throws Exception {
+        User leaver = userRepository.save(new User("weekly-leaver-" + IDS.incrementAndGet(),
+                passwordEncoder.encode("password-1")));
+        createdUsers.add(leaver.getId());
+        User me = user("weekly-follower");
+        follow(me, leaver);
+        long recommended = song(IDS.incrementAndGet(), "탈퇴할 친구가 평가한 곡");
+        review(leaver, recommended, 9, now().minusDays(1));
+        for (int i = 0; i < 5; i++) {
+            chartSong("차트 곡 " + i);
+        }
+        create(me);
+        create(leaver);
+
+        withdrawalService.withdraw(leaver.getId(), "password-1");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM weekly_digs WHERE user_id = ?", Integer.class,
+                leaver.getId())).isZero();
+        Map<String, Object> item = itemsBySong(me).get(recommended);
+        assertThat(item).containsEntry("source", "FRIEND_RATING").containsEntry("via_user_id", null);
+        assertThat(intOrNull(item.get("rating_half"))).isEqualTo(9);
+        JsonNode card = cardsByTrackId(current(me)).get(trackIdOf(recommended));
+        assertThat(card.at("/reason/users")).isEmpty();
     }
 
     private JsonNode create(User user) throws Exception {
@@ -261,6 +502,42 @@ class WeeklyDigApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body);
+    }
+
+    private JsonNode current(User user) throws Exception {
+        return getJson("/api/dig/weekly/current", user);
+    }
+
+    private JsonNode summary(User user) throws Exception {
+        return getJson("/api/dig/weekly/summary", user);
+    }
+
+    private JsonNode getJson(String path, User user) throws Exception {
+        String body = mockMvc.perform(get(path)
+                        .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body);
+    }
+
+    // 응답 순서(묶음 순서) 유지
+    private static Map<Long, String> statesByTrackId(JsonNode body) {
+        Map<Long, String> states = new LinkedHashMap<>();
+        body.get("items").forEach(item -> states.put(item.at("/song/itunesTrackId").asLong(),
+                item.get("state").asText()));
+        return states;
+    }
+
+    private static List<Long> cardTrackIds(JsonNode body) {
+        List<Long> ids = new ArrayList<>();
+        body.get("cards").forEach(card -> ids.add(card.at("/song/itunesTrackId").asLong()));
+        return ids;
+    }
+
+    private static Map<Long, JsonNode> cardsByTrackId(JsonNode body) {
+        Map<Long, JsonNode> cards = new HashMap<>();
+        body.get("cards").forEach(card -> cards.put(card.at("/song/itunesTrackId").asLong(), card));
+        return cards;
     }
 
     private Map<Long, Map<String, Object>> itemsBySong(User user) {
@@ -405,12 +682,61 @@ class WeeklyDigApiIntegrationTests {
                 """, genre, position, songId);
     }
 
-    private void pastDig(User user, LocalDate weekStart, long songId) {
+    private void dig(User user, LocalDate weekStart, LocalDateTime createdAt, long... songIds) {
         long digId = jdbc.queryForObject("""
                 INSERT INTO weekly_digs (user_id, week_start, created_by, created_at)
-                VALUES (?, ?, 'BATCH', LOCALTIMESTAMP) RETURNING id
-                """, Long.class, user.getId(), Date.valueOf(weekStart));
-        jdbc.update("INSERT INTO weekly_dig_items (weekly_dig_id, position, song_id, source) VALUES (?, 1, ?, 'CHART')",
-                digId, songId);
+                VALUES (?, ?, 'BATCH', ?) RETURNING id
+                """, Long.class, user.getId(), Date.valueOf(weekStart), Timestamp.valueOf(createdAt));
+        for (int i = 0; i < songIds.length; i++) {
+            jdbc.update("INSERT INTO weekly_dig_items (weekly_dig_id, position, song_id, source) "
+                    + "VALUES (?, ?, ?, 'CHART')", digId, i + 1, songIds[i]);
+        }
+    }
+
+    private void feedback(User user, long songId, String action, LocalDateTime updatedAt) {
+        jdbc.update("""
+                INSERT INTO dig_feedback (user_id, song_id, action, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """, user.getId(), songId, action, Timestamp.valueOf(updatedAt), Timestamp.valueOf(updatedAt));
+    }
+
+    private long trackIdOf(long songId) {
+        return jdbc.queryForObject("SELECT itunes_track_id FROM songs WHERE id = ?", Long.class, songId);
+    }
+
+    // 내 취향 소스가 하나씩 다 있는 상태. 비슷한 아티스트 1, 아는 아티스트 1, 이번 주 친구 평가 1, 리스트 이웃 1, 재즈 인기곡 3
+    private Fixture tasteFixture(User me) {
+        User friend = user("weekly-friend");
+        User curator = user("weekly-curator");
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes, "시드 가수");
+        long rated = song(seedItunes, "평가한 곡");
+        review(me, rated, 9, now().minusDays(3));
+        long similarItunes = IDS.incrementAndGet();
+        long similarArtist = artist(similarItunes, "비슷한 가수");
+        link(seedArtist, similarArtist);
+        long similarSong = song(similarItunes, "비슷한 곡");
+        digTrack(similarArtist, similarSong, 1);
+        long knownSong = song(seedItunes, "시드의 다른 곡");
+        digTrack(seedArtist, knownSong, 1);
+        follow(me, friend);
+        long friendSong = song(IDS.incrementAndGet(), "친구가 이번 주에 평가한 곡");
+        review(friend, friendSong, 8, now().minusDays(2));
+        long list = list(curator, "새벽 산책");
+        listItem(list, rated, 1);
+        long listSong = song(IDS.incrementAndGet(), "리스트에 함께 담긴 곡");
+        listItem(list, listSong, 2);
+        jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
+        List<Long> genreSongs = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            long genreSong = song(IDS.incrementAndGet(), "재즈 인기곡 " + i);
+            genreTop("JAZZ", genreSong, i);
+            genreSongs.add(genreSong);
+        }
+        return new Fixture(seedArtist, similarSong, knownSong, friend, friendSong, list, listSong, genreSongs);
+    }
+
+    private record Fixture(long seedArtist, long similarSong, long knownSong, User friend, long friendSong, long list,
+            long listSong, List<Long> genreSongs) {
     }
 }
