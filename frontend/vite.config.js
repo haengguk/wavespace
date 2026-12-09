@@ -23,8 +23,9 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // 8KB 미만 마이크로 청크를 상위 공용 청크로 병합해 HTTP 요청 팬아웃 완화
-        experimentalMinChunkSize: 8000,
+        // 4KB 미만 마이크로 청크만 상위 공용 청크로 병합해 HTTP 요청 팬아웃 완화.
+        // 8KB는 공용 모듈이 페이지 청크에 실려 첫 화면이 다른 화면 코드까지 받음(랜딩 진입 gzip 76→32KiB, 2KB 미만 청크는 둘 다 1개)
+        experimentalMinChunkSize: 4000,
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
           if (id.includes('lucide-react')) return 'vendor-icons'
