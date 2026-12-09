@@ -558,3 +558,33 @@ describe('ArtistPage 사진 수집 대기', () => {
         expect(profileCalls()).toBe(1)
     })
 })
+
+describe('ArtistPage 오류 복구', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    const calls = (suffix) => api.get.mock.calls.filter(([url]) => url.split('?')[0].endsWith(suffix)).length
+
+    it('인기 곡을 불러오지 못하면 다시 시도로 실패한 요청만 다시 보냄', async () => {
+        mockApi({ '/top-tracks': { data: [{ id: 1, title: '대표곡', album: '첫 앨범', itunesTrackId: 501 }] } })
+        const fallback = api.get.getMockImplementation()
+        let fail = true
+        api.get.mockImplementation((url) => {
+            if (fail && url.split('?')[0].endsWith('/top-tracks')) return Promise.reject(new Error('Network Error'))
+            return fallback(url)
+        })
+        const { events } = renderArtist('복구 가수')
+
+        expect(await screen.findByText('아티스트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        await waitFor(() => expect(calls('/albums')).toBe(1))
+        fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByRole('heading', { name: '인기 곡' })).toBeInTheDocument()
+        expect(screen.getByText('대표곡')).toBeInTheDocument()
+        expect(calls('/top-tracks')).toBe(2)
+        expect(calls('/profile')).toBe(1)
+        expect(calls('/albums')).toBe(1)
+    })
+})

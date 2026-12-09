@@ -27,11 +27,13 @@ export function clearSearchResultsCache() {
 
 // rawQuery를 250ms 늦춰 요청한다. stale은 화면의 결과가 현재 입력보다 이전 것이라는 뜻이다.
 // 더 보기 때 다시 요청하지 않도록 캐시에는 받은 결과를 모두 두고 개수 제한은 돌려줄 때 적용.
-// people·lists는 받아 올 회원·리스트 수. 검색 팔레트처럼 함께 찾는 곳에서만 0보다 크게 줌. 한쪽 검색이 실패하면 그 묶음만 비움
+// people·lists는 받아 올 회원·리스트 수. 검색 팔레트처럼 함께 찾는 곳에서만 0보다 크게 줌. 한쪽 검색이 실패하면 그 묶음만 비움.
+// retry는 실패한 검색어를 다시 요청(실패 결과는 캐시에 없어 그대로 다시 보냄)
 export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit = MAX_SONGS, people = 0, lists = 0 } = {}) {
     const trimmed = rawQuery.trim()
     const [debounced, setDebounced] = useState('')
     const [fetched, setFetched] = useState(EMPTY)
+    const [retryKey, setRetryKey] = useState(0)
 
     useEffect(() => {
         const timer = setTimeout(() => setDebounced(trimmed), DEBOUNCE_MS)
@@ -91,7 +93,13 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
         })
 
         return () => controller.abort()
-    }, [query, key, people, lists])
+    }, [query, key, people, lists, retryKey])
+
+    // 비운 결과는 지금 입력과 검색어가 달라 stale로 잡혀 다시 받는 동안 로딩 표시
+    const retry = () => {
+        setFetched(EMPTY)
+        setRetryKey((value) => value + 1)
+    }
 
     const data = cache.get(key) ?? fetched
     return {
@@ -101,5 +109,6 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
         moreAlbums: data.albums.length > albumLimit,
         moreSongs: data.songs.length > songLimit,
         stale: Boolean(trimmed) && data.query !== trimmed,
+        retry,
     }
 }

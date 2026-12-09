@@ -1,0 +1,115 @@
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { renderWithProviders } from '../test/render'
+import { readRecentSearches } from '../utils/recentSearches'
+import SongsPage from './SongsPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+
+const TRACK = { trackId: 11, itunesTrackId: 11, trackName: 'Supernova', artistName: 'aespa', artistId: 7 }
+const RECENT_SONG = { id: 3, itunesTrackId: 33, title: 'Ditto', artist: 'NewJeans', reviewCount: 1, averageRating: 4 }
+
+const networkError = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+const searchCalls = () => api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/search'))
+const recentCalls = () => api.get.mock.calls.filter(([url]) => url.startsWith('/api/songs?hasReviews'))
+
+// 주소별 응답. 값이 함수면 호출마다 새로 만듦
+function mockApi(routes = {}) {
+    const table = {
+        '/api/music/search': () => Promise.resolve({ data: [TRACK] }),
+        '/api/songs?hasReviews': () => Promise.resolve({ data: { content: [RECENT_SONG] } }),
+        '/api/albums/popular': () => Promise.resolve({ data: [] }),
+        ...routes,
+    }
+    api.get.mockImplementation((url) => {
+        const key = Object.keys(table).find((prefix) => url.startsWith(prefix))
+        return key ? table[key](url) : Promise.resolve({ data: [] })
+    })
+}
+
+const renderSongs = (route = '/songs') => renderWithProviders(<SongsPage />, { route })
+
+describe('SongsPage', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    it('검색이 실패하면 다시 시도로 같은 검색을 다시 보내 결과를 보임', async () => {
+        let fail = true
+        mockApi({ '/api/music/search': () => (fail ? Promise.reject(networkError()) : Promise.resolve({ data: [TRACK] })) })
+        const { events } = renderSongs('/songs?q=aespa')
+
+        expect(await screen.findByText('검색하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByRole('link', { name: 'Supernova' })).toBeInTheDocument()
+        expect(searchCalls()).toHaveLength(2)
+        expect(searchCalls()[1][0]).toBe(searchCalls()[0][0])
+    })
+
+    it('최근 평가된 곡을 불러오지 못하면 다시 시도로 다시 조회', async () => {
+        let fail = true
+        mockApi({ '/api/songs?hasReviews': () => (fail ? Promise.reject(networkError()) : Promise.resolve({ data: { content: [RECENT_SONG] } })) })
+        const { events } = renderSongs()
+
+        expect(await screen.findByText('최근 평가된 곡을 불러오지 못했습니다.')).toBeInTheDocument()
+        fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByRole('link', { name: 'Ditto' })).toBeInTheDocument()
+        expect(recentCalls()).toHaveLength(2)
+    })
+
+    it('검색어가 바뀌면 이전 검색 요청을 취소하고, 취소된 응답은 오류로 보이지 않음', async () => {
+        const pending = []
+        mockApi({
+            '/api/music/search': (url) => new Promise((resolve, reject) => {
+                pending.push({ url, resolve, reject })
+            }),
+        })
+        const { events } = renderSongs('/songs?q=aespa')
+        await waitFor(() => expect(searchCalls()).toHaveLength(1))
+
+        const input = screen.getByRole('searchbox', { name: '곡 제목 또는 아티스트 검색' })
+        await events.clear(input)
+        await events.type(input, 'iu{enter}')
+        await waitFor(() => expect(searchCalls()).toHaveLength(2))
+
+        const [first, second] = searchCalls()
+        expect(first[1].signal.aborted).toBe(true)
+        expect(second[1].signal.aborted).toBe(false)
+        pending[0].reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED', name: 'CanceledError' }))
+        pending[1].resolve({ data: [TRACK] })
+
+        expect(await screen.findByRole('link', { name: 'Supernova' })).toBeInTheDocument()
+        expect(screen.queryByText('검색하지 못했습니다. 잠시 후 다시 시도해 주세요.')).not.toBeInTheDocument()
+    })
+
+    it('입력 중 디바운스 검색은 최근 검색에 남기지 않고 Enter 제출 때만 남김', async () => {
+        mockApi()
+        const { events } = renderSongs()
+
+        const input = screen.getByRole('searchbox', { name: '곡 제목 또는 아티스트 검색' })
+        await events.type(input, 'aespa')
+        await waitFor(() => expect(searchCalls()).toHaveLength(1))
+        expect(await screen.findByRole('link', { name: 'Supernova' })).toBeInTheDocument()
+        expect(readRecentSearches()).toEqual([])
+
+        await events.type(input, '{enter}')
+        expect(readRecentSearches()).toEqual(['aespa'])
+    })
+
+    it('주소로 들어온 검색어는 결과를 골랐을 때 최근 검색에 남김', async () => {
+        mockApi()
+        const { events, getLocation } = renderSongs('/songs?q=aespa')
+
+        const result = await screen.findByRole('link', { name: 'Supernova' })
+        expect(readRecentSearches()).toEqual([])
+
+        await events.click(result)
+        expect(readRecentSearches()).toEqual(['aespa'])
+        expect(getLocation().pathname).toBe('/songs/11')
+    })
+})

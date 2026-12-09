@@ -8,6 +8,7 @@ import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../util
 import { Avatar, Button, Card, CoverCard, EmptyState, ErrorNotice, SearchInput, Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { withObjectParticle } from '../utils/korean'
 import { logError } from '../utils/logError'
+import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TYPE_ITEMS = [
@@ -95,69 +96,92 @@ export default function SongsPage() {
     const searchKey = `${type}\n${query.trim()}`
 
     const [resultState, setResultState] = useState({ key: '', results: [], error: false })
+    const [searchRetryKey, setSearchRetryKey] = useState(0)
     const [recent, setRecent] = useState([])
     const [recentState, setRecentState] = useState('loading')
+    const [recentRetryKey, setRecentRetryKey] = useState(0)
     const [popularAlbums, setPopularAlbums] = useState({ state: 'loading', items: [] })
+    const [popularRetryKey, setPopularRetryKey] = useState(0)
     const [recents, setRecents] = useState(readRecentSearches)
     const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
 
     useEffect(() => {
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
 
         const searchMusic = async () => {
             if (type === 'genre' || !query.trim()) return
             setVisibleLimit(PAGE_SIZE)
             try {
-                const response = await api.get(`/api/music/search?term=${encodeURIComponent(query)}&type=${type}`)
-                if (active) {
-                    setResultState({ key: searchKey, results: Array.isArray(response.data) ? response.data : [], error: false })
-                    setRecents(addRecentSearch(query))
-                }
+                const response = await api.get(`/api/music/search?term=${encodeURIComponent(query)}&type=${type}`, { signal })
+                if (signal.aborted) return
+                setResultState({ key: searchKey, results: Array.isArray(response.data) ? response.data : [], error: false })
             } catch (searchError) {
+                if (isCanceled(searchError, signal)) return
                 logError('Search failed', searchError)
-                if (active) setResultState({ key: searchKey, results: [], error: true })
+                setResultState({ key: searchKey, results: [], error: true })
             }
         }
 
         searchMusic()
-        return () => { active = false }
-    }, [query, type, searchKey])
+        return () => controller.abort()
+    }, [query, type, searchKey, searchRetryKey])
 
     useEffect(() => {
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
 
         const loadRecent = async () => {
             try {
-                const response = await api.get('/api/songs?hasReviews=true&size=12&sort=id,desc')
-                if (!active) return
+                const response = await api.get('/api/songs?hasReviews=true&size=12&sort=id,desc', { signal })
+                if (signal.aborted) return
                 setRecent(response.data.content || response.data)
                 setRecentState('ready')
             } catch (recentError) {
+                if (isCanceled(recentError, signal)) return
                 logError('Failed to fetch recent songs', recentError)
-                if (active) setRecentState('error')
+                setRecentState('error')
             }
         }
 
         loadRecent()
-        return () => { active = false }
-    }, [])
+        return () => controller.abort()
+    }, [recentRetryKey])
 
     useEffect(() => {
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
 
         const loadPopularAlbums = async () => {
             try {
-                const response = await api.get('/api/albums/popular', { params: { limit: POPULAR_ALBUM_COUNT } })
-                if (active) setPopularAlbums({ state: 'ready', items: response.data })
+                const response = await api.get('/api/albums/popular', { params: { limit: POPULAR_ALBUM_COUNT }, signal })
+                if (!signal.aborted) setPopularAlbums({ state: 'ready', items: response.data })
             } catch (popularError) {
+                if (isCanceled(popularError, signal)) return
                 logError('Failed to fetch popular albums', popularError)
-                if (active) setPopularAlbums({ state: 'error', items: [] })
+                setPopularAlbums({ state: 'error', items: [] })
             }
         }
 
         loadPopularAlbums()
-        return () => { active = false }
-    }, [])
+        return () => controller.abort()
+    }, [popularRetryKey])
+
+    // 결과가 올 때마다 저장하면 입력 중간의 글자까지 남으므로 직접 제출·선택한 검색어만 기록
+    const rememberQuery = (term) => setRecents(addRecentSearch(term))
+
+    const retrySearch = () => {
+        setResultState((prev) => ({ ...prev, key: '' }))
+        setSearchRetryKey((key) => key + 1)
+    }
+    const retryRecent = () => {
+        setRecentState('loading')
+        setRecentRetryKey((key) => key + 1)
+    }
+    const retryPopular = () => {
+        setPopularAlbums({ state: 'loading', items: [] })
+        setPopularRetryKey((key) => key + 1)
+    }
 
     const updateParams = (nextQuery, nextType) => {
         const params = {}
@@ -173,7 +197,14 @@ export default function SongsPage() {
     }
 
     const handleTypeChange = (nextType) => updateParams(query, nextType)
-    const handlePickRecent = (term) => updateParams(term, type)
+    const handlePickRecent = (term) => {
+        rememberQuery(term)
+        updateParams(term, type)
+    }
+    // 결과 카드·아티스트 행 어느 링크를 골라도 지금 검색어를 기록
+    const handleResultClick = (event) => {
+        if (event.target.closest('a')) rememberQuery(query)
+    }
     const handleRemoveRecent = (term) => setRecents(removeRecentSearch(term))
 
     const hasQuery = type !== 'genre' && Boolean(query.trim())
@@ -222,6 +253,7 @@ export default function SongsPage() {
                         size="lg"
                         value={query}
                         onChange={(next) => updateParams(next, type)}
+                        onSubmit={rememberQuery}
                         placeholder={meta.placeholder}
                         label={meta.label}
                         formLabel="음악 검색"
@@ -273,7 +305,12 @@ export default function SongsPage() {
                     <section aria-labelledby="popular-albums-heading">
                         <h2 id="popular-albums-heading" className="mb-3 text-xl font-semibold">인기 앨범</h2>
                         {popularAlbums.state === 'loading' && <SkeletonGrid count={6} />}
-                        {popularAlbums.state === 'error' && <ErrorNotice>인기 앨범을 불러오지 못했습니다.</ErrorNotice>}
+                        {popularAlbums.state === 'error' && (
+                            <div className="flex items-center gap-2">
+                                <ErrorNotice>인기 앨범을 불러오지 못했습니다.</ErrorNotice>
+                                <Button variant="ghost" className="h-11 px-3" onClick={retryPopular}>다시 시도</Button>
+                            </div>
+                        )}
                         {popularAlbums.state === 'ready' && popularAlbums.items.length === 0 && (
                             <EmptyState title="앨범 이름을 검색해 보세요" description="검색창에 앨범이나 아티스트 이름을 입력하면 결과가 여기에 나타납니다." />
                         )}
@@ -321,15 +358,20 @@ export default function SongsPage() {
                         <section>
                             <h2 className="mb-3 text-xl font-semibold">최근 평가된 곡</h2>
                             {recentState === 'loading' && <SkeletonGrid count={6} />}
-                            {recentState === 'error' && <ErrorNotice>최근 평가된 곡을 불러오지 못했습니다.</ErrorNotice>}
+                            {recentState === 'error' && (
+                                <div className="flex items-center gap-2">
+                                    <ErrorNotice>최근 평가된 곡을 불러오지 못했습니다.</ErrorNotice>
+                                    <Button variant="ghost" className="h-11 px-3" onClick={retryRecent}>다시 시도</Button>
+                                </div>
+                            )}
                             {recentState === 'ready' && recent.length === 0 && (
                                 <EmptyState title="아직 평가된 곡이 없습니다" description="곡을 검색해 첫 리뷰를 남겨 보세요." />
                             )}
                             {recentState === 'ready' && recent.length > 0 && (
                                 <div className={GRID}>
                                     {recent.map((song) => {
-                                        const item = toRecentSong(song)
-                                        return <CoverCard key={item.key} {...item} />
+                                        const { key, ...item } = toRecentSong(song)
+                                        return <CoverCard key={key} {...item} />
                                     })}
                                 </div>
                             )}
@@ -338,14 +380,17 @@ export default function SongsPage() {
                 ) : loading ? (
                     <SkeletonGrid count={12} />
                 ) : error ? (
-                    <ErrorNotice>검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                    <div className="flex items-center gap-2">
+                        <ErrorNotice>검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                        <Button variant="ghost" className="h-11 px-3" onClick={retrySearch}>다시 시도</Button>
+                    </div>
                 ) : total === 0 ? (
                     <EmptyState
                         title="검색 결과가 없습니다"
                         description={`‘${query}’에 맞는 ${withObjectParticle(type === 'artist' ? '아티스트' : type === 'album' ? '앨범' : '곡')} 찾지 못했습니다. 철자를 확인해 보세요.`}
                     />
                 ) : type === 'artist' ? (
-                    <Card padded={false} className="divide-y divide-mb-border overflow-hidden">
+                    <Card padded={false} className="divide-y divide-mb-border overflow-hidden" onClick={handleResultClick}>
                         {artists.map((name) => (
                             <Link key={name} to={`/artists/${encodeURIComponent(name)}`} className="flex min-h-14 items-center gap-3 px-4 hover:bg-mb-surface-2">
                                 <Avatar name={name} size={40} />
@@ -356,10 +401,10 @@ export default function SongsPage() {
                 ) : (
                     <>
                         <p className="mb-3 text-sm text-mb-text-2">검색 결과 {results.length}{meta.unit}</p>
-                        <div className={GRID}>
+                        <div className={GRID} onClick={handleResultClick}>
                             {visibleItems.map((entry) => {
-                                const item = type === 'album' ? toSearchAlbum(entry) : toSearchTrack(entry)
-                                return <CoverCard key={item.key} {...item} />
+                                const { key, ...item } = type === 'album' ? toSearchAlbum(entry) : toSearchTrack(entry)
+                                return <CoverCard key={key} {...item} />
                             })}
                         </div>
                         {results.length > visibleLimit && (

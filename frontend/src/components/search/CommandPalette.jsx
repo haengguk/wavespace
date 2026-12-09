@@ -4,7 +4,7 @@ import { Clock, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
-import { Avatar, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
 
 const LISTBOX_ID = 'palette-listbox'
 const SCOPE_ID = 'palette-scope'
@@ -23,7 +23,7 @@ const FETCH_SIZE = SHOWN_MORE + 1
 const SCOPES = [
     { key: 'all', label: '전체', none: '결과가', hint: '앨범, 곡, 아티스트, 회원, 리스트 이름을', placeholder: '앨범, 곡, 아티스트, 회원, 리스트 이름', limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
     { key: 'music', label: '음악', none: '음악이', hint: '앨범, 곡, 아티스트 이름을', placeholder: '앨범, 곡, 아티스트 이름', limits: { album: 10, song: 12, artist: 3 } },
-    { key: 'people', label: '회원', none: '회원이', hint: '회원 아이디를', placeholder: '회원 아이디', limits: { person: SHOWN_MORE }, failed: '회원을' },
+    { key: 'people', label: '회원', none: '회원이', hint: '회원 사용자 이름을', placeholder: '사용자 이름', limits: { person: SHOWN_MORE }, failed: '회원을' },
     { key: 'lists', label: '리스트', none: '리스트가', hint: '리스트 제목을', placeholder: '리스트 제목', limits: { list: SHOWN_MORE }, failed: '리스트를' },
 ]
 
@@ -98,7 +98,7 @@ export default function CommandPalette({ onClose }) {
     const trimmed = query.trim()
     const scope = SCOPES.find((item) => item.key === scopeKey)
     // 탭을 바꿔도 다시 요청하지 않도록 가장 많이 보여 주는 탭 기준으로 한 번에 받음
-    const { albums, songs, artists, people, lists, error, peopleError, listsError, stale } = useSearchResults(query, {
+    const { albums, songs, artists, people, lists, error, peopleError, listsError, stale, retry } = useSearchResults(query, {
         albumLimit: SCOPES[1].limits.album,
         songLimit: SCOPES[1].limits.song,
         people: FETCH_SIZE,
@@ -198,6 +198,12 @@ export default function CommandPalette({ onClose }) {
     const scopeFailed = (scope.key === 'people' && peopleError) || (scope.key === 'lists' && listsError)
 
     const requestClose = () => dialogRef.current?.close()
+
+    // 누른 단추가 로딩 표시로 바뀌어 사라지므로 초점은 입력칸으로
+    const retrySearch = () => {
+        retry()
+        inputRef.current?.focus()
+    }
 
     // 활성 행 배경 하나가 행 사이를 옮겨 다닌다. 목록이 바뀐 순간에는 전환 없이 자리만 잡는다.
     useLayoutEffect(() => {
@@ -364,9 +370,17 @@ export default function CommandPalette({ onClose }) {
                     {noMatch && (
                         <p className="px-4 py-4 text-mb-text-2">‘{trimmed}’에 맞는 {scope.none} 없습니다</p>
                     )}
-                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                    {found && error && (
+                        <div className="flex items-center gap-2 px-4 pt-4">
+                            <ErrorNotice>검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>
+                            <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
+                        </div>
+                    )}
                     {found && !error && scopeFailed && (
-                        <ErrorNotice className="px-4 py-4">{scope.failed} 찾지 못했습니다. 검색어를 다시 입력해 보세요.</ErrorNotice>
+                        <div className="flex items-center gap-2 p-4">
+                            <ErrorNotice>{scope.failed} 찾지 못했습니다. 검색어를 다시 입력해 보세요.</ErrorNotice>
+                            <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
+                        </div>
                     )}
 
                     <div

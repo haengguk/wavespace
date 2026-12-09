@@ -84,8 +84,10 @@ function ArtistContent({ artistName, artistId }) {
 
     const [topTracks, setTopTracks] = useState([])
     const [tracksState, setTracksState] = useState('loading')
+    const [tracksKey, setTracksKey] = useState(0)
     const [albums, setAlbums] = useState([])
     const [albumsState, setAlbumsState] = useState('loading')
+    const [albumsKey, setAlbumsKey] = useState(0)
     const [profile, setProfile] = useState(null)
     const [profileSettled, setProfileSettled] = useState(false)
     const [concerts, setConcerts] = useState({ state: 'loading', items: [] })
@@ -120,14 +122,14 @@ function ArtistContent({ artistName, artistId }) {
         target?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
     }, [tab])
 
+    // 다시 시도 때 프로필 수집 대기를 처음부터 되풀이하지 않도록 인기 곡은 따로 조회
     useEffect(() => {
+        if (!artistName) return undefined
         let active = true
-        let retryTimer = null
-        const encoded = encodeURIComponent(artistName)
 
         const fetchTracks = async () => {
             try {
-                const response = await api.get(`/api/artists/${encoded}/top-tracks`)
+                const response = await api.get(`/api/artists/${encodeURIComponent(artistName)}/top-tracks`)
                 if (!active) return
                 setTopTracks(response.data)
                 setTracksState('ready')
@@ -136,6 +138,15 @@ function ArtistContent({ artistName, artistId }) {
                 if (active) setTracksState('error')
             }
         }
+
+        fetchTracks()
+        return () => { active = false }
+    }, [artistName, tracksKey])
+
+    useEffect(() => {
+        let active = true
+        let retryTimer = null
+        const encoded = encodeURIComponent(artistName)
 
         // 사진이 없어도 화면은 쓸 수 있으므로 실패하면 앨범 커버, 이니셜 순서로 대신한다.
         // 서버가 사진·위키데이터 정보를 모으는 중(PENDING)이면 끝날 때까지 다시 받아 실제 값으로 교체.
@@ -159,10 +170,7 @@ function ArtistContent({ artistName, artistId }) {
             }
         }
 
-        if (artistName) {
-            fetchTracks()
-            fetchProfile(0)
-        }
+        if (artistName) fetchProfile(0)
         return () => {
             active = false
             clearTimeout(retryTimer)
@@ -189,11 +197,22 @@ function ArtistContent({ artistName, artistId }) {
                 if (active) setAlbumsState('error')
             })
         return () => { active = false }
-    }, [artistName, albumArtistId, albumIdSettled])
+    }, [artistName, albumArtistId, albumIdSettled, albumsKey])
 
     const state = tracksState === 'error' || albumsState === 'error'
         ? 'error'
         : tracksState === 'ready' && albumsState === 'ready' ? 'ready' : 'loading'
+    // 실패한 요청만 다시 보냄
+    const retryInfo = () => {
+        if (tracksState === 'error') {
+            setTracksState('loading')
+            setTracksKey((key) => key + 1)
+        }
+        if (albumsState === 'error') {
+            setAlbumsState('loading')
+            setAlbumsKey((key) => key + 1)
+        }
+    }
 
     // 공연은 홈 미리보기와 공연 탭이 함께 쓰므로 한 번만 불러옴. 실패해도 나머지 화면은 그대로
     useEffect(() => {
@@ -344,7 +363,10 @@ function ArtistContent({ artistName, artistId }) {
                     </div>
                 )}
                 {state === 'error' && (
-                    <ErrorNotice className="mt-8">아티스트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                    <div className="mt-8 flex items-center gap-2">
+                        <ErrorNotice>아티스트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                        <Button variant="ghost" className="h-11 px-3" onClick={retryInfo}>다시 시도</Button>
+                    </div>
                 )}
 
                 {state === 'loading' && (

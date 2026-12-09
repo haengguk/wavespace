@@ -12,6 +12,14 @@ const SIZE_CLASSES = {
     },
 }
 
+// 끝 글자가 자음·모음뿐인 미완성 한글(예: '뉴ㅈ')
+const INCOMPLETE_HANGUL = /[\u1100-\u11FF\u3130-\u318F]$/
+const HANGUL_SYLLABLE = /[\uAC00-\uD7A3]$/
+
+// 미완성 글자는 디바운스 전송 보류. 한글은 음절마다 조합이 이어져 마지막 음절이 다음 입력 전까지 조합 상태로 남으므로,
+// 조합 중이라도 완성 음절로 끝나면 전송. 그 밖의 조합(일본어·중국어 변환 전)은 조합이 끝날 때까지 보류
+const unsettled = (text, composing) => INCOMPLETE_HANGUL.test(text) || (composing && !HANGUL_SYLLABLE.test(text))
+
 // 디바운스·외부 주소 동기화·명시적 지우기 단추를 묶은 공용 검색 입력칸
 export default function SearchInput({
     value = '',
@@ -47,11 +55,17 @@ export default function SearchInput({
         onSubmit?.(trimmed)
     }
 
+    const scheduleChange = (next, composing = false) => {
+        clearTimeout(timerRef.current)
+        const trimmed = next.trim()
+        if (unsettled(trimmed, composing)) return
+        timerRef.current = setTimeout(() => onChange?.(trimmed), debounceMs)
+    }
+
     const handleChange = (event) => {
         const next = event.target.value
         setInput(next)
-        clearTimeout(timerRef.current)
-        timerRef.current = setTimeout(() => onChange?.(next.trim()), debounceMs)
+        scheduleChange(next, event.nativeEvent.isComposing)
     }
 
     const handleClear = () => {
@@ -80,6 +94,7 @@ export default function SearchInput({
                 value={input}
                 maxLength={maxLength}
                 onChange={handleChange}
+                onCompositionEnd={(event) => scheduleChange(event.currentTarget.value)}
                 placeholder={placeholder}
                 aria-label={label}
                 autoComplete={autoComplete}

@@ -55,8 +55,8 @@ function GenreSongs({ genre }) {
     return (
         <div className={GRID}>
             {state.songs.map((song) => {
-                const item = toGenreSong(song)
-                return <CoverCard key={item.key} {...item} />
+                const { key, ...item } = toGenreSong(song)
+                return <CoverCard key={key} {...item} />
             })}
         </div>
     )

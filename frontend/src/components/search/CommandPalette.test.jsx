@@ -92,4 +92,29 @@ describe('CommandPalette', () => {
         expect(within(screen.getByRole('listbox', { name: '최근 검색' })).getAllByRole('option')).toHaveLength(1)
         expect(readRecentSearches()).toEqual(['iu'])
     })
+
+    it('검색이 실패하면 다시 시도로 같은 검색어를 다시 요청하고 초점은 입력칸으로', async () => {
+        const retry = vi.fn()
+        useSearchResults.mockReturnValue({ ...EMPTY, error: true, retry })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        expect(screen.getByRole('alert')).toHaveTextContent('검색하지 못했습니다.')
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(retry).toHaveBeenCalledTimes(1)
+        expect(input()).toHaveFocus()
+    })
+
+    it('회원 검색만 실패한 회원 탭에서도 다시 시도를 둠', async () => {
+        const retry = vi.fn()
+        results({ peopleError: true, people: [], retry })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        await events.click(screen.getByRole('tab', { name: '회원' }))
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(retry).toHaveBeenCalledTimes(1)
+    })
 })
