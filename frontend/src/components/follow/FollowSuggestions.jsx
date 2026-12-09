@@ -20,7 +20,7 @@ function SuggestionCard({ person, followed, onFollowChange }) {
             </div>
             <div className="flex items-center justify-between gap-3 sm:justify-end">
                 {songs.length > 0 && (
-                    <ul className="flex gap-1.5" aria-label={`${person.username}이 최근 평가한 곡`}>
+                    <ul className="flex gap-1.5" aria-label={`${person.username} 님이 최근 평가한 곡`}>
                         {songs.slice(0, 3).map((song) => (
                             <li key={song.songId} title={song.title}>
                                 <CoverArt src={song.imageUrl?.replace('100x100', '200x200')} alt={song.title} size={44} />

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { removeListenLater } from '../../api/listens'
 import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
@@ -58,7 +59,12 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
 
     if (list.items.length === 0) {
         return mine ? (
-            <EmptyState title="나중에 들을 음악이 없습니다" description="곡·앨범·아티스트 화면에서 나중에 듣기를 눌러 담아 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+            <div>
+                <EmptyState title="나중에 들을 음악이 없습니다" description="곡·앨범·아티스트 화면에서 나중에 듣기를 눌러 담아 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                <p className="mt-4 text-center text-sm text-mb-text-2">
+                    디깅에서 담은 곡은 <Link to="/dig/saved" className="font-semibold text-mb-accent-text hover:underline">디깅한 곡</Link>에서 모아 볼 수 있습니다.
+                </p>
+            </div>
         ) : (
             <EmptyState title="나중에 들을 음악이 없습니다" description="아직 담아 둔 음악이 없는 사용자입니다." />
         )
@@ -66,6 +72,12 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
 
     return (
         <div>
+            {mine && (
+                <p className="mb-4 text-sm text-mb-text-2">
+                    곡·앨범·아티스트 화면에서 담은 목록입니다. 디깅에서 담은 곡은{' '}
+                    <Link to="/dig/saved" className="font-semibold text-mb-accent-text hover:underline">디깅한 곡</Link>에서 볼 수 있습니다.
+                </p>
+            )}
             <ErrorNotice className="mb-3">{removeError}</ErrorNotice>
             <ul className={GRID}>
                 {list.items.map(({ target }) => (

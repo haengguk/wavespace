@@ -6,6 +6,7 @@ import GenreBrowser from '../components/song/GenreBrowser'
 import { artistSubjectPath } from '../utils/reviewSubject'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../utils/recentSearches'
 import { Avatar, Button, Card, CoverCard, EmptyState, ErrorNotice, SearchInput, Skeleton, Tabs, tabPanelProps } from '../components/ui'
+import { withObjectParticle } from '../utils/korean'
 import { logError } from '../utils/logError'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
@@ -341,7 +342,7 @@ export default function SongsPage() {
                 ) : total === 0 ? (
                     <EmptyState
                         title="검색 결과가 없습니다"
-                        description={`"${query}"에 맞는 ${type === 'artist' ? '아티스트' : type === 'album' ? '앨범' : '곡'}을 찾지 못했습니다. 철자를 확인해 보세요.`}
+                        description={`‘${query}’에 맞는 ${withObjectParticle(type === 'artist' ? '아티스트' : type === 'album' ? '앨범' : '곡')} 찾지 못했습니다. 철자를 확인해 보세요.`}
                     />
                 ) : type === 'artist' ? (
                     <Card padded={false} className="divide-y divide-mb-border overflow-hidden">

@@ -1,20 +1,25 @@
-// 영문·숫자로 끝나는 이름의 끝소리 받침 여부. 영문은 l·m·n·ng로 끝날 때만 받침(Queen, Bill, Sting),
-// 숫자는 읽는 소리 기준(1 일, 3 삼). 판단할 수 없으면 null
+// 끝의 공백·문장부호·따옴표·괄호 제거
+const stripTrailingPunctuation = (word) => word.replace(/[\s"'‘’“”()[\]{}.,!?…·~]+$/u, '')
+
+// 영문·숫자로 끝나는 이름의 끝소리 받침 여부.
+// 영문은 한국어 외래어 발음 기준 받침(l·m·n·ng·ck·모음+p/b), 숫자는 읽는 소리 기준(0·1·3·6·7·8). 판단 불가 시 null
 const latinFinalConsonant = (word) => {
     const tail = word.toLowerCase().replace(/[^a-z0-9]+$/, '')
     if (!tail) return null
     const last = tail[tail.length - 1]
     if (/[0-9]/.test(last)) return '013678'.includes(last)
     if (!/[a-z]/.test(last)) return null
-    return 'lmn'.includes(last) || tail.endsWith('ng')
+    return 'lmn'.includes(last) || tail.endsWith('ng') || tail.endsWith('ck') || /[aeiou][pb]$/.test(tail)
 }
 
-// 받침 유무로 조사 선택. 한글은 마지막 글자, 영문·숫자는 끝소리 규칙. 둘 다 아니면 둘 다 표기
+// 받침 유무로 조사 선택. 끝 문장부호를 뺀 마지막 글자 기준. 판별 불가 시 둘 다 표기
 const withParticle = (word, afterConsonant, afterVowel) => {
     if (!word) return ''
-    const code = word.charCodeAt(word.length - 1) - 0xac00
+    const trimmed = stripTrailingPunctuation(word)
+    if (!trimmed) return `${word}${afterConsonant}(${afterVowel})`
+    const code = trimmed.charCodeAt(trimmed.length - 1) - 0xac00
     if (code >= 0 && code <= 11171) return `${word}${code % 28 === 0 ? afterVowel : afterConsonant}`
-    const consonant = latinFinalConsonant(word)
+    const consonant = latinFinalConsonant(trimmed)
     if (consonant === null) return `${word}${afterConsonant}(${afterVowel})`
     return `${word}${consonant ? afterConsonant : afterVowel}`
 }

@@ -8,7 +8,7 @@ const seedPhrase = (reason) => {
         case 'RATING':
             return reason.rating != null ? `${formatRating(reason.rating)}점을 준 ${name}` : `높게 평가한 ${name}`
         case 'PICK':
-            return `대표 픽으로 고른 ${name}`
+            return `최애로 고른 ${name}`
         case 'LISTEN_LATER':
             return `나중에 듣기에 담은 ${name}`
         case 'DIG_SAVE':

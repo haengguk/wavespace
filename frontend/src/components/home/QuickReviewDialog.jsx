@@ -206,7 +206,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                                 {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={48} borderRadius={4} />)}
                             </div>
                         )}
-                        {noMatch && <p className="px-4 py-6 text-center text-mb-text-2">‘{trimmed}’와 맞는 곡이나 앨범이 없습니다</p>}
+                        {noMatch && <p className="px-4 py-6 text-center text-mb-text-2">‘{trimmed}’에 맞는 곡이나 앨범이 없습니다</p>}
                         {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
                         <ErrorNotice className="px-4 pt-3">{pickError}</ErrorNotice>
                         <div className={stale ? 'opacity-60' : ''}>

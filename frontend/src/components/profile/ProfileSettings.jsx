@@ -338,8 +338,8 @@ export default function ProfileSettings({
             <Card className="p-5">
                 <h2 className="text-xl font-semibold text-mb-danger">회원 탈퇴</h2>
                 <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                    탈퇴하면 좋아요와 들은 기록, 나중에 듣기가 삭제되고 같은 계정으로 다시 로그인할 수 없습니다.
-                    작성한 리뷰, 게시글, 댓글은 &apos;탈퇴한 사용자&apos;로 표시되어 남습니다.
+                    탈퇴하면 좋아요, 들은 기록, 나중에 듣기, 디깅한 곡과 디깅 기록이 삭제되고 같은 계정으로 다시 로그인할 수 없습니다.
+                    작성한 리뷰, 게시글, 댓글은 &lsquo;탈퇴한 사용자&rsquo;로 표시되어 남습니다.
                 </p>
 
                 {withdrawOpen ? (
