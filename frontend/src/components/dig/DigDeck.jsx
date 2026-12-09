@@ -47,7 +47,7 @@ function SwipeStamp({ dir, leaving = false }) {
 
 // 앞 카드와 뒤 카드 두 장을 같은 칸에 겹쳐 둠. 같은 곡은 같은 노드로 남아 앞으로 올라올 때 이어서 움직임.
 // 재생 줄이 없는 뒤 카드도 칸 높이만큼 늘여 앞 카드 아래로 비치게 함
-export default function DigDeck({ cards, index, leaving, onLeft, onSwipe, progress, picked = false }) {
+export default function DigDeck({ cards, index, leaving, onLeft, onSwipe, progress, picked = false, weekly = false }) {
     const deckRef = useRef(null)
     const swipe = useSwipe(deckRef, { onSwipe })
     const visible = cards.slice(index, index + VISIBLE)
@@ -73,7 +73,7 @@ export default function DigDeck({ cards, index, leaving, onLeft, onSwipe, progre
                         aria-hidden={front ? undefined : true}
                         {...(front ? swipe : {})}
                     >
-                        <DigCard card={card} front={front} progress={front ? progress : ''} picked={picked} />
+                        <DigCard card={card} front={front} progress={front ? progress : ''} picked={picked} weekly={weekly} />
                         {front && (
                             <>
                                 <SwipeStamp dir="right" />
@@ -98,7 +98,7 @@ export default function DigDeck({ cards, index, leaving, onLeft, onSwipe, progre
                     aria-hidden="true"
                     onAnimationEnd={onLeft}
                 >
-                    <DigCard card={leaving.card} picked={picked} />
+                    <DigCard card={leaving.card} picked={picked} weekly={weekly} />
                     {STAMPS[leaving.dir] && <SwipeStamp dir={leaving.dir} leaving />}
                 </div>
             )}

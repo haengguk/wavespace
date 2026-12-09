@@ -192,6 +192,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/songs" element={<SongsPage />} />
             <Route path="/dig" element={<DigPage />} />
+            <Route path="/dig/weekly" element={<DigPage />} />
             <Route path="/dig/saved" element={<DigPage />} />
             <Route path="/songs/:itunesTrackId" element={<NumericRoute param="itunesTrackId" remount><SongDetailPage /></NumericRoute>} />
             <Route path="/albums/:itunesCollectionId" element={<NumericRoute param="itunesCollectionId" remount><AlbumDetailPage /></NumericRoute>} />

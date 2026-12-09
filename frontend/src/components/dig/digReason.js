@@ -19,8 +19,14 @@ const seedPhrase = (reason) => {
 }
 
 // 카드의 추천 근거 한 줄. 서버가 준 실제 근거로만 조립하고, 재료가 없으면 지어내지 않고 빈 값.
+// 주간 디깅은 고를 당시의 근거가 그 사이 비면(탈퇴·비공개 리스트 등) 빈 값 대신 묶음에 고른 곡이라고만 씀.
 // 직접 고르기의 장르는 사용자가 고른 장르라 "선호 장르"를 붙이지 않음
-export function digReasonText(card, { picked = false } = {}) {
+export function digReasonText(card, { picked = false, weekly = false } = {}) {
+    const text = reasonText(card, picked)
+    return text || (weekly ? '이번 주 디깅에 고른 곡' : '')
+}
+
+function reasonText(card, picked) {
     const reason = card.reason || {}
     const genre = picked ? reason.genreLabel : `선호 장르 ${reason.genreLabel}`
     switch (card.source) {

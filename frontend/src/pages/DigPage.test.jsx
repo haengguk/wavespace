@@ -72,6 +72,7 @@ const renderDig = ({ route = '/dig', user = USER, player = fakePlayer() } = {}) 
         <PlayerContext.Provider value={player}>
             <Routes>
                 <Route path="/dig" element={<DigPage />} />
+                <Route path="/dig/weekly" element={<DigPage />} />
                 <Route path="/dig/saved" element={<DigPage />} />
             </Routes>
         </PlayerContext.Provider>,
@@ -88,6 +89,29 @@ const mockSession = (...responses) => {
             return next instanceof Error ? Promise.reject(next) : Promise.resolve({ data: next })
         }
         return Promise.resolve({ data: {} })
+    })
+}
+
+const item = (entry, state) => ({ song: entry.song, state })
+const FRIEND = card(103, '세 번째 곡', {
+    source: 'FRIEND_RATING',
+    reason: { seedArtist: null, seedKind: null, rating: null, users: [], totalUserCount: 0, list: null, genreLabel: null },
+})
+const WEEKLY_READY = {
+    status: 'READY', reason: null, weekStart: '2026-12-07', total: 3, saved: 0, rated: 0, skipped: 0,
+    cards: [SIMILAR, CHART, FRIEND],
+    items: [item(SIMILAR, 'PENDING'), item(CHART, 'PENDING'), item(FRIEND, 'PENDING')],
+    previous: null,
+}
+
+const mockWeekly = ({ current, created }) => {
+    api.get.mockImplementation((url) => {
+        if (url !== '/api/dig/weekly/current') return Promise.resolve({ data: {} })
+        return current instanceof Error ? Promise.reject(current) : Promise.resolve({ data: current })
+    })
+    api.post.mockImplementation((url) => {
+        if (url !== '/api/dig/weekly') return Promise.resolve({ data: {} })
+        return created instanceof Error ? Promise.reject(created) : Promise.resolve({ data: created })
     })
 }
 
@@ -430,5 +454,107 @@ describe('DigPage', () => {
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me/listen-later/song/101')
         await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'))
+    })
+
+    describe('이번 주 탭', () => {
+        it('묶음이 없으면 탭을 열 때 만들고, 다 들으면 곡마다 판단을 적은 요약을 보여 줌', async () => {
+            mockWeekly({ current: { status: 'NONE' }, created: WEEKLY_READY })
+            const { events, player } = renderDig({ route: '/dig/weekly' })
+
+            expect(await screen.findByRole('heading', { name: '이번 주 디깅 3곡을 준비했습니다.' })).toBeInTheDocument()
+            expect(screen.getByRole('tab', { name: '이번 주' })).toHaveAttribute('aria-selected', 'true')
+            expect(api.post).toHaveBeenCalledWith('/api/dig/weekly')
+            expect(screen.queryByRole('radiogroup')).toBeNull()
+
+            await events.click(screen.getByRole('button', { name: '디깅 시작' }))
+            expect(playedIds(player)).toEqual([['101', true]])
+            expect(screen.getByText('이번 주 디깅')).toBeInTheDocument()
+            expect(screen.getAllByText('1 / 3')).toHaveLength(2)
+            // 고를 당시의 근거가 비어도 빈 줄 대신 주간 묶음에 고른 곡이라고 적음
+            await events.click(screen.getByRole('button', { name: '담기' }))
+            await events.click(await screen.findByRole('button', { name: '넘기기' }))
+            expect(await screen.findByText('이번 주 디깅에 고른 곡')).toBeInTheDocument()
+            await events.click(screen.getByRole('button', { name: '넘기기' }))
+
+            expect(api.put).toHaveBeenLastCalledWith('/api/dig/feedback/103', expect.objectContaining({ action: 'SKIP', source: 'FRIEND_RATING' }))
+            const summary = await screen.findByRole('region', { name: '이번 주 디깅을 모두 들었습니다.' })
+            expect(within(summary).getByRole('heading', { name: '이번 주 디깅을 모두 들었습니다.' })).toHaveFocus()
+            expect(within(summary).getByText('3곡 중 1곡을 담았습니다.')).toBeInTheDocument()
+            const rows = within(summary).getAllByRole('listitem')
+            expect(rows.map((row) => row.textContent)).toEqual([
+                expect.stringContaining('담음'), expect.stringContaining('넘김'), expect.stringContaining('넘김'),
+            ])
+            expect(within(summary).queryByRole('button', { name: '한 번 더' })).toBeNull()
+            expect(within(summary).getByRole('link', { name: '내 취향으로 더 디깅하기' })).toHaveAttribute('href', '/dig')
+            expect(api.get).not.toHaveBeenCalledWith('/api/dig/session', expect.anything())
+        })
+
+        it('판단한 곡이 있으면 남은 곡부터 이어 듣고 번호도 이어 셈', async () => {
+            mockWeekly({
+                current: {
+                    ...WEEKLY_READY, total: 4, saved: 1, skipped: 1, cards: [FRIEND],
+                    items: [item(SIMILAR, 'SAVED'), item(CHART, 'SKIPPED'), item(FRIEND, 'PENDING'), item(card(104, '네 번째 곡'), 'UNAVAILABLE')],
+                    previous: { weekStart: '2026-11-30', total: 15, saved: 5, rated: 2 },
+                },
+            })
+            const { events, player } = renderDig({ route: '/dig/weekly' })
+
+            expect(await screen.findByRole('heading', { name: '이번 주 디깅 4곡 중 2곡이 남았습니다.' })).toBeInTheDocument()
+            expect(screen.getByText('그중 1곡은 지금 미리듣기가 없어 들을 수 없습니다.')).toBeInTheDocument()
+            expect(screen.getByText('지난주에는 15곡 중 5곡을 담고 2곡을 평가했습니다.')).toBeInTheDocument()
+            expect(api.post).not.toHaveBeenCalled()
+
+            await events.click(screen.getByRole('button', { name: '이어서 듣기' }))
+            expect(playedIds(player)).toEqual([['103', true]])
+            expect(screen.getAllByText('3 / 4')).toHaveLength(2)
+
+            await events.click(screen.getByRole('button', { name: '담기' }))
+            const summary = await screen.findByRole('region', { name: '이번 주 디깅을 모두 들었습니다.' })
+            expect(within(summary).getByText('4곡 중 2곡을 담았습니다.')).toBeInTheDocument()
+            expect(within(summary).getAllByRole('listitem').at(-1)).toHaveTextContent('미리듣기 없음')
+        })
+
+        it('이미 다 들었으면 탭의 포커스를 옮기지 않고 요약만 보여 줌', async () => {
+            mockWeekly({
+                current: {
+                    ...WEEKLY_READY, status: 'DONE', saved: 1, rated: 1, skipped: 1, cards: [],
+                    items: [item(SIMILAR, 'SAVED'), item(CHART, 'RATED'), item(FRIEND, 'SKIPPED')],
+                },
+            })
+            renderDig({ route: '/dig/weekly' })
+
+            const summary = await screen.findByRole('region', { name: '이번 주 디깅을 모두 들었습니다.' })
+            expect(within(summary).getByText('3곡 중 1곡을 담고 1곡을 평가했습니다.')).toBeInTheDocument()
+            expect(within(summary).getByText('평가함')).toBeInTheDocument()
+            expect(within(summary).getByText('다음 주간 디깅은 월요일에 준비됩니다.')).toBeInTheDocument()
+            expect(within(summary).getByRole('heading', { name: '이번 주 디깅을 모두 들었습니다.' })).not.toHaveFocus()
+        })
+
+        it('후보가 모자라 만들지 못하면 부족하다고 안내하고 내 취향 디깅을 권함', async () => {
+            mockWeekly({ current: { status: 'NONE' }, created: { status: 'NONE', reason: 'NOT_ENOUGH' } })
+            renderDig({ route: '/dig/weekly' })
+
+            expect(await screen.findByRole('heading', { name: '이번 주 디깅을 만들 곡이 아직 부족합니다.' })).toBeInTheDocument()
+            expect(screen.getByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
+        })
+
+        it('이메일 인증 전이라 만들지 못하면 다시 시도 대신 인증을 안내함', async () => {
+            const forbidden = Object.assign(new Error('forbidden'), { response: { status: 403, data: { code: 'EMAIL_NOT_VERIFIED' } } })
+            mockWeekly({ current: { status: 'NONE' }, created: forbidden })
+            renderDig({ route: '/dig/weekly' })
+
+            expect(await screen.findByRole('heading', { name: '이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다.' })).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull()
+        })
+
+        it('조회에 실패하면 다시 시도할 수 있음', async () => {
+            mockWeekly({ current: new Error('network') })
+            const { events } = renderDig({ route: '/dig/weekly' })
+
+            expect(await screen.findByText('이번 주 디깅을 불러오지 못했습니다.')).toBeInTheDocument()
+            mockWeekly({ current: WEEKLY_READY })
+            await events.click(screen.getByRole('button', { name: '다시 시도' }))
+            expect(await screen.findByRole('heading', { name: '이번 주 디깅 3곡을 준비했습니다.' })).toBeInTheDocument()
+        })
     })
 })

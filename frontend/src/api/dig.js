@@ -21,6 +21,11 @@ export function readDigPick(searchParams) {
 // 직접 고르기 값을 세션 조회·주소 파라미터로. 내 취향이면 빈 객체
 export const digPickParams = ({ genre, familiarity }) => (familiarity ? { ...(genre ? { genre } : {}), familiarity } : {})
 
+// 이번 주 디깅 묶음. 없으면 status가 NONE이고, 만들기(POST)는 있으면 그대로 두는 멱등 요청이라 응답 모양이 같음
+export const fetchWeeklyDig = () => api.get('/api/dig/weekly/current').then((response) => response.data)
+
+export const openWeeklyDig = () => api.post('/api/dig/weekly').then((response) => response.data)
+
 export const saveDigFeedback = (itunesTrackId, body) => api.put(`/api/dig/feedback/${itunesTrackId}`, body)
 
 export const undoDigFeedback = (itunesTrackId) => api.delete(`/api/dig/feedback/${itunesTrackId}`)
