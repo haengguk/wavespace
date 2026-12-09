@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { clearListSnapshots } from '../hooks/useListSnapshot'
 import { renderWithProviders } from '../test/render'
 import AlbumDetailPage from './AlbumDetailPage'
 
@@ -129,6 +130,82 @@ describe('AlbumDetailPage', () => {
 
         expect(getLocation().pathname).toBe('/login')
         expect(api.post).not.toHaveBeenCalled()
+    })
+})
+
+describe('AlbumDetailPage 별점 필터', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        clearListSnapshots()
+    })
+
+    const albumReview = (id, headline, rating) => ({
+        id,
+        rating,
+        headline,
+        comment: `${headline} 본문`,
+        username: `listener${id}`,
+        likeCount: 0,
+        liked: false,
+        createdAt: '2026-12-01T10:00:00',
+    })
+
+    // 리뷰 탭 목록(정렬이 최신순인 요청)만 별점별로 응답. 인기 리뷰(likeCount)는 기본 응답
+    const mockFilteredReviews = (handler) => {
+        mockAlbumApi({
+            '/api/albums/2001/ratings': {
+                data: { reviewCount: 14, averageRating: 3.8, distribution: [{ rating: 4.5, count: 2 }, { rating: 3.5, count: 12 }] },
+            },
+        })
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => {
+            if (url.startsWith('/api/albums/2001/reviews?sort=createdAt') && config?.params) {
+                const rating = new URLSearchParams(url.split('?')[1]).get('rating')
+                return Promise.resolve({ data: handler(rating, config.params.page) })
+            }
+            return fallback(url, config)
+        })
+    }
+
+    const listUrls = () => api.get.mock.calls
+        .filter(([url, config]) => url.startsWith('/api/albums/2001/reviews?sort=createdAt') && config?.params)
+        .map(([url, config]) => `${url} page=${config.params.page}`)
+
+    it('분포를 누르면 rating을 붙여 서버에서 다시 받고, 더 보기도 그 별점 안에서 이어 받으며, 0건이면 그 별점 빈 상태', async () => {
+        mockFilteredReviews((rating, pageNumber) => {
+            if (rating === '4.5') {
+                return pageNumber === 0
+                    ? { content: [albumReview(71, '4.5점 첫 리뷰', 4.5)], last: false }
+                    : { content: [albumReview(70, '4.5점 둘째 리뷰', 4.5)], last: true }
+            }
+            if (rating === '3.5') return { content: [], last: true }
+            return { content: [albumReview(60, '전체 리뷰', 3.5)], last: true }
+        })
+        const { events } = renderAlbum()
+
+        await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        expect(await screen.findByText('전체 리뷰')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '4.5점 2명' }))
+        expect(await screen.findByText('4.5점 첫 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('전체 리뷰')).not.toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('4.5점 둘째 리뷰')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '3.5점 12명' }))
+        expect(await screen.findByText('3.5점 리뷰가 없습니다')).toBeInTheDocument()
+        expect(screen.queryByText(/불러온 리뷰/)).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '전체 리뷰 보기' }))
+        expect(await screen.findByText('전체 리뷰')).toBeInTheDocument()
+        expect(listUrls()).toEqual([
+            '/api/albums/2001/reviews?sort=createdAt page=0',
+            '/api/albums/2001/reviews?sort=createdAt&rating=4.5 page=0',
+            '/api/albums/2001/reviews?sort=createdAt&rating=4.5 page=1',
+            '/api/albums/2001/reviews?sort=createdAt&rating=3.5 page=0',
+            '/api/albums/2001/reviews?sort=createdAt page=0',
+        ])
     })
 })
 

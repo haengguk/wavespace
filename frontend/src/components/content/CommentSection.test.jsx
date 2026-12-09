@@ -48,6 +48,19 @@ describe('CommentSection 댓글 좋아요', () => {
         expect(await screen.findByRole('button', { name: '댓글 좋아요 10' })).toHaveAttribute('aria-pressed', 'true')
     })
 
+    it('취소 응답도 서버가 확정한 개수로 맞춰 그 사이 다른 사용자의 좋아요를 반영', async () => {
+        // 서버 응답 형식: PostCommentLikeResponseDto { liked, likeCount }
+        api.post.mockResolvedValue({ data: { liked: false, likeCount: 7 } })
+        const { events } = renderComments()
+
+        await events.click(await screen.findByRole('button', { name: '댓글 좋아요 5' }))
+
+        expect(await screen.findByRole('button', { name: '댓글 좋아요 7' })).toHaveAttribute('aria-pressed', 'false')
+        expect(api.post).toHaveBeenCalledWith('/api/board/3/comments/2/like')
+        expect(screen.getByRole('button', { name: '댓글 좋아요 2' })).toHaveAttribute('aria-pressed', 'false')
+        expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
     it('실패하면 그 댓글만 되돌리고 오류를 알림', async () => {
         api.post.mockRejectedValue(new Error('Network Error'))
         const { events } = renderComments()

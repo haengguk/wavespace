@@ -99,7 +99,9 @@ export default function AlbumDetailPage() {
     const [reviewSort, setReviewSort] = useState('createdAt')
     const [ratingFilter, setRatingFilter] = useState(null)
     const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=likeCount`, POPULAR_COUNT)
-    const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}` : null, REVIEW_PAGE_SIZE)
+    // 별점 필터는 서버가 거르므로 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
+    const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
+    const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
@@ -479,6 +481,8 @@ export default function AlbumDetailPage() {
     )
 
     const otherReviews = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
+    // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
+    const showMyReview = Boolean(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
 
     return (
         <PageShell>
@@ -652,43 +656,33 @@ export default function AlbumDetailPage() {
                             )}
                         </div>
 
-                        {myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter) && (
+                        {showMyReview && (
                             <section className="mt-4">
                                 <h2 className="mb-2 text-xl font-semibold">내 리뷰</h2>
                                 {renderReview(myReview, 'my-review')}
                             </section>
                         )}
 
-                        {(() => {
-                            const visibleOther = ratingFilter == null
-                                ? otherReviews
-                                : otherReviews.filter((review) => roundToHalf(Number(review.rating)) === ratingFilter)
-                            const visibleMine = myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
-                            return (
-                                <>
-                                    <div className="mt-4 grid gap-3">
-                                        {list.loading && list.items.length === 0 && <Skeleton height={140} borderRadius={8} />}
-                                        {list.error && reviewError(list.items.length === 0 ? list.reload : list.loadMore)}
-                                        {!list.loading && !list.error && visibleOther.length === 0 && !visibleMine && (
-                                            ratingFilter != null ? (
-                                                <EmptyState
-                                                    title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
-                                                    description="불러온 리뷰 중 해당 별점이 없습니다. 필터를 해제하거나 더 불러와 보세요."
-                                                    actionLabel="전체 리뷰 보기"
-                                                    onAction={() => setRatingFilter(null)}
-                                                />
-                                            ) : emptyReviews
-                                        )}
-                                        {visibleOther.map((review) => renderReview(review))}
-                                    </div>
-                                    {!list.last && !list.error && (
-                                        <div className="mt-4 flex justify-center">
-                                            <Button variant="secondary" loading={list.loading} onClick={list.loadMore}>더 보기</Button>
-                                        </div>
-                                    )}
-                                </>
-                            )
-                        })()}
+                        <div className="mt-4 grid gap-3">
+                            {list.loading && list.items.length === 0 && <Skeleton height={140} borderRadius={8} />}
+                            {list.error && reviewError(list.items.length === 0 ? list.reload : list.loadMore)}
+                            {!list.loading && !list.error && otherReviews.length === 0 && !showMyReview && (
+                                ratingFilter != null ? (
+                                    <EmptyState
+                                        title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
+                                        description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
+                                        actionLabel="전체 리뷰 보기"
+                                        onAction={() => setRatingFilter(null)}
+                                    />
+                                ) : emptyReviews
+                            )}
+                            {otherReviews.map((review) => renderReview(review))}
+                        </div>
+                        {!list.last && !list.error && (
+                            <div className="mt-4 flex justify-center">
+                                <Button variant="secondary" loading={list.loading} onClick={list.loadMore}>더 보기</Button>
+                            </div>
+                        )}
                     </div>
 
                     {/* 데스크톱 리뷰 탭 우측 사이드바: 별점 분포 필터와 동작 목록 유지 */}

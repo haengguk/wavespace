@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { clearListSnapshots } from '../hooks/useListSnapshot'
 import { renderWithProviders } from '../test/render'
 import SongDetailPage from './SongDetailPage'
 
@@ -46,7 +47,7 @@ function mockSongApi(overrides = {}) {
             return Promise.resolve({ data: { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0 } })
         }
         if (url.startsWith('/api/reviews?songId=42')) {
-            return Promise.resolve({ data: { content: REVIEWS } })
+            return Promise.resolve({ data: { content: REVIEWS, page: 0, size: 20, last: true } })
         }
         if (url.startsWith('/api/music/youtube-video')) {
             return Promise.resolve({ data: { videoId: 'yKNxeF4KMsY' } })
@@ -72,6 +73,7 @@ describe('SongDetailPage', () => {
         api.post.mockReset()
         api.put.mockReset()
         api.delete.mockReset()
+        clearListSnapshots()
     })
 
     it('location.state.track이 DB 곡으로 교체되어도 아티스트·곡명이 같으면 YouTube 조회는 한 번만 호출', async () => {
@@ -118,7 +120,10 @@ describe('SongDetailPage', () => {
         await events.click(screen.getByRole('tab', { name: /리뷰/ }))
         await events.click(screen.getByRole('tab', { name: '인기순' }))
 
-        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/reviews?songId=42&sort=likes'))
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith(
+            '/api/reviews?songId=42&sort=likes',
+            expect.objectContaining({ params: { page: 0, size: 20 } }),
+        ))
     })
 
     it('비로그인 사용자가 히어로 별을 누르면 로그인 화면으로 이동', async () => {
@@ -130,6 +135,261 @@ describe('SongDetailPage', () => {
 
         expect(getLocation().pathname).toBe('/login')
         expect(api.post).not.toHaveBeenCalled()
+    })
+})
+
+const pageReview = (id, headline) => ({
+    id,
+    rating: 4,
+    headline,
+    comment: `${headline} 본문`,
+    username: `listener${id}`,
+    likeCount: 0,
+    liked: false,
+    createdAt: '2026-12-01T10:00:00',
+})
+
+const deferred = () => {
+    let resolve
+    let reject
+    const promise = new Promise((res, rej) => {
+        resolve = res
+        reject = rej
+    })
+    return { promise, resolve, reject }
+}
+
+// 리뷰 탭 목록 요청(page·size를 params로 보내는 요청)만 가로채고 나머지는 기본 응답
+const mockReviewPages = (handler, overrides) => {
+    mockSongApi(overrides)
+    const fallback = api.get.getMockImplementation()
+    api.get.mockImplementation((url, config) => {
+        if (url.startsWith('/api/reviews?songId=42&sort=') && config?.params) {
+            const query = new URLSearchParams(url.split('?')[1])
+            return handler(query.get('sort'), config.params.page, query.get('rating'))
+        }
+        return fallback(url, config)
+    })
+}
+
+const page = (content, last) => Promise.resolve({ data: { content, page: 0, size: 20, last } })
+
+const listCallsFor = (listUrl) => api.get.mock.calls
+    .filter(([url, config]) => url === listUrl && config?.params)
+    .map(([, config]) => config.params)
+
+const listCalls = (sort) => listCallsFor(`/api/reviews?songId=42&sort=${sort}`)
+
+// 4점 10명·3점 15명. 첫 페이지(20개)만으로는 4점 리뷰가 안 보일 수 있는 곡
+const SPLIT_RATINGS = {
+    '/api/songs/42/ratings': {
+        data: { reviewCount: 25, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] },
+    },
+}
+
+describe('SongDetailPage 리뷰 탭 페이지', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.delete.mockReset()
+        clearListSnapshots()
+    })
+
+    const openReviewsTab = async (events) => {
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+    }
+
+    it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
+        const second = deferred()
+        mockReviewPages((sort, pageNumber) => (pageNumber === 0
+            ? page([pageReview(31, '첫 페이지 리뷰')], false)
+            : second.promise))
+        const { events } = renderSong()
+
+        await openReviewsTab(events)
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+
+        expect(screen.getByRole('button', { name: '불러오는 중' })).toBeDisabled()
+        expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }])
+
+        second.resolve({ data: { content: [pageReview(30, '둘째 페이지 리뷰')], page: 1, size: 20, last: true } })
+        expect(await screen.findByText('둘째 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.getByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    })
+
+    it('정렬을 바꾸면 이어 붙인 목록을 버리고 그 정렬의 첫 페이지부터 다시 조회', async () => {
+        mockReviewPages((sort, pageNumber) => {
+            if (sort === 'likes') return page([pageReview(40, '인기순 첫 리뷰')], true)
+            return pageNumber === 0
+                ? page([pageReview(31, '최신순 첫 리뷰')], false)
+                : page([pageReview(30, '최신순 둘째 리뷰')], true)
+        })
+        const { events } = renderSong()
+
+        await openReviewsTab(events)
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('최신순 둘째 리뷰')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('tab', { name: '인기순' }))
+
+        expect(await screen.findByText('인기순 첫 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('최신순 첫 리뷰')).not.toBeInTheDocument()
+        expect(screen.queryByText('최신순 둘째 리뷰')).not.toBeInTheDocument()
+        expect(listCalls('likes')).toEqual([{ page: 0, size: 20 }])
+    })
+
+    it('이어 받기에 실패하면 받은 리뷰는 두고 그 자리에서 다시 시도', async () => {
+        let failNext = true
+        mockReviewPages((sort, pageNumber) => {
+            if (pageNumber === 0) return page([pageReview(31, '첫 페이지 리뷰')], false)
+            if (failNext) {
+                failNext = false
+                return Promise.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+            }
+            return page([pageReview(30, '둘째 페이지 리뷰')], true)
+        })
+        const { events } = renderSong()
+
+        await openReviewsTab(events)
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+
+        expect(await screen.findByText('리뷰를 더 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(screen.getByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByText('둘째 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('리뷰를 더 불러오지 못했습니다.')).not.toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }, { page: 1, size: 20 }])
+    })
+
+    it('평점을 새로 남기면 더 보기로 읽은 범위를 처음부터 다시 받아 경계가 밀려도 중복·누락 없음', async () => {
+        let created = false
+        mockReviewPages((sort, pageNumber) => {
+            // 내 리뷰가 맨 앞에 생기면 다른 리뷰가 한 칸씩 뒤로 밀림
+            const all = [
+                ...(created ? [pageReview(88, '')] : []),
+                pageReview(33, '리뷰 셋'),
+                pageReview(32, '리뷰 둘'),
+                pageReview(31, '리뷰 하나'),
+            ]
+            // 경계가 밀리는 상황을 적은 수로 재현하려고 응답 쪽에서 두 건씩 나눔
+            const size = 2
+            const content = all.slice(pageNumber * size, pageNumber * size + size)
+            return page(content, (pageNumber + 1) * size >= all.length)
+        })
+        api.post.mockImplementation(() => {
+            created = true
+            return Promise.resolve({ data: { id: 88, rating: 4, headline: '', comment: '', username: 'me' } })
+        })
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        await openReviewsTab(events)
+        expect(await screen.findByText('리뷰 셋')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('리뷰 하나')).toBeInTheDocument()
+
+        const ratingGroup = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled())
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+
+        await waitFor(() => expect(listCalls('latest')).toEqual([
+            { page: 0, size: 20 },
+            { page: 1, size: 20 },
+            { page: 0, size: 20 },
+            { page: 1, size: 20 },
+        ]))
+        for (const headline of ['리뷰 셋', '리뷰 둘', '리뷰 하나']) {
+            expect(await screen.findAllByText(headline)).toHaveLength(1)
+        }
+    })
+})
+
+describe('SongDetailPage 별점 필터', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.delete.mockReset()
+        clearListSnapshots()
+    })
+
+    it('홈 분포에서 별점을 누르면 그 별점만 서버에서 첫 페이지부터 받고 더 보기도 그 안에서 이어 받으며, 해제하면 전체로 돌아감', async () => {
+        mockReviewPages((sort, pageNumber, rating) => {
+            if (rating === '4') {
+                return pageNumber === 0
+                    ? page([pageReview(51, '4점 첫 리뷰')], false)
+                    : page([pageReview(50, '4점 둘째 리뷰')], true)
+            }
+            return page([pageReview(31, '전체 첫 리뷰')], true)
+        }, SPLIT_RATINGS)
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(await screen.findByRole('button', { name: '4점 10명' }))
+
+        expect(await screen.findByText('4점 첫 리뷰')).toBeInTheDocument()
+        expect(screen.getByRole('tab', { name: /리뷰/, selected: true })).toBeInTheDocument()
+        expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('4점 둘째 리뷰')).toBeInTheDocument()
+        expect(listCallsFor('/api/reviews?songId=42&sort=latest&rating=4')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }])
+
+        await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
+        expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
+        expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
+        // 홈의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
+        expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&sort=likes&size=3')).toHaveLength(1)
+    })
+
+    it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {
+        mockReviewPages((sort, pageNumber, rating) => (rating
+            ? page([], true)
+            : page([pageReview(31, `${sort} 전체 리뷰`)], true)), SPLIT_RATINGS)
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '3점 15명' }))
+
+        expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
+        expect(screen.getByText('필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다.')).toBeInTheDocument()
+        expect(screen.queryByText(/불러온 리뷰/)).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('tab', { name: '인기순' }))
+        await waitFor(() => expect(listCallsFor('/api/reviews?songId=42&sort=likes&rating=3')).toEqual([{ page: 0, size: 20 }]))
+        expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '전체 리뷰 보기' }))
+        expect(await screen.findByText('likes 전체 리뷰')).toBeInTheDocument()
+        expect(listCalls('likes')).toEqual([{ page: 0, size: 20 }])
+    })
+
+    it('응답이 오기 전에 다른 별점을 고르면 늦게 온 이전 별점 결과는 버림', async () => {
+        const four = deferred()
+        mockReviewPages((sort, pageNumber, rating) => {
+            if (rating === '4') return four.promise
+            if (rating === '3') return page([pageReview(61, '3점 리뷰')], true)
+            return page([pageReview(31, '전체 첫 리뷰')], true)
+        }, SPLIT_RATINGS)
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '4점 10명' }))
+        await events.click(screen.getByRole('button', { name: '3점 15명' }))
+        expect(await screen.findByText('3점 리뷰')).toBeInTheDocument()
+
+        await act(async () => {
+            four.resolve({ data: { content: [pageReview(51, '늦은 4점 리뷰')], page: 0, size: 20, last: true } })
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        expect(screen.queryByText('늦은 4점 리뷰')).not.toBeInTheDocument()
+        expect(screen.getByText('3점 리뷰')).toBeInTheDocument()
     })
 })
 

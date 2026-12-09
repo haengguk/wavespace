@@ -14,6 +14,7 @@ import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
 import { isCanceled, useApiData } from '../hooks/useApiData'
+import { usePagedList } from '../hooks/usePagedList'
 import {
     ActionList,
     ActionSheet,
@@ -52,6 +53,8 @@ const SORT_ITEMS = [
     { key: 'latest', label: '최신순' },
     { key: 'likes', label: '인기순' },
 ]
+const REVIEW_PAGE_SIZE = 20
+const POPULAR_COUNT = 3
 
 // 스토어에서 내려간 곡은 Apple 자산(커버, 미리듣기, 스토어 링크)을 쓰지 않는다.
 const isStoreUnavailable = (song) => Boolean(song?.catalogStatus && song.catalogStatus !== 'ACTIVE')
@@ -146,8 +149,6 @@ export default function SongDetailPage() {
     const pendingRef = useRef(false)
     const [songError, setSongError] = useState('')
 
-    const [reviews, setReviews] = useState([])
-    const [reviewsState, setReviewsState] = useState('loading')
     const [ratingSummary, setRatingSummary] = useState(null)
     const [summaryError, setSummaryError] = useState(false)
     const [actionError, setActionError] = useState(null)
@@ -156,7 +157,11 @@ export default function SongDetailPage() {
     const [videoId, setVideoId] = useState(null)
     const [reviewSort, setReviewSort] = useState('latest')
     const [ratingFilter, setRatingFilter] = useState(null)
-    const [visibleReviewCount, setVisibleReviewCount] = useState(10)
+    // 리뷰 탭은 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
+    // 별점 필터는 서버가 거르므로 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
+    const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
+    const reviewList = usePagedList(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
+    const popular = useApiData(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&sort=likes&size=${POPULAR_COUNT}` : null)
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
@@ -211,19 +216,10 @@ export default function SongDetailPage() {
         }
     }
 
-    const refreshReviews = async (songId) => {
-        const reviewResponse = await api.get(`/api/reviews?songId=${songId}&sort=${reviewSort}`)
-        setReviews(reviewResponse.data.content || reviewResponse.data)
-        setReviewsState('ready')
-    }
-
-    const retryReviews = () => {
-        if (!resolvedSongId) return
-        setReviewsState('loading')
-        refreshReviews(resolvedSongId).catch((error) => {
-            logError('Failed to fetch reviews', error)
-            setReviewsState('error')
-        })
+    // 내 리뷰가 생기거나 빠지면 뒤 페이지 경계가 밀리므로 더 보기로 읽은 범위를 처음부터 다시 받음
+    const refreshReviews = () => {
+        reviewList.refresh()
+        popular.retry()
     }
 
     const guarded = (fn) => async (...args) => {
@@ -351,31 +347,6 @@ export default function SongDetailPage() {
     }, [resolvedSongId])
 
     useEffect(() => {
-        if (!resolvedSongId) return undefined
-
-        let active = true
-
-        const fetchReviews = async () => {
-            setReviewsState('loading')
-            try {
-                const reviewResponse = await api.get(`/api/reviews?songId=${resolvedSongId}&sort=${reviewSort}`)
-                if (!active) return
-                setReviews(reviewResponse.data.content || reviewResponse.data)
-                setReviewsState('ready')
-            } catch (error) {
-                logError('Failed to fetch reviews', error)
-                if (active) setReviewsState('error')
-            }
-        }
-
-        fetchReviews()
-
-        return () => {
-            active = false
-        }
-    }, [resolvedSongId, reviewSort])
-
-    useEffect(() => {
         if (!ytArtist || !ytTrack) return undefined
         let active = true
 
@@ -481,7 +452,8 @@ export default function SongDetailPage() {
             const songId = resolvedSongId || (await ensureSongId())
             if (!songId) return
 
-            await refreshReviews(songId)
+            // 눌림 상태는 서버 값으로만 표시하므로 낙관적으로 뒤집지 않고 다시 받음
+            refreshReviews()
             await refreshStatus(songId)
         } catch (error) {
             logError('Review like failed', error)
@@ -534,7 +506,8 @@ export default function SongDetailPage() {
         const refreshAll = async () => {
             const songId = resolvedSongId || (await ensureSongId())
             if (songId) {
-                await Promise.allSettled([refreshReviews(songId), refreshStatus(songId), refreshSummary(songId)])
+                refreshReviews()
+                await Promise.allSettled([refreshStatus(songId), refreshSummary(songId)])
             }
         }
         refreshAll()
@@ -548,7 +521,7 @@ export default function SongDetailPage() {
     const submitReviewEdit = async (reviewId, rating, comment, headline, listen) => {
         try {
             const response = await api.put(`/api/reviews/${reviewId}`, { rating, headline, comment })
-            setReviews((prev) => prev.map((review) => (review.id === reviewId ? response.data : review)))
+            reviewList.mutate((items) => items.map((review) => (review.id === reviewId ? response.data : review)))
             setStatus((prev) => (prev.myReview?.id === reviewId ? { ...prev, myReview: response.data } : prev))
             if (listen) {
                 await createListen({
@@ -563,6 +536,9 @@ export default function SongDetailPage() {
             return error.response?.data?.message || '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
 
+        popular.retry()
+        // 별점 필터 중에는 바뀐 별점으로 내 리뷰가 결과에 들고 나 뒤 페이지 경계가 밀림
+        if (ratingFilter != null) reviewList.refresh()
         if (resolvedSongId) {
             Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
         }
@@ -590,7 +566,7 @@ export default function SongDetailPage() {
                     headline: existing.headline || '',
                     comment: existing.comment || '',
                 })).data
-                setReviews((prev) => prev.map((review) => (review.id === existing.id ? saved : review)))
+                reviewList.mutate((items) => items.map((review) => (review.id === existing.id ? saved : review)))
                 setStatus((prev) => ({ ...prev, myReview: saved }))
                 const prevRating = Number(existing.rating)
                 const undo = async () => {
@@ -600,10 +576,11 @@ export default function SongDetailPage() {
                             headline: existing.headline || '',
                             comment: existing.comment || '',
                         })).data
-                        setReviews((prev) => prev.map((review) => (review.id === existing.id ? restored : review)))
+                        reviewList.mutate((items) => items.map((review) => (review.id === existing.id ? restored : review)))
                         setStatus((prev) => ({ ...prev, myReview: restored }))
                         toast('이전 별점으로 되돌렸습니다')
-                        if (resolvedSongId) Promise.allSettled([refreshReviews(resolvedSongId), refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
+                        refreshReviews()
+                        if (resolvedSongId) Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
                     } catch (undoError) {
                         logError('Quick rating undo failed', undoError)
                     }
@@ -633,11 +610,12 @@ export default function SongDetailPage() {
                 const undo = async () => {
                     try {
                         await api.delete(`/api/reviews/${saved.id}`)
-                        setReviews((prev) => prev.filter((review) => review.id !== saved.id))
+                        reviewList.mutate((items) => items.filter((review) => review.id !== saved.id))
                         setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
                         toast('별점 기록을 되돌렸습니다')
+                        refreshReviews()
                         const id = resolvedSongId || (await ensureSongId())
-                        if (id) Promise.allSettled([refreshReviews(id), refreshStatus(id), refreshSummary(id)])
+                        if (id) Promise.allSettled([refreshStatus(id), refreshSummary(id)])
                     } catch (undoError) {
                         logError('Quick rating undo failed', undoError)
                     }
@@ -650,9 +628,10 @@ export default function SongDetailPage() {
                     },
                 })
             }
+            refreshReviews()
             const songId = resolvedSongId || (await ensureSongId())
             if (songId) {
-                Promise.allSettled([refreshReviews(songId), refreshStatus(songId), refreshSummary(songId)])
+                Promise.allSettled([refreshStatus(songId), refreshSummary(songId)])
             }
         } catch (error) {
             logError('Quick rating failed', error)
@@ -667,9 +646,10 @@ export default function SongDetailPage() {
         setActionError(null)
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            setReviews((prev) => prev.filter((review) => review.id !== reviewId))
+            reviewList.mutate((items) => items.filter((review) => review.id !== reviewId))
             setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
             toast('리뷰를 삭제했습니다')
+            refreshReviews()
             if (resolvedSongId) {
                 await refreshSummary(resolvedSongId)
             }
@@ -732,7 +712,16 @@ export default function SongDetailPage() {
     }
 
     const myReview = status.myReview
-    const otherReviews = myReview ? reviews.filter((review) => review.id !== myReview.id) : reviews
+    // 페이지 사이에 다른 사람의 새 리뷰가 끼면 경계의 리뷰가 두 번 올 수 있어 id마다 한 번만
+    const seenReviewIds = new Set()
+    const otherReviews = reviewList.items.filter((review) => {
+        if (review.id === myReview?.id || seenReviewIds.has(review.id)) return false
+        seenReviewIds.add(review.id)
+        return true
+    })
+    // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
+    const showMyReview = Boolean(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+    const hasLoadedReviews = reviewList.items.length > 0
     // 아직 리뷰가 없어 DB에 저장되지 않은 곡은 조회할 평점·리뷰가 없으므로 0건으로 확정한다.
     const isUnsavedSong = !songLoading && !resolvedSongId && !songLoadError
     const summaryFailed = summaryError || songLoadError
@@ -745,15 +734,15 @@ export default function SongDetailPage() {
         }
     }
     const summaryData = isUnsavedSong ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
-    const listState = isUnsavedSong ? 'ready' : reviewsState
+    const listLoading = !isUnsavedSong && reviewList.loading
+    const listFailed = !isUnsavedSong && reviewList.error
+    const popularReviews = isUnsavedSong ? [] : popular.data?.content || []
+    const popularLoading = !isUnsavedSong && popular.state === 'loading'
+    const popularFailed = !isUnsavedSong && popular.state === 'error'
     // 저장된 곡은 itunesArtistId, iTunes 조회 결과는 artistId로 온다.
     const artistId = songInfo.itunesArtistId || songInfo.artistId
     const artistIdQuery = artistId ? `?id=${artistId}` : ''
     const artworkUrl = songInfo.artworkUrl100 ? songInfo.artworkUrl100.replace('100x100', '600x600') : null
-    const popularReviews = [...reviews]
-        .sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0) || (b.id || 0) - (a.id || 0))
-        .slice(0, 3)
-
     const writeLabel = !user ? '로그인하고 평가하기' : myReview ? '내 평가 수정' : '평가하기'
     const albumTracks = album.data?.tracks || []
     const currentTrack = albumTracks.find((track) => String(track.itunesTrackId) === String(listenTargetId))
@@ -841,10 +830,10 @@ export default function SongDetailPage() {
         { key: 'copy', label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>, leading: <IconSwap from={Link2} to={Check} done={copied} />, onClick: copyLink },
     ]
 
-    const reviewsError = (
-        <div className="flex items-center gap-2">
-            <ErrorNotice>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
-            <Button variant="ghost" size="sm" onClick={retryReviews}>다시 시도</Button>
+    const reviewsError = (onRetry, message = '리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', className = '') => (
+        <div className={`flex items-center gap-2 ${className}`}>
+            <ErrorNotice>{message}</ErrorNotice>
+            <Button variant="ghost" size="sm" onClick={onRetry}>다시 시도</Button>
         </div>
     )
 
@@ -996,7 +985,6 @@ export default function SongDetailPage() {
                                         selectedRating={tab === 'reviews' ? ratingFilter : null}
                                         onSelectRating={(next) => {
                                             setRatingFilter(next)
-                                            setVisibleReviewCount(10)
                                             if (next != null) changeTab('reviews')
                                         }}
                                     />
@@ -1023,10 +1011,10 @@ export default function SongDetailPage() {
 
                         <section className="mt-5 md:mt-8">
                             <SectionHeader title="인기 리뷰" onMore={() => changeTab('reviews')} />
-                            {listState === 'loading' && reviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
-                            {listState === 'error' && reviewsError}
-                            {listState === 'ready' && popularReviews.length === 0 && emptyReviews}
-                            {popularReviews.length > 0 && listState !== 'error' && (
+                            {popularLoading && popularReviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
+                            {popularFailed && reviewsError(popular.retry)}
+                            {!popularLoading && !popularFailed && popularReviews.length === 0 && emptyReviews}
+                            {popularReviews.length > 0 && !popularFailed && (
                                 <div className="grid gap-3">{popularReviews.map((review) => renderReview(review))}</div>
                             )}
                         </section>
@@ -1085,19 +1073,13 @@ export default function SongDetailPage() {
                                 variant="segment"
                                 label="리뷰 정렬"
                                 value={reviewSort}
-                                onChange={(next) => {
-                                    setReviewSort(next)
-                                    setVisibleReviewCount(10)
-                                }}
+                                onChange={setReviewSort}
                                 items={SORT_ITEMS}
                             />
                             {ratingFilter != null && (
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setRatingFilter(null)
-                                        setVisibleReviewCount(10)
-                                    }}
+                                    onClick={() => setRatingFilter(null)}
                                     aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
                                     className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent-soft px-3 text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-soft/80"
                                 >
@@ -1108,51 +1090,37 @@ export default function SongDetailPage() {
                             )}
                         </div>
 
-                        {myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter) && (
+                        {showMyReview && (
                             <section className="mt-4">
                                 <h2 className="mb-2 text-xl font-semibold">내 리뷰</h2>
                                 {renderReview(myReview, 'my-review')}
                             </section>
                         )}
 
-                        {(() => {
-                            const visibleOther = ratingFilter == null
-                                ? otherReviews
-                                : otherReviews.filter((review) => roundToHalf(Number(review.rating)) === ratingFilter)
-                            const visibleMine = myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
-                            const shownOther = visibleOther.slice(0, visibleReviewCount)
-                            const remainingReviews = visibleOther.length - shownOther.length
-                            return (
-                                <div className="mt-4 grid gap-3">
-                                    {listState === 'loading' && reviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
-                                    {listState === 'error' && reviewsError}
-                                    {listState === 'ready' && visibleOther.length === 0 && !visibleMine && (
-                                        ratingFilter != null ? (
-                                            <EmptyState
-                                                title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
-                                                description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
-                                                actionLabel="전체 리뷰 보기"
-                                                onAction={() => {
-                                                    setRatingFilter(null)
-                                                    setVisibleReviewCount(10)
-                                                }}
-                                            />
-                                        ) : emptyReviews
-                                    )}
-                                    {listState !== 'error' && shownOther.map((review) => renderReview(review))}
-                                    {listState !== 'error' && remainingReviews > 0 && (
-                                        <div className="mt-2 flex justify-center">
-                                            <Button
-                                                variant="secondary"
-                                                onClick={() => setVisibleReviewCount((count) => count + 10)}
-                                            >
-                                                리뷰 더 보기 ({remainingReviews}건 남음)
-                                            </Button>
-                                        </div>
-                                    )}
-                                </div>
-                            )
-                        })()}
+                        <div className="mt-4 grid gap-3">
+                            {listLoading && !hasLoadedReviews && <Skeleton height={140} borderRadius={8} />}
+                            {listFailed && !hasLoadedReviews && reviewsError(reviewList.reload)}
+                            {!listLoading && !listFailed && otherReviews.length === 0 && !showMyReview && (
+                                ratingFilter != null ? (
+                                    <EmptyState
+                                        title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
+                                        description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
+                                        actionLabel="전체 리뷰 보기"
+                                        onAction={() => setRatingFilter(null)}
+                                    />
+                                ) : emptyReviews
+                            )}
+                            {otherReviews.map((review) => renderReview(review))}
+                        </div>
+                        {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
+                        {listFailed && hasLoadedReviews && reviewsError(reviewList.loadMore, '리뷰를 더 불러오지 못했습니다.', 'mt-4 justify-center')}
+                        {!listFailed && hasLoadedReviews && !reviewList.last && (
+                            <div className="mt-4 flex justify-center">
+                                <Button variant="secondary" loading={reviewList.loading} onClick={reviewList.loadMore}>
+                                    {reviewList.loading ? '불러오는 중' : '더 보기'}
+                                </Button>
+                            </div>
+                        )}
                     </div>
 
                     {/* 데스크톱 리뷰 탭 우측 사이드바: 별점 분포 필터와 동작 목록 유지 */}
@@ -1163,10 +1131,7 @@ export default function SongDetailPage() {
                                 <RatingHistogram
                                     distribution={summaryData.distribution}
                                     selectedRating={ratingFilter}
-                                    onSelectRating={(next) => {
-                                        setRatingFilter(next)
-                                        setVisibleReviewCount(10)
-                                    }}
+                                    onSelectRating={setRatingFilter}
                                 />
                             ) : summaryFailed ? (
                                 <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
