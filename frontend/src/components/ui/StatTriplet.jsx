@@ -21,7 +21,7 @@ export default function StatTriplet({ items, variant = 'inline', onImage = false
         <dl
             className={panel
                 ? `grid gap-px overflow-hidden rounded-lg border border-mb-border/80 bg-mb-border ${PANEL_GRID[items.length] ?? PANEL_GRID[4]} ${className}`
-                : `grid divide-x ${tone.divide} ${className}`}
+                : `flex flex-wrap items-start gap-x-5 gap-y-2 sm:grid sm:gap-x-0 sm:divide-x ${tone.divide} ${className}`}
             style={panel ? undefined : { gridTemplateColumns: inlineColumns }}
         >
             {items.map((item) => (
@@ -29,7 +29,7 @@ export default function StatTriplet({ items, variant = 'inline', onImage = false
                     key={item.label}
                     className={panel
                         ? 'flex flex-col bg-mb-surface px-4 py-4 md:px-5'
-                        : 'flex flex-col px-3 text-center first:pl-0 last:pr-0'}
+                        : 'flex flex-col text-left sm:px-3 sm:text-center sm:first:pl-0 sm:last:pr-0'}
                 >
                     <dt className={`mt-0.5 text-sm ${tone.label}`}>{item.label}</dt>
                     <dd className={`order-first text-stat font-bold leading-tight ${tone.value} ${panel ? 'tabular-nums' : ''} ${item.icon ? `flex items-center gap-1.5 whitespace-nowrap ${panel ? '' : 'justify-center'}` : ''}`}>

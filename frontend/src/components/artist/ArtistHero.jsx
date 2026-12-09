@@ -65,8 +65,8 @@ export default function ArtistHero({ artistName, loading, media, coverUrl, rende
 
     return (
         <header>
-            {/* 넓은 화면에서 띠가 지나치게 가늘어지면 사진이 위아래로 많이 잘리므로 높이를 폭에 비례(360~520px) */}
-            <div className="relative h-[clamp(360px,28vw,520px)] overflow-hidden bg-mb-text">
+            {/* 모바일 360px에서는 첫 화면을 과도하게 점유하지 않도록 240px 하한, 넓은 화면에서는 480px 상한 */}
+            <div className="relative h-[clamp(240px,42vw,480px)] overflow-hidden bg-mb-text">
                 <img
                     ref={markIfComplete}
                     src={bannerSrc}

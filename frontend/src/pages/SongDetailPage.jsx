@@ -156,6 +156,7 @@ export default function SongDetailPage() {
     const [videoId, setVideoId] = useState(null)
     const [reviewSort, setReviewSort] = useState('latest')
     const [ratingFilter, setRatingFilter] = useState(null)
+    const [visibleReviewCount, setVisibleReviewCount] = useState(10)
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
@@ -372,7 +373,7 @@ export default function SongDetailPage() {
         const fetchYoutubeVideo = async () => {
             try {
                 const queryTerm = `${ytArtist} ${ytTrack} official audio`
-                const res = await api.get(`/api/music/youtube-video?term=${encodeURIComponent(queryTerm)}`)
+                const res = await api.get(`/api/music/youtube-video?term=${encodeURIComponent(queryTerm)}`, { background: true })
                 if (active && res.data?.videoId) {
                     setVideoId(res.data.videoId)
                 }
@@ -738,7 +739,9 @@ export default function SongDetailPage() {
     const artistId = songInfo.itunesArtistId || songInfo.artistId
     const artistIdQuery = artistId ? `?id=${artistId}` : ''
     const artworkUrl = songInfo.artworkUrl100 ? songInfo.artworkUrl100.replace('100x100', '600x600') : null
-    const popularReviews = [...reviews].sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0)).slice(0, 3)
+    const popularReviews = [...reviews]
+        .sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0) || (b.id || 0) - (a.id || 0))
+        .slice(0, 3)
 
     const writeLabel = !user ? '로그인하고 평가하기' : myReview ? '내 평가 수정' : '평가하기'
     const albumTracks = album.data?.tracks || []
@@ -980,6 +983,7 @@ export default function SongDetailPage() {
                                         selectedRating={tab === 'reviews' ? ratingFilter : null}
                                         onSelectRating={(next) => {
                                             setRatingFilter(next)
+                                            setVisibleReviewCount(10)
                                             if (next != null) changeTab('reviews')
                                         }}
                                     />
@@ -1043,7 +1047,9 @@ export default function SongDetailPage() {
 
                     {/* 모바일은 정보·인기 리뷰를 먼저 보여주고 동작 목록은 아래에 배치(Musicboard 모바일 구조) */}
                     <aside className="lg:col-start-2 lg:row-start-1">
-                        <ActionList items={actionItems} />
+                        <div className="hidden lg:block">
+                            <ActionList items={actionItems} />
+                        </div>
                         <div className="mt-2 flex flex-col items-start">
                             <AppleMusicLink href={songInfo.storeUrl} />
                             {previewUrl && albumQueue.length === 0 && <PreviewCredit />}
@@ -1062,11 +1068,23 @@ export default function SongDetailPage() {
                 <div key="reviews" {...tabPanelProps('song-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
+                            <Tabs
+                                variant="segment"
+                                label="리뷰 정렬"
+                                value={reviewSort}
+                                onChange={(next) => {
+                                    setReviewSort(next)
+                                    setVisibleReviewCount(10)
+                                }}
+                                items={SORT_ITEMS}
+                            />
                             {ratingFilter != null && (
                                 <button
                                     type="button"
-                                    onClick={() => setRatingFilter(null)}
+                                    onClick={() => {
+                                        setRatingFilter(null)
+                                        setVisibleReviewCount(10)
+                                    }}
                                     aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
                                     className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent-soft px-3 text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-soft/80"
                                 >
@@ -1089,6 +1107,8 @@ export default function SongDetailPage() {
                                 ? otherReviews
                                 : otherReviews.filter((review) => roundToHalf(Number(review.rating)) === ratingFilter)
                             const visibleMine = myReview && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+                            const shownOther = visibleOther.slice(0, visibleReviewCount)
+                            const remainingReviews = visibleOther.length - shownOther.length
                             return (
                                 <div className="mt-4 grid gap-3">
                                     {listState === 'loading' && reviews.length === 0 && <Skeleton height={140} borderRadius={8} />}
@@ -1099,11 +1119,24 @@ export default function SongDetailPage() {
                                                 title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
                                                 description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
                                                 actionLabel="전체 리뷰 보기"
-                                                onAction={() => setRatingFilter(null)}
+                                                onAction={() => {
+                                                    setRatingFilter(null)
+                                                    setVisibleReviewCount(10)
+                                                }}
                                             />
                                         ) : emptyReviews
                                     )}
-                                    {listState !== 'error' && visibleOther.map((review) => renderReview(review))}
+                                    {listState !== 'error' && shownOther.map((review) => renderReview(review))}
+                                    {listState !== 'error' && remainingReviews > 0 && (
+                                        <div className="mt-2 flex justify-center">
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() => setVisibleReviewCount((count) => count + 10)}
+                                            >
+                                                리뷰 더 보기 ({remainingReviews}건 남음)
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                             )
                         })()}
@@ -1117,7 +1150,10 @@ export default function SongDetailPage() {
                                 <RatingHistogram
                                     distribution={summaryData.distribution}
                                     selectedRating={ratingFilter}
-                                    onSelectRating={setRatingFilter}
+                                    onSelectRating={(next) => {
+                                        setRatingFilter(next)
+                                        setVisibleReviewCount(10)
+                                    }}
                                 />
                             ) : summaryFailed ? (
                                 <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>

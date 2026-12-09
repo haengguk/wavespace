@@ -12,7 +12,7 @@ const PAGE_SIZE = 20
 const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
 
 const EMPTY_COPY = {
-    upcoming: { title: '예정된 공연이 없습니다', description: '공연 정보는 매일 새벽 KOPIS에서 새로 불러옵니다.' },
+    upcoming: { title: '예정된 공연이 없습니다', description: '공연 정보는 매일 새벽 공연예술통합전산망(KOPIS)에서 새로 불러옵니다.' },
     ongoing: { title: '지금 열리고 있는 공연이 없습니다', description: '다가오는 공연 탭에서 곧 열릴 공연을 확인해 보세요.' },
     past: { title: '최근 90일 동안 끝난 공연이 없습니다', description: '지난 공연은 끝난 날부터 90일 안의 것만 보여 줍니다.' },
 }
@@ -99,7 +99,7 @@ export default function ConcertsPage() {
     return (
         <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-4 md:px-6 md:pb-16 md:pt-8">
             <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display-sm">공연</h1>
-            <p className="mt-1 text-mb-text-2">KOPIS에 등록된 국내 대중음악 공연입니다.</p>
+            <p className="mt-1 text-mb-text-2">공연예술통합전산망(KOPIS)에 등록된 국내 대중음악 공연입니다.</p>
 
             <Tabs
                 className="mt-4 md:mt-6"

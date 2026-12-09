@@ -245,7 +245,7 @@ export default function PlayerBar({
                         <span className="min-w-0 flex-1">
                             <span className="block truncate text-title font-semibold leading-5 text-mb-text">{item.title}</span>
                             {error ? (
-                                <ErrorNotice className="truncate">{error}</ErrorNotice>
+                                <ErrorNotice truncate>{error}</ErrorNotice>
                             ) : (
                                 <span className="block truncate text-sm leading-5 text-mb-text-2">{item.artist}</span>
                             )}
@@ -286,7 +286,7 @@ export default function PlayerBar({
                                 {item.title}
                             </Link>
                             {error ? (
-                                <ErrorNotice className="truncate">{error}</ErrorNotice>
+                                <ErrorNotice truncate>{error}</ErrorNotice>
                             ) : (
                                 <p className="truncate text-sm leading-5 text-mb-text-2">{item.artist}</p>
                             )}
@@ -325,11 +325,12 @@ export default function PlayerBar({
                             disabled={ratingLoading}
                             aria-label="이 곡 평가하기"
                             title="이 곡 평가하기"
-                            className={ICON_BUTTON}
+                            className="mb-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
                         >
                             {ratingLoading
-                                ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
-                                : <Star className="h-5 w-5" aria-hidden="true" />}
+                                ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                : <Star className="h-4 w-4" aria-hidden="true" />}
+                            <span>평가</span>
                         </button>
 
                         {hasQueue && (

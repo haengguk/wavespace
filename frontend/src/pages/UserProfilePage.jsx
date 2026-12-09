@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useLocation, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import FollowButton from '../components/follow/FollowButton'
@@ -42,11 +42,14 @@ function UserProfileView({ userId }) {
     const [profile, setProfile] = useState(null)
     useDocumentTitle(profile?.username || '프로필')
     const [status, setStatus] = useState('loading')
-    // 다른 화면에서 특정 탭(리스트 등)을 열고 들어오면 그 탭부터 표시
+    // 주소 쿼리(?tab=)와 state를 동기화해 뒤로가기·공유 시 선택한 탭 유지
     const location = useLocation()
-    const [activeTab, setActiveTab] = useState(() => (
-        TAB_ITEMS.some((item) => item.key === location.state?.tab) ? location.state.tab : 'reviews'
-    ))
+    const [searchParams, setSearchParams] = useSearchParams()
+    const requestedTab = searchParams.get('tab') ?? location.state?.tab
+    const activeTab = TAB_ITEMS.some((item) => item.key === requestedTab) ? requestedTab : 'reviews'
+    const changeTab = (next) => {
+        setSearchParams(next === 'reviews' ? {} : { tab: next }, { replace: true })
+    }
     const [followDialog, setFollowDialog] = useState(null)
     const [retryKey, setRetryKey] = useState(0)
     const reviews = usePagedList(activeTab === 'reviews' ? `/api/users/${userId}/reviews` : null)
@@ -139,11 +142,13 @@ function UserProfileView({ userId }) {
             {/* 머리 띠 아래 본문. 첫 구역이 mt-6을 가져 띠와 32px 간격 */}
             <div className={`${PROFILE_CONTAINER} pb-8 pt-2 md:pb-16`}>
 
+            <TasteMatchCard match={tasteMatch} className="mt-6" />
+
             <ProfilePicks userId={userId} />
 
             <RecentActivity userId={userId} />
 
-            <Tabs className="mt-6" label={`${profile.username}의 활동`} idBase="user-activity" value={activeTab} onChange={setActiveTab} items={TAB_ITEMS} />
+            <Tabs className="mt-6" label={`${profile.username}의 활동`} idBase="user-activity" value={activeTab} onChange={changeTab} items={TAB_ITEMS} />
 
             <div key={activeTab} {...tabPanelProps('user-activity', activeTab)} className="mb-tab-panel mt-6">
                 {listTab && list.error && (
@@ -156,7 +161,6 @@ function UserProfileView({ userId }) {
                 {activeTab === 'reviews' && !(reviews.loading && reviews.items.length === 0) && !(reviews.error && reviews.items.length === 0) && (
                     reviews.items.length > 0 ? (
                         <>
-                        <TasteMatchCard match={tasteMatch} className="mb-4" />
                         <RatingSummaryCard url={`/api/users/${userId}/rating-stats`} className="mb-4" />
                         <ul className="space-y-3">
                             {reviews.items.map((review) => (

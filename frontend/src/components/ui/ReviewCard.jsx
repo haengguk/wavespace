@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, LoaderCircle, MessageSquare } from 'lucide-react'
+import { Heart, MessageSquare } from 'lucide-react'
+import OwnerActions from '../content/OwnerActions'
 import ReportButton from '../content/ReportButton'
 import Avatar from './Avatar'
-import Button from './Button'
 import ErrorNotice from './ErrorNotice'
 import ExpandableComment from './ExpandableComment'
 import LikeIcon from './LikeIcon'
@@ -208,29 +208,15 @@ export default function ReviewCard({
                 {reportable && !isOwner && <ReportButton targetType="REVIEW" targetId={review.id} />}
 
                 {isOwner && (
-                    confirming ? (
-                        <span className="inline-flex items-center gap-1">
-                            <span className="mr-1 text-sm text-mb-text">리뷰를 삭제하시겠습니까?</span>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-mb-danger hover:text-mb-danger"
-                                onClick={onDelete}
-                                disabled={busy}
-                            >
-                                {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                                삭제
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={busy}>
-                                취소
-                            </Button>
-                        </span>
-                    ) : (
-                        <span className="inline-flex items-center gap-1">
-                            <Button variant="ghost" size="sm" onClick={onEdit}>수정</Button>
-                            <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>삭제</Button>
-                        </span>
-                    )
+                    <OwnerActions
+                        confirming={confirming}
+                        loading={busy}
+                        onEdit={onEdit}
+                        onRequestDelete={() => setConfirming(true)}
+                        onConfirmDelete={onDelete}
+                        onCancelDelete={() => setConfirming(false)}
+                        itemLabel="리뷰"
+                    />
                 )}
             </div>
 

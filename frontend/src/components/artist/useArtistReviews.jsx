@@ -10,8 +10,8 @@ import { formatRating } from '../../utils/rating'
 import { ReviewCard, ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
-    { key: 'popular', label: '인기순' },
     { key: 'recent', label: '최신순' },
+    { key: 'popular', label: '인기순' },
 ]
 const PREVIEW_COUNT = 2
 const PAGE_SIZE = 10
@@ -27,7 +27,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     const query = `artistId=${artistId}`
 
     const ratings = useApiData(base ? `${base}/ratings?${query}` : null)
-    const [sort, setSort] = useState('popular')
+    const [sort, setSort] = useState('recent')
     const popular = usePagedList(base ? `${base}/reviews?${query}&sort=popular` : null, PREVIEW_COUNT)
     const list = usePagedList(base ? `${base}/reviews?${query}&sort=${sort}` : null, PAGE_SIZE)
 

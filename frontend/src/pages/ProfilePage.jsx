@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
+import { useToast } from '../context/toastState'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import FeedItem from '../components/home/FeedItem'
 import FollowListDialog from '../components/follow/FollowListDialog'
@@ -81,20 +82,22 @@ export default function ProfilePage() {
 function MyProfile() {
     useDocumentTitle('내 프로필')
     const { user } = useAuth()
+    const toast = useToast()
     const [userInfo, setUserInfo] = useState({ id: user?.id ?? null, username: '', bio: '', listenCount: null, email: null, emailVerified: false, hasPassword: true, linkedProviders: [] })
     const [followCounts, setFollowCounts] = useState({ followerCount: null, followingCount: null })
     const [followDialog, setFollowDialog] = useState(null)
     const [loading, setLoading] = useState(true)
     const [infoError, setInfoError] = useState(false)
     const [activityLoading, setActivityLoading] = useState(true)
-    const [activityError, setActivityError] = useState('')
+    const [tabErrors, setTabErrors] = useState({ reviews: '', posts: '', liked: '' })
     const location = useLocation()
-    const [searchParams] = useSearchParams()
+    const [searchParams, setSearchParams] = useSearchParams()
     const navigate = useNavigate()
-    const [activeTab, setActiveTab] = useState(() => {
-        const requested = location.state?.tab ?? searchParams.get('tab')
-        return TAB_ITEMS.some((item) => item.key === requested) ? requested : 'reviews'
-    })
+    const requestedTab = searchParams.get('tab') ?? location.state?.tab
+    const activeTab = TAB_ITEMS.some((item) => item.key === requestedTab) ? requestedTab : 'reviews'
+    const changeTab = (next) => {
+        setSearchParams(next === 'reviews' ? {} : { tab: next }, { replace: true })
+    }
     const [myReviews, setMyReviews] = useState([])
     const [myPosts, setMyPosts] = useState([])
     const [likedSongs, setLikedSongs] = useState([])
@@ -142,22 +145,22 @@ function MyProfile() {
 
     const fetchMyActivity = async () => {
         setActivityLoading(true)
-        setActivityError('')
-        // 세 묶음을 독립 처리해 한 API 실패가 다른 활동 탭을 가리지 않음
+        setTabErrors({ reviews: '', posts: '', liked: '' })
+        // 세 묶음을 독립 처리해 한 API 실패가 다른 활동 탭 통계·목록을 가리지 않음
         const [reviewsResult, postsResult, likedResult] = await Promise.allSettled([
             api.get('/api/users/me/reviews'),
             api.get('/api/users/me/posts'),
             api.get('/api/users/me/liked-songs'),
         ])
         if (!mountedRef.current) return
-        let failed = 0
+        const nextErrors = { reviews: '', posts: '', liked: '' }
         if (reviewsResult.status === 'fulfilled') setMyReviews(reviewsResult.value.data)
-        else { logError('내 리뷰를 불러오지 못했습니다.', reviewsResult.reason); failed += 1 }
+        else { logError('내 리뷰를 불러오지 못했습니다.', reviewsResult.reason); nextErrors.reviews = '리뷰를 불러오지 못했습니다.' }
         if (postsResult.status === 'fulfilled') setMyPosts(postsResult.value.data)
-        else { logError('내 게시글을 불러오지 못했습니다.', postsResult.reason); failed += 1 }
+        else { logError('내 게시글을 불러오지 못했습니다.', postsResult.reason); nextErrors.posts = '게시글을 불러오지 못했습니다.' }
         if (likedResult.status === 'fulfilled') setLikedSongs(likedResult.value.data)
-        else { logError('좋아요한 곡을 불러오지 못했습니다.', likedResult.reason); failed += 1 }
-        if (failed > 0) setActivityError('일부 활동 내역을 불러오지 못했습니다.')
+        else { logError('좋아요한 곡을 불러오지 못했습니다.', likedResult.reason); nextErrors.liked = '좋아요한 곡을 불러오지 못했습니다.' }
+        setTabErrors(nextErrors)
         setActivityLoading(false)
     }
 
@@ -173,11 +176,27 @@ function MyProfile() {
         try {
             await api.post(`/api/songs/${song.id}/like`)
             setLikedSongs((current) => current.filter((item) => item.id !== song.id))
-            // 누른 버튼이 사라지므로 목록 영역으로 포커스를 옮긴다.
+            // 누른 버튼이 사라지므로 목록 영역으로 포커스 이동
             panelRef.current?.focus()
+            toast('좋아요를 취소했습니다', {
+                action: {
+                    label: '되돌리기',
+                    onClick: async () => {
+                        try {
+                            await api.post(`/api/songs/${song.id}/like`)
+                            if (mountedRef.current) {
+                                setLikedSongs((current) => (current.some((item) => item.id === song.id) ? current : [song, ...current]))
+                            }
+                        } catch (undoError) {
+                            logError('좋아요 복구에 실패했습니다.', undoError)
+                            toast('좋아요를 되돌리지 못했습니다.', { tone: 'error' })
+                        }
+                    },
+                },
+            })
         } catch (error) {
             logError('곡 활동을 변경하지 못했습니다.', error)
-            setActivityError('곡 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            setTabErrors((prev) => ({ ...prev, liked: '곡 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.' }))
         } finally {
             setRemovingSongId(null)
         }
@@ -215,13 +234,13 @@ function MyProfile() {
         )
     }
 
-    const known = !activityLoading && !activityError
-    const count = (items) => (known ? items.length : null)
+    const statCount = (key, items) => (!activityLoading && !tabErrors[key] ? items.length : null)
+    const activeTabError = tabErrors[activeTab] || ''
     const stats = [
-        { label: '리뷰', value: count(myReviews) },
-        { label: '좋아요한 곡', value: count(likedSongs) },
+        { label: '리뷰', value: statCount('reviews', myReviews) },
+        { label: '좋아요한 곡', value: statCount('liked', likedSongs) },
         { label: '들은 기록', value: userInfo.listenCount },
-        { label: '게시글', value: count(myPosts) },
+        { label: '게시글', value: statCount('posts', myPosts) },
     ]
 
     return (
@@ -237,7 +256,7 @@ function MyProfile() {
                 action={(
                     <div className="flex gap-2">
                         <Button variant="secondary" className="h-12 flex-1" to="/profile/edit" state={{ focus: 'bio' }}>프로필 수정</Button>
-                        <Button variant="secondary" className="h-12" to="/welcome/3">선호 장르 바꾸기</Button>
+                        <Button variant="secondary" className="h-12" to="/welcome/3" state={{ returnTo: '/profile' }}>선호 장르 바꾸기</Button>
                     </div>
                 )}
             />
@@ -254,12 +273,12 @@ function MyProfile() {
 
             <RecentActivity userId={userInfo.id} />
 
-            <Tabs className="mt-6" label="내 활동" idBase="my-activity" value={activeTab} onChange={setActiveTab} items={TAB_ITEMS} />
+            <Tabs className="mt-6" label="내 활동" idBase="my-activity" value={activeTab} onChange={changeTab} items={TAB_ITEMS} />
 
             <div key={activeTab} {...tabPanelProps('my-activity', activeTab)} ref={panelRef} tabIndex={-1} className="mb-tab-panel mt-6 outline-none">
-                {ACTIVITY_TABS.includes(activeTab) && activityError && (
+                {ACTIVITY_TABS.includes(activeTab) && activeTabError && (
                     <div className="mb-4 flex items-center gap-2">
-                        <ErrorNotice>{activityError}</ErrorNotice>
+                        <ErrorNotice>{activeTabError}</ErrorNotice>
                         <Button variant="ghost" className="h-11 px-3" onClick={fetchMyActivity}>다시 불러오기</Button>
                     </div>
                 )}

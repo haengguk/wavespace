@@ -127,7 +127,7 @@ function CompactFilters({ filters, genreOptions, onChange, onReset }) {
             />
             {/* 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤. 아티스트는 걸 조건이 없어 줄 생략 */}
             {hasCatalogFilters(filters.type) && (
-                <div className="-ml-2 mt-3 flex flex-wrap items-center gap-1">
+                <div className="-ml-2 mt-2 flex items-center gap-1 overflow-x-auto mb-scrollbar-none">
                     <Select
                         label="발매 연도"
                         value={filters.period}
@@ -142,7 +142,7 @@ function CompactFilters({ filters, genreOptions, onChange, onReset }) {
                         options={genreOptions}
                         onChange={(genre) => onChange({ genre })}
                     />
-                    {filtered && <Button variant="ghost" className="h-11 px-3" onClick={onReset}>필터 초기화</Button>}
+                    {filtered && <Button variant="ghost" className="h-11 shrink-0 whitespace-nowrap px-3" onClick={onReset}>필터 초기화</Button>}
                 </div>
             )}
         </div>
