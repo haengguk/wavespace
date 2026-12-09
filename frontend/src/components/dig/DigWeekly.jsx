@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatRating } from '../../utils/rating'
+import { previewTargetOf } from '../../utils/reviewPreview'
 import PreviewButton from '../review/PreviewButton'
 import { Button, CoverArt } from '../ui'
 import StarIcon from '../ui/StarIcon'
@@ -56,6 +57,7 @@ export function WeeklyReady({ session, cards, onStart }) {
 
 function WeeklySummaryRow({ item }) {
     const { song, state, rating } = item
+    const previewTarget = state === 'UNAVAILABLE' ? null : previewTargetOf({ songItunesTrackId: song.itunesTrackId })
     return (
         <li className="flex min-h-16 items-center gap-3 px-4 py-2">
             <CoverArt src={song.imageUrl} alt="" size={48} />
@@ -73,9 +75,7 @@ function WeeklySummaryRow({ item }) {
             <span className={`shrink-0 text-sm ${state === 'SAVED' ? 'font-semibold text-mb-accent-text' : 'text-mb-text-2'}`}>
                 {STATE_LABELS[state] ?? ''}
             </span>
-            {state !== 'UNAVAILABLE' && (
-                <PreviewButton target={{ type: 'SONG', id: song.itunesTrackId }} title={song.title} />
-            )}
+            {previewTarget && <PreviewButton target={previewTarget} title={song.title} />}
         </li>
     )
 }

@@ -2,13 +2,17 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IDLE_PROGRESS, PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
-import { loadPreview } from '../../utils/reviewPreview'
+import { loadPreview, previewTargetOf } from '../../utils/reviewPreview'
 import PreviewButton from './PreviewButton'
 
-vi.mock('../../utils/reviewPreview', () => ({
+// 대상은 실제 previewTargetOf로 만들고 조회만 대체. 호출처와 다른 형태의 대상으로 통과하는 일 방지
+vi.mock('../../utils/reviewPreview', async (importOriginal) => ({
+    ...(await importOriginal()),
     cachedPreview: vi.fn(() => undefined),
     loadPreview: vi.fn(),
 }))
+
+const TARGET = previewTargetOf({ songItunesTrackId: 10 })
 
 function createPlayer(overrides = {}) {
     return {
@@ -41,13 +45,14 @@ describe('PreviewButton', () => {
         const player = createPlayer()
         renderWithProviders(
             <PlayerContext.Provider value={player}>
-                <PreviewButton target={{ type: 'SONG', id: 10 }} title="테스트 곡" />
+                <PreviewButton target={TARGET} title="테스트 곡" />
             </PlayerContext.Provider>,
         )
 
         // 터치 환경처럼 호버 프리페치 없이 바로 탭
         fireEvent.click(screen.getByRole('button', { name: '테스트 곡 미리듣기' }))
 
+        expect(loadPreview).toHaveBeenCalledWith({ key: 'SONG:10', url: '/api/music/previews/songs/10' })
         expect(await screen.findByText('미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
         expect(player.play).not.toHaveBeenCalled()
     })
@@ -62,7 +67,7 @@ describe('PreviewButton', () => {
         })
         renderWithProviders(
             <PlayerContext.Provider value={player}>
-                <PreviewButton target={{ type: 'SONG', id: 10 }} title="테스트 곡" />
+                <PreviewButton target={TARGET} title="테스트 곡" />
             </PlayerContext.Provider>,
         )
 
