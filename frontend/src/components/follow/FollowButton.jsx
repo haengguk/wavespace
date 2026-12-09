@@ -45,7 +45,7 @@ export default function FollowButton({ userId, username, followed = false, onCha
             logError('팔로우를 바꾸지 못했습니다.', error)
             setCurrent(!next)
             onChange?.(!next)
-            toast(error.response?.status === 404 ? NOT_FOUND : FOLLOW_ERROR)
+            toast(error.response?.status === 404 ? NOT_FOUND : FOLLOW_ERROR, { tone: 'error' })
         } finally {
             busyRef.current = false
         }

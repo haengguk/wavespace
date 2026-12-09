@@ -228,11 +228,11 @@ export default function QuickReviewDialog({ onClose }) {
         } catch (error) {
             logError('Quick review submit failed', error)
             return error.response?.data?.message
-                || (myReview ? '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '리뷰를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                || (myReview ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
         notifyReviewSaved()
         pendingToastRef.current = {
-            message: myReview ? '리뷰를 수정했습니다' : listen ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다',
+            message: myReview ? '평가를 수정했습니다' : listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다',
             action: reviewId ? { label: '리뷰 보기', to: `/reviews/${reviewId}` } : undefined,
         }
         return ''

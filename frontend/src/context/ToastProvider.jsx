@@ -5,6 +5,8 @@ import { ToastContext } from './toastState'
 
 const SHORT_MS = 4000
 const LONG_MS = 6000
+// 되돌리기 같은 동작은 키보드·화면 낭독 사용자도 제시간에 닿을 수 있게 더 길게(WCAG 2.2.1)
+const ACTION_MS = 10000
 // 이 글자 수를 넘으면 읽을 시간을 더 줌
 const LONG_TEXT = 20
 const EXIT_MS = 150
@@ -17,8 +19,7 @@ function ToastItem({ item, onDone }) {
     const [hovered, setHovered] = useState(false)
     const [focused, setFocused] = useState(false)
     const [touchPaused, setTouchPaused] = useState(false)
-    // 동작 버튼이 있으면 누를 시간도 더 줌
-    const remainingRef = useRef(item.message.length > LONG_TEXT || item.action || item.secondaryAction ? LONG_MS : SHORT_MS)
+    const remainingRef = useRef(item.action || item.secondaryAction ? ACTION_MS : item.message.length > LONG_TEXT ? LONG_MS : SHORT_MS)
     const paused = hovered || focused || touchPaused
 
     useEffect(() => {
@@ -103,12 +104,17 @@ export function ToastProvider({ children }) {
     }, [])
 
     const handleDone = useCallback(() => setQueue((prev) => prev.slice(1)), [])
+    const currentIsError = current?.tone === 'error'
 
+    // 일반 알림은 늘 붙어 있는 polite 영역에 넣어 낭독 누락 방지, 오류는 그 밖에서 자체 alert로. 라이브 영역 중첩 없음
     return (
         <ToastContext.Provider value={toast}>
             {children}
-            <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mb-bottom-h)+16px)] z-[70] flex justify-center px-4">
-                {current && <ToastItem key={current.id} item={current} onDone={handleDone} />}
+            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mb-bottom-h)+16px)] z-[70] flex justify-center px-4">
+                <div role="status" aria-live="polite" className="flex justify-center">
+                    {current && !currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} />}
+                </div>
+                {currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} />}
             </div>
         </ToastContext.Provider>
     )

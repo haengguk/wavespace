@@ -32,7 +32,7 @@ function DigSavedRow({ item, removing, onRemove }) {
             }
         } catch (error) {
             logError('나중에 듣기를 바꾸지 못했습니다.', error)
-            toast(error.response?.data?.message || '나중에 듣기를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            toast(error.response?.data?.message || '나중에 듣기를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
         } finally {
             setPending(false)
         }
@@ -112,7 +112,7 @@ export default function DigSavedList() {
             })
         } catch (error) {
             logError('디깅한 곡을 되돌리지 못했습니다.', error)
-            toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
         }
     }
 
@@ -127,7 +127,7 @@ export default function DigSavedList() {
             toast('디깅한 곡에서 뺐습니다', { action: { label: '되돌리기', onClick: () => restore(item, position) } })
         } catch (error) {
             logError('디깅한 곡에서 빼지 못했습니다.', error)
-            toast('디깅한 곡에서 빼지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            toast('디깅한 곡에서 빼지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
         } finally {
             setRemovingKey(null)
         }

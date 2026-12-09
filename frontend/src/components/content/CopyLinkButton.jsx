@@ -19,7 +19,7 @@ export default function CopyLinkButton() {
             timerRef.current = window.setTimeout(() => setCopied(false), 2000)
         } catch (error) {
             logError('Copy failed', error)
-            toast('링크를 복사하지 못했습니다')
+            toast('링크를 복사하지 못했습니다. 주소창의 링크를 직접 복사해 주세요.', { tone: 'error' })
         }
     }
 

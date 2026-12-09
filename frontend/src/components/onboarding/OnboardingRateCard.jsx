@@ -28,7 +28,7 @@ export default function OnboardingRateCard({ item, entry, busy, error, onRate, o
                 ref={coverButtonRef}
                 type="button"
                 onClick={onOpenReview}
-                aria-label={`${item.title} 감상 남기기`}
+                aria-label={`${item.title} 평가 남기기`}
                 className="block w-full rounded-lg"
             >
                 <CoverArt src={cover} alt="" className="w-full !rounded-lg" />

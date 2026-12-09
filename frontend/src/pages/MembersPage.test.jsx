@@ -62,7 +62,7 @@ describe('MembersPage 취향이 비슷한 순', () => {
         expect(screen.getAllByText('같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.').length)
             .toBeGreaterThan(0)
         // 추천 맨 앞이 취향 이웃이라 취향 순에서는 추천 카드를 다시 보이지 않음
-        expect(screen.queryByRole('region', { name: '나와 취향이 비슷한 사람' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: '팔로우할 만한 회원' })).not.toBeInTheDocument()
     })
 
     it('정렬과 관계없이 취향 일치 값이 있는 행에만 퍼센트를 보인다', async () => {

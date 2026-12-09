@@ -31,7 +31,7 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
     const [removing, setRemoving] = useState(false)
     const [inlineError, setInlineError] = useState('')
     const setError = (message) => {
-        if (errorAsToast && message) toast(message)
+        if (errorAsToast && message) toast(message, { tone: 'error' })
         else setInlineError(message)
     }
 

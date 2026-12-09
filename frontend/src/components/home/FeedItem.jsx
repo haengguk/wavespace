@@ -30,10 +30,10 @@ function ReviewItem({ item }) {
             await api.put(`/api/reviews/${review.id}`, { rating, headline, comment })
         } catch (error) {
             logError('리뷰를 수정하지 못했습니다.', error)
-            return error.response?.data?.message || '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            return error.response?.data?.message || '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         setEdited({ rating, headline, comment })
-        toast('리뷰를 수정했습니다.')
+        toast('평가를 수정했습니다')
         notifyReviewSaved()
         return ''
     }
