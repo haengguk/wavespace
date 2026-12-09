@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { digReasonText } from './digReason'
+import { digReasonParts, digReasonText } from './digReason'
 
 const reason = (overrides) => ({
     seedArtist: null, seedKind: null, rating: null, users: [], totalUserCount: 0, list: null, genreLabel: null, ...overrides,
@@ -24,6 +24,27 @@ describe('digReasonText', () => {
             .toBe('민수님이 4.5점을 남긴 곡')
         expect(digReasonText({ source: 'FRIEND_RATING', reason: reason({ users: [{ id: 1, username: '민수', rating: 4.5 }], totalUserCount: 3 }) }))
             .toBe('민수님 외 2명이 높게 평가한 곡')
+    })
+
+    it('취향 이웃은 취향 일치를 앞에 붙이고, 주간 디깅에서 퍼센트가 비면 이름만으로 씀', () => {
+        const neighbor = { id: 7, username: 'mellow_jin', rating: 5, matchPercent: 80 }
+        expect(digReasonText({ source: 'TASTE_NEIGHBOR', reason: reason({ users: [neighbor], totalUserCount: 1 }) }))
+            .toBe('취향이 80% 맞는 mellow_jin님이 5점을 남긴 곡')
+        expect(digReasonText({ source: 'TASTE_NEIGHBOR', reason: reason({ users: [neighbor], totalUserCount: 2 }) }))
+            .toBe('취향이 80% 맞는 mellow_jin님 외 1명이 높게 평가한 곡')
+        expect(digReasonText({ source: 'TASTE_NEIGHBOR', reason: reason({ users: [{ ...neighbor, matchPercent: null }], totalUserCount: 1 }) }, { weekly: true }))
+            .toBe('mellow_jin님이 5점을 남긴 곡')
+        expect(digReasonText({ source: 'TASTE_NEIGHBOR', reason: reason({}) }, { weekly: true })).toBe('이번 주 디깅에 고른 곡')
+        expect(digReasonText({ source: 'TASTE_NEIGHBOR', reason: reason({}) })).toBe('')
+    })
+
+    it('사람 이름은 링크로 그릴 수 있게 따로 된 조각', () => {
+        const neighbor = { id: 7, username: 'mellow_jin', rating: 4.5, matchPercent: 0 }
+        expect(digReasonParts({ source: 'TASTE_NEIGHBOR', reason: reason({ users: [neighbor], totalUserCount: 1 }) }))
+            .toEqual(['취향이 0% 맞는 ', { userId: 7, username: 'mellow_jin' }, '님이 4.5점을 남긴 곡'])
+        expect(digReasonParts({ source: 'FRIEND_RATING', reason: reason({ users: [neighbor], totalUserCount: 1 }) }))
+            .toEqual([{ userId: 7, username: 'mellow_jin' }, '님이 4.5점을 남긴 곡'])
+        expect(digReasonParts({ source: 'CHART', reason: reason({}) })).toEqual(['지금 차트에 있는 곡'])
     })
 
     it('아티스트 시드의 대체 출처는 시드와 이어진 근거를 보여 줌', () => {

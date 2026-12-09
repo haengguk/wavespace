@@ -1,10 +1,11 @@
+import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { toDigQueueItem } from '../../api/dig'
 import { usePlayer, usePlayerProgress } from '../../context/playerState'
 import { formatAverage } from '../../utils/rating'
-import { ArtistLink, CoverArt, ErrorNotice, PlayButton, PreviewCredit } from '../ui'
+import { ArtistLink, CoverArt, ErrorNotice, PlayButton, PreviewCredit, UserLink } from '../ui'
 import StarIcon from '../ui/StarIcon'
-import { digReasonText } from './digReason'
+import { digReasonParts } from './digReason'
 
 const PREVIEW_S = 30
 const KEY_SEEK_S = 5
@@ -79,7 +80,7 @@ function DigCardPlayback({ card }) {
 // 디깅 카드 한 장. front만 재생 조작을 그리고 뒤 카드는 생김새만 보여 줌
 export default function DigCard({ card, front = false, progress = '', picked = false, weekly = false }) {
     const { song } = card
-    const reason = digReasonText(card, { picked, weekly })
+    const reason = digReasonParts(card, { picked, weekly })
     const meta = [song.releaseYear || null, song.genre || null].filter(Boolean).join(' · ')
 
     return (
@@ -111,8 +112,19 @@ export default function DigCard({ card, front = false, progress = '', picked = f
                     )}
                 </div>
             </div>
-            {reason && (
-                <p className="mt-2 line-clamp-2 rounded-md bg-mb-surface-2 px-3 py-1.5 text-sm text-mb-text-2">{reason}</p>
+            {reason.length > 0 && (
+                <p className="mt-2 line-clamp-2 rounded-md bg-mb-surface-2 px-3 py-1.5 text-sm text-mb-text-2">
+                    {/* 사람 이름은 앞 카드에서만 프로필 링크. 뒤 카드는 생김새만 */}
+                    {reason.map((part, index) => (
+                        <Fragment key={index}>
+                            {typeof part === 'string' ? part : front ? (
+                                <UserLink userId={part.userId} username={part.username} className="font-semibold text-mb-text hover:underline">
+                                    {part.username}
+                                </UserLink>
+                            ) : part.username}
+                        </Fragment>
+                    ))}
+                </p>
             )}
             {front && <DigCardPlayback card={card} />}
             <div className="mt-2 flex items-center justify-between gap-3">

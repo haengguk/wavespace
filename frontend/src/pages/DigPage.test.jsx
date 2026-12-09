@@ -167,6 +167,30 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '디깅한 곡 보기' })).toHaveAttribute('href', '/dig/saved')
     })
 
+    it('취향 이웃 카드는 취향 일치와 함께 이름을 프로필 링크로 보여 주고, 담으면 그 이웃을 출처로 보냄', async () => {
+        const neighbor = card(201, '이웃의 곡', {
+            source: 'TASTE_NEIGHBOR',
+            reason: {
+                seedArtist: null, seedKind: null, rating: null, list: null, genreLabel: null,
+                users: [{ id: 77, username: 'mellow_jin', rating: 5, matchPercent: 80 }], totalUserCount: 1,
+            },
+        })
+        mockSession({ status: 'READY', seedArtist: null, genre: null, familiarity: null, cards: [neighbor, CHART] })
+        const { events } = renderDig()
+
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        const name = screen.getByRole('link', { name: 'mellow_jin' })
+        expect(name).toHaveAttribute('href', '/users/77')
+        expect(name.closest('p')).toHaveTextContent('취향이 80% 맞는 mellow_jin님이 5점을 남긴 곡')
+
+        await events.click(screen.getByRole('button', { name: '담기' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/201', {
+            action: 'SAVE', source: 'TASTE_NEIGHBOR', seedArtistId: null, viaUserId: 77, viaListId: null,
+        })
+    })
+
     it('카드를 오른쪽으로 밀면 담고 왼쪽으로 밀면 넘기며, 놓는 순간 다음 곡을 재생함', async () => {
         mockSession(READY)
         const { events, player, container } = renderDig()
