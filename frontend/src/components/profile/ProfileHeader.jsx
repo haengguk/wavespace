@@ -59,7 +59,7 @@ export default function ProfileHeader({ username, avatarPath, bio, followerCount
     const avatarSize = useAvatarSize()
     return (
         <Band>
-            <header className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+            <header className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 items-center gap-5 sm:gap-7">
                     {onAvatarChanged
                         ? <EditableAvatar username={username} avatarPath={avatarPath} size={avatarSize} onChanged={onAvatarChanged} />
@@ -74,7 +74,7 @@ export default function ProfileHeader({ username, avatarPath, bio, followerCount
                     </div>
                 </div>
 
-                <div className="w-full shrink-0 md:w-[calc(var(--stat-cols)*7rem)]" style={{ '--stat-cols': stats.length }}>
+                <div className="w-full shrink-0 lg:w-[calc(var(--stat-cols)*7rem)]" style={{ '--stat-cols': stats.length }}>
                     <StatTriplet items={stats} />
                     <div className="mt-5">{action}</div>
                 </div>
@@ -87,7 +87,7 @@ export function ProfileHeaderSkeleton() {
     const avatarSize = useAvatarSize()
     return (
         <Band aria-hidden="true">
-            <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-1 items-center gap-5 sm:gap-7">
                     <Skeleton circle width={avatarSize} height={avatarSize} />
                     <div className="flex-1">
@@ -96,7 +96,7 @@ export function ProfileHeaderSkeleton() {
                         <Skeleton height={20} width="40%" className="mt-2" />
                     </div>
                 </div>
-                <div className="w-full md:w-[28rem]">
+                <div className="w-full lg:w-[28rem]">
                     <Skeleton height={52} />
                     <Skeleton height={48} borderRadius={8} className="mt-5" />
                 </div>

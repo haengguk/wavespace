@@ -19,7 +19,8 @@ export default function RouteFocus() {
         if (!main) return undefined
 
         const focusHeading = () => {
-            const heading = main.querySelector('h1')
+            const headings = Array.from(main.querySelectorAll('h1'))
+            const heading = headings.find((el) => el.offsetParent !== null || el.getClientRects().length > 0) || headings[0]
             if (!heading) return false
             heading.setAttribute('tabindex', '-1')
             heading.focus({ preventScroll: true })

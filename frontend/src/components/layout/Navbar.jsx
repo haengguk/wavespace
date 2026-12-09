@@ -20,6 +20,7 @@ const NAV_LINKS = [
     { name: '리스트', path: '/lists' },
     { name: '공연', path: '/concerts' },
     { name: '커뮤니티', path: '/board' },
+    { name: '회원', path: '/members' },
 ]
 // 모바일 햄버거 메뉴는 하단 탭바(홈·찾기·+·커뮤니티·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
 const MOBILE_EXTRA_LINKS = [
@@ -76,7 +77,7 @@ function SearchTrigger({ onOpen }) {
             onFocus={preloadPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="hidden h-10 w-[280px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex"
+            className="hidden h-10 w-[210px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex xl:w-[280px]"
         >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate">음악, 회원, 리스트 검색</span>
@@ -116,6 +117,7 @@ export default function Navbar() {
     const userMenuRef = useRef(null)
     const userMenuButtonRef = useRef(null)
     const sheetButtonRef = useRef(null)
+    const sheetRef = useRef(null)
 
     const closeSheet = () => {
         if (!sheetOpen) return
@@ -146,14 +148,50 @@ export default function Navbar() {
 
     useEffect(() => {
         if (!sheetOpen) return undefined
+        const drawer = sheetRef.current
+        drawer?.focus({ preventScroll: true })
+
+        const inertTargets = Array.from(document.querySelectorAll('main, footer, nav[aria-label="하단 메뉴"]'))
+        inertTargets.forEach((el) => { el.inert = true })
+        const prevOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+
+        const getFocusables = () => {
+            const inside = drawer
+                ? Array.from(drawer.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+                : []
+            return sheetButtonRef.current ? [sheetButtonRef.current, ...inside] : inside
+        }
+
         const onKeyDown = (event) => {
-            if (event.key !== 'Escape') return
-            setSheetOpen(false)
-            setSheetClosing(true)
-            sheetButtonRef.current?.focus()
+            if (event.key === 'Escape') {
+                setSheetOpen(false)
+                setSheetClosing(true)
+                sheetButtonRef.current?.focus()
+                return
+            }
+            if (event.key !== 'Tab') return
+            const focusables = getFocusables()
+            if (focusables.length === 0) return
+            const first = focusables[0]
+            const last = focusables[focusables.length - 1]
+            const active = document.activeElement
+            if (event.shiftKey) {
+                if (active === first || active === drawer || !focusables.includes(active)) {
+                    event.preventDefault()
+                    last.focus()
+                }
+            } else if (active === last) {
+                event.preventDefault()
+                first.focus()
+            }
         }
         document.addEventListener('keydown', onKeyDown)
-        return () => document.removeEventListener('keydown', onKeyDown)
+        return () => {
+            document.removeEventListener('keydown', onKeyDown)
+            inertTargets.forEach((el) => { el.inert = false })
+            document.body.style.overflow = prevOverflow
+        }
     }, [sheetOpen])
 
     useEffect(() => {
@@ -298,8 +336,17 @@ export default function Navbar() {
                     )}
                 </div>
 
-                {/* 모바일 상단 우측: 검색은 하단 '찾기' 탭으로 이동해 알림과 메뉴만 간결하게 배치 */}
+                {/* 모바일 상단 우측: 통합 검색(음악·회원·리스트), 알림, 메뉴 */}
                 <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:hidden">
+                    {!onLanding && (
+                        <SearchIconButton
+                            onOpen={() => {
+                                closeSheetImmediate()
+                                setPaletteOpen(true)
+                            }}
+                            className="flex"
+                        />
+                    )}
                     {user && <NotificationBell count={unreadCount} closeSignal={bellCloseSignal} onBeforeOpen={closeSheetImmediate} />}
                     <button
                         ref={sheetButtonRef}
@@ -346,10 +393,12 @@ export default function Navbar() {
                         className={`${sheetOpen ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 z-40 bg-black/35 md:hidden`}
                     />
                     <nav
+                        ref={sheetRef}
+                        tabIndex={-1}
                         aria-label="모바일 메뉴"
                         onClick={(event) => { if (event.target.closest('a')) closeSheetImmediate() }}
                         onAnimationEnd={(event) => { if (!sheetOpen && event.target === event.currentTarget) setSheetClosing(false) }}
-                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 md:hidden`}
+                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 focus:outline-none md:hidden`}
                     >
                         <MusicSheetLinks excludeBrowse />
                         <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">

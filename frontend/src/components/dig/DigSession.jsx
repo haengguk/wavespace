@@ -66,6 +66,12 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     const busyRef = useRef(false)
     const ratedRef = useRef(null)
     const startedRef = useRef(false)
+    const mountedRef = useRef(true)
+
+    useEffect(() => {
+        mountedRef.current = true
+        return () => { mountedRef.current = false }
+    }, [])
 
     const cards = session?.cards ?? []
     const total = cards.length
@@ -213,6 +219,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         saveDigFeedback(card.song.itunesTrackId, feedbackBody(card, action))
             .catch((saveError) => {
                 logError('디깅 판단을 저장하지 못했습니다.', saveError)
+                if (!mountedRef.current) return
                 setJudgments((list) => list.slice(0, -1))
                 setIndex(index)
                 setCanUndo(previousCanUndo)
@@ -242,6 +249,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         undoDigFeedback(last.card.song.itunesTrackId)
             .catch((undoError) => {
                 logError('디깅 판단을 되돌리지 못했습니다.', undoError)
+                if (!mountedRef.current) return
                 setJudgments((list) => [...list, last])
                 setIndex(back + 1)
                 setCanUndo(true)
@@ -335,6 +343,14 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     }, [keyboardActive])
 
     const clearLeaving = useCallback(() => setLeaving(null), [])
+
+    const stopPlaying = () => {
+        stopHidden()
+        busyRef.current = false
+        setLeaving(null)
+        setPhase('ready')
+        setAnnounce(weekly || seed ? '디깅을 잠시 멈췄습니다.' : '조건 선택 화면으로 돌아왔습니다.')
+    }
 
     const seedTitle = seedName(session)
     const fallback = hasFallbackCards(session)
@@ -484,10 +500,19 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     } else {
         body = (
             <div ref={focusOnMount} tabIndex={-1} role="group" aria-label="디깅 카드" className="focus:outline-none">
-                <p className="mb-3 hidden items-center justify-between gap-3 text-sm text-mb-text-2 md:flex">
-                    <span className="truncate">{modeLabel}</span>
-                    <span className="shrink-0 font-semibold text-mb-text">{progress}</span>
-                </p>
+                <div className="mb-2 flex items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
+                    <span className="min-w-0 truncate">{modeLabel}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-semibold tabular-nums text-mb-text">{progress}</span>
+                        <button
+                            type="button"
+                            onClick={stopPlaying}
+                            className="mb-tap relative inline-flex h-8 items-center rounded-md px-2 text-sm font-medium text-mb-text-2 transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+                        >
+                            {weekly || seed ? '그만 듣기' : '조건 바꾸기'}
+                        </button>
+                    </div>
+                </div>
                 <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={progress} picked={picked} weekly={weekly} />
                 <DigActions
                     canUndo={canUndo}

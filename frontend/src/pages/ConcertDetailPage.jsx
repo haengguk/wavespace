@@ -68,30 +68,24 @@ function ConcertHeader({ concert }) {
     const period = formatConcertPeriod(concert.startDate, concert.endDate, { full: true, openRun: concert.openRun })
 
     return (
-        <header className="flex flex-col gap-4 sm:flex-row sm:gap-8">
-            <div className="flex items-start gap-4 sm:contents">
-                <ConcertPoster src={concert.posterUrl} alt={`${concert.title} 포스터`} eager className="w-[104px] shrink-0 self-start sm:w-[220px] lg:w-[280px]" />
-                <div className="min-w-0 flex-1 sm:hidden">
-                    <div className="flex flex-wrap gap-1">
-                        <ConcertBadge strong={concert.status === 'ONGOING'}>{STATUS_LABELS[concert.status]}</ConcertBadge>
-                        {concert.foreignTour && <ConcertBadge>내한</ConcertBadge>}
-                        {concert.festival && <ConcertBadge>페스티벌</ConcertBadge>}
-                    </div>
-                    <h1 className="mt-2 break-words text-headline-sm font-bold leading-tight text-mb-text">
-                        {concert.title}
-                    </h1>
-                </div>
-            </div>
-            <div className="min-w-0 flex-1 sm:pt-2">
-                <div className="hidden flex-wrap gap-1 sm:flex">
+        <header className="grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <ConcertPoster
+                src={concert.posterUrl}
+                alt={`${concert.title} 포스터`}
+                eager
+                className="w-full self-start sm:row-span-2"
+            />
+            <div className="min-w-0 sm:pt-2">
+                <div className="flex flex-wrap gap-1">
                     <ConcertBadge strong={concert.status === 'ONGOING'}>{STATUS_LABELS[concert.status]}</ConcertBadge>
                     {concert.foreignTour && <ConcertBadge>내한</ConcertBadge>}
                     {concert.festival && <ConcertBadge>페스티벌</ConcertBadge>}
                 </div>
-                <h1 className="mt-3 hidden break-words text-display-sm font-bold leading-tight text-mb-text sm:block lg:text-display">
+                <h1 className="mt-2 break-words text-headline-sm font-bold leading-tight text-mb-text sm:mt-3 sm:text-display-sm lg:text-display">
                     {concert.title}
                 </h1>
-
+            </div>
+            <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
                 <ul className="space-y-2 sm:mt-6">
                     <li className="flex items-start gap-2 text-title font-semibold text-mb-text sm:text-lead">
                         <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2 sm:mt-1" aria-hidden="true" />

@@ -581,4 +581,35 @@ describe('DigPage', () => {
             expect(await screen.findByRole('heading', { name: '이번 주 디깅 3곡을 준비했습니다.' })).toBeInTheDocument()
         })
     })
+
+    it('진행 중 조건 바꾸기 버튼을 누르면 재생을 멈추고 조건 선택 도구를 다시 표시함', async () => {
+        mockSession(READY)
+        const { events, player } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        expect(screen.queryByRole('radiogroup', { name: '디깅 방식' })).toBeNull()
+        await events.click(screen.getByRole('button', { name: '조건 바꾸기' }))
+
+        expect(player.stopHidden).toHaveBeenCalled()
+        expect(screen.getByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
+    })
+
+    it('판단 저장이 실패하기 전에 화면을 벗어나면 숨겨진 오디오를 다시 재생하지 않음', async () => {
+        mockSession(READY)
+        let rejectSave
+        api.put.mockImplementationOnce(() => new Promise((_, reject) => { rejectSave = reject }))
+        const { events, player, unmount } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        await events.click(screen.getByRole('button', { name: '담기' }))
+        const playCountBeforeUnmount = player.play.mock.calls.length
+        unmount()
+
+        await act(async () => {
+            rejectSave(new Error('network'))
+            await Promise.resolve()
+        })
+
+        expect(player.play).toHaveBeenCalledTimes(playCountBeforeUnmount)
+    })
 })
