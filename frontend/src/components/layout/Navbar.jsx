@@ -12,6 +12,7 @@ import { MusicMenu, MusicSheetLinks } from './MusicMenu'
 import NotificationBell, { CountBadge } from './NotificationBell'
 import QuickReviewButton from './QuickReviewButton'
 import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog } from '../../utils/quickReview'
+import { isMac } from '../../utils/platform'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
 
 // 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림
@@ -42,12 +43,10 @@ const mobileSheetLinkClass = ({ isActive }) =>
 const DRAWER_EXIT_FALLBACK = 180
 const MENU_EXIT_FALLBACK = 140
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-
 // 열 때만 필요한 검색 팔레트는 첫 번들에서 분리. 단추에 포인터·초점이 오면 미리 받아 첫 열림 지연 최소화
 const loadCommandPalette = () => import('../search/CommandPalette')
 const CommandPalette = lazy(loadCommandPalette)
-const preloadPalette = () => { loadCommandPalette() }
+const preloadPalette = () => { loadCommandPalette().catch(() => {}) }
 const QuickReviewDialog = lazy(loadQuickReviewDialog)
 
 // 1024px 미만에서는 검색칸이 메뉴와 로그인 단추를 밀어내므로 모바일처럼 아이콘 단추
@@ -442,10 +441,10 @@ export default function Navbar() {
                                 <div className="h-11" aria-hidden="true" />
                             ) : user ? (
                                 <>
-                                    <div className="flex items-center gap-3 rounded-xl border border-mb-border/60 bg-mb-bg p-3">
+                                    <Link to="/profile" className="flex items-center gap-3 rounded-xl border border-mb-border/60 bg-mb-bg p-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <Avatar name={user.username} path={user.avatarPath} size={36} />
                                         <span className="min-w-0 truncate text-title font-semibold text-mb-text">{user.username}</span>
-                                    </div>
+                                    </Link>
                                     <div className="mt-1.5 space-y-0.5">
                                         <Link to="/profile/edit" className="group flex h-11 items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                             <Settings className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />

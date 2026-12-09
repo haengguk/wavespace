@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom'
+import { formatRating } from '../../utils/rating'
+import PreviewButton from '../review/PreviewButton'
 import { Button, CoverArt } from '../ui'
+import StarIcon from '../ui/StarIcon'
 import { focusOnMount } from './focusOnMount'
 import { countWeekly } from './weeklyDig'
 
@@ -52,7 +55,7 @@ export function WeeklyReady({ session, cards, onStart }) {
 }
 
 function WeeklySummaryRow({ item }) {
-    const { song, state } = item
+    const { song, state, rating } = item
     return (
         <li className="flex min-h-16 items-center gap-3 px-4 py-2">
             <CoverArt src={song.imageUrl} alt="" size={48} />
@@ -60,9 +63,19 @@ function WeeklySummaryRow({ item }) {
                 <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
                 <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
             </div>
+            {rating > 0 && (
+                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-mb-text">
+                    <StarIcon fill={1} className="h-3.5 w-3.5" />
+                    <span className="sr-only">내 별점</span>
+                    {formatRating(rating)}
+                </span>
+            )}
             <span className={`shrink-0 text-sm ${state === 'SAVED' ? 'font-semibold text-mb-accent-text' : 'text-mb-text-2'}`}>
                 {STATE_LABELS[state] ?? ''}
             </span>
+            {state !== 'UNAVAILABLE' && (
+                <PreviewButton target={{ type: 'SONG', id: song.itunesTrackId }} title={song.title} />
+            )}
         </li>
     )
 }

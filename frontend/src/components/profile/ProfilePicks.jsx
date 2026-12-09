@@ -42,8 +42,8 @@ function PickCover({ pick, slot, onMobileEdit }) {
     )
     const meta = (
         <>
-            <p className="mt-1.5 truncate text-xs font-semibold leading-snug text-mb-text sm:mt-2 sm:line-clamp-2 sm:whitespace-normal sm:text-body">{pick.title}</p>
-            <p className="truncate text-xs text-mb-text-2 sm:line-clamp-2 sm:whitespace-normal sm:text-sm">
+            <p className="mt-1.5 truncate text-sm font-semibold leading-snug text-mb-text sm:mt-2 sm:line-clamp-2 sm:whitespace-normal sm:text-body">{pick.title}</p>
+            <p className="truncate text-sm text-mb-text-2 sm:line-clamp-2 sm:whitespace-normal">
                 {[TYPE_LABEL[pick.type], pick.artist].filter(Boolean).join(' · ')}
             </p>
         </>
@@ -87,7 +87,7 @@ function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove, o
                     className="mb-tap flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded bg-mb-surface-2 text-mb-text-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1"
                 >
                     <Plus className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-                    <span className="text-xs font-semibold sm:text-title">추가</span>
+                    <span className="text-sm font-semibold sm:text-title">추가</span>
                 </button>
             </li>
         )
@@ -192,11 +192,13 @@ export default function ProfilePicks({ userId, editable = false }) {
         try {
             const response = await api.put('/api/users/me/picks', toBody(next))
             setSlots(toSlots(response.data))
+            return true
         } catch (error) {
             logError('최애를 저장하지 못했습니다.', error)
             setSlots(previous)
             focusRef.current = failSelector
-            toast('최애를 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요')
+            toast('최애를 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요', { tone: 'error' })
+            return false
         } finally {
             setSaving(false)
         }
@@ -218,10 +220,19 @@ export default function ProfilePicks({ userId, editable = false }) {
     }
 
     const handleRemove = (index) => {
+        const previous = slots
         const next = [...slots]
         next[index] = null
         if (next.every((pick) => !pick)) setEditing(false)
-        save(next, `[data-slot="${index}"] [data-act="add"]`, `[data-slot="${index}"] [data-act="remove"]`)
+        save(next, `[data-slot="${index}"] [data-act="add"]`, `[data-slot="${index}"] [data-act="remove"]`).then((ok) => {
+            if (!ok) return
+            toast('최애에서 뺐습니다', {
+                action: {
+                    label: '되돌리기',
+                    onClick: () => save(previous, `[data-slot="${index}"] a`, `[data-slot="${index}"] [data-act="add"]`),
+                },
+            })
+        })
     }
 
     const filled = slots.filter(Boolean)

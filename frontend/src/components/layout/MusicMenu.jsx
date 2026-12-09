@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CalendarDays, ChartColumn, ChevronDown, Compass, Disc3, Flame, Star } from 'lucide-react'
 
@@ -65,14 +65,22 @@ function MenuLink({ link, location, linkClassName }) {
     )
 }
 
+// 모바일 시트는 정렬 3개 대신 단일 순위 링크로 축약해 메뉴 인지 부하 감소
+const MOBILE_RANKING_LINK = {
+    key: 'ranking',
+    name: '순위',
+    icon: Star,
+    to: '/rankings',
+    isCurrent: (location) => location.pathname === '/rankings',
+}
+
 function MenuLinks({ location, linkClassName, dividerClassName = '', excludeBrowse = false }) {
     const browseLinks = excludeBrowse ? BROWSE_LINKS.filter((link) => link.key !== 'browse') : BROWSE_LINKS
     const renderLink = (link) => (
         <li key={link.key}><MenuLink link={link} location={location} linkClassName={linkClassName} /></li>
     )
-    // 모바일 시트는 '음악 찾기'가 빠져 신보·순위를 구분선 없이 한 묶음으로 배치
     if (excludeBrowse) {
-        return <ul>{[...browseLinks, ...RANKING_LINKS].map(renderLink)}</ul>
+        return <ul>{[...browseLinks, MOBILE_RANKING_LINK].map(renderLink)}</ul>
     }
     return (
         <>
@@ -101,14 +109,14 @@ export function MusicMenu({ linkClassName }) {
     const open = menu?.key === location.key
     const closing = !open && closingKey === location.key
 
-    const clearTimer = () => clearTimeout(timerRef.current)
+    const clearTimer = useCallback(() => clearTimeout(timerRef.current), [])
 
-    const close = () => {
+    const close = useCallback(() => {
         clearTimer()
         if (!open) return
         setMenu(null)
         setClosingKey(location.key)
-    }
+    }, [clearTimer, open, location.key])
 
     const openVia = (via) => {
         clearTimer()
@@ -140,7 +148,7 @@ export function MusicMenu({ linkClassName }) {
             document.removeEventListener('keydown', onKeyDown)
             document.removeEventListener('pointerdown', onPointerDown)
         }
-    })
+    }, [open, close])
 
     const handlePointerEnter = (event) => {
         if (event.pointerType !== 'mouse') return
@@ -214,7 +222,7 @@ export function MusicSheetLinks({ excludeBrowse = false }) {
     const titleId = useId()
     return (
         <div>
-            <p id={titleId} className="px-3 pb-1 pt-1.5 text-xs font-semibold text-mb-text-2">
+            <p id={titleId} className="px-3 pb-1 pt-1.5 text-sm font-semibold text-mb-text-2">
                 음악
             </p>
             <div role="group" aria-labelledby={titleId}>

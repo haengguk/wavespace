@@ -47,6 +47,12 @@ describe('digReasonText', () => {
         expect(digReasonParts({ source: 'CHART', reason: reason({}) })).toEqual(['지금 차트에 있는 곡'])
     })
 
+    it('리스트 추천 근거는 링크로 그릴 수 있게 리스트 조각을 따로 돌려줌', () => {
+        const listCard = { source: 'LIST_NEIGHBOR', reason: reason({ list: { id: 42, title: '새벽 감성 플레이리스트' } }) }
+        expect(digReasonParts(listCard)).toEqual([{ listId: 42, title: '새벽 감성 플레이리스트' }, ' 리스트에 함께 담긴 곡'])
+        expect(digReasonText(listCard)).toBe('새벽 감성 플레이리스트 리스트에 함께 담긴 곡')
+    })
+
     it('아티스트 시드의 대체 출처는 시드와 이어진 근거를 보여 줌', () => {
         const seedArtist = { name: '불고기디스코' }
         expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ seedArtist, label: { name: 'EMA Recordings', kind: 'LABEL' } }) }))

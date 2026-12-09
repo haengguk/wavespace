@@ -2,22 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
+import { MOD_KEY } from '../../utils/platform'
 import { openQuickReview } from '../../utils/quickReview'
 import { openSearchPalette } from '../../utils/searchPalette'
 import { OPEN_SHORTCUTS_EVENT } from '../../utils/shortcuts'
 import DialogShell from '../ui/DialogShell'
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-const MOD = isMac ? '⌘' : 'Ctrl'
-
 const SHORTCUTS = [
-    { keys: [`${MOD} K`, '/'], label: '통합 검색 열기' },
+    { keys: [`${MOD_KEY} K`, '/'], label: '통합 검색 열기' },
     { keys: ['N'], label: '곡·앨범 바로 평가하기', authOnly: true },
     { keys: ['Space'], label: '미리듣기 재생 / 일시정지' },
     { keys: ['←', '→'], label: '미리듣기 5초 이동 (재생 막대)' },
-    { keys: [`${MOD} Enter`], label: '글쓰기·리뷰 바로 등록' },
+    { keys: [`${MOD_KEY} Enter`], label: '글쓰기·리뷰 바로 등록' },
     { keys: ['?'], label: '단축키 안내 열기' },
     { keys: ['Esc'], label: '열린 창·메뉴 닫기' },
+]
+
+const DIG_SHORTCUTS = [
+    { keys: ['←'], label: '넘기기' },
+    { keys: ['↑'], label: '평가하기' },
+    { keys: ['→'], label: '담기' },
+    { keys: ['Z'], label: '방금 판단 되돌리기' },
 ]
 
 const isEditableTarget = (target) => {
@@ -116,6 +121,24 @@ export default function GlobalShortcuts() {
                         </div>
                     ))}
                 </dl>
+
+                {user && (
+                    <section className="mt-5 border-t border-mb-border pt-4" aria-labelledby="shortcuts-dig-heading">
+                        <h3 id="shortcuts-dig-heading" className="text-title font-semibold text-mb-text">디깅 화면</h3>
+                        <dl className="mt-2 divide-y divide-mb-border">
+                            {DIG_SHORTCUTS.map((item) => (
+                                <div key={item.label} className="flex items-center justify-between gap-4 py-2">
+                                    <dt className="text-body text-mb-text">{item.label}</dt>
+                                    <dd className="flex shrink-0 items-center gap-1.5">
+                                        {item.keys.map((key) => (
+                                            <kbd key={key} className="mb-kbd bg-mb-surface">{key}</kbd>
+                                        ))}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                )}
             </div>
         </DialogShell>
     )

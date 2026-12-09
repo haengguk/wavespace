@@ -84,11 +84,13 @@ export default function OnboardingPage() {
         )
     }
 
-    // 다시 보기로 들어온 사용자는 이미 완료 상태이므로 프로필로 복귀.
-    // 프로필에서 선호 장르(3단계)만 바꾸러 온 경우 나머지 단계를 거치지 않고 저장 즉시 복귀
+    // 다시 보기로 들어온 사용자는 이미 완료 상태이므로 returnTo 또는 프로필로 복귀.
+    // 선호 장르(3단계)만 바꾸러 온 경우 나머지 단계를 거치지 않고 저장 즉시 복귀
     const revisit = me.onboardingCompleted
     const singleStepEdit = revisit && step === 3
-    const exitTo = revisit ? '/profile' : '/'
+    const rawReturnTo = location.state?.returnTo
+    const safeReturnTo = typeof rawReturnTo === 'string' && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : null
+    const exitTo = safeReturnTo || (revisit ? '/profile' : '/')
 
     const goTo = (target, dir) => navigate(`/welcome/${target}`, { state: { dir } })
 
@@ -165,7 +167,7 @@ export default function OnboardingPage() {
                 <div key={step} className={direction === 'prev' ? 'mb-step-in-prev' : 'mb-step-in-next'}>
                     {step === 1 && <StepWelcome me={me} />}
                     {step === 2 && <StepProfile {...stepProps} />}
-                    {step === 3 && <StepGenres {...stepProps} />}
+                    {step === 3 && <StepGenres {...stepProps} singleStep={singleStepEdit} />}
                     {step === 4 && <StepRate me={me} />}
                     {step === 5 && <StepCommunity onSkip={() => goTo(step + 1, 'next')} />}
                     {step === 6 && <StepTour onLeave={leave} />}

@@ -20,7 +20,7 @@ const GENRE_ICONS = {
     FOLK: TreePine,
 }
 
-export default function StepGenres({ me, updateMe, saveRef, dirtyRef }) {
+export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep = false }) {
     const [genres, setGenres] = useState([])
     const [state, setState] = useState('loading')
     const [retryKey, setRetryKey] = useState(0)
@@ -75,7 +75,9 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef }) {
     return (
         <StepFrame
             title="좋아하는 장르를 골라 주세요"
-            description="고른 장르의 곡을 다음 단계에서 먼저 보여 드립니다. 여러 개를 고를 수 있습니다."
+            description={singleStep
+                ? '고른 장르는 디깅과 음악 추천에 반영됩니다. 여러 개를 고를 수 있습니다.'
+                : '고른 장르의 곡을 다음 단계에서 먼저 보여 드립니다. 여러 개를 고를 수 있습니다.'}
             aside={<p aria-live="polite" className="text-title font-semibold text-mb-text">{selected.size}개 선택됨</p>}
         >
             <Card className="p-3 sm:p-4">

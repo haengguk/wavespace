@@ -29,7 +29,9 @@ export function digReasonParts(card, { picked = false, weekly = false } = {}) {
 }
 
 export function digReasonText(card, options) {
-    return digReasonParts(card, options).map((part) => (typeof part === 'string' ? part : part.username)).join('')
+    return digReasonParts(card, options)
+        .map((part) => (typeof part === 'string' ? part : part.username ?? part.title))
+        .join('')
 }
 
 function reasonParts(card, picked) {
@@ -42,6 +44,10 @@ function reasonParts(card, picked) {
             const percent = reason.users?.[0]?.matchPercent
             return peopleParts(reason, percent != null ? `취향이 ${percent}% 맞는 ` : '')
         }
+        case 'LIST_NEIGHBOR':
+            return reason.list
+                ? [{ listId: reason.list.id, title: reason.list.title }, ' 리스트에 함께 담긴 곡']
+                : []
         default: {
             const text = reasonText(card, picked)
             return text ? [text] : []
@@ -66,8 +72,6 @@ function reasonText(card, picked) {
             return reason.seedArtist ? `${withAndParticle(seedPhrase(reason))} 비슷한 아티스트` : ''
         case 'KNOWN_ARTIST':
             return reason.seedArtist ? `${seedPhrase(reason)}의 다른 곡` : ''
-        case 'LIST_NEIGHBOR':
-            return reason.list ? `${reason.list.title} 리스트에 함께 담긴 곡` : ''
         case 'GENRE_TOP':
             return reason.genreLabel ? `${genre} 인기곡` : ''
         case 'GENRE_CHART':

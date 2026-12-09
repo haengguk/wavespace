@@ -114,10 +114,16 @@ export default function DigCard({ card, front = false, progress = '', picked = f
             </div>
             {reason.length > 0 && (
                 <p className="mt-2 line-clamp-2 rounded-md bg-mb-surface-2 px-3 py-1.5 text-sm text-mb-text-2">
-                    {/* 사람 이름은 앞 카드에서만 프로필 링크. 뒤 카드는 생김새만 */}
+                    {/* 사람 이름·리스트 제목은 앞 카드에서만 링크. 뒤 카드는 생김새만 */}
                     {reason.map((part, index) => (
                         <Fragment key={index}>
-                            {typeof part === 'string' ? part : front ? (
+                            {typeof part === 'string' ? part : part.listId != null ? (
+                                front ? (
+                                    <Link to={`/lists/${part.listId}`} className="font-semibold text-mb-text hover:underline">
+                                        {part.title}
+                                    </Link>
+                                ) : part.title
+                            ) : front ? (
                                 <UserLink userId={part.userId} username={part.username} className="font-semibold text-mb-text hover:underline">
                                     {part.username}
                                 </UserLink>

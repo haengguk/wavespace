@@ -63,6 +63,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     const [announce, setAnnounce] = useState('')
     const [nextSession, setNextSession] = useState(null)
     const [loadKey, setLoadKey] = useState(0)
+    const [saving, setSaving] = useState(false)
     const busyRef = useRef(false)
     const ratedRef = useRef(null)
     const startedRef = useRef(false)
@@ -133,7 +134,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
                 .catch(fail)
             return () => { active = false }
         }
-        const ask = (attempt) => fetchDigSession(params)
+        const ask = (attempt) => fetchDigSession(params, { background: attempt > 0 })
             .then((data) => {
                 if (!active || startedRef.current) return
                 setSession(data)
@@ -168,7 +169,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     useEffect(() => {
         if (!finished || weekly) return undefined
         let alive = true
-        fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }))
+        fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }), { background: true })
             .then((data) => { if (alive) setNextSession(data) })
             .catch(() => {})
         return () => { alive = false }
@@ -209,6 +210,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         const next = cards[index + 1]
         const previousCanUndo = canUndo
         busyRef.current = true
+        setSaving(true)
         playCard(next)
         setLeaving({ card, dir: action === 'SAVE' ? 'right' : 'left', key: `${card.song.itunesTrackId}-${judgments.length}`, from })
         setJudgments((list) => [...list, { card, action }])
@@ -225,9 +227,12 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
                 setCanUndo(previousCanUndo)
                 setLeaving(null)
                 playCard(card)
-                toast(SAVE_FAILED)
+                toast(SAVE_FAILED, { tone: 'error' })
             })
-            .finally(() => { busyRef.current = false })
+            .finally(() => {
+                busyRef.current = false
+                if (mountedRef.current) setSaving(false)
+            })
         return true
     }
 
@@ -240,6 +245,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         if (!last || last.action === 'RATE') return
         const back = index - 1
         busyRef.current = true
+        setSaving(true)
         setJudgments((list) => list.slice(0, -1))
         setIndex(back)
         setCanUndo(false)
@@ -254,9 +260,12 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
                 setIndex(back + 1)
                 setCanUndo(true)
                 playCard(cards[back + 1])
-                toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
             })
-            .finally(() => { busyRef.current = false })
+            .finally(() => {
+                busyRef.current = false
+                if (mountedRef.current) setSaving(false)
+            })
     }
 
     const openRate = () => {
@@ -477,15 +486,17 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
                 <p className="mt-1 text-body text-mb-text-2">곡을 평가하거나 선호 장르를 고르면 추천할 곡이 늘어납니다.</p>
                 <div className="mt-5 flex flex-col gap-2 sm:flex-row">
                     <Button to="/songs" className="sm:flex-1">음악 찾기</Button>
-                    <Button variant="secondary" to="/welcome/3" className="sm:flex-1">선호 장르 설정</Button>
+                    <Button variant="secondary" to="/welcome/3" state={{ returnTo: '/dig' }} className="sm:flex-1">선호 장르 설정</Button>
                 </div>
             </Panel>
         )
     } else if (phase === 'unverified') {
-        // 다시 시도해도 같은 거절이라 버튼 없이 인증 안내만
         body = (
             <Panel>
-                <h2 className="text-section font-bold text-mb-text">이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다.</h2>
+                <h2 className="text-section font-bold text-mb-text">
+                    {weekly ? '이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다.' : '이메일 인증을 마치면 디깅을 이용할 수 있습니다.'}
+                </h2>
+                <Button to="/profile/edit" state={{ focus: 'email' }} className="mt-5 w-full">이메일 인증하러 가기</Button>
             </Panel>
         )
     } else if (phase === 'error') {
@@ -516,6 +527,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
                 <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={progress} picked={picked} weekly={weekly} />
                 <DigActions
                     canUndo={canUndo}
+                    saving={saving}
                     onSkip={() => judge('SKIP')}
                     onRate={openRate}
                     onSave={() => judge('SAVE')}

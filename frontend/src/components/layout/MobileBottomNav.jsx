@@ -21,7 +21,9 @@ export default function MobileBottomNav() {
     const hidden = Boolean(
         user?.emailVerificationPending
         || pathname.startsWith('/welcome')
-        || pathname === '/board/write',
+        || pathname === '/board/write'
+        || pathname === '/lists/new'
+        || /^\/lists\/\d+\/edit$/.test(pathname),
     )
 
     useEffect(() => {
@@ -61,19 +63,20 @@ export default function MobileBottomNav() {
                     <Search className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>찾기</span>
                 </Link>
-                <div className="flex h-14 items-center justify-center">
-                    <button
-                        type="button"
-                        onClick={handleRate}
-                        onPointerEnter={preloadQuickReview}
-                        onFocus={preloadQuickReview}
-                        aria-label="곡·앨범 평가하기"
-                        aria-haspopup={user ? 'dialog' : undefined}
-                        className="mb-press relative flex h-10 w-10 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover focus-visible:outline-offset-2 before:absolute before:-inset-0.5 before:content-['']"
-                    >
-                        <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={handleRate}
+                    onPointerEnter={preloadQuickReview}
+                    onFocus={preloadQuickReview}
+                    aria-label="곡·앨범 평가하기"
+                    aria-haspopup={user ? 'dialog' : undefined}
+                    className="mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none text-mb-accent-text focus-visible:outline-offset-[-2px]"
+                >
+                    <span className="mb-nav-icon flex h-6 w-6 items-center justify-center rounded-full bg-mb-accent text-white">
+                        <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                    </span>
+                    <span>평가</span>
+                </button>
                 <Link to="/board" aria-current={communityActive ? 'page' : undefined} className={TAB_CLASS(communityActive)}>
                     <MessageSquare className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>커뮤니티</span>
