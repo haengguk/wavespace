@@ -52,7 +52,7 @@ class FlywayPostgreSqlIntegrationTests {
 
         assertThat(success).isEqualTo(37);
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("50");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("51");
     }
 
     @Test
@@ -213,6 +213,15 @@ class FlywayPostgreSqlIntegrationTests {
         assertThat(isPrivate.get("data_type")).isEqualTo("boolean");
         assertThat(isPrivate.get("column_default")).isEqualTo("false");
         assertThat(pinnedNullable).isEqualTo("YES");
+
+        Map<String, Object> bannerKey = jdbcTemplate.queryForMap("""
+                SELECT is_nullable, data_type, character_maximum_length
+                FROM information_schema.columns
+                WHERE table_name = 'lists' AND column_name = 'banner_key'
+                """);
+        assertThat(bannerKey.get("is_nullable")).isEqualTo("YES");
+        assertThat(bannerKey.get("data_type")).isEqualTo("character varying");
+        assertThat(((Number) bannerKey.get("character_maximum_length")).intValue()).isEqualTo(255);
     }
 
     @Test
