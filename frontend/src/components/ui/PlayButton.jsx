@@ -18,6 +18,7 @@ export default function PlayButton({
     title,
     'aria-label': ariaLabel,
     className = '',
+    ref,
 }) {
     const pill = variant === 'pill'
     const base = pill
@@ -28,6 +29,7 @@ export default function PlayButton({
 
     return (
         <button
+            ref={ref}
             type="button"
             onClick={onClick}
             onPointerEnter={onPointerEnter}

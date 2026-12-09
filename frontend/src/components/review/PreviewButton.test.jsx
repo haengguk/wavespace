@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IDLE_PROGRESS, PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
@@ -37,7 +37,37 @@ describe('PreviewButton', () => {
     })
 
     afterEach(() => {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
         vi.restoreAllMocks()
+    })
+
+    it('터치 기기에서는 화면에 잠시 머문 단추를 미리 조회', () => {
+        vi.useFakeTimers()
+        vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+            matches: query === '(pointer: coarse)',
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+        }))
+        const callbacks = []
+        vi.stubGlobal('IntersectionObserver', class {
+            constructor(callback) { callbacks.push(callback) }
+            observe() {}
+            disconnect() {}
+        })
+        loadPreview.mockReturnValue(new Promise(() => {}))
+        renderWithProviders(
+            <PlayerContext.Provider value={createPlayer()}>
+                <PreviewButton target={TARGET} title="테스트 곡" />
+            </PlayerContext.Provider>,
+        )
+
+        act(() => callbacks[0]([{ isIntersecting: true }]))
+        act(() => { vi.advanceTimersByTime(299) })
+        expect(loadPreview).not.toHaveBeenCalled()
+        act(() => { vi.advanceTimersByTime(1) })
+        expect(loadPreview).toHaveBeenCalledWith(TARGET)
     })
 
     it('미리듣기 조회 실패 시 사용자에게 토스트로 알림', async () => {

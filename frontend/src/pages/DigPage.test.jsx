@@ -242,6 +242,22 @@ describe('DigPage', () => {
         await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'SKIP' })))
     })
 
+    it('조건 바꾸기 줄에 초점이 있으면 방향키로 판단하지 않고, 판단 단추에 초점이 있으면 ↑로 평가 창을 엶', async () => {
+        mockSession(READY)
+        const { events } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+
+        screen.getByRole('button', { name: '조건 바꾸기' }).focus()
+        await events.keyboard('{ArrowRight}')
+        await events.keyboard('{ArrowUp}')
+        expect(api.put).not.toHaveBeenCalled()
+        expect(screen.queryByRole('heading', { name: '평가 남기기' })).not.toBeInTheDocument()
+
+        screen.getByRole('button', { name: '담기' }).focus()
+        await events.keyboard('{ArrowUp}')
+        expect(await screen.findByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
+    })
+
     it('판단 저장에 실패하면 직전 카드로 돌아가 다시 재생하고 안내함', async () => {
         mockSession(READY)
         api.put.mockRejectedValueOnce(new Error('network'))

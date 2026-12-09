@@ -68,6 +68,12 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     const ratedRef = useRef(null)
     const startedRef = useRef(false)
     const mountedRef = useRef(true)
+    const groupRef = useRef(null)
+    // 단축키 범위 판정용 참조 저장과 첫 마운트 초점 이동을 한 ref 콜백으로. 렌더마다 새 함수면 초점을 다시 옮기므로 useCallback으로 고정
+    const attachGroup = useCallback((node) => {
+        groupRef.current = node
+        focusOnMount(node)
+    }, [])
 
     useEffect(() => {
         mountedRef.current = true
@@ -314,7 +320,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         setIndex(index + 1)
         setCanUndo(false)
         setAnnounce(next ? `평가를 남겼습니다. 다음 곡: ${next.song.title}` : '평가를 남겼습니다. 마지막 곡이었습니다.')
-        toast(rated.listened ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다')
+        toast(rated.listened ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다')
     }
 
     // 최신 처리 함수를 단축키 처리에서 읽도록 보관. 렌더 중에는 쓰지 않고 그린 뒤 갱신
@@ -331,6 +337,11 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
             const target = event.target
             if (isEditableTarget(target)) return
             if (document.querySelector('dialog[open]')) return
+            // 초점이 문서 본문이나 디깅 카드 묶음 안(위쪽 조건 바꾸기 줄 제외)일 때만. 머리글 메뉴·링크에서 방향키로 판단이 저장되는 일 방지
+            const group = groupRef.current
+            const inScope = target === document.body || target === group
+                || Boolean(group?.contains(target) && !target.closest('[data-dig-shortcuts="off"]'))
+            if (!inScope) return
             const onSlider = Boolean(target?.closest?.('input[type="range"], [role="slider"], [role="tab"]'))
             const handlers = handlersRef.current
             if (event.key === 'ArrowRight' && !onSlider) {
@@ -339,7 +350,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
             } else if (event.key === 'ArrowLeft' && !onSlider) {
                 event.preventDefault()
                 handlers.judge('SKIP')
-            } else if (event.key === 'ArrowUp' && !onSlider && !target?.closest?.('button, a')) {
+            } else if (event.key === 'ArrowUp' && !onSlider) {
                 event.preventDefault()
                 handlers.openRate()
             } else if ((event.key === 'z' || event.key === 'Z') && !event.shiftKey) {
@@ -510,11 +521,12 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         body = <DigSummary total={total} judgments={judgments} onAgain={again} />
     } else {
         body = (
-            <div ref={focusOnMount} tabIndex={-1} role="group" aria-label="디깅 카드" className="focus:outline-none">
-                <div className="mb-2 flex items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
+            <div ref={attachGroup} tabIndex={-1} role="group" aria-label="디깅 카드" className="focus:outline-none">
+                <div data-dig-shortcuts="off" className="mb-2 flex items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
                     <span className="min-w-0 truncate">{modeLabel}</span>
                     <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-semibold tabular-nums text-mb-text">{progress}</span>
+                        {/* 모바일은 카드 아래(DigCard)에만 순번 표시 */}
+                        <span className="hidden font-semibold tabular-nums text-mb-text md:inline">{progress}</span>
                         <button
                             type="button"
                             onClick={stopPlaying}
