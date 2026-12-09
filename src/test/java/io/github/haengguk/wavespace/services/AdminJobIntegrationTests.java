@@ -142,6 +142,12 @@ class AdminJobIntegrationTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].enabled").value(false))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].manual.allowed").value(false))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].gauges[0].label").value("사진이 있는 회원"))
+                // 주간 디깅은 외부 호출 없는 생성 작업이라 카탈로그 배치와 따로 켜지고 수동 실행 가능
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].group").value("GENERATE"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].schedule").value("매주 월요일 06:00"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].enabled").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].manual.allowed").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].gauges[0].label").value("이번 주 묶음"))
                 .andExpect(jsonPath("$.external.setlistFm.configured").value(true))
                 .andExpect(jsonPath("$.external.setlistFm.dailyLimit").value(1000));
     }

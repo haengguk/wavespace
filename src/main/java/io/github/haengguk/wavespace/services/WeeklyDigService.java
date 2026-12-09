@@ -21,8 +21,10 @@ import io.github.haengguk.wavespace.repositories.WeeklyDigRepository;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository.ItemRow;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository.ItemStateRow;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository.WeeklyDigRow;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.services.DigSessionService.Pick;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,7 @@ import java.util.stream.Collectors;
 
 // 주간 디깅. 사용자·주마다 고정 묶음 하나이고 주의 기준은 한국 시간 월요일.
 // 곡마다의 상태(담음·넘김·평가함)는 저장하지 않고 리뷰와 디깅 판단 기록에서 조회 때 계산
+@Slf4j
 @Service
 public class WeeklyDigService {
 
@@ -54,6 +57,11 @@ public class WeeklyDigService {
         NOT_ENOUGH
     }
 
+    // users는 대상 수, existing은 대상으로 고른 뒤 탭 열기가 먼저 만든 경우, capped는 상한에 걸려 남은 회원이 있음
+    public record BatchResult(int users, int created, int existing, int skipped, int failed, int purged,
+            boolean capped) {
+    }
+
     private final DigSessionService digSessionService;
     private final DigCandidateFinder finder;
     private final WeeklyDigRepository repository;
@@ -61,13 +69,14 @@ public class WeeklyDigService {
     private final WeeklyDigReasons reasons;
     private final SongRepository songRepository;
     private final PreviewService previewService;
+    private final EmailVerificationPolicy emailVerificationPolicy;
     private final DigWeeklyProperties properties;
     private final Clock clock;
 
     public WeeklyDigService(DigSessionService digSessionService, DigCandidateFinder finder,
             WeeklyDigRepository repository, WeeklyDigWriter writer, WeeklyDigReasons reasons,
-            SongRepository songRepository, PreviewService previewService, DigWeeklyProperties properties,
-            Clock clock) {
+            SongRepository songRepository, PreviewService previewService,
+            EmailVerificationPolicy emailVerificationPolicy, DigWeeklyProperties properties, Clock clock) {
         this.digSessionService = digSessionService;
         this.finder = finder;
         this.repository = repository;
@@ -75,6 +84,7 @@ public class WeeklyDigService {
         this.reasons = reasons;
         this.songRepository = songRepository;
         this.previewService = previewService;
+        this.emailVerificationPolicy = emailVerificationPolicy;
         this.properties = properties;
         this.clock = clock;
     }
@@ -108,6 +118,33 @@ public class WeeklyDigService {
         }
         return writer.save(userId, weekStart, createdBy, LocalDateTime.now(clock), items).isPresent()
                 ? Outcome.CREATED : Outcome.EXISTING;
+    }
+
+    // 월요일 배치. 보관 기간이 지난 묶음을 지운 뒤 최근 방문 회원의 이번 주 묶음을 미리 만듦.
+    // 한 명의 실패가 다음 회원을 막지 않고, 못 만든 회원은 이번 주 탭을 열 때 만들어짐
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public BatchResult runBatch() {
+        LocalDate weekStart = currentWeekStart();
+        int purged = repository.deleteBefore(weekStart.minusWeeks(properties.retentionWeeks()));
+        // 상한을 넘는지 보려고 한 명 더 읽음
+        List<Long> targets = repository.findBatchTargets(weekStart,
+                LocalDate.now(clock).minusDays(properties.visitDays()), LocalDateTime.now(clock),
+                emailVerificationPolicy.isRequired(), properties.maxUsers() + 1);
+        boolean capped = targets.size() > properties.maxUsers();
+        List<Long> users = capped ? targets.subList(0, properties.maxUsers()) : targets;
+        Map<Outcome, Integer> counts = new EnumMap<>(Outcome.class);
+        int failed = 0;
+        for (Long userId : users) {
+            try {
+                counts.merge(ensureCurrent(userId, WeeklyDigCreatedBy.BATCH), 1, Integer::sum);
+            } catch (RuntimeException e) {
+                failed++;
+                log.warn("주간 디깅 묶음 생성 실패(회원 {}): {}", userId, e.getClass().getSimpleName());
+            }
+        }
+        return new BatchResult(users.size(), counts.getOrDefault(Outcome.CREATED, 0),
+                counts.getOrDefault(Outcome.EXISTING, 0), counts.getOrDefault(Outcome.NOT_ENOUGH, 0), failed,
+                purged, capped);
     }
 
     // 이번 주 탭을 열었을 때. 묶음이 없으면 그 자리에서 만들고 현재 묶음을 돌려줌

@@ -14,6 +14,10 @@ public class EmailVerificationPolicy {
         this.required = required;
     }
 
+    public boolean isRequired() {
+        return required;
+    }
+
     public boolean isPending(User user) {
         return required && user.isEmailVerificationPending();
     }

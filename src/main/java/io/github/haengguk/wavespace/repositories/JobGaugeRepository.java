@@ -32,6 +32,9 @@ public class JobGaugeRepository {
     public record DigPool(long artistsFound, long tracks) {
     }
 
+    public record WeeklyDigs(long total, long batch) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public JobGaugeRepository(NamedParameterJdbcTemplate jdbc) {
@@ -90,6 +93,17 @@ public class JobGaugeRepository {
                     (SELECT COUNT(*) FROM artist_dig_tracks) AS tracks
                 """, new MapSqlParameterSource(),
                 (rs, row) -> new DigPool(rs.getLong("artists_found"), rs.getLong("tracks")));
+    }
+
+    // 이번 주 묶음 수와 그 가운데 배치가 만든 수. 나머지는 이번 주 탭을 열어 만든 묶음
+    public WeeklyDigs weeklyDigs(LocalDate weekStart) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) AS total,
+                       COALESCE(SUM(CASE WHEN created_by = 'BATCH' THEN 1 ELSE 0 END), 0) AS batch
+                FROM weekly_digs
+                WHERE week_start = :weekStart
+                """, new MapSqlParameterSource("weekStart", Date.valueOf(weekStart)),
+                (rs, row) -> new WeeklyDigs(rs.getLong("total"), rs.getLong("batch")));
     }
 
     // 상세 대기는 동기화가 상세를 받는 범위(지난 pastDays일 이후에 끝나는 공연)만

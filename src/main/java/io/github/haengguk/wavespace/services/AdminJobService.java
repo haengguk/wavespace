@@ -24,6 +24,7 @@ import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ArtistLookup
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ConcertBacklog;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.DigPool;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.SongCatalog;
+import io.github.haengguk.wavespace.repositories.JobGaugeRepository.WeeklyDigs;
 import io.github.haengguk.wavespace.repositories.JobRunRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
@@ -275,6 +276,11 @@ public class AdminJobService {
                         new Gauge("KOPIS 기준일", concerts.cursorDate(), null),
                         new Gauge("상세 대기", concerts.detailPending(), null),
                         new Gauge("검수 대기 연결", concerts.suggestedLinks(), "제안 단계라 공연 화면에 아직 보이지 않음"));
+            }
+            case WEEKLY_DIG -> {
+                WeeklyDigs digs = gaugeRepository.weeklyDigs(WeeklyDigService.weekStartOf(today));
+                yield List.of(new Gauge("이번 주 묶음", digs.total(),
+                        "배치 %d개 · 탭을 열어 만든 묶음 %d개".formatted(digs.batch(), digs.total() - digs.batch())));
             }
             case AVATAR_ORPHAN_CLEANUP -> List.of(
                     new Gauge("사진이 있는 회원", userRepository.countByAvatarKeyIsNotNull(), null));

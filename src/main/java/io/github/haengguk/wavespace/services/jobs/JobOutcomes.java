@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
@@ -92,6 +93,23 @@ public final class JobOutcomes {
         return JobOutcome.of(result.listed() ? JobRunStatus.SUCCEEDED : JobRunStatus.FAILED, summary,
                 map("listed", result.listed(), "created", result.created(), "changed", result.changed(),
                         "detailed", result.detailed(), "missing", result.missing(), "venues", result.venues()));
+    }
+
+    // 못 만든 회원은 탭을 열 때 만들어지므로 일부 실패는 PARTIAL, 대상 모두 실패하면 FAILED.
+    // 상한에 걸린 것은 정상 동작이라 성공
+    public static JobOutcome weeklyDig(WeeklyDigService.BatchResult result) {
+        String summary = "대상 %d명, 묶음 %d개 생성, 후보 부족 %d명, 실패 %d명, 지난 묶음 %d개 삭제".formatted(
+                result.users(), result.created(), result.skipped(), result.failed(), result.purged());
+        if (result.capped()) {
+            summary += " · 상한에 걸려 남은 회원은 탭을 열 때 생성";
+        }
+        JobRunStatus status = result.failed() == 0 ? JobRunStatus.SUCCEEDED
+                : result.failed() == result.users() ? JobRunStatus.FAILED
+                : JobRunStatus.PARTIAL;
+        return JobOutcome.of(status, summary,
+                map("users", result.users(), "created", result.created(), "existing", result.existing(),
+                        "skipped", result.skipped(), "failed", result.failed(), "purged", result.purged(),
+                        "capped", result.capped()));
     }
 
     // 지우지 못한 사진은 다음 실행에서 다시 대상이 되므로 PARTIAL

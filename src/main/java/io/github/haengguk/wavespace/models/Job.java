@@ -8,6 +8,7 @@ public enum Job {
     ARTIST_IMAGE_SYNC("아티스트 사진 수집", JobGroup.EXTERNAL),
     DIG_POOL_SYNC("디깅 대표곡 수집", JobGroup.EXTERNAL),
     CONCERT_SYNC("공연 동기화(KOPIS)", JobGroup.EXTERNAL),
+    WEEKLY_DIG("주간 디깅 생성", JobGroup.GENERATE),
     REFRESH_TOKEN_CLEANUP("로그인 토큰 정리", JobGroup.CLEANUP),
     EMAIL_TOKEN_CLEANUP("메일 토큰 정리", JobGroup.CLEANUP),
     STATS_RETENTION("통계 보관 정리", JobGroup.CLEANUP),
@@ -29,8 +30,9 @@ public enum Job {
         return group;
     }
 
-    // 외부 API를 부르는 작업만 관리 화면에서 바로 실행. 사진 정리는 R2를 부르므로 배포 뒤 권한 확인용으로 함께 허용
+    // 외부 API를 부르는 작업과 생성 작업만 관리 화면에서 바로 실행. 생성 작업은 배포한 주의 첫 실행과 확인용.
+    // 사진 정리는 R2를 부르므로 배포 뒤 권한 확인용으로 함께 허용
     public boolean manuallyRunnable() {
-        return group == JobGroup.EXTERNAL || this == AVATAR_ORPHAN_CLEANUP;
+        return group == JobGroup.EXTERNAL || group == JobGroup.GENERATE || this == AVATAR_ORPHAN_CLEANUP;
     }
 }

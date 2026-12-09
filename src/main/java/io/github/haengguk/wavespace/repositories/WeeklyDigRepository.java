@@ -100,6 +100,40 @@ public class WeeklyDigRepository {
                 rs.getBoolean("rated"), rs.getString("action")));
     }
 
+    // 배치 대상. 탈퇴·정지가 아니고 visitSince 이후 방문했으며 이번 주 묶음이 없는 회원을 최근 방문 순으로.
+    // excludePending이면 이메일 인증 대기 계정(비밀번호 가입·미인증)도 뺌
+    public List<Long> findBatchTargets(LocalDate weekStart, LocalDate visitSince, LocalDateTime now,
+            boolean excludePending, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("weekStart", Date.valueOf(weekStart))
+                .addValue("visitSince", Date.valueOf(visitSince))
+                .addValue("now", Timestamp.valueOf(now))
+                .addValue("excludePending", excludePending)
+                .addValue("limit", limit);
+        return jdbc.queryForList("""
+                SELECT member.id
+                FROM users member
+                JOIN (SELECT visit.user_id, MAX(visit.visit_date) AS last_visit
+                      FROM user_daily_visits visit
+                      WHERE visit.visit_date >= :visitSince
+                      GROUP BY visit.user_id) recent ON recent.user_id = member.id
+                WHERE member.deleted_at IS NULL
+                  AND (member.suspended_until IS NULL OR member.suspended_until <= :now)
+                  AND NOT (:excludePending AND member.signup_method = 'PASSWORD'
+                           AND member.email_verified_at IS NULL)
+                  AND NOT EXISTS (SELECT 1 FROM weekly_digs dig
+                                  WHERE dig.user_id = member.id AND dig.week_start = :weekStart)
+                ORDER BY recent.last_visit DESC, member.id
+                LIMIT :limit
+                """, params, Long.class);
+    }
+
+    // 보관 기간이 지난 묶음. 항목은 연쇄 삭제
+    public int deleteBefore(LocalDate weekStart) {
+        return jdbc.update("DELETE FROM weekly_digs WHERE week_start < :weekStart",
+                new MapSqlParameterSource("weekStart", Date.valueOf(weekStart)));
+    }
+
     // 항목은 연쇄 삭제
     public int deleteAllByUserId(Long userId) {
         return jdbc.update("DELETE FROM weekly_digs WHERE user_id = :userId",
