@@ -6,7 +6,8 @@ import SocialLoginButtons from '../components/auth/SocialLoginButtons'
 import { EMPTY_AGREEMENTS } from '../components/auth/agreementItems'
 import SignupAgreements from '../components/auth/SignupAgreements'
 import UsernameField from '../components/auth/UsernameField'
-import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
+import { startMailWait } from '../components/auth/verificationMailWait'
+import { Button, ErrorNotice, FIELD_CLASS, PasswordInput } from '../components/ui'
 import { useAuth } from '../context/authState'
 import {
     LOGIN_ID_HINT,
@@ -109,6 +110,9 @@ export default function SignupPage() {
             return
         }
 
+        // 가입과 함께 서버가 인증 메일 발송. 인증 대기 화면에서 받기도 전에 다시 보내 한도를 쓰지 않도록 대기 시작
+        startMailWait()
+
         // 가입 직후 같은 자격 증명으로 로그인해 이메일 인증 대기 화면으로 이어 간다. 로그인에 실패하면 로그인 화면 안내로 돌아간다.
         try {
             const response = await api.post('/api/auth/login', credentials)
@@ -160,13 +164,12 @@ export default function SignupPage() {
                     : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. {LOGIN_ID_HINT}</p>}
 
                 <label htmlFor="signup-password" className="mt-4 block text-title font-semibold">비밀번호</label>
-                <input
+                <PasswordInput
                     id="signup-password"
-                    type="password"
+                    className="mt-2"
                     value={formData.password}
                     onChange={(e) => update('password', e.target.value)}
                     onBlur={() => touch('password')}
-                    className={FIELD}
                     autoComplete="new-password"
                     aria-invalid={Boolean(shown.password)}
                     aria-describedby="signup-password-note"

@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import naverButton from '../../assets/social/NAVER_login_KR/NAVER_login_Light_KR_green_center_H48.png'
 import useSocialProviders from '../../hooks/useSocialProviders'
 import { socialStartUrl } from '../../utils/socialLogin'
+import { Skeleton } from '../ui'
 import { GoogleMark, KakaoSymbol } from './SocialMarks'
 
 const BUTTON = 'block h-12 w-full overflow-hidden rounded-lg'
@@ -45,10 +47,58 @@ const BUTTONS = {
     kakao: KakaoButton,
 }
 
-// 켜진 제공자의 버튼과 "또는" 구분선. 켜진 제공자가 없거나 아직 모르면 아무것도 그리지 않아 이메일 로그인만 남음
+// 지난 방문에서 본 제공자 수. 처음이면 지원하는 제공자 모두가 켜진 것으로 보고 자리 확보
+const COUNT_KEY = 'wavespace_social_provider_count'
+
+const readCount = () => {
+    try {
+        const stored = localStorage.getItem(COUNT_KEY)
+        const count = stored === null ? NaN : Number(stored)
+        return Number.isInteger(count) && count >= 0 ? count : Object.keys(BUTTONS).length
+    } catch {
+        return Object.keys(BUTTONS).length
+    }
+}
+
+function Divider() {
+    return (
+        <div className="mt-5 flex items-center gap-3 text-sm text-mb-text-2">
+            <span className="h-px flex-1 bg-mb-border" />
+            또는
+            <span className="h-px flex-1 bg-mb-border" />
+        </div>
+    )
+}
+
+// 켜진 제공자의 버튼과 "또는" 구분선. 켜진 제공자가 없으면 아무것도 그리지 않아 이메일 로그인만 남음.
+// 목록을 받는 동안에는 같은 높이의 자리를 먼저 잡아 아래 입력칸이 뒤늦게 밀려 내려가지 않도록 방지
 export default function SocialLoginButtons({ redirect }) {
     const providers = useSocialProviders()
-    if (!providers?.length) return null
+    const [expected] = useState(readCount)
+
+    useEffect(() => {
+        if (!providers) return
+        try {
+            localStorage.setItem(COUNT_KEY, String(providers.length))
+        } catch {
+            // 저장하지 못하면 다음 방문도 기본 자리로 시작
+        }
+    }, [providers])
+
+    if (!providers) {
+        if (!expected) return null
+        return (
+            <div aria-hidden="true">
+                <div className="mt-5 flex flex-col gap-2">
+                    {Array.from({ length: expected }, (_, index) => (
+                        <Skeleton key={index} height={48} borderRadius={8} inline containerClassName="flex" />
+                    ))}
+                </div>
+                <Divider />
+            </div>
+        )
+    }
+    if (!providers.length) return null
 
     return (
         <>
@@ -58,11 +108,7 @@ export default function SocialLoginButtons({ redirect }) {
                     return <Button key={provider} href={socialStartUrl(provider, { redirect })} />
                 })}
             </div>
-            <div className="mt-5 flex items-center gap-3 text-sm text-mb-text-2">
-                <span className="h-px flex-1 bg-mb-border" />
-                또는
-                <span className="h-px flex-1 bg-mb-border" />
-            </div>
+            <Divider />
         </>
     )
 }

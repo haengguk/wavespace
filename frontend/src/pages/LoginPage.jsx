@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import SocialLoginButtons from '../components/auth/SocialLoginButtons'
-import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
+import { Button, ErrorNotice, FIELD_CLASS, PasswordInput } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
@@ -113,12 +113,11 @@ export default function LoginPage() {
                 />
 
                 <label htmlFor="login-password" className="mt-4 block text-title font-semibold">비밀번호</label>
-                <input
+                <PasswordInput
                     id="login-password"
-                    type="password"
+                    className="mt-2"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className={FIELD}
                     autoComplete="current-password"
                     required
                 />

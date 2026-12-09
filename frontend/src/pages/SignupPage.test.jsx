@@ -62,6 +62,21 @@ describe('SignupPage', () => {
         expect(api.post).toHaveBeenCalledWith('/api/auth/login', { loginId: 'wave_fan', password: 'secret-pass' })
         expect(context.login).toHaveBeenCalledWith(auth)
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/verify-email/pending'))
+        // 가입과 함께 보낸 인증 메일을 곧바로 다시 보내지 않도록 대기 화면의 재전송 대기 시작
+        expect(Number(sessionStorage.getItem('wavespace_verify_mail_wait_until'))).toBeGreaterThan(Date.now())
+    })
+
+    it('비밀번호 보기 단추로 입력한 값을 확인해도 칸을 벗어난 것으로 보지 않음', async () => {
+        const { events } = renderWithProviders(<SignupPage />, { route: '/signup' })
+        const password = screen.getByLabelText('비밀번호')
+
+        await events.type(password, 'abc')
+        await events.click(screen.getByRole('button', { name: '비밀번호 보기' }))
+
+        expect(password).toHaveAttribute('type', 'text')
+        expect(password).toHaveFocus()
+        expect(password).toHaveAttribute('aria-invalid', 'false')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     it('쓸 수 없는 사용자 이름은 입력칸 아래에 알리고 제출하지 않음', async () => {

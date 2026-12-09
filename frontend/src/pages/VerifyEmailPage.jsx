@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
+import MailWaitStatus from '../components/auth/MailWaitStatus'
+import useVerificationMailWait, { MAIL_RATE_LIMITED_TEXT, retryAfterSeconds } from '../components/auth/verificationMailWait'
 import { Button, ErrorNotice } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { postAuthMessage } from '../utils/authChannel'
@@ -12,6 +14,15 @@ import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
 
 const EMAIL_TAKEN = 409
+const WAIT_STATUS_ID = 'verify-mail-wait'
+const SERVER_ERROR = 500
+const TOO_MANY_REQUESTS = 429
+
+// 응답이 없거나 5xx·429면 같은 링크로 다시 시도할 수 있음. 그 밖의 4xx는 만료·사용된 링크
+const isRetryable = (error) => {
+    const code = error.response?.status
+    return !code || code >= SERVER_ERROR || code === TOO_MANY_REQUESTS
+}
 
 // 인증 링크를 열면 곧바로 확인. 링크는 한 번만 쓸 수 있어 개발 모드 이중 실행에서도 요청은 한 번만 보냄
 export default function VerifyEmailPage() {
@@ -24,37 +35,63 @@ export default function VerifyEmailPage() {
     const [status, setStatus] = useState(token ? 'verifying' : 'invalid')
     const [sending, setSending] = useState(false)
     const [resendError, setResendError] = useState('')
+    const [retrying, setRetrying] = useState(false)
+    // 다시 시도가 실패한 횟수. 같은 화면에 머물러도 실패할 때마다 안내를 새로 읽히도록 키로 사용
+    const [failedRetries, setFailedRetries] = useState(0)
+    // 429의 Retry-After로 걸린 대기인지. 대기가 끝나면 안내도 함께 사라짐
+    const [limited, setLimited] = useState(false)
+    const mailWait = useVerificationMailWait()
+    const waiting = mailWait.remaining > 0
+
+    const verify = useCallback(() => api.post('/api/auth/email/verify', { token })
+        .then(() => {
+            // 이 탭과 인증 대기 화면을 띄워 둔 다른 탭이 바로 다음 화면으로 넘어가도록 알림
+            updateUser({ emailVerified: true, emailVerificationPending: false })
+            postAuthMessage('email-verified')
+            setStatus('success')
+        })
+        .catch((error) => {
+            logError('이메일 인증에 실패했습니다.', error)
+            if (error.response?.status === EMAIL_TAKEN) setStatus('taken')
+            else if (isRetryable(error)) setStatus('error')
+            else setStatus('invalid')
+        }), [token, updateUser])
 
     useEffect(() => {
         if (!token || started.current) return
         started.current = true
-        api.post('/api/auth/email/verify', { token })
-            .then(() => {
-                // 이 탭과 인증 대기 화면을 띄워 둔 다른 탭이 바로 다음 화면으로 넘어가도록 알림
-                updateUser({ emailVerified: true, emailVerificationPending: false })
-                postAuthMessage('email-verified')
-                setStatus('success')
-            })
-            .catch((error) => {
-                logError('이메일 인증에 실패했습니다.', error)
-                const code = error.response?.status
-                if (code === EMAIL_TAKEN) setStatus('taken')
-                else if (code === 400) setStatus('invalid')
-                else setStatus('error')
-            })
-    }, [token, updateUser])
+        verify()
+    }, [token, verify])
+
+    // 실패 화면에 머문 채 단추에서 진행을 보여 줌. 화면이 통째로 바뀌며 초점을 잃지 않도록 방지
+    const retry = async () => {
+        setRetrying(true)
+        await verify()
+        setFailedRetries((count) => count + 1)
+        setRetrying(false)
+    }
 
     const resend = async () => {
+        if (waiting) return
         setSending(true)
         setResendError('')
         try {
             await api.post('/api/users/me/email/verification')
+            setLimited(false)
+            mailWait.start()
             toast('인증 메일을 보냈습니다. 메일함을 확인해 주세요.')
         } catch (error) {
             logError('인증 메일을 다시 보내지 못했습니다.', error)
-            setResendError(isRateLimited(error)
+            // 429에 Retry-After가 있으면 그만큼 보내기를 막고 남은 시간으로 안내. 헤더가 없으면 서버 문구
+            const seconds = isRateLimited(error) ? retryAfterSeconds(error) : 0
+            if (seconds) {
+                setLimited(true)
+                mailWait.start(seconds)
+                return
+            }
+            setResendError(error.response?.data?.message || (isRateLimited(error)
                 ? rateLimitMessage(error, '인증 메일 요청')
-                : error.response?.data?.message || '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                : '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'))
         } finally {
             setSending(false)
         }
@@ -63,8 +100,17 @@ export default function VerifyEmailPage() {
     // 로그인한 사람만 서버에서 다시 보낼 수 있음. 아니면 로그인 뒤 프로필 안내 띠에서 이어 감
     const resendAction = user ? (
         <>
-            <Button loading={sending} onClick={resend} className="mt-5 w-full">인증 메일 다시 보내기</Button>
-            <ErrorNotice className="mt-3">{resendError}</ErrorNotice>
+            <Button
+                loading={sending}
+                disabled={waiting}
+                onClick={resend}
+                aria-describedby={waiting ? WAIT_STATUS_ID : undefined}
+                className="mt-5 w-full"
+            >
+                인증 메일 다시 보내기
+            </Button>
+            <ErrorNotice className="mt-3">{resendError || (limited && waiting ? MAIL_RATE_LIMITED_TEXT : '')}</ErrorNotice>
+            <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} />
         </>
     ) : (
         <>
@@ -114,10 +160,14 @@ export default function VerifyEmailPage() {
     if (status === 'error') {
         return (
             <AuthCard title="인증하지 못했습니다">
-                <p role="alert" className="mt-3 text-body leading-relaxed text-mb-text-2">
-                    서버에 연결하지 못했습니다. 잠시 뒤에 이 링크를 다시 열어 주세요.
+                <p key={failedRetries} role="alert" className="mt-3 text-body leading-relaxed text-mb-text-2">
+                    {failedRetries ? '다시 시도했지만 서버에 연결하지 못했습니다.' : '서버에 연결하지 못했습니다.'}
+                    {' '}잠시 뒤에 다시 시도해 주세요.
                 </p>
-                <Button to="/" variant="secondary" className="mt-5 w-full">홈으로</Button>
+                <Button loading={retrying} onClick={retry} className="mt-5 w-full">
+                    {retrying ? '다시 시도하는 중' : '다시 시도'}
+                </Button>
+                <Button to="/" variant="secondary" className="mt-2 w-full">홈으로</Button>
             </AuthCard>
         )
     }

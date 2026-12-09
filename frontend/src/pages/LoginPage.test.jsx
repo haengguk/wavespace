@@ -68,6 +68,19 @@ describe('LoginPage', () => {
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
     })
 
+    it('비밀번호를 보이게 바꿔도 같은 값으로 로그인', async () => {
+        api.post.mockRejectedValue(httpError(401))
+        const { events } = renderWithProviders(<LoginPage />, { route: '/login' })
+
+        await events.type(screen.getByLabelText('비밀번호'), 'secret-pass')
+        await events.click(screen.getByRole('button', { name: '비밀번호 보기' }))
+        expect(screen.getByLabelText('비밀번호')).toHaveAttribute('type', 'text')
+        await events.type(screen.getByLabelText('아이디 또는 이메일'), 'listener')
+        await events.click(screen.getByRole('button', { name: '로그인' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/auth/login', { loginId: 'listener', password: 'secret-pass' })
+    })
+
     it('이메일 인증 전 계정은 온보딩보다 먼저 인증 대기 화면으로 보냄', async () => {
         api.post.mockResolvedValue({ data: {
             accessToken: 'token',
