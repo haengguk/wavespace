@@ -33,7 +33,7 @@ function MobileTopProgress() {
     const { current, duration } = usePlayerProgress()
     const progress = duration > 0 ? Math.min(current / duration, 1) : 0
     return (
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-mb-border md:hidden">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-mb-border lg:hidden">
             <div className="h-full origin-left bg-mb-accent" style={{ transform: `scaleX(${progress})` }} />
         </div>
     )
@@ -159,7 +159,8 @@ export default function PlayerBar({
         }
     }, [queueOpen])
 
-    // 현재 재생 곡 평가 창 열기. 기존 리뷰가 있으면 수정 모드로 연결
+    // 현재 재생 곡 평가 창 열기. 기존 리뷰가 있으면 수정 모드로 연결.
+    // 조회 중에는 시트를 열어 둔 채 단추에 로딩 표시, 조회 실패 시 새 평가로 열면 기존 리뷰와 중복되므로 창을 열지 않음
     const openRateCurrent = async () => {
         if (!user) {
             setSheetOpen(false)
@@ -167,7 +168,6 @@ export default function PlayerBar({
             return
         }
         if (ratingLoading || !item?.id) return
-        setSheetOpen(false)
         setRatingLoading(true)
         let myReview = null
         let listenCount = 0
@@ -184,9 +184,12 @@ export default function PlayerBar({
             }
         } catch (fetchError) {
             logError('Failed to check review status from player', fetchError)
+            toast('평가 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+            return
         } finally {
             setRatingLoading(false)
         }
+        setSheetOpen(false)
         setRateModal({ item, myReview, listenCount })
     }
 
@@ -196,7 +199,7 @@ export default function PlayerBar({
         try {
             if (myReview) {
                 await api.put(`/api/reviews/${myReview.id}`, { rating, headline, comment })
-                pendingToastRef.current = '리뷰를 수정했습니다'
+                pendingToastRef.current = '평가를 수정했습니다'
             } else {
                 const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
                 await api.post('/api/reviews', {
@@ -209,7 +212,7 @@ export default function PlayerBar({
                     comment,
                     ...listenFields,
                 })
-                pendingToastRef.current = listen ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다'
+                pendingToastRef.current = listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다'
             }
         } catch (submitError) {
             logError('Player review submit failed', submitError)
@@ -233,7 +236,7 @@ export default function PlayerBar({
                 <MobileTopProgress />
 
                 {/* 모바일 축소 바: 곡 제목이 압착되지 않도록 좌측 정보 영역을 넓히고 누르면 재생 시트 확장 */}
-                <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-3 md:hidden">
+                <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-3 lg:hidden">
                     <button
                         type="button"
                         onClick={() => setSheetOpen(true)}
@@ -277,8 +280,8 @@ export default function PlayerBar({
                     </div>
                 </div>
 
-                {/* 데스크톱 3열 플레이어 바 */}
-                <div className="mx-auto hidden h-[84px] max-w-[1200px] grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] items-center gap-6 px-6 md:grid">
+                {/* 데스크톱 3열 플레이어 바. 오른쪽 열은 조작부 너비 아래로 줄지 않아 가운데 탐색 막대를 덮지 않음, 좁으면 제목 열이 줄어듦 */}
+                <div className="mx-auto hidden h-[84px] max-w-[1200px] grid-cols-[minmax(0,1fr)_minmax(240px,440px)_minmax(max-content,1fr)] items-center gap-6 px-6 lg:grid">
                     <div className="flex min-w-0 items-center gap-3">
                         <CoverArt src={item.cover} alt="" size={48} className="shrink-0" />
                         <div className="min-w-0">
@@ -296,7 +299,7 @@ export default function PlayerBar({
 
                     <div className="flex min-w-0 flex-col items-center gap-1 py-1">
                         <div className="flex items-center gap-1">
-                            <button type="button" onClick={onPrev} aria-label="이전 곡" className={`${ICON_BUTTON} md:h-10 md:w-10`}>
+                            <button type="button" onClick={onPrev} aria-label="이전 곡" className={`${ICON_BUTTON} lg:h-10 lg:w-10`}>
                                 <SkipBack className="h-5 w-5 fill-current" aria-hidden="true" />
                             </button>
                             <button
@@ -311,7 +314,7 @@ export default function PlayerBar({
                                         : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
                                 </span>
                             </button>
-                            <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={`${ICON_BUTTON} md:h-10 md:w-10`}>
+                            <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={`${ICON_BUTTON} lg:h-10 lg:w-10`}>
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
                             </button>
                         </div>
@@ -409,7 +412,8 @@ export default function PlayerBar({
                         >
                             <Repeat className="h-5 w-5" aria-hidden="true" />
                         </button>
-                        <div className="hidden items-center [@media(hover:hover)]:md:flex">
+                        {/* 음량 막대는 1280px 이상에서만. 1024~1279px은 오른쪽 열을 줄여 제목 열 확보 */}
+                        <div className="hidden items-center [@media(hover:hover)]:xl:flex">
                             <button
                                 type="button"
                                 onClick={onToggleMute}

@@ -121,7 +121,7 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
                 <div
                     aria-hidden="true"
                     onClick={closePanel}
-                    className={`${open ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 bg-black/40 md:hidden`}
+                    className={`${open ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 bg-black/40 lg:hidden`}
                 />
             )}
             {(open || closing) && (

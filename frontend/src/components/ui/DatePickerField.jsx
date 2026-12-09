@@ -29,19 +29,22 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
     const popoverId = useId()
     const buttonRef = useRef(null)
     const popoverRef = useRef(null)
+    const openRef = useRef(false)
     const [opened, setOpened] = useState(false)
     const [popoverOpen, setPopoverOpen] = useState(false)
     const selected = toDate(value)
 
-    // 최상위 층은 기준 요소가 없어 열 때마다 단추 아래(자리가 모자라면 위)에 직접 배치
+    // 최상위 층은 기준 요소가 없어 열 때마다 단추 아래(자리가 모자라면 위)에 직접 배치.
+    // 가상 키보드로 보이는 높이가 줄면 달력이 잘리지 않도록 높이 상한을 보이는 영역 기준으로 다시 지정
     const place = useCallback(() => {
         const button = buttonRef.current
         const popover = popoverRef.current
         if (!button || !popover) return
         const rect = button.getBoundingClientRect()
-        const { offsetWidth: width, offsetHeight: height } = popover
         const viewportH = window.visualViewport?.height ?? window.innerHeight
         const viewportW = window.visualViewport?.width ?? window.innerWidth
+        popover.style.maxHeight = `${viewportH - EDGE * 2}px`
+        const { offsetWidth: width, offsetHeight: height } = popover
         const below = rect.bottom + GAP
         const top = below + height <= viewportH - EDGE ? below : Math.max(EDGE, rect.top - GAP - height)
         const left = Math.min(Math.max(EDGE, rect.left), Math.max(EDGE, viewportW - width - EDGE))
@@ -62,20 +65,36 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
         }
     }, [popoverOpen, place])
 
+    // 열리면 선택한 날(없으면 오늘·첫 선택 가능 날)로 초점 이동. 달력은 처음 열 때 늦게 불러와 준비 완료 시점에도 한 번 더 시도
+    const focusDay = useCallback(() => {
+        const popover = popoverRef.current
+        if (!openRef.current || !popover) return
+        const day = popover.querySelector('button.rdp-day_button[tabindex="0"]')
+            ?? popover.querySelector('button.rdp-day_button:not([disabled])')
+        day?.focus({ preventScroll: true })
+    }, [])
+
+    const handleReady = useCallback(() => {
+        place()
+        focusDay()
+    }, [place, focusDay])
+
     const mountPopover = useCallback((node) => {
         popoverRef.current = node
         if (!node) return undefined
         const handleToggle = (event) => {
             const isOpen = event.newState === 'open'
+            openRef.current = isOpen
             setPopoverOpen(isOpen)
             if (isOpen) {
                 setOpened(true)
                 place()
+                focusDay()
             }
         }
         node.addEventListener('toggle', handleToggle)
         return () => node.removeEventListener('toggle', handleToggle)
-    }, [place])
+    }, [place, focusDay])
 
     const select = (date) => {
         if (date) onChange(toIso(date))
@@ -118,7 +137,7 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
                             disabled={hidden}
                             startMonth={toDate(min)}
                             endMonth={toDate(max)}
-                            onReady={place}
+                            onReady={handleReady}
                         />
                     </Suspense>
                 )}

@@ -48,7 +48,7 @@ export default function NotificationPanel({ id, state = 'open', onExitEnd }) {
             aria-labelledby={`${id}-title`}
             data-state={state}
             onAnimationEnd={(event) => { if (state === 'closed' && event.target === event.currentTarget) onExitEnd?.() }}
-            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface data-[state=closed]:pointer-events-none max-md:fixed max-md:inset-x-0 max-md:top-16 max-md:mt-0 max-md:w-auto max-md:origin-top max-md:rounded-none max-md:border-x-0"
+            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface data-[state=closed]:pointer-events-none max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:mt-0 max-lg:w-auto max-lg:origin-top max-lg:rounded-none max-lg:border-x-0"
         >
             <h2 id={`${id}-title`} className="shrink-0 border-b border-mb-border px-4 py-3 text-lead font-semibold text-mb-text">알림</h2>
             <div className="max-h-[min(520px,calc(100dvh-140px))] overflow-y-auto overscroll-contain">

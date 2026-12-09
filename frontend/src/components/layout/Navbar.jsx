@@ -150,7 +150,7 @@ export default function Navbar() {
         const drawer = sheetRef.current
         drawer?.focus({ preventScroll: true })
 
-        const inertTargets = Array.from(document.querySelectorAll('main, footer, nav[aria-label="하단 메뉴"]'))
+        const inertTargets = Array.from(document.querySelectorAll('main, footer, nav[aria-label="하단 메뉴"], [role="region"][aria-label="미리듣기 플레이어"]'))
         inertTargets.forEach((el) => { el.inert = true })
         const prevOverflow = document.body.style.overflow
         document.body.style.overflow = 'hidden'
@@ -240,7 +240,7 @@ export default function Navbar() {
         return (
             <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
                 <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:px-6">
-                    <Link to="/" className="shrink-0 rounded" aria-label={`${SITE_NAME} 홈`}>
+                    <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded" aria-label={`${SITE_NAME} 홈`}>
                         <BrandLogo height={28} alt="" busy={pageBusy} />
                     </Link>
                     <Button variant="ghost" size="sm" onClick={handleLogout}>
@@ -255,14 +255,15 @@ export default function Navbar() {
     return (
         <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
-                <Link to="/" onClick={closeSheetImmediate} className="shrink-0 rounded md:mr-2" aria-label={`${SITE_NAME} 홈`}>
+                <Link to="/" onClick={closeSheetImmediate} className="inline-flex h-11 shrink-0 items-center rounded lg:mr-2" aria-label={`${SITE_NAME} 홈`}>
                     <BrandLogo height={24} alt="" busy={pageBusy} className="sm:hidden" />
                     <BrandLogo height={28} alt="" busy={pageBusy} className="hidden sm:flex" />
                 </Link>
 
                 {!onLanding && <SearchTrigger onOpen={() => setPaletteOpen(true)} />}
 
-                <nav aria-label="주요 메뉴" className="hidden items-center gap-1 md:flex">
+                {/* 데스크톱 메뉴는 1024px부터. 그 아래는 메뉴 6개와 로그인 단추가 한 줄에 들어가지 않아 모바일 헤더·하단 탭 유지 */}
+                <nav aria-label="주요 메뉴" className="hidden items-center gap-1 lg:flex">
                     <MusicMenu linkClassName={desktopNavLinkClass} />
                     {NAV_LINKS.map((link) => (
                         <NavLink key={link.path} to={link.path} className={desktopMenuLinkClass}>
@@ -277,8 +278,7 @@ export default function Navbar() {
                     )}
                 </nav>
 
-                <div className="ml-auto hidden items-center gap-2 md:flex">
-                    {!onLanding && <SearchIconButton onOpen={() => setPaletteOpen(true)} className="hidden md:flex lg:hidden" />}
+                <div className="ml-auto hidden items-center gap-2 lg:flex">
                     {loading ? (
                         // 세션 복구 중에는 로그인·가입 단추가 번쩍이지 않도록 같은 크기의 빈 자리 유지
                         <div className="h-11 w-[164px]" aria-hidden="true" />
@@ -336,7 +336,7 @@ export default function Navbar() {
                 </div>
 
                 {/* 모바일 상단 우측: 통합 검색(음악·회원·리스트), 알림, 메뉴 */}
-                <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:hidden">
+                <div className="ml-auto flex items-center gap-0.5 sm:gap-1 lg:hidden">
                     {!onLanding && (
                         <SearchIconButton
                             onOpen={() => {
@@ -363,6 +363,7 @@ export default function Navbar() {
                         }}
                         aria-label={`${sheetOpen ? '메뉴 닫기' : '메뉴 열기'}${isAdmin && pendingReports > 0 ? `, 신고 처리 대기 ${pendingReports}건` : ''}`}
                         aria-expanded={sheetOpen}
+                        aria-controls={sheetOpen ? 'mobile-menu' : undefined}
                         className="mb-tap relative flex h-11 w-11 items-center justify-center rounded-lg text-mb-text hover:bg-mb-surface-2 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mb-accent"
                     >
                         <span key={sheetOpen ? 'close' : 'menu'} className="mb-play-swap flex items-center justify-center">
@@ -386,18 +387,20 @@ export default function Navbar() {
 
             {(sheetOpen || sheetClosing) && (
                 <>
+                    {/* 미리듣기 막대(z-45)·하단 탭까지 덮어 드로어가 열린 동안 아래 조작 차단 */}
                     <div
                         aria-hidden="true"
                         onClick={closeSheet}
-                        className={`${sheetOpen ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 z-40 bg-black/35 md:hidden`}
+                        className={`${sheetOpen ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 z-[46] bg-black/35 lg:hidden`}
                     />
                     <nav
                         ref={sheetRef}
+                        id="mobile-menu"
                         tabIndex={-1}
                         aria-label="모바일 메뉴"
                         onClick={(event) => { if (event.target.closest('a')) closeSheetImmediate() }}
                         onAnimationEnd={(event) => { if (!sheetOpen && event.target === event.currentTarget) setSheetClosing(false) }}
-                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 focus:outline-none md:hidden`}
+                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 focus:outline-none lg:hidden`}
                     >
                         <MusicSheetLinks excludeBrowse />
                         <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">

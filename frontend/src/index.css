@@ -321,7 +321,8 @@ html[data-player] {
 html[data-player][data-bottom-nav] {
   --mb-player-h: 65px;
 }
-@media (min-width: 768px) {
+/* 하단 탭·축소 미리듣기 막대는 1024px 미만(Navbar·MobileBottomNav·PlayerBar의 lg 전환과 같은 기준) */
+@media (min-width: 1024px) {
   html[data-bottom-nav] {
     --mb-bottom-nav-h: 0px;
     --mb-player-safe-pb: env(safe-area-inset-bottom);
@@ -332,6 +333,11 @@ html[data-player][data-bottom-nav] {
   }
 }
 body { padding-bottom: var(--mb-bottom-h); }
+/* 키보드 초점·앵커 이동이 고정 머리글(64px)과 하단 탭·미리듣기 막대 아래로 숨지 않도록 스크롤 여백 확보 */
+html {
+  scroll-padding-top: calc(4rem + 8px);
+  scroll-padding-bottom: calc(var(--mb-bottom-h) + 8px);
+}
 
 /* 탐색·음량 막대: 4px 트랙의 지나온 부분은 코발트, 남은 부분은 입력칸과 같은 3:1 회색.
    포인터 기기에서는 올리거나 잡거나 포커스할 때만 손잡이를 보이고, 터치 기기에서는 44px 터치 영역과 손잡이 상시 표시 */
@@ -765,10 +771,14 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 
 /* 들은 날 달력: 최상위 층 popover라 위치는 DatePickerField가 fixed 좌표로 지정. 열림·닫힘은 @starting-style로 처리 */
+/* 짧은 화면에서 잘리지 않도록 높이 상한과 내부 스크롤. 열 때 DatePickerField가 보이는 영역 높이로 다시 지정 */
 .mb-date-popover {
   position: fixed;
   inset: auto;
   margin: 0;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   border: 1px solid var(--mb-border);
   border-radius: 8px;

@@ -281,9 +281,9 @@ export default function ReviewDialog({ title, placeholder = '이 곡에 대한 �
                                     </div>
                                 </div>
 
-                                {/* 평점과 들은 기록을 한 줄에 나란히. 360px 좁은 화면에서는 날짜 버튼이 줄바꿈되지 않도록 세로 배치 */}
-                                <div className="mt-4 grid grid-cols-1 items-start gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:gap-x-5">
-                                    <div>
+                                {/* 평점은 한 줄 전체, 들은 날·다시 들음은 640px부터 두 칸. 대화상자 본문 폭(약 510px)에서 세 칸은 날짜 칸이 잘려 쓰지 않음 */}
+                                <div className="mt-4 grid grid-cols-1 items-start gap-y-3 sm:grid-cols-2 sm:gap-x-5">
+                                    <div className="sm:col-span-2">
                                         <div className="mb-1 flex items-baseline justify-between gap-3">
                                             <p className="text-title font-semibold">평점</p>
                                             <p aria-hidden="true" className="text-sm tabular-nums text-mb-text-2">{rating > 0 ? `${formatRating(rating)} / 5` : ''}</p>
