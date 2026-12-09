@@ -14,6 +14,8 @@ import PostRows from '../components/profile/PostRows'
 import ProfileHeader, { ProfileHeaderSkeleton } from '../components/profile/ProfileHeader'
 import { PROFILE_CONTAINER } from '../components/profile/profileLayout'
 import ProfilePicks from '../components/profile/ProfilePicks'
+import TasteMatchCard from '../components/profile/TasteMatchCard'
+import { useTasteMatch } from '../components/profile/useTasteMatch'
 import { Button, EmptyState, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { logError } from '../utils/logError'
 import { patchCachedUserSummary } from '../utils/userSummary'
@@ -49,6 +51,7 @@ function UserProfileView({ userId }) {
     const [retryKey, setRetryKey] = useState(0)
     const reviews = usePagedList(activeTab === 'reviews' ? `/api/users/${userId}/reviews` : null)
     const posts = usePagedList(activeTab === 'posts' ? `/api/users/${userId}/posts` : null)
+    const tasteMatch = useTasteMatch(userId)
 
     useEffect(() => {
         let active = true
@@ -153,6 +156,7 @@ function UserProfileView({ userId }) {
                 {activeTab === 'reviews' && !(reviews.loading && reviews.items.length === 0) && !(reviews.error && reviews.items.length === 0) && (
                     reviews.items.length > 0 ? (
                         <>
+                        <TasteMatchCard match={tasteMatch} className="mb-4" />
                         <RatingSummaryCard url={`/api/users/${userId}/rating-stats`} className="mb-4" />
                         <ul className="space-y-3">
                             {reviews.items.map((review) => (
