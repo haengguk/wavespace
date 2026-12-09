@@ -173,33 +173,36 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         return () => window.clearTimeout(anchor.timer)
     }, [])
 
+    // 목록을 다시 받으면 읽은 페이지 수만큼 요청이 나가므로 좋아요는 그 댓글만 낙관적으로 뒤집음
+    const flipLike = (commentId) => setComments((prev) => prev.map((comment) => (
+        comment.id === commentId
+            ? { ...comment, liked: !comment.liked, likeCount: Math.max((comment.likeCount || 0) + (comment.liked ? -1 : 1), 0) }
+            : comment
+    )))
+
     const handleCommentLike = async (commentId) => {
         if (!user) {
             goLogin()
             return
         }
 
-        const previousComments = [...comments]
         setCommentError('')
-        setComments((prev) =>
-            prev.map((comment) =>
-                comment.id === commentId
-                    ? {
-                        ...comment,
-                        liked: !comment.liked,
-                        likeCount: Math.max((comment.likeCount || 0) + (comment.liked ? -1 : 1), 0),
-                    }
-                    : comment
-            )
-        )
+        flipLike(commentId)
 
         try {
-            await api.post(`${commentsUrl}/${commentId}/like`)
-            fetchComments()
+            const res = await api.post(`${commentsUrl}/${commentId}/like`)
+            // 응답에 좋아요 상태가 오면 그 값으로 확정, 본문이 없으면 뒤집은 값 유지
+            const result = res?.data
+            if (typeof result?.liked === 'boolean' && typeof result?.likeCount === 'number') {
+                setComments((prev) => prev.map((comment) => (
+                    comment.id === commentId ? { ...comment, liked: result.liked, likeCount: result.likeCount } : comment
+                )))
+            }
         } catch (err) {
             logError(err)
             setCommentError('댓글 좋아요 처리에 실패했습니다.')
-            setComments(previousComments)
+            // 그 사이 추가·수정된 다른 댓글을 덮어쓰지 않도록 이 댓글만 되돌림
+            flipLike(commentId)
         }
     }
 

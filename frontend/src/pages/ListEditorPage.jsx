@@ -27,6 +27,28 @@ const MAX_DESCRIPTION = 1000
 const MAX_NOTE = 300
 // 저장됨 표시를 잠깐 보여 준 뒤 이동
 const DONE_HOLD_MS = 500
+// 새 항목 추가 요청 동시 개수. 서버가 리스트 행을 잠가 차례로 붙이고, 최종 순서는 뒤의 순서 저장이 정함
+const ADD_CONCURRENCY = 4
+
+// 작업을 limit개씩 동시에 실행. 하나가 실패하면 새 작업은 시작하지 않고, 진행 중인 작업이 끝난 뒤 첫 오류를 던짐.
+// 끝난 작업의 결과는 각 작업이 이미 반영했으므로 다시 저장할 때 같은 항목을 또 추가하지 않음
+async function runLimited(tasks, limit) {
+    let next = 0
+    let failure = null
+    const worker = async () => {
+        while (!failure && next < tasks.length) {
+            const task = tasks[next]
+            next += 1
+            try {
+                await task()
+            } catch (error) {
+                if (!failure) failure = { error }
+            }
+        }
+    }
+    await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker))
+    if (failure) throw failure.error
+}
 
 const signatureOf = (title, description, options, items) =>
     JSON.stringify([title, description, options, items.map((item) => [itemKey(item), item.note])])
@@ -353,22 +375,21 @@ function ListEditor({ listId }) {
                 setCreatedId(id)
             }
 
-            const newCount = items.filter((entry) => !entry.itemId).length
+            const added = items.filter((entry) => !entry.itemId)
+            const newCount = added.length
+            const addedIds = new Map()
             let addedDone = 0
             if (newCount > 1) setSaveProgress({ done: 0, total: newCount })
-            const order = []
-            for (const item of items) {
-                const note = item.note.trim() || null
-                let itemId = item.itemId
-                if (!itemId) {
-                    const res = await api.post(`/api/lists/${id}/items`, { type: item.type, itunesId: item.itunesId, note })
-                    itemId = res.data.itemId
-                    addedDone += 1
-                    if (newCount > 1) setSaveProgress({ done: addedDone, total: newCount })
-                    setItems((prev) => prev.map((entry) => (entry.uid === item.uid ? { ...entry, itemId } : entry)))
-                }
-                order.push({ itemId, note })
-            }
+            await runLimited(added.map((item) => async () => {
+                const res = await api.post(`/api/lists/${id}/items`, { type: item.type, itunesId: item.itunesId, note: item.note.trim() || null })
+                const { itemId } = res.data
+                addedIds.set(item.uid, itemId)
+                addedDone += 1
+                if (newCount > 1) setSaveProgress({ done: addedDone, total: newCount })
+                setItems((prev) => prev.map((entry) => (entry.uid === item.uid ? { ...entry, itemId } : entry)))
+            }), ADD_CONCURRENCY)
+            // 추가가 끝난 순서와 상관없이 화면 순서대로 보냄
+            const order = items.map((item) => ({ itemId: item.itemId ?? addedIds.get(item.uid), note: item.note.trim() || null }))
             if (!createdNow || order.length > 0) {
                 await api.put(`/api/lists/${id}/items`, order)
             }

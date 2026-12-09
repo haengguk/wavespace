@@ -111,6 +111,10 @@ export default function ListBannerPicker({ value, onChange }) {
                     className={`group relative aspect-[16/9] overflow-hidden rounded-lg bg-mb-surface-2 ${dragging ? 'outline outline-2 outline-offset-2 outline-mb-accent' : ''}`}
                 >
                     <img src={value.url} alt="배너 미리보기" className="h-full w-full object-cover" />
+                    {/* 리스트 상세 배너는 16:5에 높이 240px 상한이라 가장 넓은 폭(1152px)에서 가운데 약 37%만 보임.
+                        어느 화면에서나 보이는 그 띠 밖(위·아래 각 31.5%)을 어둡게 */}
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[31.5%] bg-black/40" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[31.5%] bg-black/40" />
                     {/* 포인터를 올리거나 단추에 초점이 오면 나타남. 호버가 없는 터치 기기는 늘 보임 */}
                     <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                         <button type="button" onClick={openPicker} className={OVERLAY_BUTTON} aria-describedby={error ? errorId : undefined}>변경</button>
@@ -132,6 +136,7 @@ export default function ListBannerPicker({ value, onChange }) {
                 </button>
             )}
 
+            {value && <p className="mt-2 text-sm text-mb-text-2">리스트 화면에서 늘 보이는 부분은 밝은 띠입니다. 좁은 화면에서는 위아래가 조금 더 보입니다.</p>}
             <ErrorNotice id={errorId} className="mt-2">{error}</ErrorNotice>
         </div>
     )

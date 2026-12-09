@@ -1,0 +1,62 @@
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../../api/axios'
+import { renderWithProviders } from '../../test/render'
+import CommentSection from './CommentSection'
+
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+const COMMENTS = [
+    { id: 1, content: '첫 댓글', username: 'listener', userId: 7, likeCount: 2, liked: false, createdAt: '2026-12-01T10:00:00' },
+    { id: 2, content: '둘째 댓글', username: 'other', userId: 8, likeCount: 5, liked: true, createdAt: '2026-12-01T11:00:00' },
+]
+
+const renderComments = () => {
+    api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
+    return renderWithProviders(
+        <CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes />,
+        { user: { id: 1, username: 'me' } },
+    )
+}
+
+describe('CommentSection 댓글 좋아요', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('좋아요는 그 댓글만 바로 바꾸고 댓글 목록을 다시 받지 않음', async () => {
+        api.post.mockResolvedValue({ data: '' })
+        const { events } = renderComments()
+
+        await events.click(await screen.findByRole('button', { name: '댓글 좋아요 2' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/board/3/comments/1/like')
+        const liked = screen.getByRole('button', { name: '댓글 좋아요 3' })
+        expect(liked).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('button', { name: '댓글 좋아요 5' })).toHaveAttribute('aria-pressed', 'true')
+        await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+        expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('응답에 좋아요 상태가 오면 그 값으로 확정', async () => {
+        api.post.mockResolvedValue({ data: { liked: true, likeCount: 10 } })
+        const { events } = renderComments()
+
+        await events.click(await screen.findByRole('button', { name: '댓글 좋아요 2' }))
+
+        expect(await screen.findByRole('button', { name: '댓글 좋아요 10' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('실패하면 그 댓글만 되돌리고 오류를 알림', async () => {
+        api.post.mockRejectedValue(new Error('Network Error'))
+        const { events } = renderComments()
+
+        await events.click(await screen.findByRole('button', { name: '댓글 좋아요 5' }))
+
+        expect(await screen.findByText('댓글 좋아요 처리에 실패했습니다.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '댓글 좋아요 5' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('button', { name: '댓글 좋아요 2' })).toHaveAttribute('aria-pressed', 'false')
+        expect(api.get).toHaveBeenCalledTimes(1)
+    })
+})
