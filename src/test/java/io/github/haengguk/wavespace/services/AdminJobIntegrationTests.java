@@ -148,6 +148,14 @@ class AdminJobIntegrationTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].enabled").value(true))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].manual.allowed").value(true))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].gauges[0].label").value("이번 주 묶음"))
+                // 취향 이웃 계산도 외부 호출 없는 생성 작업이라 따로 켜지고 수동 실행 가능
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].group").value("GENERATE"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].schedule").value("매일 03:55"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].enabled").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].manual.allowed").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].gauges[0].label").value("취향 이웃"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].gauges[1].label")
+                        .value("이웃이 있는 회원"))
                 .andExpect(jsonPath("$.external.setlistFm.configured").value(true))
                 .andExpect(jsonPath("$.external.setlistFm.dailyLimit").value(1000));
     }

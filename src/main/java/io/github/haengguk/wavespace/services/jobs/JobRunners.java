@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
@@ -23,11 +24,12 @@ public class JobRunners {
     private final ConcertSyncService concertSyncService;
     private final AvatarOrphanCleanupService avatarOrphanCleanupService;
     private final WeeklyDigService weeklyDigService;
+    private final TasteNeighborSyncService tasteNeighborSyncService;
 
     public JobRunners(CatalogSyncService catalogSyncService, ReleaseSyncService releaseSyncService,
             ArtistImageSyncService artistImageSyncService, ArtistDigTrackSyncService artistDigTrackSyncService,
             ConcertSyncService concertSyncService, AvatarOrphanCleanupService avatarOrphanCleanupService,
-            WeeklyDigService weeklyDigService) {
+            WeeklyDigService weeklyDigService, TasteNeighborSyncService tasteNeighborSyncService) {
         this.catalogSyncService = catalogSyncService;
         this.releaseSyncService = releaseSyncService;
         this.artistImageSyncService = artistImageSyncService;
@@ -35,6 +37,7 @@ public class JobRunners {
         this.concertSyncService = concertSyncService;
         this.avatarOrphanCleanupService = avatarOrphanCleanupService;
         this.weeklyDigService = weeklyDigService;
+        this.tasteNeighborSyncService = tasteNeighborSyncService;
     }
 
     public Supplier<JobOutcome> body(Job job) {
@@ -46,6 +49,7 @@ public class JobRunners {
             case DIG_POOL_SYNC -> () -> JobOutcomes.digPool(artistDigTrackSyncService.syncPool());
             case CONCERT_SYNC -> () -> JobOutcomes.concerts(concertSyncService.sync());
             case WEEKLY_DIG -> () -> JobOutcomes.weeklyDig(weeklyDigService.runBatch());
+            case TASTE_NEIGHBOR_SYNC -> () -> JobOutcomes.tasteNeighbors(tasteNeighborSyncService.sync());
             case AVATAR_ORPHAN_CLEANUP -> () -> JobOutcomes.avatarOrphans(avatarOrphanCleanupService.cleanup());
             case REFRESH_TOKEN_CLEANUP, EMAIL_TOKEN_CLEANUP, STATS_RETENTION ->
                     throw new IllegalArgumentException("정리 작업은 예약으로만 실행: " + job);

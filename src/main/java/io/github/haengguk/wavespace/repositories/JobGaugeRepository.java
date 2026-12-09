@@ -35,6 +35,9 @@ public class JobGaugeRepository {
     public record WeeklyDigs(long total, long batch) {
     }
 
+    public record TasteNeighbors(long pairs, long users) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public JobGaugeRepository(NamedParameterJdbcTemplate jdbc) {
@@ -104,6 +107,14 @@ public class JobGaugeRepository {
                 WHERE week_start = :weekStart
                 """, new MapSqlParameterSource("weekStart", Date.valueOf(weekStart)),
                 (rs, row) -> new WeeklyDigs(rs.getLong("total"), rs.getLong("batch")));
+    }
+
+    // 쌍마다 두 줄이라 줄 수의 절반이 쌍 수
+    public TasteNeighbors tasteNeighbors() {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) / 2 AS pairs, COUNT(DISTINCT user_id) AS users FROM taste_neighbors
+                """, new MapSqlParameterSource(),
+                (rs, row) -> new TasteNeighbors(rs.getLong("pairs"), rs.getLong("users")));
     }
 
     // 상세 대기는 동기화가 상세를 받는 범위(지난 pastDays일 이후에 끝나는 공연)만

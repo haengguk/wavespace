@@ -2,12 +2,15 @@ package io.github.haengguk.wavespace.repositories;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 
-// 취향 일치 재료 조회. 곡·앨범·아티스트 리뷰를 사용자별 아티스트 점수로 모으는 집계라 네이티브 SQL
+// 취향 일치 재료 조회와 취향 이웃 저장. 곡·앨범·아티스트 리뷰를 사용자별 아티스트 점수로 모으는 집계라 네이티브 SQL
 @Repository
 public class TasteMatchRepository {
 
@@ -18,7 +21,17 @@ public class TasteMatchRepository {
     public record SharedArtistRow(long itunesArtistId, String name) {
     }
 
+    // 전체 계산의 한 쌍. userId가 작은 번호
+    public record PairRow(long userId, long neighborId, int overlapCount, BigDecimal gapHalf) {
+    }
+
+    // 저장할 한 쌍. 줄은 양방향 두 줄로 들어감
+    public record NeighborPair(long userId, long neighborId, int overlapCount, BigDecimal gapHalf, int matchPercent,
+            BigDecimal rankScore) {
+    }
+
     private static final String PAIR_SCORED = scored("AND r.user_id IN (:viewerId, :targetId)");
+    private static final String ALL_SCORED = scored("");
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -53,6 +66,62 @@ public class TasteMatchRepository {
                 """, params, (rs, row) -> new SharedArtistRow(rs.getLong("artist_key"), rs.getString("name")));
     }
 
+    // 모든 사용자 쌍의 겹침과 별점 차. 프로필과 같은 점수 규칙·같은 집계식이라 같은 쌍이면 같은 값
+    public List<PairRow> findAllPairs(int minOverlap) {
+        return jdbc.query("WITH " + ALL_SCORED + """
+                SELECT mine.user_id, theirs.user_id AS neighbor_id, COUNT(*) AS overlap_count,
+                       AVG(ABS(mine.score_half - theirs.score_half)) AS gap_half
+                FROM scored mine
+                JOIN scored theirs ON theirs.artist_key = mine.artist_key AND theirs.user_id > mine.user_id
+                GROUP BY mine.user_id, theirs.user_id
+                HAVING COUNT(*) >= :minOverlap
+                """, new MapSqlParameterSource("minOverlap", minOverlap),
+                (rs, row) -> new PairRow(rs.getLong("user_id"), rs.getLong("neighbor_id"), rs.getInt("overlap_count"),
+                        rs.getBigDecimal("gap_half")));
+    }
+
+    // 아티스트 점수가 하나라도 있는 사용자 수. 실행 기록용
+    public int countScoredUsers() {
+        Integer count = jdbc.queryForObject("WITH " + ALL_SCORED + "SELECT COUNT(DISTINCT user_id) FROM scored",
+                new MapSqlParameterSource(), Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    // 다른 전체 계산·탈퇴 정리의 쓰기만 기다리게 하고 읽기는 막지 않는 표 잠금. 트랜잭션 끝까지 유지
+    public void lockNeighborsForRebuild() {
+        jdbc.getJdbcTemplate().execute("LOCK TABLE taste_neighbors IN SHARE ROW EXCLUSIVE MODE");
+    }
+
+    public int deleteAllNeighbors() {
+        return jdbc.update("DELETE FROM taste_neighbors", new MapSqlParameterSource());
+    }
+
+    // 쌍마다 나 → 상대, 상대 → 나 두 줄
+    public void insertNeighbors(List<NeighborPair> pairs, LocalDateTime calculatedAt) {
+        Timestamp at = Timestamp.valueOf(calculatedAt);
+        SqlParameterSource[] rows = pairs.stream()
+                .flatMap(pair -> List.of(
+                        neighborRow(pair.userId(), pair.neighborId(), pair, at),
+                        neighborRow(pair.neighborId(), pair.userId(), pair, at)).stream())
+                .toArray(SqlParameterSource[]::new);
+        jdbc.batchUpdate("""
+                INSERT INTO taste_neighbors (user_id, neighbor_id, overlap_count, gap_half, match_percent, rank_score,
+                                             calculated_at)
+                VALUES (:userId, :neighborId, :overlapCount, :gapHalf, :matchPercent, :rankScore, :calculatedAt)
+                """, rows);
+    }
+
+    // 탈퇴한 사용자가 낀 줄을 양쪽 모두. 쌍마다 두 줄이라 내 줄의 상대 번호로 반대쪽 줄을 기본 키로 찾음
+    public int deleteNeighborsOf(long userId) {
+        MapSqlParameterSource params = new MapSqlParameterSource("userId", userId);
+        int reverse = jdbc.update("""
+                DELETE FROM taste_neighbors theirs
+                USING taste_neighbors mine
+                WHERE mine.user_id = :userId AND theirs.user_id = mine.neighbor_id AND theirs.neighbor_id = :userId
+                """, params);
+        return reverse + jdbc.update("DELETE FROM taste_neighbors WHERE user_id = :userId", params);
+    }
+
     // 사용자별 아티스트 점수(반 단위 평균). 리뷰 대상의 iTunes 아티스트로 모음.
     // 아티스트 ID 없는 예전 곡, 삭제·숨김 리뷰, 탈퇴자 리뷰, 여러 아티스트 모음(Various Artists)은 제외.
     // 프로필의 실시간 값과 이웃 목록의 값이 어긋나지 않도록 점수 규칙은 여기에만 둠
@@ -77,6 +146,17 @@ public class TasteMatchRepository {
                     GROUP BY mapped.user_id, mapped.artist_key
                 )
                 """.formatted(reviewCondition);
+    }
+
+    private static MapSqlParameterSource neighborRow(long userId, long neighborId, NeighborPair pair, Timestamp at) {
+        return new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("neighborId", neighborId)
+                .addValue("overlapCount", pair.overlapCount())
+                .addValue("gapHalf", pair.gapHalf())
+                .addValue("matchPercent", pair.matchPercent())
+                .addValue("rankScore", pair.rankScore())
+                .addValue("calculatedAt", at);
     }
 
     private static MapSqlParameterSource pair(long viewerId, long targetId) {

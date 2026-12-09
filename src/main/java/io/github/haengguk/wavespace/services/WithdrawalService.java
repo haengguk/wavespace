@@ -24,6 +24,7 @@ import io.github.haengguk.wavespace.repositories.ReviewLikeRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository;
@@ -61,6 +62,7 @@ public class WithdrawalService {
     private final MusicListLikeRepository musicListLikeRepository;
     private final DigFeedbackRepository digFeedbackRepository;
     private final WeeklyDigRepository weeklyDigRepository;
+    private final TasteMatchRepository tasteMatchRepository;
     private final NotificationService notificationService;
     private final RefreshTokenService refreshTokenService;
     private final EmailTokenService emailTokenService;
@@ -87,6 +89,7 @@ public class WithdrawalService {
             MusicListLikeRepository musicListLikeRepository,
             DigFeedbackRepository digFeedbackRepository,
             WeeklyDigRepository weeklyDigRepository,
+            TasteMatchRepository tasteMatchRepository,
             NotificationService notificationService,
             RefreshTokenService refreshTokenService,
             EmailTokenService emailTokenService,
@@ -111,6 +114,7 @@ public class WithdrawalService {
         this.musicListLikeRepository = musicListLikeRepository;
         this.digFeedbackRepository = digFeedbackRepository;
         this.weeklyDigRepository = weeklyDigRepository;
+        this.tasteMatchRepository = tasteMatchRepository;
         this.notificationService = notificationService;
         this.refreshTokenService = refreshTokenService;
         this.emailTokenService = emailTokenService;
@@ -157,6 +161,8 @@ public class WithdrawalService {
         // 주간 디깅 묶음도 개인 기록이라 삭제(항목은 연쇄 삭제). 남의 묶음 근거에 적힌 탈퇴자는 비움
         weeklyDigRepository.deleteAllByUserId(userId);
         weeklyDigRepository.clearViaUser(userId);
+        // 탈퇴자가 낀 취향 이웃 줄은 양쪽 모두 삭제. 다음 계산부터는 리뷰가 빠져 다시 생기지 않음
+        tasteMatchRepository.deleteNeighborsOf(userId);
         // 탈퇴자는 팔로워·팔로잉 어느 쪽에서도 보이지 않도록 양쪽 관계 삭제
         followRepository.deleteAllByUserId(userId);
         profilePickRepository.deleteAllByUserId(userId);

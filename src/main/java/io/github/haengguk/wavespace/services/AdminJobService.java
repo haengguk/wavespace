@@ -24,6 +24,7 @@ import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ArtistLookup
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ConcertBacklog;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.DigPool;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.SongCatalog;
+import io.github.haengguk.wavespace.repositories.JobGaugeRepository.TasteNeighbors;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.WeeklyDigs;
 import io.github.haengguk.wavespace.repositories.JobRunRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
@@ -281,6 +282,12 @@ public class AdminJobService {
                 WeeklyDigs digs = gaugeRepository.weeklyDigs(WeeklyDigService.weekStartOf(today));
                 yield List.of(new Gauge("이번 주 묶음", digs.total(),
                         "배치 %d개 · 탭을 열어 만든 묶음 %d개".formatted(digs.batch(), digs.total() - digs.batch())));
+            }
+            case TASTE_NEIGHBOR_SYNC -> {
+                TasteNeighbors neighbors = gaugeRepository.tasteNeighbors();
+                yield List.of(
+                        new Gauge("취향 이웃", neighbors.pairs(), "쌍 수. 마지막 계산 기준"),
+                        new Gauge("이웃이 있는 회원", neighbors.users(), null));
             }
             case AVATAR_ORPHAN_CLEANUP -> List.of(
                     new Gauge("사진이 있는 회원", userRepository.countByAvatarKeyIsNotNull(), null));

@@ -9,6 +9,7 @@ public enum Job {
     DIG_POOL_SYNC("디깅 대표곡 수집", JobGroup.EXTERNAL),
     CONCERT_SYNC("공연 동기화(KOPIS)", JobGroup.EXTERNAL),
     WEEKLY_DIG("주간 디깅 생성", JobGroup.GENERATE),
+    TASTE_NEIGHBOR_SYNC("취향 이웃 계산", JobGroup.GENERATE),
     REFRESH_TOKEN_CLEANUP("로그인 토큰 정리", JobGroup.CLEANUP),
     EMAIL_TOKEN_CLEANUP("메일 토큰 정리", JobGroup.CLEANUP),
     STATS_RETENTION("통계 보관 정리", JobGroup.CLEANUP),

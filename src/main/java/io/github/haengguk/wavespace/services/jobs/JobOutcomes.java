@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
@@ -110,6 +111,12 @@ public final class JobOutcomes {
                 map("users", result.users(), "created", result.created(), "existing", result.existing(),
                         "skipped", result.skipped(), "failed", result.failed(), "purged", result.purged(),
                         "capped", result.capped()));
+    }
+
+    // 한 트랜잭션이라 중간 실패는 예외로 FAILED가 되고 이전 이웃 목록이 그대로 남음
+    public static JobOutcome tasteNeighbors(TasteNeighborSyncService.SyncResult result) {
+        String summary = "점수가 있는 사용자 %d명, 이웃 %d쌍".formatted(result.users(), result.pairs());
+        return JobOutcome.of(JobRunStatus.SUCCEEDED, summary, map("users", result.users(), "pairs", result.pairs()));
     }
 
     // 지우지 못한 사진은 다음 실행에서 다시 대상이 되므로 PARTIAL

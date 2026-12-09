@@ -47,17 +47,34 @@ class TasteMatchServiceTests {
 
     @Test
     void 설정이_범위를_벗어나면_시작하지_않는다() {
-        assertThatThrownBy(() -> new TasteProperties(0, new BigDecimal("2.5"), new BigDecimal("4.0")))
+        assertThatThrownBy(() -> properties(0, new BigDecimal("2.5"), new BigDecimal("4.0"), 5))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new TasteProperties(5, BigDecimal.ZERO, new BigDecimal("4.0")))
+        assertThatThrownBy(() -> properties(5, BigDecimal.ZERO, new BigDecimal("4.0"), 5))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new TasteProperties(5, new BigDecimal("4.6"), new BigDecimal("4.0")))
+        assertThatThrownBy(() -> properties(5, new BigDecimal("4.6"), new BigDecimal("4.0"), 5))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new TasteProperties(5, new BigDecimal("2.5"), new BigDecimal("4.2")))
+        assertThatThrownBy(() -> properties(5, new BigDecimal("2.5"), new BigDecimal("4.2"), 5))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> properties(5, new BigDecimal("2.5"), new BigDecimal("4.0"), -1))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void 순위_점수는_겹침이_적으면_퍼센트보다_크게_줄어든다() {
+        // 4.2절 표. 5팀 100% = 50, 8팀 80% = 49.23, 30팀 70% = 60, 12팀 40% = 28.24
+        assertThat(service.rankScore(100, 5)).isEqualByComparingTo("50.00");
+        assertThat(service.rankScore(80, 8)).isEqualByComparingTo("49.23");
+        assertThat(service.rankScore(70, 30)).isEqualByComparingTo("60.00");
+        assertThat(service.rankScore(40, 12)).isEqualByComparingTo("28.24");
+        assertThat(service.rankScore(0, 9)).isEqualByComparingTo("0");
+    }
+
     private static TasteMatchService serviceWith(BigDecimal zeroMatchGap) {
-        return new TasteMatchService(null, null, new TasteProperties(5, zeroMatchGap, new BigDecimal("4.0")));
+        return new TasteMatchService(null, null, properties(5, zeroMatchGap, new BigDecimal("4.0"), 5));
+    }
+
+    private static TasteProperties properties(int minOverlap, BigDecimal zeroMatchGap, BigDecimal favoriteMinRating,
+            int rankPrior) {
+        return new TasteProperties(minOverlap, zeroMatchGap, favoriteMinRating, rankPrior, true, "0 55 3 * * *");
     }
 }

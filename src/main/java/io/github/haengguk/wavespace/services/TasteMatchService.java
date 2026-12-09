@@ -69,6 +69,12 @@ public class TasteMatchService {
         return HUNDRED.subtract(lost).max(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP).intValueExact();
     }
 
+    // 이웃을 줄 세울 때만 쓰고 화면에는 내지 않음. 예: 80% · 8팀 → 80 × 8 / 13 = 49.23
+    public BigDecimal rankScore(int matchPercent, int overlapCount) {
+        return BigDecimal.valueOf((long) matchPercent * overlapCount)
+                .divide(BigDecimal.valueOf(overlapCount + properties.rankPrior()), 2, RoundingMode.HALF_UP);
+    }
+
     private static BigDecimal stars(BigDecimal gapHalf) {
         return gapHalf.divide(TWO, 2, RoundingMode.HALF_UP);
     }

@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.config.ConcertSyncProperties;
 import io.github.haengguk.wavespace.config.DigPoolProperties;
 import io.github.haengguk.wavespace.config.DigWeeklyProperties;
 import io.github.haengguk.wavespace.config.ReleaseSyncProperties;
+import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.media.MediaProperties;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupJob;
 import io.github.haengguk.wavespace.models.Job;
@@ -30,6 +31,7 @@ public class JobSchedules {
     private static final String CONCERT_OFF = "이 서버에서는 공연 동기화가 꺼져 있습니다(app.concert.sync.enabled).";
     private static final String MEDIA_OFF = "이 서버에서는 사진 저장소가 꺼져 있습니다(app.media.enabled).";
     private static final String WEEKLY_DIG_OFF = "이 서버에서는 주간 디깅 배치가 꺼져 있습니다(app.dig.weekly.enabled).";
+    private static final String TASTE_OFF = "이 서버에서는 취향 이웃 계산이 꺼져 있습니다(app.taste.sync-enabled).";
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
     private static final String[] DAY_CODES = {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
 
@@ -96,6 +98,7 @@ public class JobSchedules {
             ConcertSyncProperties concert,
             DigPoolProperties dig,
             DigWeeklyProperties weeklyDig,
+            TasteProperties taste,
             MediaProperties media,
             @Value("${app.auth.cleanup-cron:0 20 3 * * *}") String refreshTokenCron,
             @Value("${app.mail.token-cleanup-cron:0 40 3 * * *}") String emailTokenCron,
@@ -114,6 +117,9 @@ public class JobSchedules {
         // WeeklyDigJob의 @Scheduled zone과 같은 서비스 시간대
         schedules.put(Job.WEEKLY_DIG, JobSchedule.of(weeklyDig.cron(), ClockConfig.SERVICE_ZONE,
                 weeklyDig.enabled() ? null : WEEKLY_DIG_OFF));
+        // TasteNeighborJob의 @Scheduled zone과 같은 서비스 시간대
+        schedules.put(Job.TASTE_NEIGHBOR_SYNC, JobSchedule.of(taste.syncCron(), ClockConfig.SERVICE_ZONE,
+                taste.syncEnabled() ? null : TASTE_OFF));
         schedules.put(Job.REFRESH_TOKEN_CLEANUP, JobSchedule.on(refreshTokenCron, CLEANUP_ZONE));
         schedules.put(Job.EMAIL_TOKEN_CLEANUP, JobSchedule.on(emailTokenCron, CLEANUP_ZONE));
         schedules.put(Job.STATS_RETENTION, JobSchedule.on(retentionCron, CLEANUP_ZONE));
