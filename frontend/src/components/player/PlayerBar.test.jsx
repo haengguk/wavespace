@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { IDLE_PROGRESS, PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
@@ -37,6 +37,9 @@ function renderBar() {
 }
 
 describe('PlayerBar 모바일 시트 평가', () => {
+    // 평가 창은 지연 로딩이라 첫 import가 부하 중 기본 대기 시간(1초)을 넘길 수 있어 미리 불러 둠
+    beforeAll(() => import('../ui/ReviewDialog'))
+
     beforeEach(() => {
         api.get.mockReset()
     })
