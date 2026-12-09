@@ -44,7 +44,7 @@ export function PlayerProvider({ children }) {
 
     const current = queue[index] || null
 
-    const startAt = useCallback((nextQueue, nextIndex) => {
+    const startAt = useCallback((nextQueue, nextIndex, { allowPausedOnBlock = false, onBlocked } = {}) => {
         const audio = audioRef.current
         const item = nextQueue[nextIndex]
         if (!audio || !item) return
@@ -59,17 +59,20 @@ export function PlayerProvider({ children }) {
         audio.play().catch((reason) => {
             // 다른 곡을 바로 이어 누르면 앞선 재생 요청이 중단되며 AbortError가 나는 것은 정상
             if (reason?.name === 'AbortError') return
-            // 하단 바 없이 이어 재생하다 브라우저가 자동재생을 막으면 오류 대신 일시정지로 두고 재생 버튼 대기
-            if (reason?.name === 'NotAllowedError' && hideBarRef.current) return
+            // 하단 바 없는 재생이나 비동기 조회 뒤 자동재생 차단은 오류 대신 일시정지로 두고 재생 버튼 대기
+            if (reason?.name === 'NotAllowedError' && (hideBarRef.current || allowPausedOnBlock)) {
+                onBlocked?.()
+                return
+            }
             setError('미리듣기를 재생하지 못했습니다.')
         })
     }, [])
 
     // hideBar는 화면이 직접 재생 조작을 그리는 곳(디깅)용. 하단 바와 data-player 표시 없이 같은 오디오로 재생
-    const play = useCallback((nextQueue, nextIndex = 0, { hideBar: hidden = false } = {}) => {
+    const play = useCallback((nextQueue, nextIndex = 0, { hideBar: hidden = false, allowPausedOnBlock = false, onBlocked } = {}) => {
         hideBarRef.current = hidden
         setHideBar(hidden)
-        startAt(nextQueue, nextIndex)
+        startAt(nextQueue, nextIndex, { allowPausedOnBlock, onBlocked })
     }, [startAt])
 
     const toggle = useCallback(() => {

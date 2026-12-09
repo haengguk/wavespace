@@ -11,6 +11,10 @@ function remember(id, value) {
     if (snapshots.size > MAX_SNAPSHOTS) snapshots.delete(snapshots.keys().next().value)
 }
 
+export function clearListSnapshots() {
+    snapshots.clear()
+}
+
 // restored: 뒤로·앞으로 가기로 마운트될 때만 이 기록·주소의 마지막 목록, 아니면 undefined
 // save: 지금 목록을 이 기록·주소의 스냅숏으로 저장
 export function useListSnapshot(url) {

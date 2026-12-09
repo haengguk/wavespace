@@ -5,6 +5,7 @@ import { useAuth } from './context/authState'
 import { ToastProvider } from './context/ToastProvider'
 import { PlayerProvider } from './context/PlayerProvider'
 import Navbar from './components/layout/Navbar'
+import ErrorBoundary from './components/layout/ErrorBoundary'
 import SiteFooter from './components/layout/SiteFooter'
 import GlobalShortcuts from './components/layout/GlobalShortcuts'
 import MobileBottomNav from './components/layout/MobileBottomNav'
@@ -13,7 +14,7 @@ import RouteFocus from './components/layout/RouteFocus'
 import ScrollManager from './components/layout/ScrollManager'
 import Skeleton, { SkeletonTheme } from 'react-loading-skeleton'
 import 'react-loading-skeleton/dist/skeleton.css'
-import { hideBootSplash } from './utils/bootSplash'
+import { hideBootSplash, scheduleBootSplashFallback } from './utils/bootSplash'
 import { startActivity } from './utils/pageActivity'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
@@ -83,6 +84,12 @@ function BootSplashRelease() {
     if (!loading) hideBootSplash()
   }, [loading])
   return null
+}
+
+// 라우트 이동 시 오류 경계를 자동 초기화해 내비게이션으로 복구 가능하게 유지
+function RouteErrorBoundary({ children }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
 }
 
 // 로그인 상태에 따라 첫 화면을 나눈다.
@@ -157,6 +164,10 @@ function RouteTransition({ children }) {
 }
 
 function App() {
+  useEffect(() => {
+    scheduleBootSplashFallback()
+  }, [])
+
   return (
     <AuthProvider>
       <ToastProvider>
@@ -169,6 +180,7 @@ function App() {
           <ScrollManager />
           {/* 화면 전환 중 본문이 잠깐 짧아져도 푸터가 첫 화면 안으로 올라오지 않도록 최소 높이 확보 */}
           <main id="main" className="min-h-dvh">
+          <RouteErrorBoundary>
           <Suspense fallback={<RouteFallback />}>
           <BootSplashRelease />
           <EmailVerificationGate>
@@ -279,6 +291,7 @@ function App() {
           </RouteTransition>
           </EmailVerificationGate>
           </Suspense>
+          </RouteErrorBoundary>
           </main>
           <SiteFooter />
           <MobileBottomNav />

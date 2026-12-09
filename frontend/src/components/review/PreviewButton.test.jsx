@@ -1,0 +1,77 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IDLE_PROGRESS, PlayerContext } from '../../context/playerState'
+import { renderWithProviders } from '../../test/render'
+import { loadPreview } from '../../utils/reviewPreview'
+import PreviewButton from './PreviewButton'
+
+vi.mock('../../utils/reviewPreview', () => ({
+    cachedPreview: vi.fn(() => undefined),
+    loadPreview: vi.fn(),
+}))
+
+function createPlayer(overrides = {}) {
+    return {
+        current: null,
+        playing: false,
+        error: '',
+        play: vi.fn(),
+        toggle: vi.fn(),
+        seek: vi.fn(),
+        close: vi.fn(),
+        stopHidden: vi.fn(),
+        isCurrent: () => false,
+        subscribeProgress: () => () => {},
+        getProgress: () => IDLE_PROGRESS,
+        ...overrides,
+    }
+}
+
+describe('PreviewButton', () => {
+    beforeEach(() => {
+        loadPreview.mockReset()
+    })
+
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it('미리듣기 조회 실패 시 사용자에게 토스트로 알림', async () => {
+        loadPreview.mockRejectedValue(new Error('network error'))
+        const player = createPlayer()
+        renderWithProviders(
+            <PlayerContext.Provider value={player}>
+                <PreviewButton target={{ type: 'SONG', id: 10 }} title="테스트 곡" />
+            </PlayerContext.Provider>,
+        )
+
+        // 터치 환경처럼 호버 프리페치 없이 바로 탭
+        fireEvent.click(screen.getByRole('button', { name: '테스트 곡 미리듣기' }))
+
+        expect(await screen.findByText('미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(player.play).not.toHaveBeenCalled()
+    })
+
+    it('비동기 조회 뒤 재생은 자동재생 차단 시 일시정지 허용 옵션과 안내 토스트를 전달', async () => {
+        const track = { id: '10', title: '테스트 곡', artist: '가수', previewUrl: 'https://example.test/10.m4a' }
+        loadPreview.mockResolvedValue(track)
+        const player = createPlayer({
+            play: vi.fn((queue, idx, options) => {
+                options?.onBlocked?.()
+            }),
+        })
+        renderWithProviders(
+            <PlayerContext.Provider value={player}>
+                <PreviewButton target={{ type: 'SONG', id: 10 }} title="테스트 곡" />
+            </PlayerContext.Provider>,
+        )
+
+        fireEvent.click(screen.getByRole('button', { name: '테스트 곡 미리듣기' }))
+
+        await waitFor(() => expect(player.play).toHaveBeenCalledWith([track], 0, expect.objectContaining({
+            allowPausedOnBlock: true,
+            onBlocked: expect.any(Function),
+        })))
+        expect(await screen.findByText('플레이어의 재생 버튼을 눌러 미리듣기를 시작해 주세요.')).toBeInTheDocument()
+    })
+})

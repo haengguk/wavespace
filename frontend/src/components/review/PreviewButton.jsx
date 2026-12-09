@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { usePlayer } from '../../context/playerState'
+import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import { cachedPreview, loadPreview } from '../../utils/reviewPreview'
 import PlayButton from '../ui/PlayButton'
@@ -8,6 +9,7 @@ import PlayButton from '../ui/PlayButton'
 // iOS Safari는 클릭 처리 안에서 바로 시작한 재생만 허용하므로 포인터를 올리거나 포커스하면 미리 조회
 export default function PreviewButton({ target, title, className = '' }) {
     const player = usePlayer()
+    const toast = useToast()
     const [item, setItem] = useState(() => cachedPreview(target))
     const [loading, setLoading] = useState(false)
 
@@ -20,9 +22,17 @@ export default function PreviewButton({ target, title, className = '' }) {
         loadPreview(target).then(setItem).catch(() => {})
     }
 
-    const start = (next) => {
-        if (player.isCurrent(next.id)) player.toggle()
-        else player.play([next])
+    const start = (next, { asyncGesture = false } = {}) => {
+        if (player.isCurrent(next.id)) {
+            player.toggle()
+        } else if (asyncGesture) {
+            player.play([next], 0, {
+                allowPausedOnBlock: true,
+                onBlocked: () => toast('플레이어의 재생 버튼을 눌러 미리듣기를 시작해 주세요.'),
+            })
+        } else {
+            player.play([next])
+        }
     }
 
     const handleClick = async (event) => {
@@ -36,9 +46,10 @@ export default function PreviewButton({ target, title, className = '' }) {
         try {
             const next = await loadPreview(target)
             setItem(next)
-            if (next) start(next)
+            if (next) start(next, { asyncGesture: true })
         } catch (error) {
             logError('미리듣기를 불러오지 못했습니다.', error)
+            toast('미리듣기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setLoading(false)
         }

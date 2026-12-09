@@ -9,10 +9,9 @@ import {
 } from '../utils/tokenStore'
 import { startActivity } from '../utils/pageActivity'
 
-// 환경변수에 등록된 백엔드 주소를 사용한다.
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+// 환경변수에 등록된 백엔드 주소 사용. 끝 슬래시 정규화 뒤 /api 접미사 제거
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api').trim().replace(/\/+$/, '')
 
-// 각 요청에서 /api를 붙이므로 기본 주소 끝의 /api는 제거한다.
 const baseURL = rawBaseUrl.endsWith('/api')
     ? rawBaseUrl.slice(0, -4)
     : rawBaseUrl
@@ -22,9 +21,12 @@ export const apiOrigin = import.meta.env.DEV ? '' : baseURL
 
 // 만료가 이 시간 안으로 다가오면 요청을 보내기 전에 먼저 갱신
 const PRE_REFRESH_MS = 30_000
+const DEFAULT_TIMEOUT_MS = 15_000
+const REFRESH_TIMEOUT_MS = 6_000
 
 const api = axios.create({
     baseURL,
+    timeout: DEFAULT_TIMEOUT_MS,
     headers: {
         'Content-Type': 'application/json',
     },
@@ -45,7 +47,7 @@ let bootstrap = null
 export const refreshSession = () => {
     if (!inflightRefresh) {
         const epoch = getTokenEpoch()
-        inflightRefresh = api.post(`${AUTH_PATH}refresh`)
+        inflightRefresh = api.post(`${AUTH_PATH}refresh`, undefined, { timeout: REFRESH_TIMEOUT_MS })
             .then((response) => {
                 // 갱신 도중 로그아웃했다면 토큰을 되살리지 않음
                 if (epoch !== getTokenEpoch()) {

@@ -7,12 +7,23 @@ const DEBOUNCE_MS = 250
 const ITUNES_MIN_LENGTH = 2
 const INTERNAL_SIZE = 5
 const MAX_ALBUMS = 5
+const MAX_CACHE = 50
 const EMPTY = { query: '', albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false }
 
-// 같은 검색어는 세션 동안 다시 요청하지 않는다. 일부라도 실패한 결과는 저장하지 않아 다시 입력하면 재요청.
+// 같은 검색어는 세션 동안 다시 요청하지 않음. 일부라도 실패한 결과는 저장하지 않으며 최대 개수를 넘어서는 오래된 항목 제거.
 // 회원·리스트를 함께 찾은 결과는 음악만 찾은 결과와 따로 저장
 const cache = new Map()
 const cacheKey = (query, people, lists) => `${people}:${lists}:${query}`
+
+function cacheSet(key, value) {
+    cache.delete(key)
+    cache.set(key, value)
+    if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value)
+}
+
+export function clearSearchResultsCache() {
+    cache.clear()
+}
 
 // rawQuery를 250ms 늦춰 요청한다. stale은 화면의 결과가 현재 입력보다 이전 것이라는 뜻이다.
 // 더 보기 때 다시 요청하지 않도록 캐시에는 받은 결과를 모두 두고 개수 제한은 돌려줄 때 적용.
@@ -75,7 +86,7 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
                 peopleError: failedAt(3),
                 listsError: failedAt(4),
             }
-            if (failed.length === 0) cache.set(key, result)
+            if (failed.length === 0) cacheSet(key, result)
             setFetched(result)
         })
 

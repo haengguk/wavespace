@@ -3,24 +3,32 @@ import { useNavigate } from 'react-router-dom'
 import api, { bootstrapSession, refreshSession } from '../api/axios'
 import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
 import { clearAccessToken, clearLegacyStorage, setAccessToken } from '../utils/tokenStore'
+import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { clearSearchResultsCache } from '../hooks/useSearchResults'
 import { clearUserSummaryCache } from '../utils/userSummary'
 import { AuthContext } from './authState'
 
 const toUser = (data) => data?.user ?? null
+
+const clearSessionCaches = () => {
+    clearUserSummaryCache()
+    clearSearchResultsCache()
+    clearListSnapshots()
+}
 
 export const AuthProvider = ({ children }) => {
     const [state, setState] = useState({ status: 'loading', user: null, notice: null })
     const navigate = useNavigate()
 
     const applySession = useCallback((data) => {
-        clearUserSummaryCache()
+        clearSessionCaches()
         setState({ status: 'authenticated', user: toUser(data), notice: null })
     }, [])
 
     // notice는 로그인 화면이 한 번 보여 줄 로그아웃 사유
     const clearSession = useCallback((notice = null) => {
         clearAccessToken()
-        clearUserSummaryCache()
+        clearSessionCaches()
         setState({ status: 'anonymous', user: null, notice })
     }, [])
 
