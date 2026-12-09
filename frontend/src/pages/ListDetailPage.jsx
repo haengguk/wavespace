@@ -31,6 +31,7 @@ import {
 } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { logError } from '../utils/logError'
+import { mediaUrl } from '../utils/media'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
@@ -270,13 +271,15 @@ function ListDetailView({ listId }) {
     const isOwner = Boolean(user?.username) && user.username === list.owner.username
     const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
-    // 작성자는 편집·삭제, 다른 사람은 신고. 데스크톱은 머리 오른쪽, 모바일은 좋아요 줄 끝
+    // 작성자는 편집·삭제, 다른 사람은 신고. 삭제 확인 중에는 좁은 화면 넘침을 막기 위해 편집 버튼 숨김
     const manage = isOwner ? (
         <>
-            <Button variant="ghost" size="sm" to={`/lists/${list.id}/edit`}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                편집
-            </Button>
+            {!confirmDelete && (
+                <Button variant="ghost" size="sm" to={`/lists/${list.id}/edit`}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                    편집
+                </Button>
+            )}
             <OwnerActions
                 itemLabel="리스트"
                 confirming={confirmDelete}
@@ -308,17 +311,23 @@ function ListDetailView({ listId }) {
             .map((item) => (item.imageUrl || item.artistImage?.url || '').replace('100x100', '300x300'))
             .filter(Boolean),
     )).slice(0, 4)
-    const backdrop = heroCovers[0] || ''
+    const bannerUrl = mediaUrl(list.bannerPath)
+    const backdrop = bannerUrl || heroCovers[0] || ''
 
     return (
         <div className={`${SHELL} pt-2 md:pt-6`}>
-            <div className="mb-2 flex items-center justify-between gap-2 md:mb-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 md:mb-4">
                 <BackButton label="리스트" onClick={goBack} />
-                <div className="flex shrink-0 items-center gap-1 lg:hidden">{manage}</div>
+                <div className="flex flex-wrap items-center justify-end gap-1 lg:hidden">{manage}</div>
             </div>
 
-            {/* 곡·앨범 상세 DetailHero와 같은 에디토리얼 카드: 커버 색 번짐 + 2×2 모자이크 + 핵심 정보 */}
+            {/* 곡·앨범 상세 DetailHero와 같은 에디토리얼 카드: 선택적 상단 배너 + 커버 색 번짐 + 2×2 모자이크 */}
             <header className="mb-tint relative isolate overflow-hidden rounded-xl border border-mb-border/80 bg-mb-surface">
+                {bannerUrl && (
+                    <div className="relative aspect-[16/5] max-h-[240px] w-full overflow-hidden border-b border-mb-border/80 bg-mb-surface-2">
+                        <img src={bannerUrl} alt={`${list.title} 배너`} className="h-full w-full object-cover" />
+                    </div>
+                )}
                 {backdrop && (
                     <div aria-hidden="true" className="absolute inset-0 -z-10">
                         <div className="absolute -inset-16 bg-cover bg-center opacity-25 blur-3xl saturate-150" style={{ backgroundImage: `url("${backdrop}")` }} />

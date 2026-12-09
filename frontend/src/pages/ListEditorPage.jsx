@@ -11,8 +11,10 @@ import { itemKey, TYPE_LABEL } from '../components/lists/listItemUtils'
 import { BackButton, Card, EmptyState, ErrorNotice, Skeleton, SubjectArt, SubmitButton, FIELD_CLASS } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
+import { prepareBannerBlob } from '../utils/bannerImage'
 import { kick } from '../utils/kick'
 import { logError } from '../utils/logError'
+import { mediaEnabled, mediaUrl } from '../utils/media'
 
 const FIELD = `${FIELD_CLASS} py-2`
 const ICON_BUTTON = 'mb-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
@@ -169,8 +171,9 @@ function ListEditor({ listId }) {
     const [title, setTitle] = useState('')
     const [description, setDescription] = useState('')
     const [options, setOptions] = useState(EMPTY_OPTIONS)
-    // { file, url } 또는 null. 아직 서버에 배너가 없어 고르기만 해도 바뀐 것으로 봄
+    // { file, url, path } 또는 null. 기존 배너 경로와 달라지면 미저장 상태로 판정
     const [banner, setBanner] = useState(null)
+    const [initialBannerPath, setInitialBannerPath] = useState(null)
     const [items, setItems] = useState([])
     const [baseline, setBaseline] = useState(EMPTY_SIGNATURE)
     // 새 리스트를 만든 뒤 항목 담기에서 실패해도 다시 저장할 때 같은 리스트를 이어서 씀
@@ -197,7 +200,8 @@ function ListEditor({ listId }) {
     useEffect(() => () => clearTimeout(holdTimerRef.current), [])
 
     const targetId = listId ?? createdId
-    const dirty = loadState === 'ready' && !saved && (banner !== null || signatureOf(title, description, options, items) !== baseline)
+    const bannerChanged = mediaEnabled && (Boolean(banner?.file) || (banner?.path ?? null) !== initialBannerPath)
+    const dirty = loadState === 'ready' && !saved && (bannerChanged || signatureOf(title, description, options, items) !== baseline)
     const setOption = (name) => (value) => setOptions((prev) => ({ ...prev, [name]: value }))
     const { ranked } = options
     const { pending, confirmLeave, stay, leave } = useUnsavedGuard(dirty)
@@ -225,10 +229,13 @@ function ListEditor({ listId }) {
                     note: item.note || '',
                 }))
                 const loadedOptions = { ranked: data.ranked, private: data.private, pinned: data.pinned }
+                const loadedBannerPath = data.bannerPath || null
+                const loadedBannerUrl = mediaUrl(loadedBannerPath)
                 setTitle(data.title)
                 setDescription(data.description || '')
                 setOptions(loadedOptions)
-                // TODO(R2): 응답에 bannerUrl이 생기면 기존 배너를 미리보기로 채우고 바뀜 판정 기준에도 반영
+                setInitialBannerPath(loadedBannerPath)
+                setBanner(loadedBannerUrl ? { file: null, url: loadedBannerUrl, path: loadedBannerPath } : null)
                 setItems(loaded)
                 setBaseline(signatureOf(data.title, data.description || '', loadedOptions, loaded))
                 setLoadState('ready')
@@ -337,8 +344,6 @@ function ListEditor({ listId }) {
         let id = targetId
         const createdNow = !id
         try {
-            // TODO(R2): 배너 저장 연동 지점. banner.file을 R2 presigned URL로 올린 뒤 받은 키(bannerKey)를 body에 실어 보내기.
-            //  백엔드의 업로드 URL 발급 API·리스트 bannerKey 컬럼(Flyway)·응답의 bannerUrl이 생기기 전까지 배너는 미리보기만
             const body = { title: title.trim(), description: description.trim(), ...options }
             if (id) {
                 await api.put(`/api/lists/${id}`, body)
@@ -368,6 +373,23 @@ function ListEditor({ listId }) {
                 await api.put(`/api/lists/${id}/items`, order)
             }
 
+            if (mediaEnabled) {
+                if (banner?.file) {
+                    const blob = await prepareBannerBlob(banner.file)
+                    const form = new FormData()
+                    form.append('file', blob, 'banner.jpg')
+                    const bannerRes = await api.put(`/api/lists/${id}/banner`, form, {
+                        headers: { 'Content-Type': 'multipart/form-data' },
+                    })
+                    const uploadedPath = bannerRes.data?.bannerPath || null
+                    setInitialBannerPath(uploadedPath)
+                    setBanner(uploadedPath ? { file: null, url: mediaUrl(uploadedPath), path: uploadedPath } : null)
+                } else if (initialBannerPath && !banner) {
+                    await api.delete(`/api/lists/${id}/banner`)
+                    setInitialBannerPath(null)
+                }
+            }
+
             setSaveProgress(null)
             setSaved(true)
             setStatus('done')
@@ -378,7 +400,7 @@ function ListEditor({ listId }) {
         } catch (error) {
             logError('리스트를 저장하지 못했습니다.', error)
             const reason = error.response?.data?.message || '리스트를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
-            setSubmitError(createdNow && id ? `${reason} 리스트는 만들어졌으니 저장을 다시 누르면 이어서 담습니다.` : reason)
+            setSubmitError(createdNow && id ? `${reason} 리스트는 만들어졌으니 저장을 다시 누르면 이어서 반영합니다.` : reason)
             setSaveProgress(null)
             setStatus('idle')
         }
@@ -640,9 +662,9 @@ function ListEditor({ listId }) {
 
                     {/* 왼쪽 '음악' 검색칸과 같은 높이에서 시작하는 흰 카드 한 장: 배너 → 설정 → 제목·설명 → 저장 */}
                     <div className="mt-3 rounded-lg border border-mb-border/80 bg-mb-surface p-5">
-                        <ListBannerPicker value={banner} onChange={setBanner} />
+                        {mediaEnabled && <ListBannerPicker value={banner} onChange={setBanner} />}
 
-                        <fieldset className="relative mt-3">
+                        <fieldset className={`relative ${mediaEnabled ? 'mt-3' : ''}`}>
                             <legend className="sr-only">설정</legend>
                             {/* 400px 이상에서는 두 설정을 한 줄에 두고, 360px 좁은 모바일에서는 한 열로 정렬 */}
                             <div className="grid grid-cols-1 gap-x-2 min-[400px]:grid-cols-[minmax(0,1fr)_auto]">

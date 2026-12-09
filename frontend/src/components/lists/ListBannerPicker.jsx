@@ -6,14 +6,22 @@ export const MAX_BANNER_BYTES = 5 * 1024 * 1024
 
 const OVERLAY_BUTTON = 'mb-press inline-flex h-11 items-center rounded-lg bg-mb-surface px-3.5 text-sm font-semibold text-mb-text hover:bg-mb-surface-2'
 
+const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png'])
+
 function validate(file) {
-    if (!file.type.startsWith('image/')) return '이미지 파일만 올릴 수 있습니다.'
+    if (!ACCEPTED_TYPES.has(file.type)) return 'JPG 또는 PNG 이미지만 올릴 수 있습니다.'
     if (file.size > MAX_BANNER_BYTES) return '5MB 이하 이미지만 올릴 수 있습니다.'
     return ''
 }
 
+function revokeIfBlob(url) {
+    if (typeof url === 'string' && url.startsWith('blob:')) {
+        URL.revokeObjectURL(url)
+    }
+}
+
 // 리스트 배너 고르기. 눌러서 고르거나 끌어다 놓으면 16:9 칸에 꽉 찬 미리보기.
-// value는 { file, url }(url은 Object URL). 바꾸거나 지울 때와 화면을 떠날 때 URL 해제
+// value는 { file, url, path } 또는 null. 로컬 Object URL만 교체·삭제·언마운트 시 해제
 export default function ListBannerPicker({ value, onChange }) {
     const inputRef = useRef(null)
     const pickButtonRef = useRef(null)
@@ -23,9 +31,17 @@ export default function ListBannerPicker({ value, onChange }) {
     const [error, setError] = useState('')
     const errorId = useId()
 
+    useEffect(() => {
+        const nextUrl = value?.url ?? null
+        if (urlRef.current && urlRef.current !== nextUrl) {
+            revokeIfBlob(urlRef.current)
+        }
+        urlRef.current = nextUrl
+    }, [value?.url])
+
     // StrictMode의 가짜 언마운트 때는 아직 고른 이미지가 없어 해제할 URL 없음
     useEffect(() => () => {
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+        revokeIfBlob(urlRef.current)
     }, [])
 
     useEffect(() => {
@@ -35,7 +51,7 @@ export default function ListBannerPicker({ value, onChange }) {
     }, [value])
 
     const replace = (next) => {
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+        revokeIfBlob(urlRef.current)
         urlRef.current = next?.url ?? null
         onChange(next)
     }
@@ -45,7 +61,7 @@ export default function ListBannerPicker({ value, onChange }) {
         const reason = validate(file)
         setError(reason)
         if (reason) return
-        replace({ file, url: URL.createObjectURL(file) })
+        replace({ file, url: URL.createObjectURL(file), path: null })
     }
 
     const openPicker = () => inputRef.current?.click()
@@ -78,7 +94,7 @@ export default function ListBannerPicker({ value, onChange }) {
             <input
                 ref={inputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png"
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden="true"
