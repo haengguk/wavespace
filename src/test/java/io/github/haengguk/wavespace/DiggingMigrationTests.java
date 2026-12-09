@@ -8,13 +8,16 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// V46 디깅 테이블이 기존 아티스트를 수집 대기로 두고, 대표곡·장르 인기곡·판단의 값과 연결 삭제 규칙을 지키는지 확인
+// V46 디깅 테이블이 기존 아티스트를 수집 대기로 두고, 대표곡·장르 인기곡·판단의 값과 연결 삭제 규칙을 지키는지 확인.
+// V50 판단 출처에 취향 이웃이 더해지는지도 확인
 class DiggingMigrationTests {
 
     private static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:16-alpine");
@@ -142,6 +145,42 @@ class DiggingMigrationTests {
             assertThat(jdbc.queryForList("SELECT source FROM dig_feedback WHERE song_id IN (?, ?, ?) ORDER BY id",
                     String.class, similarSong, friendSong, listSong))
                     .containsExactly("SIMILAR_ARTIST", "FRIEND_RATING", "LIST_NEIGHBOR");
+        }
+    }
+
+    @Test
+    void V50은_기존_판단의_출처를_그대로_두고_취향_이웃_출처를_더_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "49").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            long digger = user(jdbc, "digger");
+            long neighbor = user(jdbc, "neighbor");
+            // V47까지의 목록 전부. CONCERT_ARTIST는 쓰지 않지만 목록에는 남아 있음
+            List<String> earlier = List.of("SIMILAR_ARTIST", "KNOWN_ARTIST", "FRIEND_RATING", "LIST_NEIGHBOR",
+                    "GENRE_TOP", "CONCERT_ARTIST", "GENRE_CHART", "GENRE_CATALOG", "CHART", "LABEL_MATE",
+                    "FAN_RATING");
+            for (int index = 0; index < earlier.size(); index++) {
+                jdbc.update(INSERT_FEEDBACK, digger, song(jdbc, 9502001L + index), "SKIP", earlier.get(index), null,
+                        null, null);
+            }
+            jdbc.update(INSERT_FEEDBACK, digger, song(jdbc, 9502020L), "SKIP", null, null, null, null);
+            long neighborSong = song(jdbc, 9502030L);
+            assertThatCode(() -> jdbc.update(INSERT_FEEDBACK, digger, neighborSong, "SAVE", "TASTE_NEIGHBOR", null,
+                    neighbor, null)).hasMessageContaining("ck_dig_feedback_source");
+
+            flyway(postgres, "50").migrate();
+
+            jdbc.update(INSERT_FEEDBACK, digger, neighborSong, "SAVE", "TASTE_NEIGHBOR", null, neighbor, null);
+            assertThatCode(() -> jdbc.update(INSERT_FEEDBACK, digger, song(jdbc, 9502040L), "SAVE", "GUESS", null,
+                    null, null)).hasMessageContaining("ck_dig_feedback_source");
+            List<String> expected = new ArrayList<>(earlier);
+            expected.add(null);
+            expected.add("TASTE_NEIGHBOR");
+            assertThat(jdbc.queryForList("SELECT source FROM dig_feedback WHERE user_id = ? ORDER BY id",
+                    String.class, digger)).containsExactlyElementsOf(expected);
+            assertThat(jdbc.queryForObject("SELECT via_user_id FROM dig_feedback WHERE song_id = ?", Long.class,
+                    neighborSong)).isEqualTo(neighbor);
         }
     }
 
