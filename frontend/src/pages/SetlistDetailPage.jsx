@@ -4,7 +4,7 @@ import { CalendarDays, ChevronRight, MapPin, Route, Search } from 'lucide-react'
 import api from '../api/axios'
 import ConcertBadge from '../components/concert/ConcertBadge'
 import { SetlistFmCredit } from '../components/concert/SourceCredit'
-import { BackButton, Button, ErrorNotice, Skeleton } from '../components/ui'
+import { BackButton, EmptyState, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
 import { formatConcertPeriod } from '../utils/concert'
@@ -160,10 +160,15 @@ export default function SetlistDetailPage() {
                 )}
 
                 {setlist.state === 'error' && (
-                    <div className="flex items-center gap-2">
-                        <ErrorNotice>세트리스트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
-                        <Button variant="ghost" className="h-11 px-3" onClick={setlist.retry}>다시 시도</Button>
-                    </div>
+                    <EmptyState
+                        className="mt-6"
+                        titleAs="h1"
+                        role="alert"
+                        title="세트리스트를 불러오지 못했습니다"
+                        description="잠시 후 다시 시도해 주세요."
+                        actionLabel="다시 시도"
+                        onAction={setlist.retry}
+                    />
                 )}
 
                 {data && (

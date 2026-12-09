@@ -13,7 +13,7 @@ import SongPostsCard from '../components/song/SongPostsCard'
 import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
-import { useApiData } from '../hooks/useApiData'
+import { isCanceled, useApiData } from '../hooks/useApiData'
 import {
     ActionList,
     ActionSheet,
@@ -251,6 +251,17 @@ export default function SongDetailPage() {
     const ytArtist = songInfo?.artistName || ''
     const ytTrack = songInfo?.trackName || ''
 
+    // 좋아요·나중에 듣기·내 평가는 곡을 먼저 그린 뒤 따로 조회. 회원이나 곡이 바뀌면 이전 값 비움
+    const statusScope = `${userId ?? ''}:${itunesTrackId}`
+    const [statusScopeSeen, setStatusScopeSeen] = useState(statusScope)
+    const [statusLoadedFor, setStatusLoadedFor] = useState(null)
+    if (statusScope !== statusScopeSeen) {
+        setStatusScopeSeen(statusScope)
+        setStatus(emptyStatus)
+    }
+    const statusKey = userId && resolvedSongId ? `${userId}:${resolvedSongId}` : null
+    const statusPending = statusKey !== null && statusLoadedFor !== statusKey
+
     useEffect(() => {
         let active = true
 
@@ -259,7 +270,7 @@ export default function SongDetailPage() {
             return undefined
         }
 
-        const fetchSongDetailsAndStatus = async () => {
+        const fetchSongDetails = async () => {
             setSongLoading(true)
             setSongError('')
             setVideoId(null)
@@ -288,34 +299,32 @@ export default function SongDetailPage() {
             setSongInfo(dbSong)
             setResolvedSongRecord({ trackKey: itunesTrackId, id: dbSong.id || null })
             setLikeCount(dbSong.likeCount || 0)
-
-            if (userId && dbSong.id) {
-                try {
-                    const statusRes = await api.get(`/api/songs/${dbSong.id}/status`)
-                    if (active) {
-                        setStatus({ ...emptyStatus, ...statusRes.data })
-                    }
-                } catch (error) {
-                    logError('Failed to fetch song status', error)
-                    if (active) {
-                        setStatus(emptyStatus)
-                    }
-                }
-            } else {
-                setStatus(emptyStatus)
-            }
-
-            if (active) {
-                setSongLoading(false)
-            }
+            setSongLoading(false)
         }
 
-        fetchSongDetailsAndStatus()
+        fetchSongDetails()
 
         return () => {
             active = false
         }
-    }, [itunesTrackId, navigate, userId, retryKey])
+    }, [itunesTrackId, navigate, retryKey])
+
+    useEffect(() => {
+        if (!statusKey) return undefined
+        const controller = new AbortController()
+        api.get(`/api/songs/${resolvedSongId}/status`, { signal: controller.signal })
+            .then((response) => {
+                if (controller.signal.aborted) return
+                setStatus({ ...emptyStatus, ...response.data })
+                setStatusLoadedFor(statusKey)
+            })
+            .catch((error) => {
+                if (isCanceled(error, controller.signal)) return
+                logError('Failed to fetch song status', error)
+                setStatusLoadedFor(statusKey)
+            })
+        return () => controller.abort()
+    }, [statusKey, resolvedSongId])
 
     useEffect(() => {
         if (!resolvedSongId) return undefined
@@ -519,7 +528,7 @@ export default function SongDetailPage() {
             created = (await api.post('/api/reviews', payload)).data
         } catch (error) {
             logError('Review submit failed', error)
-            return error.response?.data?.message || '리뷰를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            return error.response?.data?.message || '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
 
         const refreshAll = async () => {
@@ -530,7 +539,7 @@ export default function SongDetailPage() {
         }
         refreshAll()
         pendingToastRef.current = {
-            message: listen ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다',
+            message: listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다',
             action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
         }
         return ''
@@ -551,14 +560,14 @@ export default function SongDetailPage() {
             }
         } catch (error) {
             logError('Review update failed', error)
-            return error.response?.data?.message || '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            return error.response?.data?.message || '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
 
         if (resolvedSongId) {
             Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
         }
         pendingToastRef.current = {
-            message: listen ? '리뷰를 저장하고 들은 기록에 남겼습니다' : '리뷰를 수정했습니다',
+            message: listen ? '평가를 저장하고 들은 기록에 남겼습니다' : '평가를 수정했습니다',
         }
         return ''
     }
@@ -705,6 +714,8 @@ export default function SongDetailPage() {
             return (
                 <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-10 md:px-6">
                     <EmptyState
+                        titleAs="h1"
+                        role="alert"
                         title="곡 정보를 불러오지 못했습니다"
                         description="네트워크 상태를 확인하고 다시 시도해 주세요."
                         actionLabel="다시 시도"
@@ -715,7 +726,7 @@ export default function SongDetailPage() {
         }
         return (
             <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-10 md:px-6">
-                <EmptyState title={songError || '곡 정보를 찾을 수 없습니다.'} description="주소를 확인하거나 곡을 다시 검색해 주세요." actionLabel="곡 찾기" actionTo="/songs" />
+                <EmptyState titleAs="h1" title={songError || '곡 정보를 찾을 수 없습니다.'} description="주소를 확인하거나 곡을 다시 검색해 주세요." actionLabel="곡 찾기" actionTo="/songs" />
             </div>
         )
     }
@@ -795,7 +806,7 @@ export default function SongDetailPage() {
             label: status.listenCount > 0 ? `들은 날 기록 · ${status.listenCount}회` : '들은 날 기록',
             leading: <Headphones className="h-4 w-4" aria-hidden="true" />,
             onClick: openListenDialog,
-            disabled: songLoadError,
+            disabled: songLoadError || statusPending,
         },
         {
             key: 'listenLater',
@@ -803,7 +814,7 @@ export default function SongDetailPage() {
             leading: <Clock className="h-4 w-4" aria-hidden="true" />,
             onClick: guarded(handleToggleListenLater),
             active: status.listenLater,
-            disabled: songLoadError,
+            disabled: songLoadError || statusPending,
             keepOpen: true,
         },
         { key: 'addToList', label: '리스트에 추가', onClick: openListDialog },
@@ -813,7 +824,7 @@ export default function SongDetailPage() {
             label: <>좋아요 <RollingNumber value={likeCount} /></>,
             onClick: guarded(handleToggleLike),
             active: status.liked,
-            disabled: isUnsavedSong || songLoadError,
+            disabled: isUnsavedSong || songLoadError || statusPending,
             leading: <LikeIcon icon={Heart} liked={status.liked} className="h-4 w-4" />,
             keepOpen: true,
         },
@@ -946,6 +957,8 @@ export default function SongDetailPage() {
                         onShowReviews={() => changeTab('reviews')}
                         onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
                         deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
+                        // 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 별점·작성 단추 잠금
+                        locked={statusPending}
                         onQuickRate={handleQuickRate}
                         ratingBusy={quickRatingBusy}
                         ratingError={quickRatingError}

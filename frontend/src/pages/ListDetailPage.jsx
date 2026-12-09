@@ -12,7 +12,7 @@ import ReportButton from '../components/content/ReportButton'
 import { ItemGrid, ItemRows } from '../components/lists/ListItems'
 import ListToolbar from '../components/lists/ListToolbar'
 import OtherLists from '../components/lists/OtherLists'
-import { ITEM_SORTS, arrangeItems, genreOptions, yearOptions } from '../components/lists/listItemUtils'
+import { ITEM_SORTS, ITEM_TYPES, arrangeItems, genreOptions, yearOptions } from '../components/lists/listItemUtils'
 import {
     ActionList,
     Avatar,
@@ -47,7 +47,7 @@ function readFilters(params) {
     const year = params.get('year') || ''
     return {
         sort: ITEM_SORTS.some((item) => item.key === sort) ? sort : DEFAULTS.sort,
-        type: type === 'ALBUM' || type === 'SONG' ? type : DEFAULTS.type,
+        type: ITEM_TYPES.some((item) => item.key === type) ? type : DEFAULTS.type,
         genre: params.get('genre') || DEFAULTS.genre,
         year: /^\d{4}s?$/.test(year) ? year : DEFAULTS.year,
     }
@@ -207,7 +207,7 @@ function ListDetailView({ listId }) {
             copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000)
         } catch (error) {
             logError('Copy failed', error)
-            toast('링크를 복사하지 못했습니다')
+            toast('링크를 복사하지 못했습니다. 주소창의 링크를 직접 복사해 주세요.', { tone: 'error' })
         }
     }
 
@@ -258,6 +258,8 @@ function ListDetailView({ listId }) {
         return (
             <div className={`${SHELL} pt-10`}>
                 <EmptyState
+                    titleAs="h1"
+                    role={failed ? 'alert' : undefined}
                     title={failed ? '리스트를 불러오지 못했습니다' : '리스트를 찾을 수 없습니다'}
                     description={failed ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : '삭제되었거나 아직 공개되지 않은 리스트일 수 있습니다.'}
                     actionLabel={failed ? '다시 시도' : '리스트 둘러보기'}

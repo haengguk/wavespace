@@ -132,3 +132,94 @@ describe('SongDetailPage', () => {
         expect(api.post).not.toHaveBeenCalled()
     })
 })
+
+describe('SongDetailPage 상태 조회 분리', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    // 상태 조회만 응답을 붙잡아 둠
+    const holdStatus = () => {
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        const held = {}
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/songs/42/status') {
+                return new Promise((resolve) => {
+                    held.config = config
+                    held.resolve = resolve
+                })
+            }
+            return fallback(url, config)
+        })
+        return held
+    }
+
+    it('곡은 상태 응답을 기다리지 않고 그리고, 상태가 오기 전에는 별점·평가·좋아요·나중에 듣기만 잠금', async () => {
+        const held = holdStatus()
+        renderSong({ user: { id: 1, username: 'me' } })
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Yellow' })).toBeInTheDocument()
+        await waitFor(() => expect(held.resolve).toBeTypeOf('function'))
+        const ratingGroup = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: '평가하기' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
+        expect(screen.getByRole('link', { name: '앨범 보기' })).toBeInTheDocument()
+
+        held.resolve({ data: { liked: true, listenLater: true, reviewed: true, myReview: { id: 9, rating: 4, headline: '', comment: '' }, listenCount: 2 } })
+
+        await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled())
+        expect(screen.getByRole('button', { name: '내 평가 수정' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기 해제' })).toBeEnabled()
+    })
+
+    it('비로그인은 상태를 조회하지 않고 잠그지도 않음', async () => {
+        mockSongApi()
+        renderSong()
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled()
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings'))
+        expect(api.get.mock.calls.some(([url]) => url.endsWith('/status'))).toBe(false)
+    })
+})
+
+describe('SongDetailPage 오류·없음 상태', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    const failSong = (error) => {
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        const state = { fail: true }
+        api.get.mockImplementation((url, config) => {
+            if (state.fail && (url === '/api/songs/itunes/1001' || url === '/api/songs/1001')) return Promise.reject(error)
+            return fallback(url, config)
+        })
+        return state
+    }
+
+    it('곡을 불러오지 못하면 h1 제목을 alert로 알리고 다시 시도로 다시 조회', async () => {
+        const state = failSong(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderSong()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 불러오지 못했습니다' })
+        expect(heading.closest('[role="alert"]')).not.toBeNull()
+
+        state.fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(await screen.findByRole('heading', { level: 1, name: 'Yellow' })).toBeInTheDocument()
+    })
+
+    it('없는 곡은 h1 제목으로 안내하고 alert는 쓰지 않음', async () => {
+        failSong(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+        renderSong()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 찾을 수 없습니다.' })
+        expect(heading.closest('[role="alert"]')).toBeNull()
+        expect(screen.getByRole('link', { name: '곡 찾기' })).toBeInTheDocument()
+    })
+})

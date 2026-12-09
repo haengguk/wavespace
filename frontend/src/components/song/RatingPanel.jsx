@@ -51,6 +51,7 @@ export default function RatingPanel({
     onShowReviews,
     onDelete,
     deleting = false,
+    locked = false,
     onQuickRate,
     ratingBusy = false,
     ratingError = '',
@@ -102,7 +103,7 @@ export default function RatingPanel({
                         <RatingInput
                             value={myRating || 0}
                             size={24}
-                            disabled={ratingBusy || deleting}
+                            disabled={ratingBusy || deleting || locked}
                             label="바로 별점 남기기"
                             onChange={onQuickRate}
                         />
@@ -130,12 +131,12 @@ export default function RatingPanel({
                 </div>
             ) : (
                 <div className="mt-3 flex items-center gap-2">
-                    <Button className="flex-1" disabled={deleting} onClick={onWrite}>
+                    <Button className="flex-1" disabled={deleting || locked} onClick={onWrite}>
                         <Star className="h-4 w-4 fill-current" aria-hidden="true" />
                         {writeLabel}
                     </Button>
                     {canDelete && (
-                        <Button variant="danger" disabled={ratingBusy || deleting} onClick={() => setConfirming(true)}>
+                        <Button variant="danger" disabled={ratingBusy || deleting || locked} onClick={() => setConfirming(true)}>
                             삭제
                         </Button>
                     )}

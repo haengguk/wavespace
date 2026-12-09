@@ -8,7 +8,7 @@ import ConcertPoster from '../components/concert/ConcertPoster'
 import ConcertSetlists from '../components/concert/ConcertSetlists'
 import TicketLinks from '../components/concert/TicketLinks'
 import { KopisCredit } from '../components/concert/SourceCredit'
-import { BackButton, Button, ErrorNotice, Skeleton } from '../components/ui'
+import { BackButton, EmptyState, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
 import { STATUS_LABELS, areaLabel, artistPath, formatConcertPeriod, naverMapUrl } from '../utils/concert'
@@ -156,10 +156,15 @@ export default function ConcertDetailPage() {
             <div className="mt-1 md:mt-2">
                 {concert.state === 'loading' && <DetailSkeleton />}
                 {concert.state === 'error' && (
-                    <div className="flex items-center gap-2">
-                        <ErrorNotice>공연 정보를 불러오지 못했습니다.</ErrorNotice>
-                        <Button variant="ghost" className="h-11 px-3" onClick={concert.retry}>다시 시도</Button>
-                    </div>
+                    <EmptyState
+                        className="mt-6"
+                        titleAs="h1"
+                        role="alert"
+                        title="공연 정보를 불러오지 못했습니다"
+                        description="잠시 후 다시 시도해 주세요."
+                        actionLabel="다시 시도"
+                        onAction={concert.retry}
+                    />
                 )}
 
                 {data && (

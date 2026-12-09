@@ -131,3 +131,44 @@ describe('AlbumDetailPage', () => {
         expect(api.post).not.toHaveBeenCalled()
     })
 })
+
+describe('AlbumDetailPage 오류·없음 상태', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    const failAlbum = (error) => {
+        mockAlbumApi()
+        const fallback = api.get.getMockImplementation()
+        const state = { fail: true }
+        api.get.mockImplementation((url, config) => {
+            if (state.fail && url === '/api/albums/2001') return Promise.reject(error)
+            return fallback(url, config)
+        })
+        return state
+    }
+
+    it('네트워크 실패에는 다시 시도 블록만 보이고 주소 안내는 섞지 않음', async () => {
+        const state = failAlbum(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderAlbum()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '앨범 정보를 불러오지 못했습니다' })
+        expect(heading.closest('[role="alert"]')).not.toBeNull()
+        expect(screen.queryByText(/주소를 확인하거나/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: '음악 찾기' })).not.toBeInTheDocument()
+
+        state.fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(await screen.findByRole('heading', { level: 1, name: 'Parachutes' })).toBeInTheDocument()
+    })
+
+    it('없는 앨범(404)은 주소 안내만 보이고 다시 시도·alert는 쓰지 않음', async () => {
+        failAlbum(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+        renderAlbum()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '앨범을 찾을 수 없습니다' })
+        expect(heading.closest('[role="alert"]')).toBeNull()
+        expect(screen.getByText('주소를 확인하거나 앨범을 다시 검색해 주세요.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument()
+    })
+})

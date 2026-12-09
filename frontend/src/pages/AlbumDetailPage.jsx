@@ -197,13 +197,13 @@ export default function AlbumDetailPage() {
         } catch (error) {
             logError('Album review submit failed', error)
             return error.response?.data?.message
-                || (isEdit ? '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '리뷰를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
         refreshAll()
         pendingToastRef.current = isEdit
-            ? { message: listen ? '리뷰를 저장하고 들은 기록에 남겼습니다' : '리뷰를 수정했습니다' }
+            ? { message: listen ? '평가를 저장하고 들은 기록에 남겼습니다' : '평가를 수정했습니다' }
             : {
-                message: listen ? '리뷰를 등록하고 들은 기록에 남겼습니다' : '리뷰를 등록했습니다',
+                message: listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다',
                 action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
@@ -341,13 +341,15 @@ export default function AlbumDetailPage() {
     }
 
     if (album.state === 'error' && !data) {
+        // 없는 앨범(404)·잘못된 번호(400)는 주소 안내만, 그 밖의 실패는 다시 시도만
+        const notFound = album.errorStatus === 404 || album.errorStatus === 400
         return (
             <PageShell>
-                <div className="flex items-center gap-2">
-                    <ErrorNotice>앨범 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
-                    <Button variant="ghost" size="sm" onClick={album.retry}>다시 시도</Button>
-                </div>
-                <EmptyState className="mt-4" title="앨범을 열 수 없습니다" description="주소를 확인하거나 앨범을 다시 검색해 주세요." actionLabel="음악 찾기" actionTo="/songs" />
+                {notFound ? (
+                    <EmptyState className="mt-8" titleAs="h1" title="앨범을 찾을 수 없습니다" description="주소를 확인하거나 앨범을 다시 검색해 주세요." actionLabel="음악 찾기" actionTo="/songs" />
+                ) : (
+                    <EmptyState className="mt-8" titleAs="h1" role="alert" title="앨범 정보를 불러오지 못했습니다" description="잠시 후 다시 시도해 주세요." actionLabel="다시 시도" onAction={album.retry} />
+                )}
             </PageShell>
         )
     }

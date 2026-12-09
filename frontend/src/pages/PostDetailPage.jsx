@@ -157,6 +157,8 @@ export default function PostDetailPage() {
         return (
             <div className={`${PAGE} pt-10`}>
                 <EmptyState
+                    titleAs="h1"
+                    role={loadError === 'failed' ? 'alert' : undefined}
                     title={loadError === 'failed' ? '게시글을 불러오지 못했습니다' : '게시글을 찾을 수 없습니다'}
                     description={loadError === 'failed' ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : '삭제되었거나 주소가 잘못되었을 수 있습니다.'}
                     actionLabel={loadError === 'failed' ? '다시 시도' : '목록으로'}
