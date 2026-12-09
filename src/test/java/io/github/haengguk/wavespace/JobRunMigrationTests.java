@@ -98,6 +98,32 @@ class JobRunMigrationTests {
         }
     }
 
+    @Test
+    void V49부터_취향_이웃_계산_작업_기록을_받고_기존_작업도_그대로_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "48").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "TASTE_NEIGHBOR_SYNC", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "49").migrate();
+
+            jdbc.update(INSERT, "TASTE_NEIGHBOR_SYNC", "MANUAL", "SUCCEEDED", "{\"users\":12,\"pairs\":30}");
+            for (String job : new String[] {"CHART_SYNC", "CATALOG_REVALIDATE", "ARTIST_IMAGE_SYNC", "CONCERT_SYNC",
+                    "RELEASE_SYNC", "DIG_POOL_SYNC", "WEEKLY_DIG", "REFRESH_TOKEN_CLEANUP", "EMAIL_TOKEN_CLEANUP",
+                    "STATS_RETENTION", "AVATAR_ORPHAN_CLEANUP"}) {
+                jdbc.update(INSERT, job, "SCHEDULE", "SUCCEEDED", null);
+            }
+            assertThat(jdbc.queryForObject(
+                    "SELECT result ->> 'pairs' FROM job_runs WHERE job = 'TASTE_NEIGHBOR_SYNC'", String.class))
+                    .isEqualTo("30");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Integer.class)).isEqualTo(12);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "TASTE_SYNC", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
     private JdbcTemplate jdbc(PostgreSQLContainer<?> postgres) {
         return new JdbcTemplate(new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
