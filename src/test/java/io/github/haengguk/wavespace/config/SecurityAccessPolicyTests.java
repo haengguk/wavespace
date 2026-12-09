@@ -106,6 +106,7 @@ import io.github.haengguk.wavespace.services.RankingService;
 import io.github.haengguk.wavespace.services.ReviewCommentService;
 import io.github.haengguk.wavespace.services.ArtistSimilarService;
 import io.github.haengguk.wavespace.services.ReviewService;
+import io.github.haengguk.wavespace.services.TasteMatchService;
 import io.github.haengguk.wavespace.services.UserService;
 import io.github.haengguk.wavespace.services.UsernameService;
 import io.github.haengguk.wavespace.services.UserSuspensionService;
@@ -226,6 +227,8 @@ class SecurityAccessPolicyTests {
     private PasswordResetService passwordResetService;
     @MockitoBean
     private WithdrawalService withdrawalService;
+    @MockitoBean
+    private TasteMatchService tasteMatchService;
     @MockitoBean
     private AvatarService avatarService;
     @MockitoBean
@@ -508,6 +511,19 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(get("/api/users/1/reviews")).andExpect(status().isOk());
         mockMvc.perform(get("/api/users/1/posts")).andExpect(status().isOk());
         mockMvc.perform(get("/api/users/1/rating-stats")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 취향_일치는_공개_사용자_경로와_달리_로그인이_필요하다() throws Exception {
+        mockMvc.perform(get("/api/users/1/taste-match"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(tasteMatchService);
+
+        UsernamePasswordAuthenticationToken viewer = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(get("/api/users/1/taste-match").with(authentication(viewer))).andExpect(status().isOk());
+        verify(tasteMatchService).getMatch(5L, 1L);
     }
 
     @Test

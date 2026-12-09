@@ -10,9 +10,11 @@ import io.github.haengguk.wavespace.dto.UserResponseDto;
 import io.github.haengguk.wavespace.dto.UserUpdateRequestDto;
 import io.github.haengguk.wavespace.dto.UsernameChangeRequestDto;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
+import io.github.haengguk.wavespace.dto.TasteMatchResponseDto;
 import io.github.haengguk.wavespace.dto.WithdrawRequestDto;
 import io.github.haengguk.wavespace.models.ReviewSubjectType;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.services.TasteMatchService;
 import io.github.haengguk.wavespace.services.UserService;
 import io.github.haengguk.wavespace.services.WithdrawalService;
 import jakarta.validation.Valid;
@@ -32,10 +34,13 @@ public class UserController {
 
     private final UserService userService;
     private final WithdrawalService withdrawalService;
+    private final TasteMatchService tasteMatchService;
 
-    public UserController(UserService userService, WithdrawalService withdrawalService) {
+    public UserController(UserService userService, WithdrawalService withdrawalService,
+            TasteMatchService tasteMatchService) {
         this.userService = userService;
         this.withdrawalService = withdrawalService;
+        this.tasteMatchService = tasteMatchService;
     }
 
     @GetMapping("/me")
@@ -98,6 +103,14 @@ public class UserController {
     @GetMapping("/{userId}/rating-stats")
     public ResponseEntity<MyRatingStatsResponseDto> getPublicRatingStats(@PathVariable("userId") Long userId) {
         return ResponseEntity.ok(userService.getPublicRatingStats(userId));
+    }
+
+    // 보는 사람 기준 값이라 다른 사용자 번호 경로와 달리 로그인 필요
+    @GetMapping("/{userId}/taste-match")
+    public ResponseEntity<TasteMatchResponseDto> getTasteMatch(
+            @PathVariable("userId") Long userId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(tasteMatchService.getMatch(authUser.id(), userId));
     }
 
     @GetMapping("/{userId}/posts")
