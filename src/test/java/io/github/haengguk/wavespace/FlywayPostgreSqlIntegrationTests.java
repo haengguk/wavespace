@@ -52,7 +52,7 @@ class FlywayPostgreSqlIntegrationTests {
 
         assertThat(success).isEqualTo(37);
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("47");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("48");
     }
 
     @Test
