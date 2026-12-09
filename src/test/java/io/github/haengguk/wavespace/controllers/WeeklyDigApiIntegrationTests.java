@@ -42,6 +42,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -123,6 +124,7 @@ class WeeklyDigApiIntegrationTests {
     void tearDown() {
         for (Long userId : createdUsers) {
             jdbc.update("DELETE FROM weekly_digs WHERE user_id = ?", userId);
+            jdbc.update("DELETE FROM taste_neighbors WHERE user_id = ?", userId);
         }
     }
 
@@ -386,6 +388,59 @@ class WeeklyDigApiIntegrationTests {
         assertThat(body.get("cards").isNull()).isTrue();
         assertThat(summary.get("status").asText()).isEqualTo("NONE");
         assertThat(summary.get("remaining").isNull()).isTrue();
+    }
+
+    @Test
+    void 취향_이웃의_곡도_묶음에_넣고_근거의_취향_일치는_화면에_낼_때_지금_값으로_복원한다() throws Exception {
+        User me = user("weekly-taste");
+        tasteFixture(me);
+        User close = user("weekly-taste-close");
+        jdbc.update("""
+                INSERT INTO taste_neighbors (user_id, neighbor_id, overlap_count, gap_half, match_percent, rank_score,
+                                             calculated_at)
+                VALUES (?, ?, 8, 1.00, 80, 60.00, LOCALTIMESTAMP)
+                """, me.getId(), close.getId());
+        long neighborSong = song(IDS.incrementAndGet(), "이웃이 아주 높게 평가한 곡");
+        review(close, neighborSong, 10, now().minusDays(20));
+
+        create(me);
+
+        assertReason(itemsBySong(me).get(neighborSong), "TASTE_NEIGHBOR", null, null, 10, close.getId(), 1, null,
+                null);
+        JsonNode reason = cardsByTrackId(current(me)).get(trackIdOf(neighborSong)).get("reason");
+        assertThat(reason.at("/users/0/username").asText()).isEqualTo(close.getUsername());
+        assertThat(reason.at("/users/0/rating").decimalValue()).isEqualByComparingTo("5.0");
+        assertThat(reason.at("/users/0/matchPercent").asInt()).isEqualTo(80);
+
+        jdbc.update("UPDATE taste_neighbors SET match_percent = 72 WHERE user_id = ?", me.getId());
+        assertThat(cardsByTrackId(current(me)).get(trackIdOf(neighborSong)).at("/reason/users/0/matchPercent")
+                .asInt()).isEqualTo(72);
+
+        // 다음 계산에서 이웃이 빠지면 사람은 남기고 퍼센트만 비움
+        jdbc.update("DELETE FROM taste_neighbors WHERE user_id = ?", me.getId());
+        JsonNode dropped = cardsByTrackId(current(me)).get(trackIdOf(neighborSong)).get("reason");
+        assertThat(dropped.at("/users/0/username").asText()).isEqualTo(close.getUsername());
+        assertThat(dropped.at("/users/0/matchPercent").isNull()).isTrue();
+    }
+
+    @Test
+    void 취향_이웃이_없으면_주간_묶음의_장르_인기곡도_예전_몫만큼_들어간다() throws Exception {
+        User me = user("weekly-taste-none");
+        User friend = user("weekly-taste-none-friend");
+        follow(me, friend);
+        for (int index = 0; index < 14; index++) {
+            review(friend, song(IDS.incrementAndGet(), "친구가 이번 주에 평가한 곡 " + index), 8, now().minusDays(2));
+        }
+        jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
+        for (int position = 1; position <= 5; position++) {
+            genreTop("JAZZ", song(IDS.incrementAndGet(), "재즈 인기곡 " + position), position);
+        }
+
+        create(me);
+
+        Map<String, Long> bySource = itemsBySong(me).values().stream()
+                .collect(Collectors.groupingBy(item -> (String) item.get("source"), Collectors.counting()));
+        assertThat(bySource).containsEntry("GENRE_TOP", 3L).containsEntry("FRIEND_RATING", 12L).hasSize(2);
     }
 
     @Test

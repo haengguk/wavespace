@@ -55,6 +55,7 @@ class DigFeedbackApiIntegrationTests {
             jdbc.update("DELETE FROM dig_feedback WHERE user_id = ?", userId);
             jdbc.update("DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = ?)", userId);
             jdbc.update("DELETE FROM lists WHERE user_id = ?", userId);
+            jdbc.update("DELETE FROM taste_neighbors WHERE user_id = ? OR neighbor_id = ?", userId, userId);
         }
     }
 
@@ -164,6 +165,40 @@ class DigFeedbackApiIntegrationTests {
 
         long chartSong = song(IDS.incrementAndGet());
         assertOrigin(me, chartSong, "CHART", "\"viaUserId\":" + friend.getId(), "CHART", null, null, null);
+    }
+
+    @Test
+    void 취향_이웃_출처는_지금_70퍼센트_이상_이웃이_그_곡에_4점5_이상을_줬을_때만_저장한다() throws Exception {
+        User me = user("dig-taste");
+        User close = user("dig-taste-close");
+        User far = user("dig-taste-far");
+        User stranger = user("dig-taste-stranger");
+        neighbor(me, close, 80);
+        neighbor(me, far, 60);
+
+        long closeSong = song(IDS.incrementAndGet());
+        review(close, closeSong, 9);
+        long lukewarmSong = song(IDS.incrementAndGet());
+        review(close, lukewarmSong, 8);
+        long farSong = song(IDS.incrementAndGet());
+        review(far, farSong, 10);
+        long strangerSong = song(IDS.incrementAndGet());
+        review(stranger, strangerSong, 10);
+        assertOrigin(me, closeSong, "TASTE_NEIGHBOR", "\"viaUserId\":" + close.getId(), "TASTE_NEIGHBOR", null,
+                close.getId(), null);
+        assertOrigin(me, lukewarmSong, "TASTE_NEIGHBOR", "\"viaUserId\":" + close.getId(), null, null, null, null);
+        assertOrigin(me, farSong, "TASTE_NEIGHBOR", "\"viaUserId\":" + far.getId(), null, null, null, null);
+        assertOrigin(me, strangerSong, "TASTE_NEIGHBOR", "\"viaUserId\":" + stranger.getId(), null, null, null,
+                null);
+
+        // 카드를 보고 팔로우한 뒤 판단해도 출처는 그대로
+        jdbc.update("INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, LOCALTIMESTAMP)",
+                me.getId(), close.getId());
+        long followedSong = song(IDS.incrementAndGet());
+        review(close, followedSong, 10);
+        assertOrigin(me, followedSong, "TASTE_NEIGHBOR", "\"viaUserId\":" + close.getId(), "TASTE_NEIGHBOR", null,
+                close.getId(), null);
+        jdbc.update("DELETE FROM follows WHERE follower_id = ?", me.getId());
     }
 
     @Test
@@ -305,6 +340,15 @@ class DigFeedbackApiIntegrationTests {
                 .containsEntry("action", "SAVE")
                 .containsEntry("source", "FRIEND_RATING")
                 .containsEntry("via_user_id", null);
+    }
+
+    // 보는 사람 기준 한 줄만. 출처 확인은 이 방향만 읽음
+    private void neighbor(User user, User neighbor, int matchPercent) {
+        jdbc.update("""
+                INSERT INTO taste_neighbors (user_id, neighbor_id, overlap_count, gap_half, match_percent, rank_score,
+                                             calculated_at)
+                VALUES (?, ?, 8, 1.00, ?, ?, LOCALTIMESTAMP)
+                """, user.getId(), neighbor.getId(), matchPercent, matchPercent * 0.6);
     }
 
     private void assertOrigin(User user, long songId, String source, String originField, String expectedSource,

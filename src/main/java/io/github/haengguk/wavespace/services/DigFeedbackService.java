@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.DigSessionProperties;
+import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
 import io.github.haengguk.wavespace.dto.DigFeedbackResponseDto;
 import io.github.haengguk.wavespace.dto.DigSavedSongDto;
@@ -11,6 +12,7 @@ import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.DigAction;
 import io.github.haengguk.wavespace.models.DigFeedback;
 import io.github.haengguk.wavespace.models.DigSource;
+import io.github.haengguk.wavespace.models.RatingScale;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
@@ -19,6 +21,7 @@ import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
 import io.github.haengguk.wavespace.services.catalog.ArtistNames;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -62,13 +65,16 @@ public class DigFeedbackService {
     private final FollowRepository followRepository;
     private final ListenLaterRepository listenLaterRepository;
     private final DigCandidateRepository candidateRepository;
+    private final TasteMatchRepository tasteMatchRepository;
     private final DigSessionProperties sessionProperties;
+    private final TasteProperties tasteProperties;
     private final Clock clock;
 
     public DigFeedbackService(DigFeedbackRepository feedbackRepository, SongRepository songRepository,
             ArtistRepository artistRepository, ReviewRepository reviewRepository, FollowRepository followRepository,
             ListenLaterRepository listenLaterRepository, DigCandidateRepository candidateRepository,
-            DigSessionProperties sessionProperties, Clock clock) {
+            TasteMatchRepository tasteMatchRepository, DigSessionProperties sessionProperties,
+            TasteProperties tasteProperties, Clock clock) {
         this.feedbackRepository = feedbackRepository;
         this.songRepository = songRepository;
         this.artistRepository = artistRepository;
@@ -76,7 +82,9 @@ public class DigFeedbackService {
         this.followRepository = followRepository;
         this.listenLaterRepository = listenLaterRepository;
         this.candidateRepository = candidateRepository;
+        this.tasteMatchRepository = tasteMatchRepository;
         this.sessionProperties = sessionProperties;
+        this.tasteProperties = tasteProperties;
         this.clock = clock;
     }
 
@@ -141,6 +149,7 @@ public class DigFeedbackService {
             case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
             case LABEL_MATE -> labelMate(song, request.seedArtistId());
             case FAN_RATING -> fanRating(userId, song, request.seedArtistId());
+            case TASTE_NEIGHBOR -> tasteNeighbor(userId, song, request.viaUserId());
             case GENRE_TOP, GENRE_CHART, GENRE_CATALOG, CHART -> Origin.sourceOnly(source);
         };
     }
@@ -200,6 +209,16 @@ public class DigFeedbackService {
             return Origin.NONE;
         }
         return new Origin(DigSource.FRIEND_RATING, null, viaUserId, null);
+    }
+
+    // 카드를 본 뒤 팔로우했어도 출처는 그대로 인정. 이웃 목록에 지금 기준 이상으로 있고 그 사람이 이 곡을 아주 높게 평가했어야 함
+    private Origin tasteNeighbor(Long userId, Song song, Long viaUserId) {
+        if (viaUserId == null || !tasteMatchRepository.isNeighbor(userId, viaUserId, tasteProperties.digMinPercent())
+                || !reviewRepository.existsBySongIdAndUserIdAndRatingHalfGreaterThanEqualAndDeletedAtIsNull(
+                        song.getId(), viaUserId, RatingScale.toHalf(tasteProperties.digMinRating()))) {
+            return Origin.NONE;
+        }
+        return new Origin(DigSource.TASTE_NEIGHBOR, null, viaUserId, null);
     }
 
     private Origin listNeighbor(Song song, Long viaListId) {

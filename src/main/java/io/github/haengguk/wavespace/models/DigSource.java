@@ -14,5 +14,7 @@ public enum DigSource {
     // 아티스트 시드 전용 대체 출처. 시드와 같은 레이블·유통사 아티스트
     LABEL_MATE,
     // 아티스트 시드 전용 대체 출처. 시드의 곡을 높게 평가한 다른 사람들이 높게 평가한 곡
-    FAN_RATING
+    FAN_RATING,
+    // 팔로우하지 않은 취향 이웃이 아주 높게 평가한 곡. 근거의 사람에 취향 일치 퍼센트
+    TASTE_NEIGHBOR
 }

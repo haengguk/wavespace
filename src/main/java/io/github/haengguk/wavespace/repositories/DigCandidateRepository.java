@@ -40,6 +40,9 @@ public class DigCandidateRepository {
     public record FriendRatingRow(SongRef song, Long userId, String username, int ratingHalf) {
     }
 
+    public record NeighborRatingRow(SongRef song, Long userId, String username, int ratingHalf, int matchPercent) {
+    }
+
     public record ListNeighborRow(SongRef song, Long listId, String listTitle) {
     }
 
@@ -395,6 +398,47 @@ public class DigCandidateRepository {
                 LIMIT :limit
                 """, params, (rs, row) -> new FriendRatingRow(song(rs), rs.getLong("user_id"),
                 rs.getString("username"), rs.getInt("rating_half")));
+    }
+
+    // 팔로우하지 않은 취향 이웃(일치 minPercent 이상, 순위 점수 상위 neighbors명)이 minRatingHalf 이상 준 곡.
+    // 한 이웃의 곡이 다른 이웃을 밀어내지 않도록 이웃마다 최근 perNeighbor곡까지. 순위가 앞선 이웃부터, 곡마다 묶는 일은 호출자 몫
+    public List<NeighborRatingRow> findNeighborRatings(Long userId, int minPercent, int neighbors, int minRatingHalf,
+            LocalDateTime skipSince, int perNeighbor) {
+        MapSqlParameterSource params = judged(userId, skipSince)
+                .addValue("minPercent", minPercent)
+                .addValue("neighbors", neighbors)
+                .addValue("minRatingHalf", minRatingHalf)
+                .addValue("perNeighbor", perNeighbor);
+        return jdbc.query("""
+                WITH picked AS (
+                    SELECT tn.neighbor_id, tn.match_percent, tn.rank_score
+                    FROM taste_neighbors tn
+                    JOIN users neighbor ON neighbor.id = tn.neighbor_id AND neighbor.deleted_at IS NULL
+                    WHERE tn.user_id = :userId AND tn.match_percent >= :minPercent
+                      AND NOT EXISTS (SELECT 1 FROM follows follow
+                                      WHERE follow.follower_id = :userId AND follow.followee_id = tn.neighbor_id)
+                    ORDER BY tn.rank_score DESC, tn.neighbor_id
+                    LIMIT :neighbors
+                ),
+                rated AS (
+                    SELECT review.user_id, review.rating_half, picked.match_percent, picked.rank_score,
+                           ROW_NUMBER() OVER (PARTITION BY review.user_id
+                                              ORDER BY review.created_at DESC, review.id DESC) AS nth,
+                """ + SONG_COLUMNS + """
+
+                    FROM picked
+                    JOIN reviews review ON review.user_id = picked.neighbor_id
+                    JOIN songs song ON song.id = review.song_id
+                    WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf AND
+                """ + NOT_JUDGED + """
+                )
+                SELECT rated.*, neighbor.username
+                FROM rated
+                JOIN users neighbor ON neighbor.id = rated.user_id
+                WHERE rated.nth <= :perNeighbor
+                ORDER BY rated.rank_score DESC, rated.user_id, rated.nth
+                """, params, (rs, row) -> new NeighborRatingRow(song(rs), rs.getLong("user_id"),
+                rs.getString("username"), rs.getInt("rating_half"), rs.getInt("match_percent")));
     }
 
     // 내가 높게 평가했거나 좋아요한 곡이 담긴 남의 공개 리스트의 다른 곡. 곡마다 좋아요가 많은 리스트 하나

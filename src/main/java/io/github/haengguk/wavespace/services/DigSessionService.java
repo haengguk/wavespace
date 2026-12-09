@@ -56,21 +56,30 @@ public class DigSessionService {
     // 미리듣기가 없는 곡을 갈음할 여분
     private static final int SPARE_CARDS = 6;
 
-    private record Slot(DigSource source, int quota) {
+    // standIn은 이 몫이 모자랄 때 모자란 만큼 먼저 채우는 소스. 몫을 내준 소스에 되돌려 이웃이 없을 때 예전 구성 그대로
+    private record Slot(DigSource source, int quota, DigSource standIn) {
+
+        Slot(DigSource source, int quota) {
+            this(source, quota, null);
+        }
     }
 
-    // 내 취향 구성(12장 기준 몫)
+    // 내 취향 구성(12장 기준 몫). 취향 이웃 2는 비슷한 아티스트 1·장르 인기곡 1에서 가져온 몫.
+    // 같은 소스를 두 줄로 나눠 이웃 곡이 하나뿐이면 장르 인기곡이 나머지를 채움
     private static final List<Slot> TASTE_SLOTS = List.of(
-            new Slot(DigSource.SIMILAR_ARTIST, 5),
+            new Slot(DigSource.SIMILAR_ARTIST, 4),
             new Slot(DigSource.FRIEND_RATING, 2),
+            new Slot(DigSource.TASTE_NEIGHBOR, 1, DigSource.SIMILAR_ARTIST),
+            new Slot(DigSource.TASTE_NEIGHBOR, 1, DigSource.GENRE_TOP),
             new Slot(DigSource.LIST_NEIGHBOR, 1),
             new Slot(DigSource.KNOWN_ARTIST, 2),
-            new Slot(DigSource.GENRE_TOP, 2));
+            new Slot(DigSource.GENRE_TOP, 1));
     private static final List<DigSource> TASTE_FALLBACKS = List.of(DigSource.GENRE_CHART, DigSource.CHART);
     // 직접 고르기 · 새로운 곡. 모든 소스에서 모르는 아티스트만이라 차트와 아는 아티스트의 다른 곡은 쓰지 않음
     private static final List<Slot> NEW_SLOTS = List.of(
             new Slot(DigSource.SIMILAR_ARTIST, 5),
-            new Slot(DigSource.GENRE_TOP, 4),
+            new Slot(DigSource.GENRE_TOP, 2),
+            new Slot(DigSource.TASTE_NEIGHBOR, 2, DigSource.GENRE_TOP),
             new Slot(DigSource.FRIEND_RATING, 2),
             new Slot(DigSource.LIST_NEIGHBOR, 1));
     // 직접 고르기 · 친숙한 곡. 아티스트 제한 없음
@@ -93,7 +102,8 @@ public class DigSessionService {
             new Slot(DigSource.SIMILAR_ARTIST, 5),
             new Slot(DigSource.KNOWN_ARTIST, 2),
             new Slot(DigSource.LIST_NEIGHBOR, 1),
-            new Slot(DigSource.GENRE_TOP, 3));
+            new Slot(DigSource.TASTE_NEIGHBOR, 2, DigSource.GENRE_TOP),
+            new Slot(DigSource.GENRE_TOP, 1));
     // 친구 평가는 최근 90일로 넓혀 먼저 보충
     private static final List<DigSource> WEEKLY_FALLBACKS = List.of(DigSource.FRIEND_RATING, DigSource.GENRE_CHART,
             DigSource.CHART);
@@ -130,6 +140,7 @@ public class DigSessionService {
         sources.put(DigSource.SIMILAR_ARTIST,
                 () -> finder.similarArtists(context, seeds, properties.featuredRatioUnknown()));
         sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
+        sources.put(DigSource.TASTE_NEIGHBOR, () -> finder.tasteNeighbors(context));
         sources.put(DigSource.LIST_NEIGHBOR, () -> finder.listNeighbors(context));
         sources.put(DigSource.KNOWN_ARTIST,
                 () -> finder.knownArtists(context, seeds, properties.featuredRatioKnown()));
@@ -169,6 +180,7 @@ public class DigSessionService {
             sources.put(DigSource.SIMILAR_ARTIST, () -> inGenre.apply(
                     finder.similarArtists(context, seeds, properties.featuredRatioUnknownNew())));
             sources.put(DigSource.LIST_NEIGHBOR, () -> inGenre.apply(finder.listNeighbors(context)));
+            sources.put(DigSource.TASTE_NEIGHBOR, () -> inGenre.apply(finder.tasteNeighbors(context)));
             slots = NEW_SLOTS;
             fallbacks = List.of(DigSource.GENRE_CATALOG);
         } else {
@@ -192,7 +204,7 @@ public class DigSessionService {
             List<Slot> slots, List<DigSource> fallbacks, int size) {
         Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
         for (Slot slot : slots) {
-            deck.fill(slot.source(), scaled(slot.quota(), size));
+            fillQuota(deck, slot, scaled(slot.quota(), size));
         }
         for (Slot slot : slots) {
             deck.fill(slot.source(), Integer.MAX_VALUE);
@@ -217,6 +229,7 @@ public class DigSessionService {
         sources.put(DigSource.GENRE_TOP, () -> finder.restrict(
                 finder.genreTop(context, finder.preferredGenres(context)), null, finder.knownArtistIds(context)));
         sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
+        sources.put(DigSource.TASTE_NEIGHBOR, () -> finder.tasteNeighbors(context));
         sources.put(DigSource.GENRE_CHART, () -> finder.preferredGenreCharts(context));
         sources.put(DigSource.CHART, () -> finder.charts(context));
         Supplier<List<Candidate>> weeklyFriends = () -> finder.recentFriendRatings(context, WEEKLY_FRIEND_DAYS);
@@ -226,7 +239,7 @@ public class DigSessionService {
         Deck deck = new Deck(size, blocked, sources);
         deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, WEEKLY_FRIEND_QUOTA);
         for (Slot slot : WEEKLY_SLOTS) {
-            deck.fill(slot.source(), slot.quota());
+            fillQuota(deck, slot, slot.quota());
         }
         deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, Integer.MAX_VALUE);
         for (Slot slot : WEEKLY_SLOTS) {
@@ -239,6 +252,13 @@ public class DigSessionService {
         List<Pick> picks = new ArrayList<>(deck.picked);
         Collections.shuffle(picks, context.random("weekly"));
         return picks;
+    }
+
+    private static void fillQuota(Deck deck, Slot slot, int quota) {
+        int taken = deck.fill(slot.source(), quota);
+        if (slot.standIn() != null && taken < quota) {
+            deck.fill(slot.standIn(), quota - taken);
+        }
     }
 
     private static <T> Supplier<T> memoized(Supplier<T> supplier) {
@@ -377,12 +397,12 @@ public class DigSessionService {
             this.sources = sources;
         }
 
-        private void fill(DigSource source, int limit) {
-            fill(source.name(), sources.getOrDefault(source, List::of), limit);
+        private int fill(DigSource source, int limit) {
+            return fill(source.name(), sources.getOrDefault(source, List::of), limit);
         }
 
-        // 후보 목록은 처음 필요할 때 한 번만 조회. 같은 이름으로 다시 채우면 남은 후보부터 이어 감
-        private void fill(String name, Supplier<List<Candidate>> candidates, int limit) {
+        // 후보 목록은 처음 필요할 때 한 번만 조회. 같은 이름으로 다시 채우면 남은 후보부터 이어 감. 채운 장수를 돌려줌
+        private int fill(String name, Supplier<List<Candidate>> candidates, int limit) {
             Iterator<Candidate> cursor = cursors.computeIfAbsent(name, key -> candidates.get().iterator());
             int taken = 0;
             while (taken < limit && picked.size() < target && cursor.hasNext()) {
@@ -390,6 +410,7 @@ public class DigSessionService {
                     taken++;
                 }
             }
+            return taken;
         }
 
         private long count(DigSource source) {

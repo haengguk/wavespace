@@ -13,6 +13,7 @@ import io.github.haengguk.wavespace.services.catalog.ArtistNames;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.client.ResourceAccessException;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -78,6 +80,7 @@ class DigSessionApiIntegrationTests {
 
     private final Set<Long> withoutPreview = new HashSet<>();
     private final AtomicInteger chartRank = new AtomicInteger();
+    private final List<Long> neighborOwners = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -102,6 +105,13 @@ class DigSessionApiIntegrationTests {
             }
             return results;
         });
+    }
+
+    // 다른 테스트의 이웃 계산이 이 줄을 모르고 남겨 두지 않도록 직접 넣은 이웃 줄만 지움
+    @AfterEach
+    void tearDown() {
+        neighborOwners.forEach(userId -> jdbc.update("DELETE FROM taste_neighbors WHERE user_id = ?", userId));
+        neighborOwners.clear();
     }
 
     @Test
@@ -161,6 +171,112 @@ class DigSessionApiIntegrationTests {
         assertThat(inList.at("/reason/list/title").asText()).isEqualTo("새벽 산책");
         assertThat(cards.get(trackIdOf(chartSong)).get("source").asText()).isEqualTo("CHART");
         assertThat(body.get("seedArtist").isNull()).isTrue();
+    }
+
+    @Test
+    void 내_취향_세션은_팔로우하지_않은_70퍼센트_이상_이웃이_4점5_이상_준_곡을_가까운_이웃을_근거로_낸다() throws Exception {
+        User me = user("dig-taste-me");
+        User close = user("dig-taste-close");
+        User next = user("dig-taste-next");
+        User followed = user("dig-taste-followed");
+        User far = user("dig-taste-far");
+        neighbor(me, close, 80, "60.00");
+        neighbor(me, next, 75, "50.00");
+        neighbor(me, followed, 90, "70.00");
+        neighbor(me, far, 60, "45.00");
+        follow(me, followed);
+        LocalDateTime recently = LocalDateTime.now().minusDays(3);
+        long shared = song(IDS.incrementAndGet(), "두 이웃이 높게 평가한 곡");
+        review(next, shared, 9, recently);
+        review(close, shared, 10, recently.minusDays(1));
+        long nextOnly = song(IDS.incrementAndGet(), "다음 이웃만 평가한 곡");
+        review(next, nextOnly, 9, recently);
+        long lukewarm = song(IDS.incrementAndGet(), "4점을 준 곡");
+        review(close, lukewarm, 8, recently);
+        long farSong = song(IDS.incrementAndGet(), "먼 이웃의 곡");
+        review(far, farSong, 10, recently);
+        long heard = song(IDS.incrementAndGet(), "내가 이미 평가한 곡");
+        review(close, heard, 10, recently);
+        review(me, heard, 6, recently);
+        long followedSong = song(IDS.incrementAndGet(), "팔로우한 이웃의 곡");
+        review(followed, followedSong, 10, recently);
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards.keySet()).contains(trackIdOf(shared), trackIdOf(nextOnly), trackIdOf(followedSong))
+                .doesNotContain(trackIdOf(lukewarm), trackIdOf(farSong), trackIdOf(heard));
+        JsonNode byNeighbors = cards.get(trackIdOf(shared));
+        assertThat(byNeighbors.get("source").asText()).isEqualTo("TASTE_NEIGHBOR");
+        // 같은 곡을 평가한 이웃이 여럿이면 순위가 앞선 이웃 한 명과 전체 인원
+        assertThat(byNeighbors.at("/reason/users/0/id").asLong()).isEqualTo(close.getId());
+        assertThat(byNeighbors.at("/reason/users/0/username").asText()).isEqualTo(close.getUsername());
+        assertThat(byNeighbors.at("/reason/users/0/matchPercent").asInt()).isEqualTo(80);
+        assertThat(byNeighbors.at("/reason/users/0/rating").decimalValue()).isEqualByComparingTo("5.0");
+        assertThat(byNeighbors.at("/reason/totalUserCount").asInt()).isEqualTo(2);
+        assertThat(cards.get(trackIdOf(nextOnly)).at("/reason/users/0/matchPercent").asInt()).isEqualTo(75);
+        // 팔로우한 이웃의 평가는 친구 평가로만 나오고 퍼센트를 붙이지 않음
+        JsonNode byFriend = cards.get(trackIdOf(followedSong));
+        assertThat(byFriend.get("source").asText()).isEqualTo("FRIEND_RATING");
+        assertThat(byFriend.at("/reason/users/0/matchPercent").isNull()).isTrue();
+    }
+
+    @Test
+    void 취향_이웃이_낼_곡이_없으면_그_몫은_다른_소스가_채운다() throws Exception {
+        User me = user("dig-taste-alone");
+        User close = user("dig-taste-alone-close");
+        neighbor(me, close, 80, "60.00");
+        long heard = song(IDS.incrementAndGet(), "이미 평가한 곡");
+        review(close, heard, 10, LocalDateTime.now().minusDays(2));
+        review(me, heard, 6, LocalDateTime.now().minusDays(2));
+        for (int index = 0; index < 12; index++) {
+            chartSong("차트 곡 " + index);
+        }
+
+        JsonNode body = session(me, "");
+
+        assertThat(body.get("cards")).hasSize(12);
+        body.get("cards").forEach(card -> assertThat(card.get("source").asText()).isEqualTo("CHART"));
+    }
+
+    @Test
+    void 취향_이웃이_없으면_그_몫을_내준_장르_인기곡이_예전_몫만큼_나온다() throws Exception {
+        User me = user("dig-taste-none");
+        User friend = user("dig-taste-none-friend");
+        follow(me, friend);
+        for (int index = 0; index < 12; index++) {
+            review(friend, song(IDS.incrementAndGet(), "친구가 평가한 곡 " + index), 8,
+                    LocalDateTime.now().minusDays(2));
+        }
+        jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
+        for (int position = 1; position <= 4; position++) {
+            genreTop("JAZZ", song(IDS.incrementAndGet(), "재즈 인기곡 " + position), position);
+        }
+
+        JsonNode body = session(me, "");
+
+        // 비슷한 아티스트가 없어 남는 자리는 친구 평가가 채우고, 장르 인기곡은 이웃이 생기기 전 몫(2)을 그대로 받음
+        Map<String, Integer> bySource = new HashMap<>();
+        body.get("cards").forEach(card -> bySource.merge(card.get("source").asText(), 1, Integer::sum));
+        assertThat(bySource).containsEntry("GENRE_TOP", 2).containsEntry("FRIEND_RATING", 10).hasSize(2);
+        jdbc.update("DELETE FROM user_preferred_genres WHERE user_id = ?", me.getId());
+    }
+
+    @Test
+    void 직접_고르기_새로운_곡에서는_취향_이웃의_곡도_모르는_아티스트의_곡만_고른다() throws Exception {
+        User me = user("dig-taste-new");
+        User close = user("dig-taste-new-close");
+        neighbor(me, close, 80, "60.00");
+        long knownItunes = IDS.incrementAndGet();
+        review(me, song(knownItunes, "아는 가수의 곡"), 6, LocalDateTime.now().minusDays(5));
+        long knownSong = song(knownItunes, "아는 가수의 다른 곡");
+        review(close, knownSong, 10, LocalDateTime.now().minusDays(2));
+        long unknownSong = song(IDS.incrementAndGet(), "모르는 가수의 곡");
+        review(close, unknownSong, 10, LocalDateTime.now().minusDays(2));
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, "?familiarity=NEW"));
+
+        assertThat(cards.keySet()).contains(trackIdOf(unknownSong)).doesNotContain(trackIdOf(knownSong));
+        assertThat(cards.get(trackIdOf(unknownSong)).get("source").asText()).isEqualTo("TASTE_NEIGHBOR");
     }
 
     @Test
@@ -801,6 +917,16 @@ class DigSessionApiIntegrationTests {
     private void review(User user, long songId, int ratingHalf, LocalDateTime createdAt) {
         jdbc.update("INSERT INTO reviews (user_id, song_id, rating_half, created_at, like_count) VALUES (?, ?, ?, ?, 0)",
                 user.getId(), songId, ratingHalf, Timestamp.valueOf(createdAt));
+    }
+
+    // 보는 사람 기준 한 줄만. 후보 쿼리는 이 방향만 읽음
+    private void neighbor(User user, User neighbor, int matchPercent, String rankScore) {
+        jdbc.update("""
+                INSERT INTO taste_neighbors (user_id, neighbor_id, overlap_count, gap_half, match_percent, rank_score,
+                                             calculated_at)
+                VALUES (?, ?, 8, 1.00, ?, ?, LOCALTIMESTAMP)
+                """, user.getId(), neighbor.getId(), matchPercent, new BigDecimal(rankScore));
+        neighborOwners.add(user.getId());
     }
 
     private void follow(User follower, User followee) {

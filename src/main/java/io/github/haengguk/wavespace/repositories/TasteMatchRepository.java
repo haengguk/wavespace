@@ -149,6 +149,19 @@ public class TasteMatchRepository {
                 (rs, row) -> new NeighborMatch(rs.getLong("neighbor_id"), rs.getInt("match_percent")));
     }
 
+    // 지금 내 이웃이고 일치가 minPercent 이상인지. 디깅 판단의 출처 확인용
+    public boolean isNeighbor(long userId, long neighborId, int minPercent) {
+        Boolean found = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM taste_neighbors tn
+                    JOIN users neighbor ON neighbor.id = tn.neighbor_id AND neighbor.deleted_at IS NULL
+                    WHERE tn.user_id = :userId AND tn.neighbor_id = :neighborId AND tn.match_percent >= :minPercent)
+                """, new MapSqlParameterSource("userId", userId)
+                        .addValue("neighborId", neighborId)
+                        .addValue("minPercent", minPercent), Boolean.class);
+        return Boolean.TRUE.equals(found);
+    }
+
     // 탈퇴한 사용자가 낀 줄을 양쪽 모두. 쌍마다 두 줄이라 내 줄의 상대 번호로 반대쪽 줄을 기본 키로 찾음
     public int deleteNeighborsOf(long userId) {
         MapSqlParameterSource params = new MapSqlParameterSource("userId", userId);

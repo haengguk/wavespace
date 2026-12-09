@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto.ArtistRef;
 import io.github.haengguk.wavespace.dto.DigReasonDto.LabelRef;
@@ -17,6 +18,7 @@ import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DigTrack
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.FriendRatingRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LabelMateRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.NeighborRatingRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SeedRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SongRef;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
@@ -60,6 +62,8 @@ public class DigCandidateFinder {
     private static final int LIST_ROWS = 200;
     private static final int CHART_ROWS = 300;
     private static final int SHOWN_FRIENDS = 2;
+    // 취향 이웃 한 명당 읽을 곡 수. 이웃 10명이면 최대 300곡
+    private static final int NEIGHBOR_ROWS = 30;
     // 아티스트 시드 대체 출처의 후보 상한. 한 세션이 최대 20장이라 넉넉한 여유
     private static final int LABEL_MATES = 20;
     private static final int FAN_ROWS = 200;
@@ -99,9 +103,11 @@ public class DigCandidateFinder {
     }
 
     private final DigCandidateRepository repository;
+    private final TasteProperties tasteProperties;
 
-    public DigCandidateFinder(DigCandidateRepository repository) {
+    public DigCandidateFinder(DigCandidateRepository repository, TasteProperties tasteProperties) {
         this.repository = repository;
+        this.tasteProperties = tasteProperties;
     }
 
     public List<Seed> seeds(DigContext context) {
@@ -340,6 +346,24 @@ public class DigCandidateFinder {
                     DigReasonDto.ofUsers(shown, users.size())));
         }
         return candidates;
+    }
+
+    // 팔로우하지 않은 취향 이웃이 아주 높게 평가한 곡. 근거에는 그 곡을 평가한 이웃 가운데 가장 가까운 한 명과 전체 인원
+    public List<Candidate> tasteNeighbors(DigContext context) {
+        List<NeighborRatingRow> rows = repository.findNeighborRatings(context.userId(),
+                tasteProperties.digMinPercent(), tasteProperties.digNeighbors(),
+                RatingScale.toHalf(tasteProperties.digMinRating()), context.skipSince(), NEIGHBOR_ROWS);
+        Map<Long, List<NeighborRatingRow>> bySong = rows.stream()
+                .collect(Collectors.groupingBy(row -> row.song().songId(), LinkedHashMap::new, Collectors.toList()));
+        List<Candidate> candidates = new ArrayList<>();
+        for (List<NeighborRatingRow> ratings : bySong.values()) {
+            NeighborRatingRow closest = ratings.get(0);
+            UserRef user = new UserRef(closest.userId(), closest.username(),
+                    RatingScale.fromHalf(closest.ratingHalf()), closest.matchPercent());
+            candidates.add(new Candidate(DigSource.TASTE_NEIGHBOR, List.of(closest.song()),
+                    DigReasonDto.ofUsers(List.of(user), ratings.size())));
+        }
+        return shuffled(candidates, context, DigSource.TASTE_NEIGHBOR);
     }
 
     public List<Candidate> listNeighbors(DigContext context) {

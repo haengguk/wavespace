@@ -19,7 +19,12 @@ public record DigReasonDto(
     public record ArtistRef(String name, Long itunesArtistId) {
     }
 
-    public record UserRef(Long id, String username, BigDecimal rating) {
+    // matchPercent는 취향 이웃 근거일 때만(보는 사람과의 취향 일치)
+    public record UserRef(Long id, String username, BigDecimal rating, Integer matchPercent) {
+
+        public UserRef(Long id, String username, BigDecimal rating) {
+            this(id, username, rating, null);
+        }
     }
 
     public record ListRef(Long id, String title) {

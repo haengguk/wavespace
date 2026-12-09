@@ -16,7 +16,7 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 
-// 주간 디깅 항목의 근거 칸 변환. 고를 당시의 값만 저장하고 사람 이름·리스트 제목은 저장하지 않으며 화면에 낼 때 지금 값으로 복원
+// 주간 디깅 항목의 근거 칸 변환. 고를 당시의 값만 저장하고 사람 이름·리스트 제목·취향 일치는 저장하지 않으며 화면에 낼 때 지금 값으로 복원
 @Component
 public class WeeklyDigReasons {
 
@@ -43,7 +43,7 @@ public class WeeklyDigReasons {
         ArtistRef seed = row.seedName() == null ? null : new ArtistRef(row.seedName(), row.seedItunesArtistId());
         DigSeedKind seedKind = seed == null || row.seedKind() == null ? null : DigSeedKind.valueOf(row.seedKind());
         List<UserRef> users = row.viaUsername() == null ? List.of()
-                : List.of(new UserRef(row.viaUserId(), row.viaUsername(), rating));
+                : List.of(new UserRef(row.viaUserId(), row.viaUsername(), rating, row.viaMatchPercent()));
         int userCount = users.isEmpty() || row.viaUserCount() == null ? 0 : row.viaUserCount();
         ListRef list = row.viaListTitle() == null ? null : new ListRef(row.viaListId(), row.viaListTitle());
         String genreLabel = row.genre() == null ? null

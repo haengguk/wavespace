@@ -31,7 +31,8 @@ public class WeeklyDigRepository {
     // rated는 내 리뷰가 있는지, action은 묶음이 만들어진 뒤에 남긴 디깅 판단(없으면 null)
     public record ItemStateRow(int position, Long songId, String source, String seedKind, Integer ratingHalf,
             Integer viaUserCount, String genre, String seedName, Long seedItunesArtistId, Long viaUserId,
-            String viaUsername, Long viaListId, String viaListTitle, boolean rated, String action) {
+            String viaUsername, Integer viaMatchPercent, Long viaListId, String viaListTitle, boolean rated,
+            String action) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -74,7 +75,7 @@ public class WeeklyDigRepository {
         return jdbc.query("""
                 SELECT item.position, item.song_id, item.source, item.seed_kind, item.rating_half, item.via_user_count,
                        item.genre, seed.name AS seed_name, seed.itunes_artist_id AS seed_itunes_artist_id,
-                       via.id AS via_user_id, via.username AS via_username,
+                       via.id AS via_user_id, via.username AS via_username, neighbor.match_percent AS via_match_percent,
                        list.id AS via_list_id, list.title AS via_list_title,
                        EXISTS (SELECT 1 FROM reviews mine
                                WHERE mine.user_id = dig.user_id AND mine.song_id = item.song_id
@@ -86,6 +87,8 @@ public class WeeklyDigRepository {
                 JOIN weekly_digs dig ON dig.id = item.weekly_dig_id
                 LEFT JOIN artists seed ON seed.id = item.seed_artist_id
                 LEFT JOIN users via ON via.id = item.via_user_id AND via.deleted_at IS NULL
+                LEFT JOIN taste_neighbors neighbor ON item.source = 'TASTE_NEIGHBOR' AND neighbor.user_id = dig.user_id
+                     AND neighbor.neighbor_id = via.id
                 LEFT JOIN lists list ON list.id = item.via_list_id AND list.deleted_at IS NULL
                      AND list.is_private = FALSE
                 WHERE item.weekly_dig_id = :digId
@@ -96,6 +99,7 @@ public class WeeklyDigRepository {
                 rs.getObject("via_user_count", Integer.class), rs.getString("genre"),
                 rs.getString("seed_name"), rs.getObject("seed_itunes_artist_id", Long.class),
                 rs.getObject("via_user_id", Long.class), rs.getString("via_username"),
+                rs.getObject("via_match_percent", Integer.class),
                 rs.getObject("via_list_id", Long.class), rs.getString("via_list_title"),
                 rs.getBoolean("rated"), rs.getString("action")));
     }
