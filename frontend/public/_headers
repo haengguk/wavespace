@@ -1,8 +1,12 @@
+# CSP는 위반만 보고하는 단계. 운영 콘솔에서 위반이 없음을 확인한 뒤 Content-Security-Policy로 전환.
+# sha256 값은 index.html 인라인 스크립트의 해시이며, 스크립트를 고치면 securityHeaders.test.js가 실패
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-K2Dznm21MUeemISOdI3ymzYKxqxcBV8DuiYv5yArDFw=' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://media.wavespace.site https://*.mzstatic.com https://commons.wikimedia.org https://upload.wikimedia.org https://assets.fanart.tv https://kopis.or.kr; media-src 'self' https://*.itunes.apple.com https://*.mzstatic.com; font-src 'self'; connect-src 'self' https://api.wavespace.site; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable

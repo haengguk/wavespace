@@ -375,6 +375,24 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 동시 좋아요는 PostgreSQL 통합 테스트로 확인한다. 화면에서 몇 번 눌러 보는 것으로 대신하지 않는다.
 
+### CSP 보고 단계와 차단 전환
+
+`frontend/public/_headers`의 CSP는 `Content-Security-Policy-Report-Only`로 시작한다. 브라우저가 허용 목록 밖의 리소스를
+콘솔에 기록만 하고 막지는 않는 단계다. 목록에서 빠진 주소가 있어도 운영 화면은 깨지지 않는다.
+
+1. 보고 단계로 배포한 뒤 브라우저 개발자 도구 콘솔을 켜고 다음 화면을 차례로 연다.
+   첫 화면, 로그인·회원가입, 음악 찾기(곡·앨범·아티스트·장르), 곡 상세(미리듣기 재생, 연결된 영상), 앨범·아티스트 상세,
+   리뷰·리스트·회원·커뮤니티 목록, 공연 목록·상세, 프로필 사진·리스트 배너가 있는 화면, 개인정보처리방침.
+2. 콘솔에 `[Report Only]`로 시작하는 CSP 위반이 없으면 `_headers`의 헤더 이름을 `Content-Security-Policy`로 바꿔 배포한다.
+   위반이 있으면 그 주소가 정상 리소스인지 확인하고 해당 지시어(`img-src`, `media-src` 등)에 추가한 뒤 1부터 다시 한다.
+3. 전환 뒤에도 같은 화면을 한 번 더 열어 이미지·미리듣기·영상이 나오는지 확인한다. 문제가 생기면 헤더 이름을
+   `Content-Security-Policy-Report-Only`로 되돌려 배포한다.
+
+- Cloudflare Web Analytics처럼 Pages가 스크립트를 주입하는 기능을 켜면 그 주소도 `script-src`·`connect-src`에 넣어야 한다.
+- `index.html`의 인라인 스크립트를 고치면 `script-src`의 `sha256-` 값도 바꿔야 한다. 어긋나면
+  `frontend/src/utils/securityHeaders.test.js`가 실패한다.
+- `_headers`는 한 줄 2,000자 제한이 있고, Pages Functions가 만든 응답에는 적용되지 않는다.
+
 ## 13. 감시와 알림
 
 다음 세 가지를 외부 서비스로 감시한다. 어떤 서비스를 쓸지는 정해야 한다.
