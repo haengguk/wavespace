@@ -5,6 +5,7 @@ import io.github.haengguk.wavespace.dto.AlbumReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ReviewDetailResponseDto;
+import io.github.haengguk.wavespace.dto.ReviewPageResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ReviewResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewUpdateRequestDto;
@@ -13,6 +14,7 @@ import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Activity;
 import io.github.haengguk.wavespace.models.Album;
 import io.github.haengguk.wavespace.models.Artist;
+import io.github.haengguk.wavespace.models.RatingScale;
 import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.ReviewLike;
 import io.github.haengguk.wavespace.models.ReviewOrder;
@@ -38,12 +40,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -60,6 +64,9 @@ public class ReviewService {
     private static final String DUPLICATE_REVIEW_MESSAGE = "이미 이 노래에 대한 리뷰를 작성하셨습니다.";
     private static final String DUPLICATE_ALBUM_REVIEW_MESSAGE = "이미 이 앨범에 대한 리뷰를 작성하셨습니다.";
     private static final String DUPLICATE_ARTIST_REVIEW_MESSAGE = "이미 이 아티스트를 평가하셨습니다.";
+    private static final String INVALID_RATING_FILTER_MESSAGE = "별점은 0.5점 단위로 0.5~5.0 사이여야 합니다.";
+    public static final int SONG_REVIEW_PAGE_SIZE = 20;
+    private static final int MAX_SONG_REVIEW_PAGE_SIZE = 50;
     private static final int MAX_ALBUM_REVIEW_PAGE_SIZE = 50;
     private static final int MAX_ARTIST_REVIEW_PAGE_SIZE = 50;
     private static final int DEFAULT_BROWSE_PAGE_SIZE = 20;
@@ -289,18 +296,39 @@ public class ReviewService {
                 : new ReviewDetailResponseDto.Listening(stats.countOrZero(), stats.lastListenedOn());
     }
 
-    public List<ReviewResponseDto> getReviewBySong(Long songId, String sort, Long viewerId) {
-        Sort sortObj = Sort.by(Sort.Direction.DESC, "createdAt");
-
-        if ("likes".equals(sort)) {
-            sortObj = Sort.by(Sort.Direction.DESC, "likeCount");
-        }
-
-        List<Review> reviews = reviewRepository.findBySongIdAndDeletedAtIsNull(songId, sortObj);
-        Set<Long> likedIds = findLikedReviewIds(viewerId, reviews);
-        return reviews.stream()
+    // rating이 있으면 그 별점 리뷰만 같은 정렬로. 크기가 1보다 작으면 기본값, 상한 초과는 상한으로 맞춤
+    public ReviewPageResponseDto getReviewBySong(Long songId, String sort, BigDecimal rating, int page, int size,
+            Long viewerId) {
+        Byte ratingHalf = ratingHalfFilter(rating);
+        int pageSize = size < 1 ? SONG_REVIEW_PAGE_SIZE : Math.min(size, MAX_SONG_REVIEW_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), pageSize, songReviewSort(sort));
+        Slice<Review> slice = ratingHalf == null
+                ? reviewRepository.findSliceBySongIdAndDeletedAtIsNull(songId, pageable)
+                : reviewRepository.findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(songId, ratingHalf, pageable);
+        Set<Long> likedIds = findLikedReviewIds(viewerId, slice.getContent());
+        List<ReviewResponseDto> content = slice.getContent().stream()
                 .map(review -> toDto(review, likedIds.contains(review.getId())))
                 .toList();
+        return new ReviewPageResponseDto(content, slice.getNumber(), slice.getSize(), slice.isLast());
+    }
+
+    // likes 외의 값은 기존처럼 최신순. 같은 값끼리는 id로 순서를 고정해 페이지 경계에서 중복·누락 방지
+    private Sort songReviewSort(String sort) {
+        if ("likes".equals(sort)) {
+            return Sort.by(Sort.Direction.DESC, "likeCount", "id");
+        }
+        return Sort.by(Sort.Direction.DESC, "createdAt", "id");
+    }
+
+    // 별점 분포 막대와 같은 반 단위 정수로 비교. 범위 밖이나 0.5 단위가 아닌 값은 작성 검증과 같은 문구의 400
+    private Byte ratingHalfFilter(BigDecimal rating) {
+        if (rating == null) {
+            return null;
+        }
+        if (!RatingScale.isValid(rating)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, INVALID_RATING_FILTER_MESSAGE);
+        }
+        return RatingScale.toHalf(rating);
     }
 
     @Transactional
@@ -334,13 +362,17 @@ public class ReviewService {
         refreshTargetStats(review);
     }
 
-    // 앨범 행이 아직 없으면 리뷰도 없으므로 빈 페이지
-    public Page<ReviewResponseDto> getReviewByAlbum(Long itunesCollectionId, String sort, int page, int size,
-            Long viewerId) {
+    // 앨범 행이 아직 없으면 리뷰도 없으므로 빈 페이지. rating 규칙은 곡 리뷰 탭과 같음
+    public Page<ReviewResponseDto> getReviewByAlbum(Long itunesCollectionId, String sort, BigDecimal rating, int page,
+            int size, Long viewerId) {
+        Byte ratingHalf = ratingHalfFilter(rating);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_ALBUM_REVIEW_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, albumReviewSortProperty(sort)).and(Sort.by(Sort.Direction.DESC, "id")));
         return albumRepository.findByItunesCollectionId(itunesCollectionId)
-                .map(album -> withLiked(reviewRepository.findByAlbumIdAndDeletedAtIsNull(album.getId(), pageable), viewerId))
+                .map(album -> withLiked(ratingHalf == null
+                        ? reviewRepository.findByAlbumIdAndDeletedAtIsNull(album.getId(), pageable)
+                        : reviewRepository.findByAlbumIdAndRatingHalfAndDeletedAtIsNull(album.getId(), ratingHalf,
+                                pageable), viewerId))
                 .orElseGet(() -> new PageImpl<>(List.of(), pageable, 0));
     }
 

@@ -23,6 +23,8 @@ import io.github.haengguk.wavespace.dto.AuthResponseDto;
 import io.github.haengguk.wavespace.dto.AuthUserDto;
 import io.github.haengguk.wavespace.dto.FeedPageResponseDto;
 import io.github.haengguk.wavespace.dto.NotificationPageResponseDto;
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
+import io.github.haengguk.wavespace.dto.ReviewPageResponseDto;
 import io.github.haengguk.wavespace.dto.UnreadCountResponseDto;
 import io.github.haengguk.wavespace.controllers.ListenController;
 import io.github.haengguk.wavespace.controllers.ListenLaterController;
@@ -33,6 +35,7 @@ import io.github.haengguk.wavespace.controllers.MemberController;
 import io.github.haengguk.wavespace.controllers.MusicListController;
 import io.github.haengguk.wavespace.controllers.NotificationController;
 import io.github.haengguk.wavespace.controllers.OgController;
+import io.github.haengguk.wavespace.controllers.PostCommentController;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSetlistsResponseDto;
@@ -85,6 +88,7 @@ import io.github.haengguk.wavespace.services.AvatarService;
 import io.github.haengguk.wavespace.services.AuthService.AuthResult;
 import io.github.haengguk.wavespace.services.EmailVerificationService;
 import io.github.haengguk.wavespace.services.PasswordResetService;
+import io.github.haengguk.wavespace.services.PostCommentService;
 import io.github.haengguk.wavespace.services.RefreshTokenService;
 import io.github.haengguk.wavespace.services.FeedService;
 import io.github.haengguk.wavespace.services.FollowService;
@@ -129,6 +133,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -166,6 +171,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ArtistController.class,
         ReviewController.class,
         ReviewCommentController.class,
+        PostCommentController.class,
         UserController.class,
         UserAvatarController.class,
         MemberController.class,
@@ -218,6 +224,8 @@ class SecurityAccessPolicyTests {
     private ArtistSimilarService artistSimilarService;
     @MockitoBean
     private ReviewCommentService reviewCommentService;
+    @MockitoBean
+    private PostCommentService postCommentService;
     @MockitoBean
     private UserService userService;
     @MockitoBean
@@ -436,6 +444,20 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 비로그인_사용자도_곡_리뷰를_별점별_페이지_단위로_조회할_수_있다() throws Exception {
+        when(reviewService.getReviewBySong(eq(1L), eq("likes"), eq(new BigDecimal("4.5")), eq(2),
+                eq(ReviewService.SONG_REVIEW_PAGE_SIZE), eq(null)))
+                .thenReturn(new ReviewPageResponseDto(List.of(), 2, ReviewService.SONG_REVIEW_PAGE_SIZE, true));
+
+        mockMvc.perform(get("/api/reviews").param("songId", "1").param("sort", "likes").param("rating", "4.5")
+                        .param("page", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
     void 비로그인_사용자도_리뷰를_정렬과_조건으로_둘러볼_수_있다() throws Exception {
         when(reviewService.browseReviews(any(), any(), any(), any(), any(), anyInt(), anyInt(), any()))
                 .thenReturn(Page.empty());
@@ -446,7 +468,7 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_앨범_정보_분포_리뷰_인기_목록을_조회할_수_있다() throws Exception {
-        when(reviewService.getReviewByAlbum(any(), any(), anyInt(), anyInt(), any())).thenReturn(Page.empty());
+        when(reviewService.getReviewByAlbum(any(), any(), any(), anyInt(), anyInt(), any())).thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/albums/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/albums/1/ratings")).andExpect(status().isOk());
@@ -793,6 +815,22 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(delete("/api/lists/1/comments/1")).andExpect(status().isUnauthorized());
 
         verifyNoInteractions(musicListService, musicListItemService, musicListCommentService);
+    }
+
+    @Test
+    void 게시글_댓글_좋아요는_로그인이_필요하고_반영된_상태와_개수를_돌려준다() throws Exception {
+        mockMvc.perform(post("/api/board/1/comments/2/like"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(postCommentService);
+
+        AuthUser principal = new AuthUser(7L, "listener");
+        when(postCommentService.toggleCommentLike(2L, 7L)).thenReturn(new PostCommentLikeResponseDto(true, 4));
+
+        mockMvc.perform(post("/api/board/1/comments/2/like")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(4));
     }
 
     @Test

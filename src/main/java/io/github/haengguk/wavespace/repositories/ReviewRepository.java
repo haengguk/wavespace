@@ -3,7 +3,7 @@ package io.github.haengguk.wavespace.repositories;
 import io.github.haengguk.wavespace.models.Review;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -65,8 +65,13 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Page<Review> findBySongIdAndDeletedAtIsNull(Long songId, Pageable pageable);
 
+    // 곡 상세 리뷰 탭. 개수는 요약 통계가 주므로 count 쿼리 없이 한 건 더 읽어 다음 페이지 여부만 판단
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    List<Review> findBySongIdAndDeletedAtIsNull(Long songId, Sort sort);
+    Slice<Review> findSliceBySongIdAndDeletedAtIsNull(Long songId, Pageable pageable);
+
+    // 별점 분포 필터. 별점 열은 인덱스에 없어 곡 인덱스를 정렬 순서대로 읽으며 거름
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    Slice<Review> findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(Long songId, byte ratingHalf, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Page<Review> findByUserIdAndDeletedAtIsNull(Long userId, Pageable pageable);
@@ -101,6 +106,9 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Page<Review> findByAlbumIdAndDeletedAtIsNull(Long albumId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    Page<Review> findByAlbumIdAndRatingHalfAndDeletedAtIsNull(Long albumId, byte ratingHalf, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Optional<Review> findByAlbumIdAndUserIdAndDeletedAtIsNull(Long albumId, Long userId);

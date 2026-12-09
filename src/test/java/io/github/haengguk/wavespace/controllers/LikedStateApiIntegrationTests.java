@@ -62,8 +62,8 @@ class LikedStateApiIntegrationTests {
 
         authorized(get("/api/reviews").param("songId", String.valueOf(songId)), viewerToken, null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id==%d)].liked".formatted(likedId)).value(true))
-                .andExpect(jsonPath("$[?(@.id==%d)].liked".formatted(otherId)).value(false));
+                .andExpect(jsonPath("$.content[?(@.id==%d)].liked".formatted(likedId)).value(true))
+                .andExpect(jsonPath("$.content[?(@.id==%d)].liked".formatted(otherId)).value(false));
         authorized(get("/api/songs/" + songId + "/reviews"), viewerToken, null)
                 .andExpect(jsonPath("$.content[?(@.id==%d)].liked".formatted(likedId)).value(true))
                 .andExpect(jsonPath("$.content[?(@.id==%d)].liked".formatted(otherId)).value(false));
@@ -80,7 +80,7 @@ class LikedStateApiIntegrationTests {
 
         mockMvc.perform(get("/api/reviews").param("songId", String.valueOf(songId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].liked").value(false));
+                .andExpect(jsonPath("$.content[0].liked").value(false));
     }
 
     @Test
@@ -91,8 +91,8 @@ class LikedStateApiIntegrationTests {
         authorized(post("/api/reviews/" + reviewId + "/like"), viewerToken, null);
 
         authorized(get("/api/reviews").param("songId", String.valueOf(songId)), viewerToken, null)
-                .andExpect(jsonPath("$[0].liked").value(false))
-                .andExpect(jsonPath("$[0].likeCount").value(0));
+                .andExpect(jsonPath("$.content[0].liked").value(false))
+                .andExpect(jsonPath("$.content[0].likeCount").value(0));
     }
 
     @Test
@@ -141,6 +141,30 @@ class LikedStateApiIntegrationTests {
         mockMvc.perform(get("/api/board/" + postId + "/comments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id==%d)].liked".formatted(likedId)).value(false));
+    }
+
+    @Test
+    void 댓글_좋아요_응답은_다른_사용자의_좋아요까지_반영된_상태와_개수를_준다() throws Exception {
+        long postId = createPost(authorToken, "댓글 좋아요 응답 글");
+        long commentId = createComment(authorToken, postId, "좋아요 받을 댓글");
+        String likeUrl = "/api/board/" + postId + "/comments/" + commentId + "/like";
+
+        authorized(post(likeUrl), authorToken, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(1));
+        authorized(post(likeUrl), viewerToken, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(2));
+        authorized(post(likeUrl), authorToken, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.likeCount").value(1));
+
+        authorized(get("/api/board/" + postId + "/comments"), viewerToken, null)
+                .andExpect(jsonPath("$.content[?(@.id==%d)].likeCount".formatted(commentId)).value(1))
+                .andExpect(jsonPath("$.content[?(@.id==%d)].liked".formatted(commentId)).value(true));
     }
 
     @Test

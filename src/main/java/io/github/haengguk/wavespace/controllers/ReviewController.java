@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.controllers;
 
 import io.github.haengguk.wavespace.dto.ReviewDetailResponseDto;
+import io.github.haengguk.wavespace.dto.ReviewPageResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ReviewResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewUpdateRequestDto;
@@ -15,11 +16,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/reviews")
 public class ReviewController {
+
+    private static final String SONG_REVIEW_PAGE_SIZE = "" + ReviewService.SONG_REVIEW_PAGE_SIZE;
 
     private final ReviewService reviewService;
 
@@ -60,11 +63,15 @@ public class ReviewController {
     }
 
     @GetMapping(params = "songId")
-    public ResponseEntity<List<ReviewResponseDto>> getReviewsBySong(
+    public ResponseEntity<ReviewPageResponseDto> getReviewsBySong(
             @RequestParam("songId") Long songId,
             @RequestParam(value = "sort", required = false, defaultValue = "latest") String sort,
+            @RequestParam(value = "rating", required = false) BigDecimal rating,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = SONG_REVIEW_PAGE_SIZE) int size,
             @AuthenticationPrincipal AuthUser authUser) {
-        return ResponseEntity.ok(reviewService.getReviewBySong(songId, sort, viewerId(authUser)));
+        return ResponseEntity.ok(reviewService.getReviewBySong(songId, sort, rating, page, size,
+                viewerId(authUser)));
     }
 
     // 둘러보기 조건이 하나도 없으면 기존 호출(홈·랜딩의 sort=likeCount,desc 등) 그대로. 조건이 있으면 sort는 무시

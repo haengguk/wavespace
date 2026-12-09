@@ -204,9 +204,9 @@ class ReviewDetailApiIntegrationTests {
 
         mockMvc.perform(get("/api/reviews").param("songId", String.valueOf(songIdOf(reviewId))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(reviewId))
-                .andExpect(jsonPath("$[0].commentCount").value(1))
-                .andExpect(jsonPath("$[0].updatedAt").doesNotExist());
+                .andExpect(jsonPath("$.content[0].id").value(reviewId))
+                .andExpect(jsonPath("$.content[0].commentCount").value(1))
+                .andExpect(jsonPath("$.content[0].updatedAt").doesNotExist());
     }
 
     @Test

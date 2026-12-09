@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -74,10 +75,11 @@ public class AlbumController {
     public Page<ReviewResponseDto> getReviews(
             @PathVariable("itunesCollectionId") Long itunesCollectionId,
             @RequestParam(value = "sort", defaultValue = "createdAt") String sort,
+            @RequestParam(value = "rating", required = false) BigDecimal rating,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @AuthenticationPrincipal AuthUser authUser) {
-        return reviewService.getReviewByAlbum(itunesCollectionId, sort, page, size,
+        return reviewService.getReviewByAlbum(itunesCollectionId, sort, rating, page, size,
                 authUser == null ? null : authUser.id());
     }
 

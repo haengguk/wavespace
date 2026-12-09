@@ -2,7 +2,11 @@ package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.FanartProperties;
 import io.github.haengguk.wavespace.config.ReviewTrendingProperties;
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
+import io.github.haengguk.wavespace.dto.ReviewPageResponseDto;
 import io.github.haengguk.wavespace.dto.SongStatusResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Post;
 import io.github.haengguk.wavespace.models.PostComment;
 import io.github.haengguk.wavespace.models.PostCommentLike;
@@ -37,6 +41,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -45,10 +52,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyByte;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
@@ -241,10 +252,98 @@ class ContentInteractionServiceTests {
         when(postCommentRepository.findByIdForUpdate(40L)).thenReturn(Optional.of(comment));
         when(postCommentLikeRepository.findByUserAndPostComment(user, comment)).thenReturn(Optional.empty());
 
-        postCommentService.toggleCommentLike(40L, user.getId());
+        PostCommentLikeResponseDto result = postCommentService.toggleCommentLike(40L, user.getId());
 
         assertThat(comment.getLikeCount()).isEqualTo(1);
+        assertThat(result).isEqualTo(new PostCommentLikeResponseDto(true, 1));
         verify(postCommentLikeRepository).save(any(PostCommentLike.class));
+    }
+
+    @Test
+    void 댓글_좋아요를_취소하면_잠근_행의_개수에서_뺀_값을_돌려준다() {
+        PostComment comment = new PostComment();
+        comment.setId(41L);
+        // 잠금으로 읽은 행에는 다른 사용자의 좋아요가 이미 반영돼 있음
+        comment.increaseLikeCount();
+        comment.increaseLikeCount();
+        comment.increaseLikeCount();
+        PostCommentLike existingLike = new PostCommentLike(user, comment);
+        when(postCommentRepository.findByIdForUpdate(41L)).thenReturn(Optional.of(comment));
+        when(postCommentLikeRepository.findByUserAndPostComment(user, comment)).thenReturn(Optional.of(existingLike));
+
+        PostCommentLikeResponseDto result = postCommentService.toggleCommentLike(41L, user.getId());
+
+        assertThat(result).isEqualTo(new PostCommentLikeResponseDto(false, 2));
+        verify(postCommentLikeRepository).delete(existingLike);
+        verify(postCommentLikeRepository, never()).save(any(PostCommentLike.class));
+    }
+
+    @Test
+    void 곡_리뷰_목록은_페이지_크기를_제한하고_좋아요순_동점을_id로_고정한다() {
+        when(reviewRepository.findSliceBySongIdAndDeletedAtIsNull(eq(10L), any(Pageable.class)))
+                .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), false));
+
+        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", null, -1, 500, null);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewRepository).findSliceBySongIdAndDeletedAtIsNull(eq(10L), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isZero();
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(50);
+        assertThat(pageable.getValue().getSort())
+                .isEqualTo(Sort.by(Sort.Direction.DESC, "likeCount").and(Sort.by(Sort.Direction.DESC, "id")));
+        assertThat(result).isEqualTo(new ReviewPageResponseDto(List.of(), 0, 50, true));
+    }
+
+    @Test
+    void 곡_리뷰_목록은_크기가_없거나_정렬을_모르면_20개씩_최신순이다() {
+        when(reviewRepository.findSliceBySongIdAndDeletedAtIsNull(eq(10L), any(Pageable.class)))
+                .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), true));
+
+        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "unknown", null, 2, 0, null);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewRepository).findSliceBySongIdAndDeletedAtIsNull(eq(10L), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(2);
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(ReviewService.SONG_REVIEW_PAGE_SIZE);
+        assertThat(pageable.getValue().getSort())
+                .isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
+        assertThat(result.last()).isFalse();
+    }
+
+    @Test
+    void 곡_리뷰_목록에_별점을_주면_반_단위_정수로_바꿔_같은_정렬로_그_별점만_조회한다() {
+        when(reviewRepository.findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(eq(10L), eq((byte) 9),
+                any(Pageable.class)))
+                .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(2), false));
+
+        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", new BigDecimal("4.50"), 1, 20,
+                null);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewRepository).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(eq(10L), eq((byte) 9),
+                pageable.capture());
+        verify(reviewRepository, never()).findSliceBySongIdAndDeletedAtIsNull(any(), any());
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
+        assertThat(pageable.getValue().getSort())
+                .isEqualTo(Sort.by(Sort.Direction.DESC, "likeCount").and(Sort.by(Sort.Direction.DESC, "id")));
+        assertThat(result.last()).isTrue();
+    }
+
+    @Test
+    void 별점_필터가_범위_밖이거나_반_단위가_아니면_조회하지_않고_400이다() {
+        for (String invalid : List.of("0", "5.5", "3.3", "-1", "0.25")) {
+            assertThatThrownBy(() -> reviewService.getReviewBySong(10L, "latest", new BigDecimal(invalid), 0, 20,
+                    null))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("별점은 0.5점 단위로 0.5~5.0 사이여야 합니다.")
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
+            assertThatThrownBy(() -> reviewService.getReviewByAlbum(20L, "createdAt", new BigDecimal(invalid), 0,
+                    10, null))
+                    .isInstanceOf(BusinessException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
+        }
+        verify(reviewRepository, never()).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(any(), anyByte(), any());
+        verify(reviewRepository, never()).findSliceBySongIdAndDeletedAtIsNull(any(), any());
     }
 
     private Review review(byte rating) {

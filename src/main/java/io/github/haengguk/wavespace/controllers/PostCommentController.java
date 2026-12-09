@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
 import io.github.haengguk.wavespace.dto.PostCommentRequestDto;
 import io.github.haengguk.wavespace.services.PostCommentService;
 import jakarta.validation.Valid;
@@ -35,12 +36,11 @@ public class PostCommentController {
     }
 
     @PostMapping("/{commentId}/like")
-    public ResponseEntity<Void> likeComment(
+    public ResponseEntity<PostCommentLikeResponseDto> likeComment(
             @PathVariable("postId") Long postId,
             @PathVariable("commentId") Long commentId,
             @AuthenticationPrincipal AuthUser authUser) {
-        postCommentService.toggleCommentLike(commentId, authUser.id());
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(postCommentService.toggleCommentLike(commentId, authUser.id()));
     }
 
     @GetMapping
