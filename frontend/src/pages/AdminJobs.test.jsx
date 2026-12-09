@@ -134,6 +134,20 @@ describe('AdminJobsPage', () => {
         expect(dialog).toHaveTextContent('외부 호출은 없고 한 번에 최대 500명입니다.')
     })
 
+    it('취향 이웃 계산은 실행 확인에 외부 API 대신 계산 범위와 탈퇴 대기를 적는다', async () => {
+        mockGet(list([
+            job('TASTE_NEIGHBOR_SYNC', { label: '취향 이웃 계산', group: 'GENERATE', schedule: '매일 03:55' }),
+        ]))
+
+        const { events } = renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs#TASTE_NEIGHBOR_SYNC', user: ADMIN })
+
+        const generate = await screen.findByRole('region', { name: '생성' })
+        await events.click(within(generate).getByRole('button', { name: '지금 실행' }))
+        const dialog = screen.getByRole('dialog', { name: '취향 이웃 계산을 지금 실행하시겠습니까?' })
+        expect(dialog).toHaveTextContent('외부 호출은 없고, 계산하는 동안 회원 탈퇴 처리가 잠시 기다립니다.')
+        expect(dialog).not.toHaveTextContent('외부 API를 호출합니다.')
+    })
+
     it('서버가 막으면 그 이유를 대화상자에 보인다', async () => {
         mockGet(list([job('CONCERT_SYNC', { label: '공연 동기화(KOPIS)' })]))
         api.post.mockRejectedValue({ response: { status: 409, data: { code: 'CONFLICT', message: '실행 중입니다. 끝난 뒤에 다시 실행할 수 있습니다.' } } })

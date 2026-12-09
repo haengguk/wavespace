@@ -18,6 +18,7 @@ export const JOB_LABELS = {
     DIG_POOL_SYNC: '디깅 대표곡 수집',
     CONCERT_SYNC: '공연 동기화',
     WEEKLY_DIG: '주간 디깅 생성',
+    TASTE_NEIGHBOR_SYNC: '취향 이웃 계산',
     REFRESH_TOKEN_CLEANUP: '로그인 토큰 정리',
     EMAIL_TOKEN_CLEANUP: '메일 토큰 정리',
     STATS_RETENTION: '통계 보관 정리',

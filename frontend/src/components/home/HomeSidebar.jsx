@@ -3,6 +3,7 @@ import { ChevronRight, Heart, MessageSquare } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
 import { formatDate } from '../../utils/formatDate'
 import FollowButton from '../follow/FollowButton'
+import { suggestionReason } from '../follow/suggestionReason'
 import { ArtistLink, Avatar, Button, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
 
 const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
@@ -101,23 +102,18 @@ function RecommendedUsers() {
     return (
         <Panel title="추천 사용자" state={state} empty={people.length === 0}>
             <ul className="space-y-3">
-                {people.map((person) => {
-                    const genres = person.overlappingGenres || []
-                    return (
-                        <li key={person.id} className="flex items-center gap-3">
-                            <Avatar name={person.username} path={person.avatarPath} size={40} />
-                            <div className="min-w-0 flex-1">
-                                <UserLink userId={person.id} username={person.username} className="block truncate font-semibold text-mb-text hover:underline">
-                                    {person.username}
-                                </UserLink>
-                                <p className="truncate text-sm text-mb-text-2">
-                                    {genres.length > 0 ? `겹치는 장르 ${genres.join(', ')}` : person.bio || '최근 활동이 있는 사용자'}
-                                </p>
-                            </div>
-                            <FollowButton userId={person.id} username={person.username} size="sm" />
-                        </li>
-                    )
-                })}
+                {people.map((person) => (
+                    <li key={person.id} className="flex items-center gap-3">
+                        <Avatar name={person.username} path={person.avatarPath} size={40} />
+                        <div className="min-w-0 flex-1">
+                            <UserLink userId={person.id} username={person.username} className="block truncate font-semibold text-mb-text hover:underline">
+                                {person.username}
+                            </UserLink>
+                            <p className="truncate text-sm text-mb-text-2">{suggestionReason(person)}</p>
+                        </div>
+                        <FollowButton userId={person.id} username={person.username} size="sm" />
+                    </li>
+                ))}
             </ul>
         </Panel>
     )

@@ -9,6 +9,9 @@ function stats(member) {
     if (member.recentReviewCount !== null && member.recentReviewCount !== undefined) {
         parts.push(`최근 30일 리뷰 ${count(member.recentReviewCount)}`)
     }
+    if (member.matchPercent !== null && member.matchPercent !== undefined) {
+        parts.push(`취향 일치 ${member.matchPercent}%`)
+    }
     parts.push(`리뷰 ${count(member.reviewCount)}`, `팔로워 ${count(member.followerCount)}`)
     return parts
 }

@@ -15,13 +15,18 @@ const SORTS = [
     { value: 'followers', label: '팔로워 많은 순' },
     { value: 'new', label: '최근 가입 순' },
 ]
-const sortLabel = (value) => SORTS.find((sort) => sort.value === value).label
+// 보는 사람 기준 정렬이라 로그인했을 때만. 비로그인이 이 주소로 오면 활발한 순
+const SIGNED_IN_SORTS = [...SORTS, { value: 'taste', label: '취향이 비슷한 순' }]
+const SORT_NOTES = {
+    active: '활발한 순은 최근 30일에 쓴 리뷰 수 기준입니다.',
+    taste: '같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.',
+}
 
-function readFilters(searchParams) {
+function readFilters(searchParams, sorts) {
     const sortKey = searchParams.get('sort')
     const page = Number(searchParams.get('page'))
     return {
-        sort: SORTS.some((sort) => sort.value === sortKey) ? sortKey : 'active',
+        sort: sorts.some((sort) => sort.value === sortKey) ? sortKey : 'active',
         q: (searchParams.get('q') || '').trim().slice(0, MAX_QUERY),
         page: Number.isInteger(page) && page > 1 ? page : 1,
     }
@@ -73,17 +78,20 @@ function RowSkeletons() {
 }
 
 function SortNote({ sort }) {
-    if (sort !== 'active') return null
-    return <p className="px-1 text-sm text-mb-text-2">활발한 순은 최근 30일에 쓴 리뷰 수 기준입니다.</p>
+    if (!SORT_NOTES[sort]) return null
+    return <p className="px-1 text-sm text-mb-text-2">{SORT_NOTES[sort]}</p>
 }
 
 // 뮤직보드 Members 목록을 옮긴 짜임: 왼쪽 회원 행, 오른쪽 이름 검색과 정렬. 좁은 화면은 목록 위 한 줄 필터
 export default function MembersPage() {
     useDocumentTitle('회원')
-    const { user } = useAuth()
+    const { user, loading } = useAuth()
     const [searchParams, setSearchParams] = useSearchParams()
-    const filters = readFilters(searchParams)
-    const members = useKeptResult(apiUrl(filters), '회원 목록을 불러오지 못했습니다.')
+    const sorts = user ? SIGNED_IN_SORTS : SORTS
+    const sortLabel = (value) => sorts.find((sort) => sort.value === value).label
+    const filters = readFilters(searchParams, sorts)
+    // 취향 순과 행의 취향 일치·팔로우 여부가 보는 사람에 따라 달라 세션 복구가 끝난 뒤에 조회
+    const members = useKeptResult(loading ? null : apiUrl(filters), '회원 목록을 불러오지 못했습니다.')
     const mainRef = useRef(null)
     // 추천 카드와 목록 행이 같은 회원을 보일 수 있어 팔로우 상태를 화면에서 하나로 맞춤
     const [followOverrides, setFollowOverrides] = useState({})
@@ -102,13 +110,16 @@ export default function MembersPage() {
     const items = data?.items ?? []
     const hasResults = items.length > 0 && !members.error
     const enter = members.changed ? 'mb-rise' : 'mb-fade-in'
-    const showSuggestions = Boolean(user) && !filters.q && filters.page === 1
+    // 추천 맨 앞이 취향 이웃이라 취향 순에서는 목록 첫 줄과 겹쳐 생략
+    const showSuggestions = Boolean(user) && !filters.q && filters.page === 1 && filters.sort !== 'taste'
 
     let empty = { title: '아직 회원이 없습니다' }
     if (filters.q) {
         empty = { title: `‘${filters.q}’에 맞는 회원이 없습니다`, description: '아이디의 일부만 입력해도 찾을 수 있습니다.', actionLabel: '검색어 지우기', onAction: () => update({ q: '' }) }
     } else if (filters.sort === 'active') {
         empty = { title: '최근 30일에 리뷰를 쓴 회원이 없습니다', actionLabel: '팔로워 많은 순으로 보기', onAction: () => update({ sort: 'followers' }) }
+    } else if (filters.sort === 'taste') {
+        empty = { title: '아직 취향이 비슷한 회원을 찾지 못했습니다', description: '평가한 아티스트가 겹치는 회원이 생기면 여기에 나타납니다.', actionLabel: '활발한 순으로 보기', onAction: () => update({ sort: 'active' }) }
     }
 
     return (
@@ -122,7 +133,7 @@ export default function MembersPage() {
                     <div className="space-y-2 lg:hidden">
                         <div className="flex items-center gap-2">
                             <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1" />
-                            <Select label="정렬" value={filters.sort} display={sortLabel(filters.sort)} options={SORTS} onChange={(sort) => update({ sort })} />
+                            <Select label="정렬" value={filters.sort} display={sortLabel(filters.sort)} options={sorts} onChange={(sort) => update({ sort })} />
                         </div>
                         <SortNote sort={filters.sort} />
                     </div>
@@ -131,7 +142,7 @@ export default function MembersPage() {
                         <FilterDisclosure
                             label="정렬 기준"
                             valueLabel={sortLabel(filters.sort)}
-                            options={SORTS}
+                            options={sorts}
                             value={filters.sort}
                             onChange={(sort) => update({ sort })}
                             clearable={false}

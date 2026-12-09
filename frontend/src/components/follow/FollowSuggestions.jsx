@@ -1,10 +1,10 @@
 import { useApiData } from '../../hooks/useApiData'
 import { Avatar, Button, Card, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
 import FollowButton from './FollowButton'
+import { suggestionReason } from './suggestionReason'
 
-// 추천 카드는 프로필 링크 없이 근거(겹치는 장르, 최근 평가한 곡 표지)만 보여 주고 팔로우를 받음.
+// 추천 카드는 프로필 링크 없이 근거(취향 일치나 겹치는 장르, 최근 평가한 곡 표지)만 보여 주고 팔로우를 받음.
 function SuggestionCard({ person, followed, onFollowChange }) {
-    const genres = person.overlappingGenres || []
     const songs = person.recentSongs || []
 
     return (
@@ -15,9 +15,7 @@ function SuggestionCard({ person, followed, onFollowChange }) {
                     <UserLink userId={person.id} username={person.username} className="block truncate font-semibold text-mb-text hover:underline">
                         {person.username}
                     </UserLink>
-                    <p className="truncate text-sm text-mb-text-2">
-                        {genres.length > 0 ? `겹치는 장르 ${genres.join(', ')}` : person.bio || '최근 활동이 있는 사용자'}
-                    </p>
+                    <p className="truncate text-sm text-mb-text-2">{suggestionReason(person)}</p>
                 </div>
             </div>
             <div className="flex items-center justify-between gap-3 sm:justify-end">
