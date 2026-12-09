@@ -4,6 +4,23 @@ export const DIG_SAVED_PAGE_SIZE = 24
 
 export const fetchDigSession = (params = {}) => api.get('/api/dig/session', { params }).then((response) => response.data)
 
+export const DIG_FAMILIARITY_ITEMS = [
+    { key: 'FAMILIAR', label: '친숙한 곡' },
+    { key: 'NEW', label: '새로운 곡' },
+]
+const FAMILIARITIES = DIG_FAMILIARITY_ITEMS.map((item) => item.key)
+
+// 주소의 직접 고르기 값. 장르나 친숙도 중 하나라도 있으면 직접 고르기이고 빠진 친숙도는 새로운 곡(서버와 같은 규칙)
+export function readDigPick(searchParams) {
+    const genre = searchParams.get('genre') || ''
+    const familiarity = (searchParams.get('familiarity') || '').toUpperCase()
+    if (!genre && !familiarity) return { genre: '', familiarity: '' }
+    return { genre, familiarity: FAMILIARITIES.includes(familiarity) ? familiarity : 'NEW' }
+}
+
+// 직접 고르기 값을 세션 조회·주소 파라미터로. 내 취향이면 빈 객체
+export const digPickParams = ({ genre, familiarity }) => (familiarity ? { ...(genre ? { genre } : {}), familiarity } : {})
+
 export const saveDigFeedback = (itunesTrackId, body) => api.put(`/api/dig/feedback/${itunesTrackId}`, body)
 
 export const undoDigFeedback = (itunesTrackId) => api.delete(`/api/dig/feedback/${itunesTrackId}`)

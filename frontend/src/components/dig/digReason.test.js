@@ -42,6 +42,15 @@ describe('digReasonText', () => {
         expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ seedArtist }) })).toBe('')
     })
 
+    it('장르 인기곡·장르 차트는 내 취향에서만 선호 장르라고 함', () => {
+        const jazz = reason({ genreLabel: '재즈' })
+        expect(digReasonText({ source: 'GENRE_TOP', reason: jazz })).toBe('선호 장르 재즈 인기곡')
+        expect(digReasonText({ source: 'GENRE_CHART', reason: jazz })).toBe('선호 장르 재즈 차트 곡')
+        expect(digReasonText({ source: 'GENRE_TOP', reason: jazz }, { picked: true })).toBe('재즈 인기곡')
+        expect(digReasonText({ source: 'GENRE_CHART', reason: jazz }, { picked: true })).toBe('재즈 차트 곡')
+        expect(digReasonText({ source: 'GENRE_TOP', reason: reason({}) }, { picked: true })).toBe('')
+    })
+
     it('근거 재료가 없으면 지어내지 않고 빈 값', () => {
         expect(digReasonText({ source: 'SIMILAR_ARTIST', reason: reason({}) })).toBe('')
         expect(digReasonText({ source: 'LIST_NEIGHBOR', reason: reason({}) })).toBe('')

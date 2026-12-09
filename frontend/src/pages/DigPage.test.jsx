@@ -44,6 +44,11 @@ const SIMILAR = card(101, '첫 번째 곡', {
 })
 const CHART = card(102, '두 번째 곡')
 const READY = { status: 'READY', seedArtist: null, genre: null, familiarity: null, cards: [SIMILAR, CHART] }
+const GENRES = [
+    { code: 'ROCK', label: '록' },
+    { code: 'JAZZ', label: '재즈' },
+    { code: 'CLASSICAL', label: '클래식' },
+]
 
 function fakePlayer() {
     return {
@@ -229,6 +234,73 @@ describe('DigPage', () => {
 
         expect(await screen.findByRole('heading', { name: '지금은 새로 추천할 곡이 없습니다.' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/3')
+    })
+
+    it('직접 고르기는 장르와 친숙도를 주소에 담아 세션을 다시 받고, 진행 중에는 선택 도구 대신 모드 라벨을 보여 줌', async () => {
+        const top = card(301, 'So What', {
+            source: 'GENRE_TOP',
+            reason: { seedArtist: null, seedKind: null, rating: null, users: [], totalUserCount: 0, list: null, genreLabel: '재즈' },
+        })
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/genres/preferred') return Promise.resolve({ data: GENRES })
+            const picked = Boolean(config?.params?.familiarity)
+            return Promise.resolve({ data: picked
+                ? { status: 'READY', seedArtist: null, genre: config.params.genre ?? null, familiarity: config.params.familiarity, cards: [top] }
+                : READY })
+        })
+        const { events } = renderDig()
+
+        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        expect(screen.queryByRole('radiogroup', { name: '장르' })).toBeNull()
+
+        await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
+
+        expect(await screen.findByRole('heading', { name: '모든 장르에서 새로운 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { familiarity: 'NEW' } })
+        expect(screen.getByRole('radio', { name: '새로운 곡' })).toHaveAttribute('aria-checked', 'true')
+        expect(screen.getByText('평가하거나 담은 적 없는 아티스트의 곡만 고릅니다.')).toBeInTheDocument()
+
+        const genreChip = screen.getByRole('radio', { name: '재즈' })
+        await events.click(genreChip)
+
+        expect(await screen.findByRole('heading', { name: '재즈 장르에서 새로운 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'JAZZ', familiarity: 'NEW' } })
+        expect(screen.getByRole('radio', { name: '재즈' })).toHaveFocus()
+
+        await events.click(screen.getByRole('radio', { name: '친숙한 곡' }))
+
+        expect(await screen.findByRole('heading', { name: '재즈 장르에서 친숙한 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'JAZZ', familiarity: 'FAMILIAR' } })
+
+        await events.click(screen.getByRole('button', { name: '디깅 시작' }))
+
+        expect(screen.queryByRole('radiogroup', { name: '디깅 방식' })).toBeNull()
+        expect(screen.getByText('재즈 · 친숙한 곡')).toBeInTheDocument()
+        expect(screen.getByText('재즈 인기곡')).toBeInTheDocument()
+    })
+
+    it('직접 고르기에서 고를 곡이 없으면 다른 조건을 고르라고 안내하고, 내 취향으로 돌아갔다 와도 고른 값을 이어 씀', async () => {
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/genres/preferred') return Promise.resolve({ data: GENRES })
+            return Promise.resolve({ data: config?.params?.familiarity
+                ? { status: 'EMPTY', seedArtist: null, genre: config.params.genre ?? null, familiarity: config.params.familiarity, cards: [] }
+                : READY })
+        })
+        const { events } = renderDig({ route: '/dig?genre=CLASSICAL&familiarity=familiar' })
+
+        expect(await screen.findByRole('heading', { name: '이 조건으로 고를 곡이 아직 없습니다.' })).toBeInTheDocument()
+        expect(api.get).toHaveBeenCalledWith('/api/dig/session', { params: { genre: 'CLASSICAL', familiarity: 'FAMILIAR' } })
+        expect(await screen.findByRole('radio', { name: '클래식' })).toHaveAttribute('aria-checked', 'true')
+
+        await events.click(screen.getByRole('radio', { name: '내 취향' }))
+
+        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: {} })
+
+        await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
+
+        expect(await screen.findByRole('heading', { name: '이 조건으로 고를 곡이 아직 없습니다.' })).toBeInTheDocument()
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'CLASSICAL', familiarity: 'FAMILIAR' } })
     })
 
     it('아티스트 시드의 곡을 모으는 중이면 2.5초마다 여섯 번까지 다시 묻고, 그래도 없으면 내 취향 디깅을 권함', async () => {

@@ -1,9 +1,13 @@
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { digPickParams, readDigPick } from '../api/dig'
 import DigIntro from '../components/dig/DigIntro'
+import DigPicker from '../components/dig/DigPicker'
 import DigSavedList from '../components/dig/DigSavedList'
 import DigSession from '../components/dig/DigSession'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
+import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const SAVED_PATH = '/dig/saved'
@@ -17,14 +21,37 @@ export default function DigPage() {
     const { user, loading } = useAuth()
     const location = useLocation()
     const navigate = useNavigate()
+    const [searchParams, setSearchParams] = useSearchParams()
+    const [playing, setPlaying] = useState(false)
     const tab = location.pathname === SAVED_PATH ? 'saved' : 'dig'
+    const seed = searchParams.get('seed')
+    // 아티스트 시드 세션은 선택 도구를 그리지 않으므로 장르 목록도 받지 않음
+    const genres = useApiData(user && !seed ? '/api/genres/preferred' : null)
     useDocumentTitle(tab === 'saved' ? '디깅한 곡' : '디깅')
+    const pick = readDigPick(searchParams)
 
     let content
     if (loading) content = <Skeleton height={320} borderRadius={8} />
     else if (!user) content = <DigIntro />
     else if (tab === 'saved') content = <DigSavedList />
-    else content = <DigSession key={location.search} />
+    else {
+        // 선택 도구는 세션 밖에 두어, 값을 바꿔 세션을 새로 받는 동안에도 고른 칩에 포커스가 남음
+        content = (
+            <div className="mx-auto w-full max-w-[400px]">
+                {!seed && !playing && (
+                    <DigPicker
+                        genre={pick.genre}
+                        familiarity={pick.familiarity}
+                        genres={genres}
+                        onChange={(next) => setSearchParams(digPickParams(next), { replace: true })}
+                    />
+                )}
+                <div className={!seed && !playing ? 'mt-5' : ''}>
+                    <DigSession key={location.search} genres={genres.data} onPlayingChange={setPlaying} />
+                </div>
+            </div>
+        )
+    }
 
     return (
         // 끌거나 넘긴 카드가 화면 밖으로 나가도 가로 스크롤이 생기지 않도록 화면 폭에서 잘라냄

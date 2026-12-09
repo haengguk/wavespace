@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import api from '../../api/axios'
-import { feedbackBody, fetchDigSession, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
+import { DIG_FAMILIARITY_ITEMS, digPickParams, feedbackBody, fetchDigSession, readDigPick, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
 import { usePlayer } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
@@ -37,10 +37,13 @@ function Panel({ children, className = '' }) {
     return <section className={`rounded-lg border border-mb-border/80 bg-mb-surface p-5 sm:p-6 ${className}`}>{children}</section>
 }
 
-// 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림
-export default function DigSession() {
+// 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림.
+// 카드를 넘기는 동안에는 선택 도구를 숨기도록 onPlayingChange로 알림
+export default function DigSession({ genres = null, onPlayingChange }) {
     const [searchParams] = useSearchParams()
     const seed = searchParams.get('seed')
+    const { genre: pickGenre, familiarity: pickFamiliarity } = readDigPick(searchParams)
+    const picked = !seed && Boolean(pickFamiliarity)
     const player = usePlayer()
     const { play, stopHidden } = player
     const toast = useToast()
@@ -63,6 +66,12 @@ export default function DigSession() {
     const cards = session?.cards ?? []
     const total = cards.length
     const finished = phase === 'playing' && total > 0 && index >= total
+    const inDeck = phase === 'playing' && !finished
+
+    useEffect(() => {
+        onPlayingChange?.(inDeck)
+    }, [inDeck, onPlayingChange])
+    useEffect(() => () => onPlayingChange?.(false), [onPlayingChange])
 
     const playCard = useCallback((card) => {
         if (card) play([toDigQueueItem(card)], 0, { hideBar: true })
@@ -75,7 +84,7 @@ export default function DigSession() {
         let active = true
         let timer
         startedRef.current = false
-        const params = seed ? { seed } : {}
+        const params = seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity })
         const fail = (loadError) => {
             if (!active) return
             logError('디깅 세션을 불러오지 못했습니다.', loadError)
@@ -109,7 +118,7 @@ export default function DigSession() {
             active = false
             window.clearTimeout(timer)
         }
-    }, [seed, loadKey])
+    }, [seed, pickGenre, pickFamiliarity, loadKey])
 
     const load = () => {
         setPhase('loading')
@@ -124,13 +133,15 @@ export default function DigSession() {
     useEffect(() => {
         if (!finished) return undefined
         let alive = true
-        fetchDigSession(seed ? { seed } : {})
+        fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }))
             .then((data) => { if (alive) setNextSession(data) })
             .catch(() => {})
         return () => { alive = false }
-    }, [finished, seed])
+    }, [finished, seed, pickGenre, pickFamiliarity])
 
+    // 시작하면 위의 선택 도구가 빠지며 카드가 올라가므로, 시작 버튼까지 내려가 있던 스크롤을 맨 위로
     const start = (nextCards) => {
+        window.scrollTo({ top: 0 })
         startedRef.current = true
         busyRef.current = false
         setIndex(0)
@@ -298,7 +309,10 @@ export default function DigSession() {
 
     const seedTitle = seedName(session)
     const fallback = hasFallbackCards(session)
-    const modeLabel = !seedTitle ? '내 취향'
+    const genreLabel = (Array.isArray(genres) ? genres : []).find((item) => item.code === pickGenre)?.label || ''
+    const familiarityLabel = DIG_FAMILIARITY_ITEMS.find((item) => item.key === pickFamiliarity)?.label || ''
+    const modeLabel = picked ? [pickGenre ? genreLabel : '전체 장르', familiarityLabel].filter(Boolean).join(' · ')
+        : !seedTitle ? '내 취향'
         : fallback ? `${seedTitle}에서 시작한 디깅`
         : `${withAndParticle(seedTitle)} 비슷한 아티스트`
 
@@ -318,7 +332,11 @@ export default function DigSession() {
             </Panel>
         )
     } else if (phase === 'ready') {
-        const readyLine = !seedTitle ? `오늘 준비된 곡이 ${total}곡 있습니다.`
+        const pickScope = !pickGenre ? '모든 장르에서 ' : genreLabel ? `${genreLabel} 장르에서 ` : ''
+        // "새로운 곡"이 두 줄로 갈라지지 않도록 친숙도 이름은 한 덩어리로
+        const readyLine = picked
+            ? <>{pickScope}<span className="whitespace-nowrap">{familiarityLabel}</span> {total}곡을 준비했습니다.</>
+            : !seedTitle ? `오늘 준비된 곡이 ${total}곡 있습니다.`
             : fallback ? `${seedTitle}에서 이어 들을 곡 ${total}곡을 준비했습니다.`
             : `${withAndParticle(seedTitle)} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
         body = (
@@ -365,6 +383,14 @@ export default function DigSession() {
                 <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>
             </Panel>
         )
+    } else if (phase === 'empty' && picked) {
+        // 선택 도구가 바로 위에 있어 다른 조건으로 옮겨 가는 버튼은 두지 않음
+        body = (
+            <Panel>
+                <h2 className="text-section font-bold text-mb-text">이 조건으로 고를 곡이 아직 없습니다.</h2>
+                <p className="mt-1 text-body text-mb-text-2">다른 장르나 친숙도를 골라 보세요.</p>
+            </Panel>
+        )
     } else if (phase === 'missing') {
         body = (
             <Panel>
@@ -399,7 +425,7 @@ export default function DigSession() {
                     <span className="truncate">{modeLabel}</span>
                     <span className="shrink-0 font-semibold text-mb-text">{index + 1} / {total}</span>
                 </p>
-                <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={`${index + 1} / ${total}`} />
+                <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={`${index + 1} / ${total}`} picked={picked} />
                 <DigActions
                     canUndo={canUndo}
                     onSkip={() => judge('SKIP')}

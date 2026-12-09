@@ -77,9 +77,9 @@ function DigCardPlayback({ card }) {
 }
 
 // 디깅 카드 한 장. front만 재생 조작을 그리고 뒤 카드는 생김새만 보여 줌
-export default function DigCard({ card, front = false, progress = '' }) {
+export default function DigCard({ card, front = false, progress = '', picked = false }) {
     const { song } = card
-    const reason = digReasonText(card)
+    const reason = digReasonText(card, { picked })
     const meta = [song.releaseYear || null, song.genre || null].filter(Boolean).join(' · ')
 
     return (

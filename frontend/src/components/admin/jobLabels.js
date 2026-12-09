@@ -23,7 +23,7 @@ export const MANUAL_RUN_NOTES = {
     CATALOG_REVALIDATE: '확인한 지 오래된 곡부터 iTunes에서 다시 조회합니다. 호출은 설정된 상한(기본 10회)까지입니다.',
     RELEASE_SYNC: '앨범 차트와 아티스트를 돌며 최근 발매 앨범을 iTunes에서 찾습니다. 몇 분 걸릴 수 있습니다.',
     ARTIST_IMAGE_SYNC: '사진·배경을 확인할 아티스트를 위키데이터·MusicBrainz·Fanart.tv에서 찾습니다. 한 번에 최대 200명이고 몇 분 걸릴 수 있습니다.',
-    DIG_POOL_SYNC: '최근 30일에 높게 평가하거나 담은 아티스트의 비슷한 아티스트를 ListenBrainz에서 찾고, 한 번에 최대 60명의 대표곡을 iTunes에서 모읍니다. 몇 분 걸릴 수 있습니다.',
+    DIG_POOL_SYNC: '최근 30일에 높게 평가하거나 담은 아티스트의 비슷한 아티스트를 ListenBrainz에서 찾고, 한 번에 최대 60명의 대표곡을 iTunes에서 모읍니다. 장르별 인기곡 목록도 Apple 피드에서 새로 받습니다. 몇 분 걸릴 수 있습니다.',
     CONCERT_SYNC: 'KOPIS 호출이 최대 500회 일어나고 10분 넘게 걸릴 수 있습니다.',
 }
 
