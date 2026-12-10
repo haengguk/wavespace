@@ -31,6 +31,16 @@ describe('ProfileHeader', () => {
         expect(screen.queryByRole('heading', { name: '프로필 사진 바꾸기' })).not.toBeInTheDocument()
     })
 
+    // 920px 본문(안쪽 872px)에서 4칸 x 112px이면 이름 칸이 236px로 좁아져 칸마다 96px로 둠
+    it('통계 열은 칸마다 96px라 4칸이어도 이름 칸 폭 확보', () => {
+        const stats = ['리뷰', '좋아요한 곡', '들은 기록', '게시글'].map((label) => ({ label, value: 3 }))
+        renderWithProviders(<ProfileHeader {...props} stats={stats} />)
+
+        const column = screen.getByText('좋아요한 곡').closest('dl').parentElement
+        expect(column).toHaveClass('lg:w-[calc(var(--stat-cols)*6rem)]')
+        expect(column.style.getPropertyValue('--stat-cols')).toBe('4')
+    })
+
     it('다른 사람 프로필의 아바타는 단추가 아님', () => {
         renderWithProviders(<ProfileHeader {...props} />)
 

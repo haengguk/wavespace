@@ -5,6 +5,7 @@ import { SITE_NAME } from '../../brand'
 import { useAuth } from '../../context/authState'
 import useUnreadCount from '../../hooks/useUnreadCount'
 import useAdminPendingCount from '../../hooks/useAdminPendingCount'
+import useModalLayer from '../../hooks/useModalLayer'
 import usePageBusy from '../../hooks/usePageBusy'
 import { Avatar, Button } from '../ui'
 import BrandLogo from './BrandLogo'
@@ -117,7 +118,7 @@ export default function Navbar() {
     const userMenuRef = useRef(null)
     const userMenuButtonRef = useRef(null)
     const sheetButtonRef = useRef(null)
-    const sheetRef = useRef(null)
+    const [sheetNode, setSheetNode] = useState(null)
 
     const closeSheet = () => {
         if (!sheetOpen) return
@@ -146,53 +147,7 @@ export default function Navbar() {
         return () => window.clearTimeout(timer)
     }, [userMenuClosing])
 
-    useEffect(() => {
-        if (!sheetOpen) return undefined
-        const drawer = sheetRef.current
-        drawer?.focus({ preventScroll: true })
-
-        const inertTargets = Array.from(document.querySelectorAll('main, footer, nav[aria-label="하단 메뉴"], [role="region"][aria-label="미리듣기 플레이어"]'))
-        inertTargets.forEach((el) => { el.inert = true })
-        const prevOverflow = document.body.style.overflow
-        document.body.style.overflow = 'hidden'
-
-        const getFocusables = () => {
-            const inside = drawer
-                ? Array.from(drawer.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'))
-                : []
-            return sheetButtonRef.current ? [sheetButtonRef.current, ...inside] : inside
-        }
-
-        const onKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                setSheetOpen(false)
-                setSheetClosing(true)
-                sheetButtonRef.current?.focus()
-                return
-            }
-            if (event.key !== 'Tab') return
-            const focusables = getFocusables()
-            if (focusables.length === 0) return
-            const first = focusables[0]
-            const last = focusables[focusables.length - 1]
-            const active = document.activeElement
-            if (event.shiftKey) {
-                if (active === first || active === drawer || !focusables.includes(active)) {
-                    event.preventDefault()
-                    last.focus()
-                }
-            } else if (active === last) {
-                event.preventDefault()
-                first.focus()
-            }
-        }
-        document.addEventListener('keydown', onKeyDown)
-        return () => {
-            document.removeEventListener('keydown', onKeyDown)
-            inertTargets.forEach((el) => { el.inert = false })
-            document.body.style.overflow = prevOverflow
-        }
-    }, [sheetOpen])
+    useModalLayer({ active: sheetOpen, layer: sheetNode, triggerRef: sheetButtonRef, onEscape: closeSheet })
 
     useEffect(() => {
         if (!userMenuOpen) return undefined
@@ -398,80 +353,86 @@ export default function Navbar() {
                         onClick={closeSheet}
                         className={`${sheetOpen ? 'mb-backdrop-in' : 'mb-backdrop-out pointer-events-none'} fixed inset-x-0 bottom-0 top-16 z-[46] bg-black/35 lg:hidden`}
                     />
-                    <nav
-                        ref={sheetRef}
+                    <div
+                        ref={setSheetNode}
                         id="mobile-menu"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="메뉴"
                         tabIndex={-1}
-                        aria-label="모바일 메뉴"
                         onClick={(event) => { if (event.target.closest('a')) closeSheetImmediate() }}
                         onAnimationEnd={(event) => { if (!sheetOpen && event.target === event.currentTarget) setSheetClosing(false) }}
                         className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 focus:outline-none lg:hidden`}
                     >
-                        <MusicSheetLinks excludeBrowse />
-                        <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">
-                            {MOBILE_EXTRA_LINKS.map((link) => {
-                                const Icon = link.icon
-                                return (
-                                    <NavLink key={link.path} to={link.path} className={mobileSheetLinkClass}>
+                        {/* 대화상자 밖 머리글의 닫기(X) 단추에 닿지 못하는 스크린리더용 닫기. Tab 순서에는 넣지 않음 */}
+                        <button type="button" tabIndex={-1} onClick={closeSheet} className="sr-only">메뉴 닫기</button>
+                        <nav aria-label="모바일 메뉴">
+                            <MusicSheetLinks excludeBrowse />
+                            <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">
+                                {MOBILE_EXTRA_LINKS.map((link) => {
+                                    const Icon = link.icon
+                                    return (
+                                        <NavLink key={link.path} to={link.path} className={mobileSheetLinkClass}>
+                                            {({ isActive }) => (
+                                                <>
+                                                    <Icon
+                                                        className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
+                                                        strokeWidth={2}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {link.name}
+                                                </>
+                                            )}
+                                        </NavLink>
+                                    )
+                                })}
+                                {isAdmin && (
+                                    <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={mobileSheetLinkClass}>
                                         {({ isActive }) => (
                                             <>
-                                                <Icon
+                                                <ShieldCheck
                                                     className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
                                                     strokeWidth={2}
                                                     aria-hidden="true"
                                                 />
-                                                {link.name}
+                                                <span className="flex items-center gap-1.5">
+                                                    {ADMIN_LINK.name}
+                                                    <CountBadge count={pendingReports} />
+                                                </span>
                                             </>
                                         )}
                                     </NavLink>
-                                )
-                            })}
-                            {isAdmin && (
-                                <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={mobileSheetLinkClass}>
-                                    {({ isActive }) => (
-                                        <>
-                                            <ShieldCheck
-                                                className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
-                                                strokeWidth={2}
-                                                aria-hidden="true"
-                                            />
-                                            <span className="flex items-center gap-1.5">
-                                                {ADMIN_LINK.name}
-                                                <CountBadge count={pendingReports} />
-                                            </span>
-                                        </>
-                                    )}
-                                </NavLink>
-                            )}
-                        </div>
-                        <div className="mt-2 border-t border-mb-border/80 pt-3">
-                            {authPending ? (
-                                <div className="h-11" aria-hidden="true" />
-                            ) : user ? (
-                                <>
-                                    <Link to="/profile" className="flex items-center gap-3 rounded-xl border border-mb-border/60 bg-mb-bg p-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
-                                        <Avatar name={user.username} path={user.avatarPath} size={36} />
-                                        <span className="min-w-0 truncate text-title font-semibold text-mb-text">{user.username}</span>
-                                    </Link>
-                                    <div className="mt-1.5 space-y-0.5">
-                                        <Link to="/profile/edit" className="group flex h-11 items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
-                                            <Settings className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
-                                            프로필 설정
+                                )}
+                            </div>
+                            <div className="mt-2 border-t border-mb-border/80 pt-3">
+                                {authPending ? (
+                                    <div className="h-11" aria-hidden="true" />
+                                ) : user ? (
+                                    <>
+                                        <Link to="/profile" className="flex items-center gap-3 rounded-xl border border-mb-border/60 bg-mb-bg p-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                            <Avatar name={user.username} path={user.avatarPath} size={36} />
+                                            <span className="min-w-0 truncate text-title font-semibold text-mb-text">{user.username}</span>
                                         </Link>
-                                        <button type="button" onClick={handleLogout} className="group flex h-11 w-full items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
-                                            <LogOut className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
-                                            로그아웃
-                                        </button>
+                                        <div className="mt-1.5 space-y-0.5">
+                                            <Link to="/profile/edit" className="group flex h-11 items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                                <Settings className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
+                                                프로필 설정
+                                            </Link>
+                                            <button type="button" onClick={handleLogout} className="group flex h-11 w-full items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                                <LogOut className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
+                                                로그아웃
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="flex gap-2 py-1">
+                                        <Button variant="secondary" to="/login" className="flex-1">로그인</Button>
+                                        <Button to="/signup" className="flex-1">회원가입</Button>
                                     </div>
-                                </>
-                            ) : (
-                                <div className="flex gap-2 py-1">
-                                    <Button variant="secondary" to="/login" className="flex-1">로그인</Button>
-                                    <Button to="/signup" className="flex-1">회원가입</Button>
-                                </div>
-                            )}
-                        </div>
-                    </nav>
+                                )}
+                            </div>
+                        </nav>
+                    </div>
                 </>
             )}
         </header>

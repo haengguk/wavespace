@@ -53,7 +53,8 @@ function EditableAvatar({ username, avatarPath, size, onChanged }) {
 }
 
 // 왼쪽은 아바타와 이름·소개·팔로우 수 한 덩어리(아바타 높이에 맞춰 가운데 정렬), 오른쪽은 활동 수와 그 아래 전폭 동작 단추.
-// 두 덩어리는 본문 폭 양 끝에 맞춤. 통계 열은 칸마다 112px라 칸 수가 달라도 숫자 간격 유지.
+// 두 덩어리는 본문 폭 양 끝에 맞춤. 통계 열은 칸마다 96px라 칸 수가 달라도 숫자 간격 유지.
+// 920px 본문에 4칸이면 이름 칸이 약 300px(112px 칸이면 236px). 가장 긴 라벨 '좋아요한 곡'과 좌우 12px가 들어가는 폭.
 // onAvatarChanged가 있으면 본인 프로필로 보고 아바타를 사진 바꾸기 단추로 그림
 export default function ProfileHeader({ username, avatarPath, bio, followerCount, followingCount, onOpenFollow, stats, action, onAvatarChanged }) {
     const avatarSize = useAvatarSize()
@@ -74,7 +75,7 @@ export default function ProfileHeader({ username, avatarPath, bio, followerCount
                     </div>
                 </div>
 
-                <div className="w-full shrink-0 lg:w-[calc(var(--stat-cols)*7rem)]" style={{ '--stat-cols': stats.length }}>
+                <div className="w-full shrink-0 lg:w-[calc(var(--stat-cols)*6rem)]" style={{ '--stat-cols': stats.length }}>
                     <StatTriplet items={stats} />
                     <div className="mt-5">{action}</div>
                 </div>
@@ -96,7 +97,7 @@ export function ProfileHeaderSkeleton() {
                         <Skeleton height={20} width="40%" className="mt-2" />
                     </div>
                 </div>
-                <div className="w-full lg:w-[28rem]">
+                <div className="w-full lg:w-[24rem]">
                     <Skeleton height={52} />
                     <Skeleton height={48} borderRadius={8} className="mt-5" />
                 </div>

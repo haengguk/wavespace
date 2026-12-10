@@ -280,8 +280,9 @@ export default function PlayerBar({
                     </div>
                 </div>
 
-                {/* 데스크톱 3열 플레이어 바. 오른쪽 열은 조작부 너비 아래로 줄지 않아 가운데 탐색 막대를 덮지 않음, 좁으면 제목 열이 줄어듦 */}
-                <div className="mx-auto hidden h-[84px] max-w-[1200px] grid-cols-[minmax(0,1fr)_minmax(240px,440px)_minmax(max-content,1fr)] items-center gap-6 px-6 lg:grid">
+                {/* 데스크톱 3열 플레이어 바. 오른쪽 열은 조작부 너비 아래로 줄지 않아 가운데 탐색 막대를 덮지 않음, 좁으면 제목 열이 줄어듦.
+                    터치 기기는 가운데 열이 44px 단추 + 44px 탐색 막대 + 위아래 4px = 96px라 바 높이도 96px(index.css --mb-player-h와 같은 값) */}
+                <div className="mx-auto hidden h-[84px] max-w-[1200px] grid-cols-[minmax(0,1fr)_minmax(240px,440px)_minmax(max-content,1fr)] items-center gap-6 px-6 lg:grid [@media(pointer:coarse)]:h-24">
                     <div className="flex min-w-0 items-center gap-3">
                         <CoverArt src={item.cover} alt="" size={48} className="shrink-0" />
                         <div className="min-w-0">
@@ -297,16 +298,16 @@ export default function PlayerBar({
                         </div>
                     </div>
 
-                    <div className="flex min-w-0 flex-col items-center gap-1 py-1">
+                    <div className="flex min-w-0 flex-col items-center gap-1 py-1 [@media(pointer:coarse)]:gap-0">
                         <div className="flex items-center gap-1">
-                            <button type="button" onClick={onPrev} aria-label="이전 곡" className={`${ICON_BUTTON} lg:h-10 lg:w-10`}>
+                            <button type="button" onClick={onPrev} aria-label="이전 곡" className={`${ICON_BUTTON} [@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10`}>
                                 <SkipBack className="h-5 w-5 fill-current" aria-hidden="true" />
                             </button>
                             <button
                                 type="button"
                                 onClick={onToggle}
                                 aria-label={playing ? '일시정지' : '재생'}
-                                className="mb-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover"
+                                className="mb-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                             >
                                 <span key={playing ? 'pause' : 'play'} className="mb-pop flex">
                                     {playing
@@ -314,7 +315,7 @@ export default function PlayerBar({
                                         : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
                                 </span>
                             </button>
-                            <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={`${ICON_BUTTON} lg:h-10 lg:w-10`}>
+                            <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={`${ICON_BUTTON} [@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10`}>
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
                             </button>
                         </div>

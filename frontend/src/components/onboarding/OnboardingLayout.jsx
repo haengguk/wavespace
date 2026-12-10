@@ -59,7 +59,12 @@ export default function OnboardingLayout({ step, singleStep = false, onPrev, onN
                 {children}
             </div>
 
-            <div className="fixed inset-x-0 bottom-[var(--mb-player-h)] z-[46] border-t border-mb-border bg-mb-surface pb-[var(--mb-onboarding-pb)]">
+            {/* data-scroll-inset: 초점이 고정 막대 밑에 가려지지 않도록 그 높이만큼 스크롤 여백 추가(index.css) */}
+            <div
+                data-scroll-inset="onboarding-bar"
+                data-error={error ? '' : undefined}
+                className="fixed inset-x-0 bottom-[var(--mb-player-h)] z-[46] border-t border-mb-border bg-mb-surface pb-[var(--mb-onboarding-pb)]"
+            >
                 {error && (
                     <div className="mx-auto max-w-[1120px] px-4 pt-3 md:px-6">
                         <ErrorNotice>{error}</ErrorNotice>

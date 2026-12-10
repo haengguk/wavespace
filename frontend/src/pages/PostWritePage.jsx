@@ -158,7 +158,8 @@ export default function PostWritePage() {
     return (
         <>
             <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="pb-16">
-                <div className="sticky top-16 z-30 border-b border-mb-border bg-mb-surface">
+                {/* data-scroll-inset: 초점이 고정 막대 밑에 가려지지 않도록 그 높이만큼 스크롤 여백 추가(index.css) */}
+                <div data-scroll-inset="write-bar" className="sticky top-16 z-30 border-b border-mb-border bg-mb-surface">
                     <div className="mx-auto grid h-14 max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 md:px-6">
                         <BackButton to="/board" label="커뮤니티" className="justify-self-start" />
                         <h1 className="text-lead font-semibold text-mb-text">새 글</h1>
@@ -232,7 +233,7 @@ export default function PostWritePage() {
 
                         <ErrorNotice className="px-5 pb-3 sm:px-8">{submitError}</ErrorNotice>
 
-                        <div className="sticky bottom-[var(--mb-player-h)] flex items-center justify-between gap-3 rounded-b-lg border-t border-mb-border bg-mb-surface px-3 py-2 sm:px-6">
+                        <div data-scroll-inset="write-tools" className="sticky bottom-[var(--mb-player-h)] flex items-center justify-between gap-3 rounded-b-lg border-t border-mb-border bg-mb-surface px-3 py-2 sm:px-6">
                             <Button ref={attachRef} variant="secondary" onClick={openPicker} aria-haspopup="dialog">
                                 <Music className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
                                 {song ? '곡 바꾸기' : '곡 첨부'}

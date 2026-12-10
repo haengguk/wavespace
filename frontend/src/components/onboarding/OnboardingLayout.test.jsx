@@ -27,4 +27,20 @@ describe('OnboardingLayout', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         expect(container.firstChild.className).toContain('pb-[calc(88px+env(safe-area-inset-bottom))]')
     })
+
+    // 하단 고정 막대가 Tab 초점을 가리지 않도록 index.css가 막대 높이(오류가 있으면 오류 두 줄까지)만큼 스크롤 여백 추가
+    it('하단 고정 막대에 스크롤 여백 표시를 두고 오류가 있을 때를 구분', () => {
+        const { rerender } = renderLayout()
+        const bar = screen.getByRole('button', { name: '다음' }).closest('.fixed')
+
+        expect(bar).toHaveAttribute('data-scroll-inset', 'onboarding-bar')
+        expect(bar).not.toHaveAttribute('data-error')
+
+        rerender(
+            <OnboardingLayout step={2} onPrev={vi.fn()} onNext={vi.fn()} onLater={vi.fn()} nextLabel="다음" error="저장하지 못했습니다.">
+                <p>단계 본문</p>
+            </OnboardingLayout>,
+        )
+        expect(bar).toHaveAttribute('data-error')
+    })
 })

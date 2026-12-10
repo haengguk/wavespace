@@ -49,6 +49,40 @@ describe('Navbar', () => {
         expect(screen.queryByRole('navigation', { name: '모바일 메뉴' })).toBeNull()
     })
 
+    it('모바일 메뉴 서랍은 이름 있는 모달 대화상자이고 Esc로 닫으면 메뉴 단추로 초점 복귀', async () => {
+        const { events } = renderWithProviders(
+            <>
+                <Navbar />
+                <main><button type="button">본문 단추</button></main>
+            </>,
+            { user: { id: 1, username: 'tester' }, route: '/' },
+        )
+        const toggle = screen.getByRole('button', { name: '메뉴 열기' })
+
+        await events.click(toggle)
+        const drawer = screen.getByRole('dialog', { name: '메뉴' })
+        expect(drawer).toHaveAttribute('aria-modal', 'true')
+        expect(drawer).toHaveAttribute('id', toggle.getAttribute('aria-controls'))
+        expect(drawer).toContainElement(screen.getByRole('navigation', { name: '모바일 메뉴' }))
+        expect(drawer).toHaveFocus()
+        expect(document.querySelector('main').inert).toBe(true)
+        expect(document.body.style.overflow).toBe('hidden')
+        // 대화상자 밖 X 단추 대신 스크린리더가 닿는 닫기. Tab 순서 밖
+        expect(within(drawer).getByRole('button', { name: '메뉴 닫기' })).toHaveAttribute('tabindex', '-1')
+
+        // 마지막 항목(로그아웃)에서 Tab은 본문이 아니라 메뉴 단추로 순환
+        within(drawer).getByRole('button', { name: '로그아웃' }).focus()
+        await events.tab()
+        expect(toggle).toHaveFocus()
+
+        within(drawer).getByRole('link', { name: '회원' }).focus()
+        await events.keyboard('{Escape}')
+        expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        expect(toggle).toHaveFocus()
+        expect(document.querySelector('main').inert).toBe(false)
+        expect(document.body.style.overflow).toBe('')
+    })
+
     it('데스크톱 사용자 메뉴도 모바일 서랍과 같은 프로필 설정 링크를 둠', async () => {
         const { events, getLocation } = renderWithProviders(<Navbar />, {
             user: { id: 1, username: 'tester' },

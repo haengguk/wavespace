@@ -25,8 +25,9 @@ function PanelSkeleton() {
     )
 }
 
-// 종 아래로 펼치는 알림 목록. 열 때마다 새로 마운트되어 최신 목록을 받음
-export default function NotificationPanel({ id, state = 'open', onExitEnd }) {
+// 종 아래로 펼치는 알림 목록. 열 때마다 새로 마운트되어 최신 목록을 받음.
+// modal은 모바일 시트(배경 차단·초점 가두기는 NotificationBell 담당)
+export default function NotificationPanel({ id, panelRef, modal = false, state = 'open', onClose, onExitEnd }) {
     const list = useCursorList(URL, PAGE_SIZE, { restore: false })
     // 상대 시각의 기준 시점. 펼친 순간으로 고정
     const [now] = useState(() => Date.now())
@@ -44,13 +45,18 @@ export default function NotificationPanel({ id, state = 'open', onExitEnd }) {
     return (
         <div
             id={id}
-            role="region"
+            ref={panelRef}
+            role="dialog"
+            aria-modal={modal || undefined}
             aria-labelledby={`${id}-title`}
+            tabIndex={-1}
             data-state={state}
             onAnimationEnd={(event) => { if (state === 'closed' && event.target === event.currentTarget) onExitEnd?.() }}
-            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface data-[state=closed]:pointer-events-none max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:mt-0 max-lg:w-auto max-lg:origin-top max-lg:rounded-none max-lg:border-x-0"
+            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface focus:outline-none data-[state=closed]:pointer-events-none max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:mt-0 max-lg:w-auto max-lg:origin-top max-lg:rounded-none max-lg:border-x-0"
         >
             <h2 id={`${id}-title`} className="shrink-0 border-b border-mb-border px-4 py-3 text-lead font-semibold text-mb-text">알림</h2>
+            {/* 모달 시트에서는 대화상자 밖 종 단추에 닿지 못하는 스크린리더용 닫기. Tab 순서에는 넣지 않음 */}
+            {modal && <button type="button" tabIndex={-1} onClick={onClose} className="sr-only">알림 닫기</button>}
             <div className="max-h-[min(520px,calc(100dvh-140px))] overflow-y-auto overscroll-contain">
                 {list.state === 'loading' && <PanelSkeleton />}
                 {list.state === 'error' && (

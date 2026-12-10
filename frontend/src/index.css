@@ -172,9 +172,10 @@ h1[tabindex='-1']:focus-visible {
   animation: mb-grow var(--mb-dur-5) var(--mb-ease-enter);
 }
 
-/* 커버 색이 번진 면 위의 보조 글자. 회색 대신 반투명 잉크라 바탕 색을 머금고, 커버 번짐 30% 이하에서 4.5:1 유지 */
+/* 커버 색이 번진 면 위의 보조 글자·빈 별 외곽선. 회색 대신 반투명 잉크라 바탕 색을 머금고, 커버 번짐 30% 이하에서 각각 4.5:1·3:1 유지 */
 .mb-tint {
   --mb-text-2: rgb(23 22 20 / 0.72);
+  --mb-input-border: rgb(23 22 20 / 0.55);
 }
 
 /* 장식용 모노그램 이니셜. DOM 텍스트·복사에 섞이지 않도록 의사 요소로 표기 */
@@ -333,11 +334,37 @@ html[data-player][data-bottom-nav] {
     --mb-player-h: calc(85px + env(safe-area-inset-bottom));
   }
 }
+/* 터치 기기의 데스크톱 막대는 44px 단추·탐색 막대가 들어가는 96px(PlayerBar)에 위 테두리 1px */
+@media (min-width: 1024px) and (pointer: coarse) {
+  html[data-player],
+  html[data-player][data-bottom-nav] {
+    --mb-player-h: calc(97px + env(safe-area-inset-bottom));
+  }
+}
 body { padding-bottom: var(--mb-bottom-h); }
-/* 키보드 초점·앵커 이동이 고정 머리글(64px)과 하단 탭·미리듣기 막대 아래로 숨지 않도록 스크롤 여백 확보 */
+/* 키보드 초점·앵커 이동이 고정 머리글(64px)과 하단 탭·미리듣기 막대 아래로 숨지 않도록 스크롤 여백 확보.
+   화면 자체의 고정 막대는 data-scroll-inset 표시가 있는 동안 그 높이(테두리 포함)만큼 추가 */
+:root {
+  --mb-inset-top: 0px;
+  --mb-inset-bottom: 0px;
+}
 html {
-  scroll-padding-top: calc(4rem + 8px);
-  scroll-padding-bottom: calc(var(--mb-bottom-h) + 8px);
+  scroll-padding-top: calc(4rem + 8px + var(--mb-inset-top));
+  scroll-padding-bottom: calc(var(--mb-bottom-h) + 8px + var(--mb-inset-bottom));
+}
+/* 글쓰기: 상단 작성 바 h-14 + 아래 테두리, 하단 도구줄 44px 단추 + py-2 + 위 테두리 */
+html:has([data-scroll-inset='write-bar']) { --mb-inset-top: 57px; }
+html:has([data-scroll-inset='write-tools']) { --mb-inset-bottom: 61px; }
+/* 리스트 편집: 1024px 미만 상단 저장 막대 44px 단추 + py-2 + 아래 테두리 */
+@media (max-width: 1023.98px) {
+  html:has([data-scroll-inset='list-bar']) { --mb-inset-top: 61px; }
+}
+/* 온보딩: 하단 고정 막대 h-16(640px부터 72px) + 위 테두리 + 안전 영역, 저장 오류가 있으면 pt-3 + 두 줄 40px 추가 */
+html:has([data-scroll-inset='onboarding-bar']) { --mb-inset-bottom: calc(65px + var(--mb-onboarding-pb)); }
+html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: calc(117px + var(--mb-onboarding-pb)); }
+@media (min-width: 640px) {
+  html:has([data-scroll-inset='onboarding-bar']) { --mb-inset-bottom: calc(73px + var(--mb-onboarding-pb)); }
+  html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: calc(125px + var(--mb-onboarding-pb)); }
 }
 
 /* 탐색·음량 막대: 4px 트랙의 지나온 부분은 코발트, 남은 부분은 입력칸과 같은 3:1 회색.
@@ -473,6 +500,14 @@ html {
   height: 240px;
   background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.66) 150px,
     rgb(0 0 0 / 0.4) 195px, transparent 100%);
+}
+/* lg 이상은 평가 묶음(통계·바로 별점·평가 단추, 약 230px)도 띠 위라 막을 그 높이까지 연장 */
+@media (min-width: 1024px) {
+  .mb-banner-scrim {
+    height: 320px;
+    background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.66) 230px,
+      rgb(0 0 0 / 0.4) 275px, transparent 100%);
+  }
 }
 
 /* 필터 칩은 색만 바뀜. SEED 필터 칩과 같은 150ms 표준 곡선 */
@@ -816,6 +851,16 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   --rdp-day_button-width: 38px;
   --rdp-nav-height: 2.5rem;
   font-size: 0.9375rem;
+}
+/* 터치 기기는 날짜 단추 자체를 44px로. 7열 308px + 안쪽 여백·테두리 26px이 360px 화면에 들어가고,
+   더 좁으면 화면 여백 8px씩을 남기도록 칸 폭만 줄임 */
+@media (pointer: coarse) {
+  .mb-date-popover .rdp-root {
+    --rdp-day-height: 44px;
+    --rdp-day-width: min(44px, calc((100vw - 42px) / 7));
+    --rdp-day_button-height: 44px;
+    --rdp-day_button-width: min(44px, calc((100vw - 42px) / 7));
+  }
 }
 .mb-date-popover .rdp-selected .rdp-day_button {
   background: var(--mb-accent);

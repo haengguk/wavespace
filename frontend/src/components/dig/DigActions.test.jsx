@@ -2,20 +2,40 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import DigActions from './DigActions'
 
+const renderActions = () => render(
+    <DigActions
+        canUndo
+        onSkip={vi.fn()}
+        onRate={vi.fn()}
+        onSave={vi.fn()}
+        onUndo={vi.fn()}
+    />,
+)
+
 describe('DigActions', () => {
     it('모바일에서도 3개 판단 버튼 뒤 자연 DOM 순서로 되돌리기 버튼을 배치', () => {
-        render(
-            <DigActions
-                canUndo
-                onSkip={vi.fn()}
-                onRate={vi.fn()}
-                onSave={vi.fn()}
-                onUndo={vi.fn()}
-            />,
-        )
+        renderActions()
 
         const buttons = screen.getAllByRole('button')
         expect(buttons.map((btn) => btn.textContent.trim())).toEqual(['넘기기', '평가', '담기', '되돌리기'])
         expect(buttons[3].className).not.toContain('order-first')
+    })
+
+    it('되돌리기는 모바일 44px, 데스크톱은 보이는 36px에 눌림 영역 44px이고 무효한 높이 클래스가 없음', () => {
+        renderActions()
+
+        const classes = screen.getByRole('button', { name: '되돌리기' }).className.split(/\s+/)
+        expect(classes).toContain('h-11')
+        expect(classes).not.toContain('h-10')
+        expect(classes).toEqual(expect.arrayContaining(['md:h-9', 'md:relative', 'md:before:absolute', 'md:before:-inset-y-1']))
+    })
+
+    it('데스크톱 단축키 안내는 되돌리기 옆 두 칸이 아니라 카드 전폭의 별도 행에서 줄바꿈 가능', () => {
+        const { container } = renderActions()
+
+        const hints = container.querySelector('p[aria-hidden="true"]')
+        expect(hints.className.split(/\s+/)).toEqual(expect.arrayContaining(['md:col-span-3', 'flex-wrap']))
+        expect(hints.className).not.toContain('md:col-span-2')
+        expect(hints).toHaveTextContent('←넘기기')
     })
 })
