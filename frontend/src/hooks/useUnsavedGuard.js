@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+const pushGuard = () => window.history.pushState({ ...window.history.state, wavespaceGuard: true }, '')
+
 // BrowserRouter에는 useBlocker가 없어 세 경로를 직접 막음: 탭 닫기·새로고침(beforeunload), 앱 안 링크 클릭, 뒤로 가기.
 // 뒤로 가기는 변경이 처음 생길 때 같은 주소의 기록 한 칸(경비 항목)을 쌓아 두고, 그 칸이 빠지는 순간 확인을 띄움.
 // pending 이 있으면 확인 대화상자를 보여 주고, confirmLeave 로 나가거나 stay 로 남음.
@@ -10,6 +12,9 @@ export default function useUnsavedGuard(dirty) {
     const [pending, setPending] = useState(null)
     const dirtyRef = useRef(dirty)
     const armedRef = useRef(false)
+    // 경비 항목을 걷어 내려고 한 칸 뒤로 가는 중. 도착하면 afterDropRef 실행
+    const droppingRef = useRef(false)
+    const afterDropRef = useRef(null)
 
     useEffect(() => {
         dirtyRef.current = dirty
@@ -17,11 +22,12 @@ export default function useUnsavedGuard(dirty) {
 
     useEffect(() => {
         if (!dirty) {
-            // 편집을 원래대로 되돌렸을 때 남아 있던 history 경비 표식을 비움
+            // 저장하거나 편집을 되돌리면 경비 항목 자체를 걷어 냄. 표식만 지우면 같은 주소 기록이 남아
+            // 다른 화면으로 갔다 돌아온 뒤 뒤로 가기 한 번이 같은 화면에 머묾
             if (armedRef.current && window.history.state?.wavespaceGuard) {
-                const nextState = { ...window.history.state }
-                delete nextState.wavespaceGuard
-                window.history.replaceState(nextState, '')
+                armedRef.current = false
+                droppingRef.current = true
+                window.history.go(-1)
             }
             return undefined
         }
@@ -43,8 +49,9 @@ export default function useUnsavedGuard(dirty) {
         window.addEventListener('beforeunload', onBeforeUnload)
         document.addEventListener('click', onClick, true)
 
-        if (!armedRef.current) {
-            window.history.pushState({ ...window.history.state, wavespaceGuard: true }, '')
+        // 걷어 내는 중이면 도착한 뒤 다시 쌓음
+        if (!armedRef.current && !droppingRef.current) {
+            pushGuard()
             armedRef.current = true
         }
         return () => {
@@ -55,9 +62,21 @@ export default function useUnsavedGuard(dirty) {
 
     useEffect(() => {
         const onPopState = () => {
+            if (droppingRef.current) {
+                droppingRef.current = false
+                const after = afterDropRef.current
+                afterDropRef.current = null
+                if (after) {
+                    after()
+                } else if (dirtyRef.current) {
+                    pushGuard()
+                    armedRef.current = true
+                }
+                return
+            }
             if (!armedRef.current) return
             if (dirtyRef.current) {
-                window.history.pushState({ ...window.history.state, wavespaceGuard: true }, '')
+                pushGuard()
                 setPending({ kind: 'back' })
             } else {
                 armedRef.current = false
@@ -69,12 +88,18 @@ export default function useUnsavedGuard(dirty) {
     }, [])
 
     const leave = useCallback((to) => {
+        const replaceTo = () => navigate(to, { replace: true })
+        if (droppingRef.current) {
+            afterDropRef.current = replaceTo
+            return
+        }
         if (!armedRef.current) {
-            navigate(to, { replace: true })
+            replaceTo()
             return
         }
         armedRef.current = false
-        window.addEventListener('popstate', () => navigate(to, { replace: true }), { once: true })
+        droppingRef.current = true
+        afterDropRef.current = replaceTo
         window.history.go(-1)
     }, [navigate])
 

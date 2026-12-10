@@ -92,6 +92,20 @@ const mockSession = (...responses) => {
     })
 }
 
+const sessionCalls = () => api.get.mock.calls.filter(([url]) => url === '/api/dig/session')
+
+// 장르 목록과, 고른 장르·친숙도를 그대로 돌려주는 직접 고르기 세션
+const mockPickedSession = () => {
+    api.get.mockImplementation((url, config) => {
+        if (url === '/api/genres/preferred') return Promise.resolve({ data: GENRES })
+        if (url !== '/api/dig/session') return Promise.resolve({ data: {} })
+        const params = config?.params ?? {}
+        return Promise.resolve({
+            data: { status: 'READY', seedArtist: null, genre: params.genre ?? null, familiarity: params.familiarity ?? null, cards: [CHART] },
+        })
+    })
+}
+
 const item = (entry, state) => ({ song: entry.song, state })
 const FRIEND = card(103, '세 번째 곡', {
     source: 'FRIEND_RATING',
@@ -341,6 +355,54 @@ describe('DigPage', () => {
         expect(screen.queryByRole('radiogroup', { name: '디깅 방식' })).toBeNull()
         expect(screen.getByText('재즈 · 친숙한 곡')).toBeInTheDocument()
         expect(screen.getByText('재즈 인기곡')).toBeInTheDocument()
+    })
+
+    it('장르 칩을 방향키로 훑는 동안은 선택 표시만 옮기고, 멈추면 마지막 장르로 세션을 한 번만 다시 받음', async () => {
+        mockPickedSession()
+        const { getLocation } = renderDig({ route: '/dig?familiarity=NEW' })
+        const all = await screen.findByRole('radio', { name: '전체' })
+        await waitFor(() => expect(sessionCalls()).toHaveLength(1))
+
+        vi.useFakeTimers()
+        act(() => all.focus())
+        for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+            fireEvent.keyDown(document.activeElement, { key })
+        }
+
+        const jazz = screen.getByRole('radio', { name: '재즈' })
+        expect(jazz).toHaveAttribute('aria-checked', 'true')
+        expect(jazz).toHaveFocus()
+        expect(screen.getByRole('radio', { name: '전체' })).toHaveAttribute('aria-checked', 'false')
+        expect(sessionCalls()).toHaveLength(1)
+        expect(getLocation().search).toBe('?familiarity=NEW')
+
+        await act(async () => { vi.advanceTimersByTime(399) })
+        expect(sessionCalls()).toHaveLength(1)
+
+        await act(async () => { vi.advanceTimersByTime(1) })
+        expect(getLocation().search).toBe('?genre=JAZZ&familiarity=NEW')
+        expect(sessionCalls()).toHaveLength(2)
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'JAZZ', familiarity: 'NEW' } })
+        expect(screen.getByRole('radio', { name: '재즈' })).toHaveFocus()
+        expect(screen.getByRole('radio', { name: '재즈' })).toHaveAttribute('aria-checked', 'true')
+    })
+
+    it('방향키로 옮긴 장르는 칩 묶음을 벗어나면 기다리지 않고 바로 반영', async () => {
+        mockPickedSession()
+        const { getLocation } = renderDig({ route: '/dig?familiarity=NEW' })
+        const all = await screen.findByRole('radio', { name: '전체' })
+        await waitFor(() => expect(sessionCalls()).toHaveLength(1))
+
+        vi.useFakeTimers()
+        act(() => all.focus())
+        fireEvent.keyDown(all, { key: 'ArrowRight' })
+        expect(sessionCalls()).toHaveLength(1)
+
+        await act(async () => { screen.getByRole('radio', { name: '친숙한 곡' }).focus() })
+
+        expect(getLocation().search).toBe('?genre=ROCK&familiarity=NEW')
+        expect(sessionCalls()).toHaveLength(2)
+        expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'ROCK', familiarity: 'NEW' } })
     })
 
     it('직접 고르기에서 고를 곡이 없으면 다른 조건을 고르라고 안내하고, 내 취향으로 돌아갔다 와도 고른 값을 이어 씀', async () => {
