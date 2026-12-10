@@ -20,6 +20,8 @@ export default function RatingSummary({
     signedIn = true,
     onWrite,
     writeLabel = '리뷰 쓰기',
+    // 빈 상태 안내의 대상 이름(곡·앨범). 둘 다 받침이 있어 조사는 '을'
+    subject = '곡',
     children,
 }) {
     const hasRatings = Boolean(summary) && summary.reviewCount > 0
@@ -56,7 +58,7 @@ export default function RatingSummary({
             <div className="mb-tile grid grid-cols-1 gap-6 p-6 md:grid-cols-[minmax(0,1fr)_280px] md:gap-10 md:p-8">
                 <div className="flex flex-col items-start">
                     <p className="text-section font-bold tracking-[-0.02em] text-mb-text">아직 평가와 리뷰가 없습니다.</p>
-                    <p className="mt-1.5 text-body text-mb-text-2">이 곡을 들었다면 첫 평가나 리뷰를 남겨 주세요.</p>
+                    <p className="mt-1.5 text-body text-mb-text-2">이 {subject}을 들었다면 첫 평가나 리뷰를 남겨 주세요.</p>
                     {onWrite && <Button className="mt-5" onClick={onWrite}>{writeLabel}</Button>}
                 </div>
                 {onQuickRate && (

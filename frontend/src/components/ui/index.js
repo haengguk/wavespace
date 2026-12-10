@@ -1,5 +1,6 @@
 export { default as Button } from './Button'
 export { default as RoundButton } from './RoundButton'
+export { default as Shelf } from './Shelf'
 export { default as Tooltip } from './Tooltip'
 export { default as BackButton } from './BackButton'
 export { default as Card } from './Card'

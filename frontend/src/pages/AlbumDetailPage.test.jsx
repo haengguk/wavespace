@@ -169,16 +169,19 @@ describe('AlbumDetailPage', () => {
         expect(api.post).not.toHaveBeenCalled()
     })
 
-    it('홈 탭 사이드의 동작 목록은 곡 상세처럼 데스크톱에서만 보이고 모바일은 더 보기 시트로 엶', async () => {
+    it('동작은 곡 상세처럼 머리의 둥근 단추로, 들은 날·링크 복사는 동작 더 보기 시트로 엶', async () => {
         mockAlbumApi()
         const { events } = renderAlbum()
 
-        const copy = await screen.findByRole('button', { name: '링크 복사' })
-        expect(copy.closest('ul').parentElement).toHaveClass('hidden', 'lg:block')
+        await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
+        expect(screen.getByRole('button', { name: '리스트에 담기' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '링크 복사' })).toBeNull()
 
-        await events.click(screen.getByRole('button', { name: '들은 날·나중에 듣기 등 더 보기' }))
+        await events.click(screen.getByRole('button', { name: '동작 더 보기' }))
         const sheet = await screen.findByRole('dialog')
         expect(within(sheet).getByRole('button', { name: '링크 복사' })).toBeInTheDocument()
+        expect(within(sheet).getByRole('button', { name: /들은 날 기록/ })).toBeInTheDocument()
     })
 })
 

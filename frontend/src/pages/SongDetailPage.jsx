@@ -955,7 +955,8 @@ export default function SongDetailPage() {
                             </>
                         )}
                         <span className="text-sm text-mb-text-2">
-                            {summaryData.reviewCount > 0 ? `리뷰 ${summaryData.reviewCount}개` : '아직 평가가 없습니다'}
+                            {/* 별점만 남긴 평가도 세는 수라 '평가'. 0개면 아래 통합 타일이 안내 */}
+                            {summaryData.reviewCount > 0 ? `평가 ${summaryData.reviewCount}개` : '아직 평가가 없습니다'}
                             {/* 저장 안 된 곡은 좋아요 단추가 비활성인 이유를 단추 가까이에 */}
                             {isUnsavedSong ? ' · 리뷰를 남기면 좋아요를 쓸 수 있습니다' : ` · 좋아요 ${likeCount}`}
                         </span>
@@ -1005,7 +1006,7 @@ export default function SongDetailPage() {
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
-                                <AvatarStack songId={resolvedSongId} refreshKey={summaryData?.reviewCount} onOpen={() => changeTab('reviews')} className="mt-3" />
+                                <AvatarStack reviewsUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/reviews` : null} refreshKey={summaryData?.reviewCount} onOpen={() => changeTab('reviews')} className="mt-3" />
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summaryData?.reviewCount > 0 && (

@@ -23,27 +23,28 @@ const uniqueReviewers = (reviews) => {
 
 // 곡에 리뷰를 남긴 최근 작성자를 겹쳐 보여 줌. 리뷰가 없으면 줄 자체를 그리지 않음.
 // onOpen이 있으면 줄 전체가 평가자 목록(리뷰 탭)을 여는 단추. 이때 얼굴은 장식이라 프로필 링크·이름 툴팁 없음
-export default function AvatarStack({ songId, refreshKey, onOpen, className = '' }) {
+// reviewsUrl은 곡·앨범의 리뷰 목록 주소(쿼리 없이)
+export default function AvatarStack({ reviewsUrl, refreshKey, onOpen, className = '' }) {
     const { user } = useAuth()
-    const [data, setData] = useState({ songId: null, people: [], total: 0 })
+    const [data, setData] = useState({ reviewsUrl: null, people: [], total: 0 })
 
     useEffect(() => {
-        if (!songId) return undefined
+        if (!reviewsUrl) return undefined
         let active = true
-        api.get(`/api/songs/${songId}/reviews?size=${SIZE}`)
+        api.get(`${reviewsUrl}?size=${SIZE}`)
             .then((response) => {
                 if (!active) return
                 setData({
-                    songId,
+                    reviewsUrl,
                     people: uniqueReviewers(response.data.content || []),
                     total: response.data.totalElements ?? 0,
                 })
             })
             .catch((error) => logError('평가한 사람 목록을 불러오지 못했습니다.', error))
         return () => { active = false }
-    }, [songId, refreshKey])
+    }, [reviewsUrl, refreshKey])
 
-    if (data.songId !== songId || data.people.length === 0) return null
+    if (data.reviewsUrl !== reviewsUrl || data.people.length === 0) return null
 
     const rest = Math.max(0, data.total - data.people.length)
 
