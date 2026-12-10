@@ -20,7 +20,7 @@ export function CountBadge({ count, className = '' }) {
     return (
         <span
             aria-hidden="true"
-            className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-mb-accent px-1 text-xs font-semibold leading-none text-white ${className}`}
+            className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-mb-accent px-1 text-xs font-semibold leading-none text-mb-accent-ink ${className}`}
         >
             {count > MAX_SHOWN ? `${MAX_SHOWN}+` : <RollingNumber value={count} />}
         </span>

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Heart } from 'lucide-react'
 import RoundButton from './RoundButton'
 
-const tipOf = (button) => button.parentElement.querySelector('.mb-tip')
+const tipOf = (button) => button.parentElement.querySelector('.mb-tooltip')
 
 afterEach(() => {
     vi.useRealTimers()

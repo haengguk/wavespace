@@ -81,6 +81,26 @@ describe('coverTone 클램핑', () => {
     })
 })
 
+describe('반투명 채움 위 보조 글자', () => {
+    const over = (rgba, bg) => {
+        const [r, g, b, a] = rgba.match(/[\d.]+/g).map(Number)
+        return [r, g, b].map((v, i) => v * a + bg[i] * (1 - a))
+    }
+
+    it('검색칸처럼 머리 hover 채움 위에 놓여도 4.5:1 이상', () => {
+        for (let r = 0; r <= 256; r += 32) {
+            for (let g = 0; g <= 256; g += 32) {
+                for (let b = 0; b <= 256; b += 32) {
+                    const tone = coverTone([Math.min(r, 255), Math.min(g, 255), Math.min(b, 255)])
+                    const fill = over(tone.vars['--mb-on-cover-hover'], parseHex(tone.cover))
+                    const text = over(tone.vars['--mb-on-cover-2-fill'], fill)
+                    expect(contrastRatio(fill, text)).toBeGreaterThanOrEqual(4.5)
+                }
+            }
+        }
+    })
+})
+
 describe('representativeColor', () => {
     it('넓게 깔린 색을 고름', () => {
         expect(coverTone(representativeColor(pixels(['#fdc903', 700], ['#294898', 300]))).cover).toBe('#bc9a39')

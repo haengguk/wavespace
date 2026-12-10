@@ -72,6 +72,14 @@ function secondaryAlpha(fg, bg, start) {
     return 1
 }
 
+// 머리 위 반투명 채움(hover·검색칸·현재 메뉴). 기본 방향으로 채웠을 때 글자가 4.5:1에 못 미치면 반대 방향으로 채움.
+// 그 채움 위에 놓이는 보조 글자(--mb-on-cover-2-fill)는 채운 면 기준으로 불투명도를 한 번 더 올림
+function hoverFill(fg, coverRgb, overlays) {
+    const pick = overlays.find(([rgb, alpha]) => contrastRatio(fg, blend(rgb, coverRgb, alpha)) >= MIN_CONTRAST) ?? overlays[overlays.length - 1]
+    const [rgb, alpha] = pick
+    return { rgb: blend(rgb, coverRgb, alpha), css: `rgba(${rgb.map(Math.round).join(', ')}, ${alpha})` }
+}
+
 function toneVars(coverRgb) {
     const ink = parseHex(INK)
     const white = parseHex(WHITE)
@@ -82,6 +90,8 @@ function toneVars(coverRgb) {
     const shade = toHex(fromOklch({ L: Math.max(0.12, L * 0.4), C: C * 0.8, h }))
     if (light) {
         const alpha = secondaryAlpha(ink, coverRgb, 0.72)
+        const fill = hoverFill(ink, coverRgb, [[ink, 0.08], [white, 0.3]])
+        const fillAlpha = secondaryAlpha(ink, fill.rgb, alpha)
         return {
             tone: 'light',
             cover,
@@ -90,7 +100,8 @@ function toneVars(coverRgb) {
                 '--mb-cover-shade': shade,
                 '--mb-on-cover': INK,
                 '--mb-on-cover-2': `rgba(17, 17, 17, ${alpha})`,
-                '--mb-on-cover-hover': 'rgba(17, 17, 17, 0.08)',
+                '--mb-on-cover-2-fill': `rgba(17, 17, 17, ${fillAlpha})`,
+                '--mb-on-cover-hover': fill.css,
                 '--mb-on-cover-line': 'rgba(17, 17, 17, 0.3)',
                 '--mb-head-btn': INK,
                 '--mb-head-btn-ink': WHITE,
@@ -98,6 +109,8 @@ function toneVars(coverRgb) {
         }
     }
     const alpha = secondaryAlpha(white, coverRgb, 0.78)
+    const fill = hoverFill(white, coverRgb, [[white, 0.12], [[0, 0, 0], 0.16]])
+    const fillAlpha = secondaryAlpha(white, fill.rgb, alpha)
     return {
         tone: 'dark',
         cover,
@@ -106,7 +119,8 @@ function toneVars(coverRgb) {
             '--mb-cover-shade': shade,
             '--mb-on-cover': WHITE,
             '--mb-on-cover-2': `rgba(255, 255, 255, ${alpha})`,
-            '--mb-on-cover-hover': 'rgba(255, 255, 255, 0.12)',
+            '--mb-on-cover-2-fill': `rgba(255, 255, 255, ${fillAlpha})`,
+            '--mb-on-cover-hover': fill.css,
             '--mb-on-cover-line': 'rgba(255, 255, 255, 0.4)',
             '--mb-head-btn': WHITE,
             '--mb-head-btn-ink': INK,

@@ -26,8 +26,9 @@ const NAV_LINKS = [
     { name: '리스트', path: '/lists' },
     { name: '공연', path: '/concerts' },
     { name: '커뮤니티', path: '/board' },
-    { name: '회원', path: '/members' },
 ]
+// 회원 목록과 관리 화면은 상단 메뉴 줄 대신 프로필 메뉴(데스크톱)와 메뉴 시트(모바일)
+const MEMBERS_LINK = { name: '회원', path: '/members' }
 // 모바일 햄버거 메뉴는 하단 탭바(홈·찾기·+·커뮤니티·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
 const MOBILE_EXTRA_LINKS = [
     { name: '리뷰', path: '/reviews', icon: MessageSquareText },
@@ -39,8 +40,9 @@ const MOBILE_EXTRA_LINKS = [
 // 콘솔 어느 화면에서나 활성(NavLink 기본 하위 경로 일치). 배지는 신고 대기 수
 const ADMIN_LINK = { name: '관리', path: '/admin' }
 
+// 바탕 상자 없이 글자색만으로 현재 메뉴 표시
 const desktopNavLinkClass = (active) =>
-    `mb-tap inline-flex h-11 items-center rounded-lg px-3 text-title font-semibold ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
+    `mb-tap inline-flex h-11 items-center rounded-lg px-2 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
 const desktopMenuLinkClass = ({ isActive }) => desktopNavLinkClass(isActive)
 const mobileSheetLinkClass = ({ isActive }) =>
     `group flex h-11 items-center gap-3 rounded-md px-3 text-body transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${isActive ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`
@@ -81,7 +83,7 @@ function SearchTrigger({ onOpen }) {
         >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate">음악, 회원, 리스트 검색</span>
-            <kbd className="mb-kbd bg-mb-surface" aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+            <kbd className="mb-kbd mb-kbd-plain" aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
     )
 }
@@ -219,7 +221,7 @@ export default function Navbar() {
 
     return (
         <header
-            className={`mb-bar sticky top-0 z-50 border-b ${onCover ? 'border-transparent bg-mb-cover text-mb-on-cover' : 'mb-glass border-mb-border'}`}
+            className={`mb-topbar sticky top-0 z-50 border-b ${onCover ? 'border-transparent bg-mb-cover text-mb-on-cover' : 'mb-glass border-mb-border'}`}
             style={onCover ? coverBarStyle(coverHead.tone) : undefined}
         >
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
@@ -231,19 +233,13 @@ export default function Navbar() {
                 {!onLanding && <SearchTrigger onOpen={() => setPaletteOpen(true)} />}
 
                 {/* 데스크톱 메뉴는 1024px부터. 그 아래는 메뉴 6개와 로그인 단추가 한 줄에 들어가지 않아 모바일 헤더·하단 탭 유지 */}
-                <nav aria-label="주요 메뉴" className="hidden items-center gap-1 lg:flex">
+                <nav aria-label="주요 메뉴" className="hidden items-center gap-3 lg:flex xl:gap-5">
                     <MusicMenu linkClassName={desktopNavLinkClass} />
                     {NAV_LINKS.map((link) => (
                         <NavLink key={link.path} to={link.path} className={desktopMenuLinkClass}>
                             {link.name}
                         </NavLink>
                     ))}
-                    {isAdmin && (
-                        <NavLink to={ADMIN_LINK.path} aria-label={adminLabel} className={(state) => `gap-1.5 ${desktopMenuLinkClass(state)}`}>
-                            {ADMIN_LINK.name}
-                            <CountBadge count={pendingReports} />
-                        </NavLink>
-                    )}
                 </nav>
 
                 <div className="ml-auto hidden items-center gap-2 lg:flex">
@@ -271,10 +267,12 @@ export default function Navbar() {
                                 }}
                                 aria-expanded={userMenuOpen}
                                 aria-controls={userMenuOpen ? 'user-menu' : undefined}
-                                aria-label={user.username}
-                                className="mb-tap flex items-center gap-2 rounded-lg p-1.5 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] xl:pr-3"
+                                aria-label={isAdmin && pendingReports > 0 ? `${user.username}, 관리 처리 대기 ${pendingReports}건` : user.username}
+                                className="mb-tap relative flex items-center gap-2 rounded-full p-1.5 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] xl:pr-3"
                             >
                                 <Avatar name={user.username} path={user.avatarPath} size={32} />
+                                {/* 관리 링크가 메뉴 안으로 들어가 처리 대기 수는 아바타 옆 배지로 */}
+                                {isAdmin && <CountBadge count={pendingReports} className="absolute left-7 top-0.5" />}
                                 {/* 1280px 미만은 검색칸·메뉴 링크·평가·알림 단추로 자리가 차 이름 길이만큼 헤더가 넘칠 수 있어 아바타만 */}
                                 <span className="hidden text-title font-semibold text-mb-text xl:inline">{user.username}</span>
                             </button>
@@ -283,7 +281,7 @@ export default function Navbar() {
                                     id="user-menu"
                                     data-state={userMenuOpen ? 'open' : 'closed'}
                                     onAnimationEnd={(event) => { if (!userMenuOpen && event.target === event.currentTarget) setUserMenuClosing(false) }}
-                                    className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-44 overflow-hidden mb-float py-1 data-[state=closed]:pointer-events-none"
+                                    className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-52 overflow-hidden mb-float py-1.5 data-[state=closed]:pointer-events-none"
                                 >
                                     <Link to="/profile" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
@@ -291,6 +289,17 @@ export default function Navbar() {
                                     <Link to="/profile/edit" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <Settings className="h-4 w-4" aria-hidden="true" /> 프로필 수정
                                     </Link>
+                                    <div className="my-1.5 border-t border-mb-border" />
+                                    <Link to={MEMBERS_LINK.path} className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                        <Users className="h-4 w-4" aria-hidden="true" /> {MEMBERS_LINK.name}
+                                    </Link>
+                                    {isAdmin && (
+                                        <Link to={ADMIN_LINK.path} aria-label={adminLabel} className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                            <ShieldCheck className="h-4 w-4" aria-hidden="true" /> {ADMIN_LINK.name}
+                                            <CountBadge count={pendingReports} />
+                                        </Link>
+                                    )}
+                                    <div className="my-1.5 border-t border-mb-border" />
                                     <button type="button" onClick={handleLogout} className="flex h-11 w-full items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <LogOut className="h-4 w-4" aria-hidden="true" /> 로그아웃
                                     </button>

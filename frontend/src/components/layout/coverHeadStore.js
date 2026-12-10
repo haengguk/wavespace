@@ -38,13 +38,30 @@ export function coverBarStyle(tone) {
     return {
         ...vars,
         '--mb-text': vars['--mb-on-cover'],
-        '--mb-text-2': vars['--mb-on-cover-2'],
+        // 반투명 채움(검색칸·현재 메뉴) 위에서도 4.5:1이 되는 값
+        '--mb-text-2': vars['--mb-on-cover-2-fill'] ?? vars['--mb-on-cover-2'],
         '--mb-surface-2': vars['--mb-on-cover-hover'],
         '--mb-surface-3': vars['--mb-on-cover-hover'],
         '--mb-accent': vars['--mb-head-btn'],
         '--mb-accent-hover': vars['--mb-head-btn'],
         '--mb-accent-ink': vars['--mb-head-btn-ink'],
         '--mb-accent-text': vars['--mb-on-cover'],
+        '--mb-accent-soft': vars['--mb-on-cover-hover'],
+        '--mb-surface': vars['--mb-on-cover-hover'],
         '--mb-logo': vars['--mb-on-cover'],
+        // 워드마크는 이미지라 색 대신 필터. 어두운 머리에서만 흰 글자로 뒤집음
+        '--mb-logo-filter': tone.tone === 'dark' ? 'brightness(0) invert(1)' : 'none',
+    }
+}
+
+// 색 머리 안쪽. 막대와 같은 체계에 구분선·입력 테두리·별까지 머리 글자색으로(밝은 머리 위 앰버 별은 대비가 모자람)
+export function coverScopeStyle(tone) {
+    const vars = tone.vars
+    return {
+        ...coverBarStyle(tone),
+        '--mb-border': vars['--mb-on-cover-line'],
+        '--mb-input-border': vars['--mb-on-cover-line'],
+        '--mb-star': vars['--mb-on-cover'],
+        '--mb-star-edge': vars['--mb-on-cover'],
     }
 }

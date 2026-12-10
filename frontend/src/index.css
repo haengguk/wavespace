@@ -28,6 +28,7 @@
     --mb-ink: #111111;
     --mb-ink-2: #6e6e73;
     --mb-hairline: #e8e8ed;
+    --mb-paper: #ffffff;
     --mb-star: #e59a00;
     --mb-star-edge: #b57600;
     --mb-danger: #c62828;
@@ -226,13 +227,14 @@ h1[tabindex='-1']:focus-visible {
   .mb-lift:hover { transform: translateY(-2px); background-color: var(--mb-surface-2); }
 }
 
-/* 리뷰 카드: 카드 전체가 리뷰 상세 링크라 포인터 기기에서 올리면 바탕만 surface-2로.
-   카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg */
+/* 리뷰 카드: 카드 전체가 리뷰 상세 링크. 흰 카드는 포인터를 올리면 바탕만 surface-2로.
+   카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg.
+   타일(.mb-tile)은 모든 타일을 #f5f5f7로 맞추려 hover에도 채움 그대로, 누르는 동안만 한 단계 진하게 */
 .mb-card-hover { cursor: pointer; transition: background-color var(--mb-dur-1) var(--mb-ease-standard); }
 .mb-card-hover:active { background-color: var(--mb-surface-2); }
 @media (hover: hover) {
-  .mb-card-hover:hover { background-color: var(--mb-surface-2); }
-  .mb-card-hover .hover\:bg-mb-surface-2:hover { background-color: var(--mb-bg); }
+  .mb-card-hover:not(.mb-tile):hover { background-color: var(--mb-surface-2); }
+  .mb-card-hover:not(.mb-tile) .hover\:bg-mb-surface-2:hover { background-color: var(--mb-bg); }
 }
 
 /* 커버 링크: 포인터 기기에서 올리면 커버만 2px 위로, 누르면 미세 축소 */
@@ -270,6 +272,12 @@ h1[tabindex='-1']:focus-visible {
   to { opacity: 0; transform: translateY(var(--mb-pop-y, -4px)) scale(0.95); }
 }
 /* 키 이름도 읽어야 쓰는 정보라 메타 하한(14px) 적용 */
+/* 검색칸 안의 단축키 표시는 테두리·바탕 없이 글자만 */
+.mb-kbd.mb-kbd-plain {
+  border-color: transparent;
+  background: transparent;
+}
+
 .mb-kbd {
   display: inline-block;
   min-width: 1.5rem;
@@ -810,11 +818,12 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 
 /* 리뷰 본문 입력: 테두리 선 대신 고리와 채운 배경으로 넓어 보이게. 고리는 입력칸 3:1 기준인 input-border,
    포커스는 전역 outline 대신 바깥 고리 */
+/* 일반 입력칸(FIELD_CLASS·날짜 칸)과 같은 흰 바탕 + 1px 필드 테두리 + 12px 라운드 */
 .mb-textarea {
   padding: 16px;
   border: 0;
-  border-radius: 8px;
-  background: var(--mb-surface-2);
+  border-radius: 12px;
+  background: var(--mb-surface);
   color: var(--mb-text);
   font-size: 0.9375rem;
   line-height: 1.65;
@@ -1124,7 +1133,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 
   /* 글자 없는 버튼의 이름표. 낭독기에는 aria-label만 읽히도록 aria-hidden */
-  .mb-tip {
+  .mb-tooltip {
     position: absolute;
     top: calc(100% + 6px);
     left: 50%;
@@ -1142,7 +1151,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     transform: translate(-50%, -2px);
     transition: opacity var(--mb-dur-2) var(--mb-ease-enter), transform var(--mb-dur-2) var(--mb-ease-enter);
   }
-  .mb-tip[data-open] {
+  .mb-tooltip[data-open] {
     opacity: 1;
     transform: translate(-50%, 0);
   }
@@ -1162,12 +1171,13 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .mb-cover-head { transition: none; }
-  .mb-tip { transform: translate(-50%, 0); transition: opacity var(--mb-dur-2) linear; }
+  .mb-tooltip { transform: translate(-50%, 0); transition: opacity var(--mb-dur-2) linear; }
 }
 
 /* 색 머리 막대 안에서 열린 메뉴·대화상자는 막대가 바꾼 글자·hover 색을 물려받지 않음 */
 .mb-float,
 .mb-dialog {
+  --mb-surface: var(--mb-paper);
   --mb-text: var(--mb-ink);
   --mb-text-2: var(--mb-ink-2);
   --mb-surface-2: var(--mb-fill);
@@ -1181,7 +1191,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 
 /* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시 */
-.mb-bar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }
+.mb-topbar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }
 @media (prefers-reduced-motion: reduce) {
-  .mb-bar { transition: none; }
+  .mb-topbar { transition: none; }
 }

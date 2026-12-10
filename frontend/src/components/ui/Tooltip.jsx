@@ -64,7 +64,7 @@ export default function Tooltip({ label, tone = 'body', className = '', children
             onBlur={hide}
         >
             {children}
-            <span aria-hidden="true" className="mb-tip" data-open={open || undefined} style={tipStyle}>
+            <span aria-hidden="true" className="mb-tooltip" data-open={open || undefined} style={tipStyle}>
                 {label}
             </span>
         </span>

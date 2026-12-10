@@ -83,7 +83,7 @@ describe('Navbar', () => {
         expect(document.body.style.overflow).toBe('')
     })
 
-    it('데스크톱 사용자 메뉴도 모바일 서랍과 같은 프로필 수정 링크를 둠', async () => {
+    it('데스크톱 사용자 메뉴도 모바일 서랍과 같은 프로필 수정 링크를 두고, 회원 목록도 이 메뉴에서 엶', async () => {
         const { events, getLocation } = renderWithProviders(<Navbar />, {
             user: { id: 1, username: 'tester' },
             route: '/reviews',
@@ -92,7 +92,7 @@ describe('Navbar', () => {
         await events.click(screen.getByRole('button', { name: 'tester' }))
         const menu = document.getElementById('user-menu')
         const links = within(menu).getAllByRole('link').map((link) => [link.textContent.trim(), link.getAttribute('href')])
-        expect(links).toEqual([['내 프로필', '/profile'], ['프로필 수정', '/profile/edit']])
+        expect(links).toEqual([['내 프로필', '/profile'], ['프로필 수정', '/profile/edit'], ['회원', '/members']])
 
         await events.click(within(menu).getByRole('link', { name: '프로필 수정' }))
         expect(getLocation().pathname).toBe('/profile/edit')
@@ -104,10 +104,24 @@ describe('Navbar', () => {
 
         const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
         const items = within(nav).getAllByRole('link')
-        expect(items.length).toBeGreaterThanOrEqual(5)
+        expect(items.map((item) => item.textContent)).toEqual(['리뷰', '리스트', '공연', '커뮤니티'])
         items.forEach((item) => expect(item).toHaveClass('h-11'))
         expect(within(nav).getByRole('button', { name: '음악' })).toHaveClass('h-11')
         const trigger = screen.getAllByRole('button').find((button) => button.textContent.includes('음악, 회원, 리스트 검색'))
         expect(trigger).toHaveClass('h-11')
+    })
+
+    it('관리자는 관리 링크를 상단 메뉴 줄이 아니라 프로필 메뉴에서 엶', async () => {
+        const { events } = renderWithProviders(<Navbar />, {
+            user: { id: 1, username: 'admin', role: 'ADMIN' },
+            route: '/reviews',
+        })
+
+        const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
+        expect(within(nav).queryByRole('link', { name: /관리/ })).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: /^admin/ }))
+        const menu = document.getElementById('user-menu')
+        expect(within(menu).getByRole('link', { name: /^관리/ })).toHaveAttribute('href', '/admin')
     })
 })

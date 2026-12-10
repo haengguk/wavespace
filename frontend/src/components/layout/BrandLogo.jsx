@@ -90,7 +90,7 @@ export default function BrandLogo({ height = 28, alt = SITE_NAME, busy = false, 
                     height={height}
                     decoding="async"
                     className="block max-w-none"
-                    style={{ width: wordmarkWidth }}
+                    style={{ width: wordmarkWidth, filter: 'var(--mb-logo-filter, none)' }}
                 />
             </span>
         </span>
