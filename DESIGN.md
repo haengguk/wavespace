@@ -177,7 +177,7 @@ Do:
 Map: frontend/src/index.css
 Map: frontend/tailwind.config.js
 Map: docs/design/musicboard-redesign.md
-Map: frontend/public/fonts/subset
+Map: frontend/public/fonts/pretendard-43768097
 Map: frontend/src/pretendard.css
 Map: frontend/public/fonts/Pretendard-LICENSE.txt
 Map: frontend/src/utils/kick.js

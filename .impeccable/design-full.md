@@ -224,7 +224,7 @@ UI 강조색이 아니라 데이터나 브랜드 자산이 가져오는 색이�
 
 ## Typography
 
-**Display / Body Font:** Pretendard Variable 하나 (`'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`). 가변 woff2를 92개 dynamic subset(`unicode-range`)으로 나눠 `frontend/public/fonts/subset`에서 직접 서비스하고 `font-display: swap`으로 그린다(`frontend/src/pretendard.css`). 화면에 쓰인 글자의 조각만 받으므로 특정 파일을 preload하지 않는다. 라이선스(OFL)는 `frontend/public/fonts/Pretendard-LICENSE.txt`.
+**Display / Body Font:** Pretendard Variable 하나 (`'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`). 가변 woff2를 92개 dynamic subset(`unicode-range`)으로 나눠 `frontend/public/fonts/pretendard-43768097`에서 직접 서비스하고 `font-display: swap`으로 그린다(`frontend/src/pretendard.css`). 화면에 쓰인 글자의 조각만 받으므로 특정 파일을 preload하지 않는다. 라이선스(OFL)는 `frontend/public/fonts/Pretendard-LICENSE.txt`.
 
 **Character:** 중립적인 운영체제 기본 고딕. 서체 대비가 아니라 굵기(400/600/700)와 크기로 위계를 만든다. 전역에 `word-break: keep-all`, `font-variant-numeric: tabular-nums`, `antialiased`가 걸려 있다.
 

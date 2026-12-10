@@ -16,6 +16,7 @@ import { Button } from './components/ui'
 import Skeleton, { SkeletonTheme } from 'react-loading-skeleton'
 import 'react-loading-skeleton/dist/skeleton.css'
 import { hideBootSplash, scheduleBootSplashFallback } from './utils/bootSplash'
+import { expectsSession, rememberSessionStatus } from './utils/sessionHint'
 import { startActivity } from './utils/pageActivity'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
@@ -90,12 +91,23 @@ function SessionOffline() {
   )
 }
 
-// Suspense 안에 두어 첫 화면 조각을 받은 뒤에만 마운트. 세션 복구까지 끝나면 시작 화면 제거
-function BootSplashRelease() {
+// Suspense 안에 두어 첫 화면 조각을 받은 뒤에만 마운트. 로그인 단서가 있는 기기만 세션 복구까지 시작 화면 유지,
+// 단서가 없으면(첫 방문 등) 비로그인 화면을 먼저 보이고 세션이 확인되면 그때 반영
+export function BootSplashRelease() {
   const { loading } = useAuth()
+  const waitForSession = loading && expectsSession()
   useEffect(() => {
-    if (!loading) hideBootSplash()
-  }, [loading])
+    if (!waitForSession) hideBootSplash()
+  }, [waitForSession])
+  return null
+}
+
+// 다음 방문에서 시작 화면이 세션 복구를 기다릴지 정할 단서 기록
+export function SessionHintRecorder() {
+  const { status } = useAuth()
+  useEffect(() => {
+    rememberSessionStatus(status)
+  }, [status])
   return null
 }
 
@@ -105,12 +117,12 @@ function RouteErrorBoundary({ children }) {
   return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
 }
 
-// 로그인 상태에 따라 첫 화면을 나눈다.
-const HomeRoute = () => {
+// 로그인 상태에 따른 첫 화면 분기
+export const HomeRoute = () => {
   const { user, loading } = useAuth()
 
-  // 로그인 사용자에게 랜딩이 번쩍이지 않도록 세션 복구가 끝날 때까지 자리표시자
-  if (loading) return <RouteFallback />
+  // 로그인 단서가 있는 기기는 랜딩이 번쩍이지 않도록 세션 복구까지 자리표시자. 단서가 없으면 비로그인으로 보고 랜딩부터
+  if (loading && expectsSession()) return <RouteFallback />
   return user ? <Dashboard /> : <LandingPage />
 }
 
@@ -311,6 +323,7 @@ function App() {
           <SiteFooter />
           <MobileBottomNav />
           <GlobalShortcuts />
+          <SessionHintRecorder />
         </div>
       </SkeletonTheme>
       </PlayerProvider>

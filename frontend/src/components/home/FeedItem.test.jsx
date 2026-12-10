@@ -1,10 +1,13 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
 import FeedItem from './FeedItem'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+// 수정 창은 지연 로딩이라 부하 때 첫 조회가 늦지 않도록 미리 받아 둠
+beforeAll(() => import('../ui/ReviewDialog'))
 
 const idlePlayer = { current: null, playing: false, play: vi.fn(), toggle: vi.fn(), isCurrent: () => false }
 
@@ -67,11 +70,11 @@ describe('FeedItem', () => {
         const owner = { user: { id: 6, username: 'vinyl_hunter' } }
         const { events, unmount } = renderItem(reviewItem({ targetType: 'ALBUM', albumTitle: 'OK Computer', albumArtist: 'Radiohead', itunesCollectionId: 1097861387 }), owner)
         await events.click(screen.getByRole('button', { name: '수정' }))
-        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
+        expect(await screen.findByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
         unmount()
 
         const artist = renderItem(reviewItem({ targetType: 'ARTIST', artistName: 'Radiohead' }), owner)
         await artist.events.click(screen.getByRole('button', { name: '수정' }))
-        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 아티스트에 대한 생각을 남겨 주세요.')
+        expect(await screen.findByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 아티스트에 대한 생각을 남겨 주세요.')
     })
 })

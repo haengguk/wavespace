@@ -8,6 +8,7 @@
   Strict-Transport-Security: max-age=31536000
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-K2Dznm21MUeemISOdI3ymzYKxqxcBV8DuiYv5yArDFw=' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://media.wavespace.site https://*.mzstatic.com https://commons.wikimedia.org https://upload.wikimedia.org https://assets.fanart.tv https://kopis.or.kr; media-src 'self' https://*.itunes.apple.com https://*.mzstatic.com; font-src 'self'; connect-src 'self' https://api.wavespace.site; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
+# 1년 immutable은 주소에 내용 해시가 있는 파일에만. 글꼴 조각은 /fonts/pretendard-<해시>/ 폴더, 빌드 결과물은 파일명 해시
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 

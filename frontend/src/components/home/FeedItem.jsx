@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
@@ -6,7 +6,10 @@ import useLikeToggle from '../../hooks/useLikeToggle'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSubject } from '../../utils/reviewSubject'
-import { ReviewCard, ReviewDialog } from '../ui'
+import { ReviewCard } from '../ui'
+
+// 수정할 때만 필요해 홈 진입 묶음에서 분리
+const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
 // 피드·탐색·프로필 리뷰를 ReviewCard 단일 문법으로 렌더링. 좋아요·본인 수정/삭제·타인 신고 지원
 function ReviewItem({ item }) {
@@ -80,23 +83,25 @@ function ReviewItem({ item }) {
             />
 
             {editing && (
-                <ReviewDialog
-                    title="평가 수정"
-                    kind={subject.kind}
-                    submitLabel="저장"
-                    initialRating={Number(review.rating)}
-                    initialHeadline={review.headline || ''}
-                    initialComment={review.comment || ''}
-                    target={{
-                        title: subject.title,
-                        sub: subject.sub,
-                        cover: subject.cover?.replace('100x100', '300x300'),
-                        photo: subject.photo,
-                        shape: subject.imageShape,
-                    }}
-                    onSubmit={submitEdit}
-                    onClose={() => setEditing(false)}
-                />
+                <Suspense fallback={null}>
+                    <ReviewDialog
+                        title="평가 수정"
+                        kind={subject.kind}
+                        submitLabel="저장"
+                        initialRating={Number(review.rating)}
+                        initialHeadline={review.headline || ''}
+                        initialComment={review.comment || ''}
+                        target={{
+                            title: subject.title,
+                            sub: subject.sub,
+                            cover: subject.cover?.replace('100x100', '300x300'),
+                            photo: subject.photo,
+                            shape: subject.imageShape,
+                        }}
+                        onSubmit={submitEdit}
+                        onClose={() => setEditing(false)}
+                    />
+                </Suspense>
             )}
         </>
     )

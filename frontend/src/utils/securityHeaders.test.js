@@ -1,9 +1,27 @@
 import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 import { describe, expect, it } from 'vitest'
 import HEADERS from '../../public/_headers?raw'
 import INDEX_HTML from '../../index.html?raw'
 
+// 테스트 설정(css: false)은 CSS를 빈 모듈로 바꾸므로 원문을 직접 읽음. jsdom 환경의 import.meta.url은 file 주소가 아니라 프로젝트 루트 기준
+const PRETENDARD_CSS = readFileSync(resolve(cwd(), 'src/pretendard.css'), 'utf8')
+const FONTS_DIR = resolve(cwd(), 'public/fonts')
+
 const headerLine = (name) => HEADERS.split('\n').find((line) => line.trim().startsWith(`${name}:`))
+
+// 경로 줄과 그 아래 들여 쓴 헤더 줄을 규칙 단위로 묶음
+const headerRules = () => {
+    const rules = []
+    for (const line of HEADERS.split('\n')) {
+        if (!line.trim() || line.trim().startsWith('#')) continue
+        if (/^\s/.test(line)) rules.at(-1).headers.push(line.trim())
+        else rules.push({ path: line.trim(), headers: [] })
+    }
+    return rules
+}
 
 const inlineScripts = [...INDEX_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])
 
@@ -22,6 +40,44 @@ describe('Cloudflare Pages 보안 헤더', () => {
     it('Pages 한 줄 길이 제한(2,000자) 안', () => {
         for (const line of HEADERS.split('\n')) {
             expect(line.length).toBeLessThanOrEqual(2000)
+        }
+    })
+
+    it('1년 immutable 캐시는 주소에 내용 해시가 있는 /fonts/*·/assets/*에만', () => {
+        const immutable = headerRules()
+            .filter((rule) => rule.headers.some((header) => /^Cache-Control:.*immutable/i.test(header)))
+            .map((rule) => rule.path)
+
+        expect(immutable).toEqual(['/fonts/*', '/assets/*'])
+    })
+})
+
+describe('Pretendard 글꼴 조각', () => {
+    const fontUrls = [...PRETENDARD_CSS.matchAll(/url\(([^)]+)\)/g)].map((match) => match[1])
+
+    it('/fonts/ 아래는 라이선스와 내용 해시 이름의 조각 폴더 하나뿐', () => {
+        const entries = readdirSync(FONTS_DIR, { withFileTypes: true })
+
+        expect(entries.filter((entry) => entry.isFile()).map((entry) => entry.name)).toEqual(['Pretendard-LICENSE.txt'])
+        expect(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)).toEqual([expect.stringMatching(/^pretendard-[0-9a-f]{8}$/)])
+    })
+
+    it('조각 폴더 이름이 파일 내용의 해시와 같아 1년 캐시가 바뀐 글꼴을 가리지 않음', () => {
+        const dir = readdirSync(FONTS_DIR, { withFileTypes: true }).find((entry) => entry.isDirectory()).name
+        const files = readdirSync(resolve(FONTS_DIR, dir)).sort()
+        const hash = createHash('sha256')
+        for (const file of files) {
+            hash.update(file)
+            hash.update(readFileSync(resolve(FONTS_DIR, dir, file)))
+        }
+        const expected = `pretendard-${hash.digest('hex').slice(0, 8)}`
+
+        // 글꼴 파일을 바꿨다면 폴더 이름을 expected로 바꾸고 pretendard.css 경로도 함께 갱신
+        expect(dir).toBe(expected)
+        expect(fontUrls).toHaveLength(files.length)
+        for (const url of fontUrls) {
+            expect(url).toMatch(new RegExp(`^/fonts/${expected}/PretendardVariable\\.subset\\.\\d+\\.woff2$`))
+            expect(existsSync(resolve(FONTS_DIR, url.slice('/fonts/'.length)))).toBe(true)
         }
     })
 })

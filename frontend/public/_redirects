@@ -1,1 +1,3 @@
+# 글꼴 폴더 이름 변경 전 주소. 배포 전에 열어 둔 탭이 아직 받지 않은 조각은 새 폴더로 이동
+/fonts/subset/* /fonts/pretendard-43768097/:splat 301
 /* /index.html 200

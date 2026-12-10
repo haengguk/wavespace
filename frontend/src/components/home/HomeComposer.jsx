@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ListPlus, Star } from 'lucide-react'
+import { loadQuickReviewDialog, preloadQuickReview } from '../../utils/quickReview'
 import { Avatar } from '../ui'
-import QuickReviewDialog from './QuickReviewDialog'
 import { selectHomePrompt } from './homePrompts'
+
+// 메뉴바 + 단추와 같은 조각을 나눠 씀. 홈 진입 때는 받지 않고 누를 때(포인터·초점이 오면 미리) 받음
+const QuickReviewDialog = lazy(loadQuickReviewDialog)
 
 const ACTION_CLASS = "mb-tap relative flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-mb-text before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2"
 
@@ -20,6 +23,8 @@ export default function HomeComposer({ username, avatarPath }) {
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
+                    onPointerEnter={preloadQuickReview}
+                    onFocus={preloadQuickReview}
                     aria-haspopup="dialog"
                     className="mb-tap relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-mb-bg px-3.5 text-left text-sm text-mb-text-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:text-mb-text sm:text-body"
                 >
@@ -27,7 +32,7 @@ export default function HomeComposer({ username, avatarPath }) {
                 </button>
             </div>
             <div className="mt-2.5 flex gap-1.5 border-t border-mb-border/80 pt-1.5">
-                <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={ACTION_CLASS}>
+                <button type="button" onClick={() => setOpen(true)} onPointerEnter={preloadQuickReview} onFocus={preloadQuickReview} aria-haspopup="dialog" className={ACTION_CLASS}>
                     <Star className="h-4 w-4 fill-mb-star text-mb-star-edge" aria-hidden="true" />
                     곡·앨범 평가하기
                 </button>
@@ -36,7 +41,11 @@ export default function HomeComposer({ username, avatarPath }) {
                     새 리스트 만들기
                 </Link>
             </div>
-            {open && <QuickReviewDialog onClose={() => setOpen(false)} />}
+            {open && (
+                <Suspense fallback={null}>
+                    <QuickReviewDialog onClose={() => setOpen(false)} />
+                </Suspense>
+            )}
         </section>
     )
 }
