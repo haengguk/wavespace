@@ -555,8 +555,10 @@ export default function AlbumDetailPage() {
             )}
 
             <Tabs
+                variant="segment"
+                size="lg"
                 fill="mobile"
-                className="mt-4 md:mt-8"
+                className="mt-5 md:mt-8"
                 label="앨범 상세 탭"
                 idBase="album-detail"
                 value={tab}

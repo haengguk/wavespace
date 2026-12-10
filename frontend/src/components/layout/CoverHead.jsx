@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import useCoverTone from '../../hooks/useCoverTone'
-import { clearCoverHead, setCoverHead } from './coverHeadStore'
+import { clearCoverHead, coverScopeStyle, setCoverHead } from './coverHeadStore'
 
 const BAR_HEIGHT = 64
 
@@ -28,7 +28,7 @@ export default function CoverHead({ cover, className = '', children, ...rest }) 
     }, [owner])
 
     return (
-        <section className={`mb-cover-head relative ${className}`} style={tone.vars} data-tone={tone.tone} {...rest}>
+        <section className={`mb-cover-head relative ${className}`} style={coverScopeStyle(tone)} data-tone={tone.tone} {...rest}>
             {children}
             <span ref={endRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px" />
         </section>

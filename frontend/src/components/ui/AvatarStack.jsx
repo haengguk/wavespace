@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
@@ -20,8 +21,9 @@ const uniqueReviewers = (reviews) => {
         .map((review) => ({ userId: review.userId, username: review.username || WITHDRAWN_NAME, avatarPath: review.avatarPath }))
 }
 
-// 곡에 리뷰를 남긴 최근 작성자를 겹쳐 보여 준다. 리뷰가 없으면 줄 자체를 그리지 않는다.
-export default function AvatarStack({ songId, refreshKey, className = '' }) {
+// 곡에 리뷰를 남긴 최근 작성자를 겹쳐 보여 줌. 리뷰가 없으면 줄 자체를 그리지 않음.
+// onOpen이 있으면 줄 전체가 평가자 목록(리뷰 탭)을 여는 단추. 이때 얼굴은 장식이라 프로필 링크·이름 툴팁 없음
+export default function AvatarStack({ songId, refreshKey, onOpen, className = '' }) {
     const { user } = useAuth()
     const [data, setData] = useState({ songId: null, people: [], total: 0 })
 
@@ -44,6 +46,34 @@ export default function AvatarStack({ songId, refreshKey, className = '' }) {
     if (data.songId !== songId || data.people.length === 0) return null
 
     const rest = Math.max(0, data.total - data.people.length)
+
+    if (onOpen) {
+        return (
+            <button
+                type="button"
+                onClick={onOpen}
+                aria-label={`평가한 사람 ${data.total}명 모두 보기`}
+                className={`mb-more group flex min-h-11 items-center gap-3 rounded-lg text-left ${className}`}
+            >
+                <span className="shrink-0 text-sm text-mb-text-2">평가한 사람</span>
+                <span className="flex items-center" aria-hidden="true">
+                    {data.people.map((person, index) => (
+                        <Avatar
+                            key={person.userId ?? `${person.username}-${index}`}
+                            name={person.username}
+                            path={person.avatarPath}
+                            size={28}
+                            className={`ring-2 ring-mb-bg ${index > 0 ? '-ml-2' : ''}`}
+                        />
+                    ))}
+                </span>
+                <span className="inline-flex items-center text-sm font-semibold text-mb-text group-hover:underline group-hover:underline-offset-4" aria-hidden="true">
+                    {data.total}명
+                    <ChevronRight className="mb-more-arrow h-4 w-4" />
+                </span>
+            </button>
+        )
+    }
 
     return (
         <div className={`flex items-center gap-3 ${className}`}>

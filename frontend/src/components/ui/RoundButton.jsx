@@ -6,10 +6,16 @@ const TONES = {
     cover: 'h-12 w-12 text-mb-on-cover shadow-[inset_0_0_0_1.5px_var(--mb-on-cover-line)] hover:bg-mb-on-cover-hover',
 }
 
+// 켜진 상태(나중에 듣기 등)는 면을 채워 구분
+const ACTIVE = {
+    body: 'h-11 w-11 bg-mb-accent text-mb-accent-ink',
+    cover: 'h-12 w-12 bg-mb-head-btn text-mb-head-btn-ink',
+}
+
 // 글자 없는 원형 단추(좋아요·리스트에 담기·나중에 듣기·더 보기). label이 aria-label과 툴팁에 함께 쓰임.
 // 숫자가 있으면 label에 넣음(예: '좋아요 12')
-export default function RoundButton({ label, tone = 'body', to, pressed, className = '', children, ...rest }) {
-    const classes = `mb-tap inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:h-[19px] [&_svg]:w-[19px] ${TONES[tone] ?? TONES.body} ${className}`
+export default function RoundButton({ label, tone = 'body', to, pressed, active = false, className = '', children, ...rest }) {
+    const classes = `mb-tap inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:h-[19px] [&_svg]:w-[19px] ${(active ? ACTIVE : TONES)[tone] ?? TONES.body} ${className}`
 
     return (
         <Tooltip label={label} tone={tone}>

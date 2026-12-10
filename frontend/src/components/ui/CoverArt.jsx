@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Music } from 'lucide-react'
 
 // priority: 첫 화면의 가장 큰 이미지(머리 커버)만 지연 로딩 없이 먼저 받음. 64px 이하는 목록 썸네일이라 반경·그림자를 줄임
-export default function CoverArt({ src, alt = '', size, priority = false, className = '' }) {
+// shadow: 색 머리 위 커버처럼 그림자를 따로 정할 때
+export default function CoverArt({ src, alt = '', size, priority = false, shadow, className = '' }) {
     const [failedSrc, setFailedSrc] = useState(null)
     const style = size ? { width: size, height: size } : undefined
     const small = size && size <= 64
@@ -27,7 +28,7 @@ export default function CoverArt({ src, alt = '', size, priority = false, classN
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : undefined}
             onError={() => setFailedSrc(src)}
-            className={`aspect-square shrink-0 ${shape} bg-mb-surface-2 object-cover ring-1 ring-black/[0.06] ${small ? 'shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_36px_-10px_rgba(0,0,0,0.28)]'} ${className}`}
+            className={`aspect-square shrink-0 ${shape} bg-mb-surface-2 object-cover ring-1 ring-black/[0.06] ${shadow ?? (small ? 'shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_36px_-10px_rgba(0,0,0,0.28)]')} ${className}`}
         />
     )
 }

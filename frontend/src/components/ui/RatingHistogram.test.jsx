@@ -12,6 +12,15 @@ describe('RatingHistogram', () => {
         expect(screen.getByRole('listitem', { name: '5점 1명' })).toBeInTheDocument()
     })
 
+    it('표가 없는 칸은 회색, 평가가 있는 칸만 앰버', () => {
+        render(<RatingHistogram distribution={distribution} />)
+
+        const barOf = (name) => screen.getByRole('listitem', { name }).querySelector('.mb-bar')
+        expect(barOf('1점 0명')).toHaveClass('bg-mb-border')
+        expect(barOf('1점 0명')).not.toHaveClass('bg-mb-star')
+        expect(barOf('4.5점 2명')).toHaveClass('bg-mb-star')
+    })
+
     it('한 사용자의 여러 평가 분포는 건수로', () => {
         render(<RatingHistogram distribution={distribution} unit="건" />)
 
