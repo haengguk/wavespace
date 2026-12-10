@@ -1,201 +1,251 @@
 ---
 name: Wavespace
-description: 곡을 찾고 평점과 리뷰로 의견을 나누는 한국어 음악 리뷰 커뮤니티의 Musicboard 라이트 테마
+description: 곡을 찾고 평점과 리뷰로 의견을 나누는 한국어 음악 리뷰 커뮤니티. 커버 색 머리와 무채색 본문
 colors:
-  page-gray: "#f5f4f0"
+  paper: "#ffffff"
   surface: "#ffffff"
-  surface-sunken: "#efede7"
-  hairline: "#e2dfd7"
-  field-border: "#8c887f"
-  ink: "#171614"
-  ink-muted: "#625f58"
-  cobalt: "#1d4ed8"
-  cobalt-deep: "#1e40af"
-  cobalt-link: "#1d4ed8"
-  cobalt-wash: "#eaf0fe"
+  fill: "#f5f5f7"
+  fill-strong: "#e8e8ed"
+  hairline: "#e8e8ed"
+  field-border: "#8e8e93"
+  ink: "#111111"
+  ink-hover: "#000000"
+  ink-muted: "#6e6e73"
+  on-dark: "#ffffff"
+  cover-fallback-light: "#f3f4f6"
+  cover-fallback-dark: "#18181b"
   star-amber: "#e59a00"
   star-edge: "#b57600"
   alert-red: "#c62828"
   logo-blue: "#1d4ed8"
 typography:
+  display-xl:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "3.625rem"
+    fontWeight: 800
+    lineHeight: 1.04
+    letterSpacing: "-0.04em"
   display:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "2.5rem"
     fontWeight: 700
-    lineHeight: 1.25
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
   headline:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.75rem"
+    fontSize: "1.5rem"
     fontWeight: 700
     lineHeight: 1.25
-  section:
+    letterSpacing: "-0.02em"
+  avg:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.25rem"
+    fontSize: "4rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+    fontFeature: "tnum"
+  lead:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 650
+    lineHeight: 1.35
+  title:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "0.9375rem"
     fontWeight: 600
     lineHeight: 1.4
-  stat:
-    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.375rem"
-    fontWeight: 700
-    lineHeight: 1.25
-    fontFeature: "tnum"
   body:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.6
     fontFeature: "tnum"
-  title:
-    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "0.9375rem"
-    fontWeight: 600
-    lineHeight: 1.4
-  lead:
-    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.0625rem"
-    fontWeight: 600
-    lineHeight: 1.375
   meta:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
 rounded:
-  cover: "4px"
-  segment: "6px"
-  control: "8px"
-  card: "8px"
-  round: "9999px"
+  cover: "10px"
+  tooltip: "8px"
+  segment: "8px"
+  segment-track: "10px"
+  field: "12px"
+  dialog: "16px"
+  tile: "18px"
+  pill: "9999px"
 spacing:
   xs: "8px"
   sm: "12px"
   md: "16px"
   lg: "24px"
-  xl: "48px"
+  gutter: "40px"
+  section: "56px"
 components:
   button-primary:
-    backgroundColor: "{colors.cobalt}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
     typography: "{typography.title}"
-    rounded: "{rounded.control}"
-    padding: "0 16px"
+    rounded: "{rounded.pill}"
+    padding: "0 22px"
     height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.cobalt-deep}"
+    backgroundColor: "{colors.ink-hover}"
   button-secondary:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
     typography: "{typography.title}"
-    rounded: "{rounded.control}"
-    padding: "0 16px"
+    rounded: "{rounded.pill}"
+    padding: "0 22px"
     height: "44px"
   button-secondary-hover:
-    backgroundColor: "{colors.surface-sunken}"
+    backgroundColor: "{colors.fill-strong}"
   button-ghost:
     textColor: "{colors.ink-muted}"
     typography: "{typography.title}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.pill}"
     padding: "0 16px"
     height: "44px"
   button-danger:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.alert-red}"
-    rounded: "{rounded.control}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
     height: "44px"
+  button-head-primary-on-light:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "48px"
+  button-head-primary-on-dark:
+    backgroundColor: "{colors.on-dark}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "48px"
+  icon-button-round:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    size: "44px"
+  tooltip:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.meta}"
+    rounded: "{rounded.tooltip}"
+    padding: "6px 10px"
+  tile:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.tile}"
+    padding: "22px"
   input-field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "0 12px"
+    rounded: "{rounded.field}"
+    padding: "0 14px"
     height: "44px"
   input-search:
-    backgroundColor: "{colors.page-gray}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    height: "40px"
-  card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.card}"
-    padding: "16px"
+    typography: "{typography.body}"
+    rounded: "{rounded.field}"
+    height: "44px"
   tab-active:
-    textColor: "{colors.cobalt-link}"
+    textColor: "{colors.ink}"
     typography: "{typography.title}"
-    padding: "12px 16px"
+    padding: "14px 0"
   tab-inactive:
     textColor: "{colors.ink-muted}"
     typography: "{typography.title}"
-    padding: "12px 16px"
+    padding: "14px 0"
+  chip-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 14px"
+    height: "36px"
+  chip-inactive:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 14px"
+    height: "36px"
   segment-active:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.segment}"
-    padding: "6px 16px"
-  track-row-current:
-    backgroundColor: "{colors.cobalt-wash}"
-    height: "48px"
-    padding: "8px 16px"
+    padding: "0 18px"
+  head-fallback-light:
+    backgroundColor: "{colors.cover-fallback-light}"
+    textColor: "{colors.ink}"
+  head-fallback-dark:
+    backgroundColor: "{colors.cover-fallback-dark}"
+    textColor: "{colors.on-dark}"
   cover-placeholder:
-    backgroundColor: "{colors.surface-sunken}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink-muted}"
     rounded: "{rounded.cover}"
 ---
 
 # Design System: Wavespace
 
-> 이 문서는 출하된 프론트엔드 코드(`frontend/src/index.css`, `frontend/tailwind.config.js`, `frontend/src/components/ui/*`, `frontend/src/pages/*`)에서 도출했다. 설계 문서(`docs/design/musicboard-redesign.md`)와 다르면 코드가 우선한다. 이전의 크림·Manrope·`--mmo-*`·초록 강조색 체계와 곡 상세 전용 `.song-page` 토큰은 모두 폐기되었다.
+> 2026-12-11 결정한 목표 체계다(`feat/redesign`). 코드는 `docs/plan/30-fe-redesign-cover-head.md`(로컬)의 0~8단계로 따라오는 중이고, 8단계에서 실제 코드 기준으로 이 문서를 다시 정리한다.
+> 앞쪽(Overview ~ Motion)과 Components의 Buttons·Round Icon Button·Tooltip·Tiles·Filter Chips·Inputs·Cover Head는 새로 쓴 기준이다. Screens 중 머리 구조가 바뀐 화면(홈 대시보드·곡 상세·앨범 상세·아티스트·리스트 상세·디깅·프로필)도 새 구조로 다시 썼고 항목 이름에 “개편 구조”라고 표시했다.
+> 그 밖의 Components·Screens 절은 개편 전 기록으로, **배치·동작·접근성·키보드 설명은 그대로 유효**하지만 색과 모양은 다음처럼 바꿔 읽는다:
+> “코발트·링크 코발트” → 검정 `#111111`(글 속 링크는 밑줄), “코발트 워시”·“accent-soft” → 회색 채움 `#f5f5f7`, “페이지 회색 바탕”·“회색 본문” → 흰 바탕, “서피스 카드·흰 판(8px)” → 회색 채움 타일(18px), “8px 라운드 버튼” → 알약 버튼, “헤어라인 테두리 팝오버” → 흰 면 + 그림자 16px 라운드, “입력칸 8px 라운드” → 12px, “코발트 포커스 링·초점 테두리” → 검정 `#111111`.
 
 ## Overview
 
-**Creative North Star: "밝은 음반 진열대"**
+**Creative North Star: "커버가 칠한 머리, 조용한 본문"**
 
-연한 회색 바탕(page-gray) 위에 흰 카드가 놓이고, 그 위에 커버 아트와 평점이 올라간다. 화면의 색은 거의 커버 아트와 별점(amber)이 가져오고, UI 자체는 코발트 블루 하나로만 말한다. 사용자가 남긴 평점과 리뷰, 곡 커버가 주인공이며 나머지 요소는 그것을 찾고 읽기 쉽게 정렬하는 역할만 한다. 카테고리 표준(Musicboard, Letterboxd)의 완성도를 따르되 외형을 복제하지 않는다.
+곡·앨범·아티스트 화면의 맨 위는 그 커버에서 뽑은 색이 상단 막대까지 칠한다. 원색을 그대로 쓰지 않고 한두 톤 눌러, 바탕은 눈부시지 않고 커버가 앞으로 또렷하게 떠오른다. 그 아래 본문은 어떤 화면이든 같은 흰 바탕의 무채색이다. 곡마다 첫인상은 다르지만 읽고 쓰는 부분은 서비스 전체가 같은 모습이다.
 
-밀도는 중간이고 면 구분은 테두리가 아니라 바탕색 차이(회색 바탕 / 흰 카드)로 한다. 그림자와 장식 라벨은 없다. 리뷰·게시글이 0~3개뿐인 상태가 흔하므로 빈 상태, 로딩 스켈레톤, 인라인 오류를 모든 화면이 같은 부품으로 갖춘다.
-
-본문은 Pretendard Variable 한 가지, 15px이다. 라틴과 한글의 높이·굵기를 맞추려고 쓰며 서체로 개성을 만들지 않는다. 이름·탭·내비·메타 숫자는 600이다. 위계는 크기와 굵기(400/600/700)만으로 만든다.
+UI 자체는 검정 하나로 말한다. 색은 커버 머리와 노란 별, 오류 빨강이 전부다. 면은 경계선이 아니라 흰 바탕과 회색 채움 타일의 차이로 나누고, 입체감은 커버 그림자 하나에 모은다. 리뷰·평가가 0~3개뿐인 상태가 흔하므로 빈 상태, 로딩 스켈레톤, 인라인 오류를 모든 화면이 같은 부품으로 갖춘다.
 
 **Key Characteristics:**
-- 회색 바탕 #f2f3f5 위의 흰 카드(8px 라운드, 테두리·그림자 없음)
-- 강조색은 코발트 블루 하나, 별점은 앰버, 오류만 빨강
-- 단일 Pretendard Variable, 본문 15px / 1.6, 모든 숫자 tabular-nums
-- 표준 높이 44px, 8px 라운드의 버튼과 입력
-- 콘텐츠 폭은 화면별로 1200 / 960 / 760px 세 단계
-- 아이콘은 lucide-react만 사용, 진입 모션은 히스토그램 막대 하나(로딩 중 로고 파형 제외)이고 나머지 움직임은 사용자 행동에 대한 스프링 피드백뿐
-- 곡·앨범 상세 머리만 커버 색이 번진 `DetailHero`(16px 라운드, 커버 그림자)이고 그 안의 보조 글자는 반투명 잉크
-- 아티스트 머리만 배경 사진이 있을 때 화면 폭 사진 띠(`ArtistHero`)이고, 그 위 흰 글자는 아래쪽 검정 알파 막이 대비를 받친다
+- 커버가 있는 화면: 커버 색 머리(클램핑, 곡마다 다름) + 흰 무채색 본문
+- 커버가 없는 화면: 흰 머리(큰 제목) + 같은 본문
+- 강조색은 검정 `#111111` 하나, 별은 앰버, 오류만 빨강. 코발트는 로고 파형에만
+- 순백 바탕, `#f5f5f7` 회색 채움 타일(18px), 줄 목록만 1px `#e8e8ed` 선
+- 알약 버튼(본문 44px · 머리 48px)과 툴팁 달린 둥근 아이콘 버튼
+- 단일 Pretendard Variable, 본문 15px / 1.6, 모든 숫자 tabular-nums, 제목은 음의 자간
+- 상단 막대는 맨 위에서 머리 색, 머리를 지나면 흰 95% + 흐림
 
 ## Colors
 
-차가운 회색 중성색과 흰 면, 코발트 블루 하나, 앰버 별점으로 이루어진 절제된 라이트 팔레트다. 토큰은 `frontend/src/index.css`의 `--mb-*` 변수이며 Tailwind에서는 `mb.*`(예: `bg-mb-surface`, `text-mb-text-2`)로 노출된다.
+토큰은 `frontend/src/index.css`의 `--mb-*` 변수이며 Tailwind에서는 `mb.*`로 노출된다. 변수 이름은 개편 전과 같고 값만 바뀐다.
 
 ### Primary
-- **코발트** (cobalt, `--mb-accent`): 주 버튼 배경('리뷰 쓰기'·'등록'·'저장'·'무료로 시작하기'), 포커스 링, 활성 탭 밑줄.
-- **딥 코발트** (cobalt-deep, `--mb-accent-hover`): 주 버튼 hover 배경.
-- **코발트 링크** (cobalt-link, `--mb-accent-text`): 텍스트로 쓰는 강조. 활성 탭 글자, 켜진 액션·좋아요 글자, 링크, '더 보기'. 흰 면 위 텍스트 대비를 충족하도록 코발트보다 어두운 값을 따로 둔다.
-- **코발트 워시** (cobalt-wash, `--mb-accent-soft`): 현재 재생·현재 선택 행 배경(TrackRow current)과 텍스트 선택 영역.
-
-### Secondary
-- **별 앰버** (star-amber, `--mb-star`): 별점 채움, 평점 분포 막대, 커버 카드의 작은 별. 별과 분포 외에는 쓰지 않는다.
-- **별 외곽선** (star-edge, `--mb-star-edge`): 채운 별의 외곽선(`fill-mb-star text-mb-star-edge`). 앰버 면만으로는 흰 바탕과 대비가 2.0:1이라 별 모양이 3:1(WCAG 1.4.11)을 넘도록 진한 앰버 선을 두른다. 강조색이 아니며 별 외곽선 외에는 쓰지 않는다.
+- **잉크** (ink, `--mb-text` · `--mb-accent` · `--mb-accent-text`, `#111111`): 본문 글자, 주 버튼 바탕, 재생 단추, 활성 탭 글자와 2px 밑줄, 선택된 필터 칩 바탕, 툴팁 바탕, 포커스 링.
+- **잉크 hover** (ink-hover, `--mb-accent-hover`, `#000000`): 주 버튼 hover.
 
 ### Neutral
-- **페이지 회색** (page-gray, `--mb-bg`): 페이지 바탕, 상단 검색 입력 바탕, 스크롤바 트랙.
-- **서피스** (surface, `--mb-surface`): 카드, 상단 내비, 대화상자, 입력칸 바탕.
-- **서피스 2** (surface-sunken, `--mb-surface-2`): 행·버튼 hover, 커버 이미지 자리, 세그먼트 탭 트랙.
-- **헤어라인** (hairline, `--mb-border`): 내비 하단선, 탭 행 하단선, 목록·정보 행 구분선, 빈 별의 면, 아바타 바탕.
-- **필드 보더** (field-border, `--mb-input-border`): 입력칸·텍스트 영역 테두리와 빈 별 외곽선 전용. 흰 면과 3:1 이상(흰 바탕 3.5:1, 페이지 회색 3.2:1)의 대비를 내기 위해 헤어라인보다 어둡게 둔다. 빈 별을 헤어라인만으로 그리면 흰 바탕 대비 1.3:1이라 반 별과 빈 별을 가리기 어렵다.
-- **잉크** (ink, `--mb-text`): 제목과 본문. 순검정 대신 푸른 기가 도는 짙은 회색.
-- **잉크 뮤트** (ink-muted, `--mb-text-2`): 메타, 날짜, 통계 라벨, 비활성 탭, 자리표시자, 아이콘.
+- **페이퍼** (paper, `--mb-bg`, `#ffffff`): 페이지 바탕.
+- **서피스** (surface, `--mb-surface`, `#ffffff`): 대화상자·메뉴·입력칸·세그먼트 활성처럼 떠 있는 면.
+- **채움** (fill, `--mb-surface-2` · `--mb-accent-soft`, `#f5f5f7`): 타일, 보조 버튼, 둥근 아이콘 버튼, 미선택 칩, 검색칸, 세그먼트 트랙, 흰 면 위 hover, 활성 메뉴 바탕.
+- **진한 채움** (fill-strong, `--mb-surface-3`, `#e8e8ed`): 채움 위 hover, 분포·진행 막대의 바탕.
+- **헤어라인** (hairline, `--mb-border`, `#e8e8ed`): 줄 목록 구분선만.
+- **필드 보더** (field-border, `--mb-input-border`, `#8e8e93`): 일반 입력칸 테두리와 빈 별 외곽선. 흰 바탕 3.3:1.
+- **잉크 뮤트** (ink-muted, `--mb-text-2`, `#6e6e73`): 메타, 날짜, 라벨, 비활성 탭, 자리표시자, 아이콘. 흰 바탕 5.0:1, 채움 위 4.6:1. 이보다 옅은 회색 글자는 쓰지 않는다.
+
+### Secondary
+- **별 앰버** (star-amber, `--mb-star`): 별점 채움. 분포 막대는 본문에서 회색(`#8e8e93`)이다.
+- **별 외곽선** (star-edge, `--mb-star-edge`): 채운 별의 외곽선. 앰버 면만으로는 흰 바탕 대비가 2.0:1이라 별 모양이 3:1(WCAG 1.4.11)을 넘도록 진한 앰버 선을 두른다.
 
 ### Semantic
-- **경고 레드** (alert-red, `--mb-danger`): 오류 문구, 삭제·탈퇴 액션. 오류와 파괴적 행동 외에는 쓰지 않는다.
+- **경고 레드** (alert-red, `--mb-danger`): 오류 문구, 삭제·탈퇴 액션.
 
 ### Data & Brand Colors
-UI 강조색이 아니라 데이터나 브랜드 자산이 가져오는 색이다. 아래 세 곳 밖으로 번지게 하지 않는다.
-- **커버 번짐** (`DetailHero`, `AttachedSongCard`): 커버 아트 자체를 흐리게 깐 색. 토큰이 아니라 그 곡의 커버가 정한다.
-- **아바타 색** (`--mb-avatar-{색}` 바탕 / `--mb-avatar-{색}-ink` 글자, `index.css`): `Avatar.jsx`가 이름 해시로 고르는 10쌍(연한 바탕 100 / 진한 글자 800 계열, 모든 쌍 7:1 이상). 작성자를 구별하는 데이터 색이며 버튼·배지에 쓰지 않는다. 배열 순서가 해시의 인덱스라 순서를 바꾸면 기존 사용자의 색이 바뀐다.
+UI 강조색이 아니라 데이터나 브랜드 자산이 가져오는 색이다.
+- **커버 머리 색**: 커버에서 뽑아 클램핑한 색(아래 Cover Head). 토큰이 아니라 그 곡의 커버가 정한다.
+- **아바타 색** (`--mb-avatar-{색}` 바탕 / `--mb-avatar-{색}-ink` 글자): `Avatar.jsx`가 이름 해시로 고르는 10쌍(모든 쌍 7:1 이상). 배열 순서가 해시의 인덱스라 순서를 바꾸면 기존 사용자의 색이 바뀐다.
 
 | 순서 | 바탕 | 글자 |
 |---|---|---|
@@ -210,86 +260,144 @@ UI 강조색이 아니라 데이터나 브랜드 자산이 가져오는 색이�
 | `rose` | `--mb-avatar-rose` #ffe4e6 | `--mb-avatar-rose-ink` #9f1239 |
 | `indigo` | `--mb-avatar-indigo` #e0e7ff | `--mb-avatar-indigo-ink` #3730a3 |
 
-- **로고 블루** (`--mb-logo`, #0001fb): `BrandLogo`의 파형과 시작 화면 로고에만 쓰는 브랜드 자산 색. UI 코발트(#0077cc)를 대신하지 않는다. 시작 화면(`index.html`)과 파비콘은 CSS가 읽히기 전에 그려져 같은 값을 직접 쓴다.
-
-### Tinted Surface Text
-커버 색이 번진 면(`.mb-tint`: `DetailHero`, `AttachedSongCard`) 안에서는 `--mb-text-2`를 반투명 잉크 `rgb(22 24 27 / 0.72)`로 바꾼다. 회색 대신 바탕 색을 머금은 보조 글자가 된다. 번짐 불투명도 상한은 그 위에 놓이는 가장 약한 글자를 검은 커버 기준으로 계산해 정한다. 히어로는 30%(흰 면 위 반투명 잉크), 첨부 곡 카드는 25%(서피스 2 위 14px 반투명 잉크 '첨부한 곡')이고 카드는 15%를 쓴다. 번짐 면 위 글자에는 링크 코발트처럼 고정된 색을 쓰지 않는다. 고정색은 바탕이 어두워지면 대비가 함께 떨어진다. 반대로 번짐을 10% 아래로 내리면 보이지 않는 이미지를 받는 셈이라 그때는 번짐을 없앤다. 번짐을 더 진하게 올리거나 블러를 다른 방식으로 바꾸면 이 대비부터 다시 잰다. 블러는 가장자리가 투명하게 풀려 같은 불투명도라도 늘린 썸네일보다 옅다.
+- **로고 블루** (`--mb-logo`, `#1d4ed8`): `BrandLogo`의 파형과 시작 화면 로고에만 쓴다. 색 머리 위에서는 파형도 머리 글자색(`--mb-on-cover`)을 따른다. 시작 화면(`index.html`)과 파비콘은 CSS가 읽히기 전에 그려져 같은 값을 직접 쓴다.
 
 ### Named Rules
-**The One Blue Rule.** UI의 강조색은 코발트 하나다. 두 번째 강조색이나 색 배경 면을 추가하지 않는다. 별점의 앰버, 커버 번짐, 아바타 색, 로고 블루는 데이터·브랜드 색이지 UI 강조색이 아니다.
+**The Ink Rule.** UI 강조는 검정 하나다. 주 버튼·활성 탭·선택 칩·재생 단추가 모두 검정이고, 코발트는 로고 파형에만 남는다. 커버 머리 색, 별 앰버, 아바타 색, 로고 블루는 데이터·브랜드 색이지 UI 강조색이 아니다.
 
-**The Link-Text Rule.** 흰 면 위의 글자 강조는 `accent-text`를, 면(버튼 배경·밑줄)에는 `accent`를 쓴다. 두 값을 바꿔 쓰지 않는다.
+**The Tile Rule.** 바탕은 순백, 카드는 회색 채움 타일이다. 1px 선은 줄 목록 구분에만 쓰고 카드 테두리로 쓰지 않는다.
 
-**The Field Border Rule.** 입력칸 테두리만 `input-border`다. 카드·목록의 구분은 `border`가 맡는다. 예외는 빈 별 외곽선 하나로, 별 모양도 입력칸처럼 3:1(WCAG 1.4.11)을 넘어야 하는 그래픽이라 같은 색을 쓴다.
+**The Field Border Rule.** 일반 입력칸 테두리만 `input-border`다. 검색칸은 회색 채움으로 식별한다. 빈 별 외곽선도 3:1을 넘어야 하는 그래픽이라 같은 색을 쓴다.
+
+## Cover Head
+
+커버가 있는 화면(곡·앨범·아티스트·리뷰·리스트 상세, 홈, 프로필)의 맨 위 색 면과, 디깅의 카드 뒤 바탕이다.
+
+### 색 정하기
+1. 커버 URL을 `useCoverTone(url)`에 넘긴다. 캐시(메모리 → `sessionStorage`)에 있으면 첫 그림부터 그 색이다.
+2. 다른 출처의 읽기를 허용하는 호스트(`*.mzstatic.com`, `upload.wikimedia.org`, `assets.fanart.tv`)만 별도 `Image`(`crossOrigin="anonymous"`)로 받는다. mzstatic은 `64x64bb` 크기만 받는다. 화면에 보이는 `<img>`에는 `crossOrigin`을 붙이지 않는다. R2(`media.wavespace.site`)와 KOPIS 포스터는 추출하지 않는다.
+3. 32×32 캔버스에서 색을 묶어 개수 × 채도 가중치로 대표색을 고른다. 거의 흰색·검정·회색은 점수를 깎는다.
+
+### The Muted Cover Rule (원색 금지)
+대표색을 OKLCH(L 밝기, C 채도, h 색상)로 바꿔 한두 톤 누른다.
+
+| 단계 | 규칙 |
+|---|---|
+| 무채색 판정 | `C < 0.035`이면 색을 입히지 않음: `L ≥ 0.6`이면 연회색 `#f3f4f6`, 아니면 딥 차콜 `#18181b` |
+| 누르기 | `L' = clamp(L − 0.08, 0.30, 0.70)`, `C' = min(C × 0.75, 0.12)`, `h` 유지 |
+| 추출 실패 | 연회색 `#f3f4f6` |
+
+| 커버 | 대표색 | 머리 면 | 글자 |
+|---|---|---|---|
+| 잔나비 「For Lovers Who Hesitate」 | `#fdc903` | `#bc9a39` 머스타드 | 검정 7.0:1 |
+| NewJeans 「Ditto」 | `#a3243a` | `#79222e` 와인 | 흰색 10.1:1 |
+| DAY6 「The Book of Us : Gravity」 | `#161c0e` | `#18181b` 딥 차콜 | 흰색 |
+| 흰 바탕 커버 | `#f2e9ea` | `#f3f4f6` 연회색 | 검정 |
+
+### The Contrast Flip Rule
+머리 면 위에서 검정 `#111111`과 흰색의 대비를 재서 큰 쪽을 글자색으로 쓴다. 이로써 머리는 “밝은 머리” 또는 “어두운 머리”가 된다. 면의 상대 휘도가 약 0.18~0.20이면 둘 다 4.5:1에 못 미치므로 `L'`을 0.02씩 내려 흰 글자 4.5:1을 맞춘다.
+
+| 변수 | 쓰임 | 밝은 머리 | 어두운 머리 |
+|---|---|---|---|
+| `--mb-cover` | 머리 면 | 클램핑 색 또는 `#f3f4f6` | 클램핑 색 또는 `#18181b` |
+| `--mb-on-cover` | 제목·주 글자·아이콘·로고 파형 | `#111111` | `#ffffff` |
+| `--mb-on-cover-2` | 보조 글자(머리 면 위 4.5:1이 될 때까지 불투명도를 올림) | `rgba(17,17,17,.72)` 이상(머스타드 위 `.8`) | `rgba(255,255,255,.78)` 이상 |
+| `--mb-on-cover-hover` | 머리 안 hover 면 | `rgba(17,17,17,.08)` | `rgba(255,255,255,.12)` |
+| `--mb-on-cover-line` | 선 버튼·둥근 버튼 테두리, 탭 구분선, 빈 별 | `rgba(17,17,17,.3)` | `rgba(255,255,255,.4)` |
+| `--mb-head-btn` / `--mb-head-btn-ink` | 머리 주 버튼 바탕 / 글자, 툴팁 | `#111111` / `#ffffff` | `#ffffff` / `#111111` |
+
+### The Head Button Rule
+머리 안 주 버튼(리뷰 쓰기, 바로 평가하기, 이어서 듣기)은 커버 색을 쓰지 않는다. 밝은 머리에서는 본문과 같은 검정 버튼, 어두운 머리에서만 흰 바탕 + 검정 글자로 뒤집힌다. 선 버튼과 둥근 아이콘 버튼은 `--mb-on-cover-line` 테두리에 `--mb-on-cover` 아이콘이다.
+
+### 출처 순서
+- 곡·앨범·리뷰 상세: 그 대상의 커버.
+- 아티스트: 배경 사진(관리자 지정 또는 자동 수집)이 있으면 지금의 사진 띠(`ArtistHero`, 어두운 막 + 흰 글자)를 그대로 쓰고 색 머리를 만들지 않는다. 없을 때만 `CoverHead`: 아티스트 사진 → 대표 앨범 커버 → 연회색.
+- 리스트 상세: R2 커스텀 배너가 있으면 배너를 맨 위에 그대로 보여 주고 그 아래는 흰 머리다(R2는 다른 출처 읽기를 허용하지 않아 색도 뽑지 않음). 배너가 없을 때만 `CoverHead`: 첫 항목 커버 → 연회색.
+- 프로필: `CoverHead`, 최애 4선 1번 곡 커버 → (최애가 비었으면) 연회색 `#f3f4f6`.
+- 홈: 이번 주 디깅 다음 곡 → (없거나 다 들었거나 비로그인) 지금 인기 곡 1위 → 딥 차콜 `#18181b`.
+- 디깅: 지금 카드 커버. 다음 카드 색은 미리 계산해 둔다.
+
+### 상단 막대와 전환
+- 머리가 있는 화면에서 상단 막대는 맨 위일 때 머리 색(경계선 없음), 머리 끝을 지나면 흰 95% + `backdrop-filter` 흐림(수치와 이유는 Elevation & Depth) + 아래 헤어라인으로 200ms 전환한다. 머리 끝은 `IntersectionObserver` 하나로 감지한다.
+- 캐시가 없어 색이 늦게 오면 머리는 연회색으로 그려진 뒤 240ms로 색이 들어온다.
+- 디깅 카드를 넘길 때 바탕색은 450ms로 바뀐다. 색은 넘치지 않는 곡선(`--mb-ease-enter`)만 쓴다.
+- 줄인 모션(`prefers-reduced-motion: reduce`)에서는 세 전환 모두 즉시 바뀐다.
 
 ## Typography
 
-**Display / Body Font:** Pretendard Variable 하나 (`'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`). 가변 woff2를 92개 dynamic subset(`unicode-range`)으로 나눠 `frontend/public/fonts/pretendard-43768097`에서 직접 서비스하고 `font-display: swap`으로 그린다(`frontend/src/pretendard.css`). 화면에 쓰인 글자의 조각만 받으므로 특정 파일을 preload하지 않는다. 라이선스(OFL)는 `frontend/public/fonts/Pretendard-LICENSE.txt`.
+**Display / Body Font:** Pretendard Variable 하나 (`'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`). 가변 woff2를 92개 dynamic subset(`unicode-range`)으로 나눠 `frontend/public/fonts/pretendard-43768097`에서 직접 서비스하고 `font-display: swap`으로 그린다(`frontend/src/pretendard.css`). 라이선스(OFL)는 `frontend/public/fonts/Pretendard-LICENSE.txt`.
 
-**Character:** 중립적인 운영체제 기본 고딕. 서체 대비가 아니라 굵기(400/600/700)와 크기로 위계를 만든다. 전역에 `word-break: keep-all`, `font-variant-numeric: tabular-nums`, `antialiased`가 걸려 있다.
+**Character:** 중립적인 고딕. 위계는 크기와 굵기(400/600/700/800), 제목의 음의 자간으로 만든다. 전역에 `word-break: keep-all`, `font-variant-numeric: tabular-nums`, `antialiased`가 걸려 있다.
 
 ### Hierarchy
-- **Display** (700, 28px → 40px(sm), 1.25): 곡명·'음악 찾기'·'커뮤니티'·아티스트명 같은 화면의 h1. 랜딩 히어로는 28 → 32(360px 이상) → 44px(sm). 게시글 상세·프로필·글쓰기는 28px 고정.
-- **Section** (600, 20px): 섹션 제목 h2('인기 리뷰', '정보', '댓글'). `SectionHeader`가 쓴다.
-- **Stat** (700, 22px, 고정폭 숫자): `StatTriplet`의 값. 라벨은 14px 뮤트.
-- **Body** (400, 15px, 1.6): 기본 본문과 폼 입력. 리뷰·게시글 본문은 최대 68ch, 줄바꿈 보존(`whitespace-pre-wrap`), 줄 간격 relaxed.
-- **Title** (600, 15px): 카드 제목, 폼 라벨, 탭·버튼 글자(버튼 600), 곡명·작성자명.
-- **Lead** (600, 17px): 리뷰·빠른 평가 대화상자와 알림 패널 제목, 피드·리스트 카드 제목, 홈 사이드 제목, 글쓰기 머리 제목, 공연·세트리스트의 날짜·장소 줄(sm 이상). 글쓰기 본문 입력칸도 17px(400, 1.75)이다.
-- **Meta** (400, 14px): 날짜, 아티스트, 통계 줄, 카운터, 보조 안내, 툴팁. 메타 글자는 14px 아래로 내리지 않는다.
-- **Badge** (600, 12px): 게시글 '인기'·'새 글' 배지, 알림 수, 관리 화면 배지에만 쓰는 예외 크기. 알림 수(`CountBadge`)는 20px 종 아이콘 모서리에 걸친 18px 원에 '9+'까지 두 글자를 담는 크기라 14px로 올리면 원을 넘거나 원을 키워 아이콘을 가린다. 개수는 감싼 단추·링크의 `aria-label`('알림, 안 읽음 3개')로도 읽혀 배지 글자는 보조 표시다. 첨부 카드의 '첨부한 곡'과 출처 표기(미리듣기 제공·사진 크레딧·추천 데이터)는 메타라 14px다.
-- **키보드 표시** (`.mb-kbd`, 14px, 굵기는 주변 글자를 따름): 상단 바 'Ctrl K', 푸터 '단축키 ?', 검색 팔레트 '↑ ↓ Enter Esc', 글쓰기 'Ctrl Enter', 디깅 단축키 안내, 단축키 대화상자. 키 이름은 읽어야 쓸 수 있는 정보라 Badge 예외가 아니라 메타 하한을 따른다. 22px 줄 높이의 서피스 2 키캡(헤어라인 테두리, 4px 라운드)이라 옆 글자와 같은 크기여도 키로 구별된다.
+- **Display XL** (800, 58px → 모바일 36px, -0.04em): 색 머리의 곡·앨범·아티스트 제목.
+- **Display** (700, 40px → 모바일 28px, -0.03em): 흰 머리의 화면 제목, 홈 머리의 질문 문구(56px까지 허용).
+- **Headline** (700, 24px → 모바일 22px, -0.02em): 섹션 제목(`SectionHeader`).
+- **Avg** (700, 64px → 모바일 52px, -0.04em, 고정폭 숫자): 평가 블록의 큰 평균.
+- **Lead** (650, 17px): 타일 제목(리뷰 제목), 대화상자 제목.
+- **Title** (600, 15px): 버튼·탭·칩 글자, 곡명·작성자명, 폼 라벨.
+- **Body** (400, 15px, 1.6): 기본 본문. 리뷰·게시글 본문은 최대 68ch.
+- **Meta** (400, 14px): 날짜, 아티스트, 통계, 툴팁. 14px 아래로 내리지 않는다.
+- **Badge** (600, 12px): 알림 수·게시글 배지·관리 화면 배지에만 쓰는 예외 크기(작은 원 안에 들어가야 해서). 개수는 감싼 단추의 `aria-label`로도 읽힌다.
+- **키보드 표시** (`.mb-kbd`, 14px): 키캡 모양(채움 바탕, 4px 라운드). 메타 하한을 따른다.
 
 ### Size Tokens
-글자 크기는 `frontend/tailwind.config.js`의 rem 토큰(`text-*`)으로 쓴다. 브라우저의 기본 글자 크기 설정을 따르도록 px 임의 값(`text-[15px]`)은 쓰지 않는다. 토큰은 글자 크기만 정하고 줄 높이는 각 요소의 `leading-*`나 상속값이 맡는다. 전역 본문(`body`)과 `index.css`의 글자 크기도 rem이다. 기본 16px에서 값은 아래 px와 같다.
+글자 크기는 `frontend/tailwind.config.js`의 rem 토큰으로 쓴다. px 임의 값(`text-[15px]`)은 쓰지 않는다.
 
 | 토큰 | rem | 16px 기준 | 쓰는 곳 |
 |---|---|---|---|
-| `text-body` | 0.9375 | 15px | Body: 본문, md 이상 입력칸 |
-| `text-title` | 0.9375 | 15px | Title: 카드 제목, 라벨, 탭·버튼 글자 |
+| `text-body` / `text-title` | 0.9375 | 15px | 본문 / 버튼·탭·라벨 |
 | `text-lead` | 1.0625 | 17px | Lead |
-| `text-section` | 1.25 | 20px | Section, 평점 패널 값(모바일) |
-| `text-stat` | 1.375 | 22px | Stat |
-| `text-headline-sm` | 1.5 | 24px | 공연 상세 h1·글쓰기 제목 입력(모바일), 평점 패널 값(sm 이상) |
-| `text-headline` | 1.75 | 28px | 화면 h1(모바일)과 28px 고정 h1 |
-| `text-display-sm` | 2 | 32px | 랜딩 h1(360px 이상), 곡·앨범 h1(모바일), 리스트·회원 상세 h1(sm 이상), 공연 상세 h1(sm) |
-| `text-display-md` | 2.25 | 36px | 프로필 이름(sm 이상) |
-| `text-display` | 2.5 | 40px | 화면 h1(sm 이상) |
-| `text-display-lg` | 2.75 | 44px | 랜딩·곡·앨범 h1(sm 이상) |
-
-Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높이 포함)를 쓴다. 아바타 첫 글자는 px로 정한 원 크기에 비례하는 인라인 크기라 예외다.
+| `text-section` | 1.25 | 20px | 홈 오른쪽 줄 목록 제목 |
+| `text-headline-sm` | 1.5 | 24px | 섹션 제목 |
+| `text-headline` | 1.75 | 28px | 흰 머리 제목(모바일) |
+| `text-display-sm` | 2 | 32px | 홈 질문(모바일) |
+| `text-display-md` | 2.25 | 36px | 색 머리 제목(모바일) |
+| `text-display` | 2.5 | 40px | 흰 머리 제목 |
+| `text-display-lg` | 2.75 | 44px | (개편 전 값, 정리 대상) |
+| `text-avg` (새) | 4 | 64px | 큰 평균 |
+| `text-display-xl` (새) | 3.625 | 58px | 색 머리 제목 |
 
 ### Named Rules
-**The Plain Label Rule.** 라벨·탭·상태 글자는 보통의 한국어 문장 표기로 쓴다. 대문자 eyebrow, 넓은 자간, 장식 라벨을 쓰지 않는다. (자간 조정은 로고 'Wavespace'의 `tracking-tight` 한 곳뿐이다.)
+**The Plain Label Rule.** 라벨·탭·상태 글자는 보통의 한국어 문장 표기로 쓴다. 대문자 eyebrow, 넓은 자간, 제목 위의 장식 라벨을 쓰지 않는다. 음의 자간은 제목에만 쓴다.
 
-**The Tabular Numbers Rule.** 개수·평점·날짜·시간 등 모든 숫자는 전역 설정의 tabular-nums로 정렬한다. 숫자 열을 만들 때 다른 서체를 쓰지 않는다.
+**The Tabular Numbers Rule.** 개수·평점·날짜·시간 등 모든 숫자는 전역 설정의 tabular-nums로 정렬한다.
+
+**The Formal Tone Rule.** 화면의 안내·오류·상태 문구는 합쇼체(`~습니다`/`~입니다`)로 통일한다. 리뷰·게시글처럼 사용자가 쓴 글은 예외다.
 
 ## Layout
 
-바탕은 페이지 회색, 콘텐츠는 가운데 정렬 컨테이너(`mx-auto`)에 좌우 거터 16px(md 이상 24px), 하단 여백 64px(`pb-16`), 상단 여백 24~40px이다. 폭은 화면 성격에 따라 세 단계다.
+바탕은 흰색, 콘텐츠는 가운데 정렬 컨테이너 1200px에 좌우 여백 40px(md 미만 20px, `px-5 md:px-10`)이다. 머리는 화면 폭 전체를 칠하고 안쪽만 같은 컨테이너를 쓴다.
 
-- **1200px:** 곡 상세, 곡 찾기, 아티스트, 홈(대시보드·랜딩), 리스트 탐색·상세, 프로필(내 프로필·사용자 프로필), 상단 내비. 커버 그리드를 쓰는 탐색형 화면. 리스트 상세는 본문 유동 | 340px 사이드의 2열이다.
-- **탐색 화면 공용 틀(`BrowseLayout`):** 음악 순위 · 리뷰 · 리스트 · 커뮤니티 목록이 같은 틀을 쓴다. 1200px · 거터 16/24px · 위 32px 아래 64px. lg 이상은 `minmax(0,1fr) | 300px` 2열에 열 간격 24px다(1280px 화면에서 본문 828px, 사이드 300px). 첫 줄은 왼쪽 h1과 오른쪽 '필터' h2(둘 다 20px/700, 행간 28px), 그 아래 16px에서 본문 첫 카드와 사이드 첫 카드가 같은 선으로 시작한다. 사이드는 접힌 `FilterDisclosure` 카드를 12px 간격으로 쌓고, 만들기·글쓰기가 있으면 그 아래 전폭 Primary 단추 하나만 둔다. lg 미만은 '필터' 제목을 숨기고 사이드가 제목과 본문 사이에 한 줄 필터로 온다.
-- **760px:** 커뮤니티 목록·글 상세·글쓰기, 곡 상세의 리뷰 탭. 글을 읽는 단일 열.
-- **432px:** 로그인·회원가입 `AuthCard`(안쪽 폭 약 384px, 패딩 24px).
-
-커버 그리드는 `grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6`(프로필의 좋아요한 곡·나중에 듣기는 2 → sm 3 → md 4 → lg 6열, 최애 네 칸은 최근 활동과 같은 2 → sm 4 → md 6열 격자). 인기 리뷰·랜딩 기능 소개는 `md:grid-cols-3`. 곡 상세 '홈' 탭은 `lg`에서 본문 유동 | 320px 사이드(액션 목록)의 2열이며 모바일에서는 사이드가 먼저 온다(`lg:order`). 곡 상세 헤더는 커버 120px(sm 200px) + 제목 블록, `lg`에서 오른쪽에 320px 통계·'리뷰 쓰기' 블록이 붙는다.
-
-그리드는 기본 열을 `grid-cols-1`로 두고, 넓은 화면의 유동 열도 `minmax(0,1fr)`처럼 최소 폭 0으로 쓴다(`grid-cols-2` 같은 Tailwind 기본 열은 이미 `minmax(0,1fr)`). 열을 비워 두면 암시적 `auto` 열이 되어, 안쪽 말줄임(`truncate`) 제목의 전체 길이만큼 열이 넓어지고 휴대폰에서 화면 밖으로 밀린다. 곡명이 긴 라이브·리마스터 음원이 흔해서 데이터가 쌓일수록 드러나는 문제다.
-
-간격 리듬은 8 / 12 / 16 / 24 / 48px이다. 카드 안쪽 16px, 카드 사이 12~16px, 섹션 제목과 내용 사이 12px, 섹션 사이 48px(`space-y-12`), 탭과 본문 사이 24px. 내비는 높이 64px로 상단 고정(sticky)이고, 768px 미만에서는 검색 아이콘과 메뉴 시트로 접힌다.
+- **곡·앨범 상세:** 색 머리(커버 340px + 제목 블록, 아래 탭) → 평가 및 리뷰(큰 평균 | 분포 | 내 평점 세 칸, 그 아래 리뷰 타일 3개) → 수록곡 + 정보 2열(`minmax(0,1fr) 340px`) → 이 곡이 담긴 리스트 선반. 오른쪽 액션 사이드바는 없다.
+- **홈:** 색 머리(질문 + 기록 시작 + 이번 주 디깅) → 지금 인기 곡 선반 → 타임라인 타일 | 오른쪽 줄 목록(`minmax(0,1fr) 340px`). 모바일 머리의 디깅은 `48px 썸네일 + 곡명 + 이어서 듣기` 한 줄로 줄여 첫 화면 안에 인기 곡이 걸리게 한다.
+- **목록 화면:** 흰 머리(큰 제목 + 필터 칩·세그먼트) → 격자·선반·줄 목록.
+- **읽기 화면(게시글·리뷰 본문):** 760px 단일 열.
+- **간격:** 8 / 12 / 16 / 24 / 40 / 56px. 섹션 사이 56px(모바일 44px), 섹션 제목 아래 16px, 제목 위 공간이 아래보다 넓다. 타일 안쪽 22px, 타일 사이 14~16px.
+- **선반:** 데스크톱은 격자(곡 6열, 리스트 3~4열), 모바일은 가로 넘김(`scroll-snap`, 첫 항목이 38~44% 폭이라 다음 항목이 비쳐 보임).
+- **그리드:** 기본 열은 `grid-cols-1`, 유동 열은 `minmax(0,1fr)`. 긴 곡명이 열을 넓혀 휴대폰에서 화면 밖으로 밀리지 않게 한다.
+- **구간:** 768–1279px는 모바일 머리와 간이 플레이어, 데스크톱 메뉴와 3열 플레이어는 lg/xl부터(R8 결정).
 
 ## Elevation & Depth
 
-평면 체계다. 깊이는 바탕색 차이(페이지 회색 → 흰 카드 → 서피스 2 hover)로만 만든다. 테두리는 내비 하단선, 탭 행 하단선, 목록 구분선, 팝오버(사용자 메뉴·알림·들은 날 달력), 입력칸, 첨부 곡 카드에만 쓰고 카드에는 쓰지 않는다. 팝오버도 그림자 없이 헤어라인 테두리와 8px 라운드다. 대화상자는 `backdrop:bg-black/40` 어둡힘으로 분리한다.
+입체감은 커버에 모은다. 면 구분은 흰 바탕과 회색 채움 타일의 차이로 한다.
 
-그림자는 상세 히어로의 커버 하나뿐이다(곡 `shadow-lg`, 앨범 `shadow-xl`). 커버가 자기 색으로 번진 바탕 위에 놓여 바탕색 차이로는 경계가 생기지 않기 때문이다. 흰 면 위의 커버(리뷰 대화상자, 목록, 카드)에는 그림자를 주지 않는다.
+- **커버:** 본문 `0 1px 2px rgba(0,0,0,.06), 0 14px 36px -10px rgba(0,0,0,.28)`. 색 머리 위 커버는 머리 색을 어둡게 한 같은 모양의 그림자.
+- **떠 있는 면:** 대화상자·메뉴·팝오버는 흰 면 + `0 12px 40px -12px rgba(0,0,0,.25)`, 대화상자 뒤는 `backdrop:bg-black/40`. 세그먼트 활성 면은 `0 1px 2px rgba(0,0,0,.08), 0 2px 8px -2px rgba(0,0,0,.08)`.
+- **막대:** 상단 막대(머리를 지난 뒤)·플레이어·모바일 하단 막대만 흰 95%(`rgba(255,255,255,.95)`) + `backdrop-filter: saturate(180%) blur(20px)` + 헤어라인이다. 흐림은 장식이 아니라 아래로 지나가는 내용이 막대 글자를 흐트러뜨리지 않게 하는 용도라 이 세 막대에만 쓰고, 카드·머리·대화상자에는 쓰지 않는다.
+  - 95%는 대비에서 나온 값이다. 가장 어두운 커버가 아래로 지나갈 때(검정 위 합성 `#f2f2f2`) 보조 글자 `#6e6e73`이 4.5:1, 검정 글자가 16.9:1이다. 82%면 보조 글자가 3.3:1로 떨어진다.
+  - `backdrop-filter`를 못 쓰는 브라우저(`@supports not`)와 `prefers-reduced-transparency: reduce`에서는 불투명 흰색이다.
+- 카드·타일·버튼·칩에는 그림자를 쓰지 않는다.
 
 ### Named Rules
-**The Tone-Not-Shadow Rule.** 면의 구분은 바탕색 차이가 맡는다. 카드·버튼·팝오버·흰 면 위의 커버에 `box-shadow`를 쓰지 않는다. 예외는 상세 히어로의 커버 하나다.
+**The Cover Lifts Rule.** 화면에서 떠 보이는 것은 커버(와 잠깐 열리는 대화상자·메뉴)뿐이다. 타일이나 버튼을 그림자로 띄우지 않는다.
 
 ## Shapes
 
-작고 일정한 라운드다. 카드·대화상자·팝오버·목록 묶음과 버튼·입력·검색칸은 모두 8px(`rounded-lg`), 화면에서 가장 큰 면인 상세 히어로만 16px(`rounded-2xl`), 세그먼트 탭 버튼은 6px, 커버 이미지와 막대 윗모서리는 4px(`rounded`), 아바타와 미리듣기 버튼만 완전한 원이다. 곡 상세의 '뒤로' 버튼과 공연 화면의 칩(기간 필터·아티스트)이 알약형이다. 공연 포스터는 정사각형이 아니라 3:4 틀(4px 라운드)이다. 활성 탭 밑줄은 3px 코발트이고 나머지 선은 1px 헤어라인이다. 커버 아트는 항상 정사각형(`aspect-square`)이며 이미지가 없거나 실패하면 서피스 2 면 가운데 음표 아이콘을 둔다.
+- 커버 10px(작은 목록 썸네일 6px), 타일 18px, 대화상자·메뉴 16px, 입력칸·검색칸 12px, 세그먼트 트랙 10px · 활성 8px, 툴팁 8px.
+- 버튼·칩·둥근 아이콘 버튼·아바타는 완전한 원 또는 알약.
+- 활성 탭 밑줄은 2px 검정(머리 안에서는 `--mb-on-cover`), 줄 목록 선은 1px 헤어라인.
+- 커버 아트는 항상 정사각형이며, 이미지가 없거나 실패하면 채움 면 가운데 음표 아이콘. 공연 포스터만 3:4 틀이다.
 
 ## Motion
 
@@ -309,7 +417,7 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 - `RollingNumber`: 자리별 드럼. 바뀐 자리만 구르고 올림이 생기면 윗자리가 40ms 늦는다. 첫 렌더는 정지.
 - `SwapText`: 문구가 위(또는 아래)로 빠지고 새 문구가 들어오며 폭이 settle로 맞춰진다. 링크 복사 라벨과 등록 버튼 문구.
 - `IconSwap`: 앞 아이콘이 줄며 돌아 빠지고 뒤 아이콘이 pop으로 들어온다. 링크 복사의 링크 → 체크.
-- `SubmitButton`: idle → loading → done. 문구가 내려가며 스피너가 앞자리를 열고, 완료되면 체크가 그려지며 '등록됨'이 올라온다. 버튼은 44px 높이, 8px 라운드 코발트 그대로이고 원으로 줄어들지 않는다. 완료 표시를 500ms 보여 준 뒤 닫거나 이동한다.
+- `SubmitButton`: idle → loading → done. 문구가 내려가며 스피너가 앞자리를 열고, 완료되면 체크가 그려지며 '등록됨'이 올라온다. 버튼은 44px 높이 알약, 검정 `#111111` Primary 그대로이고 원으로 줄어들지 않는다. 완료 표시를 500ms 보여 준 뒤 닫거나 이동한다.
 - `ExpandableComment`: 여섯 줄 클램프를 더 보기로 풀 때 높이가 settle로 펼쳐진다. 접을 때는 글이 그대로인 채 높이만 줄고 끝나면 말줄임이 돌아온다. 도중에 다시 눌러도 현재 높이에서 이어진다.
 - `kick()`(`frontend/src/utils/kick.js`): 한계를 넘었을 때 요소를 8px 옆으로 한 번 튕기고 settle로 돌아온다. 필수값 누락(평점 묶음·본문 입력창·제목)과 글자 수 한도에서 더 입력하려 할 때(카운터)에 쓴다. 좌우로 흔들지 않는다.
 - `Select`: 팝오버가 enter 150ms 불투명도 + fade(scale 0.95 → 1, 위로 4px)로 트리거 쪽 모서리에서 열리고, exit 100ms로 닫힌다(`.mb-select-pop`의 `data-state` 키프레임. 닫힘 키프레임이 끝날 때까지 Radix가 목록을 남겨 둔다). 위로 뒤집혀 열리면 아래에서 올라온다. 꺾쇠는 180° 돈다(`.mb-chevron-flip`). 가리킨 항목 뒤의 서피스 2 면 하나가 settle로 다음 항목까지 미끄러진다(`.mb-select-active`, 검색 팔레트 활성 행과 같은 방식).
@@ -322,27 +430,51 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 - 한 컨트롤 안에서 짧게 이어지는 것(별 다섯 개 채움, 자리별 숫자) 외에는 순차 등장을 쓰지 않는다.
 - `prefers-reduced-motion: reduce`이면 이동·확대·회전·킥을 끄고 스피너는 불투명도 맥동으로 바꾸며 색·불투명도 교체와 상태 문구만 남긴다. 체크는 그려지지 않고 바로 보인다.
 
+
+**개편으로 더해지는 움직임(2026-12-11)**
+- 머리 색이 늦게 들어올 때 배경색 240ms, 상단 막대가 머리 색 ↔ 흰 반투명으로 바뀔 때 200ms, 디깅 카드를 넘길 때 바탕색 450ms. 모두 색이라 넘침 없는 `--mb-ease-enter` 곡선을 쓴다.
+- 툴팁: 불투명도 + 2px 이동 150ms, 포인터는 400ms 뒤에 나타남.
+- 타일 hover 바탕, 커버·선반 hover 2~3px 떠오름.
+- 줄인 모션에서는 색 전환이 즉시 바뀌고 떠오름은 없다.
+
 ## Components
 
 모두 `frontend/src/components/ui/`에 있고 `index.js`로 묶여 나온다.
 
 ### Buttons
-차분하고 표준적이다. 높이 44px(`h-11`), 좌우 16px, 8px 라운드, 15px/600, 아이콘·텍스트 간격 8px.
-- **Primary:** 코발트 배경, 흰 글자. 영역마다 하나. hover는 딥 코발트.
-- **Secondary:** 서피스 배경 + 헤어라인 테두리, 잉크 글자. hover 서피스 2. '취소', '로그인', '곡 둘러보기'.
+알약 모양, 15px/600, 아이콘·글자 간격 8px, 누르면 `scale(.97)`.
+- **Primary:** 검정 `#111111` 바탕, 흰 글자, 높이 44px, 좌우 22px, 최소 폭 132px. 영역마다 하나. hover는 `#000`.
+- **Secondary:** 채움 `#f5f5f7` 바탕, 검정 글자. hover 진한 채움. '취소', '로그인', '미리듣기'(본문).
 - **Danger:** Secondary와 같되 글자가 경고 레드.
-- **Ghost:** 배경·테두리 없는 뮤트 글자. hover 서피스 2 + 잉크. '수정', '삭제', '다시 시도', 보관 해제. 보통 `h-9 px-3`로 줄여 쓴다.
-- **Loading / Disabled:** `loading`이면 회전 `LoaderCircle`과 함께 비활성, 비활성은 불투명도 50%와 `not-allowed` 커서. 진행 문구는 '저장 중'·'로그인 중' 형태.
+- **Ghost:** 바탕 없는 뮤트 글자. hover 채움 + 검정. '수정', '삭제', '다시 시도'. 보통 `h-9 px-3`.
+- **머리 주(Head Primary):** 높이 48px, 좌우 24px. `--mb-head-btn` 바탕 + `--mb-head-btn-ink` 글자 — 밝은 머리는 검정, 어두운 머리는 흰 바탕 + 검정 글자. 커버 색을 쓰지 않는다.
+- **머리 선(Head Line):** 높이 48px, 바탕 없음, `--mb-on-cover` 1.5px 안쪽 테두리와 글자. hover `--mb-on-cover-hover`.
+- **Loading / Disabled:** `loading`이면 회전 `LoaderCircle`과 함께 비활성, 비활성은 불투명도 50%와 `not-allowed` 커서.
 - `to`를 주면 `Link`로 렌더한다.
 
-### Cards / Containers
-`Card`: 서피스 배경, 8px 라운드, 기본 패딩 16px, 테두리·그림자 없음. `padded={false}`로 목록을 `divide-y divide-mb-border overflow-hidden`과 함께 담는다. `ReviewCard`, `EmptyState`, 랜딩 기능 항목, 게시글 행이 같은 껍데기를 쓴다.
+### Round Icon Button
+`RoundButton`: 글자 없는 원형 단추(좋아요·리스트에 담기·나중에 듣기·더 보기·공유).
+- 크기 44px(머리 안 48px), 아이콘 19px. 본문은 채움 바탕, 머리 안은 `--mb-on-cover-line` 테두리.
+- `label`이 필수 prop이고, 그 글을 `aria-label`과 `Tooltip`에 똑같이 쓴다. 켜짐 상태가 있는 단추(좋아요)는 `aria-pressed`를 함께 둔다. 숫자가 있으면 라벨에 넣는다('좋아요 12').
+- 메뉴를 여는 단추('더 보기')는 `aria-haspopup="menu"`와 `aria-expanded`.
+
+### Tooltip
+글자 없는 단추의 이름을 보여 준다.
+- 검정 `#111111` 면 + 흰 14px 글자, 반경 8px, 좌우 10px·상하 6px, 단추 아래 6px 가운데. 색 머리 안에서는 `--mb-head-btn` / `--mb-head-btn-ink`.
+- 포인터를 올리고 400ms 뒤, 키보드 초점은 즉시 나타난다. 벗어나거나 `Esc`를 누르면 닫힌다. 나타날 때 불투명도 + 2px 이동 150ms, 줄인 모션은 불투명도만.
+- 툴팁 글은 `aria-label`과 같고 낭독기에 두 번 읽히지 않게 `aria-hidden`이다. 터치 기기에서는 길게 누를 때만 보인다.
+
+### Tiles / Containers
+`Card`(타일): 채움 `#f5f5f7` 바탕, 18px 라운드, 기본 패딩 22px(모바일 18px), 테두리·그림자 없음. hover가 있는 타일은 진한 채움 쪽으로 한 단계. `padded={false}`로 줄 목록을 담을 때는 타일 대신 흰 바탕 + 헤어라인 줄을 쓴다. `ReviewCard`, `EmptyState`, 피드 항목이 같은 타일을 쓴다. 타일 안에 타일을 넣지 않는다.
+
+### Filter Chips
+선택된 칩은 검정 바탕 + 흰 글자, 선택 안 된 칩은 채움 바탕 + 검정 글자. 높이 36px 알약, 좌우 14px, 누름 영역은 44px까지 넓힌다. 여럿 중 하나를 고르는 칩은 `role="radio"`, 여러 개를 켜는 칩은 `aria-pressed`.
 
 ### Inputs / Fields
-- **Style:** 서피스 배경, 1px `input-border` 테두리, 8px 라운드, 좌우 12px, 높이 44px(텍스트 영역은 상하 8px), 15px, 자리표시자는 뮤트. 라벨은 위에 15px/600, 입력과 8px 간격. 모양은 `frontend/src/components/ui/fieldClass.js`의 `FIELD_CLASS` 하나에서 가져오고 높이·여백만 쓰는 곳에서 덧붙인다.
+- **Style:** 서피스 배경, 1px `input-border` 테두리, 12px 라운드, 좌우 14px, 높이 44px(텍스트 영역은 상하 8px), 15px, 자리표시자는 뮤트. 라벨은 위에 15px/600, 입력과 8px 간격. 모양은 `frontend/src/components/ui/fieldClass.js`의 `FIELD_CLASS` 하나에서 가져오고 높이·여백만 쓰는 곳에서 덧붙인다.
 - **Mobile size:** 768px 미만에서 입력 글자는 16px다(`FIELD_CLASS`의 `text-base md:text-body`, `.mb-textarea`의 미디어 쿼리). iOS Safari가 16px 미만 입력칸에 포커스하면 화면을 확대하고 되돌리지 않기 때문이다. 새 입력칸도 16px 아래로 내리지 않는다.
 - **Search:** 곡 찾기 입력은 높이 48px 서피스 바탕·테두리 없음, 상단 내비 검색은 높이 44px 페이지 회색 바탕. 둘 다 왼쪽 돋보기 아이콘, `role="search"`. 두 입력은 3:1 테두리 규칙의 예외다. 돋보기 아이콘과 자리표시자로 식별하며, 새 입력칸은 이 예외를 따르지 않는다.
-- **Focus:** 전역 `:focus-visible` 코발트 2px 외곽선, 2px 간격. 탭·내비 항목처럼 가장자리에 붙은 요소는 오프셋 -2px.
+- **Focus:** 전역 `:focus-visible` 검정 `#111111` 2px 외곽선, 2px 간격. 어두운 색 머리 안에서는 `--mb-on-cover`(흰색) 외곽선. 탭·내비 항목처럼 가장자리에 붙은 요소는 오프셋 -2px.
 - **Error:** 필드 아래 14px 경고 레드 문구(`ErrorNotice`, `role="alert"`). `alert()`는 쓰지 않는다.
 
 ### Navigation
@@ -377,7 +509,7 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 - **RatingHistogram:** 높이 96px에 10개 세로 막대(0.5점~5.0점, API `distribution` 10칸 배열). 앰버, 평가가 없으면 12% 높이의 헤어라인 회색. 값이 있으면 최대값 대비 비율(최소 6%, 0이면 2%). 아래에 '0.5★ … 5★' 축, 막대 툴팁은 "3.5점 · n명", 전체를 하나의 요약 문구(10칸)로 읽어 준다. 막대 등장은 `.mb-bar`(아래에서 자라는 scaleY, 300ms)이고 `prefers-reduced-motion`이면 끈다. 사이트에서 저절로 재생되는 유일한 모션이다.
 
 ### Cover Art / Cover Card
-`CoverArt`는 정사각형, 4px 라운드, `loading="lazy"`, 로드 실패 시 플레이스홀더로 대체. 첫 화면의 가장 큰 이미지인 곡·앨범 `DetailHero` 커버만 `priority`(`loading="eager"` + `fetchpriority="high"`)로 먼저 받는다. `CoverCard`는 커버 + 제목(600, 2줄 말줄임) + 아티스트(14px 뮤트) + 통계 줄(앰버 별 · 평균 · '리뷰 N' 또는 '리뷰 없음')을 세로로 쌓은 링크 카드로, 카드 면 없이 바탕 위에 놓인다.
+`CoverArt`는 정사각형, 10px 라운드(작은 목록 썸네일 6px), 그림자는 Elevation & Depth의 커버 그림자, `loading="lazy"`, 로드 실패 시 플레이스홀더로 대체. 첫 화면의 가장 큰 이미지인 `CoverHead` 커버만 `priority`(`loading="eager"` + `fetchpriority="high"`)로 먼저 받는다. `CoverCard`는 커버 + 제목(600, 2줄 말줄임) + 아티스트(14px 뮤트) + 통계 줄(앰버 별 · 평균 · '리뷰 N' 또는 '리뷰 없음')을 세로로 쌓은 링크 카드로, 카드 면 없이 바탕 위에 놓인다.
 
 ### List Card / List Row
 - **ListCard:** 서피스 카드(12px 패딩, 8px 라운드, 호버에서만 `surface-2`). 위에 커버 네 칸을 4px 간격 한 줄로 놓고(겹치지 않음, 비는 칸은 `mb-bg` 빈 정사각형), 아래에 제목(600, 2줄 말줄임)과 14px 뮤트 메타 한 줄('작성자 · 순위 · 12개 · 좋아요 3')을 둔다. 항목이 없으면 메타는 '항목 없음 · 나만 볼 수 있음'. 카드 전체가 링크이고 커버는 `aria-hidden`이다. 프로필·"담긴 리스트"는 2~3열 그리드, 피드는 활동 카드 안에 같은 카드를 그대로 쓴다.
@@ -442,8 +574,11 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 ### Review Dialog
 네이티브 `<dialog>`(`showModal`), 폭 min(520px, 100%-32px)(대상 표시가 있으면 800px), 8px 라운드, 패딩 20px. 제목 17px/600(Lead), `RatingInput`, 한 줄 제목과 본문 입력, 카운터, 인라인 오류, 오른쪽 정렬 '취소'·제출 버튼. 처리 중에는 배경 클릭·Esc로 닫히지 않는다. 연 뒤 평점·제목·본문이 바뀌었으면 Esc·배경 클릭·닫기·취소·'다른 음악 고르기' 모두 `UnsavedDialog`('작성 중인 내용을 버릴까요?', Danger '버리고 닫기' / '계속 쓰기', 초점은 '계속 쓰기')를 먼저 띄우고, 바뀐 것이 없으면 바로 닫는다. 신고 창도 사유를 고르거나 내용을 쓴 뒤에는 같은 확인('신고를 그만둘까요?')을 거친다. 확인 창은 원래 대화상자 안이 아니라 형제로 렌더링한다. 안에 두면 확인 창의 `close`·`cancel` 이벤트가 React 트리를 따라 바깥 대화상자 처리기까지 전파된다. 제목·본문 입력(`.mb-textarea`)은 테두리 대신 서피스 2 채움과 1px `input-border` 고리(hover는 `text-2`, 포커스는 코발트 + 워시 바깥 고리)로 Field Border Rule의 3:1을 지킨다. 대화상자가 열리면 첫 입력으로 포커스가 간다. 단 기존 평점으로 여는 수정은 선택된 별로 포커스를 옮긴다. 선택 안 된 첫 별(0.5점)에 포커스가 남으면 화살표 한 번에 기존 평점이 바뀐다. `showModal()`은 첫 포커스 요소로 포커스를 옮겨 React `autoFocus`를 덮으므로, 검색형 대화상자는 `showModal()` 직후 입력에 직접 `focus()`한다.
 
-### Detail Hero (Signature)
-`DetailHero`: 곡·앨범 상세의 머리. 16px 라운드 흰 면에 그 곡의 커버를 `opacity-30 blur-3xl saturate-150`으로 깔고 아래로 흰색에 녹아드는 그라데이션을 얹어, 대상마다 다른 첫인상을 준다. 면 전체가 `.mb-tint`라 안쪽 보조 글자는 반투명 잉크다. 왼쪽은 커버(곡 120→168px, 앨범 160→220px, 이 커버만 그림자) + 종류 표시('곡'·'발매 형태 · 연도', 형태는 '앨범'·'EP'·'싱글') + 32→44px 제목(앨범은 이름 끝의 ' - EP'·' - Single'을 뗀 이름) + 아티스트 링크 + 보조 줄, 오른쪽(lg 420px)은 `RatingPanel`(총 평가·평균·내 평점 3칸 `dl` + 평가한 사람 아바타 + 전폭 Primary). 커버 번짐 불투명도는 대비 근거가 있는 30%가 상한이다.
+### Cover Head (Signature)
+`CoverHead`(개편 전 `DetailHero`를 대신함): 화면 폭 전체를 칠하는 머리. 색은 위 Cover Head 절의 규칙으로 `useCoverTone`이 정하고 변수 7개를 자기 `style`에 넣는다. 상단 막대는 이 머리가 보이는 동안 같은 색이다.
+- 안쪽: 컨테이너 1200px. 커버 340px(모바일 70vw, 가운데) + 아래 정렬 제목 블록(Display XL 제목, 24px 아티스트 링크, 부제, 별 + 평균 + 리뷰 수·좋아요), 그 아래 머리 주 버튼 · 머리 선 버튼 · 둥근 아이콘 버튼, 맨 아래 탭.
+- 모바일: 가운데 정렬, 알약 두 개 한 줄 + 둥근 아이콘 버튼 한 줄.
+- 색이 아직 없으면 연회색으로 그리고, 커버 이미지는 `priority`로 먼저 받는다.
 
 ### Artist Hero
 `ArtistHero`: 아티스트 화면의 머리. 배경 사진(관리자 지정 또는 자동 수집)이 있으면 '뒤로' 줄 아래 화면 폭 전체 사진 띠(높이 `clamp(240px, 42vw, 480px)`, 라운드 없음, 다 받은 뒤 200ms 불투명도로 드러남)를 깔고, 띠 안쪽 아래에 원형 사진(160→176px) + 흰 이름 h1을 올린다. lg 이상은 오른쪽 320px에 흰 글자 통계 3칸(`StatTriplet onImage`, 라벨 `white/80`)과 전폭 Primary 평가 단추도 띠 위에 두고, 1024px 미만은 이름과 부딪히므로 그 묶음을 띠 아래 밝은 바탕으로 내린다. 배경이 없거나 불러오지 못하면 밝은 바탕의 기존 머리(사진 + 잉크색 이름 + 통계)다.
@@ -484,7 +619,11 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 ## Screens
 
 - **홈(로그인 전, 랜딩):** 히어로(h1 3줄 + 설명 + 검색 + '무료로 시작하기', 인기 리뷰가 있으면 `lg`에서 오른쪽에 리뷰 미리보기 2장) → '이렇게 씁니다' 3단계 → 최근 평가된 곡 그리드 → 최근 리뷰 3열과 그 아래 오른쪽 '리뷰 더 보기 >'(15px/500 링크 코발트, `/reviews`) → 서피스 마무리 블록.
-- **홈(로그인 후, 대시보드):** 1200px, h1은 `sr-only`. 본문 유동 | 340px 사이드의 2열. 본문은 작성 바 → '타임라인' 제목과 세그먼트 탭 '친구'/'전체' → 활동 카드(`FeedItem`) 목록과 Secondary '더 보기'. '친구'는 팔로잉의 활동, '전체'는 모든 사용자의 리뷰·글·리스트 활동이며 둘 다 시간 역순이다. 고른 탭은 기기에 기억하고, 고른 적이 없으면 팔로잉이 있을 때 '친구', 없을 때 '전체'로 연다. 인기 리뷰 탐색은 홈이 아니라 리뷰 화면(`/reviews`)이 맡는다. 사이드는 지금 인기 곡 · 인기 리스트 · 추천 사용자 · 커뮤니티 최근 글 패널.
+- **홈(로그인 후, 대시보드) — 개편 구조:** 색 머리 + 흰 본문. 시안 `home-mix.html`.
+  - 머리(`CoverHead`, 출처는 이번 주 디깅 다음 곡 → 지금 인기 곡 1위 → `#18181b`): 왼쪽은 보이는 h1(시간대 질문, 예: '오후엔 무엇을 듣고 있나요?') → 기록 시작 칸(곡·앨범 찾기 + 안쪽 머리 주 버튼 '바로 평가하기') → '새 리스트 만들기'. 오른쪽은 이번 주 디깅 카드(커버 3장 부채꼴 · 'N곡 중 M곡이 남았습니다.' · 진행 막대 · 다음 곡 · 머리 선 '이어서 듣기'). 디깅 카드의 상태(진행 중·다 들음·묶음 없음)는 지금 `DigEntry`를 따른다.
+  - 모바일 머리: 디깅 카드를 `48px 썸네일 + 곡명 + 이어서 듣기` 한 줄로 줄여, 390×844 첫 화면 안에 '지금 인기 곡' 제목과 커버 윗부분이 걸리게 한다.
+  - 본문: '지금 인기 곡' 선반(6곡, 사이드에서 본문으로 옮김) → 1200px 안의 본문 유동 | 340px 2열. 왼쪽은 '타임라인' 제목과 세그먼트 '친구'/'전체' → 활동 타일(`FeedItem`) 목록과 Secondary '더 보기'. 오른쪽은 인기 리스트 · 추천 사용자 · 커뮤니티 최근 글 줄 목록.
+  - 그대로인 동작: '친구'는 팔로잉의 활동, '전체'는 모든 사용자의 리뷰·글·리스트 활동이며 둘 다 시간 역순이다. 고른 탭은 기기에 기억하고, 고른 적이 없으면 팔로잉이 있을 때 '친구', 없을 때 '전체'로 연다. 인기 리뷰 탐색은 홈이 아니라 리뷰 화면(`/reviews`)이 맡는다.
 - **곡 찾기:** h1 → 검색 입력 → 검색 대상 탭(곡/아티스트) → 검색어 없으면 '인기 앨범'(커버 그리드) 다음 '최근 평가된 곡', 있으면 결과 그리드(24곡씩 '더 보기') 또는 아티스트 목록 카드. 검색어는 URL에 연동된다.
 - **순위(`/rankings`):** 1200px. 뮤직보드 Charts 구성을 Wavespace 세계로 옮긴 화면이다. 상단 '음악' 메뉴의 순위 항목 여섯 개가 이 화면으로 온다.
   - 머리: h1(공용 틀의 20px/700)은 정렬마다 바뀐다('평점 높은 앨범' · '많이 평가된 곡' · '이번 주 인기 앨범'). 문서 제목도 h1과 같다. h1 아래에는 설명도 탭도 두지 않는다.
@@ -519,17 +658,23 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
   - 페이지: 20개씩, 아래 32px에 `Pagination`. 쪽 이동은 기록에 쌓여 뒤로 가기로 앞 쪽에 돌아오고, 조건 변경은 기록을 바꾸지 않고 1쪽으로 간다. 목록 머리가 화면 위로 지나가 있으면 목록 머리로 스크롤한다.
   - 상태 보존: 주소에 `?order=week|latest|oldest|highest|lowest&type=ALBUM|SONG&genre=&year=|decade=&page=`로 남고 기본값(인기 · 전체 · 1쪽)은 빠진다.
   - 불러오기·빈 결과: 바꾸는 동안 이전 목록을 흐리게 남기고(`aria-busy`) 처음에는 카드 스켈레톤 3장. 빈 결과는 경우마다 다르다: 없는 쪽이면 '첫 페이지로', 필터가 있으면 '필터 초기화', 이번 주가 비면 '인기 리뷰 보기', 리뷰가 아예 없으면 '곡 찾기'.
-- **곡 상세:** '{앨범} 앨범으로'(앨범이 없으면 '뒤로') 알약 → `DetailHero`(커버, '곡', 곡명, '{앨범}의 N번 트랙', 아티스트 링크, 통계 3칸, 평가한 사람, '리뷰 쓰기') → 탭 '홈'/'리뷰 N'. 홈은 정보 카드(히스토그램 + InfoGrid), 인기 리뷰, 연결된 영상과 오른쪽 액션 목록. 리뷰 탭은 760px 열에 정렬 세그먼트 탭 + 내 리뷰 + 리뷰 카드 목록.
-- **앨범 상세:** 곡 상세와 같은 골격('뒤로' 알약 → `DetailHero`(커버 · '발매 형태 · 연도'(예: 'EP · 2026') · 형태 표시를 뗀 앨범명 h1 · 아티스트 링크 · '12곡 · 52분 · 장르' 줄 · 통계 3칸 · '평가하기') → 탭 '홈'/'리뷰 N'). 홈 본문은 수록곡 카드(`AlbumTracklist`) → 정보 카드(히스토그램 + InfoGrid, 발매일을 알면 '발매일 2026년 11월 27일', 모르면 '발매 연도') → 인기 리뷰 3개 + '리뷰 더 보기', 사이드는 액션 목록 + Apple Music 배지 + '{아티스트}의 다른 앨범' 2×2 커버. 수록곡 카드는 TrackRow를 쓰고 디스크가 둘 이상이면 '디스크 N' 소제목으로 나눈다. 곡 상세도 같은 앨범의 수록곡 카드를 본문에 두고 현재 곡을 `aria-current`와 코발트 글자색으로 표시한다. 앨범 커버는 Apple CDN 주소의 크기 치환(100x100 → 300x300)만 하고 자르거나 효과를 주지 않는다.
-- **아티스트:** `ArtistHero`(배경 사진이 있으면 화면 폭 사진 띠 위의 사진 · 이름 h1 · 통계 3칸 · 평가 단추, 없으면 밝은 바탕 머리) → 탭 홈 / 앨범 / 공연(주소 `?tab=albums|concerts`, 다른 화면에 다녀와도 탭 유지). 홈은 인기 곡(TrackRow 목록 카드) → 공연 중·예정 공연이 있으면 '다가오는 공연' ConcertRow 최대 3개(제목 화살표는 공연 탭) → 앨범(뮤직보드 디스코그래피 구성: 흰 카드 안 2 / sm 4열에 최대 8장, 커버 아래 가운데 정렬로 제목 한 줄과 '앨범 · 2024'(이름 끝 ' - Single'·' - EP'는 떼고 '싱글'·'EP'로 표시), 제목 화살표는 앨범 탭). 앨범 탭도 같은 카드에 전부. 공연 탭은 '다가오는 공연' 포스터 격자(2/3/4열, 카드의 아티스트 줄 없음) + KOPIS 출처 → '지난 세트리스트'('총 N개', SetlistRow 20개씩, Secondary '더 보기', '{아티스트} setlists on setlist.fm'). 서버에 setlist.fm 키가 없거나 아티스트의 MusicBrainz ID를 모르면 세트리스트 구역을 숨긴다. 오른쪽 320px '정보' 카드는 탭과 상관없이 그대로다.
+- **곡 상세 — 개편 구조:** 색 머리(곡 커버) + 흰 본문, 오른쪽 액션 사이드바 없음. 시안 `mix-c2-a.html`.
+  - 머리: '‹ {앨범} 앨범으로'(앨범이 없으면 '‹ 뒤로') → 커버 340px | 아래 정렬 제목 블록(Display XL 곡명 · 아티스트 링크 · '{앨범} 수록 · 연도 · 길이 · 장르' · 별 + 평균 + '리뷰 N개 · 좋아요 N') → 머리 주 '리뷰 쓰기' · 머리 선 '미리듣기' · 둥근 버튼 넷(좋아요 · 리스트에 담기 · 나중에 듣기 · 더 보기, 각각 툴팁과 `aria-label`). '더 보기' 메뉴에는 들은 날 기록과 링크 복사가 들어간다. 맨 아래 탭 '홈'/'리뷰 N'.
+  - 홈 탭: 평가 및 리뷰(큰 평균 | 분포 10줄 | 내 평점 바로 별점, 그 아래 인기 리뷰 타일 3개와 '모두 보기') → 수록곡 + 정보 2열(`minmax(0,1fr) 340px`. 왼쪽은 같은 앨범 수록곡으로 현재 곡을 `aria-current`와 600 검정으로 표시, 오른쪽은 정보 줄 목록과 Apple Music 링크) → 이 곡이 담긴 리스트 선반. 연결된 영상과 '이 곡이 나온 글'은 이 사이의 한 열 섹션이고, 정확한 순서는 1단계 구현 때 정해 결정 기록에 남긴다.
+  - 리뷰 탭: 760px 열에 정렬 세그먼트 + 내 리뷰 + 리뷰 타일 목록(그대로).
+- **앨범 상세 — 개편 구조:** 곡 상세와 같은 문법. 사이드바 없음, 수록곡이 중심.
+  - 머리: '‹ 뒤로' → 커버 | 형태 표시를 뗀 앨범명(Display XL) · 아티스트 링크 · '{발매 형태} · 연도 · 12곡 · 52분 · 장르'(예: 'EP · 2026 · …'. 제목 위 줄에 따로 두지 않음) · 별 + 평균 + 리뷰 수 → 머리 주 '평가하기' · 지금 앨범 액션 목록의 동작을 둥근 버튼과 '더 보기' 메뉴로 옮긴 것 → 탭 '홈'/'리뷰 N'.
+  - 홈 탭: 평가 및 리뷰 → 수록곡 + 정보 2열(왼쪽 수록곡 `AlbumTracklist`, 디스크가 둘 이상이면 '디스크 N' 소제목. 오른쪽 340px 정보: 발매일을 알면 '발매일 2026년 11월 27일', 모르면 '발매 연도', 장르, Apple Music 링크) → '{아티스트}의 다른 앨범' 선반.
+  - 앨범 커버는 Apple CDN 주소의 크기 치환(100x100 → 300x300)만 하고 자르거나 효과를 주지 않는다.
+- **아티스트 — 개편 구조(머리만):** 배경 사진이 있으면 지금의 `ArtistHero` 사진 띠(화면 폭 사진 위의 사진 · 이름 h1 · 통계 3칸 · 평가 단추, 어두운 막 + 흰 글자)를 그대로 쓴다. 배경 사진이 없을 때만 `CoverHead`(아티스트 사진 → 대표 앨범 커버 → 연회색에서 색, 같은 구성)를 쓴다. 이전의 '밝은 바탕 머리'는 없어진다. 그 아래 탭 홈 / 앨범 / 공연(주소 `?tab=albums|concerts`, 다른 화면에 다녀와도 탭 유지). 홈은 인기 곡(TrackRow 목록 카드) → 공연 중·예정 공연이 있으면 '다가오는 공연' ConcertRow 최대 3개(제목 화살표는 공연 탭) → 앨범(뮤직보드 디스코그래피 구성: 흰 카드 안 2 / sm 4열에 최대 8장, 커버 아래 가운데 정렬로 제목 한 줄과 '앨범 · 2024'(이름 끝 ' - Single'·' - EP'는 떼고 '싱글'·'EP'로 표시), 제목 화살표는 앨범 탭). 앨범 탭도 같은 카드에 전부. 공연 탭은 '다가오는 공연' 포스터 격자(2/3/4열, 카드의 아티스트 줄 없음) + KOPIS 출처 → '지난 세트리스트'('총 N개', SetlistRow 20개씩, Secondary '더 보기', '{아티스트} setlists on setlist.fm'). 서버에 setlist.fm 키가 없거나 아티스트의 MusicBrainz ID를 모르면 세트리스트 구역을 숨긴다. 오른쪽 320px '정보' 카드는 탭과 상관없이 그대로다.
 - **세트리스트 상세:** 760px 한 열. '‹ 뒤로'(바로 들어왔으면 '‹ {아티스트}'로 그 아티스트의 공연 탭) → h1 '{아티스트} 세트리스트'(아티스트 이름은 공연 탭 링크, 28→40px) → 달력(날짜 17px/600) · 핀('공연장, 도시, 국가') · 경로 아이콘(투어) 줄 → '곡 N개 · 녹음 재생 M개 · Wavespace에 있는 곡 K개'(14px) → setlist.fm 메모(서피스 상자) → 세트마다 20px 소제목('세트 1 · {원문 이름}', '본 공연', '앙코르 N')과 곡 행 묶음 → 위 헤어라인 아래 '{아티스트} setlist on setlist.fm'과 'setlist.fm에서 고칠 수 있음' 안내. 형식이 틀리거나 없는 ID는 404 화면, 호출 제한·일시 오류는 인라인 오류와 '다시 시도'.
 - **커뮤니티 목록:** 1200px, h1 → 게시글 행 카드(아바타 · 배지 + 제목 · 본문 2줄 · 곡을 첨부했으면 `AttachedSongCard` · 작성자와 상대 시간 · 좋아요·댓글 수) 무한 스크롤, 공용 틀의 오른쪽 300px 사이드(상단 고정)에 정렬(lg 이상은 '정렬 기준 최신순 ▾' `FilterDisclosure`, 지우기 없음 / lg 미만은 최신·인기 세그먼트) · '글쓰기' · '요즘 이야기되는 곡'(제목 아래 14px 뮤트 '최근 30일', 최근 30일 동안 곡을 첨부해 글을 쓴 사람이 2명 이상인 곡을 쓴 사람 수 순으로, 행 끝은 'N명', 1~3위 번호만 코발트 워시, 해당 곡이 없으면 카드 숨김). **글 상세:** 760px 열. **글쓰기:** 내비 아래 작성 바('커뮤니티' · '새 글' · Primary '등록') → 760px 열의 흰 시트 한 장(첨부 곡 카드 → 28px 제목 → 17px 본문) → 시트 아래에 붙는 도구줄('곡 첨부'). 곡 분류 탭은 없고 곡 첨부는 선택이다.
 - **리스트 탐색:** 1200px, 뮤직보드 Top Lists 구성이다.
   - 왼쪽: h1('인기 리스트'/'최근 리스트') → 흰 판 하나를 헤어라인으로 나눈 `ListFeedCard` 피드(카드 사이 간격 없음, `OtherLists`와 같은 짜임) → '더 보기'. 커버 띠는 3장 이하면 겹치지 않고 6px 간격으로 나란히 둔다.
   - 오른쪽 300px(공용 틀): '정렬 기준 인기순 ▾' 펼침 카드(`FilterDisclosure`, 인기순/최신순, URL `?sort=recent`, 지우기 없음) 아래 12px에 커뮤니티 '글쓰기'와 같은 전폭 Primary '+ 리스트 만들기' 단추만 둔다. 설명 문구는 두지 않는다.
   - lg 미만: '필터' 제목 없이 `InlineSelect` 정렬과 '리스트 만들기'가 제목과 목록 사이에 한 줄로 온다.
-- **리스트 상세:** 1200px 2열이다. 뮤직보드의 'I'm feeling lucky'와 리액션 스티커는 제외했다.
-  - 왼쪽 머리: '← 리스트' 줄 아래 사이드 판과 같은 흰 판(8px 라운드, 1px 헤어라인, 16/24px 패딩) 한 장. 배너가 있으면 판 맨 위 16:5 와이드 배너, 없으면 왼쪽 대표 커버(sm 이상 176px, 모바일 88px. 항목 4개 이상은 2×2 모자이크, 1~3개는 첫 커버, 0개는 옅은 음표 자리)와 첫 커버의 아주 옅은 색 번짐(8%). 오른쪽은 32px 아바타 + 작성자 / '날짜 업데이트 · 항목 N개' → 17→28px h1 → '순위 리스트 · 비공개' 표시 → 설명(60ch, 3줄 말줄임 + 더 보기). 모바일은 커버 옆에 작성자·제목, 설명은 그 아래 전체 폭이다. 통계 상자는 두지 않고, 좋아요 수는 동작 단추에, 댓글 수는 댓글 제목에만 한 번씩 보인다.
+- **리스트 상세 — 개편 구조(머리만):** 머리 아래 본문은 1200px 2열이다. 'I'm feeling lucky'와 리액션 스티커는 두지 않는다.
+  - 머리 우선순위: R2 커스텀 배너가 있으면 '← 리스트' 줄 아래 16:5 와이드 배너를 그대로 보여 주고, 그 아래 글은 흰 머리다(색 머리 없음). 배너가 없을 때만 `CoverHead`(첫 항목 커버 색 → 연회색)이고, 왼쪽 대표 커버(sm 이상 176px, 모바일 88px. 항목 4개 이상은 2×2 모자이크, 1~3개는 첫 커버, 0개는 옅은 음표 자리)를 머리 안에 둔다. 이전의 흰 판과 첫 커버 8% 색 번짐은 없어진다. 머리 글은 32px 아바타 + 작성자 / '날짜 업데이트 · 항목 N개' → 17→28px h1 → '순위 리스트 · 비공개' 표시 → 설명(60ch, 3줄 말줄임 + 더 보기). 모바일은 커버 옆에 작성자·제목, 설명은 그 아래 전체 폭이다. 통계 상자는 두지 않고, 좋아요 수는 동작 단추에, 댓글 수는 댓글 제목에만 한 번씩 보인다.
   - 머리 아래(24/32px): 상자 없는 항목 막대 → 격자 또는 목록(30개씩, 한 페이지면 페이지 이동 숨김) → 댓글. 격자는 리스트 순서로 볼 때만 커버 왼쪽 위에 반투명 검정 번호 배지(밝은 커버에서도 읽힘)를 두고, 커버 오른쪽 아래 미리듣기 단추는 마우스를 올렸을 때·초점·재생 중에만 보인다(터치 기기는 늘 보임). 막대는 sm 이상에서 정렬·종류·장르·발매 연도 드롭다운과 보기 전환이 한 줄, sm 미만에서 정렬 + '필터' 단추 + 보기 전환 한 줄이다. 좁은 화면의 필터는 하단 시트(`OptionList` 묶음, '초기화' + '항목 N개 보기')에서 고르고, 적용 중인 필터 수를 단추에 표시한다.
   - 관리 동작: 작성자는 편집·삭제, 그 외는 신고. 모든 폭에서 '← 리스트' 줄 오른쪽이고 삭제 확인 중에는 편집을 숨긴다. lg 미만은 설명 아래에 좋아요·링크 복사(공유 가능 기기는 공유) 한 줄을 둔다.
   - 오른쪽 340px: `ActionList`(좋아요 N · 링크 복사. 공유 시트는 모바일 동작 줄에만)와 '{작성자}의 다른 리스트 >'(사이드용 `ListFeedCard` 최대 3개, 화살표는 작성자 프로필의 리스트 탭). **리스트 편집기:** 1200px · 거터 16/24px. '← 리스트' 고스트 단추 바로 아래 28px h1(위 16px), 24px 아래에 lg 이상 `minmax(0,1fr) | 360px` 2열(열 간격 24px).
@@ -537,12 +682,13 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
   - 오른쪽: '정보' 제목 아래 12px에서 왼쪽 검색칸과 같은 높이로 시작하는 흰 카드 한 장(8px 라운드, 20px 패딩). 순서는 배너 → 설정 → 제목·설명 → 전폭 저장.
   - 배너(`ListBannerPicker`): 16:9 점선 칸(이미지 아이콘 · '배너 이미지 선택' · '끌어다 놓거나 눌러서 고르기 · 5MB 이하'). 끌어 오는 동안 코발트 테두리와 accent-soft 바탕. 고르면 칸을 꽉 채운 `object-cover` 미리보기와, 포인터를 올리거나 초점이 오면(터치 기기는 늘) 40% 검정 덮개 위 '변경'·'삭제' 흰 단추. 이미지가 아니거나 5MB를 넘으면 칸 아래 오류 문구. 저장 시 Cloudflare R2 업로드/삭제 API(`/api/lists/{id}/banner`)와 연동되어 리스트 상세 상단에 배너를 표시한다.
 - **디깅(`/dig`, `/dig/weekly`, `/dig/saved`):** 1장씩 카드 스와이프·키보드(`←` 넘기기, `↑` 평가, `→` 담기, `Z` 되돌리기)로 취향 기반 추천 곡을 탐색하는 화면. 카드마다 추천 근거(비슷한 아티스트, 친구·취향 이웃, 리스트 링크 등)와 30초 미리듣기 재생 바를 제공하며, 모바일 하단 액션 바를 통해 한 손 조작을 지원한다. 주간 디깅(`/dig/weekly`)은 이번 주 추천 묶음을 요약·재청취할 수 있고, 담은 곡(`/dig/saved`)은 저장한 곡을 모아 평가·관리한다.
+  - 개편 구조(바탕): 카드 뒤 페이지 바탕을 지금 카드 커버 색(The Muted Cover Rule과 무채색 폴백 그대로)으로 칠하고, 카드를 넘길 때 450ms(`--mb-ease-enter`, 넘침 없음)로 전환한다. 줄인 모션에서는 즉시 바뀐다. 바탕 위 글자·버튼은 The Contrast Flip Rule을 따르고 카드 자체는 흰 면이다. 다음 카드 색은 미리 계산해 둔다.
 - **오류 경계·대화상자·모바일 하단 내비:** 전역 `ErrorBoundary`가 렌더링 예외를 한국어 복구 화면으로 감싼다. 모든 모달·바텀 시트·전체 화면 대화상자는 공용 `DialogShell`(`body:has(dialog[open])` 스크롤 잠금 포함)로 통일한다. 모바일(`md` 미만)은 하단 5탭 바(`MobileBottomNav`: 홈·찾기·평가·커뮤니티·나)와 확장형 `PlayerBar` 시트가 `--mb-bottom-nav-h` + `--mb-player-h` 변수로 간격을 맞춘다.
   - 설정: '비공개 리스트'·'내 프로필에 고정'을 한 줄 2칸(둘째 칸은 글자 폭), 그 아래 '리스트에 순위 표시'. 설명 문구는 라벨 옆 18px `CircleHelp` 단추의 말풍선(잉크 바탕 14px 흰 글자, 설정 묶음 위에 카드 폭으로 뜸)으로만 보이고 체크칸의 `aria-describedby`로 읽힌다. 말풍선은 마우스를 올리거나 초점이 오면 열리고, 말풍선 위로 포인터를 옮겨도 유지되며(단추에서 벗어난 뒤 300ms 여유), 어느 상태든 Esc로 닫힌다(WCAG 1.4.13). 한 번에 하나만 열린다. 터치는 초점으로만 여닫는다.
   - 제목·설명칸: 흰 카드 위 흰 칸이라 입력 테두리(`--mb-input-border`, 3:1)로 경계를 보이고, 포인터를 올리면 `text-2`, 초점은 코발트 테두리 + 3px accent-soft 고리. 제목이 비었는데 저장하면 테두리가 위험색. 오른쪽 열은 화면 높이 840px 이상에서만 상단 고정해 낮은 화면에서 저장 버튼이 가려지지 않는다. 저장하지 않고 나가면 확인 대화상자.
 - **공연 탐색:** 1200px. h1 '공연'(28→40px) + 'KOPIS에 등록된 국내 대중음악 공연입니다.' → 밑줄 탭(다가오는 공연 / 공연 중 / 지난 공연) → 도구 막대(검색 · 기간 칩 · '지역 ▾', lg 이상은 오른쪽 끝에 '공연 N개'와 '필터 초기화') → 포스터 격자(2 / sm 3 / md 4 / lg 5열, 행 간격 32px, 20개씩) → 페이지 이동 → KOPIS 출처. 조건은 주소에 남고 기본값은 빠진다. 빈 상태는 탭별 문구, 필터가 걸렸으면 '조건에 맞는 공연이 없습니다' + '필터 초기화'.
 - **공연 상세:** 1200px. '‹ 공연' → 머리(포스터 120 / sm 220 / lg 280px + 상태 배지 · h1 24→32→40px · 달력 아이콘 기간 17px/600 · 핀 아이콘 '지역 · 공연장' + '네이버 지도' · 아티스트 칩) → lg에서 본문 유동 | 340px 사이드. 사이드는 '예매처'(지난 공연은 숨김, 모바일은 본문보다 먼저), 본문은 '공연 정보' 카드(ConcertMeta)와 공연 중·지난 공연의 '이 공연의 세트리스트'(SetlistRow, 따로 불러오고 실패해도 나머지는 그대로, 서버에 키가 없으면 숨김). 상세를 아직 못 받은 공연은 카드 위에 안내 한 줄. 주소 형식이 틀리거나 없는 공연은 404 화면.
-- **프로필:** 1200px(상단 내비·홈과 같은 폭과 거터라 좌우 끝선이 맞음). 머리(`ProfileHeader`)는 뮤직보드 프로필과 인스타그램 프로필의 배치를 옮겼다. 내비 바로 아래 전폭 서피스 띠(하단 헤어라인, 위아래 40px · md 이상 56px)이고 안쪽만 1200px 컨테이너다. 왼쪽은 128px 아바타(640px 미만 88px)와 이름(28px → sm 36px/700) · 소개(15px 뮤트, 없으면 '아직 소개글이 없습니다.') · 팔로워/팔로잉 수 한 덩어리를 아바타 높이 가운데에 맞추고, 오른쪽은 `StatTriplet`(칸마다 96px, 내 프로필 리뷰·좋아요한 곡·들은 기록·게시글 4칸, 남의 프로필 리뷰·들은 기록·게시글 3칸)과 그 아래 20px에 48px 높이 전폭 동작 단추(내 프로필은 Secondary '프로필 수정'과 '선호 장르 바꾸기', 남의 프로필은 팔로우). 768px 미만은 아바타·이름 줄 아래로 통계와 단추가 전폭으로 내려온다. 로딩 중에는 같은 모양의 스켈레톤 띠. 띠 아래 회색 본문은 32px 뒤 최애(최근 활동과 같은 격자 `grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6`이라 네 칸이 왼쪽부터 최근 활동 표지와 같은 크기) → 최근 활동 → 탭 리뷰 / 좋아요한 곡 / 보관함 / 게시글 / 리스트 / 설정. 설정은 `ProfileSettings`(프로필 수정, 위험 영역 '회원 탈퇴'는 제목이 경고 레드).
+- **프로필 — 개편 구조(머리만):** 1200px(상단 내비·홈과 같은 폭과 거터라 좌우 끝선이 맞음). 머리(`ProfileHeader`)는 `CoverHead` 색 머리다. 색은 최애 4선 1번 곡 커버에서 뽑고, 최애가 비었으면 연회색 `#f3f4f6`이다. 이전의 서피스 띠와 하단 헤어라인은 없어지고, 위아래 40px · md 이상 56px 여백과 안쪽 1200px 컨테이너는 그대로다. 아래 배치 설명은 유효하되 동작 단추는 머리 버튼으로 읽는다(남의 프로필 '팔로우'는 머리 주, '프로필 수정'·'선호 장르 바꾸기'는 머리 선). 왼쪽은 128px 아바타(640px 미만 88px)와 이름(28px → sm 36px/700) · 소개(15px 뮤트, 없으면 '아직 소개글이 없습니다.') · 팔로워/팔로잉 수 한 덩어리를 아바타 높이 가운데에 맞추고, 오른쪽은 `StatTriplet`(칸마다 96px, 내 프로필 리뷰·좋아요한 곡·들은 기록·게시글 4칸, 남의 프로필 리뷰·들은 기록·게시글 3칸)과 그 아래 20px에 48px 높이 전폭 동작 단추(내 프로필은 Secondary '프로필 수정'과 '선호 장르 바꾸기', 남의 프로필은 팔로우). 768px 미만은 아바타·이름 줄 아래로 통계와 단추가 전폭으로 내려온다. 로딩 중에는 같은 모양의 스켈레톤 띠. 띠 아래 회색 본문은 32px 뒤 최애(최근 활동과 같은 격자 `grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6`이라 네 칸이 왼쪽부터 최근 활동 표지와 같은 크기) → 최근 활동 → 탭 리뷰 / 좋아요한 곡 / 보관함 / 게시글 / 리스트 / 설정. 설정은 `ProfileSettings`(프로필 수정, 위험 영역 '회원 탈퇴'는 제목이 경고 레드).
 - **로그인·회원가입:** `AuthCard` 432px 가운데, 로고 → 흰 카드(24px 패딩, h1 24px) → 소셜 버튼 → '또는' 구분선 → 필드 → 전폭 Primary → 카드 아래 안내 링크. 소셜 버튼은 `GET /api/auth/providers`에 있는 제공자만 보이고, 응답을 받기 전이나 실패하면 버튼과 구분선 모두 없다. 로그인으로 돌아온 `oauthError`는 `ErrorNotice`로 한 번 보이고 주소에서 지운다.
 - **소셜 로그인 버튼:** 높이 48px 전폭 앵커(브라우저 이동이라 `<a>`), 구글 → 네이버 → 카카오 순서로 쌓고 간격 8px. 구글은 공식 Light 버튼 색(흰 바탕·#747775 테두리·#1f1f1f 글자)과 공식 로고, 문구 '구글로 계속하기'. 네이버는 공식 한국어 버튼 이미지(문구 '네이버 로그인')를 비율 그대로 쓰고, 보이는 문구와 접근 이름이 어긋나지 않도록 `alt`는 이미지 속 문구 그대로 '네이버 로그인'으로 둔다. 카카오는 카카오 로그인 디자인 가이드 수치(바탕 #FEE500, 검정 말풍선 심볼, 85% 검정 15px/500 문구 '카카오 로그인')로 직접 그린다. 색은 `index.css`의 `--social-google-*`·`--social-kakao-*` 토큰으로만 둔다. **제공자 가이드가 정한 색이라 코발트 단일 강조색 규칙의 예외**이며, 새 제공자를 더할 때도 공식 가이드를 그대로 따르고 소셜 버튼과 제공자 표시(가입 화면·계정 연결의 작은 마크) 밖으로 번지게 하지 않는다.
 - **소셜 콜백·가입:** `/auth/callback`은 `AuthCard` 안의 짧은 로딩 문구(`role="status"`)뿐이고 앱 시작의 세션 복구 결과를 기다려 이동한다. `/signup/social`은 `AuthCard`에 '{제공자} 계정으로 가입' 제목, 받은 이메일 읽기 전용 표시, 추천 아이디가 채워진 아이디 입력, 동의 3개, 전폭 '가입하기'. 10분이 지나면 '가입 시간이 지났어요' 안내와 '로그인 화면으로 이동'.
@@ -557,30 +703,32 @@ Meta(14px)와 Badge(12px)는 Tailwind 기본 `text-sm`·`text-xs`(기본 줄 높
 ## Do's and Don'ts
 
 ### Do:
-- **Do** 바탕은 `mb-bg`, 카드는 `mb-surface`로 두고 구분은 바탕색 차이로 한다.
-- **Do** 글자 강조에는 `mb-accent-text`, 면에는 `mb-accent`, 입력칸 테두리에는 `mb-input-border`를 쓴다.
-- **Do** 버튼은 44px 높이, 8px 라운드의 Primary / Secondary / Danger / Ghost 네 종류만 쓴다. 영역마다 Primary는 하나.
-- **Do** 오류는 `ErrorNotice`(인라인, `role="alert"`)로 보이고, 빈 상태는 `EmptyState`, 로딩은 `Skeleton`으로 각각 실제 문구와 함께 설계한다.
-- **Do** 로그인이 필요한 동작은 `/login`으로 보내되 `state: { from: location }`을 넘겨 로그인 후 원래 위치로 돌려보낸다.
-- **Do** 아이콘은 `lucide-react`만 쓰고 장식 아이콘에는 `aria-hidden="true"`를 준다.
-- **Do** 한국어 문장 표기의 라벨과 `word-break: keep-all`을 유지하고, 긴 본문은 68ch로 제한한다.
-- **Do** 새 화면 폭은 1200 / 960 / 760 중에서 고른다.
-- **Do** 그리드는 기본 열을 `grid-cols-1`로 두고 넓은 화면의 유동 열은 `minmax(0,1fr)`로 써서, 말줄임 제목이 열을 넓히지 않게 한다.
+- **Do** 커버가 있는 화면은 커버 색 머리 + 흰 무채색 본문으로 짜고, 커버가 없는 화면은 흰 머리 + 같은 본문으로 짠다.
+- **Do** 머리 색은 `useCoverTone`으로 정하고 원색은 The Muted Cover Rule로 눌러 쓴다. 무채색 커버는 `#f3f4f6` / `#18181b`.
+- **Do** 머리 글자·아이콘·버튼은 면 명도로 검정/흰색을 골라 4.5:1 이상을 지킨다.
+- **Do** 주 버튼·활성 탭·선택 칩·재생 단추는 검정. 어두운 머리 위 주 버튼만 흰 바탕 + 검정 글자.
+- **Do** 카드는 회색 채움 타일(18px), 목록은 1px 헤어라인 줄로 나눈다.
+- **Do** 글자 없는 둥근 단추에는 `aria-label`과 같은 문구의 툴팁을 단다.
+- **Do** 보조 글자는 `--mb-text-2`(`#6e6e73`)만 쓰고, 메타는 14px 이상으로 둔다.
+- **Do** 아이콘은 lucide-react 선 아이콘 하나의 굵기로 쓴다.
+- **Do** 빈 상태·로딩·오류를 모든 화면이 같은 부품(`EmptyState`, `Skeleton`, `ErrorNotice`)으로 갖춘다.
+- **Do** 모든 전환은 줄인 모션에서 즉시 바뀌게 한다.
 
 ### Don't:
-- **Don't** `alert()`를 쓰지 않는다. 확인·오류는 모두 화면 안에 인라인으로 둔다.
-- **Don't** 이모지나 글리프 문자를 아이콘 대신 쓰지 않는다.
-- **Don't** 대문자 eyebrow, 넓은 자간, 장식 라벨을 쓰지 않는다.
-- **Don't** 카드·버튼·팝오버·흰 면 위의 커버에 그림자를 쓰지 않는다. 그림자는 상세 히어로의 커버 하나뿐이다.
-- **Don't** 두 번째 강조색이나 그라데이션, 색 배경 면을 추가하지 않는다. 상태 배지도 코발트의 진하기로만 구별한다. 커버 번짐(히어로·첨부 곡 카드)은 커버가 정하는 데이터 색이라 예외이며, 그 위 글자는 `.mb-tint`로 대비를 지킨다. 수록곡 접힘 안개(`.mb-fog-bottom`)도 예외다. 색을 칠하지 않고 목록의 불투명도만 아래 80px에서 줄이는 마스크라 서피스·다크 모드와 무관하다. 아티스트 사진 띠의 어두운 막(`.mb-banner-scrim`)도 예외다. 색을 더하지 않는 검정 알파 막이고 사진 위 흰 글자 대비를 받치는 용도로만 쓴다.
-- **Don't** 메타 글자를 14px 아래로 내리지 않는다. 12px는 Badge 크기로 정한 곳에만 쓴다.
-- **Don't** 화면이 저절로 움직이게 하지 않는다. 자동 재생은 히스토그램 막대 등장, 로딩 중 로고 파형, 미리듣기 재생 중 막대뿐이고, 나머지 모션은 누르거나 올리거나 값이 바뀔 때만 재생한다. 스프링 프리셋 밖의 값을 컴포넌트마다 새로 만들지 않고, 목록 항목마다 순차 등장시키지 않으며, 색·불투명도에는 넘침을 주지 않고, 버튼을 원이나 알약으로 바꾸지 않으며, 글자가 떨어지거나 흩어지는 연출을 쓰지 않는다. 모션 라이브러리 의존성은 추가하지 않는다.
-- **Don't** 좋아요의 눌림 상태를 추측해 표시하지 않는다. 리뷰·게시글·리스트는 서버 응답의 `liked`를 그대로 쓰고, 응답에 `liked`가 없는 곳은 눌림 표시 없이 개수만 보인다.
-- **Don't** 이전 `--mmo-*` 토큰, 크림·테라코타·초록 팔레트, Manrope, `.song-page` 범위 토큰을 쓰지 않는다.
+- **Don't** 커버 원색을 그대로 머리에 칠하거나 커버 추출 색을 버튼·링크·글자에 쓰지 않는다.
+- **Don't** 그라데이션, 글로우, 두 번째 강조색을 쓰지 않는다. 색 면은 커버 머리와 디깅 바탕뿐이다.
+- **Don't** 코발트를 로고 파형 밖에서 쓰지 않는다.
+- **Don't** 카드·타일·버튼·칩에 그림자나 테두리를 두지 않는다. 타일 안에 타일을 넣지 않는다.
+  예외는 셋이다. 색 머리 안의 머리 선 버튼(Head Line)과 둥근 아이콘 버튼은 `--mb-on-cover-line` 1.5px 안쪽 테두리로 모양을 드러낸다(채움을 쓰면 머리 색과 겹쳐 버튼이 사라짐). 일반 입력칸은 `--mb-input-border` 1px 테두리다(The Field Border Rule). 세그먼트 활성 면은 아주 얕은 그림자다.
+- **Don't** 흐림(`backdrop-filter`)을 상단 막대·플레이어·모바일 하단 막대 밖에서 쓰지 않는다. 막대도 흰 95% 아래로 내리지 않는다.
+- **Don't** `#6e6e73`보다 옅은 회색 글자를 쓰지 않는다(`#86868b`은 흰 바탕 3.6:1).
+- **Don't** 화면이 저절로 움직이게 하거나 목록을 순차로 등장시키지 않는다.
+- **Don't** 이모지나 글리프 문자를 아이콘 대신 쓰지 않는다. 대문자 eyebrow·넓은 자간·제목 위 장식 라벨을 쓰지 않는다.
+- **Don't** `alert()`를 쓰지 않는다. 좋아요의 눌림 상태를 추측해 표시하지 않는다.
+- **Don't** 따뜻한 종이색 바탕 + 흰 카드 + 코발트 버튼의 이전 체계, `--mmo-*` 토큰, Manrope, `.song-page` 범위 토큰을 쓰지 않는다.
 
 ## Known Limits
 
 - 장르 탭은 Wavespace에 저장된 곡만 대상으로 한다. 곡은 리뷰·추천글이 생길 때 저장되므로 iTunes 전체 장르를 둘러볼 수는 없다.
-- 곡 상세의 '뒤로' 버튼과 미리듣기 원형 버튼 등 일부는 Button 변형 밖의 개별 스타일이다(알약형 1곳).
-- 토큰 밖 예외 값: 구글 로그인 버튼 색(`index.css`의 `--social-google-*`, 구글 브랜드 가이드), 네이버 버튼 이미지의 초록(공식 PNG 그대로), 카카오 버튼 노랑(`--social-kakao-*`, 카카오 디자인 가이드). 로고 블루는 `--mb-logo`(#1d4ed8)로 UI 강조색과 통일되었다.
-- 리스트 편집기 폭은 1100px로 1200 / 960 / 760 단계 밖이다.
+- 토큰 밖 예외 값: 구글 로그인 버튼 색(`index.css`의 `--social-google-*`, 구글 브랜드 가이드), 네이버 버튼 이미지의 초록(공식 PNG 그대로), 카카오 버튼 노랑(`--social-kakao-*`, 카카오 디자인 가이드). 로고 블루(`--mb-logo`, #1d4ed8)는 UI 강조색이 아니라 로고 파형 전용이다(The Ink Rule).
+- 개편 중(`feat/redesign`)에는 화면마다 옛 체계와 새 체계가 섞여 있다. 8단계에서 이 문서를 실제 코드 기준으로 다시 정리한다.
