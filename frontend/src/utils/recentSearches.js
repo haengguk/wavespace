@@ -26,6 +26,15 @@ export function addRecentSearch(term) {
     return write([trimmed, ...readRecentSearches().filter((item) => item !== trimmed)].slice(0, MAX))
 }
 
+// 로그아웃 때 이 기기에 남은 검색어 정리
+export function clearRecentSearches() {
+    try {
+        localStorage.removeItem(KEY)
+    } catch {
+        // 저장소를 못 쓰면 남은 것도 없음
+    }
+}
+
 export function removeRecentSearch(term) {
     return write(readRecentSearches().filter((item) => item !== term))
 }

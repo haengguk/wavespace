@@ -32,6 +32,7 @@ export default function PostDetailPage() {
     const hasPostRef = useRef(false)
     const likePendingRef = useRef(false)
     const [isEditingPost, setIsEditingPost] = useState(false)
+    const [discardAsk, setDiscardAsk] = useState(false)
     const [editTitle, setEditTitle] = useState('')
     const [editContent, setEditContent] = useState('')
     const [postActionLoading, setPostActionLoading] = useState(false)
@@ -98,10 +99,17 @@ export default function PostDetailPage() {
         setIsEditingPost(true)
     }
 
-    const cancelPostEdit = () => {
+    const discardPostEdit = () => {
+        setDiscardAsk(false)
         setIsEditingPost(false)
         setEditTitle('')
         setEditContent('')
+    }
+
+    // 고친 내용이 있으면 바로 버리지 않고 확인
+    const cancelPostEdit = () => {
+        if (editDirty) setDiscardAsk(true)
+        else discardPostEdit()
     }
 
     const handleUpdatePost = async (e) => {
@@ -280,6 +288,16 @@ export default function PostDetailPage() {
                 onChanged={fetchPost}
             />
             {unsavedPending && <UnsavedDialog onStay={stay} onLeave={confirmLeave} />}
+            {discardAsk && (
+                <UnsavedDialog
+                    title="고친 내용을 버리시겠습니까?"
+                    description="지금 취소하면 이 글에서 고친 제목과 내용이 사라집니다."
+                    leaveLabel="고친 내용 버리기"
+                    stayLabel="계속 수정"
+                    onStay={() => setDiscardAsk(false)}
+                    onLeave={discardPostEdit}
+                />
+            )}
         </div>
     )
 }

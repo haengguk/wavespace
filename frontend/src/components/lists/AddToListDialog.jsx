@@ -21,6 +21,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
     const [announcement, setAnnouncement] = useState('')
     const [creating, setCreating] = useState(false)
     const [newTitle, setNewTitle] = useState('')
+    const [newPrivate, setNewPrivate] = useState(false)
     const [createBusy, setCreateBusy] = useState(false)
 
     const load = useCallback(() => {
@@ -74,12 +75,13 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
         setError('')
         let created = null
         try {
-            const res = await api.post('/api/lists', { title, description: '', ranked: false })
+            const res = await api.post('/api/lists', { title, description: '', ranked: false, private: newPrivate })
             created = res.data
             await api.post(`/api/lists/${created.id}/items`, { type, itunesId })
-            setLists((prev) => [{ id: created.id, title: created.title, ranked: false, itemCount: 1, contains: true }, ...prev])
+            setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 1, contains: true }, ...prev])
             setAnnouncement(`새 리스트 ${created.title}에 담았습니다`)
             setNewTitle('')
+            setNewPrivate(false)
             restoreFocusRef.current = true
             setCreating(false)
         } catch (err) {
@@ -87,7 +89,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             const reason = err.response?.data?.message || '새 리스트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'
             if (created) {
                 // 리스트만 만들어지고 담기에서 실패. 목록에 올려 다시 담을 수 있게 둠.
-                setLists((prev) => [{ id: created.id, title: created.title, ranked: false, itemCount: 0, contains: false }, ...prev])
+                setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 0, contains: false }, ...prev])
                 setNewTitle('')
                 restoreFocusRef.current = true
                 setCreating(false)
@@ -185,8 +187,22 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                                     />
                                     <Button type="submit" loading={createBusy} disabled={!newTitle.trim()} className="w-full sm:w-auto">만들고 담기</Button>
                                 </div>
+                                {/* 만들자마자 공개되므로 그 자리에서 공개 범위를 고르게 함 */}
+                                <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-body text-mb-text">
+                                    <input
+                                        type="checkbox"
+                                        checked={newPrivate}
+                                        onChange={(event) => setNewPrivate(event.target.checked)}
+                                        aria-describedby="add-to-list-visibility"
+                                        className="h-5 w-5 shrink-0 accent-mb-accent"
+                                    />
+                                    비공개로 만들기
+                                </label>
+                                <p id="add-to-list-visibility" className="text-sm text-mb-text-2">
+                                    {newPrivate ? '나만 볼 수 있는 리스트로 만듭니다.' : '공개 리스트로 만들어 다른 사람의 탐색·피드·프로필에도 나옵니다.'}
+                                </p>
                                 {lists.length > 0 && (
-                                    <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => { restoreFocusRef.current = true; setCreating(false); setNewTitle('') }}>취소</Button>
+                                    <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => { restoreFocusRef.current = true; setCreating(false); setNewTitle(''); setNewPrivate(false) }}>취소</Button>
                                 )}
                             </form>
                         ) : (

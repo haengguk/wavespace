@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SESSION_CLEARED_EVENT } from '../utils/authChannel'
 import { IDLE_PROGRESS, PlayerContext } from './playerState'
 
 // 재생 전까지 초기 번들에서 분리
@@ -148,6 +149,15 @@ export function PlayerProvider({ children }) {
             audio?.load()
         }, reduce || hideBarRef.current ? 0 : EXIT_MS)
     }, [])
+
+    // 로그아웃·세션 만료 때 앞 사용자가 틀던 미리듣기 정지
+    useEffect(() => {
+        const handleCleared = () => {
+            if (queueRef.current.length) close()
+        }
+        window.addEventListener(SESSION_CLEARED_EVENT, handleCleared)
+        return () => window.removeEventListener(SESSION_CLEARED_EVENT, handleCleared)
+    }, [close])
 
     // 화면을 떠날 때 그 화면이 하단 바 없이 틀던 곡만 정지. 다른 곳에서 시작한 하단 바 재생은 유지
     const stopHidden = useCallback(() => {

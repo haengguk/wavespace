@@ -124,7 +124,7 @@ export default function DigSavedList() {
             await saveDigFeedback(songKey(item), { action: 'SKIP', source: null })
             focusIndexRef.current = position
             list.mutate((items) => items.filter((entry) => songKey(entry) !== songKey(item)))
-            toast('디깅한 곡에서 뺐습니다', { action: { label: '되돌리기', onClick: () => restore(item, position) } })
+            toast('디깅한 곡에서 뺐습니다. 90일 동안 디깅에 다시 나오지 않습니다.', { action: { label: '되돌리기', onClick: () => restore(item, position) } })
         } catch (error) {
             logError('디깅한 곡에서 빼지 못했습니다.', error)
             toast('디깅한 곡에서 빼지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })

@@ -133,7 +133,7 @@ describe('ProfileBanner', () => {
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picked')
     })
 
-    it('사진이 있으면 업로드와 삭제를 고르는 창을 열고 삭제할 수 있음', async () => {
+    it('사진이 있으면 업로드와 삭제를 고르는 창을 열고, 한 번 더 확인한 뒤 삭제할 수 있음', async () => {
         api.delete.mockResolvedValue({})
         const onAvatarChanged = vi.fn()
         const { events, auth } = renderBanner({ avatarPath: 'avatars/1/old.jpg', onAvatarChanged })
@@ -141,11 +141,13 @@ describe('ProfileBanner', () => {
         await events.click(screen.getByRole('button', { name: '사진 변경' }))
         expect(screen.getByRole('heading', { name: '프로필 사진 바꾸기' })).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '현재 사진 삭제' }))
+        expect(api.delete).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '사진 삭제' }))
 
         expect(api.delete).toHaveBeenCalledWith('/api/users/me/avatar')
         await vi.waitFor(() => expect(onAvatarChanged).toHaveBeenCalledWith(null))
         expect(auth.updateUser).toHaveBeenCalledWith({ avatarPath: null })
-        expect(screen.queryByRole('heading', { name: '프로필 사진 바꾸기' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '현재 사진을 삭제하시겠습니까?' })).not.toBeInTheDocument()
     })
 
     it('사진 저장소 주소가 없으면 사진 변경 단추를 숨김', () => {

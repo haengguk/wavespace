@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api, { bootstrapSession, refreshSession } from '../api/axios'
-import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
+import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT, SESSION_CLEARED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
 import { clearAccessToken, clearLegacyStorage, setAccessToken } from '../utils/tokenStore'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
 import { clearSearchResultsCache } from '../hooks/useSearchResults'
 import { clearUserSummaryCache } from '../utils/userSummary'
+import { clearRecentSearches } from '../utils/recentSearches'
+import { clearScrollPositions } from '../utils/scrollPositions'
+import { clearReauthSection } from '../utils/reauth'
+import { clearBoardFilters } from '../components/board/boardFilters'
 import { AuthContext } from './authState'
 
 const toUser = (data) => data?.user ?? null
@@ -18,6 +22,14 @@ const clearSessionCaches = () => {
     clearUserSummaryCache()
     clearSearchResultsCache()
     clearListSnapshots()
+}
+
+// 공용 기기에서 다음 사람에게 앞 사용자의 흔적이 보이지 않도록 로그아웃·세션 만료 때만 정리
+const clearDeviceTraces = () => {
+    clearRecentSearches()
+    clearBoardFilters()
+    clearScrollPositions()
+    clearReauthSection()
 }
 
 export const AuthProvider = ({ children }) => {
@@ -38,7 +50,9 @@ export const AuthProvider = ({ children }) => {
         settledRef.current = true
         clearAccessToken()
         clearSessionCaches()
+        clearDeviceTraces()
         setState({ status: 'anonymous', user: null, notice })
+        window.dispatchEvent(new Event(SESSION_CLEARED_EVENT))
     }, [])
 
     // 시작할 때 쿠키로 세션을 복구. 쿠키가 없거나 거절되면 조용히 비로그인.

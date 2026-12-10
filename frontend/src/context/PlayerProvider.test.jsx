@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { renderWithProviders } from '../test/render'
 import { PlayerProvider } from './PlayerProvider'
 import { usePlayer, usePlayerProgress } from './playerState'
+import { SESSION_CLEARED_EVENT } from '../utils/authChannel'
 
 const QUEUE = [
     { id: '101', title: '첫 번째 곡', artist: '가수 A', previewUrl: 'https://example.test/101.m4a', cover: null },
@@ -210,5 +211,16 @@ describe('PlayerProvider', () => {
         expect(audio.currentTime).toBe(12)
         fire('seeked')
         expect(screen.getByTestId('progress')).toHaveTextContent('102 12/30')
+    })
+    it('세션을 비웠다는 알림을 받으면 앞 사용자가 틀던 미리듣기를 멈추고 플레이어를 닫음', async () => {
+        const { events } = renderPlayer()
+
+        await events.click(screen.getByRole('button', { name: 'play-first' }))
+        expect(screen.getByTestId('playing')).toHaveTextContent('true')
+
+        act(() => { window.dispatchEvent(new Event(SESSION_CLEARED_EVENT)) })
+
+        expect(pauseSpy).toHaveBeenCalled()
+        await waitFor(() => expect(screen.getByTestId('current')).toHaveTextContent('none'))
     })
 })

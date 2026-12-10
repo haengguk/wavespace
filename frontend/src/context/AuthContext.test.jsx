@@ -128,6 +128,30 @@ describe('AuthContext', () => {
         await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
     })
 
+    it('로그아웃하면 이 기기에 남은 최근 검색·게시판 정렬·스크롤 위치·재인증 기록을 지우고 세션 정리 알림을 보냄', async () => {
+        bootstrapSession.mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
+        api.post.mockResolvedValueOnce({})
+        localStorage.setItem('wavespace.recentSearches', JSON.stringify(['아이유']))
+        localStorage.setItem('mb-player-volume', '0.4')
+        sessionStorage.setItem('board_sort', 'popular')
+        sessionStorage.setItem('mb-scroll-positions', JSON.stringify({ a: 120 }))
+        sessionStorage.setItem('wavespace.reauthSection', 'password')
+        const cleared = vi.fn()
+        window.addEventListener('auth:session-cleared', cleared)
+        const { events } = renderAuth()
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+
+        await events.click(screen.getByRole('button', { name: 'logout' }))
+
+        expect(localStorage.getItem('wavespace.recentSearches')).toBeNull()
+        expect(sessionStorage.getItem('board_sort')).toBeNull()
+        expect(sessionStorage.getItem('mb-scroll-positions')).toBeNull()
+        expect(sessionStorage.getItem('wavespace.reauthSection')).toBeNull()
+        expect(localStorage.getItem('mb-player-volume')).toBe('0.4')
+        expect(cleared).toHaveBeenCalledTimes(1)
+        window.removeEventListener('auth:session-cleared', cleared)
+    })
+
     it('login은 토큰 저장 후 인증 상태를 채우고, logout은 서버 실패와 무관하게 로컬 세션을 비움', async () => {
         bootstrapSession.mockRejectedValueOnce(rejected(401))
         api.post.mockRejectedValueOnce(new Error('network'))
