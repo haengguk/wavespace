@@ -64,6 +64,13 @@ describe('ReviewDialog', () => {
         expect(onSubmit).toHaveBeenCalledWith(4, '', null, '')
     })
 
+    it('새 리뷰를 열면 머리의 닫기 단추가 아니라 첫 별에 초점을 둠', () => {
+        render(<ReviewDialog title="리뷰 쓰기" target={{ title: '곡 이름', sub: '가수' }} onSubmit={vi.fn()} onClose={() => {}} />)
+
+        expect(screen.getByRole('radio', { name: '0.5점' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: '닫기' })).toHaveClass('rounded-full')
+    })
+
     it('기존 평점으로 열면 첫 별이 아니라 선택된 별에 초점을 둠', () => {
         render(<ReviewDialog title="리뷰 수정" initialRating={4.5} onSubmit={vi.fn()} onClose={() => {}} />)
 

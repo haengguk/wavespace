@@ -68,8 +68,9 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
     }, [comment, fitHeight])
 
     useEffect(() => {
-        // 브라우저 기본 초점은 첫 라디오(0.5점)라 수정 중 화살표 한 번에 기존 평점이 바뀜. 선택된 별로 초점 이동
-        dialogRef.current?.node?.querySelector('input[type="radio"]:checked')?.focus()
+        // 첫 초점은 평점. 기본 초점은 머리의 닫기 단추라 바로 평가할 수 없고, 수정이면 선택된 별이어야 화살표 한 번에 기존 평점이 바뀌지 않음
+        const node = dialogRef.current?.node
+        ;(node?.querySelector('input[type="radio"]:checked') ?? node?.querySelector('input[type="radio"]'))?.focus()
         fitHeight()
         window.addEventListener('resize', fitHeight)
         return () => {
@@ -255,7 +256,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
         />
     )
 
-    const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:opacity-40'
+    const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:opacity-40'
 
     return (
         <>
@@ -340,8 +341,8 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                                     className="w-full"
                                                 />
                                             </div>
-                                            <div className="min-w-0">
-                                                <p className="mb-1 flex min-h-11 items-center text-title font-semibold">다시 들음</p>
+                                            {/* 제목 줄 없이 날짜 칸과 같은 높이에 세로 가운데 */}
+                                            <div className="min-w-0 sm:self-end">
                                                 <label className={`flex min-h-11 items-center gap-2 text-body ${recordListen ? 'cursor-pointer text-mb-text' : 'text-mb-text-2'}`}>
                                                     <input
                                                         type="checkbox"
