@@ -34,6 +34,7 @@ export default function OnboardingPage() {
     const [leaveAsk, setLeaveAsk] = useState(false)
     const saveRef = useRef(null)
     const dirtyRef = useRef(false)
+    const errorRef = useRef(null)
     const direction = location.state?.dir === 'prev' ? 'prev' : 'next'
 
     useEffect(() => {
@@ -59,6 +60,15 @@ export default function OnboardingPage() {
         return () => { document.title = previousTitle }
     }, [step, loadState])
 
+    // 경로 이동 초점(RouteFocus)이 온보딩을 건너뛰므로 오류 제목에도 직접 초점. 다시 시도가 또 실패해도 같은 자리
+    useEffect(() => {
+        if (loadState !== 'error') return
+        const heading = errorRef.current?.querySelector('h1')
+        if (!heading) return
+        heading.setAttribute('tabindex', '-1')
+        heading.focus({ preventScroll: true })
+    }, [loadState])
+
     const updateMe = useCallback((patch) => setMe((prev) => ({ ...prev, ...patch })), [])
 
     if (!step) return <Navigate to="/welcome/1" replace />
@@ -73,8 +83,10 @@ export default function OnboardingPage() {
 
     if (loadState === 'error') {
         return (
-            <div className="mx-auto max-w-[560px] px-4 pt-16 md:px-6">
+            <div ref={errorRef} className="mx-auto max-w-[560px] px-4 pt-16 md:px-6">
                 <EmptyState
+                    titleAs="h1"
+                    role="alert"
                     title="온보딩을 불러오지 못했습니다"
                     description="네트워크 상태를 확인하고 다시 시도해 주세요."
                     actionLabel="다시 시도"

@@ -8,6 +8,10 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), delete: 
 
 const PREVIEW = { itunesTrackId: 501, title: '대표곡', artist: '가수', imageUrl: null, previewUrl: 'https://example.test/p.m4a' }
 const distribution = [{ rating: 4, count: 2 }]
+const BANNER = {
+    source: 'WIKIMEDIA', fileName: 'Live stage.jpg', focusY: 30, author: '이무대', license: 'CC BY 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0',
+}
 
 // 주소별 가짜 응답. 끝부분(아티스트 API) 또는 앞부분(미리듣기 API)으로 찾음
 function mockApi(overrides = {}) {
@@ -113,6 +117,61 @@ describe('ArtistPage 사이드', () => {
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/91'))
         expect(await screen.findByText('별점 기록을 되돌렸습니다.')).toBeInTheDocument()
+    })
+
+    it('되돌리기가 실패하면 오류 토스트로 알리고 평점 요약을 서버 값으로 다시 받음', async () => {
+        mockApi()
+        api.post.mockResolvedValueOnce({ data: { id: 92, rating: 3, headline: '', comment: '' } })
+        api.delete.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderArtist('가수 되돌리기실패', { user: { username: 'me' } })
+        const ratingCalls = () => api.get.mock.calls.filter(([url]) => url.split('?')[0].endsWith('/ratings')).length
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy', 'true'))
+        await events.click(within(ratingGroup).getByRole('radio', { name: '3점' }))
+        expect(await screen.findByText('3점으로 기록했습니다.')).toBeInTheDocument()
+        const before = ratingCalls()
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/92'))
+        expect(await screen.findByRole('alert')).toHaveTextContent('별점을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        expect(screen.queryByText('별점 기록을 되돌렸습니다.')).not.toBeInTheDocument()
+        await waitFor(() => expect(ratingCalls()).toBeGreaterThan(before))
+    })
+
+    it('평가 전 머리 내 평점의 빈 별은 3:1 외곽선, 남긴 뒤에는 채운 별', async () => {
+        mockApi()
+        renderArtist('가수 빈별', { user: { username: 'me' } })
+
+        const myStat = (await screen.findByText('내 평점')).parentElement
+        const [emptyLayer, fillLayer] = myStat.querySelectorAll('svg')
+        expect(emptyLayer).toHaveClass('fill-mb-border', 'text-mb-input-border')
+        expect(fillLayer.style.clipPath).toBe('inset(0 100% 0 0)')
+    })
+
+    it('사진 띠 위 빈 별은 흰 외곽선을 라벨만큼 밝게 둠', async () => {
+        mockApi({ '/profile': { data: { itunesArtistId: 123, imageStatus: 'NONE', banner: BANNER } } })
+        renderArtist('가수 띠빈별', { user: { username: 'me' } })
+
+        // 띠 위(lg 이상)와 띠 아래(lg 미만) 두 벌을 그리고 CSS로 하나만 보임
+        await waitFor(() => expect(screen.getAllByText('내 평점')).toHaveLength(2))
+        const onImage = screen.getAllByText('내 평점')
+            .map((term) => term.parentElement.querySelector('svg'))
+            .find((svg) => svg.classList.contains('text-white/80'))
+        expect(onImage).toHaveClass('fill-white/15')
+        expect(onImage).not.toHaveClass('text-white/30')
+    })
+
+    it('사진 띠가 있어도 뒤로 단추는 띠 아래가 아니라 머리말 위', async () => {
+        mockApi({ '/profile': { data: { itunesArtistId: 123, imageStatus: 'NONE', banner: BANNER } } })
+        const { container } = renderArtist('가수 띠뒤로')
+
+        await waitFor(() => expect(container.querySelector('img[srcset]')).not.toBeNull())
+        const back = screen.getByRole('button', { name: '뒤로' })
+        const banner = container.querySelector('img[srcset]')
+        expect(back.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.getAllByRole('button', { name: '뒤로' })).toHaveLength(1)
     })
 
     it('비로그인으로 히어로 별을 누르면 로그인 화면으로 이동', async () => {

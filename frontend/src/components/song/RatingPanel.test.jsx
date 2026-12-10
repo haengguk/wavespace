@@ -44,6 +44,20 @@ describe('RatingPanel', () => {
         expect(screen.getByRole('button', { name: '평가하기' })).toHaveFocus()
     })
 
+    it('평가 전 내 평점 빈 별은 헤어라인 면 + 3:1 외곽선, 평가하면 채운 별', () => {
+        const props = { summary: SUMMARY, writeLabel: '평가하기', onWrite: () => {} }
+        const { rerender } = render(<RatingPanel {...props} myRating={null} />)
+        const layers = () => screen.getByText('내 평점').parentElement.querySelectorAll('svg')
+
+        const [emptyLayer, fillLayer] = layers()
+        expect(emptyLayer).toHaveClass('fill-mb-border', 'text-mb-input-border')
+        expect(emptyLayer).not.toHaveClass('text-mb-border')
+        expect(fillLayer.style.clipPath).toBe('inset(0 100% 0 0)')
+
+        rerender(<RatingPanel {...props} myRating={4} />)
+        expect(layers()[1].style.clipPath).toBe('inset(0 0% 0 0)')
+    })
+
     it('저장 중 알림 영역은 처음부터 붙어 있고 글자만 바뀜', () => {
         const props = { summary: SUMMARY, myRating: 3, writeLabel: '내 평가 수정', onWrite: () => {}, onQuickRate: vi.fn() }
         const { rerender } = render(<RatingPanel {...props} />)

@@ -121,6 +121,43 @@ describe('AlbumDetailPage', () => {
         expect(await screen.findByText('이전 별점으로 되돌렸습니다.')).toBeInTheDocument()
     })
 
+    it('되돌리기가 실패하면 오류 토스트로 알리고 내 별점·집계를 서버 값으로 다시 받음', async () => {
+        const server = { rating: 3.5 }
+        mockAlbumApi()
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/albums/2001/status') {
+                return Promise.resolve({ data: { listenLater: false, listenCount: 0, myReview: { id: 55, rating: server.rating, headline: '', comment: '' } } })
+            }
+            return fallback(url, config)
+        })
+        api.put
+            .mockImplementationOnce(() => {
+                server.rating = 5
+                return Promise.resolve({ data: { id: 55, rating: 5, headline: '', comment: '' } })
+            })
+            .mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderAlbum({ user: { id: 1, username: 'me' } })
+        const calls = (url) => api.get.mock.calls.filter(([called]) => called === url).length
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '3.5점' })).toBeChecked())
+        await events.click(within(ratingGroup).getByRole('radio', { name: '5점' }))
+        expect(await screen.findByText('5점으로 수정했습니다.')).toBeInTheDocument()
+        await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '5점' })).toBeChecked())
+        const statusBefore = calls('/api/albums/2001/status')
+        const ratingsBefore = calls('/api/albums/2001/ratings')
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('별점을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        expect(screen.queryByText('이전 별점으로 되돌렸습니다.')).not.toBeInTheDocument()
+        await waitFor(() => expect(calls('/api/albums/2001/status')).toBeGreaterThan(statusBefore))
+        expect(calls('/api/albums/2001/ratings')).toBeGreaterThan(ratingsBefore)
+        // 되돌린 줄 알게 두지 않고 서버에 남은 별점 그대로
+        expect(within(ratingGroup).getByRole('radio', { name: '5점' })).toBeChecked()
+    })
+
     it('비로그인 사용자가 히어로 별을 누르면 로그인 화면으로 이동', async () => {
         mockAlbumApi()
         const { events, getLocation } = renderAlbum()

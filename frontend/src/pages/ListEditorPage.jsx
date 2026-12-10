@@ -190,6 +190,7 @@ function ListEditor({ listId }) {
     useDocumentTitle(listId ? '리스트 편집' : '리스트 만들기')
 
     const [loadState, setLoadState] = useState(listId ? 'loading' : 'ready')
+    const [loadKey, setLoadKey] = useState(0)
     const [title, setTitle] = useState('')
     const [description, setDescription] = useState('')
     const [options, setOptions] = useState(EMPTY_OPTIONS)
@@ -268,7 +269,7 @@ function ListEditor({ listId }) {
                 setLoadState(error.response?.status === 404 ? 'notfound' : 'failed')
             })
         return () => { cancelled = true }
-    }, [listId, user?.username])
+    }, [listId, user?.username, loadKey])
 
     // 위치를 바꾼 뒤에도 키보드 초점이 같은 항목에 남도록 렌더 후 복원
     useEffect(() => {
@@ -445,11 +446,13 @@ function ListEditor({ listId }) {
         return (
             <div className={`${SHELL} pt-10`}>
                 <EmptyState
+                    titleAs="h1"
+                    role={failed ? 'alert' : undefined}
                     title={failed ? '리스트를 불러오지 못했습니다' : forbidden ? '내 리스트만 편집할 수 있습니다' : '리스트를 찾을 수 없습니다'}
                     description={failed ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : forbidden ? '다른 사람의 리스트는 볼 수만 있습니다.' : '삭제되었거나 주소가 잘못되었을 수 있습니다.'}
                     actionLabel={failed ? '다시 시도' : forbidden ? '리스트 보기' : '리스트 둘러보기'}
                     actionTo={failed ? undefined : forbidden ? `/lists/${listId}` : '/lists'}
-                    onAction={failed ? () => window.location.reload() : undefined}
+                    onAction={failed ? () => { setLoadState('loading'); setLoadKey((key) => key + 1) } : undefined}
                 />
             </div>
         )
@@ -471,7 +474,7 @@ function ListEditor({ listId }) {
     return (
         <div className={`${SHELL} pt-0 lg:pt-4`}>
             {/* 모바일(<lg)에서는 항목이 길어도 언제든 저장할 수 있도록 상단 고정 막대 제공 */}
-            <div className="sticky top-16 z-30 -mx-4 mb-3 flex items-center justify-between gap-2 border-b border-mb-border bg-mb-bg px-4 py-2 lg:hidden">
+            <div data-scroll-inset="list-bar" className="sticky top-16 z-30 -mx-4 mb-3 flex items-center justify-between gap-2 border-b border-mb-border bg-mb-bg px-4 py-2 lg:hidden">
                 <BackButton to={backTo} label={listId ? '리스트로 돌아가기' : '리스트'} />
                 <SubmitButton
                     form="list-editor-form"

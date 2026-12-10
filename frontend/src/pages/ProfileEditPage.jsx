@@ -104,6 +104,7 @@ export default function ProfileEditPage() {
             <div className="mt-6">
                 {loadError ? (
                     <EmptyState
+                        role="alert"
                         title="내 정보를 불러오지 못했습니다"
                         description="네트워크 상태를 확인하고 다시 시도해 주세요."
                         actionLabel="다시 시도"

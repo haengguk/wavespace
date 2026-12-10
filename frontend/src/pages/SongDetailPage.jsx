@@ -44,6 +44,7 @@ import {
     tabPanelProps,
 } from '../components/ui'
 import { logError } from '../utils/logError'
+import { undoQuickRating } from '../utils/quickRatingUndo'
 import { formatRating, roundToHalf } from '../utils/rating'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
@@ -549,6 +550,13 @@ export default function SongDetailPage() {
         return ''
     }
 
+    // 첫 기록으로 곡이 막 저장됐으면 곡 번호는 조회로 확보
+    const resyncQuickRating = async () => {
+        refreshReviews()
+        const id = resolvedSongId || (await ensureSongId())
+        if (id) Promise.allSettled([refreshStatus(id), refreshSummary(id)])
+    }
+
     // 히어로 별 클릭 즉시 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
     const handleQuickRate = async (rating) => {
         if (!user) {
@@ -570,8 +578,8 @@ export default function SongDetailPage() {
                 reviewList.mutate((items) => items.map((review) => (review.id === existing.id ? saved : review)))
                 setStatus((prev) => ({ ...prev, myReview: saved }))
                 const prevRating = Number(existing.rating)
-                const undo = async () => {
-                    try {
+                const undo = () => undoQuickRating({
+                    request: async () => {
                         const restored = (await api.put(`/api/reviews/${existing.id}`, {
                             rating: prevRating,
                             headline: existing.headline || '',
@@ -579,13 +587,12 @@ export default function SongDetailPage() {
                         })).data
                         reviewList.mutate((items) => items.map((review) => (review.id === existing.id ? restored : review)))
                         setStatus((prev) => ({ ...prev, myReview: restored }))
-                        toast('이전 별점으로 되돌렸습니다.')
-                        refreshReviews()
-                        if (resolvedSongId) Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
-                    } catch (undoError) {
-                        logError('Quick rating undo failed', undoError)
-                    }
-                }
+                    },
+                    successMessage: '이전 별점으로 되돌렸습니다.',
+                    toast,
+                    resync: resyncQuickRating,
+                    logLabel: 'Quick rating undo failed',
+                })
                 const hasText = Boolean(existing.comment?.trim())
                 toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
@@ -608,19 +615,17 @@ export default function SongDetailPage() {
                     comment: '',
                 })).data
                 setStatus((prev) => ({ ...prev, reviewed: true, myReview: saved }))
-                const undo = async () => {
-                    try {
+                const undo = () => undoQuickRating({
+                    request: async () => {
                         await api.delete(`/api/reviews/${saved.id}`)
                         reviewList.mutate((items) => items.filter((review) => review.id !== saved.id))
                         setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
-                        toast('별점 기록을 되돌렸습니다.')
-                        refreshReviews()
-                        const id = resolvedSongId || (await ensureSongId())
-                        if (id) Promise.allSettled([refreshStatus(id), refreshSummary(id)])
-                    } catch (undoError) {
-                        logError('Quick rating undo failed', undoError)
-                    }
-                }
+                    },
+                    successMessage: '별점 기록을 되돌렸습니다.',
+                    toast,
+                    resync: resyncQuickRating,
+                    logLabel: 'Quick rating undo failed',
+                })
                 toast(`${formatRating(rating)}점으로 기록했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
@@ -629,11 +634,7 @@ export default function SongDetailPage() {
                     },
                 })
             }
-            refreshReviews()
-            const songId = resolvedSongId || (await ensureSongId())
-            if (songId) {
-                Promise.allSettled([refreshStatus(songId), refreshSummary(songId)])
-            }
+            await resyncQuickRating()
         } catch (error) {
             logError('Quick rating failed', error)
             setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')

@@ -5,6 +5,7 @@ import api from '../api/axios'
 import {
     BackButton, Button, Card, CoverArt, EmptyState, ErrorNotice, RatingInput, SectionHeader, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
 } from '../components/ui'
+import StarIcon from '../components/ui/StarIcon'
 import { logError } from '../utils/logError'
 import { formatAverage, formatRating } from '../utils/rating'
 import { splitReleaseName } from '../utils/release'
@@ -33,6 +34,8 @@ const HOME_CONCERT_COUNT = 3
 const PROFILE_POLL_MS = 1500
 const PROFILE_POLL_MAX = 40
 const STAT_STAR = 'h-4 w-4 shrink-0 sm:h-5 sm:w-5'
+// 사진 띠 위 빈 별. 통계 줄은 어두운 막이 옅어지는 높이라 외곽선은 라벨(white/80) 밝기, 면은 옅은 흰색
+const IMAGE_EMPTY_STAR = 'fill-white/15 text-white/80'
 
 const albumCover = (album) => album.artworkUrl100?.replace('100x100', '300x300')
 const albumYear = (album) => (album.releaseDate ? new Date(album.releaseDate).getFullYear() : null)
@@ -274,7 +277,7 @@ function ArtistContent({ artistName, artistId }) {
         },
         {
             label: '내 평점',
-            icon: <Star className={`${STAT_STAR} ${myReview ? 'fill-mb-star text-mb-star-edge' : onImage ? 'fill-white/30 text-white/30' : 'fill-mb-border text-mb-border'}`} aria-hidden="true" />,
+            icon: <StarIcon fill={myReview ? 1 : 0} className={STAT_STAR} emptyClassName={onImage ? IMAGE_EMPTY_STAR : undefined} />,
             value: myReview ? formatRating(myReview.rating) : null,
             suffix: myReview ? '/ 5' : undefined,
         },
@@ -300,18 +303,14 @@ function ArtistContent({ artistName, artistId }) {
     const navigate = useNavigate()
     const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/songs'))
 
-    // 배경 사진 띠가 있으면 머리말이 화면 폭 전체를 쓰므로 본문 폭 틀 밖에 두고, 탭을 띠 바로 아래에 붙임
-    const fullBleed = Boolean(media.banner)
-
     return (
         <div className="pb-8 md:pb-16">
-            {!fullBleed && (
-                <div className="border-b border-mb-border/60 bg-mb-surface">
-                    <div className="mx-auto max-w-[1200px] px-4 pt-2 md:px-6 md:pt-4">
-                        <BackButton onClick={goBack} />
-                    </div>
+            {/* 사진 띠가 있어도 곡·앨범 상세처럼 머리말 위 같은 자리. 띠 아래에 두면 모바일에서 첫 화면 밖으로 밀림 */}
+            <div className="border-b border-mb-border/60 bg-mb-surface">
+                <div className="mx-auto max-w-[1200px] px-4 pt-2 md:px-6 md:pt-4">
+                    <BackButton onClick={goBack} />
                 </div>
-            )}
+            </div>
             <ArtistHero
                 artistName={artistName}
                 loading={state === 'loading'}
@@ -354,11 +353,6 @@ function ArtistContent({ artistName, artistId }) {
             />
 
             <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-                {fullBleed && (
-                    <div className="pt-2 md:pt-4">
-                        <BackButton onClick={goBack} />
-                    </div>
-                )}
                 {state === 'error' && (
                     <div className="mt-8 flex items-center gap-2">
                         <ErrorNotice>아티스트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
@@ -382,7 +376,7 @@ function ArtistContent({ artistName, artistId }) {
                 {state === 'ready' && (
                     <>
                         <div ref={tabsTopRef} className="scroll-mt-20" aria-hidden="true" />
-                        <Tabs fill="mobile" className={fullBleed ? 'mt-4 lg:mt-2' : 'mt-6 md:mt-8'} label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
+                        <Tabs fill="mobile" className="mt-6 md:mt-8" label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
 
                         {/* 좁은 화면에서 상호작용이 맨 아래로 밀리지 않도록 홈 탭은 인기 곡 바로 뒤에 사이드를 끼움.
                             사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음 */}

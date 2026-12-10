@@ -31,7 +31,7 @@ function Portrait({ artistName, loading, media, coverUrl }) {
     return <Avatar name={artistName} size={null} className="w-24 sm:w-40 md:w-44" />
 }
 
-// 아티스트 머리말. 배경이 있으면 내비게이션 바로 아래 화면 폭 전체 사진 띠 안쪽 아래에 사진·이름·평가를 올리고,
+// 아티스트 머리말. 배경이 있으면 뒤로 단추 줄 아래 화면 폭 전체 사진 띠 안쪽 아래에 사진·이름·평가를 올리고,
 // 글자 묶음 높이만큼 아래쪽에 어두운 막을 깔아 흰 글자 대비 확보. 이름과 부딪히는 1024px 미만은 평가 묶음을 띠 아래 밝은 바탕으로 내림.
 // 배경이 없거나 불러오지 못하면 밝은 바탕의 기존 머리말. media는 useArtistMedia 결과이고 출처는 정보 카드가 표기.
 // renderActions(onImage)는 평가 통계·버튼을 사진 위(흰 글자)와 밝은 바탕 중 어디에 그릴지 받아 그림

@@ -90,9 +90,9 @@ function ReviewDetailView({ reviewId }) {
         const failed = loadError === 'failed'
         return (
             <div className={`${SHELL} pt-10`}>
-                {/* RouteFocus가 포커스를 옮길 제목 */}
-                <h1 className="sr-only">리뷰</h1>
                 <EmptyState
+                    titleAs="h1"
+                    role={failed ? 'alert' : undefined}
                     title={failed ? '리뷰를 불러오지 못했습니다' : '리뷰를 찾을 수 없습니다'}
                     description={failed ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : '삭제되었거나 주소가 잘못되었습니다.'}
                     actionLabel={failed ? '다시 시도' : '음악 찾기'}

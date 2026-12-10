@@ -6,6 +6,7 @@ import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { usePagedList } from '../../hooks/usePagedList'
 import { logError } from '../../utils/logError'
+import { undoQuickRating } from '../../utils/quickRatingUndo'
 import { formatRating } from '../../utils/rating'
 import { ReviewCard, ReviewDialog } from '../ui'
 
@@ -113,19 +114,17 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                     comment: myReview.comment || '',
                 })).data
                 const prevRating = Number(myReview.rating)
-                const undo = async () => {
-                    try {
-                        await api.put(`/api/reviews/${myReview.id}`, {
-                            rating: prevRating,
-                            headline: myReview.headline || '',
-                            comment: myReview.comment || '',
-                        })
-                        toast('이전 별점으로 되돌렸습니다.')
-                        refreshAll()
-                    } catch (undoError) {
-                        logError('Artist quick rating undo failed', undoError)
-                    }
-                }
+                const undo = () => undoQuickRating({
+                    request: () => api.put(`/api/reviews/${myReview.id}`, {
+                        rating: prevRating,
+                        headline: myReview.headline || '',
+                        comment: myReview.comment || '',
+                    }),
+                    successMessage: '이전 별점으로 되돌렸습니다.',
+                    toast,
+                    resync: refreshAll,
+                    logLabel: 'Artist quick rating undo failed',
+                })
                 const hasText = Boolean(myReview.comment?.trim())
                 toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
@@ -140,15 +139,13 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                     headline: '',
                     comment: '',
                 })).data
-                const undo = async () => {
-                    try {
-                        await api.delete(`/api/reviews/${saved.id}`)
-                        toast('별점 기록을 되돌렸습니다.')
-                        refreshAll()
-                    } catch (undoError) {
-                        logError('Artist quick rating undo failed', undoError)
-                    }
-                }
+                const undo = () => undoQuickRating({
+                    request: () => api.delete(`/api/reviews/${saved.id}`),
+                    successMessage: '별점 기록을 되돌렸습니다.',
+                    toast,
+                    resync: refreshAll,
+                    logLabel: 'Artist quick rating undo failed',
+                })
                 toast(`${formatRating(rating)}점으로 기록했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {

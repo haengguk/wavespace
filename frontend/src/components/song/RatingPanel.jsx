@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Star } from 'lucide-react'
 import { DeleteConfirm } from '../content/OwnerActions'
 import { Button, ErrorNotice, RatingInput, RollingNumber, Skeleton } from '../ui'
+import StarIcon from '../ui/StarIcon'
 import { formatAverage, formatRating } from '../../utils/rating'
 
 function Stat({ label, icon, value, suffix, onClick }) {
@@ -82,7 +83,7 @@ export default function RatingPanel({
                     />
                     <Stat
                         label="내 평점"
-                        icon={<Star className={`h-4 w-4 shrink-0 sm:h-5 sm:w-5 ${myRating ? 'fill-mb-star text-mb-star-edge' : 'fill-mb-border text-mb-border'}`} aria-hidden="true" />}
+                        icon={<StarIcon fill={myRating ? 1 : 0} className="h-4 w-4 sm:h-5 sm:w-5" />}
                         value={myRating ? formatRating(myRating) : null}
                         suffix="/ 5"
                     />

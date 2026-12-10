@@ -112,6 +112,41 @@ describe('SongDetailPage', () => {
         expect(await screen.findByText('별점 기록을 되돌렸습니다.')).toBeInTheDocument()
     })
 
+    it('되돌리기가 실패하면 오류 토스트로 알리고 내 별점·집계를 서버 값으로 다시 받음', async () => {
+        const server = { myReview: null }
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/songs/42/status') {
+                return Promise.resolve({ data: { liked: false, listenLater: false, reviewed: Boolean(server.myReview), myReview: server.myReview, listenCount: 0 } })
+            }
+            return fallback(url, config)
+        })
+        api.post.mockImplementationOnce(() => {
+            server.myReview = { id: 88, rating: 4, headline: '', comment: '' }
+            return Promise.resolve({ data: server.myReview })
+        })
+        api.delete.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+        const calls = (url) => api.get.mock.calls.filter(([called]) => called === url).length
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+        expect(await screen.findByText('4점으로 기록했습니다.')).toBeInTheDocument()
+        await waitFor(() => expect(screen.getByRole('button', { name: '되돌리기' })).toBeEnabled())
+        const statusBefore = calls('/api/songs/42/status')
+        const ratingsBefore = calls('/api/songs/42/ratings')
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/88'))
+        expect(await screen.findByRole('alert')).toHaveTextContent('별점을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        expect(screen.queryByText('별점 기록을 되돌렸습니다.')).not.toBeInTheDocument()
+        await waitFor(() => expect(calls('/api/songs/42/status')).toBeGreaterThan(statusBefore))
+        await waitFor(() => expect(calls('/api/songs/42/ratings')).toBeGreaterThan(ratingsBefore))
+        expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeChecked()
+    })
+
     it('리뷰 탭에서 인기순으로 바꾸면 sort=likes로 리뷰를 다시 조회', async () => {
         mockSongApi()
         const { events } = renderSong()

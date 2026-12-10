@@ -1,6 +1,8 @@
 import { act, screen, waitFor } from '@testing-library/react'
+import { Link, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import RouteFocus from '../components/layout/RouteFocus'
 import { renderWithProviders } from '../test/render'
 import ListEditorPage from './ListEditorPage'
 
@@ -58,6 +60,13 @@ describe('ListEditorPage 항목 저장', () => {
         expect(screen.getByRole('textbox', { name: /제목/ })).toHaveAttribute('aria-required', 'true')
     })
 
+    it('좁은 화면 고정 저장 막대는 스크롤 여백 보정 표시를 달고 있음', () => {
+        renderEditor()
+
+        const bar = screen.getByRole('button', { name: '만들기' }).closest('[data-scroll-inset]')
+        expect(bar).toHaveAttribute('data-scroll-inset', 'list-bar')
+    })
+
     it('새 항목은 동시 4개까지만 추가하고, 끝난 순서와 상관없이 화면 순서대로 순서를 저장', async () => {
         const { events } = renderEditor()
         await fillAndSubmit(events)
@@ -104,5 +113,78 @@ describe('ListEditorPage 항목 저장', () => {
         await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
         expect(api.post.mock.calls.filter(([url]) => url === '/api/lists')).toHaveLength(1)
         expect(api.put).toHaveBeenCalledWith('/api/lists/50/items', PICKED.map((_, index) => ({ itemId: itemIdOf(index), note: null })))
+    })
+})
+
+describe('ListEditorPage 불러오기 오류·권한 없음', () => {
+    const LIST = {
+        id: 5,
+        title: '겨울 노래',
+        description: '',
+        ranked: false,
+        private: false,
+        pinned: false,
+        bannerPath: null,
+        owner: { username: 'me' },
+        items: [],
+    }
+
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    // 첫 화면에서 링크로 편집 화면에 들어가 경로 이동 초점 처리를 거침
+    const renderFromLink = (user = { id: 1, username: 'me' }) => renderWithProviders(
+        <>
+            <RouteFocus />
+            <main id="main">
+                <Routes>
+                    <Route path="/" element={<Link to="/lists/5/edit">편집으로 이동</Link>} />
+                    <Route path="/lists/:listId/edit" element={<ListEditorPage />} />
+                </Routes>
+            </main>
+        </>,
+        { user },
+    )
+
+    it('불러오기 실패는 h1 오류 제목으로 초점을 옮기고 alert로 알리며, 다시 시도는 화면을 새로 고치지 않고 데이터만 다시 받음', async () => {
+        let fail = true
+        api.get.mockImplementation(() => (fail
+            ? Promise.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+            : Promise.resolve({ data: LIST })))
+        const { events } = renderFromLink()
+
+        await events.click(screen.getByRole('link', { name: '편집으로 이동' }))
+        const heading = await screen.findByRole('heading', { level: 1, name: '리스트를 불러오지 못했습니다' })
+        await waitFor(() => expect(heading).toHaveFocus())
+        expect(heading.closest('[role="alert"]')).not.toBeNull()
+
+        fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByRole('heading', { level: 1, name: '리스트 편집' })).toBeInTheDocument()
+        expect(screen.getByRole('textbox', { name: /제목/ })).toHaveValue('겨울 노래')
+        expect(api.get).toHaveBeenCalledTimes(2)
+    })
+
+    it('남의 리스트는 h1 안내 제목으로 초점을 옮기고 alert는 쓰지 않음', async () => {
+        api.get.mockResolvedValue({ data: { ...LIST, owner: { username: 'other' } } })
+        const { events } = renderFromLink()
+
+        await events.click(screen.getByRole('link', { name: '편집으로 이동' }))
+        const heading = await screen.findByRole('heading', { level: 1, name: '내 리스트만 편집할 수 있습니다' })
+        await waitFor(() => expect(heading).toHaveFocus())
+        expect(heading.closest('[role="alert"]')).toBeNull()
+        expect(screen.getByRole('link', { name: '리스트 보기' })).toHaveAttribute('href', '/lists/5')
+    })
+
+    it('없는 리스트(404)도 h1 안내 제목이고 alert는 쓰지 않음', async () => {
+        api.get.mockRejectedValue(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+        const { events } = renderFromLink()
+
+        await events.click(screen.getByRole('link', { name: '편집으로 이동' }))
+        const heading = await screen.findByRole('heading', { level: 1, name: '리스트를 찾을 수 없습니다' })
+        await waitFor(() => expect(heading).toHaveFocus())
+        expect(heading.closest('[role="alert"]')).toBeNull()
     })
 })
