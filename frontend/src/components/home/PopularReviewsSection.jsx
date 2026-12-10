@@ -18,7 +18,7 @@ export default function PopularReviewsSection({ reviews, state, onRetry, title =
                 </div>
             )}
             {state === 'ready' && reviews.length === 0 && (
-                <EmptyState title="아직 리뷰가 없습니다" description="마음에 남은 곡에 첫 리뷰를 써 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                <EmptyState title="아직 리뷰가 없습니다" description="마음에 남은 곡에 첫 리뷰를 써 보세요." actionLabel="음악 찾기" actionTo="/songs" />
             )}
             {state === 'ready' && reviews.length > 0 && (
                 <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">

@@ -67,9 +67,38 @@ describe('CommentSection 댓글 좋아요', () => {
 
         await events.click(await screen.findByRole('button', { name: '댓글 좋아요 5' }))
 
-        expect(await screen.findByText('댓글 좋아요 처리에 실패했습니다.')).toBeInTheDocument()
+        expect(await screen.findByText('댓글 좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '댓글 좋아요 5' })).toHaveAttribute('aria-pressed', 'true')
         expect(screen.getByRole('button', { name: '댓글 좋아요 2' })).toHaveAttribute('aria-pressed', 'false')
         expect(api.get).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('CommentSection 댓글 작성 실패', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('서버가 준 사유를 그대로 보여 주고 쓴 내용을 입력칸에 되돌림', async () => {
+        api.post.mockRejectedValue({ response: { status: 400, data: { message: '댓글은 500자 이내로 입력해주세요.' } } })
+        const { events } = renderComments()
+
+        await events.type(await screen.findByRole('textbox', { name: '댓글' }), '긴 댓글')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(await screen.findByText('댓글은 500자 이내로 입력해주세요.')).toBeInTheDocument()
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveValue('긴 댓글')
+        expect(screen.queryByText('긴 댓글', { selector: 'p' })).toBeNull()
+    })
+
+    it('사유가 없으면 다시 시도하라고 안내', async () => {
+        api.post.mockRejectedValue(new Error('Network Error'))
+        const { events } = renderComments()
+
+        await events.type(await screen.findByRole('textbox', { name: '댓글' }), '새 댓글')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(await screen.findByText('댓글을 남기지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
     })
 })

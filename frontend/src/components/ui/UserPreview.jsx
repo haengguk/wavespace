@@ -79,7 +79,7 @@ export default function UserPreview({ anchorRef, userId, username, to, onPointer
                 {summary ? (
                     <>리뷰 {summary.reviewCount} · 글 {summary.postCount} · 팔로워 {summary.followerCount}</>
                 ) : failed ? (
-                    '활동 정보를 불러오지 못했습니다'
+                    '활동 정보를 불러오지 못했습니다.'
                 ) : (
                     <Skeleton width={96} height={14} />
                 )}

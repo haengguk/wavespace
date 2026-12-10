@@ -23,7 +23,7 @@ describe('VerifyEmailPage', () => {
         const { events } = render(member)
 
         expect(await screen.findByRole('heading', { name: '인증하지 못했습니다' })).toBeInTheDocument()
-        expect(screen.getByRole('alert')).toHaveTextContent('서버에 연결하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.')
+        expect(screen.getByRole('alert')).toHaveTextContent('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         await events.click(screen.getByRole('button', { name: '다시 시도' }))
 
         expect(await screen.findByRole('heading', { name: '이메일 인증을 마쳤습니다' })).toBeInTheDocument()

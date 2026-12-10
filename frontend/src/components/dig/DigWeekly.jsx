@@ -105,7 +105,7 @@ export function WeeklySummary({ total, items, focus = false }) {
             )}
             <div className="flex flex-col gap-2 p-4 sm:flex-row sm:p-5">
                 <Button to="/dig" className="sm:flex-1">내 취향으로 더 디깅하기</Button>
-                <Button variant="secondary" to="/dig/saved" className="sm:flex-1">디깅한 곡 보기</Button>
+                <Button variant="secondary" to="/dig/saved" className="sm:flex-1">담은 곡 보기</Button>
             </div>
         </section>
     )

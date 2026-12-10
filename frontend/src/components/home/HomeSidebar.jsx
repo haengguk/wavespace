@@ -5,6 +5,7 @@ import { formatDate } from '../../utils/formatDate'
 import FollowButton from '../follow/FollowButton'
 import { suggestionReason } from '../follow/suggestionReason'
 import { ArtistLink, Avatar, Button, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
+import { authorName } from '../../utils/userName'
 
 const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
 const POPULAR_LISTS_URL = '/api/lists?sort=popular&size=3'
@@ -130,7 +131,7 @@ function RecentPosts() {
                         <Link to={`/board/${post.id}`} className="block rounded-lg px-2 py-2 hover:bg-mb-surface-2">
                             <span className="block truncate font-semibold leading-snug text-mb-text">{post.title}</span>
                             <span className="mt-0.5 flex items-center gap-2 text-sm text-mb-text-2">
-                                <span className="truncate">{post.username || '익명'}</span>
+                                <span className="truncate">{authorName(post.username)}</span>
                                 <span>{formatDate(post.createdAt)}</span>
                                 <span className="inline-flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />{post.commentCount || 0}<span className="sr-only">개 댓글</span></span>
                             </span>

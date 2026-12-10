@@ -24,11 +24,11 @@ function DigSavedRow({ item, removing, onRemove }) {
             if (inListenLater) {
                 await removeListenLater('song', song.itunesTrackId)
                 setInListenLater(false)
-                toast('나중에 듣기에서 뺐습니다')
+                toast('나중에 듣기에서 뺐습니다.')
             } else {
                 await addListenLater('song', song.itunesTrackId)
                 setInListenLater(true)
-                toast('나중에 듣기에도 담았습니다', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
+                toast('나중에 듣기에도 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
             }
         } catch (error) {
             logError('나중에 듣기를 바꾸지 못했습니다.', error)
@@ -65,7 +65,7 @@ function DigSavedRow({ item, removing, onRemove }) {
                         onClick={() => onRemove(item)}
                         loading={removing}
                         data-dig-remove
-                        aria-label={`${song.title} 디깅한 곡에서 빼기`}
+                        aria-label={`${song.title} 담은 곡에서 빼기`}
                     >
                         {!removing && <ListMinus className="h-4 w-4" aria-hidden="true" />}
                         빼기
@@ -111,7 +111,7 @@ export default function DigSavedList() {
                 return next
             })
         } catch (error) {
-            logError('디깅한 곡을 되돌리지 못했습니다.', error)
+            logError('담은 곡을 되돌리지 못했습니다.', error)
             toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
         }
     }
@@ -124,10 +124,10 @@ export default function DigSavedList() {
             await saveDigFeedback(songKey(item), { action: 'SKIP', source: null })
             focusIndexRef.current = position
             list.mutate((items) => items.filter((entry) => songKey(entry) !== songKey(item)))
-            toast('디깅한 곡에서 뺐습니다. 90일 동안 디깅에 다시 나오지 않습니다.', { action: { label: '되돌리기', onClick: () => restore(item, position) } })
+            toast('담은 곡에서 뺐습니다. 90일 동안 디깅에 다시 나오지 않습니다.', { action: { label: '되돌리기', onClick: () => restore(item, position) } })
         } catch (error) {
-            logError('디깅한 곡에서 빼지 못했습니다.', error)
-            toast('디깅한 곡에서 빼지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+            logError('담은 곡에서 빼지 못했습니다.', error)
+            toast('담은 곡에서 빼지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
         } finally {
             setRemovingKey(null)
         }
@@ -152,7 +152,7 @@ export default function DigSavedList() {
     if (list.error && list.items.length === 0) {
         return (
             <div className="flex items-center gap-2">
-                <ErrorNotice>디깅한 곡을 불러오지 못했습니다.</ErrorNotice>
+                <ErrorNotice>담은 곡을 불러오지 못했습니다.</ErrorNotice>
                 <Button variant="ghost" className="h-11 px-3" onClick={list.reload}>다시 불러오기</Button>
             </div>
         )
@@ -162,7 +162,7 @@ export default function DigSavedList() {
         return (
             <div ref={rootRef}>
                 <EmptyState
-                    title="아직 디깅한 곡이 없습니다"
+                    title="아직 담은 곡이 없습니다"
                     description="디깅에서 마음에 드는 곡을 담으면 여기에 모입니다."
                     actionLabel="디깅 시작"
                     actionTo="/dig"

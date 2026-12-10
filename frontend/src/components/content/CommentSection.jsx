@@ -5,6 +5,7 @@ import { useAuth } from '../../context/authState'
 import { Avatar, Button, Card, EmptyState, ErrorNotice, UserLink, FIELD_CLASS } from '../ui'
 import { formatDateTime } from '../../utils/formatDate'
 import { logError } from '../../utils/logError'
+import { WITHDRAWN_NAME } from '../../utils/userName'
 import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
 import LikeButton from './LikeButton'
 import OwnerActions from './OwnerActions'
@@ -200,7 +201,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             }
         } catch (err) {
             logError(err)
-            setCommentError('댓글 좋아요 처리에 실패했습니다.')
+            setCommentError(err.response?.data?.message || '댓글 좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             // 그 사이 추가·수정된 다른 댓글을 덮어쓰지 않도록 이 댓글만 되돌림
             flipLike(commentId)
         }
@@ -241,7 +242,8 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             onChanged?.()
         } catch (err) {
             logError(err)
-            setCommentError('댓글 작성에 실패했습니다.')
+            // 길이 제한·이용 제한 같은 서버 사유 우선
+            setCommentError(err.response?.data?.message || '댓글을 남기지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setComments((prev) => prev.filter((comment) => comment.id !== tempId))
             setNewComment(commentToSubmit)
         } finally {
@@ -272,7 +274,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             cancelCommentEdit()
         } catch (err) {
             logError(err)
-            setCommentError(err.response?.data?.message || '댓글 수정에 실패했습니다.')
+            setCommentError(err.response?.data?.message || '댓글을 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setCommentActionLoadingId(null)
         }
@@ -288,7 +290,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             onChanged?.()
         } catch (err) {
             logError(err)
-            setCommentError(err.response?.data?.message || '댓글 삭제에 실패했습니다.')
+            setCommentError(err.response?.data?.message || '댓글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setCommentActionLoadingId(null)
         }
@@ -338,10 +340,10 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                         <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 rounded-lg border border-mb-border/80 bg-mb-surface p-4">
                             <div className="flex items-center gap-2">
                                 <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
-                                    <Avatar name={comment.username || '익명'} path={comment.avatarPath} size={32} />
+                                    <Avatar name={comment.username || WITHDRAWN_NAME} path={comment.avatarPath} size={32} />
                                 </UserLink>
                                 <p className="text-sm text-mb-text-2">
-                                    <UserLink userId={comment.userId} username={comment.username} className="font-semibold text-mb-text hover:underline">{comment.username || '익명'}</UserLink>
+                                    <UserLink userId={comment.userId} username={comment.username} className="font-semibold text-mb-text hover:underline">{comment.username || WITHDRAWN_NAME}</UserLink>
                                     {' · '}{formatDateTime(comment.createdAt)}
                                 </p>
                             </div>

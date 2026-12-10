@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { RatingStars, SectionHeader, SubjectArt } from '../ui'
 import { useApiList } from '../../hooks/useApiList'
 import { SUBJECT_KIND_LABEL, reviewSubject } from '../../utils/reviewSubject'
+import { authorName } from '../../utils/userName'
 
 const SHOWN = 3
 // 현재 리뷰가 목록에 섞여 있어도 세 개를 채우도록 하나 더 받음
@@ -31,7 +32,7 @@ function ReviewRow({ review, withCover }) {
                 {withCover && <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover?.replace('100x100', '200x200')} photo={subject.photo} size={48} />}
                 <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2">
-                        <span className="min-w-0 truncate font-semibold text-mb-text">{withCover ? subject.title : (review.username || '익명')}</span>
+                        <span className="min-w-0 truncate font-semibold text-mb-text">{withCover ? subject.title : authorName(review.username)}</span>
                         <RatingStars value={review.rating} size="sm" />
                     </span>
                     <span className={`mt-1 line-clamp-2 block text-body leading-snug [overflow-wrap:anywhere] ${hasText ? 'text-mb-text' : 'text-mb-text-2'}`}>

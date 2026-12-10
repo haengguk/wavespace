@@ -24,7 +24,7 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
         try {
             await removeListenLater(target.type, target.itunesId)
             list.mutate((items) => items.filter((item) => entryKey(item.target) !== entryKey(target)))
-            toast('나중에 듣기에서 뺐습니다')
+            toast('나중에 듣기에서 뺐습니다.')
             onRemoved?.()
         } catch (error) {
             logError('나중에 듣기에서 빼지 못했습니다.', error)
@@ -60,9 +60,9 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
     if (list.items.length === 0) {
         return mine ? (
             <div>
-                <EmptyState title="나중에 들을 음악이 없습니다" description="곡·앨범·아티스트 화면에서 나중에 듣기를 눌러 담아 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                <EmptyState title="나중에 들을 음악이 없습니다" description="곡·앨범·아티스트 화면에서 나중에 듣기를 눌러 담아 보세요." actionLabel="음악 찾기" actionTo="/songs" />
                 <p className="mt-4 text-center text-sm text-mb-text-2">
-                    디깅에서 담은 곡은 <Link to="/dig/saved" className="font-semibold text-mb-accent-text hover:underline">디깅한 곡</Link>에서 모아 볼 수 있습니다.
+                    디깅에서 담은 곡은 디깅의 <Link to="/dig/saved" className="font-semibold text-mb-accent-text hover:underline">담은 곡</Link> 탭에서 모아 볼 수 있습니다.
                 </p>
             </div>
         ) : (
@@ -74,8 +74,8 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
         <div>
             {mine && (
                 <p className="mb-4 text-sm text-mb-text-2">
-                    곡·앨범·아티스트 화면에서 담은 목록입니다. 디깅에서 담은 곡은{' '}
-                    <Link to="/dig/saved" className="font-semibold text-mb-accent-text hover:underline">디깅한 곡</Link>에서 볼 수 있습니다.
+                    곡·앨범·아티스트 화면에서 담은 목록입니다. 디깅에서 담은 곡은 디깅의{' '}
+                    <Link to="/dig/saved" className="font-semibold text-mb-accent-text hover:underline">담은 곡</Link> 탭에서 볼 수 있습니다.
                 </p>
             )}
             <ErrorNotice className="mb-3">{removeError}</ErrorNotice>

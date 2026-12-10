@@ -70,7 +70,7 @@ export default function DigSummary({ total, judgments, onAgain }) {
             )}
             <div className="flex flex-col gap-2 p-4 sm:flex-row sm:p-5">
                 <Button onClick={onAgain} className="sm:flex-1">한 번 더</Button>
-                <Button variant="secondary" to="/dig/saved" className="sm:flex-1">디깅한 곡 보기</Button>
+                <Button variant="secondary" to="/dig/saved" className="sm:flex-1">담은 곡 보기</Button>
             </div>
         </section>
     )

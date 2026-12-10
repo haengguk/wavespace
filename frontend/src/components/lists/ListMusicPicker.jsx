@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
+import { withAndParticle } from '../../utils/korean'
 import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt } from '../ui'
 import { itemKey, itemSub } from './listItemUtils'
 
@@ -183,8 +184,8 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                             {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={48} borderRadius={4} />)}
                         </div>
                     )}
-                    {noMatch && <p className="px-4 pt-4 text-mb-text-2">‘{trimmed}’와 맞는 결과가 없습니다</p>}
-                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                    {noMatch && <p className="px-4 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
+                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
 
                     {trimmed && albumEntries.length > 0 && (
                         <section aria-labelledby="list-picker-albums">

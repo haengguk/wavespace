@@ -197,7 +197,7 @@ export default function ProfilePicks({ userId, editable = false }) {
             logError('최애를 저장하지 못했습니다.', error)
             setSlots(previous)
             focusRef.current = failSelector
-            toast('최애를 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요', { tone: 'error' })
+            toast('최애를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
             return false
         } finally {
             setSaving(false)
@@ -226,7 +226,7 @@ export default function ProfilePicks({ userId, editable = false }) {
         if (next.every((pick) => !pick)) setEditing(false)
         save(next, `[data-slot="${index}"] [data-act="add"]`, `[data-slot="${index}"] [data-act="remove"]`).then((ok) => {
             if (!ok) return
-            toast('최애에서 뺐습니다', {
+            toast('최애에서 뺐습니다.', {
                 action: {
                     label: '되돌리기',
                     onClick: () => save(previous, `[data-slot="${index}"] a`, `[data-slot="${index}"] [data-act="add"]`),

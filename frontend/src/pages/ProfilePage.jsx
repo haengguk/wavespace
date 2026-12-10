@@ -22,7 +22,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TAB_ITEMS = [
     { key: 'reviews', label: '리뷰' },
-    { key: 'diary', label: '다이어리' },
+    { key: 'diary', label: '들은 기록' },
     { key: 'listenLater', label: '나중에 듣기' },
     { key: 'liked', label: '좋아요한 곡' },
     { key: 'posts', label: '게시글' },
@@ -37,7 +37,7 @@ const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-
 // 좋아요한 곡 그리드
 function SongGrid({ items, emptyTitle, emptyDescription, actionLabel, removingId, onRemove }) {
     if (items.length === 0) {
-        return <EmptyState title={emptyTitle} description={emptyDescription} actionLabel="곡 찾기" actionTo="/songs" />
+        return <EmptyState title={emptyTitle} description={emptyDescription} actionLabel="음악 찾기" actionTo="/songs" />
     }
 
     return (
@@ -178,7 +178,7 @@ function MyProfile() {
             setLikedSongs((current) => current.filter((item) => item.id !== song.id))
             // 누른 버튼이 사라지므로 목록 영역으로 포커스 이동
             panelRef.current?.focus()
-            toast('좋아요를 취소했습니다', {
+            toast('좋아요를 취소했습니다.', {
                 action: {
                     label: '되돌리기',
                     onClick: async () => {
@@ -300,7 +300,7 @@ function MyProfile() {
                         </ul>
                         </>
                     ) : (
-                        <EmptyState title="작성한 리뷰가 없습니다" description="곡을 찾아 첫 평점과 리뷰를 남겨 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                        <EmptyState title="작성한 리뷰가 없습니다" description="곡을 찾아 첫 평점과 리뷰를 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />
                     )
                 )}
 

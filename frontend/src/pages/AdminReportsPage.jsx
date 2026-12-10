@@ -45,7 +45,7 @@ function RowsSkeleton() {
 function toastMessage(action, result) {
     const count = result?.handledReports ?? 0
     const base = action === 'HIDE' ? `숨기고 신고 ${count}건을 처리했습니다` : `신고 ${count}건을 기각했습니다`
-    return result?.authorSuspendedUntil ? `${base}. 작성자를 정지했습니다` : base
+    return result?.authorSuspendedUntil ? `${base}. 작성자를 정지했습니다.` : `${base}.`
 }
 
 export default function AdminReportsPage() {

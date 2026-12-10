@@ -33,8 +33,8 @@ function dayOf(time) {
 
 function finishedToast(run) {
     const name = JOB_LABELS[run.job] ?? run.job
-    if (run.status === 'FAILED') return `${name} 실행이 실패했습니다`
-    return `${name} 실행이 끝났습니다 · ${RUN_STATUS_LABELS[run.status] ?? run.status}`
+    if (run.status === 'FAILED') return `${name} 실행이 실패로 끝났습니다.`
+    return `${name} 실행이 끝났습니다. 결과는 ${RUN_STATUS_LABELS[run.status] ?? run.status}입니다.`
 }
 
 function JobsSkeleton() {
@@ -166,7 +166,7 @@ export default function AdminJobsPage() {
         setDialogJob(null)
         setExpanded(job.job)
         setNow(Date.now())
-        toast(`${withObjectParticle(JOB_LABELS[job.job] ?? job.label)} 시작했습니다`)
+        toast(`${withObjectParticle(JOB_LABELS[job.job] ?? job.label)} 시작했습니다.`)
         jobs.retry()
     }
 

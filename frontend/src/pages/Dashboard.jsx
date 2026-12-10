@@ -13,7 +13,7 @@ import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 const ME_URL = '/api/users/me'
 const HOME_TAB_KEY = 'wavespace_home_tab'
 const HOME_TABS = [
-    { key: 'friends', label: '친구' },
+    { key: 'friends', label: '팔로잉' },
     { key: 'all', label: '전체' },
 ]
 

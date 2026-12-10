@@ -3,8 +3,7 @@ import { Avatar, SubjectArt } from '../ui'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 
-// 목적격 조사는 받침 유무로 고름("글을", "리뷰를")
-const LIKE_OBJECT = { REVIEW_LIKE: '리뷰를', POST_LIKE: '글을', LIST_LIKE: '리스트를' }
+const LIKE_TARGET = { REVIEW_LIKE: '리뷰', POST_LIKE: '글', LIST_LIKE: '리스트' }
 
 function destinationOf({ type, actor, target, comment }) {
     if (type === 'FOLLOW') return `/users/${actor.id}`
@@ -39,7 +38,7 @@ function Sentence({ item }) {
     if (type === 'POST_COMMENT' || type === 'LIST_COMMENT') {
         return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong>에 댓글을 남겼습니다</>
     }
-    return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong> {LIKE_OBJECT[type]} 좋아합니다</>
+    return <>{name}님이 <Strong>&lsquo;{target.title}&rsquo;</Strong> {LIKE_TARGET[type]}에 좋아요를 눌렀습니다</>
 }
 
 // 처음 보는 안 읽음 항목은 왼쪽 코발트 막대와 스크린리더용 "새 알림" 표기. 행 전체가 대상 링크

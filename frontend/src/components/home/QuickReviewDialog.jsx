@@ -160,7 +160,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                         <div className="mt-3 grid grid-cols-2 gap-3">
                             <Link to="/songs" onClick={onClose} className={SHORTCUT}>
                                 <Compass className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
-                                음악 둘러보기
+                                음악 찾기
                             </Link>
                             <Link to="/lists/new" onClick={onClose} className={SHORTCUT}>
                                 <ListPlus className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
@@ -177,8 +177,8 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                                 {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={48} borderRadius={4} />)}
                             </div>
                         )}
-                        {noMatch && <p className="px-4 py-6 text-center text-mb-text-2">‘{trimmed}’에 맞는 곡이나 앨범이 없습니다</p>}
-                        {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                        {noMatch && <p className="px-4 py-6 text-center text-mb-text-2">‘{trimmed}’에 맞는 곡이나 앨범이 없습니다.</p>}
+                        {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
                         <ErrorNotice className="px-4 pt-3">{pickError}</ErrorNotice>
                         <div className={stale ? 'opacity-60' : ''}>
                             {group('앨범', albumOptions)}
@@ -232,7 +232,7 @@ export default function QuickReviewDialog({ onClose }) {
         }
         notifyReviewSaved()
         pendingToastRef.current = {
-            message: myReview ? '평가를 수정했습니다' : listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다',
+            message: myReview ? '평가를 수정했습니다.' : listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
             action: reviewId ? { label: '리뷰 보기', to: `/reviews/${reviewId}` } : undefined,
         }
         return ''

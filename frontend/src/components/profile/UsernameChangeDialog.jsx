@@ -38,7 +38,7 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
             const response = await api.put('/api/users/me/username', { username: draft })
             onChanged(response.data)
             updateUser({ username: response.data.username })
-            toast('사용자 이름을 변경했습니다')
+            toast('사용자 이름을 변경했습니다.')
             onClose()
         } catch (err) {
             logError('사용자 이름을 바꾸지 못했습니다.', err)

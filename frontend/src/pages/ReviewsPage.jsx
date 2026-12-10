@@ -223,7 +223,7 @@ export default function ReviewsPage() {
     } else if (filters.order === 'trending') {
         emptyCopy = { title: '최근 7일 동안 반응을 받은 리뷰가 없습니다', description: '좋아요와 댓글이 모이는 리뷰가 여기에 올라옵니다.', actionLabel: '인기순으로 보기', onAction: () => update({ order: 'popular' }) }
     } else {
-        emptyCopy = { title: '아직 리뷰가 없습니다', description: '곡을 찾아 첫 리뷰를 남겨 보세요.', actionLabel: '곡 찾기', actionTo: '/songs' }
+        emptyCopy = { title: '아직 리뷰가 없습니다', description: '곡을 찾아 첫 리뷰를 남겨 보세요.', actionLabel: '음악 찾기', actionTo: '/songs' }
     }
 
     return (

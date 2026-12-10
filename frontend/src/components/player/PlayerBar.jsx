@@ -199,7 +199,7 @@ export default function PlayerBar({
         try {
             if (myReview) {
                 await api.put(`/api/reviews/${myReview.id}`, { rating, headline, comment })
-                pendingToastRef.current = '평가를 수정했습니다'
+                pendingToastRef.current = '평가를 수정했습니다.'
             } else {
                 const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
                 await api.post('/api/reviews', {
@@ -212,7 +212,7 @@ export default function PlayerBar({
                     comment,
                     ...listenFields,
                 })
-                pendingToastRef.current = listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다'
+                pendingToastRef.current = listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.'
             }
         } catch (submitError) {
             logError('Player review submit failed', submitError)

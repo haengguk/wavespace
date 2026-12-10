@@ -12,5 +12,5 @@ const waitText = (error) => {
 
 export const rateLimitMessage = (error, action) => {
     const wait = waitText(error)
-    return `${action} 시도가 너무 많습니다. ${wait ? `${wait} ` : '잠시 뒤에 '}다시 시도해 주세요.`
+    return `${action} 시도가 너무 많습니다. ${wait ? `${wait} ` : '잠시 후 '}다시 시도해 주세요.`
 }

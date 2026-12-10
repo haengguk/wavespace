@@ -4,6 +4,7 @@ import api from '../../api/axios'
 import { Button, Card, ErrorNotice, Skeleton } from '../ui'
 import { formatDate } from '../../utils/formatDate'
 import { logError } from '../../utils/logError'
+import { authorName } from '../../utils/userName'
 
 const LIMIT = 5
 
@@ -58,7 +59,7 @@ export default function SongPostsCard({ songId, song }) {
                             <Link to={`/board/${post.id}`} className="block rounded py-2 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                 <span className="block truncate text-title font-semibold text-mb-text">{post.title}</span>
                                 <span className="block truncate text-sm text-mb-text-2">
-                                    {post.username || '익명'} · {formatDate(post.createdAt)}
+                                    {authorName(post.username)} · {formatDate(post.createdAt)}
                                 </span>
                             </Link>
                         </li>

@@ -34,7 +34,7 @@ export default function RecentSongsSection({
                 </div>
             )}
             {state === 'ready' && shown.length === 0 && (
-                <EmptyState title={emptyTitle} description={emptyDescription} actionLabel="곡 찾기" actionTo="/songs" />
+                <EmptyState title={emptyTitle} description={emptyDescription} actionLabel="음악 찾기" actionTo="/songs" />
             )}
             {state === 'ready' && shown.length > 0 && (
                 <div className={GRID}>

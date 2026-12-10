@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { logError } from '../../utils/logError'
+import { WITHDRAWN_NAME } from '../../utils/userName'
 import Avatar from './Avatar'
 
 const SIZE = 5
-const WITHDRAWN_NAME = '탈퇴한 사용자'
 
 const uniqueReviewers = (reviews) => {
     const seen = new Set()
@@ -17,7 +17,7 @@ const uniqueReviewers = (reviews) => {
             seen.add(key)
             return true
         })
-        .map((review) => ({ userId: review.userId, username: review.username || '익명', avatarPath: review.avatarPath }))
+        .map((review) => ({ userId: review.userId, username: review.username || WITHDRAWN_NAME, avatarPath: review.avatarPath }))
 }
 
 // 곡에 리뷰를 남긴 최근 작성자를 겹쳐 보여 준다. 리뷰가 없으면 줄 자체를 그리지 않는다.

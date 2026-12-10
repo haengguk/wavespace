@@ -257,13 +257,13 @@ export default function RankingsPage() {
             rating: {
                 title: '아직 순위를 매길 만큼 평가가 모이지 않았습니다',
                 description: `평가가 ${minRatings}개 이상 모인 ${type.noun}부터 순위에 오릅니다.`,
-                actionLabel: '곡 찾기',
+                actionLabel: '음악 찾기',
                 actionTo: '/songs',
             },
             popular: {
                 title: `아직 평가된 ${type.subject} 없습니다`,
                 description: '곡을 찾아 첫 평가를 남겨 보세요.',
-                actionLabel: '곡 찾기',
+                actionLabel: '음악 찾기',
                 actionTo: '/songs',
             },
             week: {

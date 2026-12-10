@@ -66,7 +66,7 @@ function fakePlayer() {
     }
 }
 
-// 목록 스냅숏은 기록 키별로 남으므로 디깅한 곡 탭은 테스트마다 다른 키로 시작
+// 목록 스냅숏은 기록 키별로 남으므로 담은 곡 탭은 테스트마다 다른 키로 시작
 const renderDig = ({ route = '/dig', user = USER, player = fakePlayer() } = {}) => {
     const result = renderWithProviders(
         <PlayerContext.Provider value={player}>
@@ -148,7 +148,7 @@ describe('DigPage', () => {
 
         expect(await screen.findByRole('heading', { name: '모르는 곡을 30초씩 들어 보세요' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '로그인하고 시작하기' })).toHaveAttribute('href', '/login')
-        expect(screen.queryByRole('tab', { name: '디깅한 곡' })).toBeNull()
+        expect(screen.queryByRole('tab', { name: '담은 곡' })).toBeNull()
         expect(api.get).not.toHaveBeenCalled()
     })
 
@@ -178,7 +178,7 @@ describe('DigPage', () => {
         const summary = await screen.findByRole('region', { name: '2곡 중 1곡을 담았습니다.' })
         expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
-        expect(within(summary).getByRole('link', { name: '디깅한 곡 보기' })).toHaveAttribute('href', '/dig/saved')
+        expect(within(summary).getByRole('link', { name: '담은 곡 보기' })).toHaveAttribute('href', '/dig/saved')
     })
 
     it('취향 이웃 카드는 취향 일치와 함께 이름을 프로필 링크로 보여 주고, 담으면 그 이웃을 출처로 보냄', async () => {
@@ -517,7 +517,7 @@ describe('DigPage', () => {
         expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
     })
 
-    it('디깅한 곡 탭에서 곡을 빼면 넘기기로 바꾸고, 안내의 되돌리기로 다시 담음', async () => {
+    it('담은 곡 탭에서 곡을 빼면 넘기기로 바꾸고, 안내의 되돌리기로 다시 담음', async () => {
         const saved = {
             content: [
                 { song: SIMILAR.song, inListenLater: false, savedAt: '2026-12-08T10:00:00' },
@@ -529,15 +529,15 @@ describe('DigPage', () => {
         const { events } = renderDig({ route: { pathname: '/dig/saved', key: 'saved-remove' } })
 
         expect(await screen.findByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
-        expect(screen.getByRole('tab', { name: '디깅한 곡' })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByRole('tab', { name: '담은 곡' })).toHaveAttribute('aria-selected', 'true')
         expect(api.get).toHaveBeenCalledWith('/api/dig/saved', expect.objectContaining({ params: { page: 0, size: 24 } }))
         expect(screen.getByRole('button', { name: '두 번째 곡 나중에 듣기' })).toHaveAttribute('aria-pressed', 'true')
 
-        await events.click(screen.getByRole('button', { name: '첫 번째 곡 디깅한 곡에서 빼기' }))
+        await events.click(screen.getByRole('button', { name: '첫 번째 곡 담은 곡에서 빼기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', { action: 'SKIP', source: null })
         await waitFor(() => expect(screen.queryByRole('link', { name: '첫 번째 곡' })).toBeNull())
-        expect(screen.getByRole('button', { name: '두 번째 곡 디깅한 곡에서 빼기' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: '두 번째 곡 담은 곡에서 빼기' })).toHaveFocus()
 
         await events.click(await screen.findByRole('button', { name: '되돌리기' }))
 
@@ -545,7 +545,7 @@ describe('DigPage', () => {
         expect(await screen.findByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
     })
 
-    it('디깅한 곡에서 나중에 듣기에도 담을 수 있음', async () => {
+    it('담은 곡에서 나중에 듣기에도 담을 수 있음', async () => {
         api.get.mockImplementation((url) => Promise.resolve({
             data: url === '/api/dig/saved' ? { content: [{ song: SIMILAR.song, inListenLater: false, savedAt: null }], last: true } : {},
         }))

@@ -157,21 +157,21 @@ export default function AdminUserDetailPage() {
                 <SuspendDialog
                     user={user}
                     onCancel={() => setDialog(null)}
-                    onDone={(result) => finish(`${suspensionUntilText(result.suspendedUntil)} 정지했습니다`)}
+                    onDone={(result) => finish(`${suspensionUntilText(result.suspendedUntil)} 정지했습니다.`)}
                 />
             )}
             {user && dialog === 'lift' && (
-                <LiftSuspensionDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('정지를 해제했습니다')} />
+                <LiftSuspensionDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('정지를 해제했습니다.')} />
             )}
             {user && dialog === 'avatar' && (
-                <RemoveAvatarDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('프로필 사진을 지웠습니다')} />
+                <RemoveAvatarDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('프로필 사진을 지웠습니다.')} />
             )}
             {user && dialog === 'revoke' && (
                 <RevokeSessionsDialog
                     user={user}
                     activeSessions={user.account.activeSessions}
                     onCancel={() => setDialog(null)}
-                    onDone={() => finish('모든 기기에서 로그아웃했습니다')}
+                    onDone={() => finish('모든 기기에서 로그아웃했습니다.')}
                 />
             )}
         </div>

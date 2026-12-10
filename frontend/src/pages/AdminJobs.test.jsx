@@ -112,7 +112,7 @@ describe('AdminJobsPage', () => {
         await events.click(within(dialog).getByRole('button', { name: '지금 실행' }))
 
         expect(api.post).toHaveBeenCalledWith('/api/admin/jobs/CONCERT_SYNC/runs')
-        expect(await screen.findByText('공연 동기화를 시작했습니다')).toBeInTheDocument()
+        expect(await screen.findByText('공연 동기화를 시작했습니다.')).toBeInTheDocument()
         await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === '/api/admin/jobs')).toHaveLength(2))
     })
 
@@ -181,7 +181,7 @@ describe('AdminJobsPage', () => {
             await vi.advanceTimersByTimeAsync(5000)
         })
 
-        expect(await screen.findByText('공연 동기화 실행이 끝났습니다 · 성공')).toBeInTheDocument()
+        expect(await screen.findByText('공연 동기화 실행이 끝났습니다. 결과는 성공입니다.')).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/admin/jobs/runs/50', { background: true })
     })
 })

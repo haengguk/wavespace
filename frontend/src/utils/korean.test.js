@@ -25,4 +25,21 @@ describe('korean particles', () => {
         expect(withObjectParticle('Pop')).toBe('Pop을')
         expect(withAndParticle('BTS')).toBe('BTS와')
     })
+
+    it('숫자 뒤 단위 약어는 단위 이름의 끝소리로 판별', () => {
+        expect(withAndParticle('10cm')).toBe('10cm와')
+        expect(withObjectParticle('10cm')).toBe('10cm를')
+        expect(withAndParticle('‘10cm’')).toBe('‘10cm’와')
+        expect(withAndParticle('100 km')).toBe('100 km와')
+        expect(withAndParticle('5kg')).toBe('5kg과')
+        expect(withObjectParticle('500mg')).toBe('500mg을')
+        expect(withAndParticle('128GB')).toBe('128GB와')
+    })
+
+    it('숫자가 앞에 없으면 단위로 보지 않고 영문 끝소리 규칙을 따름', () => {
+        expect(withAndParticle('Jay Park')).toBe('Jay Park와')
+        expect(withAndParticle('Hmm')).toBe('Hmm과')
+        expect(withAndParticle('Pam')).toBe('Pam과')
+        expect(withAndParticle('5G')).toBe('5G와')
+    })
 })

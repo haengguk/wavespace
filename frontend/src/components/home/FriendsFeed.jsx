@@ -23,7 +23,7 @@ export default function FriendsFeed({ followingCount, refreshKey = 0 }) {
     if (list.state === 'error') {
         return (
             <div className="flex items-center gap-2">
-                <ErrorNotice>친구 피드를 불러오지 못했습니다.</ErrorNotice>
+                <ErrorNotice>팔로잉 피드를 불러오지 못했습니다.</ErrorNotice>
                 <Button variant="ghost" className="h-11 px-3" onClick={list.retry}>다시 시도</Button>
             </div>
         )
@@ -34,11 +34,11 @@ export default function FriendsFeed({ followingCount, refreshKey = 0 }) {
         return (
             <section aria-labelledby="feed-empty-title">
                 <h2 id="feed-empty-title" className="text-xl font-semibold text-mb-text">
-                    {none ? '아직 팔로우하는 사람이 없습니다' : '친구들의 새 활동이 아직 없습니다'}
+                    {none ? '아직 팔로우하는 사람이 없습니다' : '팔로우한 사람의 새 활동이 아직 없습니다'}
                 </h2>
                 <p className="mt-1 text-body text-mb-text-2">
                     {none
-                        ? '취향이 비슷한 사람을 팔로우하면 그 사람의 평가가 여기에 모입니다.'
+                        ? '취향이 비슷한 사람을 팔로우하면 그 사람의 리뷰가 여기에 모입니다.'
                         : '팔로우한 사람이 평가를 남기면 여기에 나타납니다. 다른 사람도 둘러보세요.'}
                 </p>
                 {followedNew && (
@@ -50,5 +50,5 @@ export default function FriendsFeed({ followingCount, refreshKey = 0 }) {
         )
     }
 
-    return <ActivityStream list={list} label="친구 피드" />
+    return <ActivityStream list={list} label="팔로잉 피드" />
 }

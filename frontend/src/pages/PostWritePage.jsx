@@ -133,7 +133,7 @@ export default function PostWritePage() {
             const response = await api.post('/api/board', payload)
             setStatus('done')
             holdTimerRef.current = setTimeout(() => {
-                toast('글을 등록했습니다')
+                toast('글을 등록했습니다.')
                 leave(response.data?.id ? `/board/${response.data.id}` : '/board')
             }, DONE_HOLD_MS)
         } catch (error) {

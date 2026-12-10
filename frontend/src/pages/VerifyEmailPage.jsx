@@ -162,7 +162,7 @@ export default function VerifyEmailPage() {
             <AuthCard title="인증하지 못했습니다">
                 <p key={failedRetries} role="alert" className="mt-3 text-body leading-relaxed text-mb-text-2">
                     {failedRetries ? '다시 시도했지만 서버에 연결하지 못했습니다.' : '서버에 연결하지 못했습니다.'}
-                    {' '}잠시 뒤에 다시 시도해 주세요.
+                    {' '}잠시 후 다시 시도해 주세요.
                 </p>
                 <Button loading={retrying} onClick={retry} className="mt-5 w-full">
                     {retrying ? '다시 시도하는 중' : '다시 시도'}

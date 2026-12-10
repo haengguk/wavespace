@@ -225,7 +225,7 @@ function ListDetailView({ listId }) {
         setActionError('')
         try {
             await api.delete(`/api/lists/${listId}`)
-            toast('리스트를 삭제했습니다')
+            toast('리스트를 삭제했습니다.')
             navigate('/lists', { replace: true })
         } catch (error) {
             logError('리스트를 삭제하지 못했습니다.', error)

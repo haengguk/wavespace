@@ -58,7 +58,7 @@ export default function FindAccountPage() {
                     인증된 이메일이라면 아이디와 재설정 링크를 보냈습니다.
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                    링크는 30분 동안만 사용할 수 있습니다. 메일이 보이지 않으면 스팸함을 확인하거나 잠시 뒤에 다시 요청해 주세요.
+                    링크는 30분 동안만 사용할 수 있습니다. 메일이 보이지 않으면 스팸함을 확인하거나 잠시 후 다시 요청해 주세요.
                     가입할 때 쓴 이메일이라도 인증하지 않았다면 메일을 받을 수 없습니다.
                 </p>
                 <Button variant="secondary" className="mt-5 w-full" onClick={() => setSent(false)}>다른 이메일로 다시 요청</Button>

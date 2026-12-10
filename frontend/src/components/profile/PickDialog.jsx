@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
+import { withAndParticle } from '../../utils/korean'
 import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
 
 function ResultRow({ item, taken, takenLabel, pickLabel, onPick }) {
@@ -106,8 +107,8 @@ export default function PickDialog({
                             {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={40} borderRadius={4} />)}
                         </div>
                     )}
-                    {noMatch && <p className="px-5 pt-4 text-mb-text-2">‘{trimmed}’와 맞는 결과가 없습니다</p>}
-                    {found && error && <ErrorNotice className="px-5 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                    {noMatch && <p className="px-5 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
+                    {found && error && <ErrorNotice className="px-5 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
                     <p className="sr-only" role="status">
                         {!trimmed ? '' : stale ? '검색 중입니다' : types.includes('ALBUM') ? `앨범 ${albumItems.length}개, 곡 ${songItems.length}개` : `곡 ${songItems.length}개`}
                     </p>

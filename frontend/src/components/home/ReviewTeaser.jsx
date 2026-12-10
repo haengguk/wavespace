@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Avatar, RatingStars, SubjectArt } from '../ui'
 import { reviewSubject } from '../../utils/reviewSubject'
+import { authorName } from '../../utils/userName'
 
 // 리뷰 하나를 대상 상세로 이어 주는 작은 카드. 카드 전체가 링크
 export default function ReviewTeaser({ review }) {
-    const author = review.username || '익명'
+    const author = authorName(review.username)
     const subject = reviewSubject(review)
     const to = subject.to
     const body = (

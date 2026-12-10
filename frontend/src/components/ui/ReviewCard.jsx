@@ -16,6 +16,7 @@ import { formatRating, roundToHalf } from '../../utils/rating'
 import { artistSubjectPath, reviewSubject } from '../../utils/reviewSubject'
 import { useCardLink } from '../../hooks/useCardLink'
 import { previewTargetOf } from '../../utils/reviewPreview'
+import { authorName } from '../../utils/userName'
 import PreviewButton from '../review/PreviewButton'
 
 // 피드 카드에서 본문이 다섯 줄을 넘으면 아래를 흐리게 자르고 상세 링크 표시
@@ -116,11 +117,11 @@ export default function ReviewCard({
             {/* 작성자 아바타·이름·작성일을 한 줄로 정리해 본문과 별점에 시선 집중 */}
             <div className="flex items-center gap-2.5">
                 <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
-                    <Avatar name={review.username || '익명'} path={review.avatarPath} size={32} />
+                    <Avatar name={authorName(review.username)} path={review.avatarPath} size={32} />
                 </UserLink>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-mb-text-2">
                     <UserLink userId={review.userId} username={review.username} className="truncate text-body font-semibold text-mb-text hover:underline">
-                        {review.username || '익명'}
+                        {authorName(review.username)}
                     </UserLink>
                     {formatDate(review.createdAt) && (
                         <>

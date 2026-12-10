@@ -7,7 +7,7 @@ import { Button, DialogShell, ErrorNotice, Skeleton, FIELD_CLASS } from '../ui'
 const MAX_TITLE = 100
 const FIELD = `${FIELD_CLASS} py-2`
 
-// 곡·앨범 상세와 아티스트 화면에서 여는 "리스트에 추가" 대화상자. 열 때마다 새로 마운트.
+// 곡·앨범 상세와 아티스트 화면에서 여는 "리스트에 담기" 대화상자. 열 때마다 새로 마운트.
 // 이미 담긴 리스트는 서버가 contains 로 알려 주며, 항목 삭제 API가 없어 여기서는 담기만 지원.
 export default function AddToListDialog({ type, itunesId, targetTitle, onClose }) {
     const dialogRef = useRef(null)
@@ -58,7 +58,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
         try {
             await api.post(`/api/lists/${list.id}/items`, { type, itunesId })
             setLists((prev) => prev.map((entry) => (entry.id === list.id ? { ...entry, contains: true, itemCount: entry.itemCount + 1 } : entry)))
-            setAnnouncement(`${list.title}에 담았습니다`)
+            setAnnouncement(`${list.title}에 담았습니다.`)
         } catch (err) {
             logError('리스트에 담지 못했습니다.', err)
             setError(err.response?.data?.message || '리스트에 담지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -79,7 +79,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             created = res.data
             await api.post(`/api/lists/${created.id}/items`, { type, itunesId })
             setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 1, contains: true }, ...prev])
-            setAnnouncement(`새 리스트 ${created.title}에 담았습니다`)
+            setAnnouncement(`새 리스트 ${created.title}에 담았습니다.`)
             setNewTitle('')
             setNewPrivate(false)
             restoreFocusRef.current = true
@@ -113,7 +113,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             <div className="flex max-h-[min(560px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
                 <div className="flex items-start justify-between gap-2 pl-5 pr-2 pt-3">
                     <div className="min-w-0 pt-1">
-                        <h2 id="add-to-list-title" className="text-xl font-semibold">리스트에 추가</h2>
+                        <h2 id="add-to-list-title" className="text-xl font-semibold">리스트에 담기</h2>
                         <p className="truncate text-sm text-mb-text-2">{targetTitle}</p>
                     </div>
                     <button

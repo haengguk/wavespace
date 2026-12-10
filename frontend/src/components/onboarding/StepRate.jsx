@@ -221,7 +221,7 @@ export default function StepRate({ me }) {
             aside={(
                 <div>
                     <p aria-live="polite" className="text-title font-semibold text-mb-text">{ratedCount}곡 평가함</p>
-                    <p className="mt-1 text-sm text-mb-text-2">3곡 이상 평가하면 취향에 맞는 곡을 찾기 쉬워집니다.</p>
+                    <p className="mt-1 text-sm text-mb-text-2">평가한 곡이 많을수록 취향에 맞는 곡을 찾기 쉬워집니다.</p>
                 </div>
             )}
         >

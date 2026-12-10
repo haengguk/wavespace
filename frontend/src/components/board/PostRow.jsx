@@ -7,6 +7,7 @@ import useLikeToggle from '../../hooks/useLikeToggle'
 import AttachedSongCard from './AttachedSongCard'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import { authorName } from '../../utils/userName'
 
 const NEW_POST_MS = 24 * 60 * 60 * 1000
 const HOT_POST_SCORE = 10
@@ -28,10 +29,10 @@ function Badge({ tone, children }) {
 // 타임라인 카드처럼 빈 곳을 누르면 글로, 작성자·좋아요·댓글은 각자 제 화면이나 동작으로
 export default function PostRow({ post, now }) {
     const hasSong = Boolean(post.songTitle)
-    const author = post.username || '익명'
+    const author = authorName(post.username)
     const postUrl = `/board/${post.id}`
     const openPost = useCardLink(postUrl)
-    const [like, toggleLike] = useLikeToggle(`/api/board/${post.id}/like`, post.liked, post.likeCount, '좋아요를 반영하지 못했습니다.')
+    const [like, toggleLike] = useLikeToggle(`/api/board/${post.id}/like`, post.liked, post.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
     const createdAt = new Date(post.createdAt).getTime()
     const isNew = now - createdAt < NEW_POST_MS
     const isHot = (post.likeCount || 0) + (post.commentCount || 0) >= HOT_POST_SCORE

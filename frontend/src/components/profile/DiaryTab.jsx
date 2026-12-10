@@ -122,7 +122,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
             await deleteListen(entry.id)
             diary.mutate((items) => items.filter((item) => item.id !== entry.id))
             setConfirmId(null)
-            toast('들은 기록을 삭제했습니다')
+            toast('들은 기록을 삭제했습니다.')
             onRemoved?.()
         } catch (error) {
             logError('들은 기록을 삭제하지 못했습니다.', error)
@@ -155,7 +155,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
 
     if (diary.items.length === 0) {
         return mine ? (
-            <EmptyState title="아직 들은 기록이 없습니다" description="곡이나 앨범을 들은 날에 맞춰 남겨 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+            <EmptyState title="아직 들은 기록이 없습니다" description="곡이나 앨범을 들은 날에 맞춰 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />
         ) : (
             <EmptyState title="아직 들은 기록이 없습니다" />
         )
@@ -224,7 +224,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
                     targetTitle={editing.target.title}
                     listen={editing}
                     onSaved={() => {
-                        pendingToastRef.current = '들은 날을 바꿨습니다'
+                        pendingToastRef.current = '들은 날을 바꿨습니다.'
                         diary.reload()
                     }}
                     onClose={() => {

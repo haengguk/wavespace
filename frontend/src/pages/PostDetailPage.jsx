@@ -11,6 +11,7 @@ import UnsavedDialog from '../components/content/UnsavedDialog'
 import { ArtistLink, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, Skeleton, UserLink, FIELD_CLASS } from '../components/ui'
 import { formatDateTime } from '../utils/formatDate'
 import { logError } from '../utils/logError'
+import { authorName } from '../utils/userName'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 
@@ -83,7 +84,7 @@ export default function PostDetailPage() {
             fetchPost()
         } catch (err) {
             logError(err)
-            setPostError('좋아요 처리에 실패했습니다.')
+            setPostError(err.response?.data?.message || '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setPost(previousPost)
         } finally {
             likePendingRef.current = false
@@ -125,10 +126,10 @@ export default function PostDetailPage() {
             })
             setPost(res.data)
             setIsEditingPost(false)
-            toast('글을 수정했습니다')
+            toast('글을 수정했습니다.')
         } catch (err) {
             logError(err)
-            setPostError(err.response?.data?.message || '게시글 수정에 실패했습니다.')
+            setPostError(err.response?.data?.message || '글을 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setPostActionLoading(false)
         }
@@ -139,11 +140,11 @@ export default function PostDetailPage() {
         setPostError('')
         try {
             await api.delete(`/api/board/${postId}`)
-            toast('글을 삭제했습니다')
+            toast('글을 삭제했습니다.')
             navigate('/board', { replace: true })
         } catch (err) {
             logError(err)
-            setPostError(err.response?.data?.message || '게시글 삭제에 실패했습니다.')
+            setPostError(err.response?.data?.message || '글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setPostActionLoading(false)
             setConfirmPostDelete(false)
         }
@@ -184,11 +185,11 @@ export default function PostDetailPage() {
             <article className="mt-1 rounded-lg border border-mb-border/80 bg-mb-surface p-4 md:mt-2 md:p-5">
                 <div className="flex items-center gap-3">
                     <UserLink decorative userId={post.userId} username={post.username} className="shrink-0">
-                        <Avatar name={post.username || '익명'} path={post.avatarPath} size={40} />
+                        <Avatar name={authorName(post.username)} path={post.avatarPath} size={40} />
                     </UserLink>
                     <div className="min-w-0">
                         <p className="font-semibold text-mb-text">
-                            <UserLink userId={post.userId} username={post.username} className="hover:underline">{post.username || '익명'}</UserLink>
+                            <UserLink userId={post.userId} username={post.username} className="hover:underline">{authorName(post.username)}</UserLink>
                         </p>
                         <p className="text-sm text-mb-text-2">
                             {formatDateTime(post.createdAt)}

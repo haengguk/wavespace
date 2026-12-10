@@ -106,17 +106,19 @@ export default function LandingPage() {
         <div>
             <div className="mx-auto max-w-[1200px] px-4 md:px-6">
                 {/* grid-cols-1은 minmax(0,1fr) 한 열이라 열 최소 폭 0. 기본 auto 열이면 리뷰 미리보기의 긴 곡명이 말줄임 전 길이만큼 열을 넓혀 휴대폰에서 화면 밖으로 밀림 */}
-                <section className={`grid grid-cols-1 gap-10 py-12 md:py-16 lg:gap-12 ${sideVisible ? 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center' : 'justify-items-center text-center'}`}>
+                {/* 높이 560px 이하 창은 헤더·하단 탭을 빼면 330px 남짓이라 위 여백과 제목 크기를 줄여 가입 단추까지 첫 화면에 둠 */}
+                <section className={`grid grid-cols-1 gap-10 py-12 md:py-16 lg:gap-12 [@media(max-height:560px)]:py-6 ${sideVisible ? 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center' : 'justify-items-center text-center'}`}>
                     <div className={sideVisible ? '' : 'flex w-full min-w-0 flex-col items-center'}>
-                        <h1 className="text-headline font-bold leading-tight text-mb-text min-[360px]:text-display-sm sm:text-display-lg">
-                            들은 음악을 기록하고,<br />취향이 닿는 리뷰를<br />만나세요.
+                        {/* 둘째 줄은 강제 줄바꿈 없이 폭에 맞춰 나눔. 640px 이상은 두 줄 */}
+                        <h1 className="text-headline font-bold leading-tight text-mb-text min-[360px]:text-display-sm sm:text-display-lg sm:[@media(max-height:560px)]:text-display-sm">
+                            들은 음악을 기록하고,<br />취향이 닿는 리뷰를 만나세요.
                         </h1>
                         <p className="mt-4 max-w-md text-mb-text-2">
                             좋아하는 곡과 앨범에 별점과 한 줄 평을 남기고, 리스트와 댓글로 다른 리스너와 이야기를 나눕니다.
                         </p>
                         <HeroSearch className="mt-8 w-full max-w-lg" />
                         <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                            <Button to="/signup" className="h-12 px-6">무료로 시작하기</Button>
+                            <Button to="/signup" className="h-12 px-6">가입하고 평가 남기기</Button>
                             <Button variant="secondary" to="/rankings" className="h-12 px-5">순위 둘러보기</Button>
                         </div>
                     </div>
@@ -154,8 +156,8 @@ export default function LandingPage() {
                         <h2 id="closing-title" className="text-2xl font-bold text-mb-text">오늘 들은 한 곡부터 남겨 보세요</h2>
                         <p className="mt-2 text-mb-text-2">별점 하나만 남겨도 나만의 음악 기록이 쌓이기 시작합니다.</p>
                         <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                            <Button to="/signup" className="h-12 px-6">무료로 시작하기</Button>
-                            <Button variant="secondary" to="/songs" className="h-12 px-5">음악 둘러보기</Button>
+                            <Button to="/signup" className="h-12 px-6">가입하고 평가 남기기</Button>
+                            <Button variant="secondary" to="/songs" className="h-12 px-5">음악 찾기</Button>
                         </div>
                     </section>
                 </div>

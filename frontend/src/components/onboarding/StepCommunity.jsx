@@ -6,7 +6,7 @@ export default function StepCommunity({ onSkip }) {
     return (
         <StepFrame
             title="취향이 비슷한 사람을 팔로우해 보세요"
-            description="팔로우한 사람의 리뷰와 글이 홈의 친구 탭에 모입니다. 나중에 프로필이나 홈에서도 할 수 있습니다."
+            description="팔로우한 사람의 리뷰가 홈의 팔로잉 탭에 모입니다. 나중에 프로필이나 홈에서도 할 수 있습니다."
             aside={<Button variant="ghost" onClick={onSkip}>건너뛰기</Button>}
         >
             <FollowSuggestions

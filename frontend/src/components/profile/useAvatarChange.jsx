@@ -86,7 +86,7 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
     const handleSaved = (path) => {
         setCrop(null)
         applyChange(path)
-        toast('프로필 사진을 변경했습니다')
+        toast('프로필 사진을 변경했습니다.')
     }
 
     const remove = async () => {
@@ -96,7 +96,7 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
             await api.delete('/api/users/me/avatar')
             setMenuOpen(false)
             applyChange(null)
-            toast('프로필 사진을 삭제했습니다')
+            toast('프로필 사진을 삭제했습니다.')
         } catch (removeError) {
             logError('프로필 사진을 삭제하지 못했습니다.', removeError)
             setMenuOpen(false)

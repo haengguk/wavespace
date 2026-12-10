@@ -14,9 +14,9 @@ const TAB_PATHS = { dig: '/dig', weekly: '/dig/weekly', saved: '/dig/saved' }
 const TAB_ITEMS = [
     { key: 'dig', label: '디깅' },
     { key: 'weekly', label: '이번 주' },
-    { key: 'saved', label: '디깅한 곡' },
+    { key: 'saved', label: '담은 곡' },
 ]
-const TAB_TITLES = { dig: '디깅', weekly: '이번 주 디깅', saved: '디깅한 곡' }
+const TAB_TITLES = { dig: '디깅', weekly: '이번 주 디깅', saved: '디깅에서 담은 곡' }
 
 // 디깅 한 판, 이번 주 묶음, 디깅에서 담은 곡을 같은 화면의 세 탭으로 둠. 탭을 옮기면 진행 중인 판은 끝나고 판단은 남음
 export default function DigPage() {

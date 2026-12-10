@@ -1,11 +1,24 @@
 // 끝의 공백·문장부호·따옴표·괄호 제거
 const stripTrailingPunctuation = (word) => word.replace(/[\s"'‘’“”()[\]{}.,!?…·~]+$/u, '')
 
+// 숫자 바로 뒤 단위 약어는 단위 이름의 끝소리 기준(10cm → 센티미터 → '와', 5kg → 킬로그램 → '과').
+// m·g·l 같은 한 글자 단위는 다른 읽기(5G, 2m 등)와 겹쳐 제외
+const UNIT_FINAL_CONSONANT = {
+    mm: false, cm: false, km: false, nm: false,
+    mg: true, kg: true,
+    ml: false,
+    kb: false, mb: false, gb: false, tb: false,
+    hz: false, khz: false, mhz: false, ghz: false,
+    cal: false, kcal: false,
+}
+
 // 영문·숫자로 끝나는 이름의 끝소리 받침 여부.
 // 영문은 한국어 외래어 발음 기준 받침(l·m·n·ng·ck·모음+p/b), 숫자는 읽는 소리 기준(0·1·3·6·7·8). 판단 불가 시 null
 const latinFinalConsonant = (word) => {
     const tail = word.toLowerCase().replace(/[^a-z0-9]+$/, '')
     if (!tail) return null
+    const unit = tail.match(/[0-9]\s*([a-z]+)$/)?.[1]
+    if (unit && Object.hasOwn(UNIT_FINAL_CONSONANT, unit)) return UNIT_FINAL_CONSONANT[unit]
     const last = tail[tail.length - 1]
     if (/[0-9]/.test(last)) return '013678'.includes(last)
     if (!/[a-z]/.test(last)) return null

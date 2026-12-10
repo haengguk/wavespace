@@ -25,7 +25,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TAB_ITEMS = [
     { key: 'reviews', label: '리뷰' },
-    { key: 'diary', label: '다이어리' },
+    { key: 'diary', label: '들은 기록' },
     { key: 'listenLater', label: '나중에 듣기' },
     { key: 'posts', label: '게시글' },
     { key: 'lists', label: '리스트' },

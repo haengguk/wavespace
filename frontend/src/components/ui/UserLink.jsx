@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/authState'
+import { WITHDRAWN_NAME } from '../../utils/userName'
 import UserPreview from './UserPreview'
 
-const WITHDRAWN_NAME = '탈퇴한 사용자'
 const OPEN_DELAY = 400
 const CLOSE_DELAY = 150
 
