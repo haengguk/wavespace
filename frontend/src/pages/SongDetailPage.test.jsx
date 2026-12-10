@@ -380,7 +380,7 @@ describe('SongDetailPage 별점 필터', () => {
         expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
         expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
         // 홈의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
-        expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&sort=likes&size=3')).toHaveLength(1)
+        expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&sort=likes&size=20')).toHaveLength(1)
     })
 
     it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {

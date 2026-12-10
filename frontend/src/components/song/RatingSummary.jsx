@@ -17,6 +17,9 @@ export default function RatingSummary({
     locked = false,
     onDelete,
     deleting = false,
+    signedIn = true,
+    onWrite,
+    writeLabel = '리뷰 쓰기',
     children,
 }) {
     const hasRatings = Boolean(summary) && summary.reviewCount > 0
@@ -32,37 +35,64 @@ export default function RatingSummary({
         )
     }
 
+    const myRatingBlock = onQuickRate && (
+        <MyRating
+            // 세로로 쌓이는 폭에서는 분포와 내 평점 사이 가로 구분선, 세 칸이 되면 세로 구분선
+            className="border-t border-mb-border pt-8 md:col-span-2 lg:col-span-1 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0"
+            myRating={myRating}
+            onQuickRate={onQuickRate}
+            ratingBusy={ratingBusy}
+            ratingError={ratingError}
+            locked={locked}
+            onDelete={onDelete}
+            deleting={deleting}
+            signedIn={signedIn}
+        />
+    )
+
+    // 평가가 없으면(리뷰도 없음) 빈 평균·빈 분포·빈 리뷰를 따로 두지 않고 타일 하나에 왼쪽 안내 | 오른쪽 내 평점
+    if (!hasRatings) {
+        return (
+            <div className="mb-tile grid grid-cols-1 gap-6 p-6 md:grid-cols-[minmax(0,1fr)_280px] md:gap-10 md:p-8">
+                <div className="flex flex-col items-start">
+                    <p className="text-section font-bold tracking-[-0.02em] text-mb-text">아직 평가와 리뷰가 없습니다.</p>
+                    <p className="mt-1.5 text-body text-mb-text-2">이 곡을 들었다면 첫 평가나 리뷰를 남겨 주세요.</p>
+                    {onWrite && <Button className="mt-5" onClick={onWrite}>{writeLabel}</Button>}
+                </div>
+                {onQuickRate && (
+                    <MyRating
+                        showState={false}
+                        className="border-t border-mb-border pt-6 md:border-l md:border-t-0 md:pl-10 md:pt-0"
+                        myRating={myRating}
+                        onQuickRate={onQuickRate}
+                        ratingBusy={ratingBusy}
+                        ratingError={ratingError}
+                        locked={locked}
+                        signedIn={signedIn}
+                    />
+                )}
+            </div>
+        )
+    }
+
     return (
         <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(150px,200px)_minmax(0,1fr)] lg:grid-cols-[200px_minmax(0,1fr)_280px] lg:gap-10">
             <div>
-                <p className="text-avg font-bold leading-none tracking-[-0.04em] text-mb-text">
-                    {hasRatings ? formatAverage(summary.averageRating) : '—'}
-                </p>
+                <p className="text-avg font-bold leading-none tracking-[-0.04em] text-mb-text">{formatAverage(summary.averageRating)}</p>
                 <p className="mt-2 text-sm font-semibold text-mb-text-2">5점 만점</p>
                 {children}
             </div>
 
             <RatingHistogram distribution={summary.distribution} selectedRating={selectedRating} onSelectRating={onSelectRating} />
 
-            {onQuickRate && (
-                <MyRating
-                    // 세로로 쌓이는 폭에서는 분포와 내 평점 사이 가로 구분선, 세 칸이 되면 세로 구분선
-                    className="border-t border-mb-border pt-8 md:col-span-2 lg:col-span-1 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0"
-                    myRating={myRating}
-                    onQuickRate={onQuickRate}
-                    ratingBusy={ratingBusy}
-                    ratingError={ratingError}
-                    locked={locked}
-                    onDelete={onDelete}
-                    deleting={deleting}
-                />
-            )}
+            {myRatingBlock}
         </div>
     )
 }
 
 // 내 평점: 바로 별점과 내 리뷰 삭제. 홈 탭 평가 블록과 리뷰 탭 옆 칸에 같이 씀
-export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingError = '', locked = false, onDelete, deleting = false, className = '' }) {
+// showState: "N점으로 평가했습니다 / 아직 평가하지 않았습니다" 줄. 평가·리뷰가 모두 없는 통합 타일에서는 왼쪽 안내와 겹쳐 생략
+export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingError = '', locked = false, onDelete, deleting = false, signedIn = true, showState = true, className = '' }) {
     const [confirming, setConfirming] = useState(false)
     const deleteRef = useRef(null)
     const canDelete = Boolean(myRating && onDelete)
@@ -86,9 +116,11 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
                     </Button>
                 )}
             </div>
-            <p className="text-sm text-mb-text-2">
-                {myRating ? `${formatRating(myRating)}점으로 평가했습니다.` : '아직 평가하지 않았습니다.'}
-            </p>
+            {showState && (
+                <p className="text-sm text-mb-text-2">
+                    {myRating ? `${formatRating(myRating)}점으로 평가했습니다.` : '아직 평가하지 않았습니다.'}
+                </p>
+            )}
             {/* 별 칸(48px) 안 28px 별의 왼쪽 여백만큼 당겨 첫 별 왼쪽 끝을 제목과 같은 세로선에 */}
             <div className="mt-2 -ml-2.5">
                 <RatingInput
@@ -110,7 +142,7 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
                     className="mt-3 flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                 />
             ) : (
-                <p className="mt-2 text-sm text-mb-text-2">별을 누르거나 밀면 바로 저장됩니다.</p>
+                <p className="mt-2 text-sm text-mb-text-2">{signedIn ? '별을 누르거나 밀면 바로 저장됩니다.' : '로그인 후 바로 평가할 수 있습니다.'}</p>
             )}
         </div>
     )

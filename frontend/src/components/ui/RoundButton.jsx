@@ -15,7 +15,8 @@ const ACTIVE = {
 // 글자 없는 원형 단추(좋아요·리스트에 담기·나중에 듣기·더 보기). label이 aria-label과 툴팁에 함께 쓰임.
 // 숫자가 있으면 label에 넣음(예: '좋아요 12')
 export default function RoundButton({ label, tone = 'body', to, pressed, active = false, className = '', children, ...rest }) {
-    const classes = `mb-tap inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:h-[19px] [&_svg]:w-[19px] ${(active ? ACTIVE : TONES)[tone] ?? TONES.body} ${className}`
+    // aria-disabled는 이유를 툴팁으로 알려야 해서 초점은 받는 비활성(저장 안 된 곡의 좋아요)
+    const classes = `mb-tap inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:h-[19px] [&_svg]:w-[19px] ${(active ? ACTIVE : TONES)[tone] ?? TONES.body} ${className}`
 
     return (
         <Tooltip label={label} tone={tone}>

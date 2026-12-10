@@ -42,12 +42,16 @@ import { logError } from '../utils/logError'
 import { undoQuickRating } from '../utils/quickRatingUndo'
 import { formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
+import ReviewPrompt from '../components/song/ReviewPrompt'
+import { hasReviewText } from '../utils/reviewText'
 
 const SORT_ITEMS = [
     { key: 'createdAt', label: '최신순' },
     { key: 'likeCount', label: '인기순' },
 ]
 const POPULAR_COUNT = 3
+// 홈의 인기 리뷰는 글이 있는 리뷰만. 별점만 남긴 평가를 거르고도 3개를 채우도록 좋아요순으로 넉넉히 받음
+const POPULAR_POOL = 20
 const REVIEW_PAGE_SIZE = 10
 const OTHER_ALBUM_COUNT = 8
 
@@ -100,7 +104,8 @@ export default function AlbumDetailPage() {
     const status = useApiData(user ? `/api/albums/${itunesCollectionId}/status` : null)
     const [reviewSort, setReviewSort] = useState('createdAt')
     const [ratingFilter, setRatingFilter] = useState(null)
-    const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=likeCount`, POPULAR_COUNT)
+    const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=likeCount`, POPULAR_POOL)
+    const popularReviews = popular.items.filter(hasReviewText).slice(0, POPULAR_COUNT)
     // 별점 필터는 서버가 거르므로 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
     const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
@@ -578,9 +583,17 @@ export default function AlbumDetailPage() {
                             <SectionHeader title="인기 리뷰" onMore={() => changeTab('reviews')} />
                             {popular.loading && popular.items.length === 0 && <Skeleton height={140} borderRadius={8} />}
                             {popular.error && reviewError(popular.reload)}
-                            {!popular.loading && !popular.error && popular.items.length === 0 && emptyReviews}
-                            {popular.items.length > 0 && !popular.error && (
-                                <div className="grid gap-3">{popular.items.map((review) => renderReview(review))}</div>
+                            {/* 평점 블록이 아직 머리에 있어 리뷰 빈 상태는 낮은 한 줄 타일 */}
+                            {!popular.loading && !popular.error && popularReviews.length === 0 && (
+                                <ReviewPrompt
+                                    title={summary?.reviewCount > 0 ? '아직 글로 남긴 리뷰가 없습니다.' : '아직 평가와 리뷰가 없습니다.'}
+                                    description="이 앨범의 첫 리뷰를 남겨 주세요."
+                                    actionLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
+                                    onAction={openReviewDialog}
+                                />
+                            )}
+                            {popularReviews.length > 0 && !popular.error && (
+                                <div className="grid gap-3">{popularReviews.map((review) => renderReview(review))}</div>
                             )}
                             {summary && summary.reviewCount > POPULAR_COUNT && (
                                 <div className="mt-4 flex justify-center">

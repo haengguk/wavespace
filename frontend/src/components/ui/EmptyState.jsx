@@ -5,7 +5,7 @@ import Button from './Button'
 export default function EmptyState({ icon, title, description, actionLabel, onAction, actionTo, className = '', titleAs: Title = 'p', role }) {
     const headingReset = Title === 'p' ? '' : ' leading-[inherit] tracking-[inherit] [text-wrap:inherit]'
     return (
-        <div role={role} className={`flex flex-col items-center rounded-lg border border-dashed border-mb-border bg-mb-surface px-4 py-10 text-center ${className}`}>
+        <div role={role} className={`mb-tile flex flex-col items-center px-4 py-10 text-center ${className}`}>
             {icon && (
                 <div aria-hidden="true" className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-mb-surface-2 text-mb-text-2">
                     {icon}

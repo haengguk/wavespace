@@ -114,9 +114,10 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
     if (total === 0) {
         return (
             <div className={className}>
-                <div className="flex h-10 items-end gap-1" aria-hidden="true">
+                {/* 평가가 있을 때 표 없는 칸과 같은 회색 바닥선 */}
+                <div className="flex items-end gap-1" aria-hidden="true">
                     {counts.map((_, i) => (
-                        <div key={i} className="h-1.5 flex-1 rounded-t bg-mb-border/70" />
+                        <div key={i} className="h-1 flex-1 rounded-full bg-mb-border" />
                     ))}
                 </div>
                 <div className="mt-1 flex justify-between text-sm text-mb-text-2" aria-hidden="true">
