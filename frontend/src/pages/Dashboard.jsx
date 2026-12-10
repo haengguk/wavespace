@@ -3,14 +3,17 @@ import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
 import FriendsFeed from '../components/home/FriendsFeed'
 import HomeComposer from '../components/home/HomeComposer'
-import HomeSidebar from '../components/home/HomeSidebar'
+import HomeSidebar, { DigEntry } from '../components/home/HomeSidebar'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery from '../hooks/useMediaQuery'
 import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 
 const ME_URL = '/api/users/me'
+// 사이드바가 피드 옆 첫 화면에 서는 폭(grid lg 열과 같은 기준)
+const SIDE_BY_SIDE_QUERY = '(min-width: 1024px)'
 const HOME_TAB_KEY = 'wavespace_home_tab'
 const HOME_TABS = [
     { key: 'friends', label: '팔로잉' },
@@ -39,6 +42,7 @@ const storeTab = (key) => {
 export default function Dashboard() {
     useDocumentTitle(null)
     const { user } = useAuth()
+    const sideBySide = useMediaQuery(SIDE_BY_SIDE_QUERY)
     const me = useApiData(ME_URL)
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
     const profileUserId = user?.id ?? me.data?.id ?? null
@@ -75,6 +79,13 @@ export default function Dashboard() {
                 <div className="min-w-0">
                     <HomeComposer username={user?.username} avatarPath={user?.avatarPath} />
 
+                    {/* 좁은 화면은 사이드바가 피드 아래로 내려가므로 디깅 진입만 피드 위로. 같은 카드를 두 번 그리지 않음 */}
+                    {!sideBySide && (
+                        <div className="mt-4">
+                            <DigEntry />
+                        </div>
+                    )}
+
                     <div className="mt-5 flex items-center justify-between gap-3 md:mt-8">
                         <h2 className="text-xl font-semibold text-mb-text">타임라인</h2>
                         <Tabs
@@ -95,7 +106,7 @@ export default function Dashboard() {
                 </div>
 
                 <aside aria-label="둘러보기">
-                    <HomeSidebar />
+                    <HomeSidebar showDig={sideBySide} lazy={!sideBySide} />
                 </aside>
             </div>
         </div>

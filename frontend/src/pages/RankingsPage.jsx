@@ -112,19 +112,27 @@ function SideFilters({ filters, genreOptions, onChange }) {
     )
 }
 
+// lg 미만에는 정렬·대상 세그먼트가 위아래로 놓여 보이는 이름으로 구분. 낭독은 세그먼트 자체 이름이 맡아 겹치지 않게 숨김
+function SegmentLabel({ children }) {
+    return <span aria-hidden="true" className="shrink-0 text-sm font-semibold text-mb-text-2 lg:hidden">{children}</span>
+}
+
 // lg 미만에서는 목록 위 한 줄. 펼침 카드를 쌓으면 순위가 화면 아래로 밀림
 function CompactFilters({ filters, genreOptions, onChange, onReset }) {
     const filtered = Boolean(filters.period || filters.genre)
     return (
         <div className="lg:hidden">
             <h2 className="sr-only">필터</h2>
-            <SegmentedControl
-                label="정렬"
-                items={SORTS}
-                value={filters.sort}
-                onChange={(sort) => onChange({ sort })}
-                className="w-full sm:w-auto"
-            />
+            <div className="flex items-center gap-3">
+                <SegmentLabel>정렬</SegmentLabel>
+                <SegmentedControl
+                    label="정렬"
+                    items={SORTS}
+                    value={filters.sort}
+                    onChange={(sort) => onChange({ sort })}
+                    className="min-w-0 flex-1 sm:flex-none"
+                />
+            </div>
             {/* 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤. 아티스트는 걸 조건이 없어 줄 생략 */}
             {hasCatalogFilters(filters.type) && (
                 <div className="-ml-2 mt-2 flex items-center gap-1 overflow-x-auto mb-scrollbar-none">
@@ -289,13 +297,16 @@ export default function RankingsPage() {
         >
             {/* 메뉴는 정렬만 고르고 들어오므로 대상은 목록 바로 위에서 전환. 옆에 정렬 기준 안내 토글 배치 */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <SegmentedControl
-                    label="순위 대상"
-                    items={TYPES}
-                    value={filters.type}
-                    onChange={(next) => update({ type: next })}
-                    className="w-full sm:inline-flex sm:w-auto"
-                />
+                <div className="flex w-full items-center gap-3 sm:w-auto">
+                    <SegmentLabel>대상</SegmentLabel>
+                    <SegmentedControl
+                        label="순위 대상"
+                        items={TYPES}
+                        value={filters.type}
+                        onChange={(next) => update({ type: next })}
+                        className="min-w-0 flex-1 sm:flex-none"
+                    />
+                </div>
                 <button
                     type="button"
                     aria-expanded={showCriteria}

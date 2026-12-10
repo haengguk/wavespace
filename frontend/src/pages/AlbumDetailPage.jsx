@@ -596,7 +596,10 @@ export default function AlbumDetailPage() {
 
                     {/* 사이드바가 화면보다 길어 고정하지 않음 */}
                     <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-                        <ActionList items={actionItems} />
+                        {/* 모바일은 상단 더 보기 시트가 같은 동작을 맡아 곡 상세처럼 숨김 */}
+                        <div className="hidden lg:block">
+                            <ActionList items={actionItems} />
+                        </div>
                         <div className="mt-2 flex flex-col items-start">
                             <AppleMusicLink href={data.storeUrl} />
                         </div>

@@ -49,6 +49,20 @@ describe('RankingsPage 주소와 조건', () => {
         expect(lastQuery().get('type')).toBe('ARTIST')
     })
 
+    it('모바일에서 위아래로 놓이는 정렬·대상 세그먼트 앞에 보이는 이름을 붙이고 데스크톱에서는 숨김', async () => {
+        renderWithProviders(<RankingsPage />, { route: '/rankings' })
+
+        const sort = await screen.findByRole('radiogroup', { name: '정렬' })
+        const target = screen.getByRole('radiogroup', { name: '순위 대상' })
+        for (const [group, text] of [[sort, '정렬'], [target, '대상']]) {
+            const label = group.previousElementSibling
+            expect(label).toHaveTextContent(text)
+            expect(label).toHaveClass('lg:hidden')
+            // 낭독은 세그먼트 이름이 맡아 같은 말을 두 번 읽지 않음
+            expect(label).toHaveAttribute('aria-hidden', 'true')
+        }
+    })
+
     it('정렬을 바꾸면 주소에 남기고, 기본값으로 돌아오면 주소에서 뺌', async () => {
         const { events, getLocation } = renderWithProviders(<RankingsPage />, { route: '/rankings?genre=ROCK' })
 

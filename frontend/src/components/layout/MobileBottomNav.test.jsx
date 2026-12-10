@@ -34,6 +34,30 @@ describe('MobileBottomNav', () => {
         expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
     })
 
+    it('찾기 탭은 상단 검색 팔레트의 돋보기와 구분되는 나침반 아이콘', () => {
+        renderWithProviders(<MobileBottomNav />, { route: '/' })
+        const discover = screen.getByRole('link', { name: '찾기' })
+        expect(discover).toHaveAttribute('href', '/songs')
+        expect(discover.querySelector('svg.lucide-compass')).not.toBeNull()
+        expect(discover.querySelector('svg.lucide-search')).toBeNull()
+    })
+
+    it('커뮤니티 탭은 데스크톱 커뮤니티와 같이 게시판에서만 현재 위치로 표시', () => {
+        const user = { id: 1, username: 'tester' }
+        const { unmount } = renderWithProviders(<MobileBottomNav />, { user, route: '/board/12' })
+        expect(screen.getByRole('link', { name: '커뮤니티' })).toHaveAttribute('aria-current', 'page')
+        unmount()
+
+        // 햄버거 메뉴 항목인 리뷰·리스트·공연·세트리스트·회원 화면에서는 어떤 하단 탭도 현재 위치가 아님
+        ;['/reviews', '/lists/3', '/concerts', '/setlists/abc', '/members'].forEach((route) => {
+            const view = renderWithProviders(<MobileBottomNav />, { user, route })
+            expect(screen.getByRole('link', { name: '커뮤니티' })).not.toHaveAttribute('aria-current')
+            const nav = screen.getByRole('navigation', { name: '하단 메뉴' })
+            expect(nav.querySelector('[aria-current="page"]')).toBeNull()
+            view.unmount()
+        })
+    })
+
     it('글쓰기와 온보딩 경로에서는 하단 탭을 숨기고 data-bottom-nav 속성을 제거', () => {
         const { unmount } = renderWithProviders(<MobileBottomNav />, {
             user: { id: 1, username: 'tester' },

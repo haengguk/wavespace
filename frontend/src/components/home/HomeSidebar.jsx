@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight, Heart, MessageSquare } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
+import useNearViewport from '../../hooks/useNearViewport'
 import { formatDate } from '../../utils/formatDate'
 import FollowButton from '../follow/FollowButton'
 import { suggestionReason } from '../follow/suggestionReason'
@@ -154,8 +155,9 @@ function DigPanel({ title, text, action, to }) {
 }
 
 // 이번 주 디깅 묶음이 있으면 남은 곡 수, 없거나 못 읽으면 고정 안내. 요약 API는 DB만 읽음.
-// 사이드바는 피드 옆 부가 영역이라 코발트 대신 보조 버튼이고, 읽는 동안은 고정 안내와 같은 높이의 자리만 잡음
-function DigEntry() {
+// 작성기가 주 행동이라 코발트 대신 보조 버튼이고, 읽는 동안은 고정 안내와 같은 높이의 자리만 잡음.
+// 모바일은 사이드바가 피드 아래로 내려가므로 홈이 피드 위에 따로 둠
+export function DigEntry() {
     const { data, state } = useApiData(WEEKLY_DIG_URL)
     if (state === 'loading') {
         return (
@@ -183,14 +185,20 @@ function DigEntry() {
     return <DigPanel title="디깅" text="모르는 곡을 30초씩 듣고 넘기거나 담아 보세요." action="디깅 시작" to="/dig" />
 }
 
-export default function HomeSidebar() {
+// showDig: 디깅 카드를 여기 둘지(모바일은 홈 피드 위). lazy: 피드 아래 접힌 영역일 때 화면에 가까워져야 패널 요청
+export default function HomeSidebar({ showDig = true, lazy = false }) {
+    const [ref, near] = useNearViewport({ lazy })
     return (
-        <div className="space-y-4">
-            <DigEntry />
-            <PopularSongs />
-            <PopularLists />
-            <RecommendedUsers />
-            <RecentPosts />
+        <div ref={ref} className="space-y-4">
+            {showDig && <DigEntry />}
+            {near && (
+                <>
+                    <PopularSongs />
+                    <PopularLists />
+                    <RecommendedUsers />
+                    <RecentPosts />
+                </>
+            )}
         </div>
     )
 }

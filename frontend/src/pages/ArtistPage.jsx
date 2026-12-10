@@ -7,6 +7,7 @@ import {
 } from '../components/ui'
 import { logError } from '../utils/logError'
 import { formatAverage, formatRating } from '../utils/rating'
+import { splitReleaseName } from '../utils/release'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import ArtistConcerts from '../components/concert/ArtistConcerts'
 import ConcertRow from '../components/concert/ConcertRow'
@@ -26,8 +27,6 @@ const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
 const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4'
 // 홈 탭은 앨범·싱글 및 EP를 한 줄(넓은 화면 4열)씩만
 const HOME_ALBUM_COUNT = 4
-// iTunes는 앨범 종류를 따로 주지 않아 이름 끝의 표기로 구분하고 화면에서는 그 꼬리를 뗌
-const ALBUM_KINDS = [[' - Single', '싱글'], [' - EP', 'EP']]
 const HOME_CONCERT_COUNT = 3
 // 처음 연 아티스트는 서버가 사진을 바로 모으므로 끝날 때까지 이 간격으로 다시 조회.
 // 수집 큐가 밀려 오래 걸려도 약 1분(40회)에서 멈추고 다음 방문에 맡김
@@ -44,11 +43,8 @@ const mostCommon = (values) => {
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
 }
 
-function albumLabel(album) {
-    const name = album.collectionName ?? ''
-    const match = ALBUM_KINDS.find(([suffix]) => name.endsWith(suffix))
-    return match ? { title: name.slice(0, -match[0].length), kind: match[1] } : { title: name, kind: '앨범' }
-}
+// iTunes는 앨범 종류를 따로 주지 않아 이름 끝의 표기로 구분하고 화면에서는 그 꼬리를 뗌
+const albumLabel = (album) => splitReleaseName(album.collectionName ?? '')
 
 // Apple Music 디스코그래피처럼 정규 앨범과 싱글·EP를 따로 묶음. 순서는 서버의 최신순 유지
 function splitAlbums(albums) {

@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Home, MessageSquare, Plus, Search, User } from 'lucide-react'
+import { Compass, Home, MessageSquare, Plus, User } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
 
+// 탭마다 목적지와 같은 범위에서만 활성. 커뮤니티는 데스크톱 '커뮤니티'처럼 게시판만이고,
+// 리뷰·리스트·공연·회원은 햄버거 메뉴 항목이라 하단 탭 활성 없음
 const DISCOVER_PREFIXES = ['/songs', '/dig', '/rankings', '/new-releases', '/albums', '/artists']
-const COMMUNITY_PREFIXES = ['/board', '/lists', '/reviews', '/concerts', '/setlists', '/members']
+const COMMUNITY_PREFIXES = ['/board']
 
 const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
@@ -60,7 +62,8 @@ export default function MobileBottomNav() {
                     <span>홈</span>
                 </Link>
                 <Link to="/songs" aria-current={discoverActive ? 'page' : undefined} className={TAB_CLASS(discoverActive)}>
-                    <Search className="mb-nav-icon h-5 w-5" aria-hidden="true" />
+                    {/* 돋보기는 상단 검색 팔레트 몫이라 둘러보기 화면은 나침반 */}
+                    <Compass className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>찾기</span>
                 </Link>
                 <button
