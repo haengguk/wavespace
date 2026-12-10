@@ -14,6 +14,8 @@ import QuickReviewButton from './QuickReviewButton'
 import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog } from '../../utils/quickReview'
 import { isMac } from '../../utils/platform'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
+import LazyCommandPalette from '../search/LazyCommandPalette'
+import { preloadCommandPalette } from '../search/paletteLoader'
 
 // 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림
 const NAV_LINKS = [
@@ -43,10 +45,6 @@ const mobileSheetLinkClass = ({ isActive }) =>
 const DRAWER_EXIT_FALLBACK = 180
 const MENU_EXIT_FALLBACK = 140
 
-// 열 때만 필요한 검색 팔레트는 첫 번들에서 분리. 단추에 포인터·초점이 오면 미리 받아 첫 열림 지연 최소화
-const loadCommandPalette = () => import('../search/CommandPalette')
-const CommandPalette = lazy(loadCommandPalette)
-const preloadPalette = () => { loadCommandPalette().catch(() => {}) }
 const QuickReviewDialog = lazy(loadQuickReviewDialog)
 
 // 1024px 미만에서는 검색칸이 메뉴와 로그인 단추를 밀어내므로 모바일처럼 아이콘 단추
@@ -55,8 +53,8 @@ function SearchIconButton({ onOpen, className = '' }) {
         <button
             type="button"
             onClick={onOpen}
-            onPointerEnter={preloadPalette}
-            onFocus={preloadPalette}
+            onPointerEnter={preloadCommandPalette}
+            onFocus={preloadCommandPalette}
             aria-label="검색"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
@@ -72,8 +70,8 @@ function SearchTrigger({ onOpen }) {
         <button
             type="button"
             onClick={onOpen}
-            onPointerEnter={preloadPalette}
-            onFocus={preloadPalette}
+            onPointerEnter={preloadCommandPalette}
+            onFocus={preloadCommandPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
             className="hidden h-10 w-[210px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex xl:w-[280px]"
@@ -212,6 +210,11 @@ export default function Navbar() {
 
     useEffect(() => {
         const onKeyDown = (event) => {
+            // 단축키의 Ctrl·⌘를 누르는 순간 팔레트 청크를 미리 받음. 그래도 받는 중이면 대체 입력칸이 글자를 받아 둠
+            if (event.key === 'Control' || event.key === 'Meta') {
+                preloadCommandPalette()
+                return
+            }
             if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
             event.preventDefault()
             setPaletteOpen(true)
@@ -374,11 +377,7 @@ export default function Navbar() {
                 </div>
             </div>
 
-            {paletteOpen && (
-                <Suspense fallback={null}>
-                    <CommandPalette onClose={() => setPaletteOpen(false)} />
-                </Suspense>
-            )}
+            {paletteOpen && <LazyCommandPalette onClose={() => setPaletteOpen(false)} />}
             {reviewOpen && (
                 <Suspense fallback={null}>
                     <QuickReviewDialog onClose={() => setReviewOpen(false)} />

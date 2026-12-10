@@ -1,10 +1,18 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Clock, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import {
+    PALETTE_ALL_PLACEHOLDER,
+    PALETTE_BODY_CLASS,
+    PALETTE_CLOSE_CLASS,
+    PALETTE_DIALOG,
+    PALETTE_INPUT_CLASS,
+    PALETTE_INPUT_ROW_CLASS,
+} from './paletteShell'
 
 const LISTBOX_ID = 'palette-listbox'
 const SCOPE_ID = 'palette-scope'
@@ -21,7 +29,7 @@ const listSub = (list) => [list.owner?.username, list.ranked ? '순위' : null, 
 const SHOWN_MORE = 10
 const FETCH_SIZE = SHOWN_MORE + 1
 const SCOPES = [
-    { key: 'all', label: '전체', none: '결과가', hint: '앨범, 곡, 아티스트, 회원, 리스트 이름을', placeholder: '앨범, 곡, 아티스트, 회원, 리스트 이름', limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
+    { key: 'all', label: '전체', none: '결과가', hint: '앨범, 곡, 아티스트, 회원, 리스트 이름을', placeholder: PALETTE_ALL_PLACEHOLDER, limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
     { key: 'music', label: '음악', none: '음악이', hint: '앨범, 곡, 아티스트 이름을', placeholder: '앨범, 곡, 아티스트 이름', limits: { album: 10, song: 12, artist: 3 } },
     { key: 'people', label: '회원', none: '회원이', hint: '회원 사용자 이름을', placeholder: '사용자 이름', limits: { person: SHOWN_MORE }, failed: '회원을' },
     { key: 'lists', label: '리스트', none: '리스트가', hint: '리스트 제목을', placeholder: '리스트 제목', limits: { list: SHOWN_MORE }, failed: '리스트를' },
@@ -81,8 +89,9 @@ function Group({ id, title, children }) {
     )
 }
 
-// 열 때마다 새로 마운트해 입력값과 활성 행, 탭을 처음 상태로 시작한다.
-export default function CommandPalette({ onClose }) {
+// 열 때마다 새로 마운트해 입력값·활성 행·탭을 처음 상태로 시작.
+// seed는 청크를 받는 동안 대체 입력칸에 친 글자와 커서. 있으면 거기서 이어 가고 이미 떠 있던 창이라 등장 전환 생략
+export default function CommandPalette({ onClose, seed = null }) {
     const navigate = useNavigate()
     const { user } = useAuth()
     const dialogRef = useRef(null)
@@ -91,7 +100,7 @@ export default function CommandPalette({ onClose }) {
     const indicatorRef = useRef(null)
     const rowRefs = useRef(new Map())
     const lastSignature = useRef('')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = useState(() => seed?.query ?? '')
     const [scopeKey, setScopeKey] = useState('all')
     const [recents, setRecents] = useState(readRecentSearches)
     const [activeKey, setActiveKey] = useState(null)
@@ -199,6 +208,13 @@ export default function CommandPalette({ onClose }) {
 
     const requestClose = () => dialogRef.current?.close()
 
+    // DialogShell이 입력칸에 초점을 준 뒤라 커서 위치만 이어 놓음
+    useEffect(() => {
+        if (!seed) return
+        const end = seed.query.length
+        inputRef.current?.setSelectionRange(seed.selectionStart ?? end, seed.selectionEnd ?? end, seed.selectionDirection ?? 'none')
+    }, [seed])
+
     // 누른 단추가 로딩 표시로 바뀌어 사라지므로 초점은 입력칸으로
     const retrySearch = () => {
         retry()
@@ -304,15 +320,14 @@ export default function CommandPalette({ onClose }) {
     return (
         <DialogShell
             ref={dialogRef}
-            variant="fullscreen"
+            {...PALETTE_DIALOG}
             initialFocusRef={inputRef}
-            sizeClass="w-[min(640px,calc(100%-32px))]"
-            className="mb-auto mt-[15vh] max-h-[calc(100dvh-15vh-16px)] overflow-hidden"
+            className={seed ? `${PALETTE_DIALOG.className} mb-dialog-instant` : PALETTE_DIALOG.className}
             onClose={onClose}
             aria-label="검색"
         >
-            <div className="flex max-h-[inherit] flex-col max-md:h-full max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]">
-                <div className="flex items-center gap-2 pl-4 pr-2">
+            <div className={PALETTE_BODY_CLASS}>
+                <div className={PALETTE_INPUT_ROW_CLASS}>
                     <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                     <input
                         ref={inputRef}
@@ -329,7 +344,7 @@ export default function CommandPalette({ onClose }) {
                         placeholder={scope.placeholder}
                         autoComplete="off"
                         spellCheck={false}
-                        className="h-14 min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
+                        className={PALETTE_INPUT_CLASS}
                     />
                     {query && (
                         <button
@@ -350,7 +365,7 @@ export default function CommandPalette({ onClose }) {
                         type="button"
                         onClick={requestClose}
                         aria-label="검색 닫기"
-                        className="flex h-11 shrink-0 items-center justify-center rounded-lg px-2 text-body font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text md:w-11 md:px-0"
+                        className={PALETTE_CLOSE_CLASS}
                     >
                         <span className="md:hidden">취소</span>
                         <X className="hidden h-5 w-5 md:block" aria-hidden="true" />

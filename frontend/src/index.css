@@ -715,6 +715,11 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   dialog.mb-dialog[open] { opacity: 0; transform: translateY(16px) scale(0.97); }
   dialog.mb-dialog[open]::backdrop { opacity: 0; }
 }
+/* 대체 입력칸을 이어받아 여는 검색 팔레트는 이미 보이던 창이므로 등장 전환 생략 */
+@starting-style {
+  dialog.mb-dialog.mb-dialog-instant[open] { opacity: 1; transform: none; }
+  dialog.mb-dialog.mb-dialog-instant[open]::backdrop { opacity: 1; }
+}
 
 /* 모바일 바텀 시트 변형: 768px 미만에서 아래에서 미끄러져 올라오고 짧은 exit로 내려감 */
 @media (max-width: 767px) {
