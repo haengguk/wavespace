@@ -7,10 +7,11 @@ export default function LegalLayout({ title, effectiveDate, children }) {
             <h1 className="text-3xl font-extrabold text-mb-text">{title}</h1>
             <p className="mt-2 text-sm text-mb-text-2">시행일: {effectiveDate}</p>
             <div className="mt-8 grid gap-8 text-body leading-relaxed text-mb-text">{children}</div>
-            <p className="mt-12 text-sm text-mb-text-2">
-                <Link to="/privacy" className="underline hover:text-mb-text">개인정보처리방침</Link>
+            {/* 44px 눌림 영역이 글자 위아래로 12px, 앞쪽으로 4px 넓어진 만큼 여백을 당겨 글자 위치는 그대로 */}
+            <p className="mt-9 text-sm text-mb-text-2">
+                <Link to="/privacy" className="-ml-1 inline-flex min-h-11 items-center rounded px-1 underline hover:text-mb-text">개인정보처리방침</Link>
                 {' · '}
-                <Link to="/terms" className="underline hover:text-mb-text">이용약관</Link>
+                <Link to="/terms" className="inline-flex min-h-11 items-center rounded px-1 underline hover:text-mb-text">이용약관</Link>
             </p>
         </div>
     )
