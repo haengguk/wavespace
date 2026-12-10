@@ -436,8 +436,9 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
   transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
 }
 .mb-fan-item + .mb-fan-item { margin-left: calc(var(--fan-step) - var(--fan-size)); }
+.mb-fan[data-spread] .mb-fan-item + .mb-fan-item { margin-left: 6px; }
 @media (hover: hover) {
-  .group:hover .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
+  .group:hover .mb-fan:not([data-spread]) .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
 }
 
 /* 글쓰기 첨부 곡: 고른 곡 카드가 시트 머리에 settle 스프링으로 내려앉음 */
@@ -947,7 +948,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-attach-in { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-logo-wave[data-playing] rect { animation: none; }
   .mb-eq i { animation: none; }
-  .mb-fan-item, .group:hover .mb-fan-item { transition: none; transform: none; }
+  .mb-fan-item, .group:hover .mb-fan:not([data-spread]) .mb-fan-item { transition: none; transform: none; }
   .mb-eq i:nth-child(1) { transform: scaleY(0.6); }
   .mb-eq i:nth-child(3) { transform: scaleY(0.8); }
   .mb-player { animation: mb-step-fade var(--mb-dur-2) linear both; }

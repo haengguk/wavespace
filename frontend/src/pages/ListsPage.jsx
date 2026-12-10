@@ -12,6 +12,8 @@ const SORTS = {
     recent: { label: '최신순', heading: '최근 리스트' },
 }
 const SORT_OPTIONS = Object.entries(SORTS).map(([value, item]) => ({ value, label: item.label }))
+// 뮤직보드 Top Lists처럼 흰 판 하나를 구분선으로 나눈 피드. 카드를 한 장씩 띄우면 커버 띠보다 테두리가 먼저 읽힘
+const PANEL = 'divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface'
 
 function ListFeed({ sort, canCreate, onCreate }) {
     const lists = usePagedList(`/api/lists?sort=${sort}`, PAGE_SIZE)
@@ -27,9 +29,9 @@ function ListFeed({ sort, canCreate, onCreate }) {
             )}
 
             {firstLoad && (
-                <div className="space-y-4" aria-busy="true">
+                <div className={PANEL} aria-busy="true">
                     {Array.from({ length: 3 }, (_, i) => (
-                        <div key={i} className="rounded-lg border border-mb-border/80 bg-mb-surface p-5">
+                        <div key={i} className="p-4 sm:p-5">
                             <Skeleton height={88} width="70%" borderRadius={4} />
                             <Skeleton height={20} width="45%" className="mt-3" />
                             <Skeleton count={2} />
@@ -48,9 +50,9 @@ function ListFeed({ sort, canCreate, onCreate }) {
             )}
 
             {lists.items.length > 0 && (
-                <ul className="mb-rise space-y-4">
+                <ul className={`mb-rise ${PANEL}`}>
                     {lists.items.map((list) => (
-                        <li key={list.id} className="rounded-lg border border-mb-border/80 bg-mb-surface"><ListFeedCard list={list} /></li>
+                        <li key={list.id}><ListFeedCard list={list} /></li>
                     ))}
                 </ul>
             )}
@@ -66,7 +68,7 @@ function ListFeed({ sort, canCreate, onCreate }) {
     )
 }
 
-// 뮤직보드 Top Lists 구성: 왼쪽은 리스트마다 따로 선 카드, 오른쪽은 정렬 카드와 만들기. 모바일은 정렬·만들기가 목록 위 한 줄로
+// 뮤직보드 Top Lists 구성: 왼쪽은 구분선으로 나눈 리스트 피드, 오른쪽은 정렬 카드와 만들기. 모바일은 정렬·만들기가 목록 위 한 줄로
 export default function ListsPage() {
     useDocumentTitle('리스트')
     const { user } = useAuth()

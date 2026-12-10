@@ -6,6 +6,9 @@ const SIZES = {
     sm: 'mb-fan h-16 [--fan-size:64px] [--fan-step:36px] [&>*:nth-child(n+8)]:hidden',
 }
 
+// 이 장 수 이하면 겹치지 않고 나란히. 몇 장 안 되는 띠가 겹쳐 짧게 뭉치면 카드 오른쪽이 비어 보임
+const SPREAD_MAX = 3
+
 // 리스트 앞 커버를 겹쳐 펼친 줄. 첫 장이 맨 위에 오도록 쌓고, 겹친 경계는 그림자 대신 바탕색 외곽선으로 구분.
 // 카드(group)에 올리면 장마다 조금씩 벌어짐(Kibo UI 아바타 스택의 hover 펼침을 커버에 적용)
 export default function CoverFan({ covers = [], size = 'md' }) {
@@ -19,7 +22,7 @@ export default function CoverFan({ covers = [], size = 'md' }) {
         )
     }
     return (
-        <div aria-hidden="true" className={SIZES[size]}>
+        <div aria-hidden="true" data-spread={covers.length <= SPREAD_MAX || undefined} className={SIZES[size]}>
             {covers.map((cover, index) => (
                 <img
                     key={`${cover}-${index}`}
