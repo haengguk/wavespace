@@ -85,7 +85,7 @@ export default function StepTour({ onLeave }) {
                         </ul>
                     ) : <p className="text-sm text-mb-text-2">곡을 평가하면 여기에 표지가 쌓입니다.</p>}
                     title="곡 리뷰와 별점"
-                    description="곡 상세에서 별점 분포와 다른 사람의 감상을 볼 수 있습니다."
+                    description="곡 상세에서 별점 분포와 다른 사람의 리뷰를 볼 수 있습니다."
                     linkLabel="음악 찾기"
                     to="/songs"
                     onLeave={onLeave}

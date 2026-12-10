@@ -423,7 +423,9 @@ function ListDetailView({ listId }) {
                         {items.length === 0 ? (
                             <EmptyState
                                 title="아직 담긴 항목이 없습니다"
-                                description="항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다."
+                                description={list.private
+                                    ? '비공개 리스트라 곡이나 앨범을 담아도 나만 볼 수 있습니다.'
+                                    : '항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다.'}
                                 actionLabel="곡·앨범 담기"
                                 actionTo={`/lists/${list.id}/edit`}
                             />

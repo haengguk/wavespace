@@ -456,7 +456,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
                 <p className="mt-1 text-body text-mb-text-2">
                     {phase === 'preparing'
                         ? '잠시만 기다려 주세요.'
-                        : '아직 모으는 중입니다. 조금 뒤 다시 들어오거나 내 취향으로 디깅해 보세요.'}
+                        : '아직 모으는 중입니다. 잠시 후 다시 들어오거나 내 취향으로 디깅해 보세요.'}
                 </p>
                 {phase === 'preparing'
                     ? <LoaderCircle className="mt-5 h-5 w-5 animate-spin text-mb-text-2" aria-hidden="true" />

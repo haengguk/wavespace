@@ -98,7 +98,7 @@ export default function PrivacyPage() {
             </LegalSection>
 
             <LegalSection title="5. 이용자의 권리">
-                <p>이용자는 언제든지 내 정보를 확인·수정하고 회원 탈퇴를 요청할 수 있습니다. 프로필 설정 화면에서 이메일을 바꾸거나 직접 탈퇴할 수 있습니다.</p>
+                <p>이용자는 언제든지 내 정보를 확인·수정하고 회원 탈퇴를 요청할 수 있습니다. 프로필 수정 화면에서 이메일을 바꾸거나 직접 탈퇴할 수 있습니다.</p>
             </LegalSection>
 
             <LegalSection title="6. 외부 서비스에서 가져오는 정보">

@@ -7,7 +7,7 @@ export default function StepWelcome({ me }) {
         <StepFrame
             centered
             title={<><strong className="font-bold">{me.username}</strong>님, {SITE_NAME}에 오신 것을 환영합니다</>}
-            description="노래를 듣고 별점과 감상을 남기며, 다른 리스너의 감상을 통해 좋아하는 음악을 넓혀 가는 곳입니다. 몇 가지만 정하면 바로 시작할 수 있습니다."
+            description="노래를 듣고 별점과 리뷰를 남기며, 다른 리스너의 리뷰를 통해 좋아하는 음악을 넓혀 가는 곳입니다. 몇 가지만 정하면 바로 시작할 수 있습니다."
         >
             <span className="flex h-[120px] w-[120px] items-center justify-center rounded-full bg-mb-accent-soft text-mb-accent" aria-hidden="true">
                 <Music className="h-14 w-14" />

@@ -168,13 +168,13 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         setActionError(null)
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('평가를 삭제했습니다.')
+            toast('리뷰를 삭제했습니다.')
             refreshAll()
         } catch (error) {
             logError('Artist review delete failed', error)
             setActionError({
                 key: reviewId,
-                message: error.response?.data?.message || '평가를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+                message: error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
             })
         } finally {
             setBusyId(null)

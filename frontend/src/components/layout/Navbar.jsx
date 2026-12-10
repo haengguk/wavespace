@@ -282,7 +282,7 @@ export default function Navbar() {
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
                                     </Link>
                                     <Link to="/profile/edit" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
-                                        <Settings className="h-4 w-4" aria-hidden="true" /> 프로필 설정
+                                        <Settings className="h-4 w-4" aria-hidden="true" /> 프로필 수정
                                     </Link>
                                     <button type="button" onClick={handleLogout} className="flex h-11 w-full items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <LogOut className="h-4 w-4" aria-hidden="true" /> 로그아웃
@@ -416,7 +416,7 @@ export default function Navbar() {
                                         <div className="mt-1.5 space-y-0.5">
                                             <Link to="/profile/edit" className="group flex h-11 items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                                 <Settings className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
-                                                프로필 설정
+                                                프로필 수정
                                             </Link>
                                             <button type="button" onClick={handleLogout} className="group flex h-11 w-full items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                                 <LogOut className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
