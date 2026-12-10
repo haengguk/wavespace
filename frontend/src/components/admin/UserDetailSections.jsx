@@ -9,7 +9,7 @@ import { PROVIDER_LABELS, formatFullDate, formatShortDate, formatVisitDay, signu
 import { formatCount } from '../../utils/adminStats'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 
-const CARD = 'rounded-lg border border-mb-border/80 bg-mb-surface'
+const CARD = 'mb-tile'
 const ROW = 'flex min-h-12 items-center gap-3 px-4 py-3 md:px-5'
 const ROW_LINK = `${ROW} transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]`
 

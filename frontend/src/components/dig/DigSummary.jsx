@@ -56,7 +56,7 @@ export default function DigSummary({ total, judgments, onAgain }) {
     const rated = kept.length - saved
 
     return (
-        <section aria-labelledby="dig-summary-title" className="mb-fade-in rounded-lg border border-mb-border/80 bg-mb-surface">
+        <section aria-labelledby="dig-summary-title" className="mb-fade-in mb-tile">
             <div className="px-4 pb-3 pt-5 sm:px-5">
                 <h2 id="dig-summary-title" ref={focusOnMount} tabIndex={-1} className="text-section font-bold text-mb-text focus:outline-none">{summaryLine(total, saved, rated)}</h2>
                 {kept.length === 0 && (

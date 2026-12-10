@@ -14,7 +14,7 @@ export default function ConcertSetlists({ kopisId }) {
             <h2 id="concert-setlists-heading" className="mb-3 text-xl font-semibold text-mb-text">이 공연의 세트리스트</h2>
 
             {state === 'loading' && (
-                <div className="rounded-lg border border-mb-border/80 bg-mb-surface p-4" aria-busy="true">
+                <div className="mb-tile p-4" aria-busy="true">
                     <Skeleton height={20} width="40%" />
                     <Skeleton height={16} width="70%" className="mt-2" />
                 </div>
@@ -28,14 +28,14 @@ export default function ConcertSetlists({ kopisId }) {
             )}
 
             {state === 'ready' && data.setlists.length === 0 && (
-                <p className="rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-5 text-sm text-mb-text-2">
+                <p className="mb-tile px-4 py-5 text-sm text-mb-text-2">
                     이 공연 기간의 세트리스트가 setlist.fm에 아직 없습니다.
                 </p>
             )}
 
             {state === 'ready' && data.setlists.length > 0 && (
                 <>
-                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                    <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                         {data.setlists.map(({ artist, setlist }) => (
                             <SetlistRow key={setlist.id} setlist={setlist} artistName={artist.name} />
                         ))}

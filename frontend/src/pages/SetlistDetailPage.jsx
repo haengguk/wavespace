@@ -103,7 +103,7 @@ function SetlistSets({ setlist }) {
             {numberSets(setlist.sets).map((set, setIndex) => (
                 <section key={setIndex} aria-labelledby={`setlist-set-${setIndex}`}>
                     <h2 id={`setlist-set-${setIndex}`} className="mb-3 text-xl font-semibold text-mb-text">{set.title}</h2>
-                    <ol className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                    <ol className="divide-y divide-mb-border overflow-hidden mb-tile">
                         {set.songs.map(({ song, number }, songIndex) => (
                             <SongRow key={`${songIndex}-${song.name}`} song={song} number={number} artistName={artistName} />
                         ))}
@@ -208,7 +208,7 @@ export default function SetlistDetailPage() {
                                 {linkedCount > 0 && <> · Wavespace에 있는 곡 <span className="font-semibold text-mb-text">{linkedCount}</span>개</>}
                             </p>
                             {data.info && (
-                                <p className="mt-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm text-mb-text-2">{data.info}</p>
+                                <p className="mt-4 mb-tile px-4 py-3 text-sm text-mb-text-2">{data.info}</p>
                             )}
                         </header>
 
@@ -216,7 +216,7 @@ export default function SetlistDetailPage() {
                             {data.sets.length > 0 ? (
                                 <SetlistSets setlist={data} />
                             ) : (
-                                <p className="rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-5 text-sm text-mb-text-2">
+                                <p className="mb-tile px-4 py-5 text-sm text-mb-text-2">
                                     setlist.fm에 이 공연의 곡 목록이 아직 없습니다.
                                 </p>
                             )}

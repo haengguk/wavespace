@@ -128,7 +128,7 @@ export default function ListBannerPicker({ value, onChange }) {
                     onClick={openPicker}
                     {...dragProps}
                     aria-describedby={error ? errorId : undefined}
-                    className={`flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-mb-text-2 transition-colors ${dragging ? 'border-mb-accent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-input-border bg-mb-surface-2 hover:bg-mb-bg'}`}
+                    className={`flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-mb-text-2 transition-colors ${dragging ? 'border-mb-accent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-input-border bg-mb-surface-2 hover:bg-mb-surface-3'}`}
                 >
                     <ImagePlus className="h-7 w-7" aria-hidden="true" />
                     <span className="text-title font-semibold text-mb-text">배너 이미지 선택</span>

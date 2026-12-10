@@ -54,7 +54,7 @@ export default function MobileBottomNav() {
     return (
         <nav
             aria-label="하단 메뉴"
-            className="fixed inset-x-0 bottom-0 z-40 border-t border-mb-border bg-mb-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 mb-glass border-t border-mb-border pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
             <div className="mx-auto grid max-w-[1200px] grid-cols-5">
                 <Link to="/" aria-current={homeActive ? 'page' : undefined} className={TAB_CLASS(homeActive)}>

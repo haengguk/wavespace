@@ -4,9 +4,9 @@ const CLOSE_MS = 150
 const SWIPE_CLOSE_PX = 80
 
 const VARIANT_CLASSES = {
-    modal: 'rounded-lg',
-    sheet: 'rounded-lg max-md:mb-0 max-md:mt-auto max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pb-[env(safe-area-inset-bottom)]',
-    fullscreen: 'rounded-lg max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none',
+    modal: 'rounded-2xl',
+    sheet: 'rounded-2xl max-md:mb-0 max-md:mt-auto max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pb-[env(safe-area-inset-bottom)]',
+    fullscreen: 'rounded-2xl max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none',
 }
 
 // 공용 네이티브 <dialog> 껍데기. 바깥 클릭 안전 판정·닫힘 전환·모바일 바텀 시트(스와이프 닫기 포함) 지원
@@ -103,7 +103,7 @@ const DialogShell = forwardRef(function DialogShell({
                 event.preventDefault()
                 requestClose()
             }}
-            className={`mb-dialog ${variant === 'sheet' ? 'mb-sheet' : ''} ${closing ? 'mb-dialog-closing' : ''} ${sizeClass} ${VARIANT_CLASSES[variant] ?? VARIANT_CLASSES.modal} border border-mb-border/80 bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 ${className}`}
+            className={`mb-dialog ${variant === 'sheet' ? 'mb-sheet' : ''} ${closing ? 'mb-dialog-closing' : ''} ${sizeClass} ${VARIANT_CLASSES[variant] ?? VARIANT_CLASSES.modal} border-0 bg-mb-surface p-0 text-mb-text shadow-[0_12px_40px_-12px_rgba(0,0,0,0.25)] backdrop:bg-black/40 ${className}`}
             {...rest}
         >
             {variant === 'sheet' && (

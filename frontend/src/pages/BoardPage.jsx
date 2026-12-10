@@ -111,13 +111,13 @@ export default function BoardPage() {
         >
             <div className="mb-results" aria-busy={replacing || undefined}>
                 {posts.length > 0 && (
-                    <ul key={settledSort} className="mb-rise divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                    <ul key={settledSort} className="mb-rise divide-y divide-mb-border overflow-hidden mb-tile">
                         {posts.map((post) => <PostRow key={post.id} post={post} now={now} />)}
                     </ul>
                 )}
 
                 {loading && posts.length === 0 && (
-                    <div className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-busy="true">
+                    <div className="divide-y divide-mb-border overflow-hidden mb-tile" aria-busy="true">
                         {Array.from({ length: 4 }, (_, index) => (
                             <div key={index} className="flex gap-4 p-4">
                                 <Skeleton width={40} height={40} circle />

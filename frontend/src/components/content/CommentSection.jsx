@@ -337,7 +337,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             {comments.length > 0 ? (
                 <ul className="mt-3 space-y-3">
                     {comments.map((comment) => (
-                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 rounded-lg border border-mb-border/80 bg-mb-surface p-4">
+                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 mb-tile p-4">
                             <div className="flex items-center gap-2">
                                 <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
                                     <Avatar name={comment.username || WITHDRAWN_NAME} path={comment.avatarPath} size={32} />

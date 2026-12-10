@@ -203,7 +203,7 @@ export function MusicMenu({ linkClassName }) {
                         id={panelId}
                         data-state={open ? 'open' : 'closed'}
                         onAnimationEnd={(event) => { if (!open && event.target === event.currentTarget) setClosingKey(null) }}
-                        className="mb-menu-pop rounded-lg border border-mb-border bg-mb-surface p-1.5 data-[state=closed]:pointer-events-none"
+                        className="mb-menu-pop mb-float p-1.5 data-[state=closed]:pointer-events-none"
                     >
                         <MenuLinks
                             location={location}

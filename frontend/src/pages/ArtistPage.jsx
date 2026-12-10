@@ -60,7 +60,7 @@ function splitAlbums(albums) {
 // 뮤직보드 디스코그래피 구성: 흰 카드 안 4열, 커버 아래 가운데 정렬로 제목 한 줄과 '종류 · 연도'
 function AlbumGrid({ albums }) {
     return (
-        <ul className={`rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5 ${ALBUM_GRID}`}>
+        <ul className={`mb-tile p-4 sm:p-5 ${ALBUM_GRID}`}>
             {albums.map((album) => {
                 const { title, kind } = albumLabel(album)
                 const year = albumYear(album)
@@ -468,7 +468,7 @@ function ArtistContent({ artistName, artistId }) {
                                     {showConcerts && (
                                         <section>
                                             <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts')} moreLabel="공연 탭에서 더 보기" />
-                                            <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                                            <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                                                 {concerts.items.slice(0, HOME_CONCERT_COUNT).map((concert) => (
                                                     <ConcertRow key={concert.kopisId} concert={concert} />
                                                 ))}

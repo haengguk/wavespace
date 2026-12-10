@@ -94,7 +94,7 @@ export default function StepTour({ onLeave }) {
                     preview={posts.length > 0 ? (
                         <ul className="w-full space-y-2">
                             {posts.map((post) => (
-                                <li key={post.id} className="truncate rounded-lg border border-mb-border/80 bg-mb-surface px-3 py-2 text-body text-mb-text">{post.title}</li>
+                                <li key={post.id} className="truncate mb-tile px-3 py-2 text-body text-mb-text">{post.title}</li>
                             ))}
                         </ul>
                     ) : <p className="text-sm text-mb-text-2">아직 올라온 글이 없습니다.</p>}
@@ -107,11 +107,11 @@ export default function StepTour({ onLeave }) {
                 <TourCard
                     preview={(
                         <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-mb-text" aria-hidden="true">
-                            <span className="inline-flex items-center gap-2 rounded-lg border border-mb-border/80 bg-mb-surface px-3 py-2">
+                            <span className="inline-flex items-center gap-2 mb-tile px-3 py-2">
                                 <Clock className="h-4 w-4 text-mb-accent" />
                                 나중에 듣기
                             </span>
-                            <span className="inline-flex items-center gap-2 rounded-lg border border-mb-border/80 bg-mb-surface px-3 py-2">
+                            <span className="inline-flex items-center gap-2 mb-tile px-3 py-2">
                                 <ListMusic className="h-4 w-4 text-mb-accent" />
                                 나만의 리스트
                             </span>

@@ -319,7 +319,7 @@ export default function RankingsPage() {
                 </button>
             </div>
             {showCriteria && (
-                <p id="rankings-criteria" className="mb-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm leading-relaxed text-mb-text-2">
+                <p id="rankings-criteria" className="mb-4 mb-tile px-4 py-3 text-sm leading-relaxed text-mb-text-2">
                     {HELP[filters.sort](minRatings, type.noun)}
                     {` 순위는 최대 ${RANK_LIMIT}위까지 집계합니다.`}
                 </p>

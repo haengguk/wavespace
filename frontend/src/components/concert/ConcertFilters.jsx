@@ -1,5 +1,6 @@
 import { SearchInput, Select } from '../ui'
 import { AREAS, PERIODS, areaLabel } from '../../utils/concert'
+import { chipClass } from '../ui/chipClass'
 
 const AREA_OPTIONS = [{ value: '', label: '전체' }, ...AREAS.map(([value, label]) => ({ value, label }))]
 
@@ -16,7 +17,7 @@ function PeriodChips({ value, onChange }) {
                         type="button"
                         aria-pressed={on}
                         onClick={() => onChange(period.key)}
-                        className={`mb-chip mb-tap relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
+                        className={chipClass(on)}
                     >
                         {period.label}
                     </button>

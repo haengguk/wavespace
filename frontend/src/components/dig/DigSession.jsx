@@ -37,7 +37,7 @@ const hasFallbackCards = (session) => Boolean(seedName(session))
     && (session.cards ?? []).some((card) => card.source !== 'SIMILAR_ARTIST')
 
 function Panel({ children, className = '' }) {
-    return <section className={`rounded-lg border border-mb-border/80 bg-mb-surface p-5 sm:p-6 ${className}`}>{children}</section>
+    return <section className={`mb-tile p-5 sm:p-6 ${className}`}>{children}</section>
 }
 
 // 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림.

@@ -231,7 +231,7 @@ export default function PlayerBar({
                 role="region"
                 aria-label="미리듣기 플레이어"
                 data-closing={closing || undefined}
-                className="mb-player fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] border-t border-mb-border bg-mb-surface pb-[var(--mb-player-safe-pb)]"
+                className="mb-player fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] mb-glass border-t border-mb-border pb-[var(--mb-player-safe-pb)]"
             >
                 <MobileTopProgress />
 
@@ -364,7 +364,7 @@ export default function PlayerBar({
                                         aria-label="재생 목록"
                                         data-state={queueOpen ? 'open' : 'closed'}
                                         onAnimationEnd={(event) => { if (!queueOpen && event.target === event.currentTarget) setQueueClosing(false) }}
-                                        className="mb-menu-pop mb-menu-pop-up absolute bottom-full right-0 z-10 mb-3 flex w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface data-[state=closed]:pointer-events-none"
+                                        className="mb-menu-pop mb-menu-pop-up absolute bottom-full right-0 z-10 mb-3 flex w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden mb-float data-[state=closed]:pointer-events-none"
                                     >
                                         <div className="flex items-center justify-between border-b border-mb-border px-4 py-2.5">
                                             <p className="text-title font-semibold text-mb-text">재생 목록</p>

@@ -20,7 +20,7 @@ const pageItems = (data) => (Array.isArray(data) ? data : data?.content || [])
 function Panel({ title, to, moreLabel = '더 보기', state, empty, children }) {
     if (state === 'ready' && empty) return null
     return (
-        <section className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
+        <section className="mb-tile p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-lead font-semibold text-mb-text">{title}</h2>
                 {to && (
@@ -77,7 +77,7 @@ function PopularLists() {
                                     const cover = list.previewImages?.[index]
                                     return cover
                                         ? <img key={index} src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />
-                                        : <span key={index} className="bg-mb-bg" />
+                                        : <span key={index} className="bg-mb-surface-2" />
                                 })}
                             </span>
                             <span className="min-w-0">
@@ -146,7 +146,7 @@ function RecentPosts() {
 
 function DigPanel({ title, text, action, to }) {
     return (
-        <section className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
+        <section className="mb-tile p-4">
             <h2 className="text-lead font-semibold text-mb-text">{title}</h2>
             <p className="mt-1 text-body text-mb-text-2">{text}</p>
             <Button variant="secondary" to={to} className="mt-3 w-full">{action}</Button>
@@ -161,7 +161,7 @@ export function DigEntry() {
     const { data, state } = useApiData(WEEKLY_DIG_URL)
     if (state === 'loading') {
         return (
-            <section aria-busy="true" className="rounded-lg border border-mb-border/80 bg-mb-surface p-4">
+            <section aria-busy="true" className="mb-tile p-4">
                 <Skeleton width={96} height={24} />
                 <Skeleton height={20} className="mt-2" />
                 <Skeleton height={44} borderRadius={8} className="mt-3" />

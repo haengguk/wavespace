@@ -231,7 +231,7 @@ function ListDetailView({ listId }) {
                 <div className={COLUMNS}>
                     <Skeleton width={72} height={20} className="my-3 lg:col-start-1 lg:row-start-1" />
                     <div className="mt-3 md:mt-4 lg:col-start-1 lg:row-start-2">
-                        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:grid-cols-[176px_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
+                        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 mb-tile p-4 sm:grid-cols-[176px_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
                             <Skeleton height="auto" borderRadius={8} style={{ aspectRatio: '1 / 1' }} />
                             <div className="min-w-0 self-center sm:self-start">
                                 <div className="flex items-center gap-2.5">
@@ -327,7 +327,7 @@ function ListDetailView({ listId }) {
 
                 <div className="mt-3 min-w-0 md:mt-4 lg:col-start-1 lg:row-start-2">
                     {/* 사이드 판과 같은 흰 판에 대표 커버와 글 머리. 커버 색은 곡 상세 히어로보다 훨씬 옅게 깔아 판의 흰색 유지 */}
-                    <header className="relative isolate overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                    <header className="relative isolate overflow-hidden mb-tile">
                         {bannerUrl ? (
                             <div className="aspect-[16/5] max-h-[240px] w-full overflow-hidden border-b border-mb-border/80 bg-mb-surface-2">
                                 <img src={bannerUrl} alt={`${list.title} 배너`} className="h-full w-full object-cover" />

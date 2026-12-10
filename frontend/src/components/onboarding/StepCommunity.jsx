@@ -11,7 +11,7 @@ export default function StepCommunity({ onSkip }) {
         >
             <FollowSuggestions
                 size={5}
-                empty={<p className="rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-10 text-center text-sm text-mb-text-2">아직 추천할 사람이 없습니다. 다음 단계로 넘어가셔도 됩니다.</p>}
+                empty={<p className="mb-tile px-4 py-10 text-center text-sm text-mb-text-2">아직 추천할 사람이 없습니다. 다음 단계로 넘어가셔도 됩니다.</p>}
             />
         </StepFrame>
     )

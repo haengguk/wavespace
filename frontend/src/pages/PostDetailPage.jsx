@@ -182,7 +182,7 @@ export default function PostDetailPage() {
         <div className={`${PAGE} pt-2 md:pt-6`}>
             <BackButton label="목록" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/board'))} />
 
-            <article className="mt-1 rounded-lg border border-mb-border/80 bg-mb-surface p-4 md:mt-2 md:p-5">
+            <article className="mt-1 mb-tile p-4 md:mt-2 md:p-5">
                 <div className="flex items-center gap-3">
                     <UserLink decorative userId={post.userId} username={post.username} className="shrink-0">
                         <Avatar name={authorName(post.username)} path={post.avatarPath} size={40} />

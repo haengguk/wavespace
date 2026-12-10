@@ -11,12 +11,12 @@ const hostOf = (url) => {
 // 예매는 대행하지 않고 KOPIS가 준 예매처 주소로만 보냄
 export default function TicketLinks({ links }) {
     if (!links?.length) {
-        return <p className="rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-5 text-sm text-mb-text-2">KOPIS에 등록된 예매처가 없습니다.</p>
+        return <p className="mb-tile px-4 py-5 text-sm text-mb-text-2">KOPIS에 등록된 예매처가 없습니다.</p>
     }
 
     return (
         <>
-            <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+            <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                 {links.map((link, index) => {
                     const host = hostOf(link.url)
                     return (

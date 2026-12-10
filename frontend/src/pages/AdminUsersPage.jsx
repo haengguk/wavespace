@@ -109,7 +109,7 @@ function UserRow({ user, today, listSearch }) {
 
 function RowSkeletons() {
     return (
-        <div className="overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-busy="true">
+        <div className="overflow-hidden mb-tile" aria-busy="true">
             {Array.from({ length: 6 }, (_, index) => (
                 <div key={index} className="flex min-h-[60px] items-center gap-3 border-b border-mb-border px-4 py-3 last:border-b-0 md:px-5">
                     <Skeleton circle width={32} height={32} />
@@ -215,7 +215,7 @@ export default function AdminUsersPage() {
                             <span className="text-right">글</span>
                             <span className="text-right">받은 신고</span>
                         </div>
-                        <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                        <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                             {items.map((user) => (
                                 <UserRow key={user.id} user={user} today={today} listSearch={location.search} />
                             ))}

@@ -49,7 +49,7 @@ function MoreTile({ to }) {
         <li className={`${TILE_ITEM_CLASS} sm:hidden`}>
             <Link
                 to={to}
-                className="mb-tap mb-more flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded border border-mb-border/80 bg-mb-surface text-sm font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-accent-text"
+                className="mb-tap mb-more flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-[10px] bg-mb-surface-2 text-sm font-semibold text-mb-text-2 hover:bg-mb-surface-3 hover:text-mb-accent-text"
             >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mb-surface-2 text-mb-text">
                     <ChevronRight className="mb-more-arrow h-5 w-5" aria-hidden="true" />

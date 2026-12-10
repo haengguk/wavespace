@@ -27,7 +27,7 @@ export default function ReviewTeaser({ review }) {
             </div>
         </>
     )
-    const className = 'mb-lift block rounded-lg border border-mb-border/80 bg-mb-surface p-4'
+    const className = 'mb-lift block mb-tile p-4'
 
     return to ? <Link to={to} className={className}>{body}</Link> : <div className={className}>{body}</div>
 }

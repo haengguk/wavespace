@@ -1,0 +1,15 @@
+// 커버가 없는 화면의 흰 머리. 큰 제목·설명·오른쪽 동작, 아래에 필터·탭 자리
+export default function PageHead({ title, description, actions, titleProps, className = '', children }) {
+    return (
+        <header className={`pb-6 pt-8 md:pb-8 md:pt-12 ${className}`}>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0">
+                    <h1 className="text-headline font-bold tracking-[-0.03em] text-mb-text md:text-display" {...titleProps}>{title}</h1>
+                    {description && <p className="mt-2 max-w-[60ch] text-body text-mb-text-2">{description}</p>}
+                </div>
+                {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+            </div>
+            {children && <div className="mt-6">{children}</div>}
+        </header>
+    )
+}

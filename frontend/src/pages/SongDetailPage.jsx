@@ -960,7 +960,7 @@ export default function SongDetailPage() {
             />
 
             {isStoreUnavailable(songInfo) && (
-                <p role="status" className="mt-4 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-3 text-sm text-mb-text-2 md:mt-6">
+                <p role="status" className="mt-4 mb-tile px-4 py-3 text-sm text-mb-text-2 md:mt-6">
                     이 곡은 현재 Apple Music에서 제공되지 않아 커버와 스토어 링크를 보여 주지 않습니다. 남겨 둔 리뷰는 그대로 볼 수 있습니다.
                 </p>
             )}
@@ -1026,7 +1026,7 @@ export default function SongDetailPage() {
                         {videoId && (
                             <section className="mt-8">
                                 <SectionHeader title="연결된 영상" />
-                                <div className="aspect-video overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                                <div className="aspect-video overflow-hidden mb-tile">
                                     <Suspense fallback={<Skeleton height="100%" borderRadius={0} />}>
                                         <YouTube
                                             videoId={videoId}

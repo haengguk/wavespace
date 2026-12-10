@@ -13,7 +13,7 @@ const SORTS = {
 }
 const SORT_OPTIONS = Object.entries(SORTS).map(([value, item]) => ({ value, label: item.label }))
 // 뮤직보드 Top Lists처럼 흰 판 하나를 구분선으로 나눈 피드. 카드를 한 장씩 띄우면 커버 띠보다 테두리가 먼저 읽힘
-const PANEL = 'divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface'
+const PANEL = 'divide-y divide-mb-border overflow-hidden mb-tile'
 
 function ListFeed({ sort, canCreate, onCreate }) {
     const lists = usePagedList(`/api/lists?sort=${sort}`, PAGE_SIZE)
@@ -85,7 +85,7 @@ export default function ListsPage() {
             title={SORTS[sort].heading}
             side={(
                 <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-mb-border/80 bg-mb-surface p-2 pl-3 lg:hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-tile p-2 pl-3 lg:hidden">
                         <Select label="정렬 기준" value={sort} options={SORT_OPTIONS} onChange={changeSort} className="-ml-2" />
                         <Button onClick={create}>
                             <Plus className="h-4 w-4" aria-hidden="true" />

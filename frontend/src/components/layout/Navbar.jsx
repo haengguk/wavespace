@@ -9,6 +9,7 @@ import useModalLayer from '../../hooks/useModalLayer'
 import usePageBusy from '../../hooks/usePageBusy'
 import { Avatar, Button } from '../ui'
 import BrandLogo from './BrandLogo'
+import { coverBarStyle, useCoverHeadState } from './coverHeadStore'
 import { MusicMenu, MusicSheetLinks } from './MusicMenu'
 import NotificationBell, { CountBadge } from './NotificationBell'
 import QuickReviewButton from './QuickReviewButton'
@@ -76,7 +77,7 @@ function SearchTrigger({ onOpen }) {
             onFocus={preloadCommandPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="hidden h-11 w-[210px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex xl:w-[280px]"
+            className="hidden h-11 w-[210px] items-center gap-2 rounded-xl bg-mb-surface-2 px-3.5 text-left text-body text-mb-text-2 transition-colors hover:bg-mb-surface-3 hover:text-mb-text lg:flex xl:w-[280px]"
         >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate">음악, 회원, 리스트 검색</span>
@@ -90,6 +91,9 @@ export default function Navbar() {
     const unreadCount = useUnreadCount()
     const pendingReports = useAdminPendingCount()
     const pageBusy = usePageBusy()
+    const coverHead = useCoverHeadState()
+    // 색 머리가 막대 아래에 있는 동안만 막대도 머리 색, 지나면 흐림 막대
+    const onCover = Boolean(coverHead.tone && coverHead.overHead)
     const isAdmin = user?.role === 'ADMIN'
     const adminLabel = pendingReports > 0 ? `${ADMIN_LINK.name}, 처리 대기 ${pendingReports}건` : ADMIN_LINK.name
     const location = useLocation()
@@ -199,7 +203,7 @@ export default function Navbar() {
     // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김
     if (user?.emailVerificationPending) {
         return (
-            <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
+            <header className="mb-glass sticky top-0 z-50 border-b border-mb-border">
                 <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:px-6">
                     <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded" aria-label={`${SITE_NAME} 홈`}>
                         <BrandLogo height={28} alt="" busy={pageBusy} />
@@ -214,7 +218,10 @@ export default function Navbar() {
     }
 
     return (
-        <header className="sticky top-0 z-50 border-b border-mb-border bg-mb-surface">
+        <header
+            className={`mb-bar sticky top-0 z-50 border-b ${onCover ? 'border-transparent bg-mb-cover text-mb-on-cover' : 'mb-glass border-mb-border'}`}
+            style={onCover ? coverBarStyle(coverHead.tone) : undefined}
+        >
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
                 <Link to="/" onClick={closeSheetImmediate} className="inline-flex h-11 shrink-0 items-center rounded lg:mr-2" aria-label={`${SITE_NAME} 홈`}>
                     <BrandLogo height={24} alt="" busy={pageBusy} className="sm:hidden" />
@@ -276,7 +283,7 @@ export default function Navbar() {
                                     id="user-menu"
                                     data-state={userMenuOpen ? 'open' : 'closed'}
                                     onAnimationEnd={(event) => { if (!userMenuOpen && event.target === event.currentTarget) setUserMenuClosing(false) }}
-                                    className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-44 overflow-hidden rounded-lg border border-mb-border bg-mb-surface py-1 data-[state=closed]:pointer-events-none"
+                                    className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full mt-2 w-44 overflow-hidden mb-float py-1 data-[state=closed]:pointer-events-none"
                                 >
                                     <Link to="/profile" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
@@ -409,7 +416,7 @@ export default function Navbar() {
                                     <div className="h-11" aria-hidden="true" />
                                 ) : user ? (
                                     <>
-                                        <Link to="/profile" className="flex items-center gap-3 rounded-xl border border-mb-border/60 bg-mb-bg p-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                        <Link to="/profile" className="flex items-center gap-3 rounded-2xl bg-mb-surface-2 p-3 transition-colors hover:bg-mb-surface-3 focus-visible:outline-offset-[-2px]">
                                             <Avatar name={user.username} path={user.avatarPath} size={36} />
                                             <span className="min-w-0 truncate text-title font-semibold text-mb-text">{user.username}</span>
                                         </Link>

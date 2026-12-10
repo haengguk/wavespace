@@ -6,7 +6,7 @@ import { Button } from '../ui'
 export default function DigIntro() {
     const location = useLocation()
     return (
-        <section aria-labelledby="dig-intro-title" className="rounded-lg border border-mb-border/80 bg-mb-surface px-5 py-8 text-center sm:px-8">
+        <section aria-labelledby="dig-intro-title" className="mb-tile px-5 py-8 text-center sm:px-8">
             <div aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-mb-accent-soft text-mb-accent-text">
                 <Disc3 className="h-6 w-6" />
             </div>

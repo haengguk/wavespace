@@ -238,7 +238,7 @@ export default function SongsPage() {
             {/* 모바일은 상단 음악 메뉴가 없어 찾기 탭이 디깅의 입구. 카드 전체가 링크 */}
             <Link
                 to="/dig"
-                className="mt-3 flex min-h-[52px] items-center gap-3 rounded-lg border border-mb-border/80 bg-mb-surface px-3.5 py-2.5 text-body font-medium text-mb-text hover:bg-mb-surface-2 md:hidden"
+                className="mt-3 flex min-h-[52px] items-center gap-3 mb-tile px-3.5 py-2.5 text-body font-medium text-mb-text hover:bg-mb-surface-2 md:hidden"
             >
                 <Disc3 className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                 <span className="min-w-0 flex-1">30초 미리듣기로 새 곡을 디깅해 보세요</span>
@@ -268,7 +268,7 @@ export default function SongsPage() {
                             {recents.map((term) => (
                                 <span
                                     key={term}
-                                    className="inline-flex items-center rounded-full border border-mb-border/80 bg-mb-surface text-sm text-mb-text-2"
+                                    className="inline-flex items-center rounded-full bg-mb-surface-2 text-sm text-mb-text-2"
                                 >
                                     <button
                                         type="button"

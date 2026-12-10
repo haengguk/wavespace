@@ -4,14 +4,14 @@ import ConcertFilters from './ConcertFilters'
 import { KopisCredit } from './SourceCredit'
 
 describe('ConcertFilters', () => {
-    it('기간 칩은 36px 알약이고 가상 요소를 1px 테두리 안쪽에서 위아래 5px씩 넓혀 눌림 높이 44px', () => {
+    it('기간 칩은 테두리 없는 36px 알약이고 가상 요소를 위아래 4px씩 넓혀 눌림 높이 44px', () => {
         render(<ConcertFilters query="" period="all" area="" onChange={vi.fn()} />)
 
         const chips = within(screen.getByRole('group', { name: '기간' })).getAllByRole('button')
         expect(chips).toHaveLength(3)
         chips.forEach((chip) => {
-            expect(chip).toHaveClass('h-9', 'border', 'before:-inset-y-[5px]')
-            expect(chip).not.toHaveClass('before:-inset-y-1')
+            expect(chip).toHaveClass('h-9', 'rounded-full', 'before:-inset-y-1')
+            expect(chip).not.toHaveClass('border')
         })
     })
 })

@@ -96,7 +96,7 @@ export default function SearchInput({
                 aria-label={label}
                 autoComplete={autoComplete}
                 spellCheck={spellCheck}
-                className={`w-full rounded-lg border border-mb-input-border bg-mb-surface text-mb-text placeholder:text-mb-text-2 [&::-webkit-search-cancel-button]:hidden ${styles.input}`}
+                className={`w-full rounded-xl border-0 bg-mb-surface-2 text-mb-text placeholder:text-mb-text-2 [&::-webkit-search-cancel-button]:hidden ${styles.input}`}
             />
             {input && (
                 <button

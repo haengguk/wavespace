@@ -52,7 +52,7 @@ export default function NotificationPanel({ id, panelRef, modal = false, state =
             tabIndex={-1}
             data-state={state}
             onAnimationEnd={(event) => { if (state === 'closed' && event.target === event.currentTarget) onExitEnd?.() }}
-            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden rounded-lg border border-mb-border bg-mb-surface focus:outline-none data-[state=closed]:pointer-events-none max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:mt-0 max-lg:w-auto max-lg:origin-top max-lg:rounded-none max-lg:border-x-0"
+            className="mb-menu-pop mb-menu-pop-right absolute right-0 top-full z-10 mt-2 flex w-[400px] flex-col overflow-hidden mb-float focus:outline-none data-[state=closed]:pointer-events-none max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:mt-0 max-lg:w-auto max-lg:origin-top max-lg:rounded-none max-lg:border-x-0"
         >
             <h2 id={`${id}-title`} className="shrink-0 border-b border-mb-border px-4 py-3 text-lead font-semibold text-mb-text">알림</h2>
             {/* 모달 시트에서는 대화상자 밖 종 단추에 닿지 못하는 스크린리더용 닫기. Tab 순서에는 넣지 않음 */}

@@ -10,7 +10,7 @@ import { logError } from '../utils/logError'
 
 const PAGE_SIZE = 20
 const TABS_ID = 'admin-reports'
-const PANEL = 'divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface'
+const PANEL = 'divide-y divide-mb-border overflow-hidden mb-tile'
 // .mb-exit 전환 길이(--mb-dur-4)와 같은 값
 const EXIT_MS = 250
 

@@ -218,7 +218,7 @@ export default function ProfileSettings({
 
     return (
         <div className="space-y-6">
-            <section aria-label="프로필" className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-6">
+            <section aria-label="프로필" className="mb-tile p-4 sm:p-6">
                 <ProfileBanner
                     username={username}
                     loginId={loginId}

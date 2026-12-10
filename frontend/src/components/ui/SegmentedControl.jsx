@@ -66,11 +66,11 @@ export default function SegmentedControl({ label, items, value, onChange, classN
     }
 
     return (
-        <div ref={listRef} role="radiogroup" aria-label={label} className={`relative flex gap-1 rounded-lg bg-mb-surface-2 p-1 ring-1 ring-black/[0.05] ${className}`}>
+        <div ref={listRef} role="radiogroup" aria-label={label} className={`relative flex gap-1 rounded-[10px] bg-mb-surface-2 p-1 ${className}`}>
             <span
                 ref={indicatorRef}
                 aria-hidden="true"
-                className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md border border-black/[0.08] bg-mb-surface shadow-[0_1px_2px_rgba(23,22,20,0.06)] opacity-0"
+                className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-lg bg-mb-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_8px_-2px_rgba(0,0,0,0.08)] opacity-0"
             />
             {items.map((item, index) => {
                 const active = item.key === value
@@ -84,7 +84,7 @@ export default function SegmentedControl({ label, items, value, onChange, classN
                         tabIndex={active ? 0 : -1}
                         onClick={() => onChange(item.key)}
                         onKeyDown={(event) => handleKeyDown(event, index)}
-                        className={`relative flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-offset-[-2px] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+                        className={`relative flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-offset-[-2px] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
                     >
                         {item.label}
                     </button>

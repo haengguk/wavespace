@@ -141,7 +141,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                 </div>
 
                 <div className="shrink-0 p-4">
-                    <div className="flex h-12 items-center gap-3 rounded-lg border border-mb-input-border bg-mb-bg px-3 focus-within:border-mb-accent">
+                    <div className="flex h-12 items-center gap-3 rounded-xl border border-mb-input-border bg-mb-surface px-3.5 focus-within:border-mb-accent">
                         <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                         <input
                             type="search"

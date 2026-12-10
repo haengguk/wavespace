@@ -33,7 +33,7 @@ function HeroReleaseWall({ items }) {
     return (
         <section aria-label="새로 나온 앨범 미리보기">
             <SectionHeader title="새로 나온 앨범" to="/new-releases" />
-            <div className="grid grid-cols-3 gap-3 rounded-xl border border-mb-border/80 bg-mb-surface p-3.5">
+            <div className="grid grid-cols-3 gap-3 mb-tile p-3.5">
                 {items.map((item) => {
                     const { title } = splitReleaseName(item.title)
                     return (
@@ -152,7 +152,7 @@ export default function LandingPage() {
                         moreTo="/reviews"
                     />
 
-                    <section aria-labelledby="closing-title" className="flex flex-col items-center rounded-lg border border-mb-border/80 bg-mb-surface px-6 py-12 text-center">
+                    <section aria-labelledby="closing-title" className="flex flex-col items-center mb-tile px-6 py-12 text-center">
                         <h2 id="closing-title" className="text-2xl font-bold text-mb-text">오늘 들은 한 곡부터 남겨 보세요</h2>
                         <p className="mt-2 text-mb-text-2">별점 하나만 남겨도 나만의 음악 기록이 쌓이기 시작합니다.</p>
                         <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">

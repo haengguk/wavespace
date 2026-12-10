@@ -171,7 +171,7 @@ function ReviewDetailView({ reviewId }) {
             <div className="mt-1 grid grid-cols-1 gap-4 md:mt-2 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
                 <ReviewTargetCard target={target} className="lg:col-start-2 lg:row-start-1 lg:self-start" />
                 <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-                    <article className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-6">
+                    <article className="mb-tile p-4 sm:p-6">
                         {/* 리뷰 카드와 같은 머리: 큰 아바타 옆에 작성자 / 작성일 두 줄을 가운데 맞춤 */}
                         <div className="flex items-center gap-3">
                             <UserLink decorative userId={author?.id} username={author?.username} className="shrink-0 rounded-full">

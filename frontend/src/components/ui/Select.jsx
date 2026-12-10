@@ -82,7 +82,7 @@ export default function Select({ label, value, options, onChange, display, disab
                     sideOffset={8}
                     collisionPadding={8}
                     // 닫히는 동안에는 눌림 차단
-                    className="mb-select-pop z-50 min-w-[max(var(--radix-select-trigger-width),11rem)] overflow-hidden rounded-lg border border-mb-border bg-mb-surface data-[state=closed]:pointer-events-none"
+                    className="mb-select-pop z-50 min-w-[max(var(--radix-select-trigger-width),11rem)] overflow-hidden mb-float data-[state=closed]:pointer-events-none"
                 >
                     <RadixSelect.Viewport className="max-h-[min(480px,var(--radix-select-content-available-height))] p-1">
                         <HighlightFace value={highlighted} />

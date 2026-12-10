@@ -17,7 +17,7 @@ export default function HomeComposer({ username, avatarPath }) {
     const prompt = selectHomePrompt(mountedAt, username)
 
     return (
-        <section aria-label="기록 시작" className="rounded-lg border border-mb-border/80 bg-mb-surface px-3.5 pb-1.5 pt-3 sm:px-4 sm:pb-2 sm:pt-3.5">
+        <section aria-label="기록 시작" className="mb-tile px-3.5 pb-1.5 pt-3 sm:px-4 sm:pb-2 sm:pt-3.5">
             <div className="flex items-center gap-2.5 sm:gap-3">
                 <Avatar name={username} path={avatarPath} size={36} />
                 <button
@@ -26,7 +26,7 @@ export default function HomeComposer({ username, avatarPath }) {
                     onPointerEnter={preloadQuickReview}
                     onFocus={preloadQuickReview}
                     aria-haspopup="dialog"
-                    className="mb-tap relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-mb-bg px-3.5 text-left text-sm text-mb-text-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:text-mb-text sm:text-body"
+                    className="mb-tap relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-mb-surface-2 px-3.5 text-left text-sm text-mb-text-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:text-mb-text sm:text-body"
                 >
                     <span className="truncate">{prompt}</span>
                 </button>

@@ -52,7 +52,7 @@ export default function EmailVerifyBanner({ email, verified, onRegister, classNa
     }
 
     return (
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-mb-border/80 bg-mb-surface py-1 pl-4 pr-1 ${className}`}>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 mb-tile py-1 pl-4 pr-1 ${className}`}>
             <Mail className="h-5 w-5 shrink-0 text-mb-accent-text" aria-hidden="true" />
             <div className="min-w-0 flex-1 basis-60 py-2">
                 <p className="text-body leading-snug text-mb-text">

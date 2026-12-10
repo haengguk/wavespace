@@ -63,7 +63,7 @@ function MemberSearch({ value, onChange, className = '' }) {
 
 function RowSkeletons() {
     return (
-        <div className="overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-hidden="true">
+        <div className="overflow-hidden mb-tile" aria-hidden="true">
             {Array.from({ length: 6 }, (_, index) => (
                 <div key={index} className="flex min-h-[72px] items-center gap-3 border-b border-mb-border px-4 py-3 last:border-b-0">
                     <Skeleton circle width={48} height={48} />
@@ -183,7 +183,7 @@ export default function MembersPage() {
 
             {hasResults && (
                 <div className="mb-results" aria-busy={members.busy}>
-                    <ul key={members.url} className={`${enter} divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface`}>
+                    <ul key={members.url} className={`${enter} divide-y divide-mb-border overflow-hidden mb-tile`}>
                         {items.map((member) => (
                             <li key={member.id}>
                                 <MemberRow

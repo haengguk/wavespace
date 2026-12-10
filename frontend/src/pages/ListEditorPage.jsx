@@ -513,7 +513,7 @@ function ListEditor({ listId }) {
                     <p className="sr-only" role="status">{announcement}</p>
 
                     {empty ? (
-                        <div className="mt-3 rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-14 text-center">
+                        <div className="mt-3 mb-tile px-4 py-14 text-center">
                             <p className="text-mb-text">리스트가 비어 있습니다.</p>
                             <p className="mt-1 text-sm text-mb-text-2">위 검색창에서 앨범이나 곡을 찾아 여러 개를 한 번에 담을 수 있습니다.</p>
                         </div>
@@ -685,7 +685,7 @@ function ListEditor({ listId }) {
                     <h2 id="list-info-title" className="text-xl font-semibold text-mb-text">정보</h2>
 
                     {/* 왼쪽 '음악' 검색칸과 같은 높이에서 시작하는 흰 카드 한 장: 배너 → 설정 → 제목·설명 → 저장 */}
-                    <div className="mt-3 rounded-lg border border-mb-border/80 bg-mb-surface p-5">
+                    <div className="mt-3 mb-tile p-5">
                         {mediaEnabled && <ListBannerPicker value={banner} onChange={setBanner} />}
 
                         <fieldset className={`relative ${mediaEnabled ? 'mt-3' : ''}`}>

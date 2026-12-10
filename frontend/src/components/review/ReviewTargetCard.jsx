@@ -12,7 +12,7 @@ export default function ReviewTargetCard({ target, className = '' }) {
     const cover = target.imageUrl?.replace('100x100', '300x300')
 
     return (
-        <section aria-label={`리뷰한 ${kind}`} className={`rounded-lg border border-mb-border/80 bg-mb-surface p-4 ${className}`}>
+        <section aria-label={`리뷰한 ${kind}`} className={`mb-tile p-4 ${className}`}>
             <div className="flex gap-4">
                 <Link to={to} tabIndex={-1} aria-hidden="true" className={`shrink-0 ${isArtist ? 'rounded-full' : 'rounded'}`}>
                     <SubjectArt shape={isArtist ? 'round' : 'square'} name={target.title} src={cover} photo={target.artistImage} className="w-24 sm:w-32" />

@@ -186,7 +186,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
                             )}
                         </p>
                     </div>
-                    <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                    <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                         {group.entries.map((entry) => (
                             <DiaryRow
                                 key={entry.id}

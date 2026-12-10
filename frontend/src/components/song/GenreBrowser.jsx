@@ -4,6 +4,7 @@ import { artistSubjectPath } from '../../utils/reviewSubject'
 import { CoverCard, EmptyState, ErrorNotice, Skeleton } from '../ui'
 import { SITE_NAME } from '../../brand'
 import { logError } from '../../utils/logError'
+import { chipClass } from '../ui/chipClass'
 
 const GRID = 'grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6'
 const SONG_LIMIT = 24
@@ -96,11 +97,7 @@ export default function GenreBrowser({ selected, onSelect }) {
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => onSelect(active ? '' : genre)}
-                                className={`min-h-11 rounded-full border px-4 text-sm font-medium transition-colors ${
-                                    active
-                                        ? 'border-mb-accent bg-mb-accent text-white'
-                                        : 'border-mb-border bg-mb-surface text-mb-text hover:bg-mb-surface-2'
-                                }`}
+                                className={chipClass(active)}
                             >
                                 {genre} <span className={active ? 'text-white' : 'text-mb-text-2'}>{songCount}</span>
                             </button>

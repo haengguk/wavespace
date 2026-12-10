@@ -114,18 +114,18 @@ function PastSetlists({ artistName, artistId }) {
             </div>
 
             {firstLoad && setlists.status === 'loading' && (
-                <div className="space-y-px overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface p-4" aria-busy="true">
+                <div className="space-y-px overflow-hidden mb-tile p-4" aria-busy="true">
                     <Skeleton height={20} width="45%" />
                     <Skeleton height={16} width="70%" className="mt-2" />
                 </div>
             )}
 
             {meta && meta.total === 0 && (
-                <p className="rounded-lg border border-mb-border/80 bg-mb-surface px-4 py-5 text-sm text-mb-text-2">setlist.fm에 등록된 세트리스트가 아직 없습니다.</p>
+                <p className="mb-tile px-4 py-5 text-sm text-mb-text-2">setlist.fm에 등록된 세트리스트가 아직 없습니다.</p>
             )}
 
             {setlists.groups.some((group) => group.length > 0) && (
-                <div className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                <div className="divide-y divide-mb-border overflow-hidden mb-tile">
                     {setlists.groups.map((group, index) => (
                         <ul key={index} className={`divide-y divide-mb-border ${index === 0 ? 'mb-fade-in' : 'mb-rise'}`}>
                             {group.map((setlist) => <SetlistRow key={setlist.id} setlist={setlist} />)}

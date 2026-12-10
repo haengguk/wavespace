@@ -93,7 +93,7 @@ function WeeklySummaryRow({ item }) {
 export function WeeklySummary({ total, items, focus = false }) {
     const { saved, rated } = countWeekly(items)
     return (
-        <section aria-labelledby="dig-weekly-summary-title" className="mb-fade-in rounded-lg border border-mb-border/80 bg-mb-surface">
+        <section aria-labelledby="dig-weekly-summary-title" className="mb-fade-in mb-tile">
             <div className="px-4 pb-3 pt-5 sm:px-5">
                 <h2
                     id="dig-weekly-summary-title"

@@ -41,7 +41,7 @@ export default function FilterDisclosure({ label, valueLabel, options, value, on
     }
 
     return (
-        <div className="rounded-lg border border-mb-border/80 bg-mb-surface">
+        <div className="mb-tile">
             <div className="flex items-center pr-2">
                 <button
                     ref={headRef}

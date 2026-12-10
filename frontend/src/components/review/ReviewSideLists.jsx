@@ -50,7 +50,7 @@ function Block({ title, reviews, withCover }) {
     return (
         <section>
             <SectionHeader title={title} />
-            <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+            <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                 {reviews.map((review) => <ReviewRow key={review.id} review={review} withCover={withCover} />)}
             </ul>
         </section>

@@ -167,7 +167,7 @@ function CardSkeletons() {
     return (
         <div aria-hidden="true" className="space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
-                <div key={index} className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5">
+                <div key={index} className="mb-tile p-4 sm:p-5">
                     <div className="flex items-center gap-3">
                         <Skeleton width={56} height={56} borderRadius={4} />
                         <div className="flex-1">

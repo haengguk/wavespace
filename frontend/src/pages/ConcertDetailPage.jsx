@@ -121,7 +121,7 @@ function ConcertHeader({ concert }) {
                                 <li key={artist.itunesArtistId ?? artist.name}>
                                     <Link
                                         to={artistPath(artist)}
-                                        className="mb-chip mb-more relative inline-flex h-9 items-center gap-0.5 rounded-full border border-mb-border/80 bg-mb-surface pl-3.5 pr-2.5 text-sm font-semibold text-mb-text before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:bg-mb-surface-2"
+                                        className="mb-chip mb-more relative inline-flex h-9 items-center gap-0.5 rounded-full bg-mb-surface-2 pl-3.5 pr-2.5 text-sm font-semibold text-mb-text before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:bg-mb-surface-3"
                                     >
                                         {artist.name}
                                         <ChevronRight className="mb-more-arrow h-4 w-4 text-mb-text-2" aria-hidden="true" />
@@ -175,7 +175,7 @@ export default function ConcertDetailPage() {
                             <div className="min-w-0 space-y-6 md:space-y-10">
                                 <section aria-labelledby="concert-info-heading">
                                     <h2 id="concert-info-heading" className="mb-3 text-xl font-semibold text-mb-text">공연 정보</h2>
-                                    <div className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5">
+                                    <div className="mb-tile p-4 sm:p-5">
                                         {pending && (
                                             <p className="mb-4 text-sm text-mb-text-2">
                                                 시간·가격·출연진은 아직 불러오지 못했습니다. 다음 동기화 뒤에 채워집니다.

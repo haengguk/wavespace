@@ -10,7 +10,9 @@ function measure(tab, list, underline) {
 
 // variant "underline": 상세 화면 탭, "segment": 정렬·카테고리 같은 묶음 선택.
 // fill: true는 모든 폭에서 균등 분할, "mobile"은 모바일(<md)만 균등 분할하고 데스크톱은 콘텐츠 폭 유지
-export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, className = '' }) {
+// tone='cover'는 색 머리 안의 밑줄 탭. 글자·밑줄·구분선이 머리 글자색을 따름
+export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, tone = 'body', className = '' }) {
+    const onCover = tone === 'cover'
     const refs = useRef([])
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
@@ -114,8 +116,8 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
 
     // fill도 360px·200% 확대처럼 칸이 글자보다 좁아지면 자르지 않고 가로로 넘김. 스크롤바를 숨겨 밑줄 스프링이 끝을 넘는 순간에도 막대가 보이지 않음
     const wrapper = variant === 'segment'
-        ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1 ring-1 ring-black/[0.05]'
-        : `relative flex overflow-x-auto mb-scrollbar-none ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
+        ? 'relative inline-flex gap-1 rounded-[10px] bg-mb-surface-2 p-1'
+        : `relative flex overflow-x-auto mb-scrollbar-none ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b ${onCover ? 'border-mb-on-cover-line' : 'border-mb-border'}`
 
     return (
         <div ref={listRef} role="tablist" aria-label={label} className={`${wrapper} ${className}`}>
@@ -123,7 +125,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 <span
                     ref={indicatorRef}
                     aria-hidden="true"
-                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md border border-black/[0.08] bg-mb-surface shadow-[0_1px_2px_rgba(23,22,20,0.06)] opacity-0"
+                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-lg bg-mb-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_8px_-2px_rgba(0,0,0,0.08)] opacity-0"
                 />
             )}
             {items.map((item, index) => {
@@ -135,8 +137,8 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                         ? 'min-w-fit flex-1 whitespace-nowrap px-1 md:flex-none md:shrink-0 md:px-5'
                         : 'shrink-0 px-4'
                 const style = variant === 'segment'
-                    ? `relative rounded-md px-4 py-1.5 text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
-                    : `${underlineSize} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                    ? `relative rounded-lg px-4 py-1.5 text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                    : `${underlineSize} py-3 text-title font-semibold ${active ? (onCover ? 'text-mb-on-cover' : 'text-mb-accent-text') : (onCover ? 'text-mb-on-cover-2 hover:text-mb-on-cover' : 'text-mb-text-2 hover:text-mb-text')}`
                 return (
                     <button
                         key={item.key}
@@ -159,7 +161,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 <span
                     ref={indicatorRef}
                     aria-hidden="true"
-                    className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
+                    className={`mb-tab-indicator pointer-events-none absolute bottom-0 h-[2px] opacity-0 ${onCover ? 'bg-mb-on-cover' : 'bg-mb-accent'}`}
                 />
             )}
         </div>

@@ -16,12 +16,12 @@ export default function ListCard({ list, owner, showPinned = false }) {
     const pinned = showPinned && list.pinned
 
     return (
-        <Link to={`/lists/${list.id}`} className="block min-w-0 rounded-lg border border-mb-border/80 bg-mb-surface p-3 hover:bg-mb-surface-2">
+        <Link to={`/lists/${list.id}`} className="block min-w-0 mb-tile p-3 hover:bg-mb-surface-2">
             <div className="grid grid-cols-4 gap-1" aria-hidden="true">
                 {covers.map((cover, index) => (
                     cover
                         ? <CoverArt key={index} src={cover.replace('100x100', '200x200')} alt="" className="w-full" />
-                        : <div key={index} className="aspect-square rounded bg-mb-bg" />
+                        : <div key={index} className="aspect-square rounded bg-mb-surface-2" />
                 ))}
             </div>
             <p className="mt-3 line-clamp-2 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{list.title}</p>

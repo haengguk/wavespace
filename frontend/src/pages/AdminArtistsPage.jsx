@@ -87,7 +87,7 @@ export default function AdminArtistsPage() {
                     </div>
                 )}
                 {!data && !artists.error && (
-                    <div className="overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface" aria-busy="true">
+                    <div className="overflow-hidden mb-tile" aria-busy="true">
                         {Array.from({ length: 6 }, (_, index) => (
                             <div key={index} className="border-b border-mb-border px-4 py-3 last:border-b-0 md:px-5">
                                 <Skeleton height={18} width="35%" />
@@ -106,7 +106,7 @@ export default function AdminArtistsPage() {
                 )}
                 {data && !artists.error && items.length > 0 && (
                     <div className="mb-results" aria-busy={artists.busy}>
-                        <ul className="divide-y divide-mb-border overflow-hidden rounded-lg border border-mb-border/80 bg-mb-surface">
+                        <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                             {items.map((artist) => <ArtistRow key={artist.id} artist={artist} />)}
                         </ul>
                         {data.totalPages > 1 && (

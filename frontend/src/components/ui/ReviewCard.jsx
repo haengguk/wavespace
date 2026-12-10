@@ -121,7 +121,7 @@ export default function ReviewCard({
 
     return (
         // 카드 빈 곳 어디를 눌러도 리뷰 상세. 안쪽 링크·단추는 useCardLink가 걸러 각자 동작
-        <article id={id} onClick={openReview} className="mb-card-hover rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-5">
+        <article id={id} onClick={openReview} className="mb-card-hover mb-tile p-4 sm:p-5">
             {showSong && <SubjectHeader subject={subject} withKind={subjectWithKind} previewTarget={previewTargetOf(review)} />}
 
             {/* 작성자 아바타·이름·작성일을 한 줄로 정리해 본문과 별점에 시선 집중 */}

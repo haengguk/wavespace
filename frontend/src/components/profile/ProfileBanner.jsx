@@ -16,7 +16,7 @@ export default function ProfileBanner({ username, loginId, avatarPath, usernameC
 
     return (
         <div>
-            <div className="flex flex-col gap-4 rounded-xl bg-mb-bg p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-col gap-4 rounded-xl bg-mb-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div className="flex min-w-0 items-center gap-4">
                     <Avatar name={username} path={avatarPath} size={AVATAR_SIZE} />
                     <div className="min-w-0">

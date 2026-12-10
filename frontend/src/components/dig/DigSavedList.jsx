@@ -136,7 +136,7 @@ export default function DigSavedList() {
 
     if (list.loading && list.items.length === 0) {
         return (
-            <div className="rounded-lg border border-mb-border/80 bg-mb-surface" aria-busy="true">
+            <div className="mb-tile" aria-busy="true">
                 {Array.from({ length: 4 }, (_, index) => (
                     <div key={index} className="flex items-center gap-3 border-b border-mb-border/60 px-4 py-3 last:border-b-0">
                         <Skeleton width={48} height={48} borderRadius={4} />
@@ -174,7 +174,7 @@ export default function DigSavedList() {
 
     return (
         <div ref={rootRef}>
-            <ul className="divide-y divide-mb-border/60 rounded-lg border border-mb-border/80 bg-mb-surface">
+            <ul className="divide-y divide-mb-border/60 mb-tile">
                 {list.items.map((item) => (
                     <DigSavedRow key={songKey(item)} item={item} removing={removingKey === songKey(item)} onRemove={remove} />
                 ))}

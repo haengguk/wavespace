@@ -1,17 +1,21 @@
 import { Link } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 
-// sm은 보이는 높이 36px이고, 눌리는 영역은 가상 요소로 44px까지 넓힌다.
+// sm은 보이는 높이 36px이고, 눌리는 영역은 가상 요소로 44px까지 넓힘. lg는 색 머리 안의 48px
 const SIZES = {
-    md: 'h-11 px-4',
+    md: 'h-11 px-[22px]',
     sm: "relative h-9 px-3 before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']",
+    lg: 'h-12 px-6',
 }
 
+// cover·coverLine은 색 머리 안에서만. 머리 변수(--mb-head-btn 등)가 밝은 머리·어두운 머리를 정함
 const VARIANTS = {
-    primary: 'bg-mb-accent text-white hover:bg-mb-accent-hover',
-    secondary: 'border border-mb-border bg-mb-surface text-mb-text hover:bg-mb-surface-2',
-    danger: 'border border-mb-border bg-mb-surface text-mb-danger hover:bg-mb-surface-2',
+    primary: 'bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover',
+    secondary: 'bg-mb-surface-2 text-mb-text hover:bg-mb-surface-3',
+    danger: 'bg-mb-surface-2 text-mb-danger hover:bg-mb-surface-3',
     ghost: 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text',
+    cover: 'mb-head-btn bg-mb-head-btn text-mb-head-btn-ink',
+    coverLine: 'text-mb-on-cover shadow-[inset_0_0_0_1.5px_var(--mb-on-cover-line)] hover:bg-mb-on-cover-hover',
 }
 
 export default function Button({
@@ -25,7 +29,7 @@ export default function Button({
     children,
     ...rest
 }) {
-    const classes = `mb-tap inline-flex ${SIZES[size]} items-center justify-center gap-2 rounded-lg text-title font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`
+    const classes = `mb-tap inline-flex ${SIZES[size]} items-center justify-center gap-2 whitespace-nowrap rounded-full text-title font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`
 
     if (to) {
         return (

@@ -50,7 +50,7 @@ export default function ReauthBlock({
     const notice = startError || error
 
     return (
-        <div ref={containerRef} tabIndex={-1} className="rounded-xl bg-mb-bg p-4 focus:outline-none">
+        <div ref={containerRef} tabIndex={-1} className="rounded-xl bg-mb-surface-2 p-4 focus:outline-none">
             {confirmed ? (
                 <p role="status" className="flex items-start gap-3 text-body text-mb-text">
                     <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-mb-accent-text" aria-hidden="true" />
