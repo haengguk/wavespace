@@ -1,46 +1,59 @@
 import { Link } from 'react-router-dom'
 import { Star } from 'lucide-react'
+import PreviewButton from '../review/PreviewButton'
 import { Card, SubjectArt } from '../ui'
-import { TYPE_LABEL, itemPath } from './listItemUtils'
+import { TYPE_LABEL, itemPath, previewTargetOfItem } from './listItemUtils'
 
 const rowSub = (item) => [TYPE_LABEL[item.type], item.artist, item.releaseYear].filter(Boolean).join(' · ')
 
-// 격자 보기: 커버 아래 제목·아티스트를 가운데 정렬. 순위 리스트는 커버 아래 가장자리에 걸친 번호 배지(뮤직보드 격자와 같은 배치).
-// 메모는 목록 보기에서만 보여 격자는 커버 진열에 집중
-export function ItemGrid({ items, numbered = false }) {
+// 격자 보기: 커버 아래 제목·아티스트를 가운데 정렬. 메모는 목록 보기에서만 보여 격자는 커버 진열에 집중.
+// 번호 배지는 리스트 순서로 볼 때만(다른 정렬에서는 번호가 뒤섞여 의미 없음). 밝은 커버에서도 읽히도록 반투명 검정 바탕.
+// preview면 커버 오른쪽 아래에 미리듣기 단추. 마우스는 올렸을 때·초점·재생 중에만, 터치 기기는 늘 보임
+export function ItemGrid({ items, numbered = false, ranked = false, preview = false }) {
     return (
         <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-5">
-            {items.map((item) => (
-                <li key={item.itemId} className="min-w-0">
-                    <Link to={itemPath(item)} className="group block rounded text-center">
-                        <span className="relative block">
-                            <SubjectArt
-                                shape={item.type === 'ARTIST' ? 'round' : 'square'}
-                                name={item.title}
-                                photo={item.artistImage}
-                                src={item.imageUrl?.replace('100x100', '300x300')}
-                                className="w-full"
-                            />
-                            {numbered && (
-                                <span
-                                    aria-hidden="true"
-                                    className="absolute -bottom-3 left-1/2 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-full border border-mb-border/80 bg-mb-surface px-1.5 text-sm font-semibold text-mb-text outline outline-2 outline-mb-bg"
-                                >
-                                    {item.position}
+            {items.map((item) => {
+                const target = preview ? previewTargetOfItem(item) : null
+                return (
+                    <li key={item.itemId} className="group relative min-w-0">
+                        <Link to={itemPath(item)} className="block rounded text-center">
+                            <span className="relative block">
+                                <SubjectArt
+                                    shape={item.type === 'ARTIST' ? 'round' : 'square'}
+                                    name={item.title}
+                                    photo={item.artistImage}
+                                    src={item.imageUrl?.replace('100x100', '300x300')}
+                                    className="w-full"
+                                />
+                                {numbered && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-md bg-black/65 px-1.5 text-sm font-semibold text-white"
+                                    >
+                                        {item.position}
+                                    </span>
+                                )}
+                            </span>
+                            <span className="mt-2 block truncate text-sm font-semibold text-mb-text group-hover:underline">
+                                {numbered && <span className="sr-only">{ranked ? `${item.position}위` : `${item.position}번`}, </span>}
+                                {item.title}
+                            </span>
+                            <span className="block truncate text-sm text-mb-text-2">
+                                <span className="sr-only">{TYPE_LABEL[item.type]}, </span>
+                                {item.artist}
+                            </span>
+                        </Link>
+                        {/* 링크 안에 단추를 둘 수 없어 커버와 같은 정사각 층을 겹치고 단추만 눌리게 둠 */}
+                        {target && (
+                            <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
+                                <span className="pointer-events-auto absolute bottom-2 right-2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 has-[[data-playing]]:opacity-100 [@media(hover:none)]:opacity-100">
+                                    <PreviewButton target={target} title={item.title} />
                                 </span>
-                            )}
-                        </span>
-                        <span className={`block truncate text-sm font-semibold text-mb-text group-hover:underline ${numbered ? 'mt-4' : 'mt-2'}`}>
-                            {numbered && <span className="sr-only">{item.position}위, </span>}
-                            {item.title}
-                        </span>
-                        <span className="block truncate text-sm text-mb-text-2">
-                            <span className="sr-only">{TYPE_LABEL[item.type]}, </span>
-                            {item.artist}
-                        </span>
-                    </Link>
-                </li>
-            ))}
+                            </div>
+                        )}
+                    </li>
+                )
+            })}
         </ul>
     )
 }

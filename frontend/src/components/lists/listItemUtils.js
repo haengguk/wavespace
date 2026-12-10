@@ -6,6 +6,17 @@ export const itemPath = (item) => {
     return item.type === 'ALBUM' ? `/albums/${item.itunesId}` : `/songs/${item.itunesId}`
 }
 export const itemKey = (item) => `${item.type}:${item.itunesId}`
+
+// 곡은 그 곡, 앨범은 첫 재생 가능 곡, 아티스트는 인기 곡 1위(리뷰 카드 미리듣기와 같은 규칙)
+export const previewTargetOfItem = (item) => {
+    if (!item?.itunesId) return null
+    if (item.type === 'ALBUM') return { key: `ALBUM:${item.itunesId}`, url: `/api/music/previews/albums/${item.itunesId}` }
+    if (item.type === 'ARTIST') {
+        const params = new URLSearchParams({ name: item.title, id: item.itunesId })
+        return { key: `ARTIST:${item.title}|${item.itunesId}`, url: `/api/music/previews/artists?${params}` }
+    }
+    return { key: `SONG:${item.itunesId}`, url: `/api/music/previews/songs/${item.itunesId}` }
+}
 export const itemSub = (item) => [TYPE_LABEL[item.type], item.artist].filter(Boolean).join(' · ')
 
 export const ITEM_SORTS = [

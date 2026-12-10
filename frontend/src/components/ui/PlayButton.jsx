@@ -5,6 +5,7 @@ import NowPlayingBars from './NowPlayingBars'
 // variant "subtle": 카드·트랙 행용 원형 테두리 버튼(가상 44px 터치 영역)
 // variant "pill": 곡·앨범 히어로 메타데이터 아래 알약형 미리듣기 버튼(가상 44px 터치 높이)
 // 이름(미리듣기↔일시정지)이 재생 상태를 알리므로 aria-pressed는 쓰지 않음. 플레이어 바 재생 단추와 같은 방식, 상태 이중 낭독 방지
+// data-playing은 바깥에서 재생 중인 단추를 골라 숨기지 않도록 하는 표식
 export default function PlayButton({
     playing = false,
     loaded = false,
@@ -39,6 +40,7 @@ export default function PlayButton({
             aria-disabled={ariaDisabled || undefined}
             aria-label={ariaLabel}
             title={title}
+            data-playing={playing || undefined}
             className={`${base} ${className}`}
         >
             <span key={iconKey} className="mb-play-swap flex h-4 w-4 items-center justify-center">
