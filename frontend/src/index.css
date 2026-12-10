@@ -494,19 +494,19 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-poster-img { opacity: 0; transition: opacity var(--mb-dur-3) var(--mb-ease-enter); }
 .mb-poster-img[data-loaded] { opacity: 1; }
 
-/* 머리말 배경 사진 아래쪽의 어두운 막. 이름·통계 묶음은 띠 높이와 상관없이 아래 150px 안에 놓이므로 막도 비율이 아닌 px 고정.
-   150px까지 0.66 이상이라 흰 사진 위에서도 통계 라벨 4.5:1, 그 위는 여러 줄 이름의 3:1을 지키며 사진 쪽으로 흐려짐 */
+/* 머리말 배경 사진 아래쪽의 어두운 막. 글자가 띠 높이와 상관없이 아래쪽에 놓여 막도 비율이 아닌 px 고정.
+   md 미만은 띠 안에 사진·이름만 있어 이름(28px 굵게, 두 줄이면 아래 약 95px까지)만 흰 사진 위에서도 3:1로 받침 */
 .mb-banner-scrim {
-  height: 240px;
-  background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.66) 150px,
-    rgb(0 0 0 / 0.4) 195px, transparent 100%);
+  height: 170px;
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.62) 0, rgb(0 0 0 / 0.5) 100px, transparent 100%);
 }
-/* lg 이상은 평가 묶음(통계·바로 별점·평가 단추, 약 230px)도 띠 위라 막을 그 높이까지 연장 */
-@media (min-width: 1024px) {
+/* md 이상은 이름이 커지고 lg부터 평가 묶음도 띠 위. 150px까지 0.66 이상이라 흰 사진 위에서도 통계 라벨 4.5:1,
+   그 위는 여러 줄 이름의 3:1을 지키며 사진 쪽으로 흐려짐. 사진을 덜 가리도록 평가 묶음 윗부분(약 230px)까지는 늘리지 않음 */
+@media (min-width: 768px) {
   .mb-banner-scrim {
-    height: 320px;
-    background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.66) 230px,
-      rgb(0 0 0 / 0.4) 275px, transparent 100%);
+    height: 240px;
+    background-image: linear-gradient(to top, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.66) 150px,
+      rgb(0 0 0 / 0.4) 195px, transparent 100%);
   }
 }
 

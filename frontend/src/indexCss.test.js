@@ -42,3 +42,13 @@ describe('index.css 들은 날 달력', () => {
         expect(rule).toMatch(/--rdp-day-width: min\(44px, calc\(\(100vw - 42px\) \/ 7\)\);/)
     })
 })
+
+describe('index.css 아티스트 사진 띠 막', () => {
+    it('모바일은 이름 높이만 받치는 짧은 막, 768px 이상은 240px 막이고 평가 묶음 높이까지 늘리지 않음', () => {
+        const base = block(/\n\.mb-banner-scrim \{([^}]*)\}/)
+        expect(base).toMatch(/height: 170px;/)
+        const md = block(/@media \(min-width: 768px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
+        expect(md).toMatch(/height: 240px;/)
+        expect(INDEX_CSS).not.toMatch(/\.mb-banner-scrim \{[^}]*height: 320px/)
+    })
+})
