@@ -7,10 +7,13 @@ import { EMAIL_HINT, validateEmail } from '../../utils/emailRules'
 import { logError } from '../../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../../utils/rateLimit'
 import { isReauthRequired } from '../../utils/reauth'
-import { Button, Card, ErrorNotice, FIELD_CLASS } from '../ui'
+import MailWaitStatus from '../auth/MailWaitStatus'
+import useVerificationMailWait, { MAIL_RATE_LIMITED_TEXT, retryAfterSeconds } from '../auth/verificationMailWait'
+import { Button, Card, ErrorNotice, FIELD_CLASS, PasswordInput } from '../ui'
 import ReauthBlock from './ReauthBlock'
 
 const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const WAIT_STATUS_ID = 'profile-email-mail-wait'
 
 const failureMessage = (error, action) => {
     if (isRateLimited(error)) return rateLimitMessage(error, action)
@@ -36,6 +39,12 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
     const [saving, setSaving] = useState(false)
     const [sending, setSending] = useState(false)
     const [pendingEmail, setPendingEmail] = useState('')
+    // 429의 Retry-After로 걸린 대기인지. 대기가 끝나면 안내도 함께 사라짐
+    const [limited, setLimited] = useState(false)
+    // 인증 안내 띠·인증 대기 화면과 같은 탭 단위 대기를 공유
+    const mailWait = useVerificationMailWait()
+    const waiting = mailWait.remaining > 0
+    const limitNotice = limited && waiting ? MAIL_RATE_LIMITED_TEXT : ''
 
     const close = () => {
         setEditing(false)
@@ -45,14 +54,30 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
         setError('')
     }
 
+    const mailSent = () => {
+        setLimited(false)
+        mailWait.start()
+    }
+
+    // 429에 Retry-After가 있으면 그만큼 보내기를 막고 남은 시간으로 안내. 헤더가 없으면 서버 문구
+    const mailFailure = (err, action) => {
+        const seconds = isRateLimited(err) ? retryAfterSeconds(err) : 0
+        if (!seconds) return failureMessage(err, action)
+        setLimited(true)
+        mailWait.start(seconds)
+        return ''
+    }
+
     const resend = async () => {
+        if (waiting) return
         setSending(true)
         try {
             await api.post('/api/users/me/email/verification')
+            mailSent()
             toast('인증 메일을 보냈습니다. 메일함을 확인해 주세요.')
         } catch (err) {
             logError('인증 메일을 다시 보내지 못했습니다.', err)
-            toast(failureMessage(err, '인증 메일 요청'))
+            toast(mailFailure(err, '인증 메일 요청') || MAIL_RATE_LIMITED_TEXT, { tone: 'error' })
         } finally {
             setSending(false)
         }
@@ -60,6 +85,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
 
     const submit = async (event) => {
         event.preventDefault()
+        if (waiting) return
         const emailError = validateEmail(newEmail)
         if (emailError) {
             setError(emailError)
@@ -86,6 +112,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
             })
             // 인증된 주소는 새 주소가 인증될 때까지 그대로이고, 미인증 주소는 바로 바뀌므로 서버 값을 다시 읽음
             setPendingEmail(verified ? address : '')
+            mailSent()
             reauth?.onConsumed()
             close()
             onChanged?.()
@@ -97,7 +124,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                 reauth.onRequired()
                 return
             }
-            setError(failureMessage(err, '이메일 변경'))
+            setError(mailFailure(err, email ? '이메일 변경' : '이메일 등록'))
         } finally {
             setSaving(false)
         }
@@ -129,7 +156,8 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
 
             {pendingEmail && (
                 <p role="status" className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                    {pendingEmail}로 인증 메일을 보냈습니다. 그 주소를 인증하기 전까지는 현재 이메일이 그대로 유지됩니다.
+                    <strong className="font-semibold text-mb-text [overflow-wrap:anywhere]">{pendingEmail}</strong> 주소로
+                    인증 메일을 보냈습니다. 그 주소를 인증하기 전까지는 현재 이메일이 그대로 유지됩니다.
                 </p>
             )}
 
@@ -167,32 +195,53 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                     {needsPassword && (
                         <>
                             <label htmlFor="profile-email-password" className="mt-3 block text-title font-semibold">현재 비밀번호</label>
-                            <input
+                            <PasswordInput
                                 id="profile-email-password"
-                                type="password"
+                                className="mt-2"
+                                revealLabel="이메일 변경용 비밀번호 보기"
                                 value={password}
                                 onChange={(event) => setPassword(event.target.value)}
-                                className={FIELD}
                                 autoComplete="current-password"
                             />
                         </>
                     )}
 
-                    <ErrorNotice className="mt-3">{error}</ErrorNotice>
+                    <ErrorNotice className="mt-3">{error || limitNotice}</ErrorNotice>
                     <div className="mt-4 flex justify-end gap-2">
                         <Button variant="secondary" onClick={close} disabled={saving}>취소</Button>
-                        <Button type="submit" loading={saving} disabled={locked}>{saving ? '보내는 중' : '인증 메일 보내기'}</Button>
+                        <Button
+                            type="submit"
+                            loading={saving}
+                            disabled={locked || waiting}
+                            aria-describedby={waiting ? WAIT_STATUS_ID : undefined}
+                        >
+                            {saving ? '보내는 중' : '인증 메일 보내기'}
+                        </Button>
                     </div>
+                    <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} />
                 </form>
             ) : (
-                <div className="mt-4 flex flex-wrap gap-2">
-                    <Button id="profile-email-edit" variant="secondary" onClick={() => setEditing(true)}>
-                        {email ? '이메일 변경' : '이메일 등록'}
-                    </Button>
+                <>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                        <Button id="profile-email-edit" variant="secondary" onClick={() => setEditing(true)}>
+                            {email ? '이메일 변경' : '이메일 등록'}
+                        </Button>
+                        {email && !verified && (
+                            <Button
+                                variant="secondary"
+                                loading={sending}
+                                disabled={waiting}
+                                onClick={resend}
+                                aria-describedby={waiting ? WAIT_STATUS_ID : undefined}
+                            >
+                                인증 메일 다시 보내기
+                            </Button>
+                        )}
+                    </div>
                     {email && !verified && (
-                        <Button variant="secondary" loading={sending} onClick={resend}>인증 메일 다시 보내기</Button>
+                        <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} />
                     )}
-                </div>
+                </>
             )}
         </Card>
     )

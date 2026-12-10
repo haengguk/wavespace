@@ -10,6 +10,7 @@ import { clearRecentSearches } from '../utils/recentSearches'
 import { clearScrollPositions } from '../utils/scrollPositions'
 import { clearReauthSection } from '../utils/reauth'
 import { clearBoardFilters } from '../components/board/boardFilters'
+import { clearMailWait } from '../components/auth/mailWaitStorage'
 import { AuthContext } from './authState'
 
 const toUser = (data) => data?.user ?? null
@@ -24,12 +25,26 @@ const clearSessionCaches = () => {
     clearListSnapshots()
 }
 
+// 홈에서 고른 타임라인 탭(Dashboard, 기기 단위).
+// 세션 힌트(sessionHint)의 옛 로그인 단서이기도 하나, 로그아웃 뒤에는 'out' 기록이 우선이라 지워도 판단 불변
+const HOME_TAB_KEY = 'wavespace_home_tab'
+
+const forgetHomeTab = () => {
+    try {
+        localStorage.removeItem(HOME_TAB_KEY)
+    } catch {
+        // 저장소를 못 쓰면 남은 기록도 없음
+    }
+}
+
 // 공용 기기에서 다음 사람에게 앞 사용자의 흔적이 보이지 않도록 로그아웃·세션 만료 때만 정리
 const clearDeviceTraces = () => {
     clearRecentSearches()
     clearBoardFilters()
     clearScrollPositions()
     clearReauthSection()
+    forgetHomeTab()
+    clearMailWait()
 }
 
 export const AuthProvider = ({ children }) => {

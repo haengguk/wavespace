@@ -20,10 +20,11 @@ export default function PasswordInput({ className = '', revealLabel = '비밀번
                 type="button"
                 aria-label={revealLabel}
                 aria-pressed={visible}
+                disabled={inputProps.disabled}
                 // 입력 중 초점·커서를 칸에 남겨 둠. 칸을 벗어난 것으로 보고 오류를 먼저 띄우지 않도록 방지
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => setVisible((prev) => !prev)}
-                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-mb-text-2 transition-colors hover:text-mb-text focus-visible:outline-offset-[-2px]"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-mb-text-2 transition-colors hover:text-mb-text focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:hover:text-mb-text-2"
             >
                 <Icon className="h-5 w-5" aria-hidden="true" />
             </button>

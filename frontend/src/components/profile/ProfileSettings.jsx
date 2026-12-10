@@ -5,7 +5,7 @@ import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import useUnsavedGuard from '../../hooks/useUnsavedGuard'
 import UnsavedDialog from '../content/UnsavedDialog'
-import { Button, Card, ErrorNotice, FIELD_CLASS } from '../ui'
+import { Button, Card, ErrorNotice, FIELD_CLASS, PasswordInput } from '../ui'
 import {
     LOGIN_ID_HINT,
     PASSWORD_HINT,
@@ -22,13 +22,12 @@ import ProfileBanner from './ProfileBanner'
 import ReauthBlock from './ReauthBlock'
 
 const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
-// 라벨을 안에 둔 둥근 입력 상자. 포커스 표시는 바깥 상자 한 겹만. 전역 :focus-visible 고리를 이기도록 안쪽은 focus-visible 변형까지 끔
-const BOX_INPUT = 'mt-0.5 block w-full border-0 bg-transparent p-0 text-base text-mb-text outline-none placeholder:text-mb-text-2 focus:outline-none focus:ring-0 focus-visible:outline-none disabled:cursor-not-allowed md:text-body'
 
-function FieldBox({ id, label, disabled = false, className = '', children }) {
+// 위에 라벨, 아래 입력칸. 비밀번호 칸이 공용 PasswordInput(테두리 있는 입력칸)을 쓰므로 소개·아이디 칸도 같은 모양으로 통일
+function Field({ id, label, disabled = false, className = '', children }) {
     return (
-        <div className={`rounded-xl border border-mb-input-border bg-mb-surface px-4 pb-2.5 pt-2 transition-colors focus-within:border-mb-accent focus-within:ring-1 focus-within:ring-mb-accent ${disabled ? 'opacity-50' : ''} ${className}`}>
-            <label htmlFor={id} className="block text-sm text-mb-text-2">{label}</label>
+        <div className={`${disabled ? 'opacity-50' : ''} ${className}`}>
+            <label htmlFor={id} className="block text-title font-semibold">{label}</label>
             {children}
         </div>
     )
@@ -230,17 +229,17 @@ export default function ProfileSettings({
                 />
 
                 <form onSubmit={handleSaveBio} className="mt-6">
-                    <FieldBox id="profile-bio" label="소개">
+                    <Field id="profile-bio" label="소개">
                         <textarea
                             id="profile-bio"
                             value={bio}
                             onChange={(event) => setBio(event.target.value)}
                             maxLength={200}
                             rows={3}
-                            className={`${BOX_INPUT} resize-none leading-relaxed`}
+                            className={`mt-2 ${FIELD_CLASS} resize-none py-2 leading-relaxed`}
                             placeholder="나를 표현하는 소개를 입력하세요."
                         />
-                    </FieldBox>
+                    </Field>
                     <p className="mt-1 text-right text-sm text-mb-text-2">{bio.length}/200</p>
                     <ErrorNotice className="mt-2">{bioError}</ErrorNotice>
                     <div className="mt-4 flex justify-end">
@@ -250,7 +249,7 @@ export default function ProfileSettings({
 
                 <form onSubmit={handleSavePassword} className="mt-6 border-t border-mb-border pt-6">
                     <fieldset>
-                        <legend className="text-title font-semibold">{hasPassword ? '비밀번호 변경' : '비밀번호 설정'}</legend>
+                        <legend className="text-lead font-semibold">{hasPassword ? '비밀번호 변경' : '비밀번호 설정'}</legend>
                         <p className="mt-1 text-sm text-mb-text-2">
                             {hasPassword
                                 ? '변경하면 모든 기기에서 로그아웃됩니다.'
@@ -272,64 +271,64 @@ export default function ProfileSettings({
                         )}
                         {needsLoginId && (
                             <>
-                                <FieldBox id="profile-login-id" label="아이디" disabled={passwordLocked} className="mt-3">
+                                <Field id="profile-login-id" label="아이디" disabled={passwordLocked} className="mt-4">
                                     <input
                                         id="profile-login-id"
                                         type="text"
                                         disabled={passwordLocked}
                                         value={newLoginId}
                                         onChange={(event) => setNewLoginId(normalizeLoginId(event.target.value))}
-                                        className={BOX_INPUT}
+                                        className={`${FIELD} disabled:cursor-not-allowed`}
                                         autoComplete="username"
                                         autoCapitalize="none"
                                         spellCheck={false}
                                         aria-describedby="profile-login-id-hint"
                                     />
-                                </FieldBox>
+                                </Field>
                                 <p id="profile-login-id-hint" className="mt-1 text-sm text-mb-text-2">
                                     다른 사람에게 보이지 않으며 나중에 바꿀 수 없습니다. {LOGIN_ID_HINT}
                                 </p>
                             </>
                         )}
                         {hasPassword && (
-                            <FieldBox id="profile-current-password" label="현재 비밀번호" className="mt-3">
-                                <input
+                            <Field id="profile-current-password" label="현재 비밀번호" className="mt-4">
+                                <PasswordInput
                                     id="profile-current-password"
-                                    type="password"
+                                    className="mt-2"
+                                    revealLabel="현재 비밀번호 보기"
                                     value={currentPassword}
                                     onChange={(event) => setCurrentPassword(event.target.value)}
-                                    className={BOX_INPUT}
                                     autoComplete="current-password"
                                 />
-                            </FieldBox>
+                            </Field>
                         )}
-                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                             <div>
-                                <FieldBox id="profile-new-password" label="새 비밀번호" disabled={passwordLocked}>
-                                    <input
+                                <Field id="profile-new-password" label="새 비밀번호" disabled={passwordLocked}>
+                                    <PasswordInput
                                         id="profile-new-password"
-                                        type="password"
+                                        className="mt-2"
+                                        revealLabel="새 비밀번호 보기"
                                         disabled={passwordLocked}
                                         value={password}
                                         onChange={(event) => setPassword(event.target.value)}
-                                        className={BOX_INPUT}
                                         autoComplete="new-password"
                                         aria-describedby="profile-new-password-hint"
                                     />
-                                </FieldBox>
+                                </Field>
                                 <p id="profile-new-password-hint" className="mt-1 text-sm text-mb-text-2">{PASSWORD_HINT}</p>
                             </div>
-                            <FieldBox id="profile-confirm-password" label="새 비밀번호 확인" disabled={passwordLocked} className="self-start">
-                                <input
+                            <Field id="profile-confirm-password" label="새 비밀번호 확인" disabled={passwordLocked}>
+                                <PasswordInput
                                     id="profile-confirm-password"
-                                    type="password"
+                                    className="mt-2"
+                                    revealLabel="새 비밀번호 확인 보기"
                                     disabled={passwordLocked}
                                     value={passwordConfirm}
                                     onChange={(event) => setPasswordConfirm(event.target.value)}
-                                    className={BOX_INPUT}
                                     autoComplete="new-password"
                                 />
-                            </FieldBox>
+                            </Field>
                         </div>
                     </fieldset>
 
@@ -380,13 +379,13 @@ export default function ProfileSettings({
                         {hasPassword ? (
                             <>
                                 <label htmlFor="withdraw-password" className="block text-title font-semibold">현재 비밀번호</label>
-                                <input
+                                <PasswordInput
                                     id="withdraw-password"
-                                    type="password"
+                                    className="mt-2"
+                                    revealLabel="탈퇴용 비밀번호 보기"
                                     autoFocus
                                     value={withdrawPassword}
                                     onChange={(event) => setWithdrawPassword(event.target.value)}
-                                    className={FIELD}
                                     autoComplete="current-password"
                                 />
                             </>

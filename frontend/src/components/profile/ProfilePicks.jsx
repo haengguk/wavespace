@@ -239,6 +239,7 @@ export default function ProfilePicks({ userId, editable = false }) {
     if (!editable && (state !== 'ready' || filled.length === 0)) return null
 
     const takenKeys = new Set(filled.map((pick) => `${pick.type}:${pick.itunesId}`))
+    // 편집 들어가기·끝내기 동작 이름이 상태를 알리므로 aria-pressed는 쓰지 않음. 상태 이중 낭독 방지
     const editToggle = editable && state === 'ready' && filled.length > 0 ? (
         <Button
             variant="ghost"
@@ -247,7 +248,6 @@ export default function ProfilePicks({ userId, editable = false }) {
                 setSheetIndex(null)
                 setEditing((prev) => !prev)
             }}
-            aria-pressed={editing}
             className={`px-2 text-sm ${editing ? 'text-mb-accent-text' : ''}`}
         >
             {editing ? (

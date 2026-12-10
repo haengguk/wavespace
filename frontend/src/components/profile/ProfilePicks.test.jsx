@@ -24,8 +24,10 @@ describe('ProfilePicks 편집 모드 토글', () => {
         expect(screen.queryByRole('button', { name: 'Parachutes 바꾸기' })).toBeNull()
         expect(screen.queryByRole('button', { name: 'Parachutes 빼기' })).toBeNull()
 
+        // 이름(편집↔완료)이 상태를 알리므로 눌림 상태를 겹쳐 알리지 않음
+        expect(screen.getByRole('button', { name: '편집' })).not.toHaveAttribute('aria-pressed')
         await events.click(screen.getByRole('button', { name: '편집' }))
-        expect(screen.getByRole('button', { name: '완료' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '완료' })).not.toHaveAttribute('aria-pressed')
         expect(screen.getByRole('button', { name: 'Parachutes 바꾸기' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Parachutes 빼기' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Parachutes 편집 옵션 열기' })).toBeInTheDocument()

@@ -57,6 +57,7 @@ function SongGrid({ items, emptyTitle, emptyDescription, actionLabel, removingId
                         className="mt-1 px-2"
                         onClick={() => onRemove(song)}
                         loading={removingId === song.id}
+                        aria-label={`${song.title} ${actionLabel}`}
                     >
                         {actionLabel}
                     </Button>
@@ -225,6 +226,8 @@ function MyProfile() {
         return (
             <div className={`${PROFILE_CONTAINER} pb-16 pt-10`}>
                 <EmptyState
+                    titleAs="h1"
+                    role="alert"
                     title="프로필을 불러오지 못했습니다"
                     description="네트워크 상태를 확인하고 다시 시도해 주세요."
                     actionLabel="다시 시도"

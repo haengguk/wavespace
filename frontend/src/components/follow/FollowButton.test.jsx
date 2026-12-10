@@ -34,6 +34,22 @@ describe('FollowButton', () => {
         resolve({ data: null })
     })
 
+    it('포커스·hover에도 보이는 글자를 바꾸지 않아 보이는 글자가 늘 이름 앞에 들어감', async () => {
+        const { events } = renderWithProviders(
+            <FollowButton userId={7} username="friend" followed />,
+            { user: ME },
+        )
+        const button = screen.getByRole('button', { name: '팔로잉, friend' })
+
+        await events.tab()
+        await events.hover(button)
+
+        expect(button).toHaveFocus()
+        // 숨겨 두었다가 바꿔 보이는 다른 글자('언팔로우' 등)가 단추 안에 없음
+        expect(button.textContent).toBe('팔로잉')
+        expect(button.getAttribute('aria-label').startsWith(button.textContent)).toBe(true)
+    })
+
     it('실패하면 원래대로 되돌리고 이유를 알림', async () => {
         api.delete.mockRejectedValue({ response: { status: 404 } })
         const onChange = vi.fn()

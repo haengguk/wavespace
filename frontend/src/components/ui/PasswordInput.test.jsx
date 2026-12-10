@@ -55,4 +55,11 @@ describe('PasswordInput', () => {
 
         expect(screen.getByRole('button', { name: '새 비밀번호 확인 보기' })).toBeInTheDocument()
     })
+
+    it('잠긴 칸의 보기 단추도 잠가 Tab 순서에서 뺌', () => {
+        render(<Field disabled />)
+
+        expect(screen.getByLabelText('비밀번호')).toBeDisabled()
+        expect(screen.getByRole('button', { name: '비밀번호 보기' })).toBeDisabled()
+    })
 })

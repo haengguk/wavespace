@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
@@ -21,6 +21,8 @@ function ReviewItem({ item }) {
     const [editing, setEditing] = useState(false)
     const [busy, setBusy] = useState(false)
     const [actionError, setActionError] = useState('')
+    // 저장 알림은 수정 창이 닫힌 뒤에 띄움. 열린 창의 배경막 아래에 깔리지 않도록 보류
+    const pendingToastRef = useRef('')
     const review = edited ? { ...item.review, ...edited } : item.review
     const subject = reviewSubject(review)
     const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review.liked, review.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -36,9 +38,16 @@ function ReviewItem({ item }) {
             return error.response?.data?.message || '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         setEdited({ rating, headline, comment })
-        toast('평가를 수정했습니다.')
+        pendingToastRef.current = '평가를 수정했습니다.'
         notifyReviewSaved()
         return ''
+    }
+
+    const closeEditor = () => {
+        setEditing(false)
+        if (!pendingToastRef.current) return
+        toast(pendingToastRef.current)
+        pendingToastRef.current = ''
     }
 
     const handleDelete = async () => {
@@ -99,7 +108,7 @@ function ReviewItem({ item }) {
                             shape: subject.imageShape,
                         }}
                         onSubmit={submitEdit}
-                        onClose={() => setEditing(false)}
+                        onClose={closeEditor}
                     />
                 </Suspense>
             )}

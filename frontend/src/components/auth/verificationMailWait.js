@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { MAIL_WAIT_KEY as KEY } from './mailWaitStorage'
 
-const KEY = 'wavespace_verify_mail_wait_until'
 export const RESEND_WAIT_SECONDS = 60
 export const MAIL_RATE_LIMITED_TEXT = '요청이 많아 지금은 인증 메일을 보낼 수 없습니다.'
 

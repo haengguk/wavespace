@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { removeListenLater } from '../../api/listens'
+import { addListenLater, removeListenLater } from '../../api/listens'
 import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
 import { targetPath, targetTypeLabel } from '../../utils/listenTarget'
@@ -18,13 +18,32 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
     const [removingKey, setRemovingKey] = useState(null)
     const [removeError, setRemoveError] = useState('')
 
-    const handleRemove = async (target) => {
+    // 뺀 자리에 다시 넣음. 그사이 다른 경로로 이미 돌아왔으면 그대로 둠
+    const restore = async (entry, position) => {
+        const { target } = entry
+        try {
+            await addListenLater(target.type, target.itunesId)
+            list.mutate((items) => {
+                if (items.some((item) => entryKey(item.target) === entryKey(target))) return items
+                const next = [...items]
+                next.splice(Math.min(position, next.length), 0, entry)
+                return next
+            })
+        } catch (error) {
+            logError('나중에 듣기를 되돌리지 못했습니다.', error)
+            toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+        }
+    }
+
+    const handleRemove = async (entry) => {
+        const { target } = entry
+        const position = list.items.findIndex((item) => entryKey(item.target) === entryKey(target))
         setRemovingKey(entryKey(target))
         setRemoveError('')
         try {
             await removeListenLater(target.type, target.itunesId)
             list.mutate((items) => items.filter((item) => entryKey(item.target) !== entryKey(target)))
-            toast('나중에 듣기에서 뺐습니다.')
+            toast('나중에 듣기에서 뺐습니다.', { action: { label: '되돌리기', onClick: () => restore(entry, position) } })
             onRemoved?.()
         } catch (error) {
             logError('나중에 듣기에서 빼지 못했습니다.', error)
@@ -80,29 +99,33 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
             )}
             <ErrorNotice className="mb-3">{removeError}</ErrorNotice>
             <ul className={GRID}>
-                {list.items.map(({ target }) => (
-                    <li key={entryKey(target)} className="min-w-0">
-                        <CoverCard
-                            to={targetPath(target)}
-                            cover={target.imageUrl?.replace('100x100', '300x300')}
-                            art={target.type === 'ARTIST'
-                                ? <SubjectArt shape="round" name={target.title} photo={target.artistImage} className="w-full" />
-                                : undefined}
-                            title={target.title}
-                            artist={[targetTypeLabel(target), target.artist].filter(Boolean).join(' · ')}
-                        />
-                        {mine && (
-                            <Button
-                                variant="ghost"
-                                className="-ml-2 mt-1 px-2"
-                                onClick={() => handleRemove(target)}
-                                loading={removingKey === entryKey(target)}
-                            >
-                                나중에 듣기 해제
-                            </Button>
-                        )}
-                    </li>
-                ))}
+                {list.items.map((entry) => {
+                    const { target } = entry
+                    return (
+                        <li key={entryKey(target)} className="min-w-0">
+                            <CoverCard
+                                to={targetPath(target)}
+                                cover={target.imageUrl?.replace('100x100', '300x300')}
+                                art={target.type === 'ARTIST'
+                                    ? <SubjectArt shape="round" name={target.title} photo={target.artistImage} className="w-full" />
+                                    : undefined}
+                                title={target.title}
+                                artist={[targetTypeLabel(target), target.artist].filter(Boolean).join(' · ')}
+                            />
+                            {mine && (
+                                <Button
+                                    variant="ghost"
+                                    className="-ml-2 mt-1 px-2"
+                                    onClick={() => handleRemove(entry)}
+                                    loading={removingKey === entryKey(target)}
+                                    aria-label={`${target.title} 나중에 듣기 해제`}
+                                >
+                                    나중에 듣기 해제
+                                </Button>
+                            )}
+                        </li>
+                    )
+                })}
             </ul>
 
             {list.error && (

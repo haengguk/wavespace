@@ -128,14 +128,16 @@ describe('AuthContext', () => {
         await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
     })
 
-    it('로그아웃하면 이 기기에 남은 최근 검색·게시판 정렬·스크롤 위치·재인증 기록을 지우고 세션 정리 알림을 보냄', async () => {
+    it('로그아웃하면 이 기기에 남은 최근 검색·게시판 정렬·스크롤 위치·재인증 기록·홈 탭·인증 메일 대기를 지우고 세션 정리 알림을 보냄', async () => {
         bootstrapSession.mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
         api.post.mockResolvedValueOnce({})
         localStorage.setItem('wavespace.recentSearches', JSON.stringify(['아이유']))
         localStorage.setItem('mb-player-volume', '0.4')
+        localStorage.setItem('wavespace_home_tab', 'friends')
         sessionStorage.setItem('board_sort', 'popular')
         sessionStorage.setItem('mb-scroll-positions', JSON.stringify({ a: 120 }))
         sessionStorage.setItem('wavespace.reauthSection', 'password')
+        sessionStorage.setItem('wavespace_verify_mail_wait_until', String(Date.now() + 60000))
         const cleared = vi.fn()
         window.addEventListener('auth:session-cleared', cleared)
         const { events } = renderAuth()
@@ -147,6 +149,8 @@ describe('AuthContext', () => {
         expect(sessionStorage.getItem('board_sort')).toBeNull()
         expect(sessionStorage.getItem('mb-scroll-positions')).toBeNull()
         expect(sessionStorage.getItem('wavespace.reauthSection')).toBeNull()
+        expect(localStorage.getItem('wavespace_home_tab')).toBeNull()
+        expect(sessionStorage.getItem('wavespace_verify_mail_wait_until')).toBeNull()
         expect(localStorage.getItem('mb-player-volume')).toBe('0.4')
         expect(cleared).toHaveBeenCalledTimes(1)
         window.removeEventListener('auth:session-cleared', cleared)

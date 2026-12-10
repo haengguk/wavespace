@@ -169,6 +169,23 @@ describe('ProfileSettings', () => {
         expect(within(form).getByRole('button', { name: '회원 탈퇴' })).toBeEnabled()
     })
 
+    it('비밀번호 칸은 모두 공용 입력칸이라 칸마다 이름이 다른 보기 단추를 가짐', async () => {
+        const { events } = renderWithProviders(<ProfileSettings {...socialOnly} hasPassword loginId="wave_login" />, user)
+
+        const current = screen.getByLabelText('현재 비밀번호')
+        await events.type(current, 'old-pass')
+        await events.click(screen.getByRole('button', { name: '현재 비밀번호 보기' }))
+        expect(current).toHaveAttribute('type', 'text')
+        expect(screen.getByRole('button', { name: '현재 비밀번호 보기' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByLabelText('새 비밀번호')).toHaveAttribute('type', 'password')
+        expect(screen.getByRole('button', { name: '새 비밀번호 보기' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '새 비밀번호 확인 보기' })).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '회원 탈퇴' }))
+        expect(screen.getByLabelText('현재 비밀번호', { selector: '#withdraw-password' })).toHaveAttribute('type', 'password')
+        expect(screen.getByRole('button', { name: '탈퇴용 비밀번호 보기' })).toBeInTheDocument()
+    })
+
     it('소개 폼은 비밀번호 폼과 독립적으로 저장됨', async () => {
         api.put.mockResolvedValue({ data: { bio: '새 소개' } })
         const onSaved = vi.fn()

@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import api from '../../api/axios'
 import { PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
 import FeedItem from './FeedItem'
@@ -64,6 +65,23 @@ describe('FeedItem', () => {
         expect(screen.getByRole('button', { name: '수정' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
+    })
+
+    it('수정 저장 알림은 수정 창이 닫힌 뒤에 띄워 배경막 아래에 깔리지 않음', async () => {
+        api.put.mockResolvedValue({})
+        const { events } = renderItem(reviewItem({ rating: 4, comment: '다시 들어도 좋습니다.' }), { user: { id: 6, username: 'vinyl_hunter' } })
+
+        await events.click(screen.getByRole('button', { name: '수정' }))
+        const dialog = await screen.findByRole('dialog')
+        await events.click(within(dialog).getByRole('button', { name: '저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/reviews/411', expect.objectContaining({ rating: 4 }))
+        // 저장 완료를 잠깐 보여 주는 동안 창은 열려 있고 알림은 아직 없음
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+        expect(screen.queryByText('평가를 수정했습니다.')).toBeNull()
+
+        expect(await screen.findByText('평가를 수정했습니다.', {}, { timeout: 3000 })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     it('앨범·아티스트 평가를 고칠 때 본문 안내 문구는 그 대상 종류로', async () => {
