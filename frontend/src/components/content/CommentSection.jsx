@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
-import { Avatar, Button, Card, EmptyState, ErrorNotice, UserLink, FIELD_CLASS } from '../ui'
+import { Avatar, Button, Card, ErrorNotice, UserLink, FIELD_CLASS } from '../ui'
 import { formatDateTime } from '../../utils/formatDate'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
@@ -25,7 +25,7 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 
 // 게시글·리스트 공용 댓글 영역. baseUrl 아래 /comments 를 쓰며, 댓글 좋아요는 withLikes 일 때만 그림.
 // onChanged 는 댓글을 더하거나 지운 뒤 부모가 댓글 수를 다시 읽도록 알림.
-export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged }) {
+export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, className = 'mt-5 md:mt-8' }) {
     const navigate = useNavigate()
     const location = useLocation()
     const navigationType = useNavigationType()
@@ -297,8 +297,8 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     }
 
     return (
-        <section id="comments" className="mt-5 scroll-mt-20 md:mt-8" aria-labelledby="comments-title">
-            <h2 id="comments-title" className="mb-3 text-xl font-semibold">댓글 {count ?? comments.length}</h2>
+        <section id="comments" className={`scroll-mt-20 ${className}`} aria-labelledby="comments-title">
+            <h2 id="comments-title" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">댓글 {count ?? comments.length}</h2>
 
             <Card>
                 {user ? (
@@ -335,9 +335,10 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             )}
 
             {comments.length > 0 ? (
-                <ul className="mt-3 space-y-3">
+                // 댓글은 타일이 아니라 흰 바탕 + 헤어라인 줄 목록
+                <ul className="mt-4 divide-y divide-mb-border border-y border-mb-border">
                     {comments.map((comment) => (
-                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 mb-tile p-4">
+                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 px-1 py-4">
                             <div className="flex items-center gap-2">
                                 <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
                                     <Avatar name={comment.username || WITHDRAWN_NAME} path={comment.avatarPath} size={32} />
@@ -399,7 +400,8 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                     ))}
                 </ul>
             ) : (
-                !commentsFailed && <EmptyState className="mt-3" title="아직 댓글이 없습니다" description="첫 댓글을 남겨 보세요." />
+                // 입력 타일 바로 아래라 타일을 하나 더 쌓지 않고 한 줄 안내
+                !commentsFailed && <p className="mt-4 text-body text-mb-text-2">아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.</p>
             )}
             {!commentsLast && (
                 <div className="mt-3 flex justify-center">
