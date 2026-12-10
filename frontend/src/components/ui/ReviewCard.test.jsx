@@ -77,6 +77,19 @@ describe('ReviewCard', () => {
         expect(getLocation().pathname).toBe('/artists/Radiohead')
     })
 
+    it('별점 옆에 숫자를 병기하되 읽는 문구는 별의 이름 하나로만 남기고, 빈 별 외곽선은 3:1 필드 보더 색', () => {
+        renderCards([{ ...songReview(13, 502), rating: 3.5 }], idlePlayer())
+
+        const stars = screen.getByRole('img', { name: '5점 만점에 3.5점' })
+        const number = stars.nextElementSibling
+        expect(number).toHaveTextContent('3.5')
+        expect(number).toHaveAttribute('aria-hidden', 'true')
+        // 꽉 찬 별 3개·반 별 1개·빈 별 1개 모두 밑에 깔린 빈 별 모양이 외곽선 색을 가짐
+        const emptyLayers = stars.querySelectorAll('svg:first-child')
+        expect(emptyLayers).toHaveLength(5)
+        emptyLayers.forEach((svg) => expect(svg).toHaveClass('text-mb-input-border'))
+    })
+
     it('작성자 프로필은 이름 링크 하나로만 거치고 옆 아바타 링크는 탭 순서와 보조기기에서 빠짐', () => {
         const { container } = renderCards([songReview(10, 501)], idlePlayer())
 

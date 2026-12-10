@@ -14,6 +14,7 @@ import QuickReviewButton from './QuickReviewButton'
 import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog } from '../../utils/quickReview'
 import { isMac } from '../../utils/platform'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
+import { expectsSession } from '../../utils/sessionHint'
 import LazyCommandPalette from '../search/LazyCommandPalette'
 import { preloadCommandPalette } from '../search/paletteLoader'
 
@@ -37,7 +38,7 @@ const MOBILE_EXTRA_LINKS = [
 const ADMIN_LINK = { name: '관리', path: '/admin' }
 
 const desktopNavLinkClass = (active) =>
-    `mb-tap inline-flex h-10 items-center rounded-lg px-3 text-title font-semibold ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
+    `mb-tap inline-flex h-11 items-center rounded-lg px-3 text-title font-semibold ${active ? 'bg-mb-accent-soft text-mb-accent-text' : 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'}`
 const desktopMenuLinkClass = ({ isActive }) => desktopNavLinkClass(isActive)
 const mobileSheetLinkClass = ({ isActive }) =>
     `group flex h-11 items-center gap-3 rounded-md px-3 text-body transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${isActive ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`
@@ -74,7 +75,7 @@ function SearchTrigger({ onOpen }) {
             onFocus={preloadCommandPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="hidden h-10 w-[210px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex xl:w-[280px]"
+            className="hidden h-11 w-[210px] items-center gap-2 rounded-lg border border-mb-border bg-mb-bg px-3 text-left text-body text-mb-text-2 transition-colors hover:border-mb-input-border hover:text-mb-text lg:flex xl:w-[280px]"
         >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate">음악, 회원, 리스트 검색</span>
@@ -91,7 +92,9 @@ export default function Navbar() {
     const isAdmin = user?.role === 'ADMIN'
     const adminLabel = pendingReports > 0 ? `${ADMIN_LINK.name}, 처리 대기 ${pendingReports}건` : ADMIN_LINK.name
     const location = useLocation()
-    const onLanding = !user && !loading && location.pathname === '/'
+    // 로그인 단서가 없는 기기는 첫 화면처럼 비로그인으로 보고 그림. 단서가 있을 때만 세션 복구까지 자리 유지
+    const authPending = loading && expectsSession()
+    const onLanding = !user && !authPending && location.pathname === '/'
     // 경로·쿼리가 바뀌면 열린 메뉴를 즉시 false로 초기화해 원래 경로로 돌아와도 다시 열리지 않게 함
     const navKey = `${location.pathname}${location.search}`
     const [prevNavKey, setPrevNavKey] = useState(navKey)
@@ -282,7 +285,7 @@ export default function Navbar() {
                 </nav>
 
                 <div className="ml-auto hidden items-center gap-2 lg:flex">
-                    {loading ? (
+                    {authPending ? (
                         // 세션 복구 중에는 로그인·가입 단추가 번쩍이지 않도록 같은 크기의 빈 자리 유지
                         <div className="h-11 w-[164px]" aria-hidden="true" />
                     ) : user ? (
@@ -322,6 +325,9 @@ export default function Navbar() {
                                 >
                                     <Link to="/profile" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
+                                    </Link>
+                                    <Link to="/profile/edit" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                                        <Settings className="h-4 w-4" aria-hidden="true" /> 프로필 설정
                                     </Link>
                                     <button type="button" onClick={handleLogout} className="flex h-11 w-full items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                         <LogOut className="h-4 w-4" aria-hidden="true" /> 로그아웃
@@ -439,7 +445,7 @@ export default function Navbar() {
                             )}
                         </div>
                         <div className="mt-2 border-t border-mb-border/80 pt-3">
-                            {loading ? (
+                            {authPending ? (
                                 <div className="h-11" aria-hidden="true" />
                             ) : user ? (
                                 <>

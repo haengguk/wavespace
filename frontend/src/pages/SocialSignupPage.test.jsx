@@ -21,6 +21,14 @@ describe('SocialSignupPage', () => {
         expect(screen.getByText(/계정 확인 뒤 10분 안에 가입을 마쳐 주세요/)).toHaveTextContent('시간이 지나면 로그인 화면에서 처음부터 다시 진행해야 합니다.')
     })
 
+    it('로그인 화면으로 돌아가는 문장 속 링크도 눌림 높이 44px', async () => {
+        renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
+
+        const back = await screen.findByRole('link', { name: '로그인 화면으로' })
+        expect(back).toHaveClass('inline-flex', 'min-h-11', 'items-center')
+        expect(back.parentElement).toHaveTextContent('다른 방법으로 계속하려면 로그인 화면으로')
+    })
+
     it('미인증 이메일로 가입하면 인증 메일 재전송 대기를 시작하고 온보딩으로 감', async () => {
         api.post.mockResolvedValue({ data: {
             accessToken: 'token',

@@ -17,7 +17,7 @@ const LEGAL_LINKS = [
     { name: '개인정보처리방침', to: '/privacy' },
     { name: '이용약관', to: '/terms' },
 ]
-const LINK_CLASS = 'inline-flex h-11 items-center rounded px-2 font-semibold hover:text-mb-text'
+const LINK_CLASS = 'inline-flex h-11 min-w-11 items-center justify-center rounded px-2 font-semibold hover:text-mb-text'
 
 export default function SiteFooter() {
     const { pathname } = useLocation()

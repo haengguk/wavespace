@@ -140,7 +140,7 @@ export default function SignupPage() {
     return (
         <AuthCard
             title="회원가입"
-            footer={<>이미 계정이 있으십니까? <Link to="/login" className="font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
+            footer={<>이미 계정이 있으십니까? <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
         >
             <SocialLoginButtons redirect="/" />
             <form onSubmit={handleSubmit} className="mt-5" noValidate>

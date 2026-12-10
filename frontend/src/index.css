@@ -247,6 +247,7 @@ h1[tabindex='-1']:focus-visible {
   from { opacity: 1; transform: none; }
   to { opacity: 0; transform: translateY(var(--mb-pop-y, -4px)) scale(0.95); }
 }
+/* 키 이름도 읽어야 쓰는 정보라 메타 하한(14px) 적용 */
 .mb-kbd {
   display: inline-block;
   min-width: 1.5rem;
@@ -255,7 +256,7 @@ h1[tabindex='-1']:focus-visible {
   border-radius: 4px;
   background: var(--mb-surface-2);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.375rem;
   text-align: center;
   color: var(--mb-text-2);

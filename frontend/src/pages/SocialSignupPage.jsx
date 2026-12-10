@@ -148,7 +148,7 @@ export default function SocialSignupPage() {
     return (
         <AuthCard
             title={`${label} 계정으로 가입`}
-            footer={<>다른 방법으로 계속하려면 <Link to="/login" className="font-semibold text-mb-accent-text hover:underline">로그인 화면으로</Link></>}
+            footer={<>다른 방법으로 계속하려면 <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인 화면으로</Link></>}
         >
             <p className="mt-3 flex items-center gap-2 text-body text-mb-text-2">
                 <ProviderMark provider={pending.provider} size={20} />

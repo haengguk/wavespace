@@ -91,7 +91,7 @@ export default function LoginPage() {
     return (
         <AuthCard
             title="로그인"
-            footer={<>계정이 없으십니까? <Link to="/signup" className="font-semibold text-mb-accent-text hover:underline">회원가입</Link></>}
+            footer={<>계정이 없으십니까? <Link to="/signup" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">회원가입</Link></>}
         >
             {NOTICE_TEXT[notice] && (
                 <p role="status" className="mt-3 text-body text-mb-text-2">{NOTICE_TEXT[notice]}</p>

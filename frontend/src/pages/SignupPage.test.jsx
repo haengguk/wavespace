@@ -38,6 +38,17 @@ describe('SignupPage', () => {
         mockGets()
     })
 
+    it('로그인 전환 링크와 약관 보기 링크는 눌림 영역 44px', () => {
+        renderWithProviders(<SignupPage />, { route: '/signup' })
+
+        const login = screen.getByRole('link', { name: '로그인' })
+        expect(login).toHaveClass('inline-flex', 'min-h-11', 'items-center')
+        expect(login.parentElement).toHaveTextContent('이미 계정이 있으십니까? 로그인')
+        const views = screen.getAllByRole('link', { name: /^보기/ })
+        expect(views.length).toBeGreaterThan(0)
+        views.forEach((link) => expect(link).toHaveClass('h-11', 'min-w-11', 'justify-center'))
+    })
+
     it('아이디와 사용자 이름을 따로 보내고 같은 아이디로 로그인해 이메일 인증 대기 화면으로 감', async () => {
         const auth = {
             accessToken: 'token',

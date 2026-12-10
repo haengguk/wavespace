@@ -47,6 +47,16 @@ const formatDate = (value) => {
 // 좋아요와 같은 모양의 하단 동작. 눌림 영역을 위아래로 넓혀 44px를 채움
 const ACTION_LINK = "relative inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
 
+// 작은 별만으로는 반 별 판독이 어려워 숫자 병기. 읽는 문구는 별의 aria-label이 맡아 숫자는 숨김
+function CardRating({ value, className = '' }) {
+    return (
+        <span className={`inline-flex items-center gap-1.5 ${className}`}>
+            <RatingStars value={value} />
+            <span aria-hidden="true" className="text-sm font-semibold text-mb-text">{formatRating(roundToHalf(value))}</span>
+        </span>
+    )
+}
+
 // 대상 링크가 묶음 전체를 덮고 아티스트 링크만 그 위로 올림. 링크 대상이 없으면 글자로만
 function SubjectHeader({ subject, withKind = false, previewTarget }) {
     return (
@@ -148,7 +158,7 @@ export default function ReviewCard({
                         {review.headline && (
                             <p className="font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</p>
                         )}
-                        <RatingStars value={review.rating} className={review.headline ? 'mt-1.5' : ''} />
+                        <CardRating value={review.rating} className={review.headline ? 'mt-1.5' : ''} />
                         {trimmedComment !== '' && (
                             <p
                                 ref={excerptRef}
@@ -172,7 +182,7 @@ export default function ReviewCard({
                     {review.headline && (
                         <p className="mt-3 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</p>
                     )}
-                    <RatingStars value={review.rating} className={review.headline ? 'mt-1.5' : 'mt-3'} />
+                    <CardRating value={review.rating} className={review.headline ? 'mt-1.5' : 'mt-3'} />
                     {trimmedComment !== '' && <ExpandableComment text={comment} />}
                 </>
             )}

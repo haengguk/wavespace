@@ -11,4 +11,4 @@ export const PALETTE_ALL_PLACEHOLDER = '앨범, 곡, 아티스트, 회원, 리�
 export const PALETTE_BODY_CLASS = 'flex max-h-[inherit] flex-col max-md:h-full max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]'
 export const PALETTE_INPUT_ROW_CLASS = 'flex items-center gap-2 pl-4 pr-2'
 export const PALETTE_INPUT_CLASS = 'h-14 min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none'
-export const PALETTE_CLOSE_CLASS = 'flex h-11 shrink-0 items-center justify-center rounded-lg px-2 text-body font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text md:w-11 md:px-0'
+export const PALETTE_CLOSE_CLASS = 'flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 text-body font-semibold text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text md:w-11 md:px-0'

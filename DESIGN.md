@@ -113,7 +113,7 @@ components:
     backgroundColor: "{colors.page-gray}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    height: "40px"
+    height: "44px"
   card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"

@@ -58,23 +58,31 @@ export function WeeklyReady({ session, cards, onStart }) {
 function WeeklySummaryRow({ item }) {
     const { song, state, rating } = item
     const previewTarget = state === 'UNAVAILABLE' ? null : previewTargetOf({ songItunesTrackId: song.itunesTrackId })
+    const label = STATE_LABELS[state] ?? ''
     return (
         <li className="flex min-h-16 items-center gap-3 px-4 py-2">
             <CoverArt src={song.imageUrl} alt="" size={48} />
-            <div className="min-w-0 flex-1">
-                <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
-                <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
+            {/* 640px 미만은 별점·상태가 곡명 칸을 70px까지 좁혀 곡명 아래 줄로 내림 */}
+            <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                <div className="min-w-0 sm:flex-1">
+                    <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
+                    <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
+                </div>
+                {(rating > 0 || label) && (
+                    <div className="flex items-center gap-2 text-sm sm:shrink-0 sm:gap-3">
+                        {rating > 0 && (
+                            <span className="flex shrink-0 items-center gap-1 font-semibold text-mb-text">
+                                <StarIcon fill={1} className="h-3.5 w-3.5" />
+                                <span className="sr-only">내 별점</span>
+                                {formatRating(rating)}
+                            </span>
+                        )}
+                        <span className={`shrink-0 ${state === 'SAVED' ? 'font-semibold text-mb-accent-text' : 'text-mb-text-2'}`}>
+                            {label}
+                        </span>
+                    </div>
+                )}
             </div>
-            {rating > 0 && (
-                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-mb-text">
-                    <StarIcon fill={1} className="h-3.5 w-3.5" />
-                    <span className="sr-only">내 별점</span>
-                    {formatRating(rating)}
-                </span>
-            )}
-            <span className={`shrink-0 text-sm ${state === 'SAVED' ? 'font-semibold text-mb-accent-text' : 'text-mb-text-2'}`}>
-                {STATE_LABELS[state] ?? ''}
-            </span>
             {previewTarget && <PreviewButton target={previewTarget} title={song.title} />}
         </li>
     )

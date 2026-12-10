@@ -3,7 +3,8 @@ import { AREAS, PERIODS, areaLabel } from '../../utils/concert'
 
 const AREA_OPTIONS = [{ value: '', label: '전체' }, ...AREAS.map(([value, label]) => ({ value, label }))]
 
-// SEED 필터 칩: 꺼짐은 흰 알약에 뮤트 글자, 켜짐은 코발트 워시. 눌림 영역은 가상 요소로 44px
+// SEED 필터 칩: 꺼짐은 흰 알약에 뮤트 글자, 켜짐은 코발트 워시. 눌림 영역은 가상 요소로 44px.
+// 가상 요소는 1px 테두리 안쪽(34px) 기준이라 위아래 5px씩 확장
 function PeriodChips({ value, onChange }) {
     return (
         <div role="group" aria-label="기간" className="flex gap-1.5">
@@ -15,7 +16,7 @@ function PeriodChips({ value, onChange }) {
                         type="button"
                         aria-pressed={on}
                         onClick={() => onChange(period.key)}
-                        className={`mb-chip mb-tap relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
+                        className={`mb-chip mb-tap relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
                     >
                         {period.label}
                     </button>

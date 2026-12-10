@@ -55,6 +55,21 @@ describe('WeeklySummary', () => {
         expect(player.play.mock.calls[0][0][0]).toMatchObject({ previewUrl })
     })
 
+    it('별점·상태는 곡명과 같은 칸에 두어 640px 미만에서 곡명 아래 줄로 내려감', () => {
+        renderWithProviders(
+            <PlayerContext.Provider value={createPlayer()}>
+                <WeeklySummary total={1} items={[{ ...itemOf(301, '평가한 곡', 'RATED'), rating: 4.5 }]} />
+            </PlayerContext.Provider>,
+        )
+
+        const column = screen.getByRole('link', { name: '평가한 곡' }).parentElement.parentElement
+        expect(column).toHaveClass('flex-col', 'sm:flex-row')
+        expect(column).toContainElement(screen.getByText('평가함'))
+        expect(column).toHaveTextContent('내 별점4.5')
+        expect(column.closest('li')).toContainElement(screen.getByRole('button', { name: '평가한 곡 미리듣기' }))
+        expect(column).not.toContainElement(screen.getByRole('button', { name: '평가한 곡 미리듣기' }))
+    })
+
     it('미리듣기 없는 곡은 재생 단추 없음', () => {
         renderWithProviders(
             <PlayerContext.Provider value={createPlayer()}>

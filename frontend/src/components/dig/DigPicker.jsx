@@ -17,6 +17,7 @@ const FAMILIARITY_HINTS = {
 const GENRE_COMMIT_DELAY_MS = 400
 
 // 하나만 고르는 칩 묶음. 방향키로 옮기면 바로 선택(SegmentedControl과 같은 radiogroup 규칙). 눌림 영역은 가상 요소로 44px.
+// 가상 요소는 1px 테두리 안쪽(34px) 기준이라 위아래 5px씩 확장. 좁은 화면의 위아래 4px 안쪽 여백과 맞물려 가로 스크롤에도 잘리지 않음.
 // 좁은 화면은 [디깅 시작]이 첫 화면에 들도록 가로로 넘기는 한 줄, 넓은 화면은 줄바꿈으로 전부.
 // 칩마다 세션을 다시 받으므로 방향키 선택은 표시만 즉시, 반영은 멈추거나 누르거나 묶음을 벗어날 때 한 번
 function GenreChips({ options, value, onChange }) {
@@ -90,7 +91,7 @@ function GenreChips({ options, value, onChange }) {
                         tabIndex={on ? 0 : -1}
                         onClick={() => commit(option.value)}
                         onKeyDown={(event) => handleKeyDown(event, index)}
-                        className={`mb-chip mb-tap relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
+                        className={`mb-chip mb-tap relative h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-[''] ${on ? 'border-transparent bg-mb-accent-soft text-mb-accent-text' : 'border-mb-border/80 bg-mb-surface text-mb-text-2 hover:text-mb-text'}`}
                     >
                         {option.label}
                     </button>

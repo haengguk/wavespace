@@ -111,6 +111,12 @@ describe('CommandPalette', () => {
         expect(readRecentSearches()).toEqual(['iu'])
     })
 
+    it('검색 닫기 단추는 좁은 화면에서도 가로 44px 이상', () => {
+        renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        expect(screen.getByRole('button', { name: '검색 닫기' })).toHaveClass('h-11', 'min-w-11')
+    })
+
     it('검색이 실패하면 다시 시도로 같은 검색어를 다시 요청하고 초점은 입력칸으로', async () => {
         const retry = vi.fn()
         useSearchResults.mockReturnValue({ ...EMPTY, error: true, retry })

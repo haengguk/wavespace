@@ -57,7 +57,46 @@ describe('SegmentedControl', () => {
     })
 })
 
+function FillTabs({ fill }) {
+    const [value, setValue] = useState('all')
+    const items = [
+        { key: 'all', label: '전체' },
+        { key: 'music', label: '음악' },
+        { key: 'people', label: '회원 10+' },
+        { key: 'lists', label: '리스트 10+' },
+    ]
+    return <Tabs label="검색 범위" items={items} value={value} onChange={setValue} fill={fill} />
+}
+
+const setGeometry = (element, props) => {
+    Object.entries(props).forEach(([key, value]) => {
+        Object.defineProperty(element, key, { configurable: true, writable: true, value })
+    })
+}
+
 describe('Tabs', () => {
+    it.each([true, 'mobile'])('fill(%s) 탭은 글자 폭 아래로 줄지 않고, 넘치면 잘라내지 않고 고른 탭까지 가로로 넘김', async (fill) => {
+        render(<FillTabs fill={fill} />)
+        const user = userEvent.setup()
+
+        const list = screen.getByRole('tablist', { name: '검색 범위' })
+        expect(list).toHaveClass('overflow-x-auto')
+        expect(list.className).not.toMatch(/overflow-hidden/)
+        const tabs = screen.getAllByRole('tab')
+        tabs.forEach((tab) => {
+            expect(tab).toHaveClass('min-w-fit', 'flex-1')
+            expect(tab).not.toHaveClass('min-w-0')
+        })
+
+        // 200% 확대한 360px 화면처럼 180px 줄에 탭 넷(60px씩)이 들어가지 않는 상황
+        setGeometry(list, { clientWidth: 180, scrollWidth: 240, scrollLeft: 0 })
+        tabs.forEach((tab, index) => setGeometry(tab, { offsetLeft: index * 60, offsetWidth: 60 }))
+        await user.click(tabs[3])
+        expect(tabs[3]).toHaveAttribute('aria-selected', 'true')
+        expect(list.scrollLeft).toBe(60)
+    })
+
+
     it('고른 탭과 패널이 id로 이어짐', () => {
         render(<TabbedPanel />)
 
