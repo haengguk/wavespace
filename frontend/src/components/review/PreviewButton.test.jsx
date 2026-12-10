@@ -109,4 +109,23 @@ describe('PreviewButton', () => {
         })))
         expect(await screen.findByText('플레이어의 재생 버튼을 눌러 미리듣기를 시작해 주세요.')).toBeInTheDocument()
     })
+
+    it('재생 상태는 이름(미리듣기↔일시정지)으로만 알리고 눌림 상태는 겹쳐 쓰지 않음', async () => {
+        const track = { id: '10', title: '테스트 곡', artist: '가수', previewUrl: 'https://example.test/10.m4a' }
+        loadPreview.mockResolvedValue(track)
+        const player = createPlayer({ playing: true, isCurrent: (id) => id === '10' })
+        renderWithProviders(
+            <PlayerContext.Provider value={player}>
+                <PreviewButton target={TARGET} title="테스트 곡" />
+            </PlayerContext.Provider>,
+        )
+
+        const idle = screen.getByRole('button', { name: '테스트 곡 미리듣기' })
+        expect(idle).not.toHaveAttribute('aria-pressed')
+
+        fireEvent.click(idle)
+
+        const playing = await screen.findByRole('button', { name: '테스트 곡 미리듣기 일시정지' })
+        expect(playing).not.toHaveAttribute('aria-pressed')
+    })
 })

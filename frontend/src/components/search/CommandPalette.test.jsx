@@ -93,6 +93,24 @@ describe('CommandPalette', () => {
         expect(readRecentSearches()).toEqual(['iu'])
     })
 
+    it('최근 검색 지우기 단추는 listbox 밖에 두어 목록에는 option만 남김', async () => {
+        addRecentSearch('iu')
+        addRecentSearch('newjeans')
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        const recents = screen.getByRole('listbox', { name: '최근 검색' })
+        expect(within(recents).queryAllByRole('button')).toHaveLength(0)
+        expect(within(recents).queryByRole('group')).toBeNull()
+        expect(Array.from(recents.children).every((child) => child.getAttribute('role') === 'option')).toBe(true)
+
+        const remove = screen.getByRole('button', { name: '최근 검색 newjeans 지우기' })
+        expect(recents.contains(remove)).toBe(false)
+        await events.click(remove)
+
+        expect(within(screen.getByRole('listbox', { name: '최근 검색' })).getAllByRole('option').map((option) => option.textContent)).toEqual(['iu'])
+        expect(readRecentSearches()).toEqual(['iu'])
+    })
+
     it('검색이 실패하면 다시 시도로 같은 검색어를 다시 요청하고 초점은 입력칸으로', async () => {
         const retry = vi.fn()
         useSearchResults.mockReturnValue({ ...EMPTY, error: true, retry })

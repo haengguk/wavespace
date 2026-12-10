@@ -81,11 +81,11 @@ describe('AlbumDetailPage', () => {
             headline: '',
             comment: '',
         }))
-        expect(await screen.findByText('4.5점으로 기록했습니다')).toBeInTheDocument()
+        expect(await screen.findByText('4.5점으로 기록했습니다.')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/77'))
-        expect(await screen.findByText('별점 기록을 되돌렸습니다')).toBeInTheDocument()
+        expect(await screen.findByText('별점 기록을 되돌렸습니다.')).toBeInTheDocument()
     })
 
     it('이미 남긴 평점이 있으면 1탭 수정 후 되돌리기로 이전 별점 복구', async () => {
@@ -110,7 +110,7 @@ describe('AlbumDetailPage', () => {
             headline: '초기',
             comment: '초기 메모',
         }))
-        expect(await screen.findByText('5점으로 수정했습니다')).toBeInTheDocument()
+        expect(await screen.findByText('5점으로 수정했습니다.')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/reviews/55', {
@@ -118,7 +118,7 @@ describe('AlbumDetailPage', () => {
             headline: '초기',
             comment: '초기 메모',
         }))
-        expect(await screen.findByText('이전 별점으로 되돌렸습니다')).toBeInTheDocument()
+        expect(await screen.findByText('이전 별점으로 되돌렸습니다.')).toBeInTheDocument()
     })
 
     it('비로그인 사용자가 히어로 별을 누르면 로그인 화면으로 이동', async () => {

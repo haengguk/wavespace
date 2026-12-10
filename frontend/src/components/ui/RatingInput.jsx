@@ -24,6 +24,8 @@ export default function RatingInput({
     half = true,
     emptyClassName = 'fill-transparent text-mb-text-2',
     className = '',
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedBy,
 }) {
     const name = useId()
     const [hovered, setHovered] = useState(0)
@@ -113,6 +115,8 @@ export default function RatingInput({
             ref={groupRef}
             role="radiogroup"
             aria-label={label}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
             aria-busy={disabled || undefined}
             onPointerLeave={() => setHovered(0)}
             onPointerDown={handlePointerDown}

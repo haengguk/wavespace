@@ -22,6 +22,37 @@ describe('ReviewDialog', () => {
         expect(onSubmit).not.toHaveBeenCalled()
     })
 
+    it('전체 화면 배치에서 평점 없이 제출하면 오류를 별 바로 아래에 두고 첫 별로 초점을 옮김', async () => {
+        render(<ReviewDialog title="리뷰 쓰기" target={{ title: '곡 이름', sub: '가수' }} onSubmit={vi.fn()} onClose={() => {}} />)
+        const user = userEvent.setup()
+
+        await user.click(screen.getByRole('button', { name: '등록' }))
+
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent('평점을 선택해 주세요.')
+        expect(alert).toHaveAttribute('id', 'review-rating-error')
+        // 별 묶음 바로 다음, 본문 칸보다 앞
+        const stars = screen.getByRole('radiogroup', { name: '평점' })
+        const comment = screen.getByLabelText(/리뷰 \(선택\)/)
+        expect(stars.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(alert.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.getByRole('radio', { name: '0.5점' })).toHaveFocus()
+        // 별 묶음에 오류 상태와 설명 연결
+        expect(stars).toHaveAttribute('aria-invalid', 'true')
+        expect(stars).toHaveAccessibleDescription('평점을 선택해 주세요.')
+
+        await user.click(screen.getByRole('radio', { name: '3점' }))
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(stars).not.toHaveAttribute('aria-invalid')
+        expect(stars).not.toHaveAttribute('aria-describedby')
+    })
+
+    it('본문 안내 문구는 평가 대상 종류에 맞춤', () => {
+        render(<ReviewDialog title="평가 수정" kind="ALBUM" onSubmit={vi.fn()} onClose={() => {}} />)
+
+        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
+    })
+
     it('본문을 비워도 평점만으로 제출 가능', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
         render(<ReviewDialog title="리뷰 쓰기" onSubmit={onSubmit} onClose={() => {}} />)

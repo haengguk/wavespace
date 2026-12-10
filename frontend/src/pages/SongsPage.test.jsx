@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
-import { readRecentSearches } from '../utils/recentSearches'
+import { addRecentSearch, readRecentSearches } from '../utils/recentSearches'
 import SongsPage from './SongsPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
@@ -99,6 +99,16 @@ describe('SongsPage', () => {
 
         await events.type(input, '{enter}')
         expect(readRecentSearches()).toEqual(['aespa'])
+    })
+
+    it('최근 검색 묶음은 보이는 제목으로 이름 붙인 그룹으로 읽힘', async () => {
+        mockApi()
+        addRecentSearch('aespa')
+        renderSongs()
+
+        const group = await screen.findByRole('group', { name: '최근 검색' })
+        expect(within(group).getByRole('button', { name: 'aespa' })).toBeInTheDocument()
+        expect(within(group).getByRole('button', { name: 'aespa 최근 검색에서 지우기' })).toBeInTheDocument()
     })
 
     it('주소로 들어온 검색어는 결과를 골랐을 때 최근 검색에 남김', async () => {

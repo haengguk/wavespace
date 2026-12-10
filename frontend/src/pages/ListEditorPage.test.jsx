@@ -52,6 +52,12 @@ describe('ListEditorPage 항목 저장', () => {
         user: { id: 1, username: 'me' },
     })
 
+    it('제목 칸은 보이는 필수 표시(*)와 같게 낭독기에도 필수로 알림', () => {
+        renderEditor()
+
+        expect(screen.getByRole('textbox', { name: /제목/ })).toHaveAttribute('aria-required', 'true')
+    })
+
     it('새 항목은 동시 4개까지만 추가하고, 끝난 순서와 상관없이 화면 순서대로 순서를 저장', async () => {
         const { events } = renderEditor()
         await fillAndSubmit(events)

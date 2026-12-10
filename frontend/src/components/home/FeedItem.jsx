@@ -20,7 +20,7 @@ function ReviewItem({ item }) {
     const [actionError, setActionError] = useState('')
     const review = edited ? { ...item.review, ...edited } : item.review
     const subject = reviewSubject(review)
-    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review.liked, review.likeCount, '좋아요를 반영하지 못했습니다.')
+    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review.liked, review.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
     const isOwner = Boolean(user && ((actor?.id && user.id === actor.id) || (actor?.username && user.username === actor.username)))
 
     if (deleted) return null
@@ -33,7 +33,7 @@ function ReviewItem({ item }) {
             return error.response?.data?.message || '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         setEdited({ rating, headline, comment })
-        toast('평가를 수정했습니다')
+        toast('평가를 수정했습니다.')
         notifyReviewSaved()
         return ''
     }
@@ -82,6 +82,7 @@ function ReviewItem({ item }) {
             {editing && (
                 <ReviewDialog
                     title="평가 수정"
+                    kind={subject.kind}
                     submitLabel="저장"
                     initialRating={Number(review.rating)}
                     initialHeadline={review.headline || ''}

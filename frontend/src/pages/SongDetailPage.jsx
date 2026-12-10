@@ -35,6 +35,7 @@ import {
     ReviewCard,
     ReviewDialog,
     SectionHeader,
+    SegmentedControl,
     Skeleton,
     SwapText,
     Tabs,
@@ -415,9 +416,9 @@ export default function SongDetailPage() {
             }
             setStatus((prev) => ({ ...prev, listenLater: next }))
             if (next) {
-                toast('나중에 듣기에 담았습니다', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
+                toast('나중에 듣기에 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
             } else {
-                toast('나중에 듣기에서 뺐습니다')
+                toast('나중에 듣기에서 뺐습니다.')
             }
         } catch (error) {
             logError('Listen later failed', error)
@@ -512,7 +513,7 @@ export default function SongDetailPage() {
         }
         refreshAll()
         pendingToastRef.current = {
-            message: listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다',
+            message: listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
             action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
         }
         return ''
@@ -543,7 +544,7 @@ export default function SongDetailPage() {
             Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
         }
         pendingToastRef.current = {
-            message: listen ? '평가를 저장하고 들은 기록에 남겼습니다' : '평가를 수정했습니다',
+            message: listen ? '평가를 저장하고 들은 기록에 남겼습니다.' : '평가를 수정했습니다.',
         }
         return ''
     }
@@ -578,7 +579,7 @@ export default function SongDetailPage() {
                         })).data
                         reviewList.mutate((items) => items.map((review) => (review.id === existing.id ? restored : review)))
                         setStatus((prev) => ({ ...prev, myReview: restored }))
-                        toast('이전 별점으로 되돌렸습니다')
+                        toast('이전 별점으로 되돌렸습니다.')
                         refreshReviews()
                         if (resolvedSongId) Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
                     } catch (undoError) {
@@ -586,7 +587,7 @@ export default function SongDetailPage() {
                     }
                 }
                 const hasText = Boolean(existing.comment?.trim())
-                toast(`${formatRating(rating)}점으로 수정했습니다`, {
+                toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: hasText ? '리뷰 수정' : '리뷰 쓰기',
@@ -612,7 +613,7 @@ export default function SongDetailPage() {
                         await api.delete(`/api/reviews/${saved.id}`)
                         reviewList.mutate((items) => items.filter((review) => review.id !== saved.id))
                         setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
-                        toast('별점 기록을 되돌렸습니다')
+                        toast('별점 기록을 되돌렸습니다.')
                         refreshReviews()
                         const id = resolvedSongId || (await ensureSongId())
                         if (id) Promise.allSettled([refreshStatus(id), refreshSummary(id)])
@@ -620,7 +621,7 @@ export default function SongDetailPage() {
                         logError('Quick rating undo failed', undoError)
                     }
                 }
-                toast(`${formatRating(rating)}점으로 기록했습니다`, {
+                toast(`${formatRating(rating)}점으로 기록했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -648,7 +649,7 @@ export default function SongDetailPage() {
             await api.delete(`/api/reviews/${reviewId}`)
             reviewList.mutate((items) => items.filter((review) => review.id !== reviewId))
             setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
-            toast('리뷰를 삭제했습니다')
+            toast('리뷰를 삭제했습니다.')
             refreshReviews()
             if (resolvedSongId) {
                 await refreshSummary(resolvedSongId)
@@ -706,7 +707,7 @@ export default function SongDetailPage() {
         }
         return (
             <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-10 md:px-6">
-                <EmptyState titleAs="h1" title={songError || '곡 정보를 찾을 수 없습니다.'} description="주소를 확인하거나 곡을 다시 검색해 주세요." actionLabel="곡 찾기" actionTo="/songs" />
+                <EmptyState titleAs="h1" title={songError || '곡 정보를 찾을 수 없습니다.'} description="주소를 확인하거나 곡을 다시 검색해 주세요." actionLabel="음악 찾기" actionTo="/songs" />
             </div>
         )
     }
@@ -806,7 +807,7 @@ export default function SongDetailPage() {
             disabled: songLoadError || statusPending,
             keepOpen: true,
         },
-        { key: 'addToList', label: '리스트에 추가', onClick: openListDialog },
+        { key: 'addToList', label: '리스트에 담기', onClick: openListDialog },
         // 다른 토글 항목의 체크 대신 리스트 상세와 같은 하트. 꺼져 있을 때도 빈 하트로 좋아요 항목임을 표시
         {
             key: 'like',
@@ -1069,8 +1070,7 @@ export default function SongDetailPage() {
                 <div key="reviews" {...tabPanelProps('song-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Tabs
-                                variant="segment"
+                            <SegmentedControl
                                 label="리뷰 정렬"
                                 value={reviewSort}
                                 onChange={setReviewSort}

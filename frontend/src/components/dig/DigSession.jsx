@@ -222,7 +222,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         setJudgments((list) => [...list, { card, action }])
         setIndex(index + 1)
         setCanUndo(true)
-        const done = action === 'SAVE' ? `${withObjectParticle(card.song.title)} 디깅한 곡에 담았습니다.` : `${withObjectParticle(card.song.title)} 넘겼습니다.`
+        const done = action === 'SAVE' ? `${withObjectParticle(card.song.title)} 담았습니다.` : `${withObjectParticle(card.song.title)} 넘겼습니다.`
         setAnnounce(next ? `${done} 다음 곡: ${next.song.title}` : `${done} 마지막 곡이었습니다.`)
         saveDigFeedback(card.song.itunesTrackId, feedbackBody(card, action))
             .catch((saveError) => {
@@ -320,7 +320,7 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
         setIndex(index + 1)
         setCanUndo(false)
         setAnnounce(next ? `평가를 남겼습니다. 다음 곡: ${next.song.title}` : '평가를 남겼습니다. 마지막 곡이었습니다.')
-        toast(rated.listened ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다')
+        toast(rated.listened ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.')
     }
 
     // 최신 처리 함수를 단축키 처리에서 읽도록 보관. 렌더 중에는 쓰지 않고 그린 뒤 갱신
@@ -390,15 +390,16 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     if (phase === 'loading') {
         body = (
             <Panel>
-                <div aria-busy="true">
+                <div aria-hidden="true">
                     <Skeleton height={56} width={152} borderRadius={4} />
                     <Skeleton height={24} width="70%" className="mt-4" />
                     <Skeleton height={18} width="55%" className="mt-2" />
                 </div>
-                <Button disabled className="mt-5 w-full">
+                {/* 누를 수 없는 주 단추 대신 상태 문구. 준비되면 같은 자리(44px)에 시작 단추가 들어와 줄이 밀리지 않음 */}
+                <p role="status" className="mt-5 flex h-11 items-center justify-center gap-2 text-body text-mb-text-2">
                     <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    불러오는 중
-                </Button>
+                    곡을 불러오고 있습니다.
+                </p>
             </Panel>
         )
     } else if (phase === 'creating') {

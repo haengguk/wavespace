@@ -105,11 +105,11 @@ describe('SongDetailPage', () => {
             itunesTrackId: 1001,
             rating: 4,
         })))
-        expect(await screen.findByText('4점으로 기록했습니다')).toBeInTheDocument()
+        expect(await screen.findByText('4점으로 기록했습니다.')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/88'))
-        expect(await screen.findByText('별점 기록을 되돌렸습니다')).toBeInTheDocument()
+        expect(await screen.findByText('별점 기록을 되돌렸습니다.')).toBeInTheDocument()
     })
 
     it('리뷰 탭에서 인기순으로 바꾸면 sort=likes로 리뷰를 다시 조회', async () => {
@@ -118,7 +118,9 @@ describe('SongDetailPage', () => {
 
         await screen.findByRole('heading', { name: 'Yellow' })
         await events.click(screen.getByRole('tab', { name: /리뷰/ }))
-        await events.click(screen.getByRole('tab', { name: '인기순' }))
+        // 정렬은 화면 전환이 아니라 다른 정렬 화면과 같은 radiogroup
+        expect(screen.queryByRole('tablist', { name: '리뷰 정렬' })).toBeNull()
+        await events.click(within(screen.getByRole('radiogroup', { name: '리뷰 정렬' })).getByRole('radio', { name: '인기순' }))
 
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(
             '/api/reviews?songId=42&sort=likes',
@@ -233,7 +235,7 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         await events.click(await screen.findByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('최신순 둘째 리뷰')).toBeInTheDocument()
 
-        await events.click(screen.getByRole('tab', { name: '인기순' }))
+        await events.click(screen.getByRole('radio', { name: '인기순' }))
 
         expect(await screen.findByText('인기순 첫 리뷰')).toBeInTheDocument()
         expect(screen.queryByText('최신순 첫 리뷰')).not.toBeInTheDocument()
@@ -360,7 +362,7 @@ describe('SongDetailPage 별점 필터', () => {
         expect(screen.getByText('필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다.')).toBeInTheDocument()
         expect(screen.queryByText(/불러온 리뷰/)).not.toBeInTheDocument()
 
-        await events.click(screen.getByRole('tab', { name: '인기순' }))
+        await events.click(screen.getByRole('radio', { name: '인기순' }))
         await waitFor(() => expect(listCallsFor('/api/reviews?songId=42&sort=likes&rating=3')).toEqual([{ page: 0, size: 20 }]))
         expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
 
@@ -480,6 +482,6 @@ describe('SongDetailPage 오류·없음 상태', () => {
 
         const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 찾을 수 없습니다.' })
         expect(heading.closest('[role="alert"]')).toBeNull()
-        expect(screen.getByRole('link', { name: '곡 찾기' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '음악 찾기' })).toBeInTheDocument()
     })
 })

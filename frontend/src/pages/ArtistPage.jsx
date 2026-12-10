@@ -267,17 +267,17 @@ function ArtistContent({ artistName, artistId }) {
     const rated = summary && summary.reviewCount > 0
 
     // 뮤직보드 머리 숫자 구성. 평가가 없으면 숫자 칸은 줄표, 버튼이 첫 평가를 권함.
-    // 별은 곡·앨범 RatingPanel과 같은 규칙: 평균은 늘 채운 별, 내 평가는 남겼을 때만 채움
+    // 이름과 별은 곡·앨범 RatingPanel과 같은 규칙: 평균은 늘 채운 별, 내 평점은 남겼을 때만 채움
     const statItems = (onImage) => [
-        { label: '아티스트 평가', value: rated ? summary.reviewCount : null },
+        { label: '총 리뷰', value: rated ? summary.reviewCount : null },
         {
-            label: '평균',
+            label: '평균 평점',
             icon: <Star className={`${STAT_STAR} fill-mb-star text-mb-star-edge`} aria-hidden="true" />,
             value: rated ? formatAverage(summary.averageRating) : null,
             suffix: rated ? '/ 5' : undefined,
         },
         {
-            label: '내 평가',
+            label: '내 평점',
             icon: <Star className={`${STAT_STAR} ${myReview ? 'fill-mb-star text-mb-star-edge' : onImage ? 'fill-white/30 text-white/30' : 'fill-mb-border text-mb-border'}`} aria-hidden="true" />,
             value: myReview ? formatRating(myReview.rating) : null,
             suffix: myReview ? '/ 5' : undefined,
@@ -328,7 +328,8 @@ function ArtistContent({ artistName, artistId }) {
                             <div className={`mt-3 border-t pt-2.5 sm:mt-4 sm:pt-3 ${onImage ? 'border-white/20' : 'border-mb-border/80'}`}>
                                 <div className={`flex items-center justify-between gap-2 text-sm ${onImage ? 'text-white/80' : 'text-mb-text-2'}`}>
                                     <span>{myReview ? '별을 누르거나 밀어 수정' : '별을 누르거나 밀어 바로 평가'}</span>
-                                    {reviews.quickRatingBusy && <span aria-live="polite">저장 중</span>}
+                                    {/* 내용과 함께 새로 붙은 라이브 리전은 일부 낭독기가 읽지 않아 늘 붙여 두고 글자만 교체 */}
+                                    <span role="status">{reviews.quickRatingBusy ? '저장 중' : ''}</span>
                                 </div>
                                 <div className="mt-0.5 flex justify-center sm:mt-1">
                                     <RatingInput
@@ -350,7 +351,7 @@ function ArtistContent({ artistName, artistId }) {
                             {reviews.writeLabel}
                         </Button>
                         {reviews.ratings.state === 'error' && (
-                            <ErrorNotice className={onImage ? 'mt-2 rounded-md bg-mb-surface/95 px-2.5 py-1.5' : 'mt-2'}>아티스트 평가를 불러오지 못했습니다.</ErrorNotice>
+                            <ErrorNotice className={onImage ? 'mt-2 rounded-md bg-mb-surface/95 px-2.5 py-1.5' : 'mt-2'}>평점 정보를 불러오지 못했습니다.</ErrorNotice>
                         )}
                     </>
                 )}
@@ -396,7 +397,7 @@ function ArtistContent({ artistName, artistId }) {
                                         <section aria-labelledby="top-tracks-heading">
                                             <h2 id="top-tracks-heading" className="mb-3 text-xl font-semibold">인기 곡</h2>
                                             {topTracks.length === 0 ? (
-                                                <EmptyState title="아직 리뷰된 곡이 없습니다" description="이 아티스트의 곡에 첫 리뷰를 남겨 보세요." actionLabel="곡 찾기" actionTo="/songs" />
+                                                <EmptyState title="아직 리뷰된 곡이 없습니다" description="이 아티스트의 곡에 첫 리뷰를 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />
                                             ) : (
                                                 <Card padded={false} className="divide-y divide-mb-border overflow-hidden">
                                                     {topTracks.map((track, index) => (

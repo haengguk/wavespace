@@ -62,4 +62,16 @@ describe('FeedItem', () => {
         expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
     })
+
+    it('앨범·아티스트 평가를 고칠 때 본문 안내 문구는 그 대상 종류로', async () => {
+        const owner = { user: { id: 6, username: 'vinyl_hunter' } }
+        const { events, unmount } = renderItem(reviewItem({ targetType: 'ALBUM', albumTitle: 'OK Computer', albumArtist: 'Radiohead', itunesCollectionId: 1097861387 }), owner)
+        await events.click(screen.getByRole('button', { name: '수정' }))
+        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
+        unmount()
+
+        const artist = renderItem(reviewItem({ targetType: 'ARTIST', artistName: 'Radiohead' }), owner)
+        await artist.events.click(screen.getByRole('button', { name: '수정' }))
+        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 아티스트에 대한 생각을 남겨 주세요.')
+    })
 })

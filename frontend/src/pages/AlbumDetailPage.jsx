@@ -26,6 +26,7 @@ import {
     ReviewCard,
     ReviewDialog,
     SectionHeader,
+    SegmentedControl,
     Skeleton,
     SwapText,
     Tabs,
@@ -203,9 +204,9 @@ export default function AlbumDetailPage() {
         }
         refreshAll()
         pendingToastRef.current = isEdit
-            ? { message: listen ? '평가를 저장하고 들은 기록에 남겼습니다' : '평가를 수정했습니다' }
+            ? { message: listen ? '평가를 저장하고 들은 기록에 남겼습니다.' : '평가를 수정했습니다.' }
             : {
-                message: listen ? '평가를 등록하고 들은 기록에 남겼습니다' : '평가를 등록했습니다',
+                message: listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
                 action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
@@ -236,14 +237,14 @@ export default function AlbumDetailPage() {
                             headline: myReview.headline || '',
                             comment: myReview.comment || '',
                         })
-                        toast('이전 별점으로 되돌렸습니다')
+                        toast('이전 별점으로 되돌렸습니다.')
                         refreshAll()
                     } catch (undoError) {
                         logError('Album quick rating undo failed', undoError)
                     }
                 }
                 const hasText = Boolean(myReview.comment?.trim())
-                toast(`${formatRating(rating)}점으로 수정했습니다`, {
+                toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: hasText ? '리뷰 수정' : '리뷰 쓰기',
@@ -259,13 +260,13 @@ export default function AlbumDetailPage() {
                 const undo = async () => {
                     try {
                         await api.delete(`/api/reviews/${saved.id}`)
-                        toast('별점 기록을 되돌렸습니다')
+                        toast('별점 기록을 되돌렸습니다.')
                         refreshAll()
                     } catch (undoError) {
                         logError('Album quick rating undo failed', undoError)
                     }
                 }
-                toast(`${formatRating(rating)}점으로 기록했습니다`, {
+                toast(`${formatRating(rating)}점으로 기록했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -287,7 +288,7 @@ export default function AlbumDetailPage() {
         setActionError(null)
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('리뷰를 삭제했습니다')
+            toast('리뷰를 삭제했습니다.')
             refreshAll()
         } catch (error) {
             logError('Album review delete failed', error)
@@ -413,9 +414,9 @@ export default function AlbumDetailPage() {
             }
             status.retry()
             if (next) {
-                toast('나중에 듣기에 담았습니다', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
+                toast('나중에 듣기에 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
             } else {
-                toast('나중에 듣기에서 뺐습니다')
+                toast('나중에 듣기에서 뺐습니다.')
             }
         } catch (error) {
             logError('Album listen later failed', error)
@@ -440,7 +441,7 @@ export default function AlbumDetailPage() {
             active: listenLater,
             keepOpen: true,
         },
-        { key: 'addToList', label: '리스트에 추가', onClick: openListDialog },
+        { key: 'addToList', label: '리스트에 담기', onClick: openListDialog },
         {
             key: 'copy',
             label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>,
@@ -641,7 +642,7 @@ export default function AlbumDetailPage() {
                 <div key="reviews" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel mt-5 grid grid-cols-1 gap-x-6 gap-y-6 md:mt-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Tabs variant="segment" label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
+                            <SegmentedControl label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
                             {ratingFilter != null && (
                                 <button
                                     type="button"

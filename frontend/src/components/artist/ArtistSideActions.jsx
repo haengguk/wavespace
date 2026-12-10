@@ -89,9 +89,9 @@ export default function ArtistSideActions({ artistName, artistId, idSettled, pre
             else await removeListenLater('ARTIST', artistId)
             status.retry()
             if (next) {
-                toast('나중에 듣기에 담았습니다', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
+                toast('나중에 듣기에 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
             } else {
-                toast('나중에 듣기에서 뺐습니다')
+                toast('나중에 듣기에서 뺐습니다.')
             }
         } catch (listenLaterError) {
             logError('Artist listen later failed', listenLaterError)
@@ -127,7 +127,7 @@ export default function ArtistSideActions({ artistName, artistId, idSettled, pre
             active: listenLater,
             disabled: !artistId,
         },
-        { key: 'addToList', label: '리스트에 추가', onClick: openListDialog, disabled: !artistId },
+        { key: 'addToList', label: '리스트에 담기', onClick: openListDialog, disabled: !artistId },
         preview === null
             ? { key: 'preview', label: '미리듣기 없음', disabled: true }
             : {

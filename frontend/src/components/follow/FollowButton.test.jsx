@@ -23,10 +23,12 @@ describe('FollowButton', () => {
             { user: ME },
         )
 
-        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+        await events.click(screen.getByRole('button', { name: '팔로우, friend' }))
 
-        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveTextContent('팔로잉')
+        // 보이는 글자 '팔로잉'이 이름 앞부분에 그대로 들어가고, 이름이 상태를 알리므로 눌림 상태는 겹쳐 쓰지 않음
+        const following = screen.getByRole('button', { name: '팔로잉, friend' })
+        expect(following).toHaveTextContent('팔로잉')
+        expect(following).not.toHaveAttribute('aria-pressed')
         expect(onChange).toHaveBeenLastCalledWith(true)
         expect(api.put).toHaveBeenCalledWith('/api/users/7/follow')
         resolve({ data: null })
@@ -40,10 +42,10 @@ describe('FollowButton', () => {
             { user: ME },
         )
 
-        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+        await events.click(screen.getByRole('button', { name: '팔로잉, friend' }))
 
         expect(await screen.findByText('탈퇴했거나 존재하지 않는 사용자입니다.')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('button', { name: '팔로잉, friend' })).toBeInTheDocument()
         expect(onChange.mock.calls.map(([value]) => value)).toEqual([false, true])
     })
 
@@ -53,7 +55,7 @@ describe('FollowButton', () => {
             { route: '/users/7' },
         )
 
-        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+        await events.click(screen.getByRole('button', { name: '팔로우, friend' }))
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from.pathname).toBe('/users/7')

@@ -11,6 +11,8 @@ const NOT_FOUND = '탈퇴했거나 존재하지 않는 사용자입니다.'
 
 // emphasis "primary"는 프로필 머리말처럼 영역의 주 동작, "quiet"는 목록 행 같은 반복 배치.
 // onChange는 낙관적 갱신과 되돌림 때마다 바뀐 값을 알린다.
+// 보이는 글자(팔로우·팔로잉)를 이름 앞에 두어 음성 입력으로도 같은 말로 누름(WCAG 2.5.3).
+// 이름이 상태를 알리므로 aria-pressed는 쓰지 않음. 미리듣기 단추와 같은 방식, 상태 이중 낭독 방지
 export default function FollowButton({ userId, username, followed = false, onChange, emphasis = 'primary', size = 'md', className = '', ...rest }) {
     const { user } = useAuth()
     const navigate = useNavigate()
@@ -62,8 +64,7 @@ export default function FollowButton({ userId, username, followed = false, onCha
         <Button
             variant={variant}
             size={size}
-            aria-pressed={current}
-            aria-label={`${username} 팔로우`}
+            aria-label={`${current ? '팔로잉' : '팔로우'}, ${username}`}
             onClick={handleClick}
             className={`group min-w-[96px] ${className}`}
             {...rest}

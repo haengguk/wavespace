@@ -88,9 +88,9 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         }
         refreshAll()
         pendingToastRef.current = isEdit
-            ? { message: '평가를 수정했습니다' }
+            ? { message: '평가를 수정했습니다.' }
             : {
-                message: '평가를 등록했습니다',
+                message: '평가를 등록했습니다.',
                 action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
@@ -120,14 +120,14 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                             headline: myReview.headline || '',
                             comment: myReview.comment || '',
                         })
-                        toast('이전 별점으로 되돌렸습니다')
+                        toast('이전 별점으로 되돌렸습니다.')
                         refreshAll()
                     } catch (undoError) {
                         logError('Artist quick rating undo failed', undoError)
                     }
                 }
                 const hasText = Boolean(myReview.comment?.trim())
-                toast(`${formatRating(rating)}점으로 수정했습니다`, {
+                toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: hasText ? '리뷰 수정' : '리뷰 쓰기',
@@ -143,13 +143,13 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                 const undo = async () => {
                     try {
                         await api.delete(`/api/reviews/${saved.id}`)
-                        toast('별점 기록을 되돌렸습니다')
+                        toast('별점 기록을 되돌렸습니다.')
                         refreshAll()
                     } catch (undoError) {
                         logError('Artist quick rating undo failed', undoError)
                     }
                 }
-                toast(`${formatRating(rating)}점으로 기록했습니다`, {
+                toast(`${formatRating(rating)}점으로 기록했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -171,7 +171,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         setActionError(null)
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('평가를 삭제했습니다')
+            toast('평가를 삭제했습니다.')
             refreshAll()
         } catch (error) {
             logError('Artist review delete failed', error)

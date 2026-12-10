@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react'
-import { Button, Card, EmptyState, ErrorNotice, RatingHistogram, Skeleton, Tabs } from '../ui'
+import { Button, Card, EmptyState, ErrorNotice, RatingHistogram, SegmentedControl, Skeleton } from '../ui'
 import { formatAverage } from '../../utils/rating'
 import { ARTIST_REVIEW_SORTS } from './useArtistReviews'
 
@@ -54,7 +54,7 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
             <h2 id="artist-reviews-heading" className="sr-only">아티스트 리뷰</h2>
             <DistributionCard reviews={reviews} />
 
-            <Tabs className="mt-6" variant="segment" label="리뷰 정렬" value={sort} onChange={setSort} items={ARTIST_REVIEW_SORTS} />
+            <SegmentedControl className="mt-6 w-fit" label="리뷰 정렬" value={sort} onChange={setSort} items={ARTIST_REVIEW_SORTS} />
 
             {myReview && (
                 <section className="mt-4">

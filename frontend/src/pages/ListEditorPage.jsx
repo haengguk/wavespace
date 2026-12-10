@@ -415,7 +415,7 @@ function ListEditor({ listId }) {
             setSaved(true)
             setStatus('done')
             holdTimerRef.current = setTimeout(() => {
-                toast('리스트를 저장했습니다')
+                toast('리스트를 저장했습니다.')
                 leave(`/lists/${id}`)
             }, DONE_HOLD_MS)
         } catch (error) {
@@ -723,6 +723,7 @@ function ListEditor({ listId }) {
                                 maxLength={MAX_TITLE}
                                 onChange={(event) => setTitle(event.target.value)}
                                 placeholder="리스트 제목"
+                                aria-required="true"
                                 aria-invalid={titleError ? true : undefined}
                                 aria-describedby={titleError ? 'list-title-error' : undefined}
                                 autoComplete="off"

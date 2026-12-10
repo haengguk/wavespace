@@ -21,11 +21,6 @@ import { SUBJECT_KIND_LABEL, reviewTargetPath } from '../utils/reviewSubject'
 
 const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
 const WITHDRAWN_NAME = '탈퇴한 사용자'
-// 곡은 대화상자 기본 안내 사용
-const PLACEHOLDERS = {
-    ALBUM: '이 앨범에 대한 생각을 남겨 주세요.',
-    ARTIST: '이 아티스트에 대한 생각을 남겨 주세요.',
-}
 
 // 리뷰가 바뀌면 상태를 새로 시작하도록 번호를 key로 씀.
 export default function ReviewDetailPage() {
@@ -149,7 +144,7 @@ function ReviewDetailView({ reviewId }) {
             return error.response?.data?.message || '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         fetchReview()
-        pendingToastRef.current = '리뷰를 수정했습니다'
+        pendingToastRef.current = '리뷰를 수정했습니다.'
         return ''
     }
 
@@ -158,7 +153,7 @@ function ReviewDetailView({ reviewId }) {
         setActionError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('리뷰를 삭제했습니다')
+            toast('리뷰를 삭제했습니다.')
             navigate(targetPath, { replace: true })
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
@@ -172,7 +167,9 @@ function ReviewDetailView({ reviewId }) {
         <div className={`${SHELL} pt-2 md:pt-6`}>
             <BackButton onClick={goBack} />
 
+            {/* 좁은 화면에서 대상 카드가 리뷰 위에 보이므로 읽는 순서도 같게 DOM 앞에 둠. 넓은 화면 배치는 grid 줄 지정 */}
             <div className="mt-1 grid grid-cols-1 gap-4 md:mt-2 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+                <ReviewTargetCard target={target} className="lg:col-start-2 lg:row-start-1 lg:self-start" />
                 <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                     <article className="rounded-lg border border-mb-border/80 bg-mb-surface p-4 sm:p-6">
                         {/* 리뷰 카드와 같은 머리: 큰 아바타 옆에 작성자 / 작성일 두 줄을 가운데 맞춤 */}
@@ -257,7 +254,6 @@ function ReviewDetailView({ reviewId }) {
                     />
                 </div>
 
-                <ReviewTargetCard target={target} className="row-start-1 lg:col-start-2 lg:row-start-1 lg:self-start" />
                 <ReviewSideLists review={review} className="lg:col-start-2 lg:row-start-2" />
             </div>
 
@@ -271,7 +267,7 @@ function ReviewDetailView({ reviewId }) {
                         title: target.title,
                         sub: [target.type !== 'ARTIST' ? target.artist : null, SUBJECT_KIND_LABEL[target.type] ?? '곡', target.releaseYear].filter(Boolean).join(' · '),
                     }}
-                    placeholder={PLACEHOLDERS[target.type]}
+                    kind={target.type}
                     initialRating={Number(review.rating) || 0}
                     initialHeadline={review.headline || ''}
                     initialComment={review.comment || ''}

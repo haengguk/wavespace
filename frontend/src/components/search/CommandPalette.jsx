@@ -387,7 +387,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                     )}
                     {found && error && (
                         <div className="flex items-center gap-2 px-4 pt-4">
-                            <ErrorNotice>검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>
+                            <ErrorNotice>검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
                             <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
                         </div>
                     )}
@@ -398,82 +398,92 @@ export default function CommandPalette({ onClose, seed = null }) {
                         </div>
                     )}
 
-                    <div
-                        id={LISTBOX_ID}
-                        ref={listRef}
-                        role="listbox"
-                        aria-label={trimmed ? `${scope.label} 검색 결과` : '최근 검색'}
-                        aria-busy={stale || undefined}
-                        className={`relative pb-2 ${options.length === 0 ? 'hidden' : ''}`}
-                    >
+                    <div className={`relative pb-2 ${options.length === 0 ? 'hidden' : ''}`}>
                         <div
                             ref={indicatorRef}
                             aria-hidden="true"
                             className="mb-cmd-active pointer-events-none absolute inset-x-0 top-0 bg-mb-accent-soft opacity-0"
                         />
                         {!trimmed && options.length > 0 && (
-                            <Group id="palette-recent" title="최근 검색">
-                                {options.map((option) => (
-                                    <div key={option.key} className="flex items-center">
-                                        <div className="min-w-0 flex-1">
-                                            <OptionRow
-                                                option={option}
-                                                active={option.key === active?.key}
-                                                onSelect={() => go(option)}
-                                                onHover={() => setActiveKey(option.key)}
-                                                rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
-                                            />
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setRecents(removeRecentSearch(option.term))}
-                                            aria-label={`최근 검색 ${option.term} 지우기`}
-                                            className="relative z-10 mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
-                                        >
-                                            <X className="h-4 w-4" aria-hidden="true" />
-                                        </button>
-                                    </div>
+                            <p id="palette-recent" className="px-4 pb-1 pt-3 text-sm font-semibold text-mb-text-2">최근 검색</p>
+                        )}
+                        {/* listbox는 option만 가질 수 있어 최근 검색 지우기 단추는 목록 밖 옆 칸에 둠. 칸 높이를 행 높이(h-14)에 맞춰 같은 줄에 보임 */}
+                        <div className="flex">
+                            <div
+                                id={LISTBOX_ID}
+                                ref={listRef}
+                                role="listbox"
+                                aria-label={trimmed ? `${scope.label} 검색 결과` : undefined}
+                                aria-labelledby={trimmed ? undefined : 'palette-recent'}
+                                aria-busy={stale || undefined}
+                                className="min-w-0 flex-1"
+                            >
+                                {!trimmed && options.map((option) => (
+                                    <OptionRow
+                                        key={option.key}
+                                        option={option}
+                                        active={option.key === active?.key}
+                                        onSelect={() => go(option)}
+                                        onHover={() => setActiveKey(option.key)}
+                                        rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
+                                    />
                                 ))}
-                            </Group>
-                        )}
-                        {trimmed && (
-                            <>
-                                {GROUPS.map((group) => {
-                                    const rows = options.filter((option) => option.kind === group.kind)
-                                    if (rows.length === 0) return null
-                                    return (
-                                        <Group key={group.id} id={group.id} title={group.title}>
-                                            {rows.map((option) => (
-                                                <OptionRow
-                                                    key={option.key}
-                                                    option={option}
-                                                    busy={stale}
-                                                    active={option.key === active?.key}
-                                                    onSelect={() => go(option)}
-                                                    onHover={() => setActiveKey(option.key)}
-                                                    rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
-                                                />
-                                            ))}
-                                        </Group>
-                                    )
-                                })}
-                                {footerOptions.length > 0 && (
-                                    <div className={anyResult ? 'mt-2 border-t border-mb-border pt-2' : ''}>
-                                        {footerOptions.map((option) => (
-                                            <OptionRow
-                                                key={option.key}
-                                                option={option}
-                                                busy={option.kind === 'members' && stale}
-                                                active={option.key === active?.key}
-                                                onSelect={() => go(option)}
-                                                onHover={() => setActiveKey(option.key)}
-                                                rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
-                                            />
-                                        ))}
-                                    </div>
+                                {trimmed && (
+                                    <>
+                                        {GROUPS.map((group) => {
+                                            const rows = options.filter((option) => option.kind === group.kind)
+                                            if (rows.length === 0) return null
+                                            return (
+                                                <Group key={group.id} id={group.id} title={group.title}>
+                                                    {rows.map((option) => (
+                                                        <OptionRow
+                                                            key={option.key}
+                                                            option={option}
+                                                            busy={stale}
+                                                            active={option.key === active?.key}
+                                                            onSelect={() => go(option)}
+                                                            onHover={() => setActiveKey(option.key)}
+                                                            rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
+                                                        />
+                                                    ))}
+                                                </Group>
+                                            )
+                                        })}
+                                        {footerOptions.length > 0 && (
+                                            <div className={anyResult ? 'mt-2 border-t border-mb-border pt-2' : ''}>
+                                                {footerOptions.map((option) => (
+                                                    <OptionRow
+                                                        key={option.key}
+                                                        option={option}
+                                                        busy={option.kind === 'members' && stale}
+                                                        active={option.key === active?.key}
+                                                        onSelect={() => go(option)}
+                                                        onHover={() => setActiveKey(option.key)}
+                                                        rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
+                                                    />
+                                                ))}
+                                            </div>
+                                        )}
+                                    </>
                                 )}
-                            </>
-                        )}
+                            </div>
+                            {!trimmed && options.length > 0 && (
+                                <div className="shrink-0 pr-2">
+                                    {options.map((option) => (
+                                        <div key={option.key} className="flex h-14 items-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => setRecents(removeRecentSearch(option.term))}
+                                                aria-label={`최근 검색 ${option.term} 지우기`}
+                                                className="relative z-10 flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                                            >
+                                                <X className="h-4 w-4" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Star } from 'lucide-react'
+import { DeleteConfirm } from '../content/OwnerActions'
 import { Button, ErrorNotice, RatingInput, RollingNumber, Skeleton } from '../ui'
 import { formatAverage, formatRating } from '../../utils/rating'
 
@@ -58,6 +59,8 @@ export default function RatingPanel({
     children,
 }) {
     const [confirming, setConfirming] = useState(false)
+    // 확인 줄이 닫힌 뒤 초점 복귀 대상. 평가가 남아 있으면 '삭제', 지워서 '삭제'가 사라지면 평가 단추
+    const returnFocusRef = useRef(null)
     const hasRatings = Boolean(summary) && summary.reviewCount > 0
     const canDelete = Boolean(myRating && onDelete)
 
@@ -97,7 +100,8 @@ export default function RatingPanel({
                 <div className="mt-3 border-t border-mb-border/80 pt-2.5 sm:mt-4 sm:pt-3">
                     <div className="flex items-center justify-between gap-2 text-sm text-mb-text-2">
                         <span>{myRating ? '별을 누르거나 밀어 수정' : '별을 누르거나 밀어 바로 평가'}</span>
-                        {ratingBusy && <span aria-live="polite">저장 중</span>}
+                        {/* 내용과 함께 새로 붙은 라이브 리전은 일부 낭독기가 읽지 않아 늘 붙여 두고 글자만 교체 */}
+                        <span role="status">{ratingBusy ? '저장 중' : ''}</span>
                     </div>
                     <div className="mt-0.5 flex justify-center sm:mt-1">
                         <RatingInput
@@ -112,31 +116,22 @@ export default function RatingPanel({
                 </div>
             )}
             {canDelete && confirming ? (
-                <div className="mt-3 flex min-h-11 items-center justify-between gap-2 rounded-lg border border-mb-border bg-mb-surface-2 px-3 py-1">
-                    <span className="text-sm font-medium text-mb-text">내 평가를 삭제하시겠습니까?</span>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            loading={deleting}
-                            className="text-mb-danger hover:text-mb-danger"
-                            onClick={confirmDelete}
-                        >
-                            삭제
-                        </Button>
-                        <Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirming(false)}>
-                            취소
-                        </Button>
-                    </div>
-                </div>
+                <DeleteConfirm
+                    itemLabel="내 리뷰"
+                    loading={deleting}
+                    onConfirm={confirmDelete}
+                    onCancel={() => setConfirming(false)}
+                    returnFocusRef={returnFocusRef}
+                    className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-mb-border bg-mb-surface-2 px-3 py-1"
+                />
             ) : (
                 <div className="mt-3 flex items-center gap-2">
-                    <Button className="flex-1" disabled={deleting || locked} onClick={onWrite}>
+                    <Button ref={canDelete ? undefined : returnFocusRef} className="flex-1" disabled={deleting || locked} onClick={onWrite}>
                         <Star className="h-4 w-4 fill-current" aria-hidden="true" />
                         {writeLabel}
                     </Button>
                     {canDelete && (
-                        <Button variant="danger" disabled={ratingBusy || deleting || locked} onClick={() => setConfirming(true)}>
+                        <Button ref={returnFocusRef} variant="danger" disabled={ratingBusy || deleting || locked} onClick={() => setConfirming(true)}>
                             삭제
                         </Button>
                     )}

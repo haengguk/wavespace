@@ -260,8 +260,8 @@ export default function SongsPage() {
                         className="mt-4"
                     />
                     {!hasQuery && recents.length > 0 && (
-                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2.5" aria-label="최근 검색">
-                            <span className="inline-flex items-center gap-1 text-sm text-mb-text-2">
+                        <div role="group" aria-labelledby="songs-recent-label" className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2.5">
+                            <span id="songs-recent-label" className="inline-flex items-center gap-1 text-sm text-mb-text-2">
                                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                                 최근 검색
                             </span>
