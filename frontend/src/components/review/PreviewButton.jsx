@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { usePlayer } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
-import { cachedPreview, loadPreview } from '../../utils/reviewPreview'
+import { cachedPreview, loadPreview, prefetchPreview } from '../../utils/reviewPreview'
 import PlayButton from '../ui/PlayButton'
 
 const VISIBLE_PREFETCH_MS = 300
@@ -26,21 +26,37 @@ export default function PreviewButton({ target, title, className = '' }) {
         if (item !== undefined) return
         loadPreview(target).then(setItem).catch(() => {})
     }
-    const prefetchVisible = useEffectEvent(prefetch)
+    const prefetchVisible = useEffectEvent(() => {
+        if (item !== undefined) return null
+        const request = prefetchPreview(target)
+        request.promise.then(setItem).catch(() => {})
+        return request
+    })
 
     useEffect(() => {
         const node = buttonRef.current
         if (!unfetched || !node || !window.matchMedia?.('(pointer: coarse)').matches) return undefined
         let timer
+        let request = null
+        // 화면을 벗어나면 아직 대기열에 있는 조회는 취소
+        const stop = () => {
+            window.clearTimeout(timer)
+            request?.cancel()
+            request = null
+        }
         // 빠르게 스쳐 지나가는 단추까지 조회하지 않도록 잠시 머문 경우만
         const observer = new IntersectionObserver(([entry]) => {
-            window.clearTimeout(timer)
-            if (entry.isIntersecting) timer = window.setTimeout(prefetchVisible, VISIBLE_PREFETCH_MS)
+            stop()
+            if (entry.isIntersecting) {
+                timer = window.setTimeout(() => {
+                    request = prefetchVisible()
+                }, VISIBLE_PREFETCH_MS)
+            }
         }, { threshold: 0.6 })
         observer.observe(node)
         return () => {
             observer.disconnect()
-            window.clearTimeout(timer)
+            stop()
         }
     }, [unfetched])
 

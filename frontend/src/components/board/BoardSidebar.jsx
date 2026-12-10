@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import { Button, Card, CoverArt, FilterDisclosure, SegmentedControl, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
 import { SORT_ITEMS } from './boardFilters'
@@ -88,28 +89,10 @@ export function PopularSongsPanel() {
     )
 }
 
-// 데스크톱(lg+) 여부 구독. 모바일에서 숨겨진 인기 곡 패널의 불필요한 API 호출 방지
-function useIsDesktopLg() {
-    const [matches, setMatches] = useState(() => (
-        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-            ? window.matchMedia('(min-width: 1024px)').matches
-            : true
-    ))
-
-    useEffect(() => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
-        const mq = window.matchMedia('(min-width: 1024px)')
-        const onChange = (event) => setMatches(event.matches)
-        mq.addEventListener('change', onChange)
-        return () => mq.removeEventListener('change', onChange)
-    }, [])
-
-    return matches
-}
-
 // 정렬, 글쓰기, 요즘 이야기되는 곡 순서. 곡 목록은 좁은 화면에서 숨김
 export default function BoardSidebar({ onWrite, ...filterProps }) {
-    const isDesktop = useIsDesktopLg()
+    // 좁은 화면에서는 숨는 인기 곡 패널이라 불필요한 API 호출 방지. matchMedia가 없는 환경은 데스크톱으로 봄
+    const isDesktop = useMediaQuery('(min-width: 1024px)', true)
     return (
         <div className="space-y-4 lg:space-y-3">
             <BoardFilterPanel {...filterProps} />

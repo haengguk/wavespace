@@ -41,6 +41,7 @@ describe('ListenLaterTab', () => {
         expect(api.put).toHaveBeenCalledWith('/api/users/me/listen-later/song/11')
         await waitFor(() => expect(removeButtons().map((button) => button.getAttribute('aria-label')))
             .toEqual(['Yellow 나중에 듣기 해제', 'Parachutes 나중에 듣기 해제']))
+        expect(await screen.findByText('나중에 듣기로 되돌렸습니다.')).toBeInTheDocument()
     })
 
     it('되돌리기에 실패하면 오류 톤으로 알리고 목록은 뺀 그대로 둠', async () => {

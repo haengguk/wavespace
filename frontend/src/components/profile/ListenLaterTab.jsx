@@ -29,6 +29,7 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved }) {
                 next.splice(Math.min(position, next.length), 0, entry)
                 return next
             })
+            toast('나중에 듣기로 되돌렸습니다.')
         } catch (error) {
             logError('나중에 듣기를 되돌리지 못했습니다.', error)
             toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })

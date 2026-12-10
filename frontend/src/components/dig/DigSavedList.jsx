@@ -110,6 +110,7 @@ export default function DigSavedList() {
                 next.splice(Math.min(position, next.length), 0, item)
                 return next
             })
+            toast('담은 곡으로 되돌렸습니다.')
         } catch (error) {
             logError('담은 곡을 되돌리지 못했습니다.', error)
             toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })

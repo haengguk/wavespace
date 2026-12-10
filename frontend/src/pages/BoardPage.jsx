@@ -140,7 +140,7 @@ export default function BoardPage() {
                 )}
 
                 {error && (
-                    <div className="flex items-center gap-2">
+                    <div className="mt-4 flex items-center gap-2">
                         <ErrorNotice>게시글을 불러오지 못했습니다.</ErrorNotice>
                         <Button variant="ghost" className="h-11 px-3" onClick={retry}>다시 시도</Button>
                     </div>

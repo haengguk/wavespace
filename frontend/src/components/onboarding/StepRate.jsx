@@ -50,7 +50,7 @@ export default function StepRate({ me }) {
     const genreKey = (me.preferredGenres || []).join(',')
     const [entries, setEntries] = useState({})
     const [entriesState, setEntriesState] = useState('loading')
-    const [popular, setPopular] = useState({ items: [], page: 0, last: true, state: 'loading', loadingMore: false })
+    const [popular, setPopular] = useState({ items: [], page: 0, last: true, state: 'loading', loadingMore: false, moreError: false })
     const [retryKey, setRetryKey] = useState(0)
     const [query, setQuery] = useState('')
     const [search, setSearch] = useState({ term: '', items: [], state: 'idle', visible: PAGE_SIZE })
@@ -80,7 +80,7 @@ export default function StepRate({ me }) {
         api.get(`/api/songs/popular?${genreParam}size=${PAGE_SIZE}&page=0`)
             .then((response) => {
                 if (!active) return
-                setPopular({ items: dedupe(response.data.content.map(fromSong)), page: 0, last: response.data.last, state: 'ready', loadingMore: false })
+                setPopular({ items: dedupe(response.data.content.map(fromSong)), page: 0, last: response.data.last, state: 'ready', loadingMore: false, moreError: false })
             })
             .catch((error) => {
                 logError('추천 곡을 불러오지 못했습니다.', error)
@@ -112,7 +112,7 @@ export default function StepRate({ me }) {
     }
 
     const loadMorePopular = async () => {
-        setPopular((prev) => ({ ...prev, loadingMore: true }))
+        setPopular((prev) => ({ ...prev, loadingMore: true, moreError: false }))
         const nextPage = popular.page + 1
         try {
             const genreParam = genreKey ? `genres=${genreKey}&` : ''
@@ -123,10 +123,11 @@ export default function StepRate({ me }) {
                 last: response.data.last,
                 state: 'ready',
                 loadingMore: false,
+                moreError: false,
             }))
         } catch (error) {
             logError('추천 곡을 더 불러오지 못했습니다.', error)
-            setPopular((prev) => ({ ...prev, loadingMore: false }))
+            setPopular((prev) => ({ ...prev, loadingMore: false, moreError: true }))
         }
     }
 
@@ -217,7 +218,7 @@ export default function StepRate({ me }) {
     return (
         <StepFrame
             title="첫 곡을 평가해 보세요"
-            description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 감상도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
+            description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 리뷰 글도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
             aside={(
                 <div>
                     <p aria-live="polite" className="text-title font-semibold text-mb-text">{ratedCount}곡 평가함</p>
@@ -273,7 +274,7 @@ export default function StepRate({ me }) {
                     </ul>
                 )}
                 {listState === 'ready' && hasMore && (
-                    <div className="mt-6 flex justify-center">
+                    <div className="mt-6 flex flex-col items-center gap-2">
                         <Button
                             variant="secondary"
                             loading={loadingMore}
@@ -281,6 +282,9 @@ export default function StepRate({ me }) {
                         >
                             더 보기
                         </Button>
+                        {!searching && popular.moreError && (
+                            <ErrorNotice className="text-center">추천 곡을 더 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.</ErrorNotice>
+                        )}
                     </div>
                 )}
             </div>

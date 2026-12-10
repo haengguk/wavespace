@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IDLE_PROGRESS, PlayerContext } from '../../context/playerState'
 import { renderWithProviders } from '../../test/render'
-import { loadPreview, previewTargetOf } from '../../utils/reviewPreview'
+import { loadPreview, prefetchPreview, previewTargetOf } from '../../utils/reviewPreview'
 import PreviewButton from './PreviewButton'
 
 // 대상은 실제 previewTargetOf로 만들고 조회만 대체. 호출처와 다른 형태의 대상으로 통과하는 일 방지
@@ -10,6 +10,7 @@ vi.mock('../../utils/reviewPreview', async (importOriginal) => ({
     ...(await importOriginal()),
     cachedPreview: vi.fn(() => undefined),
     loadPreview: vi.fn(),
+    prefetchPreview: vi.fn(),
 }))
 
 const TARGET = previewTargetOf({ songItunesTrackId: 10 })
@@ -34,6 +35,7 @@ function createPlayer(overrides = {}) {
 describe('PreviewButton', () => {
     beforeEach(() => {
         loadPreview.mockReset()
+        prefetchPreview.mockReset()
     })
 
     afterEach(() => {
@@ -42,7 +44,7 @@ describe('PreviewButton', () => {
         vi.restoreAllMocks()
     })
 
-    it('터치 기기에서는 화면에 잠시 머문 단추를 미리 조회', () => {
+    const renderOnTouch = () => {
         vi.useFakeTimers()
         vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
             matches: query === '(pointer: coarse)',
@@ -56,18 +58,35 @@ describe('PreviewButton', () => {
             observe() {}
             disconnect() {}
         })
-        loadPreview.mockReturnValue(new Promise(() => {}))
+        const request = { promise: new Promise(() => {}), cancel: vi.fn() }
+        prefetchPreview.mockReturnValue(request)
         renderWithProviders(
             <PlayerContext.Provider value={createPlayer()}>
                 <PreviewButton target={TARGET} title="테스트 곡" />
             </PlayerContext.Provider>,
         )
+        return { callbacks, request }
+    }
+
+    it('터치 기기에서는 화면에 잠시 머문 단추를 동시 요청 수가 제한된 대기열로 미리 조회', () => {
+        const { callbacks } = renderOnTouch()
 
         act(() => callbacks[0]([{ isIntersecting: true }]))
         act(() => { vi.advanceTimersByTime(299) })
-        expect(loadPreview).not.toHaveBeenCalled()
+        expect(prefetchPreview).not.toHaveBeenCalled()
         act(() => { vi.advanceTimersByTime(1) })
-        expect(loadPreview).toHaveBeenCalledWith(TARGET)
+        expect(prefetchPreview).toHaveBeenCalledWith(TARGET)
+        expect(loadPreview).not.toHaveBeenCalled()
+    })
+
+    it('미리 조회 차례를 기다리는 중에 화면을 벗어나면 대기열에서 뺌', () => {
+        const { callbacks, request } = renderOnTouch()
+
+        act(() => callbacks[0]([{ isIntersecting: true }]))
+        act(() => { vi.advanceTimersByTime(300) })
+        act(() => callbacks[0]([{ isIntersecting: false }]))
+
+        expect(request.cancel).toHaveBeenCalled()
     })
 
     it('미리듣기 조회 실패 시 사용자에게 토스트로 알림', async () => {
