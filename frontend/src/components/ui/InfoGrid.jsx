@@ -10,8 +10,8 @@ export default function InfoGrid({ items, single = false, className = '' }) {
                     key={item.label}
                     className={`border-b border-mb-border py-2.5 sm:py-3 ${single ? 'flex items-baseline justify-between gap-4' : 'flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4'}`}
                 >
-                    <dt className="text-sm font-semibold text-mb-text sm:text-body">{item.label}</dt>
-                    <dd className={`min-w-0 text-sm text-mb-text-2 [overflow-wrap:anywhere] sm:text-body ${single ? 'text-right' : 'sm:text-right'}`}>{item.value}</dd>
+                    <dt className="shrink-0 text-sm text-mb-text-2 sm:text-body">{item.label}</dt>
+                    <dd className={`min-w-0 text-sm text-mb-text [overflow-wrap:anywhere] sm:text-body ${single ? 'text-right' : 'sm:text-right'}`}>{item.value}</dd>
                 </div>
             ))}
         </dl>

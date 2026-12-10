@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { ChevronDown, Pause, Play } from 'lucide-react'
 import { toPreviewQueue, usePlayer } from '../../context/playerState'
 import useHeightGlide from '../../hooks/useHeightGlide'
-import { Button, Card, PreviewCredit, TrackRow } from '../ui'
+import { Button, PreviewCredit, TrackRow } from '../ui'
 
 // 1~2곡을 숨기려고 단추를 다는 일 방지
 const FOLD_FROM = 11
@@ -104,8 +104,9 @@ export default function AlbumTracklist({ tracks, currentTrackId, cover, compact 
 
     return (
         <section ref={sectionRef} aria-labelledby={headingId} className={`scroll-mt-20 ${className}`}>
-            <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id={headingId} className={`min-w-0 font-semibold ${compact ? 'text-lg' : 'text-xl'}`}>{heading}</h2>
+            <div className={`flex items-center justify-between gap-3 ${compact ? 'mb-3' : 'mb-4'}`}>
+                {/* 본문 섹션 제목(SectionHeader)과 같은 단계. 좁은 옆 칸만 한 단계 작게 */}
+                <h2 id={headingId} className={`min-w-0 ${compact ? 'text-lg font-semibold' : 'text-headline-sm font-bold tracking-[-0.02em] text-mb-text'}`}>{heading}</h2>
                 {queue.length > 0 && (
                     <Button variant="ghost" size="sm" onClick={playAll} className="-mr-3 shrink-0">
                         {queuePlaying
@@ -115,7 +116,8 @@ export default function AlbumTracklist({ tracks, currentTrackId, cover, compact 
                     </Button>
                 )}
             </div>
-            <Card padded={false} className="overflow-hidden">
+            {/* 줄 목록은 타일 대신 흰 바탕 + 헤어라인 줄 */}
+            <div className="overflow-hidden border-y border-mb-border">
                 <div
                     id={listId}
                     ref={listRef}
@@ -169,7 +171,7 @@ export default function AlbumTracklist({ tracks, currentTrackId, cover, compact 
                         <ChevronDown className="mb-chevron-flip h-4 w-4" data-flipped={expanded || undefined} aria-hidden="true" />
                     </button>
                 )}
-            </Card>
+            </div>
             {queue.length > 0 && <PreviewCredit className="mt-2 block text-right" />}
         </section>
     )

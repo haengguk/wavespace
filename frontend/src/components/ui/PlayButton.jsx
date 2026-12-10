@@ -23,9 +23,15 @@ export default function PlayButton({
     ref,
 }) {
     const pill = variant === 'pill'
+    // 경계선 없이 채움만. 재생 중은 검정, 플레이어에 올라 멈춘 곡은 한 단계 진한 채움
+    const tone = playing
+        ? 'bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover'
+        : loaded
+            ? 'bg-mb-surface-3 text-mb-text hover:bg-mb-accent hover:text-mb-accent-ink'
+            : 'bg-mb-surface-2 text-mb-text hover:bg-mb-surface-3'
     const base = pill
-        ? `group/play mb-play-btn relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${playing ? 'border-mb-accent bg-mb-accent text-white hover:bg-mb-accent-hover' : loaded ? 'border-mb-accent/60 bg-mb-accent-soft text-mb-accent-text hover:bg-mb-accent hover:text-white' : 'border-mb-border bg-mb-surface text-mb-text hover:border-mb-accent/50 hover:bg-mb-accent-soft hover:text-mb-accent-text'}`
-        : `group/play mb-play-btn relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border before:absolute before:-inset-1 before:content-[''] focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${playing ? 'border-mb-accent bg-mb-accent text-white hover:bg-mb-accent-hover' : loaded ? 'border-mb-accent/50 bg-mb-accent-soft text-mb-accent-text hover:bg-mb-accent hover:text-white' : 'border-mb-border/80 bg-mb-surface text-mb-text hover:border-mb-accent/50 hover:bg-mb-accent-soft hover:text-mb-accent-text'}`
+        ? `group/play mb-play-btn relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${tone}`
+        : `group/play mb-play-btn relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${tone}`
 
     const iconKey = loading ? 'loading' : playing ? 'playing' : 'idle'
 
@@ -52,7 +58,7 @@ export default function PlayButton({
                         <Pause className="hidden h-4 w-4 fill-current group-hover/play:block" aria-hidden="true" />
                     </>
                 ) : (
-                    <Play className={`ml-0.5 h-3.5 w-3.5 fill-current ${pill && !loaded ? 'text-mb-accent-text' : ''}`} aria-hidden="true" />
+                    <Play className="ml-0.5 h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 )}
             </span>
             {pill && label && <span>{label}</span>}
