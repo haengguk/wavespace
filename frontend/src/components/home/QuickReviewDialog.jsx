@@ -187,7 +187,10 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                     </div>
                 )}
                 <div className="sr-only" role="status" aria-live="polite">
-                    {!trimmed ? '' : stale ? '검색 중입니다' : noMatch ? '맞는 결과가 없습니다' : `앨범 ${albumOptions.length}개, 곡 ${songOptions.length}개`}
+                    {!trimmed ? ''
+                        : stale ? '검색 중입니다'
+                            : error ? '검색하지 못했습니다'
+                                : noMatch ? '맞는 결과가 없습니다' : `앨범 ${albumOptions.length}개, 곡 ${songOptions.length}개`}
                 </div>
             </div>
         </DialogShell>

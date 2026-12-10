@@ -32,4 +32,26 @@ describe('useSearchResults', () => {
         expect(result.current.error).toBe(false)
         expect(api.get.mock.calls.length).toBe(firstCount * 2)
     })
+
+    it('끝 글자가 미완성 한글이면 음절이 완성될 때까지 요청을 보류하고 그동안 stale', () => {
+        vi.useFakeTimers()
+        api.get.mockImplementation(() => new Promise(() => {}))
+        const { result, rerender } = renderHook(({ query }) => useSearchResults(query), { initialProps: { query: 'ㄴ' } })
+
+        act(() => { vi.advanceTimersByTime(1000) })
+        expect(api.get).not.toHaveBeenCalled()
+        expect(result.current.stale).toBe(true)
+
+        rerender({ query: '뉴' })
+        act(() => { vi.advanceTimersByTime(100) })
+        rerender({ query: '뉴ㅈ' })
+        act(() => { vi.advanceTimersByTime(1000) })
+        expect(api.get).not.toHaveBeenCalled()
+        expect(result.current.stale).toBe(true)
+
+        rerender({ query: '뉴진' })
+        act(() => { vi.advanceTimersByTime(250) })
+        expect(api.get).toHaveBeenCalled()
+        expect(api.get.mock.calls.every(([, { params }]) => (params.title ?? params.term) === '뉴진')).toBe(true)
+    })
 })

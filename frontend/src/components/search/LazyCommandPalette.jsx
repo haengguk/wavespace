@@ -89,8 +89,10 @@ export function PaletteDraft({ ready, onHandoff, onClose }) {
                         spellCheck={false}
                         className={PALETTE_INPUT_CLASS}
                     />
-                    <button type="button" onClick={requestClose} aria-label="검색 닫기" className={PALETTE_CLOSE_CLASS}>
+                    {/* 팔레트와 같은 이름 규칙. 좁은 화면은 보이는 '취소', 넓은 화면은 숨은 글자 */}
+                    <button type="button" onClick={requestClose} className={PALETTE_CLOSE_CLASS}>
                         <span className="md:hidden">취소</span>
+                        <span className="sr-only max-md:hidden">검색 닫기</span>
                         <X className="hidden h-5 w-5 md:block" aria-hidden="true" />
                     </button>
                 </div>

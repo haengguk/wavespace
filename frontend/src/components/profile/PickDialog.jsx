@@ -84,7 +84,8 @@ export default function PickDialog({
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
-                <div className="flex items-center gap-3 border-b border-mb-border pl-5 pr-2">
+                {/* 검색 팔레트와 같이 포커스 고리는 입력 행 안쪽에 표시. 창 좌우 가장자리에 붙어 바깥 고리는 잘림 */}
+                <div className="flex items-center gap-3 border-b border-mb-border pl-5 pr-2 has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[-2px] has-[input:focus-visible]:outline-mb-accent">
                     <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                     <input
                         type="text"
@@ -110,7 +111,10 @@ export default function PickDialog({
                     {noMatch && <p className="px-5 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
                     {found && error && <ErrorNotice className="px-5 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
                     <p className="sr-only" role="status">
-                        {!trimmed ? '' : stale ? '검색 중입니다' : types.includes('ALBUM') ? `앨범 ${albumItems.length}개, 곡 ${songItems.length}개` : `곡 ${songItems.length}개`}
+                        {!trimmed ? ''
+                            : stale ? '검색 중입니다'
+                                : error ? '검색하지 못했습니다'
+                                    : types.includes('ALBUM') ? `앨범 ${albumItems.length}개, 곡 ${songItems.length}개` : `곡 ${songItems.length}개`}
                     </p>
                     {trimmed !== '' && groups.map((group) => (
                         <section key={group.title}>

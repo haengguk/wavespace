@@ -214,7 +214,10 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                         </section>
                     )}
                     <p className="sr-only" role="status">
-                        {announcement || (!trimmed ? '' : stale ? '검색 중입니다' : `앨범 ${albumEntries.length}개, 곡 ${songEntries.length}개`)}
+                        {announcement || (!trimmed ? ''
+                            : stale ? '검색 중입니다'
+                                : error ? '검색하지 못했습니다'
+                                    : `앨범 ${albumEntries.length}개, 곡 ${songEntries.length}개`)}
                     </p>
                 </div>
             </div>

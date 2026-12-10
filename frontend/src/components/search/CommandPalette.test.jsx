@@ -25,6 +25,14 @@ const results = (overrides = {}) => useSearchResults.mockReturnValue({ ...RESULT
 const input = () => screen.getByRole('combobox')
 const activeOption = () => document.getElementById(input().getAttribute('aria-activedescendant'))
 
+// jsdom은 미디어 쿼리를 계산하지 않아 그 폭에서 숨는 규칙만 직접 넣어 접근 이름 확인
+const atWidth = (narrow) => {
+    const style = document.createElement('style')
+    style.textContent = narrow ? '.max-md\\:hidden { display: none; }' : '.md\\:hidden { display: none; }'
+    document.head.appendChild(style)
+    return () => style.remove()
+}
+
 describe('CommandPalette', () => {
     beforeEach(() => {
         setReducedMotion(true)
@@ -111,10 +119,55 @@ describe('CommandPalette', () => {
         expect(readRecentSearches()).toEqual(['iu'])
     })
 
-    it('검색 닫기 단추는 좁은 화면에서도 가로 44px 이상', () => {
+    it('닫기 단추 이름은 좁은 화면에서 보이는 글자 "취소", 아이콘만 보이는 넓은 화면에서 "검색 닫기"이고 가로 44px 이상', () => {
         renderWithProviders(<CommandPalette onClose={() => {}} />)
 
-        expect(screen.getByRole('button', { name: '검색 닫기' })).toHaveClass('h-11', 'min-w-11')
+        const close = screen.getByRole('button', { name: /검색 닫기/ })
+        expect(close).not.toHaveAttribute('aria-label')
+        expect(close).toHaveClass('h-11', 'min-w-11')
+
+        const restoreNarrow = atWidth(true)
+        expect(screen.getByRole('button', { name: '취소' })).toBe(close)
+        restoreNarrow()
+
+        const restoreWide = atWidth(false)
+        expect(screen.getByRole('button', { name: '검색 닫기' })).toBe(close)
+        restoreWide()
+    })
+
+    it('입력칸 자체 외곽선 대신 입력 행 안쪽에 코발트 포커스 고리', () => {
+        renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        expect(input()).toHaveClass('focus-visible:outline-none')
+        expect(input().parentElement).toHaveClass(
+            'has-[input:focus-visible]:outline',
+            'has-[input:focus-visible]:outline-2',
+            'has-[input:focus-visible]:outline-offset-[-2px]',
+            'has-[input:focus-visible]:outline-mb-accent',
+        )
+    })
+
+    it('목록에 선택지가 있을 때만 펼침으로 알리고, 하단 이동 행은 이름 있는 묶음에 둠', async () => {
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        const listbox = document.getElementById(input().getAttribute('aria-controls'))
+
+        expect(listbox).toHaveAttribute('role', 'listbox')
+        expect(input()).toHaveAttribute('aria-expanded', 'false')
+        expect(input()).not.toHaveAttribute('aria-activedescendant')
+
+        await events.type(input(), 'zzz')
+
+        // 전체 탭은 결과가 0건이어도 음악 검색 결과로 가는 행이 남아 펼침
+        expect(input()).toHaveAttribute('aria-expanded', 'true')
+        const footer = within(listbox).getByRole('group', { name: '더 보기' })
+        expect(within(footer).getByRole('option', { name: '‘zzz’ 음악 검색 결과 보기' })).toBe(activeOption())
+
+        await events.click(screen.getByRole('tab', { name: /^회원/ }))
+
+        expect(input()).toHaveAttribute('aria-expanded', 'false')
+        expect(input()).not.toHaveAttribute('aria-activedescendant')
+        expect(within(listbox).queryAllByRole('option')).toHaveLength(0)
+        expect(document.getElementById(input().getAttribute('aria-controls'))).toBe(listbox)
     })
 
     it('검색이 실패하면 다시 시도로 같은 검색어를 다시 요청하고 초점은 입력칸으로', async () => {

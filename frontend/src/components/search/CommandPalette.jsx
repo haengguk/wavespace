@@ -333,7 +333,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                         ref={inputRef}
                         type="text"
                         role="combobox"
-                        aria-expanded="true"
+                        aria-expanded={options.length > 0}
                         aria-controls={LISTBOX_ID}
                         aria-autocomplete="list"
                         aria-activedescendant={active ? optionId(active.key) : undefined}
@@ -361,13 +361,10 @@ export default function CommandPalette({ onClose, seed = null }) {
                             </span>
                         </button>
                     )}
-                    <button
-                        type="button"
-                        onClick={requestClose}
-                        aria-label="검색 닫기"
-                        className={PALETTE_CLOSE_CLASS}
-                    >
+                    {/* 음성 제어로 부를 수 있도록 이름은 보이는 글자 기준. 좁은 화면은 '취소', 아이콘만 보이는 넓은 화면은 숨은 글자 */}
+                    <button type="button" onClick={requestClose} className={PALETTE_CLOSE_CLASS}>
                         <span className="md:hidden">취소</span>
+                        <span className="sr-only max-md:hidden">검색 닫기</span>
                         <X className="hidden h-5 w-5 md:block" aria-hidden="true" />
                     </button>
                 </div>
@@ -450,7 +447,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                                             )
                                         })}
                                         {footerOptions.length > 0 && (
-                                            <div className={anyResult ? 'mt-2 border-t border-mb-border pt-2' : ''}>
+                                            <div role="group" aria-label="더 보기" className={anyResult ? 'mt-2 border-t border-mb-border pt-2' : ''}>
                                                 {footerOptions.map((option) => (
                                                     <OptionRow
                                                         key={option.key}

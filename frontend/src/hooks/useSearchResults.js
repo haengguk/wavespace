@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios'
+import { endsWithIncompleteHangul } from '../utils/hangulInput'
 import { logError } from '../utils/logError'
 import { MAX_SONGS, mergeSearchResults } from '../utils/searchResults'
 
@@ -35,7 +36,9 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
     const [fetched, setFetched] = useState(EMPTY)
     const [retryKey, setRetryKey] = useState(0)
 
+    // 미완성 한글로 끝나면 음절이 완성될 때까지 요청 보류. 그동안 결과는 이전 검색어 것이라 stale로 표시
     useEffect(() => {
+        if (endsWithIncompleteHangul(trimmed)) return undefined
         const timer = setTimeout(() => setDebounced(trimmed), DEBOUNCE_MS)
         return () => clearTimeout(timer)
     }, [trimmed])
