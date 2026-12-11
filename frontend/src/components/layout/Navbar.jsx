@@ -223,6 +223,7 @@ export default function Navbar() {
         <header
             className={`mb-topbar sticky top-0 z-50 border-b ${onCover ? `border-transparent text-mb-on-cover ${coverHead.clearBar ? 'bg-transparent' : 'bg-mb-cover'}` : 'mb-glass border-mb-border'}`}
             style={onCover ? coverBarStyle(coverHead.tone) : undefined}
+            data-slow={coverHead.slow || undefined}
         >
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
                 <Link to="/" onClick={closeSheetImmediate} className="inline-flex h-11 shrink-0 items-center rounded lg:mr-2" aria-label={`${SITE_NAME} 홈`}>

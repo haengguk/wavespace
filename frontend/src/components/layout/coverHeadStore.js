@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 // 화면에 걸린 색 머리 하나의 색과, 그 머리가 아직 상단 막대 아래에 있는지. 상단 막대가 이 값으로 머리 색 ↔ 흐림 막대를 고름.
-// clearBar는 사진 머리의 맨 위라 막대 바탕을 비울 때
-const EMPTY = { owner: null, tone: null, overHead: false, clearBar: false }
+// clearBar는 사진 머리의 맨 위라 막대 바탕을 비울 때. slow는 카드를 넘길 때마다 바탕색이 천천히 바뀌는 디깅
+const EMPTY = { owner: null, tone: null, overHead: false, clearBar: false, slow: false }
 
 let state = EMPTY
 const listeners = new Set()

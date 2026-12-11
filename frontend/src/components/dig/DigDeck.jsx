@@ -37,7 +37,7 @@ function SwipeStamp({ dir, leaving = false }) {
             style={{ opacity: leaving ? 'var(--leave-label, 1)' : stamp.opacity }}
             aria-hidden="true"
         >
-            <div className={`absolute inset-0 rounded-lg border-2 ${stamp.ring}`} />
+            <div className={`absolute inset-0 rounded-[18px] border-2 ${stamp.ring}`} />
             <span className={`absolute top-3 rounded-md border-2 bg-mb-surface px-2.5 py-0.5 text-title font-bold sm:top-5 ${stamp.badge}`}>
                 {stamp.label}
             </span>

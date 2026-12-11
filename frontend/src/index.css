@@ -1055,6 +1055,16 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 }
 
+/* 디깅 화면 바탕. 카드를 넘기는 동안 지금 카드의 커버 색이고, 준비·결과 화면은 흰색 */
+.mb-dig-backdrop {
+  background-color: var(--mb-bg);
+  transition: background-color 450ms var(--mb-ease-enter);
+}
+.mb-dig-backdrop[data-tone] {
+  background-color: var(--mb-cover);
+  color: var(--mb-on-cover);
+}
+
 /* 디깅 카드 더미. 뒤 카드는 아래쪽 가장자리만 비치도록 바닥 기준으로 줄이고, 앞으로 올라올 때 스프링으로 이동 */
 .mb-dig-card {
   transform-origin: 50% 100%;
@@ -1096,6 +1106,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   to { transform: translateY(-24%); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .mb-dig-backdrop,
   .mb-dig-card,
   .mb-dig-deck[data-settling] .mb-dig-card[data-front] { transition: none; }
   .mb-dig-leave { display: none; }
@@ -1185,10 +1196,12 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-tooltip { transform: translate(-50%, 0); transition: opacity var(--mb-dur-2) linear; }
 }
 
-/* 색 면(머리·상단 막대) 안의 메뉴·대화상자는 색 면이 바꾼 글자·hover·별 색을 물려받지 않음 */
+/* 색 면(머리·상단 막대·디깅 바탕) 안의 메뉴·대화상자·흰 카드는 색 면이 바꾼 글자·hover·별 색을 물려받지 않음 */
 .mb-float,
 .mb-dialog,
-.mb-paper {
+.mb-paper,
+.mb-dig-card,
+.mb-dig-leave {
   --mb-surface: var(--mb-paper);
   --mb-text: var(--mb-ink);
   --mb-text-2: var(--mb-ink-2);
@@ -1204,10 +1217,13 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   --mb-star: var(--mb-amber);
   --mb-star-edge: var(--mb-amber-edge);
 }
-.mb-paper { color: var(--mb-ink); }
+.mb-paper,
+.mb-dig-card,
+.mb-dig-leave { color: var(--mb-ink); }
 
-/* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시 */
+/* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시. 디깅에서는 아래 바탕과 같은 속도 */
 .mb-topbar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }
+.mb-topbar[data-slow] { transition-duration: 450ms; }
 @media (prefers-reduced-motion: reduce) {
   .mb-topbar { transition: none; }
 }

@@ -1,9 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { useCoverHeadState } from '../components/layout/coverHeadStore'
 import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
 import { renderWithProviders } from '../test/render'
+import { FALLBACK_LIGHT } from '../utils/coverTone'
 import DigPage from './DigPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -179,6 +181,27 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
         expect(within(summary).getByRole('link', { name: '담은 곡 보기' })).toHaveAttribute('href', '/dig/saved')
+    })
+
+    it('카드를 넘기는 동안만 화면 바탕과 상단 막대를 카드 커버 색으로 칠함', async () => {
+        mockSession(READY)
+        const bar = renderHook(() => useCoverHeadState())
+        const { events, container } = renderDig()
+        const backdrop = () => container.querySelector('.mb-dig-backdrop')
+
+        const startButton = await screen.findByRole('button', { name: '디깅 시작' })
+        expect(backdrop()).not.toHaveAttribute('data-tone')
+        expect(bar.result.current.tone).toBeNull()
+
+        // 예시 주소는 색을 읽을 수 없는 호스트라 연회색
+        await events.click(startButton)
+        expect(backdrop()).toHaveAttribute('data-tone', 'light')
+        expect(backdrop().style.getPropertyValue('--mb-cover')).toBe('#f3f4f6')
+        expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, overHead: true, slow: true })
+
+        await events.click(screen.getByRole('button', { name: '조건 바꾸기' }))
+        expect(backdrop()).not.toHaveAttribute('data-tone')
+        expect(bar.result.current).toMatchObject({ tone: null, overHead: false })
     })
 
     it('취향 이웃 카드는 취향 일치와 함께 이름을 프로필 링크로 보여 주고, 담으면 그 이웃을 출처로 보냄', async () => {

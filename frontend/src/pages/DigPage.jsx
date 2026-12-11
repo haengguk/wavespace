@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { digPickParams, readDigPick } from '../api/dig'
 import DigIntro from '../components/dig/DigIntro'
 import DigPicker from '../components/dig/DigPicker'
 import DigSavedList from '../components/dig/DigSavedList'
 import DigSession from '../components/dig/DigSession'
+import { clearCoverHead, coverScopeStyle, setCoverHead } from '../components/layout/coverHeadStore'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
+import useCoverTone from '../hooks/useCoverTone'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TAB_PATHS = { dig: '/dig', weekly: '/dig/weekly', saved: '/dig/saved' }
@@ -18,13 +20,31 @@ const TAB_ITEMS = [
 ]
 const TAB_TITLES = { dig: '디깅', weekly: '이번 주 디깅', saved: '디깅에서 담은 곡' }
 
+// 카드를 넘기는 동안 화면과 상단 막대를 지금 카드의 커버 색으로. 아직 색을 모르는 카드는 앞 카드 색을 유지하고, 카드가 없으면 흰 바탕
+function useCardBackdrop(card) {
+    const owner = useId()
+    const { tone, ready } = useCoverTone(card?.song.imageUrl)
+    const [kept, setKept] = useState(null)
+    const backdrop = !card ? null : ready ? tone : kept
+    if (backdrop !== kept) setKept(backdrop)
+
+    useEffect(() => {
+        setCoverHead(owner, { tone: backdrop, overHead: Boolean(backdrop), slow: true })
+    }, [owner, backdrop])
+    useEffect(() => () => clearCoverHead(owner), [owner])
+
+    return backdrop
+}
+
 // 디깅 한 판, 이번 주 묶음, 디깅에서 담은 곡을 같은 화면의 세 탭으로 둠. 탭을 옮기면 진행 중인 판은 끝나고 판단은 남음
 export default function DigPage() {
     const { user, loading } = useAuth()
     const location = useLocation()
     const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
-    const [playing, setPlaying] = useState(false)
+    const [card, setCard] = useState(null)
+    const playing = Boolean(card)
+    const backdrop = useCardBackdrop(card)
     const tab = Object.keys(TAB_PATHS).find((key) => TAB_PATHS[key] === location.pathname) || 'dig'
     const seed = searchParams.get('seed')
     // 아티스트 시드 세션은 선택 도구를 그리지 않으므로 장르 목록도 받지 않음
@@ -36,7 +56,7 @@ export default function DigPage() {
     if (loading) content = <Skeleton height={320} borderRadius={8} />
     else if (!user) content = <DigIntro />
     else if (tab === 'saved') content = <DigSavedList />
-    else if (tab === 'weekly') content = <DigSession key="weekly" weekly onPlayingChange={setPlaying} />
+    else if (tab === 'weekly') content = <DigSession key="weekly" weekly onCardChange={setCard} />
     else {
         // 선택 도구는 세션 밖에 두어, 값을 바꿔 세션을 새로 받는 동안에도 고른 칩에 포커스가 남음
         content = (
@@ -50,7 +70,7 @@ export default function DigPage() {
                     />
                 )}
                 <div className={!seed && !playing ? 'mt-5' : ''}>
-                    <DigSession key={location.search} genres={genres.data} onPlayingChange={setPlaying} />
+                    <DigSession key={location.search} genres={genres.data} onCardChange={setCard} />
                 </div>
             </div>
         )
@@ -58,7 +78,11 @@ export default function DigPage() {
 
     return (
         // 끌거나 넘긴 카드가 화면 밖으로 나가도 가로 스크롤이 생기지 않도록 화면 폭에서 잘라냄
-        <div className="overflow-x-clip">
+        <div
+            className="mb-dig-backdrop min-h-dvh overflow-x-clip"
+            style={backdrop ? coverScopeStyle(backdrop) : undefined}
+            data-tone={backdrop?.tone}
+        >
             <div className="mx-auto max-w-[640px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
                 {/* 로그인 후에는 첫 탭 이름이 같은 제목 역할. 노트북 높이에서도 카드와 버튼이 한 화면에 들어오도록 제목 줄 생략 */}
                 <h1 className={`text-headline font-bold leading-tight text-mb-text sm:text-display-sm ${user ? 'sr-only' : ''}`}>디깅</h1>

@@ -86,7 +86,7 @@ export default function DigCard({ card, front = false, progress = '', picked = f
     return (
         <article
             aria-label={front ? `${song.title}, ${song.artist}` : undefined}
-            className="flex h-full flex-col rounded-lg border border-mb-border/80 bg-mb-surface p-3 sm:p-5"
+            className="flex h-full flex-col rounded-[18px] bg-mb-surface p-3 ring-1 ring-black/[0.08] sm:p-5"
         >
             <CoverArt
                 src={largeCover(song.imageUrl)}

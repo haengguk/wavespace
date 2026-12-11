@@ -4,6 +4,7 @@ import { LoaderCircle } from 'lucide-react'
 import api from '../../api/axios'
 import { DIG_FAMILIARITY_ITEMS, digPickParams, feedbackBody, fetchDigSession, fetchWeeklyDig, openWeeklyDig, readDigPick, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
 import { usePlayer } from '../../context/playerState'
+import { loadCoverTone } from '../../hooks/useCoverTone'
 import { useToast } from '../../context/toastState'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { logError } from '../../utils/logError'
@@ -41,9 +42,9 @@ function Panel({ children, className = '' }) {
 }
 
 // 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림.
-// 카드를 넘기는 동안에는 선택 도구를 숨기도록 onPlayingChange로 알림.
+// 화면이 바탕색을 맞추고 선택 도구를 숨기도록 지금 카드를 onCardChange로 알림(카드가 없으면 null).
 // weekly면 세션 대신 이번 주 묶음을 받아 남은 곡만 넘기고, 준비·요약 문구만 주간용. 카드·판단·재생은 같음
-export default function DigSession({ genres = null, onPlayingChange, weekly = false }) {
+export default function DigSession({ genres = null, onCardChange, weekly = false }) {
     const [searchParams] = useSearchParams()
     const seed = weekly ? null : searchParams.get('seed')
     const { genre: pickGenre, familiarity: pickFamiliarity } = weekly ? NO_PICK : readDigPick(searchParams)
@@ -85,10 +86,18 @@ export default function DigSession({ genres = null, onPlayingChange, weekly = fa
     const finished = phase === 'playing' && total > 0 && index >= total
     const inDeck = phase === 'playing' && !finished
 
+    const currentCard = inDeck ? cards[index] : null
+    const upcomingCover = cards[inDeck ? index + 1 : 0]?.song.imageUrl
+
     useEffect(() => {
-        onPlayingChange?.(inDeck)
-    }, [inDeck, onPlayingChange])
-    useEffect(() => () => onPlayingChange?.(false), [onPlayingChange])
+        onCardChange?.(currentCard)
+    }, [currentCard, onCardChange])
+    useEffect(() => () => onCardChange?.(null), [onCardChange])
+
+    // 넘기는 순간 바탕색이 바로 바뀌도록 다음 카드(시작 전이면 첫 카드) 색을 미리 계산
+    useEffect(() => {
+        if (upcomingCover) loadCoverTone(upcomingCover)
+    }, [upcomingCover])
 
     const playCard = useCallback((card) => {
         if (card) play([toDigQueueItem(card)], 0, { hideBar: true })
