@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Flag, Heart, MessageCircle, Pencil, Trash2 } from 'lucide-react'
+import { Heart, MessageCircle } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { useCardLink } from '../../hooks/useCardLink'
 import { formatDate } from '../../utils/formatDate'
@@ -8,6 +8,7 @@ import { formatRating, roundToHalf } from '../../utils/rating'
 import { previewTargetOf } from '../../utils/reviewPreview'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { authorName } from '../../utils/userName'
+import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
 import ReportDialog from '../content/ReportDialog'
 import { Avatar, ErrorNotice, ExpandableComment, LikeIcon, OverflowMenu, RatingLine, RollingNumber, SubjectArt, SubjectSubline, UserLink } from '../ui'
@@ -63,16 +64,13 @@ export default function FeedReview({ review, isOwner = false, busy = false, erro
     const commentCount = review.commentCount || 0
     const date = formatDate(review.createdAt)
 
-    let menuItems = []
-    if (isOwner) {
-        menuItems = [
-            { key: 'edit', label: '수정', icon: Pencil, onSelect: onEdit },
-            { key: 'delete', label: '삭제', icon: Trash2, danger: true, onSelect: () => setConfirming(true) },
-        ]
-    } else if (user) {
-        // 신고 API는 로그인해야 쓸 수 있음
-        menuItems = [{ key: 'report', label: '신고', icon: Flag, onSelect: () => setReporting(true) }]
-    }
+    const menuItems = contentMenuItems({
+        user,
+        isOwner,
+        onEdit,
+        onDelete: () => setConfirming(true),
+        onReport: () => setReporting(true),
+    })
 
     return (
         <>

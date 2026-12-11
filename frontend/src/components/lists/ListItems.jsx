@@ -6,17 +6,18 @@ import { TYPE_LABEL, itemPath, previewTargetOfItem } from './listItemUtils'
 
 const rowSub = (item) => [TYPE_LABEL[item.type], item.artist, item.releaseYear].filter(Boolean).join(' · ')
 
-// 격자 보기: 커버 아래 제목·아티스트를 가운데 정렬. 메모는 목록 보기에서만 보여 격자는 커버 진열에 집중.
-// 번호 배지는 리스트 순서로 볼 때만(다른 정렬에서는 번호가 뒤섞여 의미 없음). 밝은 커버에서도 읽히도록 반투명 검정 바탕.
-// preview면 커버 오른쪽 아래에 미리듣기 단추. 마우스는 올렸을 때·초점·재생 중에만, 터치 기기는 늘 보임
-export function ItemGrid({ items, numbered = false, ranked = false, preview = false }) {
+// 격자 보기: 커버 아래 제목·아티스트·메모(세 줄까지). 다른 커버 격자처럼 왼쪽 정렬.
+// 번호 배지는 순위 리스트를 리스트 순서로 볼 때만(다른 정렬에서는 번호가 뒤섞여 의미 없음). 밝은 커버에서도 읽히도록 반투명 검정 바탕, 어두운 커버에서는 옅은 흰 테두리로 구분.
+// preview면 커버 오른쪽 아래에 미리듣기 단추. 마우스는 올렸을 때·초점·재생 중에만, 터치 기기는 늘 보임.
+// 밝은 커버에서도 경계가 보이도록 단추에 옅은 검정 테두리와 그림자
+export function ItemGrid({ items, numbered = false, preview = false }) {
     return (
         <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-5">
             {items.map((item) => {
                 const target = preview ? previewTargetOfItem(item) : null
                 return (
                     <li key={item.itemId} className="group relative min-w-0">
-                        <Link to={itemPath(item)} className="block rounded text-center">
+                        <Link to={itemPath(item)} className="block rounded">
                             <span className="relative block">
                                 <SubjectArt
                                     shape={item.type === 'ARTIST' ? 'round' : 'square'}
@@ -28,14 +29,14 @@ export function ItemGrid({ items, numbered = false, ranked = false, preview = fa
                                 {numbered && (
                                     <span
                                         aria-hidden="true"
-                                        className="absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-md bg-black/65 px-1.5 text-sm font-semibold text-white"
+                                        className="absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-md bg-black/65 px-1.5 text-sm font-semibold text-white ring-1 ring-white/20"
                                     >
                                         {item.position}
                                     </span>
                                 )}
                             </span>
                             <span className="mt-2 block truncate text-sm font-semibold text-mb-text group-hover:underline">
-                                {numbered && <span className="sr-only">{ranked ? `${item.position}위` : `${item.position}번`}, </span>}
+                                {numbered && <span className="sr-only">{item.position}위, </span>}
                                 {item.title}
                             </span>
                             <span className="block truncate text-sm text-mb-text-2">
@@ -43,11 +44,12 @@ export function ItemGrid({ items, numbered = false, ranked = false, preview = fa
                                 {item.artist}
                             </span>
                         </Link>
+                        {item.note && <p className="mt-1 line-clamp-3 text-sm text-mb-text [overflow-wrap:anywhere]">{item.note}</p>}
                         {/* 링크 안에 단추를 둘 수 없어 커버와 같은 정사각 층을 겹치고 단추만 눌리게 둠 */}
                         {target && (
                             <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
                                 <span className="pointer-events-auto absolute bottom-2 right-2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 has-[[data-playing]]:opacity-100 [@media(hover:none)]:opacity-100">
-                                    <PreviewButton target={target} title={item.title} />
+                                    <PreviewButton target={target} title={item.title} className="shadow-sm ring-1 ring-black/10" />
                                 </span>
                             </div>
                         )}

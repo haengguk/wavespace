@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, Heart, Link2, ListOrdered, Lock, Music, Pencil, Share2 } from 'lucide-react'
+import { Check, Heart, Link2, ListOrdered, Lock, Music, Share2 } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import CommentSection from '../components/content/CommentSection'
-import OwnerActions from '../components/content/OwnerActions'
-import ReportButton from '../components/content/ReportButton'
+import { contentMenuItems } from '../components/content/contentMenu'
+import { DeleteConfirm } from '../components/content/OwnerActions'
+import ReportDialog from '../components/content/ReportDialog'
 import { ItemGrid, ItemRows } from '../components/lists/ListItems'
 import ListToolbar from '../components/lists/ListToolbar'
 import OtherLists from '../components/lists/OtherLists'
@@ -21,6 +22,7 @@ import {
     ExpandableComment,
     IconSwap,
     LikeIcon,
+    OverflowMenu,
     Pagination,
     RollingNumber,
     RoundButton,
@@ -34,11 +36,11 @@ import { mediaUrl } from '../utils/media'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const SHELL = 'mx-auto max-w-[1200px] px-5 md:px-10'
-// 작성자의 다른 리스트가 없어 오른쪽 칸이 비면 한 열로 접어 항목이 화면 폭을 씀
-const COLUMNS = 'grid grid-cols-1 gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,1fr)_340px] lg:[&:has(>aside:empty)]:grid-cols-1'
 const PAGE_SIZE = 30
+// 댓글 아래에 다른 리스트가 이어지므로 이만큼만 먼저 보임
+const COMMENTS_SHOWN = 5
 const VIEWS = ['grid', 'rows']
-const DEFAULTS = { sort: 'order', type: 'all', genre: 'all', year: 'all' }
+const DEFAULTS = { sort: 'order', type: 'all', genre: 'all', year: 'all', view: 'grid' }
 
 // 주소의 정렬·필터 값을 검사해 모르는 값은 기본값으로 대체
 function readFilters(params) {
@@ -99,12 +101,14 @@ function ListDetailView({ listId }) {
     const [loadError, setLoadError] = useState('')
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
+    const [reporting, setReporting] = useState(false)
     const [actionError, setActionError] = useState('')
     const [copied, setCopied] = useState(false)
     const hasListRef = useRef(false)
     const likePendingRef = useRef(false)
     const copiedTimerRef = useRef(0)
     const itemsTopRef = useRef(null)
+    const menuButtonRef = useRef(null)
     useDocumentTitle(list?.title || '리스트')
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
 
@@ -131,9 +135,8 @@ function ListDetailView({ listId }) {
     const arranged = useMemo(() => arrangeItems(items, { sort, type, genre, year }), [items, sort, type, genre, year])
     const genres = useMemo(() => genreOptions(items), [items])
     const years = useMemo(() => yearOptions(items), [items])
-    // 순위 리스트나 메모가 있는 리스트는 번호·메모가 보이는 목록이 기본, 나머지는 뮤직보드처럼 커버 격자
-    const defaultView = list?.ranked || items.some((item) => item.note) ? 'rows' : 'grid'
-    const view = VIEWS.includes(params.get('view')) ? params.get('view') : defaultView
+    // 순위 리스트든 아니든 커버 격자로 열림. 순위 리스트만 번호를 붙임
+    const view = VIEWS.includes(params.get('view')) ? params.get('view') : DEFAULTS.view
     const totalPages = Math.max(1, Math.ceil(arranged.length / PAGE_SIZE))
     const page = Math.min(Math.max(Number(params.get('page')) || 1, 1), totalPages)
     const pageItems = arranged.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
@@ -151,7 +154,7 @@ function ListDetailView({ listId }) {
         }, { replace: true })
     }
     const changeFilter = (key, value) => updateParams({ [key]: value, page: null })
-    const changeView = (value) => updateParams({ view: value }, { view: defaultView })
+    const changeView = (value) => updateParams({ view: value })
     const resetFilters = () => updateParams({ type: null, genre: null, year: null, page: null })
     const changePage = (next) => {
         updateParams({ page: next }, { page: 1 })
@@ -268,28 +271,13 @@ function ListDetailView({ listId }) {
     const isOwner = Boolean(user?.username) && user.username === list.owner.username
     const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
-    // 작성자는 편집·삭제, 다른 사람은 신고. 삭제 확인 중에는 좁은 화면 넘침을 막기 위해 편집 버튼 숨김
-    const manage = isOwner ? (
-        <>
-            {!confirmDelete && (
-                <Button variant="ghost" size="sm" to={`/lists/${list.id}/edit`}>
-                    <Pencil className="h-4 w-4" aria-hidden="true" />
-                    편집
-                </Button>
-            )}
-            <OwnerActions
-                itemLabel="리스트"
-                confirming={confirmDelete}
-                loading={deleting}
-                hideEdit
-                onRequestDelete={() => setConfirmDelete(true)}
-                onConfirmDelete={handleDelete}
-                onCancelDelete={() => setConfirmDelete(false)}
-            />
-        </>
-    ) : (
-        <ReportButton targetType="LIST" targetId={list.id} />
-    )
+    const menuItems = contentMenuItems({
+        user,
+        isOwner,
+        onEdit: () => navigate(`/lists/${list.id}/edit`),
+        onDelete: () => setConfirmDelete(true),
+        onReport: () => setReporting(true),
+    })
 
     const bannerUrl = mediaUrl(list.bannerPath)
     const thumbs = Array.from(new Set(
@@ -301,7 +289,19 @@ function ListDetailView({ listId }) {
     const top = (
         <>
             <BackButton label="리스트" onClick={goBack} />
-            <div className="-mr-3 flex flex-wrap items-center justify-end gap-1">{manage}</div>
+            <div className="-mr-3 flex flex-wrap items-center justify-end gap-1">
+                {confirmDelete ? (
+                    <DeleteConfirm
+                        itemLabel="리스트"
+                        loading={deleting}
+                        onConfirm={handleDelete}
+                        onCancel={() => setConfirmDelete(false)}
+                        returnFocusRef={menuButtonRef}
+                        // 좁은 화면에서 두 줄이 되면 질문과 단추 글자의 오른쪽 끝을 맞춤
+                        className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 max-sm:[&>span:first-child]:pr-3"
+                    />
+                ) : <OverflowMenu items={menuItems} buttonRef={menuButtonRef} />}
+            </div>
         </>
     )
 
@@ -356,13 +356,18 @@ function ListDetailView({ listId }) {
                     <LikeIcon icon={Heart} liked={list.liked} className="h-4 w-4" />
                     좋아요 <RollingNumber value={list.likeCount} />
                 </Button>
-                <RoundButton tone="cover" label={copied ? '복사됨' : '링크 복사'} onClick={copyLink} className={canShare ? 'max-lg:hidden' : ''}>
-                    <IconSwap from={Link2} to={Check} done={copied} />
-                </RoundButton>
-                {canShare && (
-                    <RoundButton tone="cover" label="공유" onClick={share} className="lg:hidden">
-                        <Share2 aria-hidden="true" />
+                {/* 이름표를 감싼 칸까지 함께 숨겨야 빈칸이 줄 간격을 차지하지 않음 */}
+                <span className={canShare ? 'max-lg:hidden' : undefined}>
+                    <RoundButton tone="cover" label={copied ? '복사됨' : '링크 복사'} onClick={copyLink}>
+                        <IconSwap from={Link2} to={Check} done={copied} />
                     </RoundButton>
+                </span>
+                {canShare && (
+                    <span className="lg:hidden">
+                        <RoundButton tone="cover" label="공유" onClick={share}>
+                            <Share2 aria-hidden="true" />
+                        </RoundButton>
+                    </span>
                 )}
                 <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
             </div>
@@ -398,75 +403,78 @@ function ListDetailView({ listId }) {
             )}
 
             <div className={SHELL}>
-                <div className={`mt-8 md:mt-10 ${COLUMNS}`}>
-                    <div className="min-w-0">
-                        <section aria-label={`${list.title} 항목`}>
-                            {items.length === 0 ? (
-                                <EmptyState
-                                    title="아직 담긴 항목이 없습니다"
-                                    description={list.private
-                                        ? '비공개 리스트라 곡이나 앨범을 담아도 나만 볼 수 있습니다.'
-                                        : '항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다.'}
-                                    actionLabel="곡·앨범 담기"
-                                    actionTo={`/lists/${list.id}/edit`}
-                                />
-                            ) : (
-                                <>
-                                    <div ref={itemsTopRef} className="scroll-mt-20">
-                                        <ListToolbar
-                                            filters={filters}
-                                            genres={genres}
-                                            years={years}
-                                            resultCount={arranged.length}
-                                            onChange={changeFilter}
-                                            onReset={resetFilters}
-                                            view={view}
-                                            onView={changeView}
-                                        />
-                                    </div>
-                                    {filtered && (
-                                        <p className="mt-2 flex items-center gap-1 text-sm text-mb-text-2" role="status">
-                                            {items.length}개 중 {arranged.length}개
-                                            <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
-                                        </p>
-                                    )}
-                                    <div className="mt-3 md:mt-4">
-                                        {arranged.length === 0 ? (
-                                            <EmptyState
-                                                title="조건에 맞는 항목이 없습니다"
-                                                description="다른 종류나 장르, 연도를 골라 보세요."
-                                                actionLabel="필터 초기화"
-                                                onAction={resetFilters}
-                                            />
-                                        ) : view === 'rows' ? (
-                                            <ItemRows items={pageItems} numbered={list.ranked} />
-                                        ) : (
-                                            <ItemGrid items={pageItems} numbered={sort === 'order'} ranked={list.ranked} preview />
-                                        )}
-                                    </div>
-                                    {totalPages > 1 && (
-                                        <div className="mt-5 md:mt-8">
-                                            <Pagination page={page} totalPages={totalPages} onChange={changePage} label="리스트 항목 페이지" />
-                                        </div>
-                                    )}
-                                </>
-                            )}
-                        </section>
-
-                        <CommentSection
-                            baseUrl={`/api/lists/${listId}`}
-                            reportType="LIST_COMMENT"
-                            count={list.commentCount}
-                            onChanged={fetchList}
-                            className="mt-12 md:mt-14"
+                <section aria-label={`${list.title} 항목`} className="mt-8 md:mt-10">
+                    {items.length === 0 ? (
+                        <EmptyState
+                            title="아직 담긴 항목이 없습니다"
+                            description={list.private
+                                ? '비공개 리스트라 곡이나 앨범을 담아도 나만 볼 수 있습니다.'
+                                : '항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다.'}
+                            actionLabel="곡·앨범 담기"
+                            actionTo={`/lists/${list.id}/edit`}
                         />
-                    </div>
+                    ) : (
+                        <>
+                            <div ref={itemsTopRef} className="scroll-mt-20">
+                                <ListToolbar
+                                    filters={filters}
+                                    genres={genres}
+                                    years={years}
+                                    resultCount={arranged.length}
+                                    onChange={changeFilter}
+                                    onReset={resetFilters}
+                                    view={view}
+                                    onView={changeView}
+                                />
+                            </div>
+                            {filtered && (
+                                <p className="mt-2 flex items-center gap-1 text-sm text-mb-text-2" role="status">
+                                    {items.length}개 중 {arranged.length}개
+                                    <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
+                                </p>
+                            )}
+                            <div className="mt-3 md:mt-4">
+                                {arranged.length === 0 ? (
+                                    <EmptyState
+                                        title="조건에 맞는 항목이 없습니다"
+                                        description="다른 종류나 장르, 연도를 골라 보세요."
+                                        actionLabel="필터 초기화"
+                                        onAction={resetFilters}
+                                    />
+                                ) : view === 'rows' ? (
+                                    <ItemRows items={pageItems} numbered={list.ranked} />
+                                ) : (
+                                    <ItemGrid items={pageItems} numbered={list.ranked && sort === 'order'} preview />
+                                )}
+                            </div>
+                            {totalPages > 1 && (
+                                <div className="mt-5 md:mt-8">
+                                    <Pagination page={page} totalPages={totalPages} onChange={changePage} label="리스트 항목 페이지" />
+                                </div>
+                            )}
+                        </>
+                    )}
+                </section>
 
-                    <aside aria-label="다른 리스트" className="min-w-0">
-                        <OtherLists key={list.id} ownerId={list.owner.id} ownerName={list.owner.username} currentId={list.id} mine={isOwner} />
-                    </aside>
-                </div>
+                <CommentSection
+                    baseUrl={`/api/lists/${listId}`}
+                    reportType="LIST_COMMENT"
+                    count={list.commentCount}
+                    onChanged={fetchList}
+                    foldAt={COMMENTS_SHOWN}
+                    className="mt-12 md:mt-14"
+                />
+
+                <OtherLists
+                    key={list.id}
+                    ownerId={list.owner.id}
+                    ownerName={list.owner.username}
+                    currentId={list.id}
+                    mine={isOwner}
+                    className="mt-12 md:mt-14"
+                />
             </div>
+            {reporting && <ReportDialog targetType="LIST" targetId={list.id} onClose={() => setReporting(false)} />}
         </div>
     )
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
@@ -25,7 +26,8 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 
 // 게시글·리스트 공용 댓글 영역. baseUrl 아래 /comments 를 쓰며, 댓글 좋아요는 withLikes 일 때만 그림.
 // onChanged 는 댓글을 더하거나 지운 뒤 부모가 댓글 수를 다시 읽도록 알림.
-export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, className = 'mt-5 md:mt-8' }) {
+// foldAt 은 처음에 보일 댓글 수. 댓글 아래에 다른 내용이 이어지는 화면에서 나머지를 '댓글 더 보기'로 접음.
+export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, foldAt = 0, className = 'mt-5 md:mt-8' }) {
     const navigate = useNavigate()
     const location = useLocation()
     const navigationType = useNavigationType()
@@ -48,8 +50,11 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const [commentActionLoadingId, setCommentActionLoadingId] = useState(null)
     const [confirmCommentDeleteId, setConfirmCommentDeleteId] = useState(null)
     const [commentError, setCommentError] = useState('')
+    const [unfolded, setUnfolded] = useState(false)
 
     const commentsUrl = `${baseUrl}/comments`
+    // 특정 댓글을 가리키는 주소로 들어오면 접지 않음
+    const folded = foldAt > 0 && !unfolded && !COMMENT_ANCHOR.test(location.hash) && comments.length > foldAt
     const goLogin = () => navigate('/login', { state: { from: location } })
 
     // 더 보기로 늘린 범위를 유지하려고 지금까지 읽은 페이지 수만큼 다시 요청
@@ -90,6 +95,12 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             loadingMoreRef.current = false
         }
     }, [commentsUrl])
+
+    // 누른 단추가 사라져도 이어 읽을 수 있도록 새로 보이는 첫 댓글로 초점 이동
+    const unfold = () => {
+        flushSync(() => setUnfolded(true))
+        document.getElementById(`comment-${comments[foldAt].id}`)?.focus({ preventScroll: true })
+    }
 
     useEffect(() => {
         fetchComments()
@@ -227,6 +238,8 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         }
 
         setComments((prev) => [...prev, optimisticComment])
+        // 새 댓글은 맨 뒤라 접혀 있으면 보이지 않음
+        setUnfolded(true)
         const commentToSubmit = newComment
         setNewComment('')
         setCommentError('')
@@ -337,8 +350,8 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             {comments.length > 0 ? (
                 // 댓글은 타일이 아니라 흰 바탕 + 헤어라인 줄 목록
                 <ul className="mt-4 divide-y divide-mb-border border-y border-mb-border">
-                    {comments.map((comment) => (
-                        <li key={comment.id} id={`comment-${comment.id}`} className="mb-anchor scroll-mt-24 px-1 py-4">
+                    {(folded ? comments.slice(0, foldAt) : comments).map((comment, index) => (
+                        <li key={comment.id} id={`comment-${comment.id}`} tabIndex={foldAt > 0 && index === foldAt ? -1 : undefined} className="mb-anchor scroll-mt-24 px-1 py-4">
                             <div className="flex items-center gap-2">
                                 <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
                                     <Avatar name={comment.username || WITHDRAWN_NAME} path={comment.avatarPath} size={32} />
@@ -403,9 +416,9 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                 // 입력 타일 바로 아래라 타일을 하나 더 쌓지 않고 한 줄 안내
                 !commentsFailed && <p className="mt-4 text-body text-mb-text-2">아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.</p>
             )}
-            {!commentsLast && (
-                <div className="mt-3 flex justify-center">
-                    <Button variant="secondary" onClick={loadMoreComments}>댓글 더 보기</Button>
+            {(folded || !commentsLast) && (
+                <div className="mt-4 flex justify-center">
+                    <Button variant="secondary" onClick={folded ? unfold : loadMoreComments}>댓글 더 보기</Button>
                 </div>
             )}
         </section>

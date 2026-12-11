@@ -102,3 +102,50 @@ describe('CommentSection 댓글 작성 실패', () => {
         expect(await screen.findByText('댓글을 남기지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
     })
 })
+
+describe('CommentSection 댓글 접기', () => {
+    const MANY = Array.from({ length: 7 }, (_, index) => ({ ...COMMENTS[0], id: index + 1, content: `댓글 본문 ${index + 1}` }))
+    const renderFolded = (options) => {
+        api.get.mockResolvedValue({ data: { content: MANY, last: true } })
+        return renderWithProviders(
+            <CommentSection baseUrl="/api/lists/3" reportType="LIST_COMMENT" foldAt={5} />,
+            { user: { id: 1, username: 'me' }, ...options },
+        )
+    }
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('처음에는 정한 수만 보이고, 더 보기를 누르면 나머지를 펼쳐 이어지는 댓글로 초점을 옮김', async () => {
+        const { events } = renderFolded()
+
+        expect(await screen.findByText('댓글 본문 5')).toBeInTheDocument()
+        expect(screen.queryByText('댓글 본문 6')).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '댓글 더 보기' }))
+        expect(screen.getByText('댓글 본문 7')).toBeInTheDocument()
+        expect(screen.getByText('댓글 본문 6').closest('li')).toHaveFocus()
+        expect(screen.queryByRole('button', { name: '댓글 더 보기' })).not.toBeInTheDocument()
+        expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('접힌 동안 댓글을 남기면 펼쳐서 새 댓글을 보임', async () => {
+        api.post.mockResolvedValue({ data: { ...COMMENTS[0], id: 8, content: '새로 남긴 댓글', username: 'me' } })
+        const { events } = renderFolded()
+        await screen.findByText('댓글 본문 5')
+
+        await events.type(screen.getByRole('textbox', { name: '댓글' }), '새로 남긴 댓글')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(await screen.findByText('새로 남긴 댓글', { selector: 'p' })).toBeInTheDocument()
+    })
+
+    it('특정 댓글을 가리키는 주소로 들어오면 접지 않음', async () => {
+        Element.prototype.scrollIntoView = vi.fn()
+        renderFolded({ route: '/lists/3#comment-7' })
+
+        expect(await screen.findByText('댓글 본문 7')).toBeInTheDocument()
+    })
+})
