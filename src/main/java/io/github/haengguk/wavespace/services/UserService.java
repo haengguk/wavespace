@@ -18,6 +18,7 @@ import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.FollowRepository;
+import io.github.haengguk.wavespace.repositories.MusicListRepository;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
 import io.github.haengguk.wavespace.models.Review;
@@ -68,6 +69,7 @@ public class UserService {
     private final ListenLaterRepository listenLaterRepository;
     private final SongLikeRepository songLikeRepository;
     private final FollowRepository followRepository;
+    private final MusicListRepository musicListRepository;
     private final UsernameService usernameService;
     private final Clock clock;
     private final ArtistMediaResolver artistMedia;
@@ -86,6 +88,7 @@ public class UserService {
             ListenLaterRepository listenLaterRepository,
             SongLikeRepository songLikeRepository,
             FollowRepository followRepository,
+            MusicListRepository musicListRepository,
             UsernameService usernameService,
             Clock clock,
             ArtistMediaResolver artistMedia,
@@ -102,6 +105,7 @@ public class UserService {
         this.listenLaterRepository = listenLaterRepository;
         this.songLikeRepository = songLikeRepository;
         this.followRepository = followRepository;
+        this.musicListRepository = musicListRepository;
         this.usernameService = usernameService;
         this.clock = clock;
         this.artistMedia = artistMedia;
@@ -231,6 +235,7 @@ public class UserService {
     private UserResponseDto toMyInfo(User user) {
         return UserResponseDto.from(user, listenRepository.countByUserId(user.getId()),
                 listenLaterRepository.countByUserId(user.getId()),
+                countVisibleLists(user.getId(), user.getId()),
                 userIdentityRepository.findLinkedProviderNames(user.getId()),
                 emailVerificationPolicy.isPending(user));
     }
@@ -276,7 +281,15 @@ public class UserService {
                 followRepository.countFollowing(userId),
                 listenRepository.countByUserId(userId),
                 listenLaterRepository.countByUserId(userId),
+                countVisibleLists(userId, viewerId),
                 followedByMe);
+    }
+
+    // 프로필의 리스트 탭과 같은 기준. 본인은 빈 리스트와 비공개 리스트도 봄
+    private long countVisibleLists(Long userId, Long viewerId) {
+        return userId.equals(viewerId)
+                ? musicListRepository.countByUserIdAndDeletedAtIsNull(userId)
+                : musicListRepository.countPublicByOwner(userId);
     }
 
     @Transactional(readOnly = true)

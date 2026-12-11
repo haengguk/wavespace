@@ -17,6 +17,7 @@ import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
+import io.github.haengguk.wavespace.repositories.MusicListRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
 import io.github.haengguk.wavespace.repositories.ReviewLikeRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
@@ -70,6 +71,8 @@ class UserServiceActivityTests {
     private ListenRepository listenRepository;
     @Mock
     private SongLikeRepository songLikeRepository;
+    @Mock
+    private MusicListRepository musicListRepository;
     @Mock
     private UsernameService usernameService;
     @Mock

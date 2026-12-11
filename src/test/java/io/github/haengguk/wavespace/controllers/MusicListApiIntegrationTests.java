@@ -546,6 +546,28 @@ class MusicListApiIntegrationTests {
     }
 
     @Test
+    void 프로필의_리스트_수는_보는_사람에게_보이는_리스트만_센다() throws Exception {
+        createList(owner, "아직 비어 있음");
+        long hiddenId = createList(owner, "혼자 듣기");
+        addItem(owner, hiddenId, "SONG", base + 1);
+        mockMvc.perform(authorized(put("/api/lists/" + hiddenId), owner, "{\"title\":\"혼자 듣기\",\"private\":true}"))
+                .andExpect(status().isOk());
+        long publicId = createList(owner, "함께 듣기");
+        addItem(owner, publicId, "SONG", base + 2);
+
+        String profile = "/api/users/" + owner.getId();
+        mockMvc.perform(get(profile)).andExpect(jsonPath("$.listCount").value(1));
+        mockMvc.perform(authorized(get(profile), other, null)).andExpect(jsonPath("$.listCount").value(1));
+        mockMvc.perform(authorized(get(profile), owner, null)).andExpect(jsonPath("$.listCount").value(3));
+        mockMvc.perform(authorized(get("/api/users/me"), owner, null)).andExpect(jsonPath("$.listCount").value(3));
+
+        mockMvc.perform(authorized(delete("/api/lists/" + publicId), owner, null)).andExpect(status().isNoContent());
+
+        mockMvc.perform(get(profile)).andExpect(jsonPath("$.listCount").value(0));
+        mockMvc.perform(authorized(get("/api/users/me"), owner, null)).andExpect(jsonPath("$.listCount").value(2));
+    }
+
+    @Test
     void 프로필에_고정한_리스트는_최근_고정순으로_앞에_놓이고_3개까지만_고정된다() throws Exception {
         long oldest = createList(owner, "오래된 리스트");
         long first = createList(owner, "먼저 고정");

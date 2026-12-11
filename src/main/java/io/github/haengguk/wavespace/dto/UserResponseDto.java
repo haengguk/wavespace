@@ -34,8 +34,9 @@ public class UserResponseDto {
     private List<String> preferredGenres;
     private long listenCount;
     private long listenLaterCount;
+    private long listCount;
 
-    public static UserResponseDto from(User user, long listenCount, long listenLaterCount,
+    public static UserResponseDto from(User user, long listenCount, long listenLaterCount, long listCount,
             List<String> linkedProviders, boolean emailVerificationPending) {
         UserResponseDto dto = new UserResponseDto();
         dto.setId(user.getId());
@@ -53,6 +54,7 @@ public class UserResponseDto {
         dto.setLinkedProviders(linkedProviders);
         dto.setListenCount(listenCount);
         dto.setListenLaterCount(listenLaterCount);
+        dto.setListCount(listCount);
         // 선택지 순서로 정렬해 응답을 안정적으로 유지
         dto.setPreferredGenres(Arrays.stream(PreferredGenre.values())
                 .filter(user.getPreferredGenres()::contains)
