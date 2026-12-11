@@ -1,46 +1,14 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight, Compass, ListPlus, LoaderCircle, Search, X } from 'lucide-react'
-import api from '../../api/axios'
-import { useToast } from '../../context/toastState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { logError } from '../../utils/logError'
-import { notifyReviewSaved } from '../../utils/reviewEvents'
-import { CoverArt, DialogShell, ErrorNotice, ReviewDialog, Skeleton } from '../ui'
+import { loadMyStatus, songPayload } from '../../utils/musicReview'
+import MusicReviewDialog from '../review/MusicReviewDialog'
+import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
 
 const ICON_BUTTON = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'
 const SHORTCUT = 'flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mb-surface-2 px-3 text-title font-semibold text-mb-text hover:bg-mb-border'
-
-const yearOf = (date) => (date ? new Date(date).getFullYear() : null)
-
-// 내부 곡과 iTunes 곡의 필드 이름이 달라 리뷰 등록 형식으로 맞춤
-const songPayload = (raw = {}) => ({
-    itunesTrackId: raw.itunesTrackId || raw.trackId || null,
-    title: raw.title || raw.trackName,
-    artist: raw.artist || raw.artistName,
-    album: raw.album || raw.collectionName,
-    imageUrl: raw.imageUrl || raw.artworkUrl100,
-    releaseYear: raw.releaseYear || yearOf(raw.releaseDate),
-    genre: raw.genre || raw.primaryGenreName,
-})
-
-const notFoundAsNull = (error) => {
-    if (error.response?.status === 404) return null
-    throw error
-}
-
-// 이미 평가한 대상이면 새로 쓰지 않고 수정으로 열도록 내 리뷰를 함께 확인. 아직 저장되지 않은 곡은 리뷰도 없음
-async function loadMyStatus(option) {
-    if (option.kind === 'album') {
-        const { data } = await api.get(`/api/albums/${option.itunesId}/status`)
-        return { myReview: data?.myReview ?? null, listenCount: data?.listenCount ?? 0 }
-    }
-    const songId = option.raw?.id
-        ?? (await api.get(`/api/songs/itunes/${option.itunesId}`).then((response) => response.data?.id).catch(notFoundAsNull))
-    if (!songId) return { myReview: null, listenCount: 0 }
-    const { data } = await api.get(`/api/songs/${songId}/status`)
-    return { myReview: data?.myReview ?? null, listenCount: data?.listenCount ?? 0 }
-}
 
 function ResultRow({ option, busy, disabled, onPick }) {
     return (
@@ -200,11 +168,8 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
 // 홈에서 바로 평가: 곡·앨범을 고르면 그 자리에서 평가 창으로 넘어감. 이미 평가했으면 수정으로 엶
 export default function QuickReviewDialog({ onClose }) {
     const navigate = useNavigate()
-    const toast = useToast()
     const [query, setQuery] = useState('')
     const [picked, setPicked] = useState(null)
-    // 평가 창이 닫힌 뒤 띄워야 배경막 아래에 가려지지 않음
-    const pendingToastRef = useRef(null)
 
     const handlePick = (option) => {
         if (option.kind === 'song' && !songPayload(option.raw).itunesTrackId) {
@@ -216,64 +181,9 @@ export default function QuickReviewDialog({ onClose }) {
         setPicked(option)
     }
 
-    const submit = async (rating, comment, listen, headline) => {
-        const { myReview } = picked
-        const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
-        let reviewId = myReview?.id
-        try {
-            if (myReview) {
-                await api.put(`/api/reviews/${myReview.id}`, { rating, headline, comment })
-            } else if (picked.kind === 'album') {
-                reviewId = (await api.post(`/api/albums/${picked.itunesId}/reviews`, { rating, headline, comment, ...listenFields })).data?.id
-            } else {
-                reviewId = (await api.post('/api/reviews', { ...songPayload(picked.raw), rating, headline, comment, ...listenFields })).data?.id
-            }
-        } catch (error) {
-            logError('Quick review submit failed', error)
-            return error.response?.data?.message
-                || (myReview ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-        }
-        notifyReviewSaved()
-        pendingToastRef.current = {
-            message: myReview ? '평가를 수정했습니다.' : listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
-            action: reviewId ? { label: '리뷰 보기', to: `/reviews/${reviewId}` } : undefined,
-        }
-        return ''
-    }
-
-    const closeAll = () => {
-        if (pendingToastRef.current) {
-            toast(pendingToastRef.current.message, { action: pendingToastRef.current.action })
-            pendingToastRef.current = null
-        }
-        onClose()
-    }
-
     if (!picked) {
         return <MusicPicker query={query} onQueryChange={setQuery} onPick={handlePick} onClose={onClose} />
     }
 
-    const isAlbum = picked.kind === 'album'
-    const artist = isAlbum ? picked.raw?.artistName : picked.artist
-    const year = isAlbum ? yearOf(picked.raw?.releaseDate) : null
-    return (
-        <ReviewDialog
-            key={picked.key}
-            title={picked.myReview ? '평가 수정' : '평가 남기기'}
-            target={{
-                cover: picked.cover?.replace('100x100', '300x300'),
-                title: picked.title,
-                sub: [artist, isAlbum ? '앨범' : '곡', year].filter(Boolean).join(' · '),
-            }}
-            placeholder={isAlbum ? '이 앨범에 대한 생각을 남겨 주세요.' : '이 곡에 대한 생각을 남겨 주세요.'}
-            initialRating={Number(picked.myReview?.rating) || 0}
-            initialHeadline={picked.myReview?.headline || ''}
-            initialComment={picked.myReview?.comment || ''}
-            submitLabel={picked.myReview ? '저장' : '평가 등록'}
-            listenOption={picked.myReview ? null : { defaultRelisten: picked.listenCount > 0 }}
-            onBack={() => setPicked(null)}
-            onSubmit={submit}
-            onClose={closeAll}
-        />
-    )
+    return <MusicReviewDialog picked={picked} onBack={() => setPicked(null)} onClose={onClose} />
 }
