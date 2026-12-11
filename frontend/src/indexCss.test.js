@@ -43,12 +43,14 @@ describe('index.css 들은 날 달력', () => {
     })
 })
 
-describe('index.css 아티스트 사진 띠 막', () => {
-    it('모바일은 이름 높이만 받치는 짧은 막, 768px 이상은 240px 막이고 평가 묶음 높이까지 늘리지 않음', () => {
+describe('index.css 아티스트 사진 머리 막', () => {
+    it('상단 막대·뒤로 줄(120px)과 평가 묶음(280px) 높이까지 흰 글자 4.5:1이 되는 검정 0.56 이상', () => {
         const base = block(/\n\.mb-banner-scrim \{([^}]*)\}/)
-        expect(base).toMatch(/height: 170px;/)
-        const md = block(/@media \(min-width: 768px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
-        expect(md).toMatch(/height: 240px;/)
-        expect(INDEX_CSS).not.toMatch(/\.mb-banner-scrim \{[^}]*height: 320px/)
+        expect(base).toMatch(/rgb\(0 0 0 \/ 0\.56\) 120px/)
+        // 사진 아래 끝은 이어지는 머리 색과 같은 색
+        expect(base).toMatch(/var\(--mb-cover\) 100%/)
+        const lg = block(/@media \(min-width: 1024px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
+        expect(lg).toMatch(/rgb\(0 0 0 \/ 0\.56\) 120px/)
+        expect(lg).toMatch(/rgb\(0 0 0 \/ 0\.6\) calc\(100% - 280px\)/)
     })
 })

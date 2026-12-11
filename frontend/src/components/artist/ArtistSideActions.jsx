@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Check, Clock, Disc3, Link2, PencilLine, Play, Share2 } from 'lucide-react'
+import { Check, Clock, Disc3, Link2, Play, Share2 } from 'lucide-react'
 import { addListenLater, removeListenLater } from '../../api/listens'
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
@@ -16,10 +16,10 @@ const COPIED_MS = 2000
 const artistShareUrl = (artistName, artistId) =>
     `${window.location.origin}/artists/${encodeURIComponent(artistName)}${artistId ? `?id=${artistId}` : ''}`
 
-// 아티스트 사이드 상호작용: 내 행동(리뷰·나중에 듣기·리스트) → 듣기 → 바깥으로(복사·공유).
+// 아티스트 사이드 상호작용: 내 행동(나중에 듣기·리스트) → 듣기 → 바깥으로(복사·공유).
 // artistId: 확인된 iTunes 아티스트 ID, idSettled: 프로필 조회가 끝나 ID 확인 여부가 정해진 상태,
 // preview: useArtistPreview 결과. 미리듣기 출처를 표기하는 정보 카드와 공유
-export default function ArtistSideActions({ artistName, artistId, idSettled, preview, reviews }) {
+export default function ArtistSideActions({ artistName, artistId, idSettled, preview }) {
     const { user } = useAuth()
     const player = usePlayer()
     const toast = useToast()
@@ -109,16 +109,8 @@ export default function ArtistSideActions({ artistName, artistId, idSettled, pre
         setListDialogOpen(true)
     }
 
-    const writeLabel = !user ? '로그인하고 평가하기' : reviews.myReview ? '내 평가 수정' : '리뷰 쓰기'
-
+    // 평가는 머리의 주 단추가 맡아 여기서는 빼고 나머지 동작만
     const items = [
-        {
-            key: 'review',
-            label: writeLabel,
-            leading: <PencilLine className="h-4 w-4" aria-hidden="true" />,
-            onClick: reviews.openDialog,
-            disabled: !artistId,
-        },
         {
             key: 'listenLater',
             label: listenLater ? '나중에 듣기 해제' : '나중에 듣기',

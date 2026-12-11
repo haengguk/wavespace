@@ -12,7 +12,7 @@ export default function ConcertRow({ concert }) {
         <li>
             <Link
                 to={`/concerts/${concert.kopisId}`}
-                className="mb-more flex items-center gap-4 px-4 py-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
+                className="mb-more flex items-center gap-4 px-1 py-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
             >
                 <ConcertPoster src={concert.posterUrl} className="w-14 shrink-0" />
                 <span className="min-w-0 flex-1">

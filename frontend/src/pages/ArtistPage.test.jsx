@@ -62,7 +62,9 @@ describe('ArtistPage 사이드', () => {
 
         const list = await actions()
         // 아티스트 ID·미리듣기 조회가 끝나기 전에는 같은 이름의 비활성 버튼이 먼저 그려지므로 활성화까지 대기
-        await waitFor(() => expect(list.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled())
+        // 평가는 머리 주 단추 하나만, 사이드 목록에는 두지 않음
+        await waitFor(() => expect(screen.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled())
+        expect(list.queryByRole('button', { name: '로그인하고 평가하기' })).toBeNull()
         await waitFor(() => expect(list.getByRole('button', { name: '대표곡 미리듣기' })).toBeEnabled())
         expect(list.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
         expect(screen.getByRole('link', { name: 'Apple Music에서 듣기' })).toHaveAttribute('href', 'https://music.apple.com/kr/artist/123')
@@ -80,7 +82,8 @@ describe('ArtistPage 사이드', () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 둘')
 
-        await events.click((await actions()).getByRole('button', { name: '로그인하고 평가하기' }))
+        await actions()
+        await events.click(screen.getByRole('button', { name: '로그인하고 평가하기' }))
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from.pathname).toBe(`/artists/${encodeURIComponent('가수 둘')}`)
@@ -90,8 +93,8 @@ describe('ArtistPage 사이드', () => {
         mockApi({ '/ratings': { data: { reviewCount: 1, averageRating: 4, distribution, myReview: { id: 7, rating: 4 } } } })
         renderArtist('가수 셋', { user: { username: 'me' } })
 
-        const list = await actions()
-        await waitFor(() => expect(list.getByRole('button', { name: '내 평가 수정' })).toBeEnabled())
+        await actions()
+        await waitFor(() => expect(screen.getByRole('button', { name: '내 평가 수정' })).toBeEnabled())
         // 머리 숫자 이름은 곡·앨범 RatingPanel과 같게
         expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(expect.arrayContaining(['총 리뷰', '평균 평점', '내 평점']))
         expect(screen.queryByText('아티스트 평가')).toBeNull()
@@ -146,32 +149,19 @@ describe('ArtistPage 사이드', () => {
 
         const myStat = (await screen.findByText('내 평점')).parentElement
         const [emptyLayer, fillLayer] = myStat.querySelectorAll('svg')
-        expect(emptyLayer).toHaveClass('fill-mb-border', 'text-mb-input-border')
+        expect(emptyLayer).toHaveClass('fill-transparent', 'text-mb-text-2')
         expect(fillLayer.style.clipPath).toBe('inset(0 100% 0 0)')
     })
 
-    it('사진 띠 위 빈 별은 흰 외곽선을 라벨만큼 밝게 둠', async () => {
-        mockApi({ '/profile': { data: { itunesArtistId: 123, imageStatus: 'NONE', banner: BANNER } } })
-        renderArtist('가수 띠빈별', { user: { username: 'me' } })
-
-        // 띠 위(lg 이상)와 띠 아래(lg 미만) 두 벌을 그리고 CSS로 하나만 보임
-        await waitFor(() => expect(screen.getAllByText('내 평점')).toHaveLength(2))
-        const onImage = screen.getAllByText('내 평점')
-            .map((term) => term.parentElement.querySelector('svg'))
-            .find((svg) => svg.classList.contains('text-white/80'))
-        expect(onImage).toHaveClass('fill-white/15')
-        expect(onImage).not.toHaveClass('text-white/30')
-    })
-
-    it('사진 띠가 있어도 뒤로 단추는 띠 아래가 아니라 머리말 위', async () => {
+    it('배경 사진이 있으면 뒤로 단추도 곡·앨범 상세처럼 사진 머리 안, 평가 묶음은 한 벌', async () => {
         mockApi({ '/profile': { data: { itunesArtistId: 123, imageStatus: 'NONE', banner: BANNER } } })
         const { container } = renderArtist('가수 띠뒤로')
 
         await waitFor(() => expect(container.querySelector('img[srcset]')).not.toBeNull())
-        const back = screen.getByRole('button', { name: '뒤로' })
-        const banner = container.querySelector('img[srcset]')
-        expect(back.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        expect(screen.getAllByRole('button', { name: '뒤로' })).toHaveLength(1)
+        const head = container.querySelector('.mb-cover-head')
+        expect(head).toContainElement(container.querySelector('img[srcset]'))
+        expect(head).toContainElement(screen.getByRole('button', { name: '뒤로' }))
+        expect(screen.getAllByText('내 평점')).toHaveLength(1)
     })
 
     it('비로그인으로 히어로 별을 누르면 로그인 화면으로 이동', async () => {
@@ -193,7 +183,7 @@ describe('ArtistPage 사이드', () => {
 
         expect(await screen.findByText('아티스트를 확인하지 못해 리뷰를 쓰거나 담을 수 없습니다.')).toBeInTheDocument()
         const list = await actions()
-        expect(list.getByRole('button', { name: '로그인하고 평가하기' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: '로그인하고 평가하기' })).toBeDisabled()
         expect(list.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
         expect(list.getByRole('button', { name: '리스트에 담기' })).toBeDisabled()
         expect(list.getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()

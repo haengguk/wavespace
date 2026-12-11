@@ -33,8 +33,9 @@ export const artistBannerSrcSet = (banner) => {
     return BANNER_WIDTHS.map((width) => `${commonsPhotoUrl(banner.fileName, width)} ${width}w`).join(', ')
 }
 
-// 자동으로 고른 배경은 사진마다 초점 정보가 없어 얼굴이 많이 오는 위쪽 20%를 기준점으로. 관리자 지정만 저장값 사용
-export const AUTO_BANNER_FOCUS_Y = 20
+// 자동으로 고른 배경은 사진마다 초점 정보가 없어 얼굴이 많이 오는 위쪽을 기준점으로. 관리자 지정만 저장값 사용.
+// 사진 맨 위 약 120px가 상단 막대·뒤로 줄에 덮이므로 얼굴이 그 아래로 내려오게 8%
+export const AUTO_BANNER_FOCUS_Y = 8
 export const bannerFocusY = (banner) => (banner?.source === 'MANUAL'
     ? Math.min(100, Math.max(0, banner.focusY ?? AUTO_BANNER_FOCUS_Y))
     : AUTO_BANNER_FOCUS_Y)
