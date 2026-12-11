@@ -20,6 +20,7 @@ import org.mockito.quality.Strictness;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -72,6 +73,19 @@ class ArtistSongServiceTests {
         assertThat(response.songs().get(1).reviewCount()).isEqualTo(3);
         // 캐시된 조회 결과는 그대로
         assertThat(airbag.getReviewCount()).isZero();
+    }
+
+    @Test
+    void 인기_곡은_앞의_100곡까지고_곡_찾기는_받은_곡을_모두_준다() {
+        ItunesResultDto[] results = IntStream.rangeClosed(0, 130)
+                .mapToObj(number -> number == 0 ? artist("Radiohead")
+                        : track((long) number, "Song " + number, "Radiohead", ARTIST_ID))
+                .toArray(ItunesResultDto[]::new);
+        lookup(results);
+
+        assertThat(artistSongService.getSongs(ARTIST_ID).songs()).hasSize(100);
+        assertThat(artistSongService.getAllSongs(ARTIST_ID)).hasSize(130)
+                .last().extracting(ArtistSongResponseDto::title).isEqualTo("Song 130");
     }
 
     @Test

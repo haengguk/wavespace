@@ -33,7 +33,8 @@ public class ItunesClient {
     // 아티스트 화면 앨범 목록. lookup limit의 최댓값
     private static final int ARTIST_ALBUM_LIMIT = 200;
     // 아티스트 인기 곡 전체 화면. 그 뒤로는 컴필레이션 중복이 대부분
-    private static final int ARTIST_SONG_LIMIT = 100;
+    // iTunes가 한 번에 주는 최대치
+    private static final int ARTIST_SONG_LIMIT = 200;
     // 같은 곡이 다른 음반으로 겹쳐 오므로 디깅 대표곡 10곡보다 넉넉히. limit는 아티스트마다 적용
     private static final int ARTIST_TOP_TRACK_LIMIT = 25;
 

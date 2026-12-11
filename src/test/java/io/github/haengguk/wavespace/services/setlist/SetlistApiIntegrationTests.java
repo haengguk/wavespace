@@ -1,6 +1,9 @@
 package io.github.haengguk.wavespace.services.setlist;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.haengguk.wavespace.dto.ArtistSongResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.Concert;
 import io.github.haengguk.wavespace.models.ConcertListing;
@@ -9,6 +12,7 @@ import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.ConcertRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.services.ArtistSongService;
 import io.github.haengguk.wavespace.support.AuthTestClient;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +56,8 @@ class SetlistApiIntegrationTests {
 
     @MockitoBean
     private SetlistFmClient setlistFmClient;
+    @MockitoBean
+    private ArtistSongService artistSongService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -70,8 +76,9 @@ class SetlistApiIntegrationTests {
 
     @BeforeEach
     void setUp() {
-        reset(setlistFmClient);
+        reset(setlistFmClient, artistSongService);
         when(setlistFmClient.configured()).thenReturn(true);
+        when(artistSongService.getAllSongs(any())).thenReturn(List.of());
     }
 
     @Test
@@ -129,6 +136,7 @@ class SetlistApiIntegrationTests {
                 .andExpect(jsonPath("$.id").value(setlistId))
                 .andExpect(jsonPath("$.eventDate").value("2026-11-21"))
                 .andExpect(jsonPath("$.artist.mbid").value(mbid))
+                .andExpect(jsonPath("$.artist.itunesArtistId").value(artist.getItunesArtistId()))
                 .andExpect(jsonPath("$.countryName").value("Japan"))
                 .andExpect(jsonPath("$.info").value("BIG VOID was played one more time"))
                 .andExpect(jsonPath("$.sets[0].songs[0].name").value("Crybaby"))
@@ -142,6 +150,53 @@ class SetlistApiIntegrationTests {
                 .andExpect(jsonPath("$.sets[0].songs[3].itunesTrackId").value(nullValue()))
                 .andExpect(jsonPath("$.sets[1].encore").value(1))
                 .andExpect(jsonPath("$.sets[1].songs[0].withArtistName").value("Guest"));
+    }
+
+    @Test
+    void 저장되지_않은_곡은_iTunes_곡_목록에서_찾아_미리듣기와_함께_연결하고_저장된_곡이_먼저다() throws Exception {
+        String mbid = UUID.randomUUID().toString();
+        Artist artist = savedArtist(mbid);
+        long crybaby = saveSong(artist, "Crybaby");
+        jdbcTemplate.update("update songs set average_rating = 4.5, review_count = 2 where itunes_track_id = ?",
+                crybaby);
+        // 같은 제목의 저장된 곡이 있는 Crybaby는 다른 판이 목록에 있어도 저장된 곡으로
+        when(artistSongService.getAllSongs(artist.getItunesArtistId())).thenReturn(List.of(
+                listed(crybaby, "Crybaby"), listed(900L, "Crybaby"), listed(901L, "NO PAIN (Remastered)"),
+                listed(902L, "No Pain"), listed(903L, "Bye, Summer")));
+        String setlistId = newSetlistId();
+        when(setlistFmClient.setlist(setlistId)).thenReturn(Optional.of(setlist(mbid, setlistId)));
+
+        perform(get("/api/setlists/{id}", setlistId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sets[0].songs[0].itunesTrackId").value(crybaby))
+                .andExpect(jsonPath("$.sets[0].songs[0].previewUrl").value(previewUrl(crybaby)))
+                .andExpect(jsonPath("$.sets[0].songs[0].averageRating").value(4.5))
+                .andExpect(jsonPath("$.sets[0].songs[0].reviewCount").value(2))
+                // 어디에도 없는 곡과 커버곡은 그대로 비어 있음
+                .andExpect(jsonPath("$.sets[0].songs[1].itunesTrackId").value(nullValue()))
+                .andExpect(jsonPath("$.sets[0].songs[1].previewUrl").value(nullValue()))
+                .andExpect(jsonPath("$.sets[0].songs[3].itunesTrackId").value(nullValue()))
+                // 판본 꼬리가 붙은 곡보다 제목이 정확히 같은 곡
+                .andExpect(jsonPath("$.sets[1].songs[0].itunesTrackId").value(902))
+                .andExpect(jsonPath("$.sets[1].songs[0].previewUrl").value(previewUrl(902L)))
+                .andExpect(jsonPath("$.sets[1].songs[0].reviewCount").value(0));
+    }
+
+    @Test
+    void iTunes가_실패해도_저장된_곡은_연결해_세트리스트를_보여_준다() throws Exception {
+        String mbid = UUID.randomUUID().toString();
+        Artist artist = savedArtist(mbid);
+        long crybaby = saveSong(artist, "Crybaby");
+        when(artistSongService.getAllSongs(artist.getItunesArtistId()))
+                .thenThrow(new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE, "iTunes 조회 실패"));
+        String setlistId = newSetlistId();
+        when(setlistFmClient.setlist(setlistId)).thenReturn(Optional.of(setlist(mbid, setlistId)));
+
+        perform(get("/api/setlists/{id}", setlistId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sets[0].songs[0].itunesTrackId").value(crybaby))
+                .andExpect(jsonPath("$.sets[0].songs[0].previewUrl").value(nullValue()))
+                .andExpect(jsonPath("$.sets[0].songs[1].itunesTrackId").value(nullValue()));
     }
 
     @Test
@@ -159,6 +214,8 @@ class SetlistApiIntegrationTests {
                 .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.setlists", hasSize(1)))
                 .andExpect(jsonPath("$.setlists[0].artist.itunesArtistId").value(artist.getItunesArtistId()))
+                .andExpect(jsonPath("$.setlists[0].artistUrl")
+                        .value("https://www.setlist.fm/setlists/silica-gel-5bfc9394.html"))
                 .andExpect(jsonPath("$.setlists[0].setlist.eventDate").value(day.toString()));
     }
 
@@ -292,6 +349,15 @@ class SetlistApiIntegrationTests {
         song.setItunesArtistId(artist.getItunesArtistId());
         songRepository.saveAndFlush(song);
         return trackId;
+    }
+
+    private static ArtistSongResponseDto listed(long trackId, String title) {
+        return new ArtistSongResponseDto(null, trackId, title, "세트리스트 가수", "앨범", null, null, "Rock", 2026,
+                200_000, previewUrl(trackId), 0.0, 0);
+    }
+
+    private static String previewUrl(long trackId) {
+        return "https://audio.example.test/" + trackId + ".m4a";
     }
 
     private static String newSetlistId() {

@@ -25,6 +25,7 @@ public class ArtistSongService {
 
     private static final String KR_STORE = "KR";
     private static final String ARTIST_WRAPPER = "artist";
+    private static final int POPULAR_LIMIT = 100;
 
     private static final Comparator<Song> BEST_RATED_FIRST = Comparator
             .comparingDouble(Song::getAverageRating).reversed()
@@ -42,8 +43,17 @@ public class ArtistSongService {
         this.artistRepository = artistRepository;
     }
 
-    // iTunes가 실패해도 저장된 곡이 있으면 그 곡만으로 화면을 채움
     public ArtistSongsResponseDto getSongs(Long itunesArtistId) {
+        return songs(itunesArtistId, POPULAR_LIMIT);
+    }
+
+    // 제목으로 곡을 찾는 곳(세트리스트)을 위해 iTunes가 준 곡 모두
+    public List<ArtistSongResponseDto> getAllSongs(Long itunesArtistId) {
+        return songs(itunesArtistId, Integer.MAX_VALUE).songs();
+    }
+
+    // iTunes가 실패해도 저장된 곡이 있으면 그 곡만으로 화면을 채움
+    private ArtistSongsResponseDto songs(Long itunesArtistId, int limit) {
         List<Song> stored = songRepository
                 .findByItunesArtistIdInAndCatalogStatus(List.of(itunesArtistId), CatalogStatus.ACTIVE);
         List<ItunesResultDto> results;
@@ -59,7 +69,9 @@ public class ArtistSongService {
 
         String artistName = artistName(itunesArtistId, results, stored);
         List<ItunesResultDto> tracks = results.stream()
-                .filter(result -> result.getTrackId() != null && isCredited(result, itunesArtistId, artistName))
+                .filter(result -> result.getTrackId() != null)
+                .limit(limit)
+                .filter(result -> isCredited(result, itunesArtistId, artistName))
                 .map(ItunesResultDto::copy)
                 .toList();
         return new ArtistSongsResponseDto(itunesArtistId, artistName, merge(tracks, stored), false);
