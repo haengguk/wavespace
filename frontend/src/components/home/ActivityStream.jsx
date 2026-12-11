@@ -4,7 +4,7 @@ import FeedItem from './FeedItem'
 export function FeedSkeleton() {
     return (
         <div aria-busy="true" className="space-y-3">
-            <Skeleton height={176} borderRadius={8} count={3} className="mb-3" />
+            <Skeleton height={176} borderRadius={18} count={3} className="mb-3" />
         </div>
     )
 }

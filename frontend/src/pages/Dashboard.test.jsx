@@ -9,9 +9,9 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete:
 
 const USER = { id: 7, username: 'listener', role: 'USER' }
 const DIG_URL = '/api/dig/weekly/summary'
-// 디깅 카드를 뺀 사이드 패널 4개
+const POPULAR_URL = '/api/songs/popular?size=6'
+// 오른쪽 줄 목록 3개
 const SIDE_URLS = [
-    '/api/songs/popular?size=6',
     '/api/lists?sort=popular&size=3',
     '/api/users/me/follow-suggestions?size=3',
     '/api/board?size=4&sort=createdAt,desc',
@@ -21,7 +21,8 @@ function mockApi() {
     api.get.mockImplementation((url) => {
         if (url === '/api/users/me') return Promise.resolve({ data: { id: 7, email: 'listener@example.test', emailVerified: true } })
         if (url === '/api/users/7') return Promise.resolve({ data: { id: 7, followingCount: 0 } })
-        if (url === DIG_URL) return Promise.resolve({ data: { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 9 } })
+        if (url === DIG_URL) return Promise.resolve({ data: { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 9, songs: [{ itunesTrackId: 1, title: 'Ditto', artist: 'NewJeans', imageUrl: null }] } })
+        if (url === POPULAR_URL) return Promise.resolve({ data: { content: [{ itunesTrackId: 11, title: '인기 곡', artist: '가수', imageUrl: null, averageRating: 4.4, reviewCount: 8 }] } })
         if (url.startsWith('/api/feed')) return Promise.resolve({ data: { items: [], nextCursor: null } })
         return Promise.resolve({ data: { content: [] } })
     })
@@ -61,7 +62,7 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         vi.unstubAllGlobals()
     })
 
-    it('좁은 화면은 디깅 카드를 타임라인 위에 한 번만 두고, 사이드 패널은 화면에 가까워지기 전까지 요청하지 않음', async () => {
+    it('좁은 화면은 머리의 디깅을 한 줄로 두고, 오른쪽 목록은 화면에 가까워지기 전까지 요청하지 않음', async () => {
         const observers = stubObserver()
         renderWithProviders(<Dashboard />, { user: USER })
 
@@ -72,7 +73,8 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(heading.compareDocumentPosition(timeline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(requested()).toContain(DIG_URL)
 
-        await screen.findByText('15곡 중 9곡이 남았습니다.')
+        await screen.findByText('이번 주 디깅 · 9곡 남음')
+        expect(screen.queryByText('15곡 중 9곡이 남았습니다.')).toBeNull()
         expect(sideRequests()).toEqual([])
 
         const observer = observers.find((item) => item.targets.some((target) => sidebar().contains(target)))
@@ -87,16 +89,26 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(await screen.findAllByRole('heading', { name: '이번 주 디깅' })).toHaveLength(1)
     })
 
-    it('데스크톱(lg 이상)은 디깅 카드를 사이드바에 두고 모든 패널을 바로 요청', async () => {
+    it('데스크톱(lg 이상)은 디깅을 머리의 옆 칸에 펼치고 오른쪽 목록을 바로 요청', async () => {
         setMediaMatches('(min-width: 1024px)', true)
         const observers = stubObserver()
         renderWithProviders(<Dashboard />, { user: USER })
 
-        const heading = await digHeading()
+        await digHeading()
         expect(screen.getAllByRole('heading', { name: '이번 주 디깅' })).toHaveLength(1)
-        expect(sidebar()).toContainElement(heading)
+        expect(screen.getByText('15곡 중 9곡이 남았습니다.')).toBeInTheDocument()
         await waitFor(() => expect(sideRequests().sort()).toEqual([...SIDE_URLS].sort()))
         expect(observers.some((item) => item.targets.some((target) => sidebar().contains(target)))).toBe(false)
+    })
+
+    it('인기 곡 선반은 타임라인 위에 오고 모두 보기는 많이 평가된 곡 순위로 감', async () => {
+        renderWithProviders(<Dashboard />, { user: USER })
+
+        const song = await screen.findByRole('link', { name: '인기 곡' })
+        expect(song).toHaveAttribute('href', '/songs/11')
+        expect(song.compareDocumentPosition(screen.getByRole('heading', { name: '타임라인' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
+        expect(requested().filter((url) => url === POPULAR_URL)).toHaveLength(1)
     })
 
     it('IntersectionObserver가 없는 환경은 좁은 화면이어도 바로 요청', async () => {

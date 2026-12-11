@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
 import FriendsFeed from '../components/home/FriendsFeed'
-import HomeComposer from '../components/home/HomeComposer'
-import HomeSidebar, { DigEntry } from '../components/home/HomeSidebar'
+import HomeHead from '../components/home/HomeHead'
+import HomeSidebar from '../components/home/HomeSidebar'
+import PopularSongs from '../components/home/PopularSongs'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
@@ -12,7 +13,9 @@ import useMediaQuery from '../hooks/useMediaQuery'
 import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 
 const ME_URL = '/api/users/me'
-// 사이드바가 피드 옆 첫 화면에 서는 폭(grid lg 열과 같은 기준)
+const WEEKLY_DIG_URL = '/api/dig/weekly/summary'
+const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
+// 머리의 디깅과 사이드바가 옆 칸에 서는 폭(grid lg 열과 같은 기준)
 const SIDE_BY_SIDE_QUERY = '(min-width: 1024px)'
 const HOME_TAB_KEY = 'wavespace_home_tab'
 const HOME_TABS = [
@@ -44,6 +47,10 @@ export default function Dashboard() {
     const { user } = useAuth()
     const sideBySide = useMediaQuery(SIDE_BY_SIDE_QUERY)
     const me = useApiData(ME_URL)
+    // 머리 색과 첫 화면을 함께 정하므로 여기서 받음
+    const dig = useApiData(WEEKLY_DIG_URL)
+    const popularSongs = useApiData(POPULAR_SONGS_URL)
+    const popular = { state: popularSongs.state, songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId) }
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
     const profileUserId = user?.id ?? me.data?.id ?? null
     const profile = useApiData(profileUserId ? `/api/users/${profileUserId}` : null)
@@ -69,46 +76,42 @@ export default function Dashboard() {
     }
 
     return (
-        <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-4 md:px-6 md:pb-16 md:pt-6">
-            {me.state === 'ready' && (
-                <EmailVerifyBanner email={me.data.email} verified={Boolean(me.data.emailVerified)} className="mb-4 md:mb-6" />
-            )}
-            <h1 className="sr-only">{user?.username}님의 홈</h1>
+        <>
+            <HomeHead user={user} dig={dig} popular={popular} compact={!sideBySide} />
 
-            <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-                <div className="min-w-0">
-                    <HomeComposer username={user?.username} avatarPath={user?.avatarPath} />
+            <div className="mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16">
+                {me.state === 'ready' && (
+                    <EmailVerifyBanner email={me.data.email} verified={Boolean(me.data.emailVerified)} className="mt-5 md:mt-8" />
+                )}
 
-                    {/* 좁은 화면은 사이드바가 피드 아래로 내려가므로 디깅 진입만 피드 위로. 같은 카드를 두 번 그리지 않음 */}
-                    {!sideBySide && (
-                        <div className="mt-4">
-                            <DigEntry />
+                <PopularSongs popular={popular} className="mt-10 md:mt-14" />
+
+                <div className="mt-10 grid grid-cols-1 gap-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
+                    <div className="min-w-0">
+                        <div className="mb-4 flex items-center justify-between gap-3">
+                            <h2 className="text-headline-sm font-bold tracking-[-0.02em] text-mb-text">타임라인</h2>
+                            <Tabs
+                                variant="segment"
+                                label="타임라인 보기"
+                                idBase="home-feed"
+                                value={tab}
+                                onChange={handleChange}
+                                items={HOME_TABS}
+                            />
                         </div>
-                    )}
 
-                    <div className="mt-5 flex items-center justify-between gap-3 md:mt-8">
-                        <h2 className="text-xl font-semibold text-mb-text">타임라인</h2>
-                        <Tabs
-                            variant="segment"
-                            label="타임라인 보기"
-                            idBase="home-feed"
-                            value={tab}
-                            onChange={handleChange}
-                            items={HOME_TABS}
-                        />
+                        <div key={tab ?? 'waiting'} {...tabPanelProps('home-feed', tab ?? 'all')} className="mb-tab-panel">
+                            {waiting && <Skeleton height={176} borderRadius={18} count={2} className="mb-3" />}
+                            {tab === 'friends' && <FriendsFeed followingCount={followingCount} refreshKey={feedVersion} />}
+                            {tab === 'all' && <AllFeed refreshKey={feedVersion} />}
+                        </div>
                     </div>
 
-                    <div key={tab ?? 'waiting'} {...tabPanelProps('home-feed', tab ?? 'all')} className="mb-tab-panel mt-4">
-                        {waiting && <Skeleton height={176} borderRadius={8} count={2} className="mb-3" />}
-                        {tab === 'friends' && <FriendsFeed followingCount={followingCount} refreshKey={feedVersion} />}
-                        {tab === 'all' && <AllFeed refreshKey={feedVersion} />}
-                    </div>
+                    <aside aria-label="둘러보기">
+                        <HomeSidebar lazy={!sideBySide} />
+                    </aside>
                 </div>
-
-                <aside aria-label="둘러보기">
-                    <HomeSidebar showDig={sideBySide} lazy={!sideBySide} />
-                </aside>
             </div>
-        </div>
+        </>
     )
 }

@@ -5,7 +5,7 @@ import PreviewButton from '../review/PreviewButton'
 import { Button, CoverArt } from '../ui'
 import StarIcon from '../ui/StarIcon'
 import { focusOnMount } from './focusOnMount'
-import { countWeekly } from './weeklyDig'
+import { countWeekly, weeklyCountLine } from './weeklyDig'
 
 const STATE_LABELS = {
     SAVED: '담음',
@@ -15,16 +15,9 @@ const STATE_LABELS = {
     PENDING: '듣지 않음',
 }
 
-function countLine(total, saved, rated) {
-    if (saved > 0 && rated > 0) return `${total}곡 중 ${saved}곡을 담고 ${rated}곡을 평가했습니다.`
-    if (saved > 0) return `${total}곡 중 ${saved}곡을 담았습니다.`
-    if (rated > 0) return `${total}곡 중 ${rated}곡을 평가했습니다.`
-    return `${total}곡 중 담거나 평가한 곡은 없습니다.`
-}
-
 function previousLine({ total, saved, rated }) {
     if (saved === 0 && rated === 0) return `지난주에는 ${total}곡 중 담거나 평가한 곡이 없었습니다.`
-    return `지난주에는 ${countLine(total, saved, rated)}`
+    return `지난주에는 ${weeklyCountLine(total, saved, rated)}`
 }
 
 // 이번 주 묶음의 준비 화면. 판단한 곡이 있으면 남은 곡 수와 [이어서 듣기]
@@ -103,7 +96,7 @@ export function WeeklySummary({ total, items, focus = false }) {
                 >
                     이번 주 디깅을 모두 들었습니다.
                 </h2>
-                <p className="mt-1 text-body text-mb-text-2">{countLine(total, saved, rated)}</p>
+                <p className="mt-1 text-body text-mb-text-2">{weeklyCountLine(total, saved, rated)}</p>
                 <p className="mt-1 text-sm text-mb-text-2">다음 주간 디깅은 월요일에 준비됩니다.</p>
             </div>
             {items.length > 0 && (

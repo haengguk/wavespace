@@ -18,3 +18,10 @@ export function countWeekly(items) {
     const count = (state) => items.filter((item) => item.state === state).length
     return { saved: count('SAVED'), rated: count('RATED'), unavailable: count('UNAVAILABLE') }
 }
+
+export function weeklyCountLine(total, saved, rated) {
+    if (saved > 0 && rated > 0) return `${total}곡 중 ${saved}곡을 담고 ${rated}곡을 평가했습니다.`
+    if (saved > 0) return `${total}곡 중 ${saved}곡을 담았습니다.`
+    if (rated > 0) return `${total}곡 중 ${rated}곡을 평가했습니다.`
+    return `${total}곡 중 담거나 평가한 곡은 없습니다.`
+}

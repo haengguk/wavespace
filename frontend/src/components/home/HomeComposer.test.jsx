@@ -22,14 +22,16 @@ describe('HomeComposer', () => {
     it('홈에 들어왔을 때는 평가 창 조각을 받지 않음', () => {
         renderWithProviders(<HomeComposer username="alice" />, { user: USER })
 
-        expect(screen.getByRole('button', { name: '곡·앨범 평가하기' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '곡이나 앨범 이름으로 찾기 바로 평가하기' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/[?]$/)
+        expect(screen.getByRole('link', { name: '새 리스트 만들기' })).toHaveAttribute('href', '/lists/new')
         expect(loadQuickReviewDialog).not.toHaveBeenCalled()
         expect(preloadQuickReview).not.toHaveBeenCalled()
     })
 
     it('포인터나 초점이 오면 미리 받음', () => {
         renderWithProviders(<HomeComposer username="alice" />, { user: USER })
-        const rate = screen.getByRole('button', { name: '곡·앨범 평가하기' })
+        const rate = screen.getByRole('button', { name: '곡이나 앨범 이름으로 찾기 바로 평가하기' })
 
         fireEvent.pointerEnter(rate)
         fireEvent.focus(rate)
@@ -40,7 +42,7 @@ describe('HomeComposer', () => {
     it('누르면 평가 창을 받아 열고 닫으면 내림', async () => {
         const { events } = renderWithProviders(<HomeComposer username="alice" />, { user: USER })
 
-        await events.click(screen.getByRole('button', { name: '곡·앨범 평가하기' }))
+        await events.click(screen.getByRole('button', { name: '곡이나 앨범 이름으로 찾기 바로 평가하기' }))
 
         expect(await screen.findByRole('dialog', { name: '곡·앨범 평가' })).toBeInTheDocument()
         expect(loadQuickReviewDialog).toHaveBeenCalledTimes(1)
