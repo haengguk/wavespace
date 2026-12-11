@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { pointerFocusProps } from './pointerFocus'
 
 const measure = (button) => ({ x: button.offsetLeft, y: button.offsetTop, width: button.offsetWidth, height: button.offsetHeight })
 
@@ -66,7 +67,7 @@ export default function SegmentedControl({ label, items, value, onChange, classN
     }
 
     return (
-        <div ref={listRef} role="radiogroup" aria-label={label} className={`relative flex gap-1 rounded-[10px] bg-mb-surface-2 p-1 ${className}`}>
+        <div ref={listRef} role="radiogroup" aria-label={label} {...pointerFocusProps} className={`relative flex gap-1 rounded-[10px] bg-mb-surface-2 p-1 ${className}`}>
             <span
                 ref={indicatorRef}
                 aria-hidden="true"

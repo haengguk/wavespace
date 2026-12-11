@@ -165,6 +165,9 @@
   outline-offset: 2px;
 }
 
+/* 세그먼트에서 눌러서 고른 칸은 흰 면과 그림자로만 구분. 초점 테두리는 키보드로 옮길 때만(components/ui/pointerFocus.js) */
+[data-pointer-focus] :focus-visible { outline: none; }
+
 /* 라우트 이동 때 프로그램으로 옮긴 제목 포커스에는 고리를 그리지 않는다. */
 h1[tabindex='-1']:focus-visible {
   outline: none;

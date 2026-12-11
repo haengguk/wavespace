@@ -55,6 +55,20 @@ describe('SegmentedControl', () => {
         expect(screen.getByRole('radio', { name: '평점순' })).toHaveAttribute('aria-checked', 'true')
         expect(screen.getByRole('radio', { name: '평점순' })).toHaveFocus()
     })
+
+    it('눌러서 고르면 초점 테두리를 감추고, 다른 키를 쳐도 그대로이며, 방향키로 옮기면 다시 그림', async () => {
+        render(<Segmented />)
+        const user = userEvent.setup()
+        const group = screen.getByRole('radiogroup')
+
+        await user.click(screen.getByRole('radio', { name: '최신순' }))
+        expect(group).toHaveAttribute('data-pointer-focus')
+        await user.keyboard('{Shift}')
+        expect(group).toHaveAttribute('data-pointer-focus')
+
+        await user.keyboard('{ArrowRight}')
+        expect(group).not.toHaveAttribute('data-pointer-focus')
+    })
 })
 
 function FillTabs({ fill }) {

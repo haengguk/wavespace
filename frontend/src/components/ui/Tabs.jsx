@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { pointerFocusProps } from './pointerFocus'
 import { tabId } from './tabIds'
 
 function measure(tab, list, underline) {
@@ -120,7 +121,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
         : `relative flex overflow-x-auto mb-scrollbar-none ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
 
     return (
-        <div ref={listRef} role="tablist" aria-label={label} className={`${wrapper} ${className}`}>
+        <div ref={listRef} role="tablist" aria-label={label} {...(variant === 'segment' ? pointerFocusProps : {})} className={`${wrapper} ${className}`}>
             {variant === 'segment' && (
                 <span
                     ref={indicatorRef}
