@@ -17,7 +17,7 @@ export function DeleteConfirm({ itemLabel, loading, onConfirm, onCancel, returnF
         <span role="group" aria-labelledby={questionId} className={className}>
             <span id={questionId} className="text-sm text-mb-text">{withObjectParticle(itemLabel)} 삭제하시겠습니까?</span>
             <span className="inline-flex items-center gap-1">
-                <Button variant="ghost" size="sm" className="text-mb-danger hover:text-mb-danger" onClick={onConfirm} loading={loading}>
+                <Button variant="ghost" size="sm" className="!text-mb-danger" onClick={onConfirm} loading={loading}>
                     삭제
                 </Button>
                 <Button variant="ghost" size="sm" onClick={onCancel} disabled={loading} autoFocus>
