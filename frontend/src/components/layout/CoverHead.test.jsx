@@ -48,6 +48,12 @@ describe('CoverHead', () => {
         })
     })
 
+    it('색 머리 위 채운 단추는 올리면 한 단계 진해짐', () => {
+        const style = coverBarStyle(FALLBACK_LIGHT)
+        expect(style['--mb-surface-3']).not.toBe(style['--mb-surface-2'])
+        expect(style['--mb-accent-hover']).not.toBe(style['--mb-accent'])
+    })
+
     it('나중에 쓴 머리가 앞선 머리를 대신함', () => {
         const state = renderHook(() => useCoverHeadState())
         act(() => setCoverHead('first', { tone: FALLBACK_LIGHT }))

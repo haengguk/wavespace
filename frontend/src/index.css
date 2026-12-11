@@ -16,7 +16,7 @@
     --mb-fill-strong: #e8e8ed;
     --mb-fill-deep: #dcdce1;
     --mb-border: #e8e8ed;
-    --mb-input-border: #8e8e93;
+    --mb-input-border: var(--mb-input-line);
     --mb-text: #111111;
     --mb-text-2: #6e6e73;
     --mb-accent: #111111;
@@ -29,8 +29,11 @@
     --mb-ink-2: #6e6e73;
     --mb-hairline: #e8e8ed;
     --mb-paper: #ffffff;
-    --mb-star: #e59a00;
-    --mb-star-edge: #b57600;
+    --mb-input-line: #8e8e93;
+    --mb-amber: #e59a00;
+    --mb-amber-edge: #b57600;
+    --mb-star: var(--mb-amber);
+    --mb-star-edge: var(--mb-amber-edge);
     --mb-danger: #c62828;
 
     /* 아바타 데이터 색 10쌍(바탕 / 글자, 모두 7:1 이상). 작성자 구별 전용이라 버튼·배지에 쓰지 않음 */
@@ -1182,9 +1185,10 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-tooltip { transform: translate(-50%, 0); transition: opacity var(--mb-dur-2) linear; }
 }
 
-/* 색 머리 막대 안에서 열린 메뉴·대화상자는 막대가 바꾼 글자·hover 색을 물려받지 않음 */
+/* 색 면(머리·상단 막대) 안의 메뉴·대화상자는 색 면이 바꾼 글자·hover·별 색을 물려받지 않음 */
 .mb-float,
-.mb-dialog {
+.mb-dialog,
+.mb-paper {
   --mb-surface: var(--mb-paper);
   --mb-text: var(--mb-ink);
   --mb-text-2: var(--mb-ink-2);
@@ -1196,7 +1200,11 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   --mb-accent-text: var(--mb-ink);
   --mb-accent-soft: var(--mb-fill);
   --mb-border: var(--mb-hairline);
+  --mb-input-border: var(--mb-input-line);
+  --mb-star: var(--mb-amber);
+  --mb-star-edge: var(--mb-amber-edge);
 }
+.mb-paper { color: var(--mb-ink); }
 
 /* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시 */
 .mb-topbar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }

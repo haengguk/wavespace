@@ -42,9 +42,9 @@ export function coverBarStyle(tone) {
         // 반투명 채움(검색칸·현재 메뉴) 위에서도 4.5:1이 되는 값
         '--mb-text-2': vars['--mb-on-cover-2-fill'] ?? vars['--mb-on-cover-2'],
         '--mb-surface-2': vars['--mb-on-cover-hover'],
-        '--mb-surface-3': vars['--mb-on-cover-hover'],
+        '--mb-surface-3': vars['--mb-on-cover-strong'] ?? vars['--mb-on-cover-hover'],
         '--mb-accent': vars['--mb-head-btn'],
-        '--mb-accent-hover': vars['--mb-head-btn'],
+        '--mb-accent-hover': 'color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink))',
         '--mb-accent-ink': vars['--mb-head-btn-ink'],
         '--mb-accent-text': vars['--mb-on-cover'],
         '--mb-accent-soft': vars['--mb-on-cover-hover'],

@@ -3,7 +3,7 @@ import { FALLBACK_LIGHT, toneFromPixels, toneSourceUrl } from '../utils/coverTon
 
 const SAMPLE = 32
 const TIMEOUT_MS = 2000
-const STORAGE_PREFIX = 'mb-cover-tone:1:'
+const STORAGE_PREFIX = 'mb-cover-tone:2:'
 
 const memory = new Map()
 const pending = new Map()

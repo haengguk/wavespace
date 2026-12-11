@@ -87,14 +87,16 @@ describe('반투명 채움 위 보조 글자', () => {
         return [r, g, b].map((v, i) => v * a + bg[i] * (1 - a))
     }
 
-    it('검색칸처럼 머리 hover 채움 위에 놓여도 4.5:1 이상', () => {
+    it('검색칸처럼 머리 채움이나 올렸을 때의 진한 채움 위에 놓여도 4.5:1 이상', () => {
         for (let r = 0; r <= 256; r += 32) {
             for (let g = 0; g <= 256; g += 32) {
                 for (let b = 0; b <= 256; b += 32) {
                     const tone = coverTone([Math.min(r, 255), Math.min(g, 255), Math.min(b, 255)])
-                    const fill = over(tone.vars['--mb-on-cover-hover'], parseHex(tone.cover))
-                    const text = over(tone.vars['--mb-on-cover-2-fill'], fill)
-                    expect(contrastRatio(fill, text)).toBeGreaterThanOrEqual(4.5)
+                    for (const name of ['--mb-on-cover-hover', '--mb-on-cover-strong']) {
+                        const fill = over(tone.vars[name], parseHex(tone.cover))
+                        expect(contrastRatio(fill, over(tone.vars['--mb-on-cover-2-fill'], fill))).toBeGreaterThanOrEqual(4.5)
+                        expect(contrastRatio(fill, parseHex(tone.vars['--mb-on-cover']))).toBeGreaterThanOrEqual(4.5)
+                    }
                 }
             }
         }

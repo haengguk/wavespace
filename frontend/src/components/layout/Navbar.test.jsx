@@ -69,6 +69,8 @@ describe('Navbar', () => {
         expect(document.body.style.overflow).toBe('hidden')
         // 대화상자 밖 X 단추 대신 스크린리더가 닿는 닫기. Tab 순서 밖
         expect(within(drawer).getByRole('button', { name: '메뉴 닫기' })).toHaveAttribute('tabindex', '-1')
+        // 색 머리 화면에서 막대의 반투명 바탕색을 물려받지 않게 하는 표식(index.css)
+        expect(drawer).toHaveClass('mb-paper')
 
         // 마지막 항목(로그아웃)에서 Tab은 본문이 아니라 메뉴 단추로 순환
         within(drawer).getByRole('button', { name: '로그아웃' }).focus()

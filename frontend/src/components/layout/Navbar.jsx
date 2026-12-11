@@ -378,7 +378,7 @@ export default function Navbar() {
                         tabIndex={-1}
                         onClick={(event) => { if (event.target.closest('a')) closeSheetImmediate() }}
                         onAnimationEnd={(event) => { if (!sheetOpen && event.target === event.currentTarget) setSheetClosing(false) }}
-                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 focus:outline-none lg:hidden`}
+                        className={`${sheetOpen ? 'mb-drawer-in' : 'mb-drawer-out pointer-events-none'} mb-paper fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mb-border bg-mb-surface px-3 pb-4 pt-2 focus:outline-none lg:hidden`}
                     >
                         {/* 대화상자 밖 머리글의 닫기(X) 단추에 닿지 못하는 스크린리더용 닫기. Tab 순서에는 넣지 않음 */}
                         <button type="button" tabIndex={-1} onClick={closeSheet} className="sr-only">메뉴 닫기</button>
