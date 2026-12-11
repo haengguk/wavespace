@@ -221,7 +221,7 @@ export default function Navbar() {
 
     return (
         <header
-            className={`mb-topbar sticky top-0 z-50 border-b ${onCover ? 'border-transparent bg-mb-cover text-mb-on-cover' : 'mb-glass border-mb-border'}`}
+            className={`mb-topbar sticky top-0 z-50 border-b ${onCover ? `border-transparent text-mb-on-cover ${coverHead.clearBar ? 'bg-transparent' : 'bg-mb-cover'}` : 'mb-glass border-mb-border'}`}
             style={onCover ? coverBarStyle(coverHead.tone) : undefined}
         >
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">

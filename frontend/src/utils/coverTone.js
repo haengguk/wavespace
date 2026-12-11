@@ -131,6 +131,18 @@ function toneVars(coverRgb) {
 export const FALLBACK_LIGHT = toneVars(parseHex(FALLBACK_LIGHT_HEX))
 export const FALLBACK_DARK = toneVars(parseHex(FALLBACK_DARK_HEX))
 
+// 사진을 까는 머리(아티스트 배경). 사진마다 밝기가 달라 어두운 막 위 흰 글자로 고정하고,
+// 막이 완전히 어둡지는 않으므로 보조 글자는 단색 어두운 머리보다 밝게
+export const PHOTO_TONE = {
+    ...FALLBACK_DARK,
+    vars: {
+        ...FALLBACK_DARK.vars,
+        '--mb-on-cover-2': 'rgba(255, 255, 255, 0.9)',
+        '--mb-on-cover-2-fill': 'rgba(255, 255, 255, 0.92)',
+        '--mb-on-cover-line': 'rgba(255, 255, 255, 0.5)',
+    },
+}
+
 // 원색은 밝기·채도를 눌러 차분하게. 검정·흰 글자 모두 4.5:1에 못 미치는 중간 밝기는 흰 글자가 될 때까지 어둡게
 export function mutedCoverRgb(rgb) {
     const { L, C, h } = toOklch(rgb)

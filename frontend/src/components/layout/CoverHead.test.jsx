@@ -1,6 +1,6 @@
 import { act, render, renderHook, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { FALLBACK_LIGHT } from '../../utils/coverTone'
+import { FALLBACK_LIGHT, PHOTO_TONE } from '../../utils/coverTone'
 import CoverHead from './CoverHead'
 import { coverBarStyle, setCoverHead, useCoverHeadState } from './coverHeadStore'
 
@@ -22,6 +22,20 @@ describe('CoverHead', () => {
 
         unmount()
         expect(state.result.current.tone).toBeNull()
+    })
+
+    it('사진 머리는 정한 색으로 고정되고 맨 위에서 막대 바탕을 비움', () => {
+        const state = renderHook(() => useCoverHeadState())
+        const { rerender } = render(<CoverHead tone={PHOTO_TONE} underBar aria-label="사진 머리" />)
+
+        const head = screen.getByRole('region', { name: '사진 머리' })
+        expect(head).toHaveClass('mb-under-bar')
+        expect(head).toHaveAttribute('data-tone', 'dark')
+        expect(state.result.current).toMatchObject({ tone: PHOTO_TONE, clearBar: true })
+
+        rerender(<CoverHead aria-label="사진 머리" />)
+        expect(screen.getByRole('region', { name: '사진 머리' })).not.toHaveClass('mb-under-bar')
+        expect(state.result.current.clearBar).toBe(false)
     })
 
     it('막대는 머리 글자색 체계로 글자·hover·로고·주 버튼을 바꿈', () => {
