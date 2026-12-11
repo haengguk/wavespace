@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
 import RouteFocus from '../components/layout/RouteFocus'
 import { renderWithProviders } from '../test/render'
 import ReviewDetailPage from './ReviewDetailPage'
@@ -36,6 +37,11 @@ const renderPage = () => renderWithProviders(<ReviewDetailPage />, {
     user: AUTHOR,
 })
 
+const chooseMenu = async (events, name) => {
+    await events.click(await screen.findByRole('button', { name: '더 보기' }))
+    await events.click(screen.getByRole('menuitem', { name }))
+}
+
 describe('ReviewDetailPage', () => {
     beforeEach(() => {
         api.get.mockReset()
@@ -52,10 +58,67 @@ describe('ReviewDetailPage', () => {
         expect(target.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
+    it('리뷰한 앨범을 머리에서 바로 미리 들음', async () => {
+        const play = vi.fn()
+        const player = {
+            current: null, playing: false, error: '', play, toggle: vi.fn(), seek: vi.fn(), close: vi.fn(), stopHidden: vi.fn(),
+            isCurrent: () => false, subscribeProgress: () => () => {}, getProgress: () => IDLE_PROGRESS,
+        }
+        // 조회 결과가 대상별로 남으므로 다른 테스트와 겹치지 않는 앨범 사용
+        const album = { ...REVIEW, target: { ...REVIEW.target, itunesId: 77 } }
+        api.get.mockImplementation((url) => Promise.resolve(url.startsWith('/api/music/previews/')
+            ? { status: 200, data: { itunesTrackId: 9, title: 'Airbag', artist: 'Radiohead', imageUrl: null, previewUrl: 'https://p/9.m4a' } }
+            : { data: url === '/api/reviews/5' ? album : { content: [], last: true, totalElements: 0 } }))
+        const { events } = renderWithProviders(
+            <PlayerContext.Provider value={player}><ReviewDetailPage /></PlayerContext.Provider>,
+            { route: '/reviews/5', path: '/reviews/:reviewId', user: AUTHOR },
+        )
+
+        await events.click(await screen.findByRole('button', { name: 'OK Computer 미리듣기' }))
+        await waitFor(() => expect(play).toHaveBeenCalled())
+        expect(play.mock.calls[0][0][0]).toMatchObject({ id: '9', title: 'Airbag' })
+        expect(api.get).toHaveBeenCalledWith('/api/music/previews/albums/77')
+    })
+
+    it('내 리뷰의 더 보기에서 삭제를 확인한 뒤 지우고, 취소하면 초점이 메뉴 단추로 돌아옴', async () => {
+        api.delete.mockResolvedValue({})
+        const { events, getLocation } = renderPage()
+
+        await chooseMenu(events, '삭제')
+        expect(api.delete).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('button', { name: '더 보기' })).toHaveFocus()
+
+        await chooseMenu(events, '삭제')
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+        expect(api.delete).toHaveBeenCalledWith('/api/reviews/5')
+        await waitFor(() => expect(getLocation().pathname).toBe('/albums/1097861387'))
+    })
+
+    it('남의 리뷰는 더 보기에 신고만 두고, 로그인 전에는 더 보기가 없음', async () => {
+        const { events, unmount } = renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: { id: 99, username: 'other' } })
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+        expect(screen.getAllByRole('menuitem')).toHaveLength(1)
+        await events.click(screen.getByRole('menuitem', { name: '신고' }))
+        expect(screen.getByRole('heading', { name: '콘텐츠 신고' })).toBeInTheDocument()
+        unmount()
+
+        renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: null })
+        expect(await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    })
+
+    it('반응 줄에 좋아요 수와 댓글 수를 나란히 보임', async () => {
+        renderPage()
+
+        expect(await screen.findByRole('link', { name: '댓글 0개 보기' })).toHaveTextContent('댓글 0')
+        expect(screen.getByRole('button', { name: '좋아요 0' })).toBeInTheDocument()
+    })
+
     it('앨범 리뷰를 고칠 때 본문 안내 문구는 앨범 기준', async () => {
         const { events } = renderPage()
 
-        await events.click(await screen.findByRole('button', { name: '수정' }))
+        await chooseMenu(events, '수정')
 
         expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
     })

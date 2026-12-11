@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, MessageSquare } from 'lucide-react'
+import { Heart, MessageCircle } from 'lucide-react'
 import OwnerActions from '../content/OwnerActions'
 import ReportButton from '../content/ReportButton'
 import Avatar from './Avatar'
@@ -139,7 +139,7 @@ export default function ReviewCard({
                         aria-label={`댓글 ${review.commentCount || 0}개`}
                         className={ACTION_LINK}
                     >
-                        <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
                         댓글 {review.commentCount || 0}
                     </Link>
                 </div>

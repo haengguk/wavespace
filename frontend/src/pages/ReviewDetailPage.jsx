@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Headphones, MessageSquare, Star } from 'lucide-react'
+import { ChevronRight, Headphones, Star } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
+import CommentLink from '../components/content/CommentLink'
 import CommentSection from '../components/content/CommentSection'
+import { contentMenuItems } from '../components/content/contentMenu'
 import CopyLinkButton from '../components/content/CopyLinkButton'
 import LikeButton from '../components/content/LikeButton'
-import OwnerActions from '../components/content/OwnerActions'
-import ReportButton from '../components/content/ReportButton'
+import { DeleteConfirm } from '../components/content/OwnerActions'
+import ReportDialog from '../components/content/ReportDialog'
+import { previewTargetOfItem } from '../components/lists/listItemUtils'
+import HeadPreviewButton from '../components/review/HeadPreviewButton'
 import ReviewSideLists from '../components/review/ReviewSideLists'
 import DetailCoverHead from '../components/song/DetailCoverHead'
-import { Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
+import { Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
 import { formatListenDate } from '../utils/listenDate'
@@ -66,10 +70,13 @@ function ReviewDetailView({ reviewId }) {
     const [dialogOpen, setDialogOpen] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
+    const [deleteError, setDeleteError] = useState('')
+    const [reporting, setReporting] = useState(false)
     const [actionError, setActionError] = useState('')
     const hasReviewRef = useRef(false)
     const likePendingRef = useRef(false)
     const pendingToastRef = useRef('')
+    const menuButtonRef = useRef(null)
 
     const authorName = review?.author?.username ?? WITHDRAWN_NAME
     useDocumentTitle(review ? `${authorName}의 ${review.target.title} 리뷰` : '리뷰')
@@ -159,24 +166,32 @@ function ReviewDetailView({ reviewId }) {
 
     const handleDelete = async () => {
         setDeleting(true)
-        setActionError('')
+        setDeleteError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
             toast('리뷰를 삭제했습니다.')
             navigate(targetPath, { replace: true })
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
-            setActionError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            setDeleteError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setDeleting(false)
             setConfirmDelete(false)
         }
     }
 
+    const menuItems = contentMenuItems({
+        user,
+        isOwner,
+        onEdit: () => setDialogOpen(true),
+        onDelete: () => setConfirmDelete(true),
+        onReport: () => setReporting(true),
+    })
     const kind = SUBJECT_KIND_LABEL[target.type] ?? '곡'
     const isArtist = target.type === 'ARTIST'
     // 머리 색과 머리 이미지는 리뷰 대상의 커버(아티스트는 사진). 사진 없는 아티스트는 그림 없이 연회색 머리
     const artistHasPhoto = isArtist && hasArtistMedia(target.artistImage)
     const headCover = isArtist ? (artistHasPhoto ? artistPhotoUrl(target.artistImage) : null) : target.imageUrl?.replace('100x100', '400x400')
+    const previewTarget = previewTargetOfItem(target)
     const targetMeta = [kind, target.releaseYear].filter(Boolean).join(' · ')
 
     return (
@@ -193,12 +208,15 @@ function ReviewDetailView({ reviewId }) {
                             : <CoverArt src={headCover} alt="" priority shadow="mb-cover-lift-head" className="w-full" />}
                     </Link>
                 )}
-                // 대상은 맥락이라 머리 선 버튼. 주인공인 리뷰 글보다 앞서지 않게 함
+                // 대상은 맥락이라 둘 다 머리 선 버튼. 주인공인 리뷰 글보다 앞서지 않게 함
                 actions={(
-                    <Button variant="coverLine" to={targetPath}>
-                        {kind} 보기
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    <div className="flex flex-wrap gap-2 md:gap-2.5">
+                        {previewTarget && <HeadPreviewButton target={previewTarget} title={target.title} className="max-md:px-3.5" />}
+                        <Button variant="coverLine" to={targetPath} className="max-md:px-3.5">
+                            {kind} 보기
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                    </div>
                 )}
             >
                 <p className="text-section font-extrabold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:text-headline">
@@ -236,7 +254,7 @@ function ReviewDetailView({ reviewId }) {
                                 <UserLink decorative userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
                                     <Avatar name={authorName} path={author?.avatarPath} size={48} />
                                 </UserLink>
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex-1">
                                     <h1 className="text-lead leading-snug text-mb-text-2 [overflow-wrap:anywhere]">
                                         <UserLink userId={author?.id} username={author?.username} className="font-semibold text-mb-text hover:underline">{authorName}</UserLink>
                                         님의 리뷰
@@ -246,7 +264,19 @@ function ReviewDetailView({ reviewId }) {
                                         {review.updatedAt && <span> · 수정됨</span>}
                                     </p>
                                 </div>
+                                <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-mr-3 self-start" />
                             </div>
+                            {confirmDelete && (
+                                <DeleteConfirm
+                                    itemLabel="리뷰"
+                                    loading={deleting}
+                                    onConfirm={handleDelete}
+                                    onCancel={() => setConfirmDelete(false)}
+                                    returnFocusRef={menuButtonRef}
+                                    className="-mr-3 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+                                />
+                            )}
+                            <ErrorNotice className="mt-2">{deleteError}</ErrorNotice>
 
                             <div className="mt-6 flex items-center gap-3">
                                 <RatingStars value={review.rating} />
@@ -273,7 +303,7 @@ function ReviewDetailView({ reviewId }) {
                             )}
                             {!hasReviewText(review) && <p className="mt-6 text-body text-mb-text-2">별점만 남긴 평가입니다</p>}
 
-                            <div className="mt-8 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-y border-mb-border py-2">
+                            <div className="mt-8 border-y border-mb-border py-2">
                                 <div className="-ml-2 flex flex-wrap items-center gap-1">
                                     <LikeButton
                                         label="좋아요"
@@ -281,26 +311,9 @@ function ReviewDetailView({ reviewId }) {
                                         liked={review.liked}
                                         onClick={handleLike}
                                     />
-                                    <Button variant="ghost" size="sm" to="#comments" replace>
-                                        <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                                        {/* 수는 바로 아래 댓글 제목에 */}
-                                        댓글
-                                    </Button>
+                                    <CommentLink to="#comments" replace count={review.commentCount} />
                                     <CopyLinkButton />
                                 </div>
-                                {isOwner ? (
-                                    <OwnerActions
-                                        itemLabel="리뷰"
-                                        confirming={confirmDelete}
-                                        loading={deleting}
-                                        onEdit={() => setDialogOpen(true)}
-                                        onRequestDelete={() => setConfirmDelete(true)}
-                                        onConfirmDelete={handleDelete}
-                                        onCancelDelete={() => setConfirmDelete(false)}
-                                    />
-                                ) : (
-                                    <ReportButton targetType="REVIEW" targetId={review.id} />
-                                )}
                             </div>
                             <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
                         </article>
@@ -318,6 +331,7 @@ function ReviewDetailView({ reviewId }) {
                 </div>
             </div>
 
+            {reporting && <ReportDialog targetType="REVIEW" targetId={review.id} onClose={() => setReporting(false)} />}
             {dialogOpen && (
                 <ReviewDialog
                     title="평가 수정"
