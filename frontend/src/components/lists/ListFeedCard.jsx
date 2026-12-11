@@ -13,7 +13,7 @@ export default function ListFeedCard({ list, compact = false, headingLevel = 'h2
     const to = `/lists/${list.id}`
 
     return (
-        <article className={`group relative min-w-0 overflow-hidden ${compact ? 'p-4' : 'p-4 sm:p-5'}`}>
+        <article className={`group relative min-w-0 overflow-hidden ${compact ? 'px-1 py-4' : 'p-4 sm:p-5'}`}>
             <CoverFan covers={list.previewImages} size={compact ? 'sm' : 'md'} />
             <Heading className={`mt-3 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere] ${compact ? 'text-title' : 'text-lead'}`}>
                 <Link to={to} className="rounded after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-offset-[-2px]">

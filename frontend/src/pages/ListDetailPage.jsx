@@ -5,16 +5,14 @@ import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import CommentSection from '../components/content/CommentSection'
-import CopyLinkButton from '../components/content/CopyLinkButton'
-import LikeButton from '../components/content/LikeButton'
 import OwnerActions from '../components/content/OwnerActions'
 import ReportButton from '../components/content/ReportButton'
 import { ItemGrid, ItemRows } from '../components/lists/ListItems'
 import ListToolbar from '../components/lists/ListToolbar'
 import OtherLists from '../components/lists/OtherLists'
 import { ITEM_SORTS, ITEM_TYPES, arrangeItems, genreOptions, yearOptions } from '../components/lists/listItemUtils'
+import DetailCoverHead from '../components/song/DetailCoverHead'
 import {
-    ActionList,
     Avatar,
     BackButton,
     Button,
@@ -25,8 +23,8 @@ import {
     LikeIcon,
     Pagination,
     RollingNumber,
+    RoundButton,
     Skeleton,
-    SwapText,
     UserLink,
 } from '../components/ui'
 import { artistPhotoUrl } from '../utils/commons'
@@ -35,8 +33,9 @@ import { logError } from '../utils/logError'
 import { mediaUrl } from '../utils/media'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
-const COLUMNS = 'grid grid-cols-1 gap-x-8 lg:grid-cols-[minmax(0,1fr)_340px]'
+const SHELL = 'mx-auto max-w-[1200px] px-5 md:px-10'
+// 작성자의 다른 리스트가 없어 오른쪽 칸이 비면 한 열로 접어 항목이 화면 폭을 씀
+const COLUMNS = 'grid grid-cols-1 gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,1fr)_340px] lg:[&:has(>aside:empty)]:grid-cols-1'
 const PAGE_SIZE = 30
 const VIEWS = ['grid', 'rows']
 const DEFAULTS = { sort: 'order', type: 'all', genre: 'all', year: 'all' }
@@ -54,30 +53,30 @@ function readFilters(params) {
     }
 }
 
-// 배너가 없을 때의 대표 커버. 항목 4개 이상은 2×2 모자이크, 1~3개는 첫 커버, 없으면 음표 자리.
+// 색 머리 안의 대표 커버(칸 폭을 채움). 항목 4개 이상은 2×2 모자이크, 1~3개는 첫 커버, 없으면 음표 자리.
 // 불러오지 못한 이미지는 빼고 남은 커버로 다시 구성해 빈 회색 칸 방지
 function ListThumb({ covers }) {
     const [failed, setFailed] = useState(() => new Set())
     const usable = covers.filter((src) => !failed.has(src))
     const drop = (src) => setFailed((current) => new Set(current).add(src))
-    const frame = 'h-[88px] w-[88px] shrink-0 overflow-hidden rounded-lg bg-mb-surface-2 ring-1 ring-black/[0.08] shadow-sm sm:h-[176px] sm:w-[176px]'
+    const frame = 'aspect-square w-full overflow-hidden rounded-[10px] bg-mb-on-cover-hover'
 
     if (usable.length === 0) {
         return (
-            <div aria-hidden="true" className={`${frame} flex items-center justify-center text-mb-text-2/60`}>
+            <div aria-hidden="true" className={`${frame} flex items-center justify-center text-mb-on-cover-2`}>
                 <Music className="h-8 w-8 sm:h-12 sm:w-12" strokeWidth={1.5} />
             </div>
         )
     }
     if (usable.length < 4) {
         return (
-            <div aria-hidden="true" className={frame}>
+            <div aria-hidden="true" className={`${frame} mb-cover-lift-head`}>
                 <img src={usable[0]} alt="" onError={() => drop(usable[0])} className="h-full w-full object-cover" />
             </div>
         )
     }
     return (
-        <div aria-hidden="true" className={`${frame} grid grid-cols-2 grid-rows-2 gap-px bg-mb-surface`}>
+        <div aria-hidden="true" className={`${frame} mb-cover-lift-head grid grid-cols-2 grid-rows-2`}>
             {usable.slice(0, 4).map((src) => <img key={src} src={src} alt="" onError={() => drop(src)} className="h-full w-full object-cover" />)}
         </div>
     )
@@ -226,30 +225,24 @@ function ListDetailView({ listId }) {
     }
 
     if (!list && !loadError) {
+        // 불러온 뒤 화면이 밀리지 않도록 작은 색 머리 높이의 연회색 띠 + 본문 골격
         return (
-            <div className={`${SHELL} pt-2 md:pt-6`} aria-busy="true">
-                <div className={COLUMNS}>
-                    <Skeleton width={72} height={20} className="my-3 lg:col-start-1 lg:row-start-1" />
-                    <div className="mt-3 md:mt-4 lg:col-start-1 lg:row-start-2">
-                        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 mb-tile p-4 sm:grid-cols-[176px_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
-                            <Skeleton height="auto" borderRadius={8} style={{ aspectRatio: '1 / 1' }} />
-                            <div className="min-w-0 self-center sm:self-start">
-                                <div className="flex items-center gap-2.5">
-                                    <Skeleton circle width={32} height={32} />
-                                    <div className="min-w-0 flex-1">
-                                        <Skeleton width="30%" />
-                                        <Skeleton width="45%" />
-                                    </div>
-                                </div>
-                                <Skeleton height={28} width="60%" className="mt-2.5 sm:mt-4" />
-                                <Skeleton count={2} className="mt-2.5 max-sm:hidden" />
+            <div aria-busy="true">
+                <div className="bg-mb-cover">
+                    <div className="mx-auto max-w-[1200px] px-5 pb-10 pt-[68px] md:px-10 md:pb-12">
+                        <div className="flex items-end gap-5 md:gap-8">
+                            <Skeleton width={96} height={96} borderRadius={10} className="md:!h-40 md:!w-40 lg:!h-[200px] lg:!w-[200px]" />
+                            <div className="min-w-0 flex-1">
+                                <Skeleton width="30%" />
+                                <Skeleton height={32} width="60%" className="mt-3" />
                             </div>
                         </div>
-                        <div className="mt-14 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-                            {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />)}
-                        </div>
                     </div>
-                    <Skeleton height={100} borderRadius={8} className="hidden lg:col-start-2 lg:row-start-2 lg:mt-4 lg:block" />
+                </div>
+                <div className={`${SHELL} mt-8 md:mt-10`}>
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+                        {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} height="auto" borderRadius={10} style={{ aspectRatio: '1 / 1' }} />)}
+                    </div>
                 </div>
             </div>
         )
@@ -298,18 +291,6 @@ function ListDetailView({ listId }) {
         <ReportButton targetType="LIST" targetId={list.id} />
     )
 
-    // 데스크톱 사이드바는 즉시 복사되는 링크 복사만 두고 OS 공유 시트 중복 노출 방지
-    const sideActions = [
-        {
-            key: 'like',
-            label: <>좋아요 <RollingNumber value={list.likeCount} /></>,
-            onClick: handleLike,
-            active: list.liked,
-            leading: <LikeIcon icon={Heart} liked={list.liked} className="h-4 w-4" />,
-        },
-        { key: 'copy', label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>, leading: <IconSwap from={Link2} to={Check} done={copied} />, onClick: copyLink },
-    ]
-
     const bannerUrl = mediaUrl(list.bannerPath)
     const thumbs = Array.from(new Set(
         items
@@ -317,153 +298,174 @@ function ListDetailView({ listId }) {
             .filter(Boolean),
     ))
 
+    const top = (
+        <>
+            <BackButton label="리스트" onClick={goBack} />
+            <div className="-mr-3 flex flex-wrap items-center justify-end gap-1">{manage}</div>
+        </>
+    )
+
+    const headText = (
+        <>
+            <div className="flex min-w-0 items-center gap-2.5">
+                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
+                    <Avatar name={list.owner.username} path={list.owner.avatarPath} size={32} />
+                </UserLink>
+                <div className="min-w-0">
+                    <UserLink userId={list.owner.id} username={list.owner.username} className="block truncate text-sm font-semibold text-mb-text hover:underline">
+                        {list.owner.username}
+                    </UserLink>
+                    <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
+                        <span>{formatDate(list.updatedAt)}<span className="max-sm:hidden"> 업데이트</span></span>
+                        <span aria-hidden="true">·</span>
+                        <span>항목 {list.itemCount}개</span>
+                    </p>
+                </div>
+            </div>
+            <h1 className="mt-3 text-section font-extrabold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:mt-4 md:text-display-md">{list.title}</h1>
+            {(list.ranked || list.private) && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-mb-text-2">
+                    {list.ranked && (
+                        <span className="inline-flex items-center gap-1"><ListOrdered className="h-4 w-4" aria-hidden="true" />순위 리스트</span>
+                    )}
+                    {list.private && (
+                        <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" />비공개</span>
+                    )}
+                </p>
+            )}
+        </>
+    )
+
+    // 좋아요는 수와 함께 머리 알약, 링크는 둥근 단추. 공유 시트는 넓은 화면에서 복사와 겹치지 않도록 lg 미만에서만
+    const headExtra = (
+        <>
+            {list.description && (
+                <ExpandableComment
+                    text={list.description}
+                    lines={3}
+                    className="max-w-[60ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word]"
+                />
+            )}
+            <div className={`flex flex-wrap items-center gap-2.5 ${list.description ? 'mt-4' : ''}`}>
+                <Button
+                    variant={list.liked ? 'cover' : 'coverLine'}
+                    aria-pressed={list.liked}
+                    aria-label={`리스트 좋아요 ${list.likeCount}개`}
+                    onClick={handleLike}
+                >
+                    <LikeIcon icon={Heart} liked={list.liked} className="h-4 w-4" />
+                    좋아요 <RollingNumber value={list.likeCount} />
+                </Button>
+                <RoundButton tone="cover" label={copied ? '복사됨' : '링크 복사'} onClick={copyLink} className={canShare ? 'max-lg:hidden' : ''}>
+                    <IconSwap from={Link2} to={Check} done={copied} />
+                </RoundButton>
+                {canShare && (
+                    <RoundButton tone="cover" label="공유" onClick={share} className="lg:hidden">
+                        <Share2 aria-hidden="true" />
+                    </RoundButton>
+                )}
+                <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
+            </div>
+            <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
+        </>
+    )
+
     return (
-        <div className={`${SHELL} pt-2 md:pt-6`}>
-            <div className={COLUMNS}>
-                <div className="flex flex-wrap items-center justify-between gap-2 lg:col-start-1 lg:row-start-1">
-                    <BackButton label="리스트" onClick={goBack} />
-                    <div className="-mr-3 flex flex-wrap items-center justify-end gap-1">{manage}</div>
-                </div>
-
-                <div className="mt-3 min-w-0 md:mt-4 lg:col-start-1 lg:row-start-2">
-                    {/* 사이드 판과 같은 흰 판에 대표 커버와 글 머리. 커버 색은 곡 상세 히어로보다 훨씬 옅게 깔아 판의 흰색 유지 */}
-                    <header className="relative isolate overflow-hidden mb-tile">
-                        {bannerUrl ? (
-                            <div className="aspect-[16/5] max-h-[240px] w-full overflow-hidden border-b border-mb-border/80 bg-mb-surface-2">
-                                <img src={bannerUrl} alt={`${list.title} 배너`} className="h-full w-full object-cover" />
-                            </div>
-                        ) : thumbs[0] && (
-                            <div aria-hidden="true" className="absolute inset-0 -z-10">
-                                <div className="absolute -inset-16 bg-cover bg-center opacity-[0.08] blur-3xl saturate-150" style={{ backgroundImage: `url("${thumbs[0]}")` }} />
-                                <div className="absolute inset-0 bg-gradient-to-b from-transparent to-mb-surface" />
-                            </div>
-                        )}
-                        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 sm:grid-cols-[176px_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6 sm:p-6">
-                            {!bannerUrl && (
-                                <div className="sm:row-span-2">
-                                    <ListThumb covers={thumbs} />
-                                </div>
-                            )}
-                            <div className={`min-w-0 self-center sm:self-start ${bannerUrl ? 'col-span-2' : ''}`}>
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                    <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
-                                        <Avatar name={list.owner.username} path={list.owner.avatarPath} size={32} />
-                                    </UserLink>
-                                    <div className="min-w-0">
-                                        <UserLink userId={list.owner.id} username={list.owner.username} className="block truncate text-sm font-semibold text-mb-text hover:underline">
-                                            {list.owner.username}
-                                        </UserLink>
-                                        <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
-                                            <span>{formatDate(list.updatedAt)}<span className="max-sm:hidden"> 업데이트</span></span>
-                                            <span aria-hidden="true">·</span>
-                                            <span>항목 {list.itemCount}개</span>
-                                        </p>
-                                    </div>
-                                </div>
-                                <h1 className="mt-2.5 text-lead font-bold leading-snug text-mb-text sm:mt-4 sm:text-headline sm:leading-tight [overflow-wrap:anywhere]">{list.title}</h1>
-                                {(list.ranked || list.private) && (
-                                    <p className="mt-1 flex items-center gap-3 text-sm text-mb-text-2">
-                                        {list.ranked && (
-                                            <span className="inline-flex items-center gap-1"><ListOrdered className="h-4 w-4" aria-hidden="true" />순위 리스트</span>
-                                        )}
-                                        {list.private && (
-                                            <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" />비공개</span>
-                                        )}
-                                    </p>
-                                )}
-                            </div>
-                            <div className={`col-span-2 min-w-0 ${bannerUrl ? '' : 'sm:col-span-1 sm:col-start-2'}`}>
-                                {list.description && (
-                                    <ExpandableComment
-                                        text={list.description}
-                                        lines={3}
-                                        className="max-w-[60ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word]"
-                                    />
-                                )}
-                                <div className="-ml-2 mt-2 flex flex-wrap items-center gap-1 lg:hidden">
-                                    <LikeButton label="리스트 좋아요" count={list.likeCount} liked={list.liked} onClick={handleLike} />
-                                    {canShare ? (
-                                        <Button variant="ghost" size="sm" onClick={share}>
-                                            <Share2 className="h-4 w-4" aria-hidden="true" />
-                                            공유
-                                        </Button>
-                                    ) : (
-                                        <CopyLinkButton />
-                                    )}
-                                </div>
-                                <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
-                            </div>
-                        </div>
-                    </header>
-
-                    <section aria-label={`${list.title} 항목`} className="mt-6 md:mt-8">
-                        {items.length === 0 ? (
-                            <EmptyState
-                                title="아직 담긴 항목이 없습니다"
-                                description={list.private
-                                    ? '비공개 리스트라 곡이나 앨범을 담아도 나만 볼 수 있습니다.'
-                                    : '항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다.'}
-                                actionLabel="곡·앨범 담기"
-                                actionTo={`/lists/${list.id}/edit`}
-                            />
-                        ) : (
-                            <>
-                                <div ref={itemsTopRef} className="scroll-mt-20">
-                                    <ListToolbar
-                                        filters={filters}
-                                        genres={genres}
-                                        years={years}
-                                        resultCount={arranged.length}
-                                        onChange={changeFilter}
-                                        onReset={resetFilters}
-                                        view={view}
-                                        onView={changeView}
-                                    />
-                                </div>
-                                {filtered && (
-                                    <p className="mt-2 flex items-center gap-1 text-sm text-mb-text-2" role="status">
-                                        {items.length}개 중 {arranged.length}개
-                                        <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
-                                    </p>
-                                )}
-                                <div className="mt-3 md:mt-4">
-                                    {arranged.length === 0 ? (
-                                        <EmptyState
-                                            title="조건에 맞는 항목이 없습니다"
-                                            description="다른 종류나 장르, 연도를 골라 보세요."
-                                            actionLabel="필터 초기화"
-                                            onAction={resetFilters}
-                                        />
-                                    ) : view === 'rows' ? (
-                                        <ItemRows items={pageItems} numbered={list.ranked} />
-                                    ) : (
-                                        <ItemGrid items={pageItems} numbered={sort === 'order'} ranked={list.ranked} preview />
-                                    )}
-                                </div>
-                                {totalPages > 1 && (
-                                    <div className="mt-5 md:mt-8">
-                                        <Pagination page={page} totalPages={totalPages} onChange={changePage} label="리스트 항목 페이지" />
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </section>
-
-                    <CommentSection
-                        baseUrl={`/api/lists/${listId}`}
-                        reportType="LIST_COMMENT"
-                        count={list.commentCount}
-                        onChanged={fetchList}
-                    />
-                </div>
-
-                <aside aria-label="리스트 동작과 다른 리스트" className="mt-10 min-w-0 space-y-8 lg:col-start-2 lg:row-start-2 lg:mt-4">
-                    <div className="hidden lg:block">
-                        <ActionList items={sideActions} />
-                        <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
+        <div className="pb-8 md:pb-16">
+            {bannerUrl ? (
+                // 배너는 R2라 색을 뽑을 수 없어 배너를 그대로 보이고 그 아래는 흰 머리
+                <header className="mx-auto max-w-[1200px] px-5 md:px-10">
+                    <div className="flex min-h-14 items-center justify-between gap-2 pt-1">{top}</div>
+                    <div className="mt-2 aspect-[16/5] max-h-[280px] w-full overflow-hidden rounded-[18px] bg-mb-surface-2 md:mt-3">
+                        <img src={bannerUrl} alt={`${list.title} 배너`} className="h-full w-full object-cover" />
                     </div>
-                    <OtherLists key={list.id} ownerId={list.owner.id} ownerName={list.owner.username} currentId={list.id} mine={isOwner} />
-                </aside>
+                    <div className="mt-6 max-w-[860px] md:mt-8">
+                        {headText}
+                        <div className="mt-4">{headExtra}</div>
+                    </div>
+                </header>
+            ) : (
+                <DetailCoverHead
+                    compact
+                    cover={thumbs[0]}
+                    label="리스트 정보"
+                    top={top}
+                    art={<ListThumb covers={thumbs} />}
+                    extra={headExtra}
+                >
+                    {headText}
+                </DetailCoverHead>
+            )}
+
+            <div className={SHELL}>
+                <div className={`mt-8 md:mt-10 ${COLUMNS}`}>
+                    <div className="min-w-0">
+                        <section aria-label={`${list.title} 항목`}>
+                            {items.length === 0 ? (
+                                <EmptyState
+                                    title="아직 담긴 항목이 없습니다"
+                                    description={list.private
+                                        ? '비공개 리스트라 곡이나 앨범을 담아도 나만 볼 수 있습니다.'
+                                        : '항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다.'}
+                                    actionLabel="곡·앨범 담기"
+                                    actionTo={`/lists/${list.id}/edit`}
+                                />
+                            ) : (
+                                <>
+                                    <div ref={itemsTopRef} className="scroll-mt-20">
+                                        <ListToolbar
+                                            filters={filters}
+                                            genres={genres}
+                                            years={years}
+                                            resultCount={arranged.length}
+                                            onChange={changeFilter}
+                                            onReset={resetFilters}
+                                            view={view}
+                                            onView={changeView}
+                                        />
+                                    </div>
+                                    {filtered && (
+                                        <p className="mt-2 flex items-center gap-1 text-sm text-mb-text-2" role="status">
+                                            {items.length}개 중 {arranged.length}개
+                                            <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
+                                        </p>
+                                    )}
+                                    <div className="mt-3 md:mt-4">
+                                        {arranged.length === 0 ? (
+                                            <EmptyState
+                                                title="조건에 맞는 항목이 없습니다"
+                                                description="다른 종류나 장르, 연도를 골라 보세요."
+                                                actionLabel="필터 초기화"
+                                                onAction={resetFilters}
+                                            />
+                                        ) : view === 'rows' ? (
+                                            <ItemRows items={pageItems} numbered={list.ranked} />
+                                        ) : (
+                                            <ItemGrid items={pageItems} numbered={sort === 'order'} ranked={list.ranked} preview />
+                                        )}
+                                    </div>
+                                    {totalPages > 1 && (
+                                        <div className="mt-5 md:mt-8">
+                                            <Pagination page={page} totalPages={totalPages} onChange={changePage} label="리스트 항목 페이지" />
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </section>
+
+                        <CommentSection
+                            baseUrl={`/api/lists/${listId}`}
+                            reportType="LIST_COMMENT"
+                            count={list.commentCount}
+                            onChanged={fetchList}
+                            className="mt-12 md:mt-14"
+                        />
+                    </div>
+
+                    <aside aria-label="다른 리스트" className="min-w-0">
+                        <OtherLists key={list.id} ownerId={list.owner.id} ownerName={list.owner.username} currentId={list.id} mine={isOwner} />
+                    </aside>
+                </div>
             </div>
         </div>
     )

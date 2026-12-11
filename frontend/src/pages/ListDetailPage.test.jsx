@@ -76,7 +76,7 @@ describe('ListDetailPage 상세 구성', () => {
         Object.defineProperty(navigator, 'share', { value: originalShare, configurable: true, writable: true })
     })
 
-    it('공유 API를 지원해도 사이드바는 링크 복사만 두고 설명은 3줄로 접음', async () => {
+    it('공유 API가 있으면 머리에 공유를 두되 넓은 화면은 링크 복사만, 설명은 3줄로 접음', async () => {
         Object.defineProperty(navigator, 'share', { value: vi.fn(), configurable: true, writable: true })
         serve(emptyList({
             title: '출근길에 듣기 좋은 곡',
@@ -86,9 +86,9 @@ describe('ListDetailPage 상세 구성', () => {
         }))
         renderPage()
 
-        const aside = await screen.findByLabelText('리스트 동작과 다른 리스트')
-        expect(within(aside).getByRole('button', { name: '링크 복사' })).toBeInTheDocument()
-        expect(within(aside).queryByRole('button', { name: '공유' })).not.toBeInTheDocument()
+        const head = await screen.findByRole('region', { name: '리스트 정보' })
+        expect(within(head).getByRole('button', { name: '링크 복사' })).toHaveClass('max-lg:hidden')
+        expect(within(head).getByRole('button', { name: '공유' })).toHaveClass('lg:hidden')
         expect(screen.getByText('설명 본문입니다.')).toHaveClass('line-clamp-3')
         expect(screen.queryByRole('navigation', { name: '리스트 항목 페이지' })).not.toBeInTheDocument()
     })

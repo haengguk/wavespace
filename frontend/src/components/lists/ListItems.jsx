@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import PreviewButton from '../review/PreviewButton'
-import { Card, SubjectArt } from '../ui'
+import { SubjectArt } from '../ui'
 import { TYPE_LABEL, itemPath, previewTargetOfItem } from './listItemUtils'
 
 const rowSub = (item) => [TYPE_LABEL[item.type], item.artist, item.releaseYear].filter(Boolean).join(' · ')
@@ -59,47 +59,45 @@ export function ItemGrid({ items, numbered = false, ranked = false, preview = fa
 }
 
 // 목록 보기: (번호) → 커버 → 제목 → '종류 · 아티스트 · 연도' → 메모, 오른쪽에 커뮤니티 평점.
-// 행 전체가 링크이고 메모는 그 위에 얹어 글자를 선택할 수 있게 둠
+// 행 전체가 링크이고 메모는 그 위에 얹어 글자를 선택할 수 있게 둠. 흰 바탕 + 위아래·줄 사이 헤어라인(수록곡 목록과 같은 문법)
 export function ItemRows({ items, numbered = false }) {
     return (
-        <Card padded={false} className="overflow-hidden">
-            <ol className="divide-y divide-mb-border">
-                {items.map((item) => (
-                    <li key={item.itemId} className="relative flex items-start gap-3 px-4 py-3 hover:bg-mb-surface-2">
-                        {numbered && (
-                            <span className="w-8 shrink-0 pt-4 text-right text-lg font-bold text-mb-text-2">
-                                <span className="sr-only">{item.position}위, </span>
-                                <span aria-hidden="true">{item.position}</span>
-                            </span>
+        <ol className="divide-y divide-mb-border border-y border-mb-border">
+            {items.map((item) => (
+                <li key={item.itemId} className="relative flex items-start gap-3 px-1 py-3 hover:bg-mb-surface-2">
+                    {numbered && (
+                        <span className="w-8 shrink-0 pt-4 text-right text-lg font-bold text-mb-text-2">
+                            <span className="sr-only">{item.position}위, </span>
+                            <span aria-hidden="true">{item.position}</span>
+                        </span>
+                    )}
+                    <SubjectArt
+                        shape={item.type === 'ARTIST' ? 'round' : 'square'}
+                        name={item.title}
+                        photo={item.artistImage}
+                        src={item.imageUrl?.replace('100x100', '200x200')}
+                        size={64}
+                    />
+                    <div className="min-w-0 flex-1 self-center">
+                        <Link to={itemPath(item)} className="block truncate font-semibold text-mb-text after:absolute after:inset-0 hover:underline focus-visible:outline-offset-[-2px]">
+                            {item.title}
+                        </Link>
+                        <p className="truncate text-sm text-mb-text-2">{rowSub(item)}</p>
+                        {item.note && (
+                            <p className="relative mt-1 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:anywhere]">{item.note}</p>
                         )}
-                        <SubjectArt
-                            shape={item.type === 'ARTIST' ? 'round' : 'square'}
-                            name={item.title}
-                            photo={item.artistImage}
-                            src={item.imageUrl?.replace('100x100', '200x200')}
-                            size={64}
-                        />
-                        <div className="min-w-0 flex-1 self-center">
-                            <Link to={itemPath(item)} className="block truncate font-semibold text-mb-text after:absolute after:inset-0 hover:underline focus-visible:outline-offset-[-2px]">
-                                {item.title}
-                            </Link>
-                            <p className="truncate text-sm text-mb-text-2">{rowSub(item)}</p>
-                            {item.note && (
-                                <p className="relative mt-1 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:anywhere]">{item.note}</p>
-                            )}
-                        </div>
-                        {item.reviewCount > 0 && (
-                            <span className="flex shrink-0 items-center gap-1 self-center text-sm">
-                                <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
-                                <span className="font-semibold text-mb-text">
-                                    <span className="sr-only">평균 평점 </span>
-                                    {Number(item.averageRating).toFixed(1)}
-                                </span>
+                    </div>
+                    {item.reviewCount > 0 && (
+                        <span className="flex shrink-0 items-center gap-1 self-center text-sm">
+                            <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
+                            <span className="font-semibold text-mb-text">
+                                <span className="sr-only">평균 평점 </span>
+                                {Number(item.averageRating).toFixed(1)}
                             </span>
-                        )}
-                    </li>
-                ))}
-            </ol>
-        </Card>
+                        </span>
+                    )}
+                </li>
+            ))}
+        </ol>
     )
 }
