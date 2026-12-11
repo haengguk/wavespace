@@ -524,17 +524,17 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-poster-img { opacity: 0; transition: opacity var(--mb-dur-3) var(--mb-ease-enter); }
 .mb-poster-img[data-loaded] { opacity: 1; }
 
-/* 사진 머리 전체를 덮는 어두운 막 한 장. 글자가 놓이는 위(상단 막대 + 뒤로 줄 약 120px)와 아래(평가 묶음 약 280px)는
+/* 사진 머리 전체를 덮는 어두운 막 한 장. 글자가 놓이는 위(상단 막대 + 뒤로 줄 약 120px)와 아래(이름 ~ 버튼 줄 약 290px)는
    흰 사진 위에서도 흰 글자가 4.5:1이 되는 검정 0.56 이상(반투명 흰 칸이 겹치는 막대는 0.64 이상), 글자 없는 가운데만 0.42로 풀어 얼굴을 덜 가림.
    글자가 머리 높이와 상관없이 위·아래 끝에 붙으므로 비율이 아닌 px 고정 */
 .mb-banner-scrim {
   background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.56) 120px, rgb(0 0 0 / 0.42) 200px,
     rgb(0 0 0 / 0.62) calc(100% - 120px), var(--mb-cover) 100%);
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .mb-banner-scrim {
     background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.56) 120px, rgb(0 0 0 / 0.42) 195px,
-      rgb(0 0 0 / 0.6) calc(100% - 280px), rgb(0 0 0 / 0.8) 100%);
+      rgb(0 0 0 / 0.6) calc(100% - 290px), rgb(0 0 0 / 0.8) 100%);
   }
 }
 

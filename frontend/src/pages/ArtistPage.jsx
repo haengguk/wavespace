@@ -1,13 +1,11 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Star } from 'lucide-react'
 import api from '../api/axios'
 import {
-    BackButton, Button, CoverCard, EmptyState, ErrorNotice, RatingInput, SectionHeader, Shelf, Skeleton, StatTriplet, Tabs, TrackRow, tabPanelProps,
+    BackButton, Button, Card, CoverCard, EmptyState, ErrorNotice, RatingStars, SectionHeader, Shelf, Skeleton, Tabs, TrackRow, tabPanelProps,
 } from '../components/ui'
-import StarIcon from '../components/ui/StarIcon'
 import { logError } from '../utils/logError'
-import { formatAverage, formatRating } from '../utils/rating'
+import { formatAverage } from '../utils/rating'
 import { splitReleaseName } from '../utils/release'
 import { toneSourceUrl } from '../utils/coverTone'
 import ReviewPrompt from '../components/song/ReviewPrompt'
@@ -21,7 +19,9 @@ import ArtistReviewsTab from '../components/artist/ArtistReviewsTab'
 import ArtistInfoCard from '../components/artist/ArtistInfoCard'
 import SimilarArtists from '../components/artist/SimilarArtists'
 import useSimilarArtists from '../components/artist/useSimilarArtists'
-import ArtistSideActions from '../components/artist/ArtistSideActions'
+import ArtistHeadActions from '../components/artist/ArtistHeadActions'
+import { MyRating } from '../components/song/RatingSummary'
+import { useAuth } from '../context/authState'
 import useArtistPreview from '../components/artist/useArtistPreview'
 import useArtistMedia from '../components/artist/useArtistMedia'
 import { useArtistReviews } from '../components/artist/useArtistReviews'
@@ -36,11 +36,6 @@ const HOME_CONCERT_COUNT = 3
 // 수집 큐가 밀려 오래 걸려도 약 1분(40회)에서 멈추고 다음 방문에 맡김
 const PROFILE_POLL_MS = 1500
 const PROFILE_POLL_MAX = 40
-const STAT_STAR = 'h-4 w-4 shrink-0 sm:h-5 sm:w-5'
-// 색·사진 머리 위 빈 별. 머리마다 바탕 밝기가 달라 외곽선은 보조 글자색, 면은 비움
-const HEAD_EMPTY_STAR = 'fill-transparent text-mb-text-2'
-// 빨간 오류 글자는 색·사진 머리 위에서 대비가 모자라 흰 면 위에
-const HEAD_ERROR = 'rounded-md bg-white px-2.5 py-1.5'
 
 const albumCover = (album) => album.artworkUrl100?.replace('100x100', '300x300')
 const albumYear = (album) => (album.releaseDate ? new Date(album.releaseDate).getFullYear() : null)
@@ -278,23 +273,6 @@ function ArtistContent({ artistName, artistId }) {
     const { summary, myReview } = reviews
     const rated = summary && summary.reviewCount > 0
 
-    // 뮤직보드 머리 숫자 구성. 평가가 없으면 숫자 칸은 줄표, 버튼이 첫 평가를 권함.
-    // 이름과 별은 곡·앨범 RatingPanel과 같은 규칙: 평균은 늘 채운 별, 내 평점은 남겼을 때만 채움
-    const statItems = [
-        { label: '총 리뷰', value: rated ? summary.reviewCount : null },
-        {
-            label: '평균 평점',
-            icon: <Star className={`${STAT_STAR} fill-mb-star text-mb-star-edge`} aria-hidden="true" />,
-            value: rated ? formatAverage(summary.averageRating) : null,
-            suffix: rated ? '/ 5' : undefined,
-        },
-        {
-            label: '내 평점',
-            icon: <StarIcon fill={myReview ? 1 : 0} className={STAT_STAR} emptyClassName={HEAD_EMPTY_STAR} />,
-            value: myReview ? formatRating(myReview.rating) : null,
-            suffix: myReview ? '/ 5' : undefined,
-        },
-    ]
     const summaryReviewCount = rated ? summary.reviewCount : null
     const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
@@ -315,6 +293,14 @@ function ArtistContent({ artistName, artistId }) {
     const showConcerts = concerts.state === 'ready' && concerts.items.length > 0
     const hasHomeRest = previewReviews.length > 0 || showConcerts || albums.length > 0
 
+    const { user } = useAuth()
+    // 머리 메타 줄: 정보 카드의 iTunes 값 가운데 짧은 것만
+    const valueOf = (label) => info.find((item) => item.label === label)?.value
+    const metaLine = [
+        valueOf('장르'),
+        valueOf('첫 발매') && `${valueOf('첫 발매')} 첫 발매`,
+        valueOf('앨범') && `앨범 ${valueOf('앨범')}`,
+    ].filter(Boolean).join(' · ')
     const location = useLocation()
     const navigate = useNavigate()
     const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/songs'))
@@ -324,39 +310,27 @@ function ArtistContent({ artistName, artistId }) {
             <ArtistHero
                 artistName={artistName}
                 media={media}
+                pending={!profileSettled}
                 toneSource={headTone}
                 top={<BackButton onClick={goBack} />}
-                actions={(
-                    <>
-                        <StatTriplet items={statItems} />
-                        {!ratingUnavailable && (
-                            <div className="mt-3 border-t border-mb-border pt-2.5 sm:mt-4 sm:pt-3">
-                                <div className="flex items-center justify-between gap-2 text-sm text-mb-text-2">
-                                    <span>{myReview ? '별을 누르거나 밀어 수정' : '별을 누르거나 밀어 바로 평가'}</span>
-                                    {/* 내용과 함께 새로 붙은 라이브 리전은 일부 낭독기가 읽지 않아 늘 붙여 두고 글자만 교체 */}
-                                    <span role="status">{reviews.quickRatingBusy ? '저장 중' : ''}</span>
-                                </div>
-                                <div className="mt-0.5 flex justify-center sm:mt-1">
-                                    <RatingInput
-                                        value={Number(myReview?.rating) || 0}
-                                        size={24}
-                                        disabled={reviews.quickRatingBusy || !reviews.ready}
-                                        label="바로 별점 남기기"
-                                        onChange={reviews.handleQuickRate}
-                                    />
-                                </div>
-                                <ErrorNotice className={`mt-1 ${HEAD_ERROR}`}>{reviews.quickRatingError}</ErrorNotice>
-                            </div>
+                // 정보가 늦게 와도 버튼 줄이 밀리지 않도록 불러오는 동안 한 줄 자리 유지
+                meta={metaLine || (state === 'loading' ? '\u00a0' : '')}
+                score={!ratingUnavailable && (
+                    <div className="mt-5 flex min-h-8 flex-wrap items-center justify-center gap-x-3 gap-y-1 md:justify-start">
+                        {rated && (
+                            <>
+                                <RatingStars value={summary.averageRating} />
+                                <span className="text-headline font-bold leading-none tracking-[-0.02em] text-mb-text">{formatAverage(summary.averageRating)}</span>
+                            </>
                         )}
-                        <Button variant="cover" size="lg" className="mt-3 w-full" onClick={reviews.openDialog} disabled={ratingUnavailable}>
-                            <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-                            {reviews.writeLabel}
-                        </Button>
-                        {reviews.ratings.state === 'error' && (
-                            <ErrorNotice className={`mt-2 ${HEAD_ERROR}`}>평점 정보를 불러오지 못했습니다.</ErrorNotice>
+                        {summary && <span className="text-sm text-mb-text-2">{rated ? `평가 ${summary.reviewCount}개` : '아직 평가가 없습니다'}</span>}
+                        {/* 빨간 오류 글자는 색·사진 머리 위에서 대비가 모자라 흰 면 위에 */}
+                        {!summary && reviews.ratings.state === 'error' && (
+                            <ErrorNotice className="rounded-md bg-white px-2.5 py-1.5">평점 정보를 불러오지 못했습니다.</ErrorNotice>
                         )}
-                    </>
+                    </div>
                 )}
+                actions={<ArtistHeadActions artistName={artistName} artistId={ratingArtistId} idSettled={profileSettled} preview={preview} reviews={reviews} />}
             />
 
             <div className="mx-auto max-w-[1200px] px-5 md:px-10">
@@ -386,7 +360,7 @@ function ArtistContent({ artistName, artistId }) {
                         <Tabs variant="segment" size="lg" fill="mobile" className="mt-8 md:mt-10" label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
 
                         {/* 넓은 화면은 사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음.
-                            좁은 화면은 평가가 머리에 있으므로 사이드를 앨범 선반 뒤로 내림(order) */}
+                            좁은 화면 홈은 사이드를 풀어(contents) 내 평점은 인기 곡 바로 아래, 정보는 앨범 선반 뒤로 보냄 */}
                         <div {...tabPanelProps('artist', tab)} className="mt-8 grid grid-cols-1 gap-y-12 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
@@ -453,10 +427,21 @@ function ArtistContent({ artistName, artistId }) {
                             </div>
 
                             {/* 사이드가 화면보다 길어 고정하지 않음. 다른 탭의 좁은 화면에서는 긴 목록 아래 같은 블록이 반복되지 않도록 숨김 */}
-                            <aside className={`min-w-0 max-lg:order-1 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${home ? '' : 'hidden lg:block'}`}>
-                                <ArtistSideActions artistName={artistName} artistId={ratingArtistId} idSettled={profileSettled} preview={preview} />
+                            <aside className={`min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${home ? 'max-lg:contents' : 'hidden lg:block'}`}>
+                                {!ratingUnavailable && (
+                                    <Card>
+                                        <MyRating
+                                            myRating={Number(myReview?.rating) || 0}
+                                            onQuickRate={reviews.handleQuickRate}
+                                            ratingBusy={reviews.quickRatingBusy}
+                                            ratingError={reviews.quickRatingError}
+                                            locked={!reviews.ready}
+                                            signedIn={Boolean(user)}
+                                        />
+                                    </Card>
+                                )}
                                 {showInfoCard && (
-                                    <div className="mt-6">
+                                    <div className={`max-lg:order-1 ${ratingUnavailable ? '' : 'lg:mt-6'}`}>
                                         <ArtistInfoCard
                                             summary={summary}
                                             ratingsFailed={reviews.ratings.state === 'error'}
@@ -473,11 +458,11 @@ function ArtistContent({ artistName, artistId }) {
                             </aside>
 
                             {home && hasHomeRest && (
-                                <div className="grid min-w-0 gap-12 lg:col-start-1 lg:row-start-2 lg:content-start">
+                                <div className="grid min-w-0 grid-cols-1 gap-12 lg:col-start-1 lg:row-start-2 lg:content-start">
                                     {previewReviews.length > 0 && (
                                         <section>
                                             <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews')} moreLabel="리뷰 탭에서 더 보기" />
-                                            <div className="grid gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
+                                            <div className="grid grid-cols-1 gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
                                         </section>
                                     )}
 

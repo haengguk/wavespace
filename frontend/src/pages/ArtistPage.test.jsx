@@ -40,9 +40,17 @@ function mockApi(overrides = {}) {
 const renderArtist = (name, options = {}) =>
     renderWithProviders(<ArtistPage />, { route: `/artists/${encodeURIComponent(name)}`, path: '/artists/:artistName', ...options })
 
-const actions = async () => within((await screen.findByRole('button', { name: /링크 복사/ })).closest('ul'))
+// 머리의 버튼 줄. 본문까지 다 뜬 뒤에 돌려줌
+const headActions = async () => {
+    await screen.findByRole('tablist', { name: '아티스트 탭' })
+    return within(screen.getByRole('button', { name: '동작 더 보기' }).closest('.mb-cover-head'))
+}
+const openMore = async (events) => {
+    await events.click((await headActions()).getByRole('button', { name: '동작 더 보기' }))
+    return within(await screen.findByRole('dialog'))
+}
 
-describe('ArtistPage 사이드', () => {
+describe('ArtistPage 머리와 사이드', () => {
     const originalShare = navigator.share
 
     beforeEach(() => {
@@ -56,17 +64,19 @@ describe('ArtistPage 사이드', () => {
         navigator.share = originalShare
     })
 
-    it('상호작용 목록·Apple Music 배지·평점 분포를 보이고 사이드를 고정하지 않음', async () => {
+    it('동작은 머리 버튼 줄에, 사이드에는 내 평점·Apple Music 배지·평점 분포를 고정 없이 둠', async () => {
         mockApi()
-        renderArtist('가수 하나')
+        const { events } = renderArtist('가수 하나')
 
-        const list = await actions()
+        const head = await headActions()
         // 아티스트 ID·미리듣기 조회가 끝나기 전에는 같은 이름의 비활성 버튼이 먼저 그려지므로 활성화까지 대기
-        // 평가는 머리 주 단추 하나만, 사이드 목록에는 두지 않음
-        await waitFor(() => expect(screen.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled())
-        expect(list.queryByRole('button', { name: '로그인하고 평가하기' })).toBeNull()
-        await waitFor(() => expect(list.getByRole('button', { name: '대표곡 미리듣기' })).toBeEnabled())
-        expect(list.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
+        await waitFor(() => expect(head.getByRole('button', { name: '대표곡 미리듣기' })).toBeEnabled())
+        expect(head.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled()
+        expect(head.getByRole('button', { name: '리스트에 담기' })).toBeEnabled()
+        expect(head.getByRole('button', { name: '나중에 듣기' })).toBeEnabled()
+        const aside = within(screen.getByRole('complementary'))
+        expect(aside.getByRole('radiogroup', { name: '바로 별점 남기기' })).toBeInTheDocument()
+        expect(screen.getAllByRole('radiogroup', { name: '바로 별점 남기기' })).toHaveLength(1)
         expect(screen.getByRole('link', { name: 'Apple Music에서 듣기' })).toHaveAttribute('href', 'https://music.apple.com/kr/artist/123')
         expect(await screen.findByRole('list', { name: /평점 분포/ })).toBeInTheDocument()
         expect(screen.getByText('첫 발매')).toBeInTheDocument()
@@ -76,14 +86,31 @@ describe('ArtistPage 사이드', () => {
         expect(within(infoCard).getByRole('link', { name: 'Apple Music에서 듣기' })).toBeInTheDocument()
         expect(within(infoCard).getByText('미리듣기 제공: iTunes')).toBeInTheDocument()
         expect(screen.queryByText('이 아티스트의 곡 찾기')).toBeNull()
+
+        const sheet = await openMore(events)
+        expect(sheet.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
+    })
+
+    it('좁은 화면 홈은 인기 곡 → 내 평점 → 앨범 → 정보 순서', async () => {
+        mockApi()
+        renderArtist('가수 순서')
+
+        await headActions()
+        const aside = screen.getByRole('complementary')
+        // 사이드를 풀어 내 평점은 DOM 순서대로 인기 곡 다음, 정보만 order로 맨 뒤
+        expect(aside).toHaveClass('max-lg:contents')
+        const topTracks = screen.getByRole('heading', { name: '인기 곡' })
+        const rating = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(topTracks.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        const info = screen.getByRole('region', { name: '정보' })
+        expect([...aside.children].find((child) => child.contains(info))).toHaveClass('max-lg:order-1')
     })
 
     it('비로그인으로 리뷰 쓰기를 누르면 로그인 화면으로 보내고 돌아올 위치를 남김', async () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 둘')
 
-        await actions()
-        await events.click(screen.getByRole('button', { name: '로그인하고 평가하기' }))
+        await events.click((await headActions()).getByRole('button', { name: '로그인하고 평가하기' }))
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from.pathname).toBe(`/artists/${encodeURIComponent('가수 둘')}`)
@@ -93,14 +120,16 @@ describe('ArtistPage 사이드', () => {
         mockApi({ '/ratings': { data: { reviewCount: 1, averageRating: 4, distribution, myReview: { id: 7, rating: 4 } } } })
         renderArtist('가수 셋', { user: { username: 'me' } })
 
-        await actions()
-        await waitFor(() => expect(screen.getByRole('button', { name: '내 평가 수정' })).toBeEnabled())
-        // 머리 숫자 이름은 곡·앨범 RatingPanel과 같게
-        expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(expect.arrayContaining(['총 리뷰', '평균 평점', '내 평점']))
+        const head = await headActions()
+        await waitFor(() => expect(head.getByRole('button', { name: '내 평가 수정' })).toBeEnabled())
+        // 머리 별점 줄은 곡·앨범 상세와 같게, 내 평점은 사이드
+        expect(head.getByText('4.0')).toBeInTheDocument()
+        expect(head.getByText('평가 1개')).toBeInTheDocument()
+        expect(screen.getByText('4점으로 평가했습니다.')).toBeInTheDocument()
         expect(screen.queryByText('아티스트 평가')).toBeNull()
     })
 
-    it('히어로 별을 누르면 1탭으로 즉시 평점을 남기고 되돌리기 토스트를 보임', async () => {
+    it('내 평점 별을 누르면 1탭으로 즉시 평점을 남기고 되돌리기 토스트를 보임', async () => {
         mockApi()
         api.post.mockResolvedValueOnce({ data: { id: 91, rating: 4.5, headline: '', comment: '' } })
         api.delete.mockResolvedValueOnce({})
@@ -143,17 +172,7 @@ describe('ArtistPage 사이드', () => {
         await waitFor(() => expect(ratingCalls()).toBeGreaterThan(before))
     })
 
-    it('평가 전 머리 내 평점의 빈 별은 3:1 외곽선, 남긴 뒤에는 채운 별', async () => {
-        mockApi()
-        renderArtist('가수 빈별', { user: { username: 'me' } })
-
-        const myStat = (await screen.findByText('내 평점')).parentElement
-        const [emptyLayer, fillLayer] = myStat.querySelectorAll('svg')
-        expect(emptyLayer).toHaveClass('fill-transparent', 'text-mb-text-2')
-        expect(fillLayer.style.clipPath).toBe('inset(0 100% 0 0)')
-    })
-
-    it('배경 사진이 있으면 뒤로 단추도 곡·앨범 상세처럼 사진 머리 안, 평가 묶음은 한 벌', async () => {
+    it('배경 사진이 있으면 뒤로 단추도 곡·앨범 상세처럼 사진 머리 안', async () => {
         mockApi({ '/profile': { data: { itunesArtistId: 123, imageStatus: 'NONE', banner: BANNER } } })
         const { container } = renderArtist('가수 띠뒤로')
 
@@ -161,10 +180,9 @@ describe('ArtistPage 사이드', () => {
         const head = container.querySelector('.mb-cover-head')
         expect(head).toContainElement(container.querySelector('img[srcset]'))
         expect(head).toContainElement(screen.getByRole('button', { name: '뒤로' }))
-        expect(screen.getAllByText('내 평점')).toHaveLength(1)
     })
 
-    it('비로그인으로 히어로 별을 누르면 로그인 화면으로 이동', async () => {
+    it('비로그인으로 내 평점 별을 누르면 로그인 화면으로 이동', async () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 비로그인별점')
 
@@ -179,35 +197,37 @@ describe('ArtistPage 사이드', () => {
 
     it('아티스트 ID를 확인하지 못하면 리뷰를 막고 안내하며 배지와 분포를 숨김', async () => {
         mockApi({ '/profile': { data: { itunesArtistId: null, imageStatus: 'NONE' } } })
-        renderArtist('가수 넷')
+        const { events } = renderArtist('가수 넷')
 
         expect(await screen.findByText('아티스트를 확인하지 못해 리뷰를 쓰거나 담을 수 없습니다.')).toBeInTheDocument()
-        const list = await actions()
-        expect(screen.getByRole('button', { name: '로그인하고 평가하기' })).toBeDisabled()
-        expect(list.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
-        expect(list.getByRole('button', { name: '리스트에 담기' })).toBeDisabled()
-        expect(list.getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()
+        const head = await headActions()
+        expect(head.getByRole('button', { name: '로그인하고 평가하기' })).toBeDisabled()
+        expect(head.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
+        expect(head.getByRole('button', { name: '리스트에 담기' })).toBeDisabled()
+        expect(screen.queryByRole('radiogroup', { name: '바로 별점 남기기' })).toBeNull()
         expect(screen.queryByRole('link', { name: 'Apple Music에서 듣기' })).toBeNull()
         expect(screen.queryByRole('list', { name: /평점 분포/ })).toBeNull()
+        expect((await openMore(events)).getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()
     })
 
-    it('미리듣기가 없으면(204) 비활성 항목으로 알림', async () => {
+    it('미리듣기가 없으면(204) 미리듣기 단추를 그리지 않음', async () => {
         mockApi({ '/api/music/previews/artists': { status: 204, data: '' } })
         renderArtist('가수 다섯')
 
-        expect(await (await actions()).findByRole('button', { name: '미리듣기 없음' })).toBeDisabled()
+        const head = await headActions()
+        await waitFor(() => expect(head.queryByRole('button', { name: '대표곡 미리듣기' })).toBeNull())
     })
 
     it('공유를 지원하지 않으면 공유 항목을 그리지 않고, 지원하면 ID가 든 주소로 공유', async () => {
         delete navigator.share
         mockApi()
-        const { unmount } = renderArtist('가수 여섯')
-        expect((await actions()).queryByRole('button', { name: '공유' })).toBeNull()
-        unmount()
+        const first = renderArtist('가수 여섯')
+        expect((await openMore(first.events)).queryByRole('button', { name: '공유' })).toBeNull()
+        first.unmount()
 
         navigator.share = vi.fn().mockResolvedValue(undefined)
         const { events } = renderArtist('가수 일곱')
-        await events.click((await actions()).getByRole('button', { name: '공유' }))
+        await events.click((await openMore(events)).getByRole('button', { name: '공유' }))
 
         expect(navigator.share).toHaveBeenCalledWith({
             title: '가수 일곱',
@@ -215,51 +235,51 @@ describe('ArtistPage 사이드', () => {
         })
     })
 
-    it('링크 복사는 ID가 든 주소를 복사하고 복사됨으로 바뀜', async () => {
+    it('링크 복사는 ID가 든 주소를 복사하고 토스트로 알림', async () => {
         mockApi()
         const { events } = renderArtist('가수 여덟')
         // userEvent가 클립보드를 가짜로 바꾸므로 setup 이후에 감시
         const writeText = vi.spyOn(navigator.clipboard, 'writeText')
 
-        await events.click((await actions()).getByRole('button', { name: '링크 복사' }))
+        await events.click((await openMore(events)).getByRole('button', { name: '링크 복사' }))
 
         expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/artists/${encodeURIComponent('가수 여덟')}?id=123`)
-        expect(await screen.findByRole('button', { name: /복사됨/ })).toBeInTheDocument()
+        expect(await screen.findByText('링크를 복사했습니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     it('홈이 아닌 탭에서는 좁은 화면에서 사이드를 숨김', async () => {
         mockApi()
         renderWithProviders(<ArtistPage />, { route: '/artists/x?tab=albums', path: '/artists/:artistName' })
 
-        await actions()
+        await headActions()
         expect(screen.getByRole('complementary').className).toContain('hidden lg:block')
     })
 
-    it('로그인 사용자는 나중에 듣기를 담고 풀며 상태가 눌림으로 바뀜', async () => {
+    it('로그인 사용자는 나중에 듣기를 담고 풀며 단추 이름이 바뀜', async () => {
         let listenLater = false
         mockApi({ '/status': { get data() { return { listenLater } } } })
         api.put.mockImplementation(() => { listenLater = true; return Promise.resolve({}) })
         api.delete.mockImplementation(() => { listenLater = false; return Promise.resolve({}) })
         const { events } = renderArtist('가수 아홉', { user: { username: 'me' } })
 
-        const list = await actions()
-        await events.click(await list.findByRole('button', { name: '나중에 듣기' }))
+        const head = await headActions()
+        await events.click(head.getByRole('button', { name: '나중에 듣기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me/listen-later/artist/123')
-        const pressed = await list.findByRole('button', { name: '나중에 듣기 해제' })
-        expect(pressed).toHaveAttribute('aria-pressed', 'true')
+        const undo = await head.findByRole('button', { name: '나중에 듣기 해제' })
         expect(await screen.findByText('나중에 듣기에 담았습니다.')).toBeInTheDocument()
 
-        await events.click(pressed)
+        await events.click(undo)
         expect(api.delete).toHaveBeenCalledWith('/api/users/me/listen-later/artist/123')
-        expect(await list.findByRole('button', { name: '나중에 듣기' })).toHaveAttribute('aria-pressed', 'false')
+        expect(await head.findByRole('button', { name: '나중에 듣기' })).toBeEnabled()
     })
 
     it('비로그인으로 나중에 듣기·리스트에 담기를 누르면 로그인 화면으로 보냄', async () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 열')
 
-        await events.click((await actions()).getByRole('button', { name: '리스트에 담기' }))
+        await events.click((await headActions()).getByRole('button', { name: '리스트에 담기' }))
 
         expect(getLocation().pathname).toBe('/login')
         expect(api.get.mock.calls.some(([url]) => url.includes('/status'))).toBe(false)
@@ -269,7 +289,7 @@ describe('ArtistPage 사이드', () => {
         mockApi()
         const { events } = renderArtist('가수 열하나', { user: { username: 'me' } })
 
-        await events.click((await actions()).getByRole('button', { name: '리스트에 담기' }))
+        await events.click((await headActions()).getByRole('button', { name: '리스트에 담기' }))
 
         expect(await screen.findByRole('dialog')).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/users/me/lists', { params: { type: 'ARTIST', itunesId: 123 } })

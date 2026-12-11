@@ -11,12 +11,13 @@ const commonsBanner = {
 }
 
 // 실제 화면처럼 훅 상태를 머리말에 넘기는 감싸개. 평가 묶음은 어디에 그려졌는지만 표시
-function Hero({ profile }) {
+function Hero({ profile, pending }) {
     const media = useArtistMedia(profile)
     return (
         <ArtistHero
             artistName="Frank Ocean"
             media={media}
+            pending={pending}
             top={<button type="button">뒤로</button>}
             actions={<span data-testid="actions" />}
         />
@@ -82,5 +83,17 @@ describe('ArtistHero', () => {
 
         expect(container.querySelector('img')).toBeNull()
         expect(screen.getByRole('heading', { name: 'Frank Ocean' })).toBeInTheDocument()
+    })
+
+    it('배경이 없다고 정해지면 사진 머리용 최소 높이를 풀어 내용 높이로 줄이고, 확인 전에는 자리를 잡아 둠', () => {
+        const { container, rerender } = render(<Hero profile={null} pending />)
+        const reserved = () => container.querySelector('[class*="lg:min-h-[340px]"]')
+        expect(reserved()).not.toBeNull()
+
+        rerender(<Hero profile={{}} pending={false} />)
+        expect(reserved()).toBeNull()
+
+        rerender(<Hero profile={{ banner: commonsBanner }} pending={false} />)
+        expect(reserved()).not.toBeNull()
     })
 })
