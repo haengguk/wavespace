@@ -1,61 +1,36 @@
-import { SearchInput, Select } from '../ui'
-import { AREAS, PERIODS, areaLabel } from '../../utils/concert'
+import { FilterBar, SearchInput, SegmentedControl, Select } from '../ui'
 import { chipClass } from '../ui/chipClass'
+import { AREAS, PERIOD_OPTIONS, STATUS_TABS } from '../../utils/concert'
 
 const AREA_OPTIONS = [{ value: '', label: '전체' }, ...AREAS.map(([value, label]) => ({ value, label }))]
 
-// SEED 필터 칩: 꺼짐은 흰 알약에 뮤트 글자, 켜짐은 코발트 워시. 눌림 영역은 가상 요소로 44px.
-// 가상 요소는 1px 테두리 안쪽(34px) 기준이라 위아래 5px씩 확장
-function PeriodChips({ value, onChange }) {
+// 좁은 화면은 검색 → 상태 → 가로로 넘기는 알약 줄, lg부터 모두 한 줄
+export default function ConcertFilters({ filters, onChange, onReset }) {
     return (
-        <div role="group" aria-label="기간" className="flex gap-1.5">
-            {PERIODS.map((period) => {
-                const on = period.key === value
-                return (
-                    <button
-                        key={period.key}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => onChange(period.key)}
-                        className={chipClass(on)}
-                    >
-                        {period.label}
-                    </button>
-                )
-            })}
-        </div>
-    )
-}
-
-function ConcertSearch({ value, onChange }) {
-    return (
-        <SearchInput
-            value={value}
-            onChange={onChange}
-            maxLength={50}
-            placeholder="공연명, 출연진"
-            label="공연명 또는 출연진 검색"
-            formLabel="공연 검색"
-            className="w-full md:w-72"
-        />
-    )
-}
-
-export default function ConcertFilters({ query, period, area, onChange }) {
-    return (
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
-            <ConcertSearch value={query} onChange={(next) => onChange({ q: next })} />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <PeriodChips value={period} onChange={(next) => onChange({ period: next })} />
-                <Select
-                    label="지역"
-                    value={area}
-                    display={area ? areaLabel(area) : '전체'}
-                    options={AREA_OPTIONS}
-                    onChange={(next) => onChange({ area: next })}
-                    className="-ml-1"
-                />
-            </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+            <SearchInput
+                value={filters.q}
+                onChange={(q) => onChange({ q })}
+                maxLength={50}
+                placeholder="공연명, 출연진"
+                label="공연명 또는 출연진 검색"
+                formLabel="공연 검색"
+                className="w-full sm:w-60"
+            />
+            <SegmentedControl label="공연 상태" items={STATUS_TABS} value={filters.status} onChange={(status) => onChange({ status })} className="sm:shrink-0" />
+            <FilterBar className="sm:basis-full lg:flex-1 lg:basis-0" onReset={onReset}>
+                {/* 켜고 끄는 조건 하나라 목록을 열지 않고 알약 자체를 누름(SEED 토글 칩) */}
+                <button
+                    type="button"
+                    aria-pressed={filters.foreign}
+                    onClick={() => onChange({ foreign: !filters.foreign })}
+                    className={chipClass(filters.foreign)}
+                >
+                    내한 공연
+                </button>
+                <Select variant="filter" label="기간" value={filters.period} options={PERIOD_OPTIONS} onChange={(period) => onChange({ period })} />
+                <Select variant="filter" label="지역" value={filters.area} options={AREA_OPTIONS} onChange={(area) => onChange({ area })} />
+            </FilterBar>
         </div>
     )
 }

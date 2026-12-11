@@ -18,10 +18,11 @@ export const STATUS_LABELS = {
     PAST: '공연 종료',
 }
 
-export const PERIODS = [
-    { key: 'all', label: '전체' },
-    { key: 'week', label: '이번 주' },
-    { key: 'month', label: '이번 달' },
+// 값 ''은 조건 없음
+export const PERIOD_OPTIONS = [
+    { value: '', label: '전체' },
+    { value: 'week', label: '이번 주' },
+    { value: 'month', label: '이번 달' },
 ]
 
 // KOPIS가 주는 시도명 그대로가 필터 값. 화면에는 짧은 이름
@@ -97,6 +98,10 @@ export function periodRange(period, today = new Date()) {
     }
     return null
 }
+
+// 날짜 뒤에 붙이는 공연 종류. 제목에 이미 있는 말은 되풀이하지 않음
+export const concertLabels = (concert) => [concert.foreignTour && '내한', concert.festival && '페스티벌']
+    .filter((label) => label && !concert.title.includes(label))
 
 export const naverMapUrl = (query) => `https://map.naver.com/p/search/${encodeURIComponent(query)}`
 

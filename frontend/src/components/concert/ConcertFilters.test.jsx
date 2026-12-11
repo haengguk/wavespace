@@ -1,18 +1,21 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ConcertFilters from './ConcertFilters'
 import { KopisCredit } from './SourceCredit'
 
-describe('ConcertFilters', () => {
-    it('기간 칩은 테두리 없는 36px 알약이고 가상 요소를 위아래 4px씩 넓혀 눌림 높이 44px', () => {
-        render(<ConcertFilters query="" period="all" area="" onChange={vi.fn()} />)
+const FILTERS = { q: '', status: 'upcoming', foreign: false, period: '', area: '' }
 
-        const chips = within(screen.getByRole('group', { name: '기간' })).getAllByRole('button')
-        expect(chips).toHaveLength(3)
-        chips.forEach((chip) => {
-            expect(chip).toHaveClass('h-9', 'rounded-full', 'before:-inset-y-1')
-            expect(chip).not.toHaveClass('border')
-        })
+describe('ConcertFilters', () => {
+    it('내한·기간·지역 알약은 36px이고 가상 요소를 위아래 4px씩 넓혀 눌림 높이 44px', () => {
+        render(<ConcertFilters filters={FILTERS} onChange={vi.fn()} onReset={null} />)
+
+        const chips = [
+            screen.getByRole('button', { name: '내한 공연' }),
+            screen.getByRole('combobox', { name: '기간 전체' }),
+            screen.getByRole('combobox', { name: '지역 전체' }),
+        ]
+        chips.forEach((chip) => expect(chip).toHaveClass('h-9', 'rounded-full', 'before:-inset-y-1'))
+        expect(screen.queryByRole('button', { name: '필터 초기화' })).not.toBeInTheDocument()
     })
 })
 

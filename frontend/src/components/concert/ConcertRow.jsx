@@ -14,7 +14,7 @@ export default function ConcertRow({ concert }) {
                 to={`/concerts/${concert.kopisId}`}
                 className="mb-more flex items-center gap-4 px-1 py-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
             >
-                <ConcertPoster src={concert.posterUrl} className="w-14 shrink-0" />
+                <ConcertPoster src={concert.posterUrl} small className="w-14 shrink-0" />
                 <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 font-semibold leading-snug text-mb-text">
                         {concert.status === 'ONGOING' && <ConcertBadge strong className="mr-1 inline-block align-[1px]">공연 중</ConcertBadge>}
