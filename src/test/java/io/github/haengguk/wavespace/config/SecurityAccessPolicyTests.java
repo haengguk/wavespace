@@ -141,6 +141,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
@@ -373,7 +374,7 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_공연을_조회할_수_있다() throws Exception {
-        when(concertQueryService.getConcerts(any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(concertQueryService.getConcerts(any(), any(), any(), any(), any(), anyBoolean(), anyInt(), anyInt()))
                 .thenReturn(new ConcertPageResponseDto(List.of(), 0, 20, 0, 0));
         when(artistConcertService.getArtistConcerts(any(), any(), any())).thenReturn(List.of());
         when(setlistService.getConcertSetlists(eq("PF307938"), any()))
