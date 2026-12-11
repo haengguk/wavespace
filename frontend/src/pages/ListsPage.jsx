@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../context/authState'
-import ListFeedCard from '../components/lists/ListFeedCard'
+import ListRow, { ListRowsSkeleton } from '../components/lists/ListRow'
 import { BrowseLayout, Button, EmptyState, ErrorNotice, SegmentedControl, Skeleton } from '../components/ui'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -12,8 +12,6 @@ const SORTS = {
     recent: { label: '최신순', heading: '최근 리스트' },
 }
 const SORT_ITEMS = Object.entries(SORTS).map(([key, item]) => ({ key, label: item.label }))
-// 뮤직보드 Top Lists처럼 흰 판 하나를 구분선으로 나눈 피드. 카드를 한 장씩 띄우면 커버 띠보다 테두리가 먼저 읽힘
-const PANEL = 'divide-y divide-mb-border overflow-hidden mb-tile'
 
 function ListFeed({ sort, canCreate, onCreate }) {
     const lists = usePagedList(`/api/lists?sort=${sort}`, PAGE_SIZE)
@@ -28,17 +26,7 @@ function ListFeed({ sort, canCreate, onCreate }) {
                 </div>
             )}
 
-            {firstLoad && (
-                <div className={PANEL} aria-busy="true">
-                    {Array.from({ length: 3 }, (_, i) => (
-                        <div key={i} className="p-4 sm:p-5">
-                            <Skeleton height={88} width="70%" borderRadius={4} />
-                            <Skeleton height={20} width="45%" className="mt-3" />
-                            <Skeleton count={2} />
-                        </div>
-                    ))}
-                </div>
-            )}
+            {firstLoad && <ListRowsSkeleton />}
 
             {!lists.loading && !lists.error && lists.items.length === 0 && (
                 <EmptyState
@@ -50,14 +38,12 @@ function ListFeed({ sort, canCreate, onCreate }) {
             )}
 
             {lists.items.length > 0 && (
-                <ul className={`mb-rise ${PANEL}`}>
-                    {lists.items.map((list) => (
-                        <li key={list.id}><ListFeedCard list={list} /></li>
-                    ))}
+                <ul className="mb-rise">
+                    {lists.items.map((list) => <ListRow key={list.id} list={list} />)}
                 </ul>
             )}
 
-            {lists.items.length > 0 && lists.loading && <Skeleton height={160} borderRadius={8} className="mt-4" />}
+            {lists.items.length > 0 && lists.loading && <Skeleton height={112} borderRadius={10} className="mt-4" />}
 
             {!lists.loading && !lists.last && !lists.error && (
                 <div className="mt-6 flex justify-center">
@@ -82,7 +68,6 @@ export default function ListsPage() {
     return (
         <BrowseLayout
             title={SORTS[sort].heading}
-            narrow
             actions={(
                 <Button onClick={create}>
                     <Plus className="h-4 w-4" aria-hidden="true" />

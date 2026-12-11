@@ -460,20 +460,30 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-range:focus-visible::-moz-range-thumb,
 .mb-range:active::-moz-range-thumb { transform: scale(1); }
 
-/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 카드에 올리면 장마다 4px씩 settle로 벌어짐 */
+/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 줄에 올리면 장마다 4px씩 settle로 벌어짐 */
 .mb-fan { display: flex; }
 .mb-fan-item {
   width: var(--fan-size);
   height: var(--fan-size);
   flex: none;
-  border-radius: 4px;
-  outline: 2px solid var(--mb-surface);
+  border-radius: 6px;
+  /* 흰 커버가 흰 바탕에 묻히지 않게 하는 윤곽선은 CoverArt와 같은 바깥 6%·안쪽 8%, 그 밖의 바탕색 고리는 겹친 경계 */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 0 0 3px var(--fan-gap, var(--mb-surface));
+  outline: 1px solid rgb(0 0 0 / 0.08);
+  outline-offset: -1px;
   transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
 }
 .mb-fan-item + .mb-fan-item { margin-left: calc(var(--fan-step) - var(--fan-size)); }
-.mb-fan[data-spread] .mb-fan-item + .mb-fan-item { margin-left: 6px; }
 @media (hover: hover) {
-  .group:hover .mb-fan:not([data-spread]) .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
+  .group:hover .mb-fan .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
+}
+
+/* 리스트 탐색 줄: 휴대폰은 커버 다섯 칸이 줄 폭을 채우는 격자라 끝 장이 잘리지 않음 */
+@media (max-width: 767.98px) {
+  .mb-fan { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .mb-fan .mb-fan-item { width: 100%; height: auto; aspect-ratio: 1; }
+  .mb-fan .mb-fan-item + .mb-fan-item { margin-left: 0; }
+  .group:hover .mb-fan .mb-fan-item { transform: none; }
 }
 
 /* 글쓰기 첨부 곡: 고른 곡 카드가 시트 머리에 settle 스프링으로 내려앉음 */
@@ -989,7 +999,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-attach-in { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-logo-wave[data-playing] rect { animation: none; }
   .mb-eq i { animation: none; }
-  .mb-fan-item, .group:hover .mb-fan:not([data-spread]) .mb-fan-item { transition: none; transform: none; }
+  .mb-fan-item, .group:hover .mb-fan .mb-fan-item { transition: none; transform: none; }
   .mb-eq i:nth-child(1) { transform: scaleY(0.6); }
   .mb-eq i:nth-child(3) { transform: scaleY(0.8); }
   .mb-player { animation: mb-step-fade var(--mb-dur-2) linear both; }
