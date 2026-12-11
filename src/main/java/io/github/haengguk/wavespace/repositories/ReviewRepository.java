@@ -168,6 +168,31 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     Page<Review> findCommentedByArtistId(@Param("artistId") Long artistId, Pageable pageable);
 
+    // 최근에 평가된 대상부터. 같은 대상은 가장 최근 평가로 한 번만 세고, 곡·앨범은 스토어에 있는 것만
+    @Query("""
+            select review.song.id from Review review
+            where review.deletedAt is null and review.song.catalogStatus = ACTIVE
+            group by review.song.id
+            order by max(review.createdAt) desc, review.song.id desc
+            """)
+    List<Long> findRecentlyReviewedSongIds(Pageable pageable);
+
+    @Query("""
+            select review.album.id from Review review
+            where review.deletedAt is null and review.album.catalogStatus = ACTIVE
+            group by review.album.id
+            order by max(review.createdAt) desc, review.album.id desc
+            """)
+    List<Long> findRecentlyReviewedAlbumIds(Pageable pageable);
+
+    @Query("""
+            select review.artist.id from Review review
+            where review.deletedAt is null and review.artist is not null
+            group by review.artist.id
+            order by max(review.createdAt) desc, review.artist.id desc
+            """)
+    List<Long> findRecentlyReviewedArtistIds(Pageable pageable);
+
     // 아티스트 평가는 아티스트 행에 저장하지 않고 idx_reviews_artist_id로 바로 셈
     @Query("""
             select new io.github.haengguk.wavespace.repositories.ReviewStats(count(review), avg(review.ratingHalf))
