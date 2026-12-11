@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.controllers;
 import io.github.haengguk.wavespace.dto.ArtistProfileResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistReviewRequestDto;
+import io.github.haengguk.wavespace.dto.ArtistSongsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistStatsResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewResponseDto;
@@ -10,6 +11,7 @@ import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.ArtistSimilarService;
+import io.github.haengguk.wavespace.services.ArtistSongService;
 import io.github.haengguk.wavespace.services.MusicSearchService;
 import io.github.haengguk.wavespace.services.ReviewService;
 import io.github.haengguk.wavespace.services.SongService;
@@ -36,13 +38,16 @@ public class ArtistController {
     private final SongService songService;
     private final ReviewService reviewService;
     private final ArtistSimilarService artistSimilarService;
+    private final ArtistSongService artistSongService;
 
     public ArtistController(MusicSearchService musicSearchService, SongService songService,
-            ReviewService reviewService, ArtistSimilarService artistSimilarService) {
+            ReviewService reviewService, ArtistSimilarService artistSimilarService,
+            ArtistSongService artistSongService) {
         this.musicSearchService = musicSearchService;
         this.songService = songService;
         this.reviewService = reviewService;
         this.artistSimilarService = artistSimilarService;
+        this.artistSongService = artistSongService;
     }
 
     @GetMapping("/{artistName}/profile")
@@ -71,6 +76,12 @@ public class ArtistController {
     @GetMapping("/{artistName}/top-tracks")
     public ResponseEntity<List<SongResponseDto>> getArtistTopTracks(@PathVariable("artistName") String artistName) {
         return ResponseEntity.ok(songService.getTopTracksByArtist(artistName));
+    }
+
+    // 같은 이름의 다른 아티스트와 섞이지 않도록 이름이 아닌 iTunes 아티스트 ID로 조회
+    @GetMapping("/{itunesArtistId:\\d+}/songs")
+    public ArtistSongsResponseDto getArtistSongs(@PathVariable("itunesArtistId") Long itunesArtistId) {
+        return artistSongService.getSongs(itunesArtistId);
     }
 
     @GetMapping("/{artistName}/stats")

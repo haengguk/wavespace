@@ -47,13 +47,14 @@ public final class SearchResultDuplicates {
     }
 
     static String keyOf(ItunesResultDto result) {
-        String title = titleKey(result.getTrackName());
-        if (title.isEmpty()) {
-            // 제목을 알 수 없는 항목은 서로 묶지 않음
-            Object id = result.getTrackId() != null ? result.getTrackId() : System.identityHashCode(result);
-            return "id:" + id;
-        }
-        return title + "\u0000" + SongDuplicates.artistKey(result.getArtistName());
+        Object id = result.getTrackId() != null ? result.getTrackId() : System.identityHashCode(result);
+        return keyOf(result.getTrackName(), result.getArtistName(), id);
+    }
+
+    static String keyOf(String trackName, String artistName, Object id) {
+        String title = titleKey(trackName);
+        // 제목을 알 수 없는 항목은 서로 묶지 않음
+        return title.isEmpty() ? "id:" + id : title + "\u0000" + SongDuplicates.artistKey(artistName);
     }
 
     static String titleKey(String title) {

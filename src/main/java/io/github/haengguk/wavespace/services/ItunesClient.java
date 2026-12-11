@@ -32,6 +32,8 @@ public class ItunesClient {
     private static final int RECENT_ALBUM_LIMIT = 25;
     // 아티스트 화면 앨범 목록. lookup limit의 최댓값
     private static final int ARTIST_ALBUM_LIMIT = 200;
+    // 아티스트 인기 곡 전체 화면. 그 뒤로는 컴필레이션 중복이 대부분
+    private static final int ARTIST_SONG_LIMIT = 100;
     // 같은 곡이 다른 음반으로 겹쳐 오므로 디깅 대표곡 10곡보다 넉넉히. limit는 아티스트마다 적용
     private static final int ARTIST_TOP_TRACK_LIMIT = 25;
 
@@ -111,6 +113,26 @@ public class ItunesClient {
         return resultsOf(response).stream()
                 .filter(result -> "collection".equals(result.getWrapperType()))
                 .toList();
+    }
+
+    // 아티스트 화면의 인기 곡 목록. 기본 스토어는 대표곡이 앞에 옴. 아티스트 자신도 첫 항목으로 섞여 오므로 곡 거르기는 호출자 몫
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ARTIST_SONGS, key = "#artistId + '|' + (#country == null ? '' : #country)")
+    public List<ItunesResultDto> lookupArtistSongs(Long artistId, String country) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", artistId)
+                            .queryParam("entity", "song")
+                            .queryParam("limit", ARTIST_SONG_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        return resultsOf(response);
     }
 
     // 앨범 정보와 수록곡이 한 번에 오므로 호출 한 번으로 처리. 못 찾은 결과는 캐시하지 않음
