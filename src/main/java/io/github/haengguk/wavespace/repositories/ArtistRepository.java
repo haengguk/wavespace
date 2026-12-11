@@ -20,6 +20,8 @@ public interface ArtistRepository extends JpaRepository<Artist, Long> {
 
     Optional<Artist> findByItunesArtistId(Long itunesArtistId);
 
+    List<Artist> findByItunesArtistIdIn(Collection<Long> itunesArtistIds);
+
     // 관리자 아티스트 검색
     Page<Artist> findByNameContainingIgnoreCase(String name, Pageable pageable);
 

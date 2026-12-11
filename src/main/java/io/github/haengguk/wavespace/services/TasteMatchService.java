@@ -5,9 +5,12 @@ import io.github.haengguk.wavespace.dto.TasteMatchResponseDto;
 import io.github.haengguk.wavespace.dto.TasteMatchResponseDto.ArtistRef;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.RatingScale;
+import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
 import io.github.haengguk.wavespace.repositories.TasteMatchRepository.PairStats;
+import io.github.haengguk.wavespace.repositories.TasteMatchRepository.SharedArtistRow;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 // 두 사용자의 취향 일치. 프로필을 열 때마다 그 시점의 리뷰로 계산
 @Service
@@ -27,12 +33,16 @@ public class TasteMatchService {
 
     private final TasteMatchRepository tasteMatchRepository;
     private final UserRepository userRepository;
+    private final ArtistRepository artistRepository;
+    private final ArtistMediaResolver artistMedia;
     private final TasteProperties properties;
 
     public TasteMatchService(TasteMatchRepository tasteMatchRepository, UserRepository userRepository,
-            TasteProperties properties) {
+            ArtistRepository artistRepository, ArtistMediaResolver artistMedia, TasteProperties properties) {
         this.tasteMatchRepository = tasteMatchRepository;
         this.userRepository = userRepository;
+        this.artistRepository = artistRepository;
+        this.artistMedia = artistMedia;
         this.properties = properties;
     }
 
@@ -53,12 +63,21 @@ public class TasteMatchService {
         if (stats.overlapCount() < minOverlap) {
             return TasteMatchResponseDto.notEnough(stats.overlapCount(), minOverlap);
         }
-        List<ArtistRef> favorites = tasteMatchRepository.findSharedFavorites(viewerId, targetId,
-                        RatingScale.toHalf(properties.favoriteMinRating()), SHARED_FAVORITES).stream()
-                .map(row -> new ArtistRef(row.name(), row.itunesArtistId()))
-                .toList();
+        List<ArtistRef> favorites = withImages(tasteMatchRepository.findSharedFavorites(viewerId, targetId,
+                RatingScale.toHalf(properties.favoriteMinRating()), SHARED_FAVORITES));
         return TasteMatchResponseDto.ready(matchPercent(stats.gapHalf()), stats.overlapCount(),
                 stars(stats.gapHalf()), minOverlap, favorites);
+    }
+
+    // 곡만 평가돼 아티스트 행이 아직 없는 아티스트는 사진 없이
+    private List<ArtistRef> withImages(List<SharedArtistRow> rows) {
+        Map<Long, Artist> artists = artistRepository
+                .findByItunesArtistIdIn(rows.stream().map(SharedArtistRow::itunesArtistId).toList()).stream()
+                .collect(Collectors.toMap(Artist::getItunesArtistId, Function.identity()));
+        return rows.stream()
+                .map(row -> new ArtistRef(row.name(), row.itunesArtistId(),
+                        artistMedia.image(artists.get(row.itunesArtistId()))))
+                .toList();
     }
 
     // 별점 차 평균(반 단위) → 취향 일치 %. 0점 차는 100%, zero-match-gap 이상은 0%.

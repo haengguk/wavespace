@@ -167,13 +167,18 @@ class TasteMatchApiIntegrationTests {
         shareArtist(me, 10, other, 7);
         shareArtist(me, 4, other, 4);
 
+        jdbc.update("UPDATE artists SET image_status = 'FOUND', image_file = 'Top artist.jpg' WHERE itunes_artist_id = :id",
+                Map.of("id", top));
+
         JsonNode favorites = match(me, other).get("sharedFavorites");
 
         assertThat(favorites).hasSize(3);
         assertThat(favorites.get(0).get("itunesArtistId").asLong()).isEqualTo(top);
         assertThat(favorites.get(0).get("name").asText()).isEqualTo("아티스트 화면 이름");
+        assertThat(favorites.get(0).get("image").get("fileName").asText()).isEqualTo("Top artist.jpg");
         assertThat(favorites.get(1).get("itunesArtistId").asLong()).isEqualTo(second);
         assertThat(favorites.get(1).get("name").asText()).isEqualTo("가수 " + second);
+        assertThat(favorites.get(1).get("image").isNull()).isTrue();
         assertThat(favorites.get(2).get("itunesArtistId").asLong()).isEqualTo(third);
     }
 

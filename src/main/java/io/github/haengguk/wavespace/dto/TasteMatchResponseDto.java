@@ -14,7 +14,8 @@ public record TasteMatchResponseDto(
         int minOverlap,
         List<ArtistRef> sharedFavorites) {
 
-    public record ArtistRef(String name, Long itunesArtistId) {
+    // image는 찾은 사진이 없으면 null
+    public record ArtistRef(String name, Long itunesArtistId, ArtistImageDto image) {
     }
 
     public static TasteMatchResponseDto none(int minOverlap) {

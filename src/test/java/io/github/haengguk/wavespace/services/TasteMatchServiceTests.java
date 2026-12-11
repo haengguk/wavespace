@@ -70,7 +70,7 @@ class TasteMatchServiceTests {
     }
 
     private static TasteMatchService serviceWith(BigDecimal zeroMatchGap) {
-        return new TasteMatchService(null, null, properties(5, zeroMatchGap, new BigDecimal("4.0"), 5));
+        return new TasteMatchService(null, null, null, null, properties(5, zeroMatchGap, new BigDecimal("4.0"), 5));
     }
 
     private static TasteProperties properties(int minOverlap, BigDecimal zeroMatchGap, BigDecimal favoriteMinRating,
