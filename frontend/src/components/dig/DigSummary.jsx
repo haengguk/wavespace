@@ -26,7 +26,7 @@ function DigSummaryRow({ entry }) {
     }
 
     return (
-        <li className="flex min-h-16 items-center gap-3 px-4 py-2">
+        <li className="flex min-h-16 items-center gap-3 py-2">
             <CoverArt src={song.imageUrl} alt="" size={48} />
             <div className="min-w-0 flex-1">
                 <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
@@ -56,19 +56,19 @@ export default function DigSummary({ total, judgments, onAgain }) {
     const rated = kept.length - saved
 
     return (
-        <section aria-labelledby="dig-summary-title" className="mb-fade-in mb-tile">
-            <div className="px-4 pb-3 pt-5 sm:px-5">
+        <section aria-labelledby="dig-summary-title" className="mb-fade-in">
+            <div className="pb-5 pt-2">
                 <h2 id="dig-summary-title" ref={focusOnMount} tabIndex={-1} className="text-section font-bold text-mb-text focus:outline-none">{summaryLine(total, saved, rated)}</h2>
                 {kept.length === 0 && (
                     <p className="mt-1 text-body text-mb-text-2">다음 판에는 지금 넘긴 곡과 다른 곡이 나옵니다.</p>
                 )}
             </div>
             {kept.length > 0 && (
-                <ul className="divide-y divide-mb-border/60 border-y border-mb-border/60">
+                <ul className="mb-5 divide-y divide-mb-border border-y border-mb-border">
                     {kept.map((entry) => <DigSummaryRow key={entry.card.song.itunesTrackId} entry={entry} />)}
                 </ul>
             )}
-            <div className="flex flex-col gap-2 p-4 sm:flex-row sm:p-5">
+            <div className="flex flex-col gap-2 sm:flex-row">
                 <Button onClick={onAgain} className="sm:flex-1">한 번 더</Button>
                 <Button variant="secondary" to="/dig/saved" className="sm:flex-1">담은 곡 보기</Button>
             </div>

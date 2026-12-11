@@ -60,7 +60,7 @@ export default function DigPage() {
     else {
         // 선택 도구는 세션 밖에 두어, 값을 바꿔 세션을 새로 받는 동안에도 고른 칩에 포커스가 남음
         content = (
-            <div className="mx-auto w-full max-w-[400px]">
+            <>
                 {!seed && !playing && (
                     <DigPicker
                         genre={pick.genre}
@@ -72,7 +72,7 @@ export default function DigPage() {
                 <div className={!seed && !playing ? 'mt-5' : ''}>
                     <DigSession key={location.search} genres={genres.data} onCardChange={setCard} />
                 </div>
-            </div>
+            </>
         )
     }
 
@@ -83,13 +83,15 @@ export default function DigPage() {
             style={backdrop ? coverScopeStyle(backdrop) : undefined}
             data-tone={backdrop?.tone}
         >
-            <div className="mx-auto max-w-[640px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
+            {/* 탭·카드·목록이 같은 400px 한 열 */}
+            <div className="mx-auto box-content max-w-[400px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
                 {/* 로그인 후에는 첫 탭 이름이 같은 제목 역할. 노트북 높이에서도 카드와 버튼이 한 화면에 들어오도록 제목 줄 생략 */}
                 <h1 className={`text-headline font-bold leading-tight text-mb-text sm:text-display-sm ${user ? 'sr-only' : ''}`}>디깅</h1>
                 {user && (
                     <Tabs
                         label="디깅 보기"
                         idBase="dig"
+                        fill
                         value={tab}
                         onChange={(key) => navigate(TAB_PATHS[key])}
                         items={TAB_ITEMS}

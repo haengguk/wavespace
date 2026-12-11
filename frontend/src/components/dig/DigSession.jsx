@@ -560,7 +560,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     }
 
     return (
-        <div className="mx-auto w-full max-w-[400px]">
+        <div>
             {body}
             <p className="sr-only" aria-live="polite">{announce}</p>
             {rateCard && (

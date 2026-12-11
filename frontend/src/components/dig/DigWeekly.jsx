@@ -53,7 +53,7 @@ function WeeklySummaryRow({ item }) {
     const previewTarget = state === 'UNAVAILABLE' ? null : previewTargetOf({ songItunesTrackId: song.itunesTrackId })
     const label = STATE_LABELS[state] ?? ''
     return (
-        <li className="flex min-h-16 items-center gap-3 px-4 py-2">
+        <li className="flex min-h-16 items-center gap-3 py-2">
             <CoverArt src={song.imageUrl} alt="" size={48} />
             {/* 640px 미만은 별점·상태가 곡명 칸을 70px까지 좁혀 곡명 아래 줄로 내림 */}
             <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
@@ -86,8 +86,8 @@ function WeeklySummaryRow({ item }) {
 export function WeeklySummary({ total, items, focus = false }) {
     const { saved, rated } = countWeekly(items)
     return (
-        <section aria-labelledby="dig-weekly-summary-title" className="mb-fade-in mb-tile">
-            <div className="px-4 pb-3 pt-5 sm:px-5">
+        <section aria-labelledby="dig-weekly-summary-title" className="mb-fade-in">
+            <div className="pb-5 pt-2">
                 <h2
                     id="dig-weekly-summary-title"
                     ref={focus ? focusOnMount : undefined}
@@ -100,11 +100,11 @@ export function WeeklySummary({ total, items, focus = false }) {
                 <p className="mt-1 text-sm text-mb-text-2">다음 주간 디깅은 월요일에 준비됩니다.</p>
             </div>
             {items.length > 0 && (
-                <ul className="divide-y divide-mb-border/60 border-y border-mb-border/60">
+                <ul className="divide-y divide-mb-border border-y border-mb-border">
                     {items.map((item) => <WeeklySummaryRow key={item.song.itunesTrackId} item={item} />)}
                 </ul>
             )}
-            <div className="flex flex-col gap-2 p-4 sm:flex-row sm:p-5">
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
                 <Button to="/dig" className="sm:flex-1">내 취향으로 더 디깅하기</Button>
                 <Button variant="secondary" to="/dig/saved" className="sm:flex-1">담은 곡 보기</Button>
             </div>

@@ -39,7 +39,7 @@ function DigSavedRow({ item, removing, onRemove }) {
     }
 
     return (
-        <li className="flex items-start gap-3 px-4 py-3">
+        <li className="flex items-start gap-3 py-3">
             <CoverArt src={song.imageUrl} alt="" size={48} />
             <div className="min-w-0 flex-1">
                 <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
@@ -136,10 +136,10 @@ export default function DigSavedList() {
 
     if (list.loading && list.items.length === 0) {
         return (
-            <div className="mb-tile" aria-busy="true">
+            <div className="divide-y divide-mb-border border-b border-mb-border" aria-busy="true">
                 {Array.from({ length: 4 }, (_, index) => (
-                    <div key={index} className="flex items-center gap-3 border-b border-mb-border/60 px-4 py-3 last:border-b-0">
-                        <Skeleton width={48} height={48} borderRadius={4} />
+                    <div key={index} className="flex items-center gap-3 py-3">
+                        <Skeleton width={48} height={48} borderRadius={6} />
                         <div className="flex-1">
                             <Skeleton width="60%" />
                             <Skeleton width="35%" />
@@ -174,7 +174,7 @@ export default function DigSavedList() {
 
     return (
         <div ref={rootRef}>
-            <ul className="divide-y divide-mb-border/60 mb-tile">
+            <ul className="divide-y divide-mb-border border-b border-mb-border">
                 {list.items.map((item) => (
                     <DigSavedRow key={songKey(item)} item={item} removing={removingKey === songKey(item)} onRemove={remove} />
                 ))}
