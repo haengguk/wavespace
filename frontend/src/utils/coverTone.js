@@ -215,5 +215,9 @@ export function toneSourceUrl(url) {
     if (parsed.hostname.endsWith('.mzstatic.com')) {
         parsed.pathname = parsed.pathname.replace(/\/\d+x\d+[a-z-]*\.(jpg|jpeg|png|webp)$/i, '/64x64bb.jpg')
     }
+    // Fanart.tv 원본은 1000px 이상이라 2초 안에 못 받는 일이 잦음. 같은 그림의 작은 미리보기 경로로
+    if (parsed.hostname === 'assets.fanart.tv') {
+        parsed.pathname = parsed.pathname.replace(/^\/fanart\//, '/preview/')
+    }
     return parsed.toString()
 }

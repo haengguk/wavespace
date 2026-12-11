@@ -124,7 +124,7 @@ describe('toneSourceUrl', () => {
 
     it('다른 출처 읽기를 허용하는 호스트만 받음', () => {
         expect(toneSourceUrl('https://upload.wikimedia.org/wikipedia/commons/a/ab/x.jpg')).not.toBeNull()
-        expect(toneSourceUrl('https://assets.fanart.tv/fanart/music/x.jpg')).not.toBeNull()
+        expect(toneSourceUrl('https://assets.fanart.tv/fanart/music/x.jpg')).toBe('https://assets.fanart.tv/preview/music/x.jpg')
         expect(toneSourceUrl('https://media.wavespace.site/lists/1.webp')).toBeNull()
         expect(toneSourceUrl('http://is1-ssl.mzstatic.com/a/100x100bb.jpg')).toBeNull()
         expect(toneSourceUrl('not a url')).toBeNull()
