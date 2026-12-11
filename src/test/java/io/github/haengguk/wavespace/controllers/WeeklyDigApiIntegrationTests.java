@@ -334,6 +334,50 @@ class WeeklyDigApiIntegrationTests {
     }
 
     @Test
+    void 요약은_다음에_들을_곡을_묶음_순서대로_세_곡까지_담고_내려간_곡은_뺀다() throws Exception {
+        User me = user("weekly-summary-next");
+        long judged = song(IDS.incrementAndGet(), "이미 담은 곡");
+        long removed = song(IDS.incrementAndGet(), "내려간 곡");
+        long first = song(IDS.incrementAndGet(), "다음 곡");
+        long second = song(IDS.incrementAndGet(), "두 번째 곡");
+        long third = song(IDS.incrementAndGet(), "세 번째 곡");
+        long fourth = song(IDS.incrementAndGet(), "네 번째 곡");
+        dig(me, weeklyDigService.currentWeekStart(), now().minusHours(1), judged, removed, first, second, third,
+                fourth);
+        feedback(me, judged, "SAVE", now());
+        jdbc.update("UPDATE songs SET catalog_status = 'REMOVED' WHERE id = ?", removed);
+        jdbc.update("UPDATE songs SET image_url = 'https://is1-ssl.mzstatic.com/cover.jpg' WHERE id = ?", first);
+
+        JsonNode songs = summary(me).get("songs");
+
+        assertThat(songs.findValuesAsText("itunesTrackId")).containsExactly(String.valueOf(trackIdOf(first)),
+                String.valueOf(trackIdOf(second)), String.valueOf(trackIdOf(third)));
+        assertThat(songs.get(0).get("title").asText()).isEqualTo("다음 곡");
+        assertThat(songs.get(0).get("artist").asText()).startsWith("가수 ");
+        assertThat(songs.get(0).get("imageUrl").asText()).isEqualTo("https://is1-ssl.mzstatic.com/cover.jpg");
+        verifyNoInteractions(itunesClient);
+    }
+
+    @Test
+    void 다_들은_묶음의_요약은_담거나_평가한_곡을_넘긴_곡보다_먼저_담는다() throws Exception {
+        User me = user("weekly-summary-done");
+        long skipped = song(IDS.incrementAndGet(), "넘긴 곡");
+        long saved = song(IDS.incrementAndGet(), "담은 곡");
+        long rated = song(IDS.incrementAndGet(), "평가한 곡");
+        dig(me, weeklyDigService.currentWeekStart(), now().minusHours(1), skipped, saved, rated);
+        feedback(me, skipped, "SKIP", now());
+        feedback(me, saved, "SAVE", now());
+        review(me, rated, 8, now());
+
+        JsonNode summary = summary(me);
+
+        assertThat(summary.get("status").asText()).isEqualTo("DONE");
+        assertThat(summary.get("songs").findValuesAsText("itunesTrackId")).containsExactly(
+                String.valueOf(trackIdOf(saved)), String.valueOf(trackIdOf(rated)),
+                String.valueOf(trackIdOf(skipped)));
+    }
+
+    @Test
     void 모두_판단하면_DONE이고_남은_곡이_없으면_iTunes를_부르지_않는다() throws Exception {
         User me = user("weekly-done");
         List<Long> songs = new ArrayList<>();
@@ -388,6 +432,7 @@ class WeeklyDigApiIntegrationTests {
         assertThat(body.get("cards").isNull()).isTrue();
         assertThat(summary.get("status").asText()).isEqualTo("NONE");
         assertThat(summary.get("remaining").isNull()).isTrue();
+        assertThat(summary.get("songs").isNull()).isTrue();
     }
 
     @Test

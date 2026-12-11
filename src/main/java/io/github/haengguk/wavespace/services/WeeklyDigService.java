@@ -8,6 +8,7 @@ import io.github.haengguk.wavespace.dto.WeeklyDigItemDto;
 import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto;
 import io.github.haengguk.wavespace.dto.WeeklyDigResponseDto.Previous;
 import io.github.haengguk.wavespace.dto.WeeklyDigSummaryDto;
+import io.github.haengguk.wavespace.dto.WeeklyDigSummaryDto.SummarySong;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.DigAction;
@@ -35,6 +36,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -61,6 +63,8 @@ public class WeeklyDigService {
     public record BatchResult(int users, int created, int existing, int skipped, int failed, int purged,
             boolean capped) {
     }
+
+    private static final int SUMMARY_SONGS = 3;
 
     private final DigSessionService digSessionService;
     private final DigCandidateFinder finder;
@@ -210,7 +214,7 @@ public class WeeklyDigService {
                 previous(userId, weekStart));
     }
 
-    // 홈 사이드바용. DB만 읽어 미리듣기가 없는 곡도 남은 곡으로 셈
+    // 홈 머리용. DB만 읽어 미리듣기가 없는 곡도 남은 곡으로 셈
     @Transactional(readOnly = true)
     public WeeklyDigSummaryDto getSummary(Long userId) {
         LocalDate weekStart = currentWeekStart();
@@ -221,9 +225,26 @@ public class WeeklyDigService {
                     int remaining = tally.count(WeeklyDigItemState.PENDING);
                     return new WeeklyDigSummaryDto(remaining > 0 ? WeeklyDigStatus.READY : WeeklyDigStatus.DONE,
                             weekStart, rows.size(), remaining, tally.count(WeeklyDigItemState.SAVED),
-                            tally.count(WeeklyDigItemState.RATED));
+                            tally.count(WeeklyDigItemState.RATED), summarySongs(rows, remaining > 0));
                 })
                 .orElseGet(WeeklyDigSummaryDto::none);
+    }
+
+    // 남은 곡이 있으면 다음에 들을 순서 그대로, 다 들었으면 넘긴 곡을 뒤로. 스토어에서 내려간 곡은 제외
+    private List<SummarySong> summarySongs(List<ItemStateRow> rows, boolean hasRemaining) {
+        List<Long> songIds = rows.stream()
+                .filter(row -> !hasRemaining || stateOf(row) == WeeklyDigItemState.PENDING)
+                .sorted(Comparator.comparing(row -> stateOf(row) == WeeklyDigItemState.SKIPPED))
+                .map(ItemStateRow::songId)
+                .toList();
+        Map<Long, Song> songs = songRepository.findAllById(songIds).stream()
+                .collect(Collectors.toMap(Song::getId, Function.identity()));
+        return songIds.stream()
+                .map(songs::get)
+                .filter(song -> song != null && song.isActive())
+                .limit(SUMMARY_SONGS)
+                .map(SummarySong::from)
+                .toList();
     }
 
     private Previous previous(Long userId, LocalDate weekStart) {
