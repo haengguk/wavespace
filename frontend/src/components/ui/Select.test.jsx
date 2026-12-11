@@ -64,4 +64,20 @@ describe('Select', () => {
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
         expect(screen.getByRole('combobox', { name: '지역 서울' })).toHaveFocus()
     })
+
+    it('눌러서 열면 항목의 초점 테두리를 감추고, 키보드로 옮기면 다시 보임', async () => {
+        render(<Controlled />)
+        const user = userEvent.setup()
+
+        await user.click(screen.getByRole('combobox', { name: '지역 전체' }))
+        const list = await screen.findByRole('listbox')
+        expect(list).toHaveAttribute('data-pointer-focus')
+        await user.keyboard('{ArrowDown}')
+        expect(list).not.toHaveAttribute('data-pointer-focus')
+        await user.keyboard('{Escape}')
+
+        screen.getByRole('combobox', { name: '지역 전체' }).focus()
+        await user.keyboard('{Enter}')
+        expect(await screen.findByRole('listbox')).not.toHaveAttribute('data-pointer-focus')
+    })
 })

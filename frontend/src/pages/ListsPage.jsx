@@ -2,7 +2,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../context/authState'
 import ListFeedCard from '../components/lists/ListFeedCard'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, Select, Skeleton } from '../components/ui'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, SegmentedControl, Skeleton } from '../components/ui'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
@@ -11,7 +11,7 @@ const SORTS = {
     popular: { label: '인기순', heading: '인기 리스트' },
     recent: { label: '최신순', heading: '최근 리스트' },
 }
-const SORT_OPTIONS = Object.entries(SORTS).map(([value, item]) => ({ value, label: item.label }))
+const SORT_ITEMS = Object.entries(SORTS).map(([key, item]) => ({ key, label: item.label }))
 // 뮤직보드 Top Lists처럼 흰 판 하나를 구분선으로 나눈 피드. 카드를 한 장씩 띄우면 커버 띠보다 테두리가 먼저 읽힘
 const PANEL = 'divide-y divide-mb-border overflow-hidden mb-tile'
 
@@ -68,7 +68,6 @@ function ListFeed({ sort, canCreate, onCreate }) {
     )
 }
 
-// 뮤직보드 Top Lists 구성: 왼쪽은 구분선으로 나눈 리스트 피드, 오른쪽은 정렬 카드와 만들기. 모바일은 정렬·만들기가 목록 위 한 줄로
 export default function ListsPage() {
     useDocumentTitle('리스트')
     const { user } = useAuth()
@@ -83,35 +82,15 @@ export default function ListsPage() {
     return (
         <BrowseLayout
             title={SORTS[sort].heading}
-            side={(
-                <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-tile p-2 pl-3 lg:hidden">
-                        <Select label="정렬 기준" value={sort} options={SORT_OPTIONS} onChange={changeSort} className="-ml-2" />
-                        <Button onClick={create}>
-                            <Plus className="h-4 w-4" aria-hidden="true" />
-                            리스트 만들기
-                        </Button>
-                    </div>
-                    {/* 커뮤니티 사이드와 같은 짜임: 정렬 카드 바로 아래 전폭 만들기 단추 */}
-                    <div className="hidden space-y-3 lg:block">
-                        <FilterDisclosure
-                            label="정렬 기준"
-                            valueLabel={SORTS[sort].label}
-                            options={SORT_OPTIONS}
-                            value={sort}
-                            onChange={changeSort}
-                            clearable={false}
-                            defaultOpen
-                        />
-                        <Button onClick={create} className="w-full">
-                            <Plus className="h-4 w-4" aria-hidden="true" />
-                            리스트 만들기
-                        </Button>
-                    </div>
-                </>
+            narrow
+            actions={(
+                <Button onClick={create}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    리스트 만들기
+                </Button>
             )}
-            sideLabel="정렬과 만들기"
-            stickySide
+            filterLabel="리스트 정렬"
+            filters={<SegmentedControl label="정렬" items={SORT_ITEMS} value={sort} onChange={changeSort} className="w-fit" />}
         >
             <ListFeed key={sort} sort={sort} canCreate={Boolean(user)} onCreate={create} />
         </BrowseLayout>

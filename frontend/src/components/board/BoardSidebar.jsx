@@ -1,37 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import api from '../../api/axios'
 import useMediaQuery from '../../hooks/useMediaQuery'
-import { Button, Card, CoverArt, FilterDisclosure, SegmentedControl, Skeleton } from '../ui'
+import { Card, CoverArt, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
-import { SORT_ITEMS } from './boardFilters'
 
 const TOP_RANKS = 3
-const SORT_OPTIONS = SORT_ITEMS.map((item) => ({ value: item.key, label: `${item.label}순` }))
 
-// 넓은 화면은 다른 필터 화면과 같은 '정렬 기준' 펼침 카드, 좁은 화면은 목록 위 칸 나눔 단추
-export function BoardFilterPanel({ sort, onSortChange }) {
-    return (
-        <>
-            <div className="hidden lg:block">
-                <FilterDisclosure
-                    label="정렬 기준"
-                    valueLabel={SORT_OPTIONS.find((option) => option.value === sort)?.label ?? ''}
-                    options={SORT_OPTIONS}
-                    value={sort}
-                    onChange={onSortChange}
-                    clearable={false}
-                    defaultOpen
-                />
-            </div>
-            <div className="lg:hidden">
-                <SegmentedControl label="정렬" items={SORT_ITEMS} value={sort} onChange={onSortChange} className="w-full sm:inline-flex sm:w-auto" />
-            </div>
-        </>
-    )
-}
-
-export function PopularSongsPanel() {
+function PopularSongsPanel() {
     const [state, setState] = useState({ status: 'loading', songs: [] })
 
     useEffect(() => {
@@ -89,21 +66,16 @@ export function PopularSongsPanel() {
     )
 }
 
-// 정렬, 글쓰기, 요즘 이야기되는 곡 순서. 곡 목록은 좁은 화면에서 숨김
-export default function BoardSidebar({ onWrite, ...filterProps }) {
+// 목록 오른쪽 칸(lg 이상): 요즘 이야기되는 곡과 회원 둘러보기
+export default function BoardSidebar() {
     // 좁은 화면에서는 숨는 인기 곡 패널이라 불필요한 API 호출 방지. matchMedia가 없는 환경은 데스크톱으로 봄
     const isDesktop = useMediaQuery('(min-width: 1024px)', true)
     return (
-        <div className="space-y-4 lg:space-y-3">
-            <BoardFilterPanel {...filterProps} />
-            <Button className="hidden w-full lg:flex" onClick={onWrite}>글쓰기</Button>
-            {isDesktop && (
-                <div className="hidden lg:block">
-                    <PopularSongsPanel />
-                </div>
-            )}
-            <Link to="/members" className="hidden h-11 items-center justify-center rounded-lg text-title font-semibold text-mb-accent-text hover:bg-mb-surface-2 lg:flex">
+        <div className="space-y-3">
+            {isDesktop && <PopularSongsPanel />}
+            <Link to="/members" className="mb-more flex h-14 items-center justify-between border-y border-mb-border text-title font-semibold text-mb-text hover:underline">
                 회원 둘러보기
+                <ChevronRight className="mb-more-arrow h-4 w-4 text-mb-text-2" aria-hidden="true" />
             </Link>
         </div>
     )

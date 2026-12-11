@@ -22,9 +22,9 @@ OWN-WORLD: 페이지 회색, 흰 서피스 8px 라운드, 행 사이 hairline, �
 
 STORY: 방문자는 활발한 사람부터 훑고, 이름으로 좁히고, 마음에 드는 사람을 그 자리에서 팔로우하거나 이름을 눌러 프로필로 간다. 로그인했으면 위에서 취향이 비슷한 3명을 먼저 본다.
 
-FIRST VIEWPORT: BrowseLayout 1200px. 왼쪽 h1 '회원' → (로그인 시 '나와 취향이 비슷한 사람' 카드 3장 → 정렬 이름 h2) → 회원 행 명단 첫 화면 아래까지. 오른쪽 300px '필터' → 아이디 검색칸 → '정렬 기준' 펼침 카드 → 활발한 순일 때 14px 기준 문장. 좁은 화면은 목록 위 한 줄(검색칸 | 정렬 ▾).
+FIRST VIEWPORT: BrowseLayout `narrow` 760px 열. 흰 머리 h1 '회원' → 검색칸(sm 이상 320px)과 정렬 알약 한 줄 → 기준이 있는 정렬이면 14px 기준 문장 → (로그인 시 '나와 취향이 비슷한 사람' 카드 3장 → 정렬 이름 h2) → 회원 행 명단 첫 화면 아래까지.
 
-FORM: 탐색 2단(BrowseLayout) + 구분선 명단, 계획 문서 17장 1.4·1.5를 따른다. seed: none (pinned) — "틀: /reviews·/lists·/rankings·/board와 같은 BrowseLayout(왼쪽 목록 | 오른쪽 300px 필터 카드)" (docs/plan/17-members-og-category-review-targets.md 1.5).
+FORM: 흰 머리 + 조건 줄 + 구분선 명단(한 열). seed: none (pinned) — 목록 화면 공통 틀(docs/plan/30-fe-redesign-cover-head.md 4단계).
 
 Signature interaction / motion grammar: 조건을 바꾸면 이전 명단이 자리를 지킨 채 흐려지고 새 명단이 4px 아래에서 올라온다(공연 목록과 같은 문법). 행 전체가 프로필 링크이고 이름에 머물면 기존 미리보기 카드가 소개글을 보여 준다. 동작 줄이기면 불투명도만.
 

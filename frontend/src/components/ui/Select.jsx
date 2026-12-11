@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import * as RadixSelect from '@radix-ui/react-select'
-import { Check, ChevronDown } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronDown } from 'lucide-react'
+import { chipClass } from './chipClass'
 
 // Radix는 빈 문자열 값을 받지 않아 '전체' 같은 빈 선택은 이 값으로 주고받음
 const EMPTY_VALUE = '__all__'
@@ -40,14 +41,29 @@ function HighlightFace({ value }) {
     )
 }
 
+// 알약 단추 안의 글. 정렬과 늘 값이 있는 조건은 값을, 걸러 내는 조건은 걸기 전엔 이름을 보임. 온전한 이름은 단추의 aria-label이 전함
+function ChipText({ variant, label, value, shown }) {
+    return (
+        <>
+            {variant === 'sort' && <ArrowDownUp className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            <span className="max-w-[10rem] truncate">{(variant === 'filter' && !value) || !shown ? label : shown}</span>
+        </>
+    )
+}
+
 // '지역 서울 ▾'처럼 라벨과 값이 한 줄로 읽히는 선택 상자. 기능은 Radix Select(키보드·타이프어헤드·포커스 복귀),
 // 열림·닫힘은 data-state 키프레임(.mb-select-pop), 항목 사이를 미끄러지는 강조 면은 요소 하나의 이동(.mb-select-active)
-// options: [{ value, label }]. value ''은 '전체' 같은 빈 선택
-export default function Select({ label, value, options, onChange, display, disabled = false, className = '' }) {
+// options: [{ value, label }]. value ''은 '전체' 같은 빈 선택.
+// variant: inline(글자만) | sort·value(늘 값이 있는 회색 알약, sort는 정렬 아이콘) | filter(값이 걸리면 검정 알약)
+export default function Select({ label, value, options, onChange, display, disabled = false, variant = 'inline', className = '' }) {
     const [open, setOpen] = useState(false)
     // 키보드·포인터로 가리킨 항목. 강조 면이 이 항목으로 옮겨 감
     const [highlighted, setHighlighted] = useState(null)
+    // 눌러서 열면 Radix가 항목에 옮긴 초점에도 브라우저가 테두리를 그려, 키보드로 열거나 옮길 때만 보이게 함
+    const [byPointer, setByPointer] = useState(false)
     const current = options.find((option) => option.value === value)
+    const shown = display ?? current?.label
+    const chip = variant !== 'inline'
 
     const changeOpen = (next) => {
         setOpen(next)
@@ -63,13 +79,21 @@ export default function Select({ label, value, options, onChange, display, disab
             disabled={disabled}
         >
             <RadixSelect.Trigger
-                aria-label={`${label} ${display ?? current?.label ?? ''}`}
-                className={`group relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg pl-2 pr-7 text-sm text-mb-text-2 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-mb-surface-2 ${className}`}
+                aria-label={`${label} ${shown ?? ''}`}
+                onPointerDown={() => setByPointer(true)}
+                onKeyDown={() => setByPointer(false)}
+                className={chip
+                    ? `${chipClass(variant === 'filter' && Boolean(value))} gap-1.5 disabled:pointer-events-none disabled:opacity-50 ${className}`
+                    : `group relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg pl-2 pr-7 text-sm text-mb-text-2 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-mb-surface-2 ${className}`}
             >
-                <span>{label}</span>
                 {/* 닫혀 있을 때는 목록을 그리지 않아 Radix의 Value 대신 직접 표시 */}
-                <span className="max-w-[10rem] truncate font-semibold text-mb-text">{display ?? current?.label}</span>
-                <span aria-hidden="true" className="pointer-events-none absolute right-2 flex">
+                {chip ? <ChipText variant={variant} label={label} value={value} shown={shown} /> : (
+                    <>
+                        <span>{label}</span>
+                        <span className="max-w-[10rem] truncate font-semibold text-mb-text">{shown}</span>
+                    </>
+                )}
+                <span aria-hidden="true" className={`pointer-events-none flex ${chip ? '-mr-1' : 'absolute right-2'}`}>
                     <ChevronDown className="mb-chevron-flip h-4 w-4" data-flipped={open || undefined} />
                 </span>
             </RadixSelect.Trigger>
@@ -81,6 +105,8 @@ export default function Select({ label, value, options, onChange, display, disab
                     align="start"
                     sideOffset={8}
                     collisionPadding={8}
+                    data-pointer-focus={byPointer ? '' : undefined}
+                    onKeyDown={() => setByPointer(false)}
                     // 닫히는 동안에는 눌림 차단
                     className="mb-select-pop z-50 min-w-[max(var(--radix-select-trigger-width),11rem)] overflow-hidden mb-float data-[state=closed]:pointer-events-none"
                 >

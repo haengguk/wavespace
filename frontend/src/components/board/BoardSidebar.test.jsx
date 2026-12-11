@@ -9,7 +9,7 @@ vi.mock('../../api/axios', () => ({ default: { get: vi.fn() } }))
 
 const DESKTOP = '(min-width: 1024px)'
 
-const renderSidebar = () => renderWithProviders(<BoardSidebar sort="latest" onSortChange={() => {}} onWrite={() => {}} />)
+const renderSidebar = () => renderWithProviders(<BoardSidebar />)
 
 describe('BoardSidebar 인기 곡 패널', () => {
     beforeEach(() => {

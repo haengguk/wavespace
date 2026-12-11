@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -32,8 +32,8 @@ function mockApi(items) {
 }
 
 const listCalls = () => api.get.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/users?'))
-const sortOptions = () => within(screen.getByRole('radiogroup', { name: '정렬 기준' }))
-    .getAllByRole('radio').map((radio) => radio.textContent)
+const openSort = (events) => events.click(screen.getByRole('combobox', { name: /^정렬/ }))
+const sortOptions = () => screen.getAllByRole('option').map((option) => option.textContent)
 
 describe('MembersPage 취향이 비슷한 순', () => {
     beforeEach(() => {
@@ -42,9 +42,10 @@ describe('MembersPage 취향이 비슷한 순', () => {
 
     it('비로그인에게는 정렬 선택지가 없고 주소에 있어도 활발한 순으로 읽는다', async () => {
         mockApi([member(1, 'alpha')])
-        renderWithProviders(<MembersPage />, { route: '/members?sort=taste' })
+        const { events } = renderWithProviders(<MembersPage />, { route: '/members?sort=taste' })
 
         expect(await screen.findByText('alpha')).toBeInTheDocument()
+        await openSort(events)
         expect(sortOptions()).toEqual(['활발한 순', '팔로워 많은 순', '최근 가입 순'])
         expect(listCalls()).toEqual(['/api/users?sort=active&page=0&size=20'])
     })
@@ -54,9 +55,9 @@ describe('MembersPage 취향이 비슷한 순', () => {
         const { events } = renderWithProviders(<MembersPage />, { route: '/members', user: USER })
 
         await screen.findByText('alpha')
+        await openSort(events)
         expect(sortOptions()).toEqual(['활발한 순', '팔로워 많은 순', '최근 가입 순', '취향이 비슷한 순'])
-        await events.click(within(screen.getByRole('radiogroup', { name: '정렬 기준' }))
-            .getByRole('radio', { name: '취향이 비슷한 순' }))
+        await events.click(screen.getByRole('option', { name: '취향이 비슷한 순' }))
 
         expect(listCalls()).toContain('/api/users?sort=taste&page=0&size=20')
         expect(screen.getAllByText('같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.').length)

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/authState'
 import FollowSuggestions from '../components/follow/FollowSuggestions'
 import MemberRow from '../components/members/MemberRow'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, Pagination, SearchInput, Select, Skeleton } from '../components/ui'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, Pagination, SearchInput, Select, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useKeptResult } from '../hooks/useKeptResult'
 
@@ -79,10 +79,9 @@ function RowSkeletons() {
 
 function SortNote({ sort }) {
     if (!SORT_NOTES[sort]) return null
-    return <p className="px-1 text-sm text-mb-text-2">{SORT_NOTES[sort]}</p>
+    return <p className="mt-3 text-sm text-mb-text-2">{SORT_NOTES[sort]}</p>
 }
 
-// 뮤직보드 Members 목록을 옮긴 짜임: 왼쪽 회원 행, 오른쪽 이름 검색과 정렬. 좁은 화면은 목록 위 한 줄 필터
 export default function MembersPage() {
     useDocumentTitle('회원')
     const { user, loading } = useAuth()
@@ -126,30 +125,15 @@ export default function MembersPage() {
         <BrowseLayout
             title="회원"
             mainRef={mainRef}
-            sideLabel="회원 검색과 정렬"
-            stickySide
-            side={(
+            narrow
+            filterLabel="회원 검색과 정렬"
+            filters={(
                 <>
-                    <div className="space-y-2 lg:hidden">
-                        <div className="flex items-center gap-2">
-                            <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1" />
-                            <Select label="정렬" value={filters.sort} display={sortLabel(filters.sort)} options={sorts} onChange={(sort) => update({ sort })} />
-                        </div>
-                        <SortNote sort={filters.sort} />
+                    <div className="flex items-center gap-2">
+                        <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1 sm:max-w-[320px]" />
+                        <Select variant="sort" label="정렬" value={filters.sort} options={sorts} onChange={(sort) => update({ sort })} />
                     </div>
-                    <div className="hidden space-y-3 lg:block">
-                        <MemberSearch value={filters.q} onChange={(q) => update({ q })} />
-                        <FilterDisclosure
-                            label="정렬 기준"
-                            valueLabel={sortLabel(filters.sort)}
-                            options={sorts}
-                            value={filters.sort}
-                            onChange={(sort) => update({ sort })}
-                            clearable={false}
-                            defaultOpen
-                        />
-                        <SortNote sort={filters.sort} />
-                    </div>
+                    <SortNote sort={filters.sort} />
                 </>
             )}
         >

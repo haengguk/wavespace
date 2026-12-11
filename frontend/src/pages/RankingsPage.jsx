@@ -8,7 +8,7 @@ import {
     Card,
     EmptyState,
     ErrorNotice,
-    FilterDisclosure,
+    FilterBar,
     SegmentedControl,
     Select,
     Skeleton,
@@ -18,7 +18,7 @@ import StarIcon from '../components/ui/StarIcon'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useRetainedData } from '../hooks/useRetainedData'
-import { YEAR_OPTIONS, genreOptions as toGenreOptions, optionLabel, periodParams, readPeriod } from '../utils/filterOptions'
+import { YEAR_OPTIONS, genreOptions as toGenreOptions, periodParams, readPeriod } from '../utils/filterOptions'
 import { formatAverage } from '../utils/rating'
 import { artistSubjectPath } from '../utils/reviewSubject'
 
@@ -35,12 +35,12 @@ const TYPES = [
 const hasCatalogFilters = (type) => TYPES.find((item) => item.key === type)?.catalog ?? true
 
 const SORTS = [
-    { key: 'rating', label: '평점', option: '평점 높은순', heading: (noun) => `평점 높은 ${noun}` },
-    { key: 'popular', label: '평가 수', option: '평가 많은순', heading: (noun) => `많이 평가된 ${noun}` },
-    { key: 'week', label: '이번 주', option: '이번 주 인기순', heading: (noun) => `이번 주 인기 ${noun}` },
+    { key: 'rating', label: '평점 높은순', heading: (noun) => `평점 높은 ${noun}` },
+    { key: 'popular', label: '평가 많은순', heading: (noun) => `많이 평가된 ${noun}` },
+    { key: 'week', label: '이번 주 인기순', heading: (noun) => `이번 주 인기 ${noun}` },
 ]
 
-const SORT_OPTIONS = SORTS.map((item) => ({ value: item.key, label: item.option }))
+const SORT_OPTIONS = SORTS.map((item) => ({ value: item.key, label: item.label }))
 
 const HELP = {
     rating: (minRatings, noun) => `평가 ${minRatings}개 이상인 ${noun}만 보입니다. 평가가 적으면 전체 평균 쪽으로 보정한 점수로 정렬합니다.`,
@@ -75,86 +75,6 @@ function apiUrl(filters) {
     const params = new URLSearchParams({ type: filters.type, sort: filters.sort, size: String(RANK_LIMIT), ...periodParams(filters.period) })
     if (filters.genre) params.set('genre', filters.genre)
     return `/api/rankings?${params}`
-}
-
-// lg 이상 오른쪽 열. 모든 조건이 평소엔 접힌 카드. 정렬은 늘 값이 있어 지우기 없음. 대상은 목록 위 탭
-function SideFilters({ filters, genreOptions, onChange }) {
-    return (
-        <div className="hidden flex-col gap-3 lg:flex">
-            <FilterDisclosure
-                label="정렬 기준"
-                valueLabel={optionLabel(SORT_OPTIONS, filters.sort)}
-                options={SORT_OPTIONS}
-                value={filters.sort}
-                onChange={(sort) => onChange({ sort })}
-                clearable={false}
-                defaultOpen
-            />
-            {hasCatalogFilters(filters.type) && (
-                <>
-                    <FilterDisclosure
-                        label="장르"
-                        valueLabel={optionLabel(genreOptions, filters.genre)}
-                        options={genreOptions}
-                        value={filters.genre}
-                        onChange={(genre) => onChange({ genre })}
-                    />
-                    <FilterDisclosure
-                        label="발매 연도"
-                        valueLabel={optionLabel(YEAR_OPTIONS, filters.period)}
-                        options={YEAR_OPTIONS}
-                        value={filters.period}
-                        onChange={(period) => onChange({ period })}
-                    />
-                </>
-            )}
-        </div>
-    )
-}
-
-// lg 미만에는 정렬·대상 세그먼트가 위아래로 놓여 보이는 이름으로 구분. 낭독은 세그먼트 자체 이름이 맡아 겹치지 않게 숨김
-function SegmentLabel({ children }) {
-    return <span aria-hidden="true" className="shrink-0 text-sm font-semibold text-mb-text-2 lg:hidden">{children}</span>
-}
-
-// lg 미만에서는 목록 위 한 줄. 펼침 카드를 쌓으면 순위가 화면 아래로 밀림
-function CompactFilters({ filters, genreOptions, onChange, onReset }) {
-    const filtered = Boolean(filters.period || filters.genre)
-    return (
-        <div className="lg:hidden">
-            <h2 className="sr-only">필터</h2>
-            <div className="flex items-center gap-3">
-                <SegmentLabel>정렬</SegmentLabel>
-                <SegmentedControl
-                    label="정렬"
-                    items={SORTS}
-                    value={filters.sort}
-                    onChange={(sort) => onChange({ sort })}
-                    className="min-w-0 flex-1 sm:flex-none"
-                />
-            </div>
-            {/* 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤. 아티스트는 걸 조건이 없어 줄 생략 */}
-            {hasCatalogFilters(filters.type) && (
-                <div className="-ml-2 mt-2 flex items-center gap-1 overflow-x-auto mb-scrollbar-none">
-                    <Select
-                        label="발매 연도"
-                        value={filters.period}
-                        display={optionLabel(YEAR_OPTIONS, filters.period)}
-                        options={YEAR_OPTIONS}
-                        onChange={(period) => onChange({ period })}
-                    />
-                    <Select
-                        label="장르"
-                        value={filters.genre}
-                        display={optionLabel(genreOptions, filters.genre)}
-                        options={genreOptions}
-                        onChange={(genre) => onChange({ genre })}
-                    />
-                    {filtered && <Button variant="ghost" className="h-11 shrink-0 whitespace-nowrap px-3" onClick={onReset}>필터 초기화</Button>}
-                </div>
-            )}
-        </div>
-    )
 }
 
 const ROW_PATHS = {
@@ -276,55 +196,55 @@ export default function RankingsPage() {
             },
             week: {
                 title: '최근 7일 동안 들어온 평가가 없습니다',
-                description: '전체 기간 순위는 평가 수 정렬에서 볼 수 있습니다.',
-                actionLabel: '평가 수 순으로 보기',
+                description: '전체 기간 순위는 평가 많은순에서 볼 수 있습니다.',
+                actionLabel: '평가 많은순으로 보기',
                 onAction: () => update({ sort: 'popular' }),
             },
         }[filters.sort]
 
+    const criteriaToggle = (
+        <button
+            type="button"
+            aria-expanded={showCriteria}
+            aria-controls={showCriteria ? 'rankings-criteria' : undefined}
+            onClick={() => setShowCriteria((open) => !open)}
+            className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+        >
+            <CircleHelp className="h-4 w-4" aria-hidden="true" />
+            정렬 기준 안내
+        </button>
+    )
+
     return (
         <BrowseLayout
             title={heading}
-            side={(
+            filterLabel="순위 조건"
+            filters={(
                 <>
-                    <SideFilters filters={filters} genreOptions={genreOptions} onChange={update} />
-                    <CompactFilters filters={filters} genreOptions={genreOptions} onChange={update} onReset={resetFilters} />
+                    {/* 메뉴는 정렬만 고르고 들어오므로 대상 전환을 맨 앞에. 좁은 화면은 대상이 한 줄을 다 쓰고 나머지 조건은 그 아래 줄 */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
+                        <SegmentedControl label="순위 대상" items={TYPES} value={filters.type} onChange={(next) => update({ type: next })} className="sm:shrink-0" />
+                        <FilterBar className="sm:flex-1" onReset={filtered ? resetFilters : null} end={criteriaToggle}>
+                            <Select variant="sort" label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(next) => update({ sort: next })} />
+                            {hasCatalogFilters(filters.type) && (
+                                <>
+                                    <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
+                                    <Select variant="filter" label="발매 연도" value={filters.period} options={YEAR_OPTIONS} onChange={(period) => update({ period })} />
+                                </>
+                            )}
+                        </FilterBar>
+                    </div>
+                    {showCriteria && (
+                        <p id="rankings-criteria" className="mt-4 max-w-[68ch] text-sm leading-relaxed text-mb-text-2">
+                            {HELP[filters.sort](minRatings, type.noun)}
+                            {` 순위는 최대 ${RANK_LIMIT}위까지 집계합니다.`}
+                        </p>
+                    )}
                 </>
             )}
-            sideLabel="순위 조건"
-            stickySide
+            narrow
             mainRef={listRef}
         >
-            {/* 메뉴는 정렬만 고르고 들어오므로 대상은 목록 바로 위에서 전환. 옆에 정렬 기준 안내 토글 배치 */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex w-full items-center gap-3 sm:w-auto">
-                    <SegmentLabel>대상</SegmentLabel>
-                    <SegmentedControl
-                        label="순위 대상"
-                        items={TYPES}
-                        value={filters.type}
-                        onChange={(next) => update({ type: next })}
-                        className="min-w-0 flex-1 sm:flex-none"
-                    />
-                </div>
-                <button
-                    type="button"
-                    aria-expanded={showCriteria}
-                    aria-controls="rankings-criteria"
-                    onClick={() => setShowCriteria((open) => !open)}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
-                >
-                    <CircleHelp className="h-4 w-4" aria-hidden="true" />
-                    정렬 기준 안내
-                </button>
-            </div>
-            {showCriteria && (
-                <p id="rankings-criteria" className="mb-4 mb-tile px-4 py-3 text-sm leading-relaxed text-mb-text-2">
-                    {HELP[filters.sort](minRatings, type.noun)}
-                    {` 순위는 최대 ${RANK_LIMIT}위까지 집계합니다.`}
-                </p>
-            )}
-
             {rankings.error && (
                 <div className="flex flex-wrap items-center gap-2">
                     <ErrorNotice>순위를 불러오지 못했습니다.</ErrorNotice>

@@ -8,7 +8,7 @@ import {
     readSavedSort,
     saveBoardFilter,
 } from '../components/board/boardFilters'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, Skeleton } from '../components/ui'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, SegmentedControl, Skeleton } from '../components/ui'
 import useGoWrite from '../hooks/useGoWrite'
 import { logError } from '../utils/logError'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -103,10 +103,11 @@ export default function BoardPage() {
     return (
         <BrowseLayout
             title="커뮤니티"
-            titleAction={<Button size="sm" className="lg:hidden" onClick={handleWrite}>글쓰기</Button>}
-            side={<BoardSidebar sort={sort} onSortChange={handleSortChange} onWrite={handleWrite} />}
-            sideLabel="정렬과 글쓰기"
-            stickySide
+            actions={<Button onClick={handleWrite}>글쓰기</Button>}
+            filterLabel="게시글 정렬"
+            filters={<SegmentedControl label="정렬" items={SORT_ITEMS} value={sort} onChange={handleSortChange} className="w-fit" />}
+            aside={<BoardSidebar />}
+            asideLabel="커뮤니티 둘러보기"
             mainLabel="게시글 목록"
         >
             <div className="mb-results" aria-busy={replacing || undefined}>

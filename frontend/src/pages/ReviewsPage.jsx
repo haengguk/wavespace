@@ -7,20 +7,19 @@ import {
     Button,
     EmptyState,
     ErrorNotice,
-    FilterDisclosure,
+    FilterBar,
     Pagination,
     Select,
-    Skeleton,
 } from '../components/ui'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { useRetainedData } from '../hooks/useRetainedData'
-import { YEAR_OPTIONS, genreOptions as toGenreOptions, optionLabel, periodParams, readPeriod } from '../utils/filterOptions'
+import { YEAR_OPTIONS, genreOptions as toGenreOptions, periodParams, readPeriod } from '../utils/filterOptions'
 
 const PAGE_SIZE = 20
 
-// option은 펼친 목록의 줄, short는 접힌 머리와 좁은 화면 선택 상자에 보이는 현재 값
+// option은 펼친 목록의 줄, short는 닫힌 선택 상자에 보이는 현재 값
 const ORDERS = [
     { key: 'trending', option: '요즘 뜨는순 (최근 7일 반응)', short: '요즘 뜨는순', heading: '요즘 뜨는 리뷰' },
     { key: 'popular', option: '인기순 (전체 기간)', short: '인기순', heading: '인기 리뷰' },
@@ -78,92 +77,6 @@ function apiUrl(filters) {
     return `/api/reviews?${params}`
 }
 
-// lg 이상 오른쪽 열. 모든 조건이 평소엔 접힌 카드라 목록 첫 화면을 가리지 않음
-function SideFilters({ filters, genreOptions, onChange }) {
-    return (
-        <div className="hidden flex-col gap-3 lg:flex">
-            <FilterDisclosure
-                label="정렬 기준"
-                valueLabel={ORDERS.find((item) => item.key === filters.order).short}
-                options={ORDER_OPTIONS}
-                value={filters.order}
-                onChange={(order) => onChange({ order })}
-                clearable={false}
-                defaultOpen
-            />
-            <FilterDisclosure
-                label="유형"
-                valueLabel={optionLabel(TYPE_OPTIONS, filters.type)}
-                options={TYPE_OPTIONS}
-                value={filters.type}
-                onChange={(type) => onChange({ type })}
-            />
-            {hasCatalogFilters(filters) && (
-                <>
-                    <FilterDisclosure
-                        label="장르"
-                        valueLabel={optionLabel(genreOptions, filters.genre)}
-                        options={genreOptions}
-                        value={filters.genre}
-                        onChange={(genre) => onChange({ genre })}
-                    />
-                    <FilterDisclosure
-                        label="발매 연도"
-                        valueLabel={optionLabel(YEAR_OPTIONS, filters.period)}
-                        options={YEAR_OPTIONS}
-                        value={filters.period}
-                        onChange={(period) => onChange({ period })}
-                    />
-                </>
-            )}
-        </div>
-    )
-}
-
-// lg 미만에서는 목록 위 한 줄. 정렬이 다섯 가지라 칸 나눔 대신 선택 상자
-function CompactFilters({ filters, genreOptions, onChange, onReset }) {
-    const filtered = Boolean(filters.type || filters.genre || filters.period)
-    return (
-        // 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤
-        <div className="-ml-2 flex flex-wrap items-center gap-1 lg:hidden">
-            <h2 className="sr-only">필터</h2>
-            <Select
-                label="정렬"
-                value={filters.order}
-                display={ORDERS.find((item) => item.key === filters.order).short}
-                options={ORDER_OPTIONS}
-                onChange={(order) => onChange({ order })}
-            />
-            <Select
-                label="유형"
-                value={filters.type}
-                display={optionLabel(TYPE_OPTIONS, filters.type)}
-                options={TYPE_OPTIONS}
-                onChange={(type) => onChange({ type })}
-            />
-            {hasCatalogFilters(filters) && (
-                <>
-                    <Select
-                        label="장르"
-                        value={filters.genre}
-                        display={optionLabel(genreOptions, filters.genre)}
-                        options={genreOptions}
-                        onChange={(genre) => onChange({ genre })}
-                    />
-                    <Select
-                        label="발매 연도"
-                        value={filters.period}
-                        display={optionLabel(YEAR_OPTIONS, filters.period)}
-                        options={YEAR_OPTIONS}
-                        onChange={(period) => onChange({ period })}
-                    />
-                </>
-            )}
-            {filtered && <Button variant="ghost" className="h-11 px-3" onClick={onReset}>필터 초기화</Button>}
-        </div>
-    )
-}
-
 export default function ReviewsPage() {
     const [searchParams, setSearchParams] = useSearchParams()
     const filters = readFilters(searchParams)
@@ -211,14 +124,20 @@ export default function ReviewsPage() {
     return (
         <BrowseLayout
             title={order.heading}
-            side={(
-                <>
-                    <SideFilters filters={filters} genreOptions={genreOptions} onChange={update} />
-                    <CompactFilters filters={filters} genreOptions={genreOptions} onChange={update} onReset={resetFilters} />
-                </>
+            narrow
+            filterLabel="리뷰 조건"
+            filters={(
+                <FilterBar onReset={filtered ? resetFilters : null}>
+                    <Select variant="sort" label="정렬" value={filters.order} display={order.short} options={ORDER_OPTIONS} onChange={(next) => update({ order: next })} />
+                    <Select variant="filter" label="유형" value={filters.type} options={TYPE_OPTIONS} onChange={(type) => update({ type })} />
+                    {hasCatalogFilters(filters) && (
+                        <>
+                            <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
+                            <Select variant="filter" label="발매 연도" value={filters.period} options={YEAR_OPTIONS} onChange={(period) => update({ period })} />
+                        </>
+                    )}
+                </FilterBar>
             )}
-            sideLabel="리뷰 조건"
-            stickySide
             mainRef={listRef}
         >
             {reviews.error && (

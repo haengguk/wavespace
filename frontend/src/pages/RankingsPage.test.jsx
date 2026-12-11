@@ -49,27 +49,25 @@ describe('RankingsPage 주소와 조건', () => {
         expect(lastQuery().get('type')).toBe('ARTIST')
     })
 
-    it('모바일에서 위아래로 놓이는 정렬·대상 세그먼트 앞에 보이는 이름을 붙이고 데스크톱에서는 숨김', async () => {
-        renderWithProviders(<RankingsPage />, { route: '/rankings' })
+    it('정렬 기준 안내는 눌렀을 때만 조건 줄 아래에 펼침', async () => {
+        const { events } = renderWithProviders(<RankingsPage />, { route: '/rankings?sort=popular' })
 
-        const sort = await screen.findByRole('radiogroup', { name: '정렬' })
-        const target = screen.getByRole('radiogroup', { name: '순위 대상' })
-        for (const [group, text] of [[sort, '정렬'], [target, '대상']]) {
-            const label = group.previousElementSibling
-            expect(label).toHaveTextContent(text)
-            expect(label).toHaveClass('lg:hidden')
-            // 낭독은 세그먼트 이름이 맡아 같은 말을 두 번 읽지 않음
-            expect(label).toHaveAttribute('aria-hidden', 'true')
-        }
+        const toggle = await screen.findByRole('button', { name: '정렬 기준 안내' })
+        expect(screen.queryByText(/지금까지 받은 평가가 많은 순서/)).toBeNull()
+        await events.click(toggle)
+        expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        expect(screen.getByText(/지금까지 받은 평가가 많은 순서/)).toBeInTheDocument()
     })
 
     it('정렬을 바꾸면 주소에 남기고, 기본값으로 돌아오면 주소에서 뺌', async () => {
         const { events, getLocation } = renderWithProviders(<RankingsPage />, { route: '/rankings?genre=ROCK' })
 
-        await events.click(await screen.findByRole('radio', { name: '평가 수' }))
+        await events.click(await screen.findByRole('combobox', { name: '정렬 평점 높은순' }))
+        await events.click(screen.getByRole('option', { name: '평가 많은순' }))
         expect(getLocation().search).toBe('?sort=popular&genre=ROCK')
 
-        await events.click(screen.getByRole('radio', { name: '평점' }))
+        await events.click(screen.getByRole('combobox', { name: '정렬 평가 많은순' }))
+        await events.click(screen.getByRole('option', { name: '평점 높은순' }))
         expect(getLocation().search).toBe('?genre=ROCK')
     })
 })

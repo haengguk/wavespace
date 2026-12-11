@@ -31,9 +31,6 @@ export function periodParams(period) {
     return {}
 }
 
-// 목록에 없는 값(주소에 직접 넣은 장르 등)은 값 그대로 표시
-export const optionLabel = (options, value) => options.find((option) => option.value === value)?.label ?? (value || '전체')
-
 export const genreOptions = (genres) => [
     { value: '', label: '전체' },
     ...(Array.isArray(genres) ? genres : []).map((genre) => ({ value: genre.code, label: genre.label })),
