@@ -114,7 +114,8 @@ public class WeeklyDigService {
                 weekStart);
         List<Pick> picks = digSessionService.pickWeekly(userId, weekStart, recent, properties.size());
         if (picks.size() < properties.minSize()) {
-            return Outcome.NOT_ENOUGH;
+            // 고르는 사이 다른 요청이 저장한 묶음의 곡은 이미 나온 곡으로 빠져 후보가 모자라 보임
+            return repository.find(userId, weekStart).isPresent() ? Outcome.EXISTING : Outcome.NOT_ENOUGH;
         }
         List<ItemRow> items = new ArrayList<>();
         for (int i = 0; i < picks.size(); i++) {
