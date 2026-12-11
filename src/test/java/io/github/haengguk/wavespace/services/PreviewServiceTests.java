@@ -4,19 +4,26 @@ import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.repositories.SongRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.CacheManager;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +35,10 @@ class PreviewServiceTests {
     private ItunesClient itunesClient;
     @Mock
     private SongService songService;
+    @Mock
+    private SongRepository songRepository;
+    @Mock
+    private CacheManager cacheManager;
     @InjectMocks
     private PreviewService previewService;
 
@@ -87,6 +98,34 @@ class PreviewServiceTests {
                 track(31L, 1L, "Radiohead", "https://p/31.m4a")));
 
         assertThat(previewService.artistPreview("radiohead", null)).map(PreviewTrackResponseDto::itunesTrackId).contains(31L);
+    }
+
+    @Test
+    void 여러_곡은_한_번에_조회하고_미리듣기가_있는_저장된_곡만_요청한_순서로_돌려준다() {
+        when(songRepository.findByItunesTrackIdIn(List.of(12L, 11L, 13L, 99L)))
+                .thenReturn(List.of(entity(11L), entity(12L), entity(13L)));
+        when(itunesClient.lookupMany(List.of(11L, 12L, 13L), null)).thenReturn(List.of(
+                track(11L, 1L, "Radiohead", "https://p/11.m4a"),
+                track(12L, 1L, "Radiohead", "https://p/12.m4a"),
+                track(13L, 1L, "Radiohead", null)));
+
+        assertThat(previewService.previewsOf(List.of(12L, 11L, 13L, 99L)))
+                .extracting(PreviewTrackResponseDto::itunesTrackId).containsExactly(12L, 11L);
+        verify(musicSearchService, never()).lookupTrack(anyLong());
+    }
+
+    @Test
+    void 한_번에_50곡을_넘기면_조회하지_않고_거절한다() {
+        List<Long> ids = LongStream.rangeClosed(1, 51).boxed().toList();
+
+        assertThatThrownBy(() -> previewService.previewsOf(ids)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(songRepository, itunesClient);
+    }
+
+    private static Song entity(Long itunesTrackId) {
+        Song song = new Song();
+        song.setItunesTrackId(itunesTrackId);
+        return song;
     }
 
     private static ItunesResultDto track(Long trackId, Long artistId, String artistName, String previewUrl) {

@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.dto.ArtistImageDto;
 import io.github.haengguk.wavespace.dto.RankingItemResponseDto;
 import io.github.haengguk.wavespace.models.Album;
 import io.github.haengguk.wavespace.models.Artist;
+import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.RankingSort;
 import io.github.haengguk.wavespace.models.ReviewSubjectType;
 import io.github.haengguk.wavespace.models.Song;
@@ -17,6 +18,7 @@ import io.github.haengguk.wavespace.repositories.RankingRepository.RankingAggreg
 import io.github.haengguk.wavespace.repositories.RankingRepository.RankingFilter;
 import io.github.haengguk.wavespace.repositories.RankingRepository.RankingOrder;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.repositories.SongRepository.ArtistGenreCount;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +26,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -116,7 +122,8 @@ public class RankingCalculator {
                 continue;
             }
             items.add(item(items.size() + 1, ReviewSubjectType.ALBUM, album.getItunesCollectionId(), album.getTitle(),
-                    album.getArtist(), album.visibleImageUrl(), album.getReleaseYear(), null, target));
+                    album.getArtist(), album.visibleImageUrl(), null, null, PreferredGenre.labelOf(album.getGenre()),
+                    album.getReleaseYear(), null, target));
         }
         return List.copyOf(items);
     }
@@ -126,6 +133,7 @@ public class RankingCalculator {
         Map<Long, Artist> artists = artistRepository.findAllById(targets.stream().map(RankedTarget::targetId).toList())
                 .stream()
                 .collect(Collectors.toMap(Artist::getId, Function.identity()));
+        Map<Long, String> genres = mainGenres(artists.values());
         List<RankingItemResponseDto> items = new ArrayList<>();
         for (RankedTarget target : targets) {
             Artist artist = artists.get(target.targetId());
@@ -133,9 +141,30 @@ public class RankingCalculator {
                 continue;
             }
             items.add(item(items.size() + 1, ReviewSubjectType.ARTIST, artist.getItunesArtistId(), artist.getName(),
-                    null, null, null, artistMedia.image(artist), target));
+                    null, null, null, null, genres.get(artist.getItunesArtistId()), null, artistMedia.image(artist),
+                    target));
         }
         return List.copyOf(items);
+    }
+
+    // 곡 수가 같으면 이름순으로 앞선 장르. 같은 장르의 영문·한국 스토어 표기는 화면 이름으로 합쳐서 셈
+    private Map<Long, String> mainGenres(Collection<Artist> artists) {
+        if (artists.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<String, Long>> songCounts = new HashMap<>();
+        for (ArtistGenreCount row : songRepository.countGenresByArtist(
+                artists.stream().map(Artist::getItunesArtistId).toList())) {
+            String label = PreferredGenre.labelOf(row.getGenre());
+            if (label != null) {
+                songCounts.computeIfAbsent(row.getItunesArtistId(), id -> new TreeMap<>())
+                        .merge(label, row.getSongCount(), Long::sum);
+            }
+        }
+        Map<Long, String> genres = new HashMap<>();
+        songCounts.forEach((artistId, counts) -> genres.put(artistId,
+                Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey()));
+        return genres;
     }
 
     private List<RankingItemResponseDto> songItems(List<RankedTarget> targets, Comparator<RankedTarget> rankOrder) {
@@ -156,15 +185,18 @@ public class RankingCalculator {
         for (RankedTarget target : representatives.values().stream().sorted(rankOrder).limit(MAX_RANK).toList()) {
             Song song = songs.get(target.targetId());
             items.add(item(items.size() + 1, ReviewSubjectType.SONG, song.getItunesTrackId(), song.getTitle(),
-                    song.getArtist(), song.visibleImageUrl(), song.getReleaseYear(), null, target));
+                    song.getArtist(), song.visibleImageUrl(), song.getAlbum(), song.getItunesCollectionId(),
+                    PreferredGenre.labelOf(song.getGenre()), song.getReleaseYear(), null, target));
         }
         return List.copyOf(items);
     }
 
     private RankingItemResponseDto item(int rank, ReviewSubjectType type, Long itunesId, String title, String artist,
-            String imageUrl, Integer releaseYear, ArtistImageDto artistImage, RankedTarget target) {
+            String imageUrl, String album, Long itunesCollectionId, String genre, Integer releaseYear,
+            ArtistImageDto artistImage, RankedTarget target) {
         Integer knownYear = releaseYear == null || releaseYear <= 0 ? null : releaseYear;
-        return new RankingItemResponseDto(rank, type, itunesId, title, artist, imageUrl, knownYear,
+        return new RankingItemResponseDto(rank, type, itunesId, title, artist, imageUrl, album, itunesCollectionId,
+                genre, knownYear,
                 Math.round(target.average() * 10.0) / 10.0, (int) target.ratingCount(), artistImage);
     }
 }

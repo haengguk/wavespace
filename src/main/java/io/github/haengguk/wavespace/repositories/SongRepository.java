@@ -143,6 +143,25 @@ public interface SongRepository extends JpaRepository<Song, Long> {
             """)
     List<Long> findArtistIdsByExactName(@Param("name") String name, Pageable pageable);
 
+    // 아티스트마다 등록된 곡의 장르별 곡 수. 아티스트 행에 장르가 없어 곡으로 대신함
+    @Query("""
+            select song.itunesArtistId as itunesArtistId, song.genre as genre, count(song) as songCount
+            from Song song
+            where song.itunesArtistId in :itunesArtistIds
+              and song.genre is not null
+              and song.catalogStatus = ACTIVE
+            group by song.itunesArtistId, song.genre
+            """)
+    List<ArtistGenreCount> countGenresByArtist(@Param("itunesArtistIds") Collection<Long> itunesArtistIds);
+
+    interface ArtistGenreCount {
+        Long getItunesArtistId();
+
+        String getGenre();
+
+        long getSongCount();
+    }
+
     // 배치가 곡 행을 갱신할 때 사용자 쓰기(리뷰·좋아요 통계)와 엇갈려 덮어쓰지 않도록 id 순서로 잠근다.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select song from Song song where song.itunesTrackId in :trackIds order by song.id")

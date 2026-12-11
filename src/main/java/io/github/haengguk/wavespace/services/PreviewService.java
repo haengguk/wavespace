@@ -5,7 +5,10 @@ import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.repositories.SongRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -27,6 +30,8 @@ import java.util.stream.Collectors;
 public class PreviewService {
 
     private static final String KR_STORE = "KR";
+    // 목록 한 번의 곡 수. 기본 스토어 조회 한 번에 다 담기도록 iTunes 묶음 크기와 같게 둠
+    private static final int MAX_LIST_TRACKS = ItunesClient.LOOKUP_BATCH_SIZE;
 
     // 여러 곡을 한 번에 확인하는 디깅 세션 결과. failed면 iTunes 조회가 실패해 캐시에 있던 곡만 담김
     public record SongPreviews(Map<Long, PreviewTrackResponseDto> byTrackId, boolean failed) {
@@ -35,13 +40,15 @@ public class PreviewService {
     private final MusicSearchService musicSearchService;
     private final ItunesClient itunesClient;
     private final SongService songService;
+    private final SongRepository songRepository;
     private final CacheManager cacheManager;
 
     public PreviewService(MusicSearchService musicSearchService, ItunesClient itunesClient, SongService songService,
-            CacheManager cacheManager) {
+            SongRepository songRepository, CacheManager cacheManager) {
         this.musicSearchService = musicSearchService;
         this.itunesClient = itunesClient;
         this.songService = songService;
+        this.songRepository = songRepository;
         this.cacheManager = cacheManager;
     }
 
@@ -77,6 +84,16 @@ public class PreviewService {
                         : artistName.trim().equalsIgnoreCase(track.getArtistName()))
                 .toList();
         return firstPlayable(searched);
+    }
+
+    // 저장된 곡만 조회. 공개 API라 모르는 곡 번호로 iTunes를 대신 부르지 않게 함
+    public List<PreviewTrackResponseDto> previewsOf(List<Long> itunesTrackIds) {
+        List<Long> ids = itunesTrackIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.size() > MAX_LIST_TRACKS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "한 번에 " + MAX_LIST_TRACKS + "곡까지 조회할 수 있습니다.");
+        }
+        Map<Long, PreviewTrackResponseDto> previews = songPreviews(songRepository.findByItunesTrackIdIn(ids)).byTrackId();
+        return ids.stream().map(previews::get).filter(Objects::nonNull).toList();
     }
 
     // songPreview와 같은 캐시 칸('SONG:' + 곡 ID)에 응답 DTO 그대로 읽고 씀. @Cacheable이 Optional을 풀어 저장하므로

@@ -33,6 +33,19 @@ public enum PreferredGenre {
         return Optional.empty();
     }
 
+    // 화면에 보일 장르 이름. 열두 가지에 묶이지 않는 장르는 iTunes 이름 그대로, 비어 있으면 null
+    public static String labelOf(String itunesGenre) {
+        if (itunesGenre == null || itunesGenre.isBlank()) {
+            return null;
+        }
+        for (PreferredGenre genre : values()) {
+            if (genre.itunesGenres.stream().anyMatch(itunesGenre::equalsIgnoreCase)) {
+                return genre.label;
+            }
+        }
+        return itunesGenre;
+    }
+
     PreferredGenre(String label, List<String> itunesGenres) {
         this.label = label;
         this.itunesGenres = itunesGenres;

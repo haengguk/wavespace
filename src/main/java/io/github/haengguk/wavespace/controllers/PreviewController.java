@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Optional;
 
 // 미리듣기가 없는 대상은 오류가 아니라 버튼을 끄는 신호라 204로 응답
@@ -25,6 +26,12 @@ public class PreviewController {
     @GetMapping("/songs/{itunesTrackId}")
     public ResponseEntity<PreviewTrackResponseDto> songPreview(@PathVariable("itunesTrackId") Long itunesTrackId) {
         return toResponse(previewService.songPreview(itunesTrackId));
+    }
+
+    // 순위처럼 곡이 많은 목록용. 미리듣기가 있는 곡만 요청한 순서대로
+    @GetMapping("/songs")
+    public List<PreviewTrackResponseDto> songPreviews(@RequestParam("ids") List<Long> itunesTrackIds) {
+        return previewService.previewsOf(itunesTrackIds);
     }
 
     @GetMapping("/albums/{itunesCollectionId}")
