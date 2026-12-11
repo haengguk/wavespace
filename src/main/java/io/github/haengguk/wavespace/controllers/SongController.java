@@ -93,6 +93,7 @@ public class SongController {
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String artist,
             @RequestParam(required = false) String genre,
+            @RequestParam(required = false) String genreCode,
             Pageable pageable) {
         if (title != null) {
             return songService.searchByTitle(title, pageable);
@@ -100,6 +101,8 @@ public class SongController {
             return songService.searchByArtist(artist, pageable);
         } else if (genre != null) {
             return songService.searchByGenre(genre, pageable);
+        } else if (genreCode != null) {
+            return songService.searchByPreferredGenre(genreCode, pageable);
         }
 
         return songService.getSongs(pageable, false);

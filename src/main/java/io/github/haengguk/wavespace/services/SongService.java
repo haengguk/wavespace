@@ -176,6 +176,13 @@ public class SongService {
         return songRepository.findByGenreIgnoreCaseAndCatalogStatus(genre, ACTIVE, pageable).map(SongResponseDto::from);
     }
 
+    // 선호 장르 하나로 묶은 iTunes 장르들의 곡을 평가 많은 순으로. 순서가 정해져 있어 요청의 sort는 쓰지 않음
+    public Page<SongResponseDto> searchByPreferredGenre(String genreCode, Pageable pageable) {
+        List<String> genreNames = CatalogFilters.itunesGenreNames(CatalogFilters.genre(genreCode));
+        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return songRepository.findPopularByGenres(genreNames, page).map(SongResponseDto::from);
+    }
+
     // 같은 곡의 다른 판이 여러 번 나오지 않도록, 후보를 넉넉히 읽어 묶은 뒤 상위 곡만 돌려준다.
     public List<SongResponseDto> getTopTracksByArtist(String artistName) {
         List<Song> candidates = songRepository
