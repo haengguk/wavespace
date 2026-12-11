@@ -13,9 +13,12 @@ const BANNER = {
     licenseUrl: 'https://creativecommons.org/licenses/by/2.0',
 }
 
+const songsResponse = (songs) => ({ data: { itunesArtistId: 123, artistName: 'Gasu', songs, partial: false } })
+
 // 주소별 가짜 응답. 끝부분(아티스트 API) 또는 앞부분(미리듣기 API)으로 찾음
 function mockApi(overrides = {}) {
     const routes = {
+        '/123/songs': songsResponse([]),
         '/top-tracks': { data: [] },
         '/albums': { data: [{ collectionId: 9, collectionName: '첫 앨범', releaseDate: '2015-03-01' }] },
         '/profile': { data: { itunesArtistId: 123, imageStatus: 'NONE' } },
@@ -527,9 +530,41 @@ describe('ArtistPage 앨범', () => {
         }
     })
 
-    it('인기 곡은 행마다 미리듣기 단추가 있고 누르면 그 곡의 미리듣기를 조회', async () => {
+    const tracks = (count) => Array.from({ length: count }, (_, index) => ({
+        id: null, itunesTrackId: 700 + index, title: `인기 ${index + 1}`, album: '첫 앨범', reviewCount: 0, previewUrl: `https://example.test/${index}.m4a`,
+    }))
+
+    it('홈의 인기 곡은 다섯 곡만 보이고, 더 있으면 전체 화면으로 이어짐', async () => {
+        mockApi({ '/123/songs': songsResponse(tracks(6)) })
+        renderArtist('가수 인기 하나')
+
+        expect(await screen.findByText('인기 5')).toBeInTheDocument()
+        expect(screen.queryByText('인기 6')).toBeNull()
+        expect(screen.getByRole('link', { name: '인기 곡 전체 보기' })).toHaveAttribute('href', '/artists/123/songs')
+    })
+
+    it('인기 곡이 다섯 곡 이하면 전체 보기를 두지 않음', async () => {
+        mockApi({ '/123/songs': songsResponse(tracks(5)) })
+        renderArtist('가수 인기 둘')
+
+        expect(await screen.findByText('인기 5')).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: '인기 곡 전체 보기' })).toBeNull()
+    })
+
+    it('아티스트 ID를 모르면 이름으로 저장된 곡만 보이고 전체 보기는 없음', async () => {
         mockApi({
-            '/top-tracks': { data: [{ id: 1, itunesTrackId: 701, title: '첫 곡', album: '첫 앨범', reviewCount: 0 }] },
+            '/profile': { data: { itunesArtistId: null, imageStatus: 'NONE' } },
+            '/top-tracks': { data: tracks(6) },
+        })
+        renderArtist('가수 인기 셋')
+
+        expect(await screen.findByText('인기 5')).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: '인기 곡 전체 보기' })).toBeNull()
+    })
+
+    it('미리듣기 주소가 없는 인기 곡은 누르면 그 곡의 미리듣기를 조회', async () => {
+        mockApi({
+            '/123/songs': songsResponse([{ id: 1, itunesTrackId: 701, title: '첫 곡', album: '첫 앨범', reviewCount: 0 }]),
             '/api/music/previews/songs': { status: 200, data: { itunesTrackId: 701, title: '첫 곡', artist: '가수', previewUrl: 'https://example.test/701.m4a' } },
         })
         const { events } = renderArtist('가수 앨범 아홉')
@@ -639,11 +674,11 @@ describe('ArtistPage 오류 복구', () => {
     const calls = (suffix) => api.get.mock.calls.filter(([url]) => url.split('?')[0].endsWith(suffix)).length
 
     it('인기 곡을 불러오지 못하면 다시 시도로 실패한 요청만 다시 보냄', async () => {
-        mockApi({ '/top-tracks': { data: [{ id: 1, title: '대표곡', album: '첫 앨범', itunesTrackId: 501 }] } })
+        mockApi({ '/123/songs': songsResponse([{ id: 1, title: '대표곡', album: '첫 앨범', itunesTrackId: 501 }]) })
         const fallback = api.get.getMockImplementation()
         let fail = true
         api.get.mockImplementation((url) => {
-            if (fail && url.split('?')[0].endsWith('/top-tracks')) return Promise.reject(new Error('Network Error'))
+            if (fail && url.split('?')[0].endsWith('/123/songs')) return Promise.reject(new Error('Network Error'))
             return fallback(url)
         })
         const { events } = renderArtist('복구 가수')
@@ -655,7 +690,7 @@ describe('ArtistPage 오류 복구', () => {
 
         expect(await screen.findByRole('heading', { name: '인기 곡' })).toBeInTheDocument()
         expect(screen.getByText('대표곡')).toBeInTheDocument()
-        expect(calls('/top-tracks')).toBe(2)
+        expect(calls('/123/songs')).toBe(2)
         expect(calls('/profile')).toBe(1)
         expect(calls('/albums')).toBe(1)
     })

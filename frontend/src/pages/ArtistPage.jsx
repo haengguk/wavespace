@@ -6,15 +6,15 @@ import {
 } from '../components/ui'
 import { logError } from '../utils/logError'
 import { formatAverage } from '../utils/rating'
-import { splitReleaseName } from '../utils/release'
+import { releaseTitle, splitReleaseName } from '../utils/release'
 import { toneSourceUrl } from '../utils/coverTone'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import ArtistConcerts from '../components/concert/ArtistConcerts'
 import ConcertRow from '../components/concert/ConcertRow'
 import ArtistHero from '../components/artist/ArtistHero'
-import PreviewButton from '../components/review/PreviewButton'
-import { previewTargetOf } from '../utils/reviewPreview'
+import SongPreviewButton from '../components/artist/SongPreviewButton'
+import useSongPreview from '../components/artist/useSongPreview'
 import ArtistReviewsTab from '../components/artist/ArtistReviewsTab'
 import ArtistInfoCard from '../components/artist/ArtistInfoCard'
 import SimilarArtists from '../components/artist/SimilarArtists'
@@ -29,6 +29,8 @@ import { useArtistReviews } from '../components/artist/useArtistReviews'
 const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
 const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6'
 const SECTION_TITLE = 'mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text'
+// 홈 탭의 인기 곡. 나머지는 전체 화면(/artists/{id}/songs)에서
+const HOME_TRACK_COUNT = 5
 // 홈 탭은 앨범·싱글 및 EP를 한 줄(넓은 화면 4열)씩만
 const HOME_ALBUM_COUNT = 4
 const HOME_CONCERT_COUNT = 3
@@ -123,27 +125,6 @@ function ArtistContent({ artistName, artistId }) {
         target?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
     }, [tab])
 
-    // 다시 시도 때 프로필 수집 대기를 처음부터 되풀이하지 않도록 인기 곡은 따로 조회
-    useEffect(() => {
-        if (!artistName) return undefined
-        let active = true
-
-        const fetchTracks = async () => {
-            try {
-                const response = await api.get(`/api/artists/${encodeURIComponent(artistName)}/top-tracks`)
-                if (!active) return
-                setTopTracks(response.data)
-                setTracksState('ready')
-            } catch (error) {
-                logError('Failed to fetch artist data', error)
-                if (active) setTracksState('error')
-            }
-        }
-
-        fetchTracks()
-        return () => { active = false }
-    }, [artistName, tracksKey])
-
     useEffect(() => {
         let active = true
         let retryTimer = null
@@ -182,6 +163,28 @@ function ArtistContent({ artistName, artistId }) {
     // 주소에 ID가 없으면 프로필이 ID를 찾을 때까지 대기, 끝내 못 찾으면 이름으로 조회
     const albumArtistId = artistId ?? profile?.itunesArtistId ?? null
     const albumIdSettled = Boolean(artistId) || profileSettled
+
+    // 인기 곡은 전체 화면과 같은 iTunes 대표곡 순. 아티스트 ID를 끝내 모르면 이름으로 저장된 곡만.
+    // 다시 시도 때 프로필 수집 대기를 처음부터 되풀이하지 않도록 프로필과 따로 조회
+    useEffect(() => {
+        if (!artistName || !albumIdSettled) return undefined
+        let active = true
+        const load = albumArtistId
+            ? api.get(`/api/artists/${albumArtistId}/songs`).then((response) => response.data.songs)
+            : api.get(`/api/artists/${encodeURIComponent(artistName)}/top-tracks`).then((response) => response.data)
+        load
+            .then((tracks) => {
+                if (!active) return
+                setTopTracks(tracks)
+                setTracksState('ready')
+            })
+            .catch((error) => {
+                logError('Failed to fetch artist data', error)
+                if (active) setTracksState('error')
+            })
+        return () => { active = false }
+    }, [artistName, albumArtistId, albumIdSettled, tracksKey])
+
     useEffect(() => {
         if (!artistName || !albumIdSettled) return undefined
         let active = true
@@ -282,6 +285,10 @@ function ArtistContent({ artistName, artistId }) {
     ], [summaryReviewCount])
     const previewReviews = reviews.popular.error ? [] : reviews.popular.items
 
+    const homeTracks = useMemo(() => topTracks.slice(0, HOME_TRACK_COUNT), [topTracks])
+    const trackPreview = useSongPreview(homeTracks)
+    const moreTracks = albumArtistId && topTracks.length > HOME_TRACK_COUNT
+
     const hasInfo = info.some((item) => item.value)
     const media = useArtistMedia(profile)
     // 머리 색: 읽을 수 있는 아티스트 사진(Fanart)이면 프로필 직후 바로, 아니면(위키미디어) 대표 앨범 커버.
@@ -365,8 +372,13 @@ function ArtistContent({ artistName, artistId }) {
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
                                     <>
-                                        <section aria-labelledby="top-tracks-heading">
-                                            <h2 id="top-tracks-heading" className={SECTION_TITLE}>인기 곡</h2>
+                                        <section>
+                                            <SectionHeader
+                                                title="인기 곡"
+                                                to={moreTracks ? `/artists/${albumArtistId}/songs` : undefined}
+                                                state={{ artistName }}
+                                                moreLabel="전체 보기"
+                                            />
                                             {topTracks.length === 0 && albums.length > 0 ? (
                                                 // 바로 아래에 앨범이 있으니 큰 빈 타일 대신 낮은 한 줄로 앨범 탭을 권함
                                                 <ReviewPrompt
@@ -380,20 +392,17 @@ function ArtistContent({ artistName, artistId }) {
                                             ) : (
                                                 // 수록곡 목록과 같은 흰 바탕 + 위아래·줄 사이 헤어라인
                                                 <div className="divide-y divide-mb-border border-y border-mb-border">
-                                                    {topTracks.map((track, index) => (
+                                                    {homeTracks.map((track, index) => (
                                                         <TrackRow
-                                                            key={track.id}
+                                                            key={track.itunesTrackId ?? `id-${track.id}`}
                                                             index={index + 1}
                                                             to={`/songs/${track.itunesTrackId || track.id}`}
                                                             title={track.title}
-                                                            artist={track.album}
+                                                            artist={releaseTitle(track.album ?? '')}
                                                             durationMs={track.durationMs}
                                                             averageRating={track.averageRating}
                                                             reviewCount={track.reviewCount}
-                                                            previewAction={track.itunesTrackId ? (
-                                                                // 인기 곡 응답에는 미리듣기 주소가 없어 누를 때 곡 단위로 조회
-                                                                <PreviewButton target={previewTargetOf({ songItunesTrackId: track.itunesTrackId })} title={track.title} className="z-10" />
-                                                            ) : null}
+                                                            previewAction={<SongPreviewButton song={track} preview={trackPreview(track)} className="z-10" />}
                                                         />
                                                     ))}
                                                 </div>

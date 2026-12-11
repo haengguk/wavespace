@@ -10,7 +10,7 @@ const VISIBLE_PREFETCH_MS = 300
 // 카드 안 재생 단추. 재생은 앱 전역 플레이어 하나가 맡아 다른 카드를 누르면 앞 곡은 멈춤.
 // iOS Safari는 클릭 처리 안에서 바로 시작한 재생만 허용하므로 포인터를 올리거나 포커스하면 미리 조회.
 // 터치 기기는 누름과 클릭 사이가 짧아 그 사이 조회가 끝나지 않으므로 화면에 잠시 머문 단추를 미리 조회
-export default function PreviewButton({ target, title, className = '' }) {
+export default function PreviewButton({ target, title, variant, className = '' }) {
     const player = usePlayer()
     const toast = useToast()
     const buttonRef = useRef(null)
@@ -98,6 +98,7 @@ export default function PreviewButton({ target, title, className = '' }) {
     return (
         <PlayButton
             ref={buttonRef}
+            variant={variant}
             playing={playing}
             loaded={current}
             loading={loading}

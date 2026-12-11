@@ -39,6 +39,7 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage'))
 const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
 const ArtistPage = lazy(() => import('./pages/ArtistPage'))
+const ArtistSongsPage = lazy(() => import('./pages/ArtistSongsPage'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const SongsPage = lazy(() => import('./pages/SongsPage'))
 const DigPage = lazy(() => import('./pages/DigPage'))
@@ -300,6 +301,7 @@ function App() {
             <Route path="/users/:userId" element={<NumericRoute param="userId"><UserProfilePage /></NumericRoute>} />
             <Route path="/users/:userId/history" element={<NumericRoute param="userId"><RatingHistoryPage /></NumericRoute>} />
             <Route path="/artists/:artistName" element={<ArtistPage />} />
+            <Route path="/artists/:artistId/songs" element={<NumericRoute param="artistId" remount><ArtistSongsPage /></NumericRoute>} />
             <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
               <Route index element={<AdminOverviewPage />} />
               <Route path="reports" element={<AdminReportsPage />} />
