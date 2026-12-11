@@ -16,12 +16,12 @@ describe('SubjectSubline', () => {
         expect(container).toHaveTextContent('Imagine Dragons · 곡')
     })
 
-    it('앨범은 종류 뒤에 아티스트 링크', () => {
+    it('앨범도 곡과 같은 순서로 아티스트 링크 뒤에 종류', () => {
         const subject = reviewSubject({ targetType: 'ALBUM', itunesCollectionId: 5, albumTitle: 'Evolve', albumArtist: '아이유' })
         const { container } = renderInRouter(<SubjectSubline subject={subject} />)
 
         expect(screen.getByRole('link', { name: '아이유' })).toHaveAttribute('href', `/artists/${encodeURIComponent('아이유')}`)
-        expect(container).toHaveTextContent('앨범 · 아이유')
+        expect(container).toHaveTextContent('아이유 · 앨범')
     })
 
     it('아티스트 리뷰는 링크 없이 종류만', () => {

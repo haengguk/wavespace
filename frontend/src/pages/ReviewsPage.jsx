@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeedItem from '../components/home/FeedItem'
+import FeedList, { FeedSkeleton } from '../components/home/FeedList'
 import {
     BrowseLayout,
     Button,
@@ -163,25 +164,6 @@ function CompactFilters({ filters, genreOptions, onChange, onReset }) {
     )
 }
 
-function CardSkeletons() {
-    return (
-        <div aria-hidden="true" className="space-y-4">
-            {Array.from({ length: 3 }, (_, index) => (
-                <div key={index} className="mb-tile p-4 sm:p-5">
-                    <div className="flex items-center gap-3">
-                        <Skeleton width={56} height={56} borderRadius={4} />
-                        <div className="flex-1">
-                            <Skeleton height={18} width="45%" />
-                            <Skeleton height={16} width="30%" />
-                        </div>
-                    </div>
-                    <Skeleton className="mt-4" height={16} count={3} />
-                </div>
-            ))}
-        </div>
-    )
-}
-
 export default function ReviewsPage() {
     const [searchParams, setSearchParams] = useSearchParams()
     const filters = readFilters(searchParams)
@@ -247,7 +229,7 @@ export default function ReviewsPage() {
                 </div>
             )}
 
-            {firstLoad && <CardSkeletons />}
+            {firstLoad && <FeedSkeleton />}
 
             {data && !reviews.error && items.length === 0 && (
                 <EmptyState className={`mb-results ${reviews.busy ? '' : enter}`} {...emptyCopy} />
@@ -255,9 +237,9 @@ export default function ReviewsPage() {
 
             {data && !reviews.error && items.length > 0 && (
                 <div className="mb-results" aria-busy={reviews.busy}>
-                    <ul key={reviews.url} className={`space-y-4 ${enter}`}>
+                    <FeedList key={reviews.url} className={enter}>
                         {items.map((review) => <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} /></li>)}
-                    </ul>
+                    </FeedList>
                     <div className="mt-8">
                         <Pagination page={filters.page} totalPages={totalPages} onChange={changePage} label="리뷰 페이지" />
                     </div>

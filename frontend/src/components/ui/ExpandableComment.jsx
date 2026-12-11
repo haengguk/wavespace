@@ -2,13 +2,14 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import useHeightGlide from '../../hooks/useHeightGlide'
 
-const CLAMP_CLASS = { 3: 'line-clamp-3', 4: 'line-clamp-4', 6: 'line-clamp-6' }
+const CLAMP_CLASS = { 3: 'line-clamp-3', 4: 'line-clamp-4', 5: 'line-clamp-5', 6: 'line-clamp-6' }
 const BODY_CLASS = 'mt-2 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word]'
 
 // 긴 본문은 lines줄(기본 여섯 줄)까지만 보이고, 더 보기로 높이가 스프링으로 펼쳐진다.
 // 접을 때는 글이 그대로인 채 높이만 줄고, 끝나면 말줄임이 돌아온다.
+// excerpt는 접혀 있을 때만 보일 글(빈 줄을 줄인 발췌 등). 없으면 본문 그대로.
 // 카드 전체가 링크인 곳에서도 누를 수 있도록 더 보기 단추는 링크 위층(z-10)
-export default function ExpandableComment({ text, lines = 6, className = BODY_CLASS }) {
+export default function ExpandableComment({ text, excerpt = text, lines = 6, className = BODY_CLASS }) {
     const [expanded, setExpanded] = useState(false)
     const [clamped, setClamped] = useState(true)
     const [overflowing, setOverflowing] = useState(false)
@@ -23,7 +24,7 @@ export default function ExpandableComment({ text, lines = 6, className = BODY_CL
         const observer = new ResizeObserver(check)
         observer.observe(node)
         return () => observer.disconnect()
-    }, [clamped, text])
+    }, [clamped, excerpt])
 
     const toggle = () => {
         const node = ref.current
@@ -54,7 +55,7 @@ export default function ExpandableComment({ text, lines = 6, className = BODY_CL
                 ref={ref}
                 className={`${className} ${clamped ? CLAMP_CLASS[lines] : ''}`}
             >
-                {text}
+                {clamped ? excerpt : text}
             </p>
             {(expanded || overflowing) && (
                 <button

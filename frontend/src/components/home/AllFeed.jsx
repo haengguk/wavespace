@@ -1,6 +1,7 @@
 import { useCursorList } from '../../hooks/useCursorList'
 import { Button, EmptyState, ErrorNotice } from '../ui'
-import ActivityStream, { FeedSkeleton } from './ActivityStream'
+import ActivityStream from './ActivityStream'
+import { FeedSkeleton } from './FeedList'
 
 const ALL_FEED_URL = '/api/feed/all'
 const PAGE_SIZE = 20

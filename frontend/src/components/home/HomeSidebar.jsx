@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ChevronRight, Heart, MessageSquare } from 'lucide-react'
+import { ChevronRight, Heart, MessageCircle } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
 import useNearViewport from '../../hooks/useNearViewport'
 import FollowButton from '../follow/FollowButton'
@@ -17,7 +17,7 @@ function Panel({ title, to, state, empty, children }) {
     if (state === 'ready' && empty) return null
     return (
         <section>
-            <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="mb-3 flex min-h-10 items-center justify-between gap-2">
                 <h2 className="text-section font-bold tracking-[-0.02em] text-mb-text">{title}</h2>
                 {to && (
                     <Link to={to} aria-label={`${title} 더 보기`} className="mb-more relative inline-flex min-h-9 items-center gap-0.5 rounded text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-mb-text">
@@ -56,7 +56,7 @@ function PopularLists() {
                             <span className="mt-0.5 flex items-center gap-2.5 text-sm text-mb-text-2">
                                 <span className="truncate">{[list.owner?.username, `${list.itemCount}개`].filter(Boolean).join(' · ')}</span>
                                 <span className={STAT_CLASS}><Heart className="h-3.5 w-3.5" aria-hidden="true" />{list.likeCount}<span className="sr-only">명이 좋아함</span></span>
-                                <span className={STAT_CLASS}><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />{list.commentCount}<span className="sr-only">개 댓글</span></span>
+                                <span className={STAT_CLASS}><MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{list.commentCount}<span className="sr-only">개 댓글</span></span>
                             </span>
                         </span>
                     </Link>
@@ -97,7 +97,7 @@ function RecentPosts() {
                     <Link to={`/board/${post.id}`} className="group flex min-h-[52px] items-center gap-3 py-2">
                         <span className="min-w-0 flex-1 truncate text-title font-medium text-mb-text group-hover:underline">{post.title}</span>
                         <span className={`${STAT_CLASS} text-sm text-mb-text-2`}>
-                            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />{post.commentCount || 0}<span className="sr-only">개 댓글</span>
+                            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{post.commentCount || 0}<span className="sr-only">개 댓글</span>
                         </span>
                     </Link>
                 </li>

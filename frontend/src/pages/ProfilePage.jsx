@@ -5,6 +5,7 @@ import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import FeedItem from '../components/home/FeedItem'
+import FeedList from '../components/home/FeedList'
 import FollowListDialog from '../components/follow/FollowListDialog'
 import RecentActivity from '../components/follow/RecentActivity'
 import UserLists from '../components/lists/UserLists'
@@ -296,11 +297,11 @@ function MyProfile() {
                     myReviews.length > 0 ? (
                         <>
                         <RatingSummaryCard url="/api/users/me/rating-stats" className="mb-4" />
-                        <ul className="space-y-3">
+                        <FeedList>
                             {myReviews.map((review) => (
                                 <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} /></li>
                             ))}
-                        </ul>
+                        </FeedList>
                         </>
                     ) : (
                         <EmptyState title="작성한 리뷰가 없습니다" description="곡을 찾아 첫 평점과 리뷰를 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />

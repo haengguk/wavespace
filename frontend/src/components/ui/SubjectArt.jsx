@@ -8,7 +8,7 @@ const photoWidth = (size) => (typeof size === 'number' && size <= 60 ? 120 : 330
 // 리뷰 대상 이미지. 아티스트(round)는 찾은 사진(Fanart.tv 또는 위키미디어), 없으면 기본 실루엣 원. 곡·앨범은 커버.
 // 사진 크레딧은 올리면 뜨는 툴팁으로 표기하고, 전체 표기는 링크로 이어지는 아티스트 화면이 맡음.
 // size가 없으면 className 너비를 따르는 유동 크기
-export default function SubjectArt({ shape = 'square', name = '', src, photo, size, className = '' }) {
+export default function SubjectArt({ shape = 'square', name = '', src, photo, size, shadow, className = '' }) {
     if (shape === 'round') {
         const hasPhoto = hasArtistMedia(photo)
         return (
@@ -21,5 +21,5 @@ export default function SubjectArt({ shape = 'square', name = '', src, photo, si
             />
         )
     }
-    return <CoverArt src={src} alt="" size={size} className={className} />
+    return <CoverArt src={src} alt="" size={size} shadow={shadow} className={className} />
 }

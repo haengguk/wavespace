@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useCursorList } from '../../hooks/useCursorList'
 import FollowSuggestions from '../follow/FollowSuggestions'
 import { Button, ErrorNotice } from '../ui'
-import ActivityStream, { FeedSkeleton } from './ActivityStream'
+import ActivityStream from './ActivityStream'
+import { FeedSkeleton } from './FeedList'
 
 const FEED_URL = '/api/feed'
 const PAGE_SIZE = 20

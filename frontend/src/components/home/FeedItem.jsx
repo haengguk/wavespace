@@ -6,12 +6,12 @@ import useLikeToggle from '../../hooks/useLikeToggle'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSubject } from '../../utils/reviewSubject'
-import { ReviewCard } from '../ui'
+import FeedReview from '../review/FeedReview'
 
 // 수정할 때만 필요해 홈 진입 묶음에서 분리
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
-// 피드·탐색·프로필 리뷰를 ReviewCard 단일 문법으로 렌더링. 좋아요·본인 수정/삭제·타인 신고 지원
+// 피드·탐색·프로필 리뷰를 FeedReview 단일 문법으로 렌더링. 좋아요·본인 수정/삭제·타인 신고 지원
 function ReviewItem({ item }) {
     const { user } = useAuth()
     const toast = useToast()
@@ -77,13 +77,9 @@ function ReviewItem({ item }) {
 
     return (
         <>
-            <ReviewCard
+            <FeedReview
                 review={cardReview}
-                showSong
-                subjectWithKind
-                linkBody
                 isOwner={isOwner}
-                reportable
                 busy={busy}
                 error={actionError}
                 onToggleLike={toggleLike}

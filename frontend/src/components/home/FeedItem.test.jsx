@@ -32,6 +32,12 @@ const reviewItem = (review) => ({
     },
 })
 
+const openMenu = (events) => events.click(screen.getByRole('button', { name: '더 보기' }))
+const chooseMenu = async (events, name) => {
+    await openMenu(events)
+    await events.click(screen.getByRole('menuitem', { name }))
+}
+
 function renderItem(item, options) {
     return renderWithProviders(
         <PlayerContext.Provider value={idlePlayer}>
@@ -45,33 +51,115 @@ describe('FeedItem', () => {
     it('평점만 남긴 평가는 별점 링크 이름 앞에 목적지를 붙임', () => {
         renderItem(reviewItem({ rating: 3.5 }))
 
-        expect(screen.getByRole('link', { name: '리뷰 보기, 5점 만점에 3.5점' })).toHaveAttribute('href', '/reviews/411')
+        const body = screen.getByRole('link', { name: '리뷰 보기, 5점 만점에 3.5점' })
+        expect(body).toHaveAttribute('href', '/reviews/411')
+        expect(body.querySelector('p')).toBeNull()
     })
 
-    it('본문이 있으면 링크 이름은 본문 그대로', () => {
-        renderItem(reviewItem({ comment: '앨범 안에서 가장 친절한 곡.' }))
+    it('리뷰 제목 → 별점 → 본문 순서이고 제목과 별점이 리뷰 상세 링크', () => {
+        renderItem(reviewItem({ headline: '다정한 4분', comment: '앨범 안에서 가장 친절한 곡.' }))
 
-        expect(screen.getByRole('link', { name: /앨범 안에서 가장 친절한 곡/ })).toHaveAttribute('href', '/reviews/411')
-        expect(screen.queryByRole('link', { name: /^리뷰 보기/ })).toBeNull()
+        const link = screen.getByRole('link', { name: /다정한 4분/ })
+        expect(link).toHaveAttribute('href', '/reviews/411')
+        expect(link).toHaveTextContent(/^다정한 4분4$/)
+        expect(link.nextElementSibling).toHaveTextContent('앨범 안에서 가장 친절한 곡.')
     })
 
-    it('다른 사람 리뷰에는 신고 단추를, 본인 리뷰에는 수정·삭제 단추를 보임', () => {
-        const { unmount } = renderItem(reviewItem({ rating: 4 }), { user: { id: 99, username: 'other' } })
-        expect(screen.getByRole('button', { name: '신고' })).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: '수정' })).toBeNull()
+    it('긴 본문의 더 보기는 리뷰 상세로 가지 않고 그 자리에서 펼치고 접음', async () => {
+        // jsdom은 높이를 재지 못해 다섯 줄을 넘친 것으로 흉내
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300)
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120)
+        const { events, getLocation } = renderItem(reviewItem({ comment: '첫 문단\n\n둘째 문단' }))
+        const body = () => screen.getByText(/첫 문단/)
+        expect(body()).toHaveClass('line-clamp-5')
+        expect(body().textContent).toBe('첫 문단\n둘째 문단')
+
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(getLocation().pathname).toBe('/')
+        expect(screen.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true')
+        expect(body()).not.toHaveClass('line-clamp-5')
+        expect(body().textContent).toBe('첫 문단\n\n둘째 문단')
+        vi.restoreAllMocks()
+    })
+
+    it('다른 사람 리뷰는 더 보기 메뉴에 신고, 본인 리뷰는 수정·삭제를 두고 카드에는 드러내지 않음', async () => {
+        const { events, unmount } = renderItem(reviewItem({ rating: 4 }), { user: { id: 99, username: 'other' } })
+        expect(screen.queryByText('신고')).toBeNull()
+        await openMenu(events)
+        expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['신고'])
         unmount()
 
-        renderItem(reviewItem({ rating: 4 }), { user: { id: 6, username: 'vinyl_hunter' } })
-        expect(screen.getByRole('button', { name: '수정' })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
+        const owner = renderItem(reviewItem({ rating: 4 }), { user: { id: 6, username: 'vinyl_hunter' } })
+        await openMenu(owner.events)
+        expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['수정', '삭제'])
+    })
+
+    it('로그인 전에는 고를 것이 없어 더 보기 단추를 두지 않음', () => {
+        renderItem(reviewItem({ rating: 4 }))
+
+        expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+    })
+
+    it('메뉴의 신고는 신고 창을, 삭제는 확인을 거쳐 지우고 취소하면 초점이 메뉴 단추로 돌아옴', async () => {
+        const other = renderItem(reviewItem({ rating: 4 }), { user: { id: 99, username: 'other' } })
+        await chooseMenu(other.events, '신고')
+        expect(screen.getByRole('heading', { name: '콘텐츠 신고' })).toBeInTheDocument()
+        expect(other.getLocation().pathname).toBe('/')
+        other.unmount()
+
+        api.delete.mockResolvedValue({})
+        const { events } = renderItem(reviewItem({ rating: 4 }), { user: { id: 6, username: 'vinyl_hunter' } })
+        await chooseMenu(events, '삭제')
+        expect(api.delete).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('button', { name: '더 보기' })).toHaveFocus()
+
+        await chooseMenu(events, '삭제')
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+        expect(api.delete).toHaveBeenCalledWith('/api/reviews/411')
+        expect(await screen.findByText('리뷰를 삭제했습니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('article')).toBeNull()
+    })
+
+    it('카드 빈 곳은 리뷰 상세로 이동하되, 메뉴가 열려 있을 때의 첫 누름은 메뉴만 닫음', async () => {
+        const { events, getLocation } = renderItem(reviewItem({ rating: 4 }), { user: { id: 99, username: 'other' } })
+        await openMenu(events)
+        await events.click(screen.getByRole('article'))
+        expect(getLocation().pathname).toBe('/')
+        expect(screen.getByRole('button', { name: '더 보기' })).toHaveAttribute('aria-expanded', 'false')
+
+        await events.click(screen.getByRole('article'))
+        expect(getLocation().pathname).toBe('/reviews/411')
+    })
+
+    it('곡과 앨범의 보조 줄은 같은 순서, 반응은 숫자만 보이고 이름은 온전히 읽힘', () => {
+        const { unmount } = renderItem(reviewItem({ likeCount: 3, commentCount: 2 }))
+        expect(screen.getByText(/· 곡$/)).toHaveTextContent('Radiohead · 곡')
+        expect(screen.getByRole('button', { name: '좋아요 3' })).toHaveTextContent(/^3$/)
+        expect(screen.getByRole('link', { name: '댓글 2개' })).toHaveTextContent(/^2$/)
+        unmount()
+
+        renderItem(reviewItem({ targetType: 'ALBUM', albumTitle: 'OK Computer', albumArtist: 'Radiohead', itunesCollectionId: 1 }))
+        expect(screen.getByText(/· 앨범$/)).toHaveTextContent('Radiohead · 앨범')
+    })
+
+    it('대상 행은 상세 링크이고 아티스트 링크와 미리듣기 단추는 따로 눌림', () => {
+        const { unmount } = renderItem(reviewItem({}))
+        expect(screen.getByRole('link', { name: 'Karma Police' })).toHaveAttribute('href', '/songs/1097861836')
+        expect(screen.getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/artists/Radiohead')
+        expect(screen.getByRole('button', { name: 'Karma Police 미리듣기' }).closest('a')).toBeNull()
+        unmount()
+
+        renderItem(reviewItem({ songItunesTrackId: null, songId: 7 }))
+        expect(screen.getByRole('link', { name: 'Karma Police' })).toHaveAttribute('href', '/songs/7')
+        expect(screen.queryByRole('button', { name: /미리듣기/ })).toBeNull()
     })
 
     it('수정 저장 알림은 수정 창이 닫힌 뒤에 띄워 배경막 아래에 깔리지 않음', async () => {
         api.put.mockResolvedValue({})
         const { events } = renderItem(reviewItem({ rating: 4, comment: '다시 들어도 좋습니다.' }), { user: { id: 6, username: 'vinyl_hunter' } })
 
-        await events.click(screen.getByRole('button', { name: '수정' }))
+        await chooseMenu(events, '수정')
         const dialog = await screen.findByRole('dialog')
         await events.click(within(dialog).getByRole('button', { name: '저장' }))
 
@@ -87,12 +175,12 @@ describe('FeedItem', () => {
     it('앨범·아티스트 평가를 고칠 때 본문 안내 문구는 그 대상 종류로', async () => {
         const owner = { user: { id: 6, username: 'vinyl_hunter' } }
         const { events, unmount } = renderItem(reviewItem({ targetType: 'ALBUM', albumTitle: 'OK Computer', albumArtist: 'Radiohead', itunesCollectionId: 1097861387 }), owner)
-        await events.click(screen.getByRole('button', { name: '수정' }))
+        await chooseMenu(events, '수정')
         expect(await screen.findByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
         unmount()
 
         const artist = renderItem(reviewItem({ targetType: 'ARTIST', artistName: 'Radiohead' }), owner)
-        await artist.events.click(screen.getByRole('button', { name: '수정' }))
+        await chooseMenu(artist.events, '수정')
         expect(await screen.findByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 아티스트에 대한 생각을 남겨 주세요.')
     })
 })

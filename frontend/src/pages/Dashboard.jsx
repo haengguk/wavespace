@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
+import { FeedSkeleton } from '../components/home/FeedList'
 import FriendsFeed from '../components/home/FriendsFeed'
 import HomeHead from '../components/home/HomeHead'
 import HomeSidebar from '../components/home/HomeSidebar'
 import PopularSongs from '../components/home/PopularSongs'
-import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
+import { Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -88,7 +89,7 @@ export default function Dashboard() {
 
                 <div className="mt-10 grid grid-cols-1 gap-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
                     <div className="min-w-0">
-                        <div className="mb-4 flex items-center justify-between gap-3">
+                        <div className="mb-3 flex min-h-10 items-center justify-between gap-3">
                             <h2 className="text-headline-sm font-bold tracking-[-0.02em] text-mb-text">타임라인</h2>
                             <Tabs
                                 variant="segment"
@@ -101,7 +102,7 @@ export default function Dashboard() {
                         </div>
 
                         <div key={tab ?? 'waiting'} {...tabPanelProps('home-feed', tab ?? 'all')} className="mb-tab-panel">
-                            {waiting && <Skeleton height={176} borderRadius={18} count={2} className="mb-3" />}
+                            {waiting && <FeedSkeleton />}
                             {tab === 'friends' && <FriendsFeed followingCount={followingCount} refreshKey={feedVersion} />}
                             {tab === 'all' && <AllFeed refreshKey={feedVersion} />}
                         </div>

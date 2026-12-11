@@ -4,6 +4,7 @@ import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import FollowButton from '../components/follow/FollowButton'
 import FeedItem from '../components/home/FeedItem'
+import FeedList from '../components/home/FeedList'
 import FollowListDialog from '../components/follow/FollowListDialog'
 import RecentActivity from '../components/follow/RecentActivity'
 import RatingSummaryCard from '../components/profile/RatingSummaryCard'
@@ -164,11 +165,11 @@ function UserProfileView({ userId }) {
                     reviews.items.length > 0 ? (
                         <>
                         <RatingSummaryCard url={`/api/users/${userId}/rating-stats`} className="mb-4" />
-                        <ul className="space-y-3">
+                        <FeedList>
                             {reviews.items.map((review) => (
                                 <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} /></li>
                             ))}
-                        </ul>
+                        </FeedList>
                         </>
                     ) : (
                         <EmptyState title="작성한 리뷰가 없습니다" description="아직 남긴 리뷰가 없는 사용자입니다." />
