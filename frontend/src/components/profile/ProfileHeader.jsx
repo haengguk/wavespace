@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { Camera } from 'lucide-react'
-import FollowCounts from '../follow/FollowCounts'
-import { Avatar, Skeleton, StatTriplet } from '../ui'
+import { Camera, Settings } from 'lucide-react'
+import CoverHead from '../layout/CoverHead'
+import { Avatar, OverflowMenu, RollingNumber } from '../ui'
 import { PROFILE_CONTAINER } from './profileLayout'
 import useAvatarChange from './useAvatarChange'
 
-const WIDE_QUERY = '(min-width: 640px)'
+const WIDE_QUERY = '(min-width: 768px)'
 const subscribe = (callback) => {
     const query = window.matchMedia(WIDE_QUERY)
     query.addEventListener('change', callback)
@@ -14,94 +14,105 @@ const subscribe = (callback) => {
 const isWide = () => window.matchMedia(WIDE_QUERY).matches
 
 // 아바타는 인라인 크기라 화면 폭을 읽어 바꿈. 좁은 화면에서 이름 줄 폭 확보
-const useAvatarSize = () => (useSyncExternalStore(subscribe, isWide, () => true) ? 128 : 88)
+const useAvatarSize = () => (useSyncExternalStore(subscribe, isWide, () => true) ? 96 : 72)
 
-// 내비 바로 아래 전폭 흰 띠. 안쪽은 프로필 본문과 같은 폭이라 아래 구역과 좌우 끝선이 맞음
-function Band({ children, ...rest }) {
-    return (
-        <div className="border-b border-mb-border bg-mb-surface" {...rest}>
-            <div className={`${PROFILE_CONTAINER} py-10 md:py-14`}>{children}</div>
-        </div>
-    )
-}
+const HEAD = `${PROFILE_CONTAINER} flex flex-col gap-6 py-8 md:flex-row md:items-center md:justify-between md:gap-10 md:py-12`
+const IDENTITY = 'flex min-w-0 items-center gap-5 sm:gap-7'
 
 // 본인 프로필의 아바타. 사진은 가리지 않고 오른쪽 아래 카메라 배지로 바꿀 수 있음을 알림.
-// 아바타나 배지 어디를 눌러도 바로 사진 고르기. 삭제는 프로필 수정에서
+// 아바타나 배지 어디를 눌러도 바로 사진 고르기. 삭제는 프로필 수정에서.
+// 배지 둘레는 머리 색으로 도려낸 것처럼 보이게(SEED AvatarBadge)
 function EditableAvatar({ username, avatarPath, size, onChanged }) {
     const change = useAvatarChange({ avatarPath, onChanged, errorAsToast: true })
     if (!change.enabled) return <Avatar name={username} path={avatarPath} size={size} />
     return (
-        <div className="shrink-0">
+        <>
             <button
                 type="button"
                 onClick={change.pickFile}
                 aria-label="프로필 사진 바꾸기"
-                className="group relative block rounded-full"
+                className="relative block rounded-full"
                 style={{ width: size, height: size }}
             >
                 <Avatar name={username} path={avatarPath} size={size} />
                 <span
                     aria-hidden="true"
-                    className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-mb-surface text-mb-text ring-2 ring-mb-surface transition-colors group-hover:bg-mb-bg"
+                    className="mb-head-btn absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-mb-head-btn text-mb-head-btn-ink ring-[3px] ring-[color:var(--mb-cover)] md:h-8 md:w-8"
                 >
-                    <Camera className="h-4 w-4" />
+                    <Camera className="h-3.5 w-3.5 md:h-4 md:w-4" />
                 </span>
             </button>
             {change.elements}
-        </div>
+        </>
     )
 }
 
-// 왼쪽은 아바타와 이름·소개·팔로우 수 한 덩어리(아바타 높이에 맞춰 가운데 정렬), 오른쪽은 활동 수와 그 아래 전폭 동작 단추.
-// 두 덩어리는 본문 폭 양 끝에 맞춤. 통계 열은 칸마다 96px라 칸 수가 달라도 숫자 간격 유지.
-// 920px 본문에 4칸이면 이름 칸이 약 300px(112px 칸이면 236px). 가장 긴 라벨 '좋아요한 곡'과 좌우 12px가 들어가는 폭.
+// 이름 아래 한 줄. 항목마다 '라벨 숫자'. 휴대폰 폭에서도 한 줄이 되도록 리뷰·팔로워·팔로잉만 두고 나머지 개수는 탭 라벨이 맡음
+function HeadStats({ stats, className = '' }) {
+    return (
+        <ul className={`flex flex-wrap gap-x-4 gap-y-1 max-[359px]:gap-x-3 md:gap-x-5 ${className}`}>
+            {stats.map((item) => (
+                <li key={item.key}>
+                    <button
+                        type="button"
+                        onClick={item.onClick}
+                        className="group relative flex items-baseline gap-1.5 rounded text-sm leading-5 before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']"
+                    >
+                        <span className="text-mb-on-cover-2 group-hover:text-mb-on-cover group-hover:underline">{item.label}</span>
+                        <span className="font-semibold tabular-nums text-mb-on-cover md:text-body md:leading-5">
+                            {item.value == null ? '—' : <RollingNumber value={item.value} />}
+                        </span>
+                    </button>
+                </li>
+            ))}
+        </ul>
+    )
+}
+
+// 프로필 머리. 색은 첫 최애의 커버(없으면 연회색)에서 옴.
+// stats: [{ key, label, value, onClick }]. 값을 모르면 '—'
+// settings(OverflowMenu 항목)는 본인 프로필의 이름 옆 톱니바퀴, action은 남의 프로필의 팔로우 단추
 // onAvatarChanged가 있으면 본인 프로필로 보고 아바타를 사진 바꾸기 단추로 그림
-export default function ProfileHeader({ username, avatarPath, bio, followerCount, followingCount, onOpenFollow, stats, action, onAvatarChanged }) {
+export default function ProfileHeader({ cover, username, avatarPath, bio, stats, settings = [], action, onAvatarChanged }) {
     const avatarSize = useAvatarSize()
     return (
-        <Band>
-            <header className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex min-w-0 items-center gap-5 sm:gap-7">
-                    {onAvatarChanged
-                        ? <EditableAvatar username={username} avatarPath={avatarPath} size={avatarSize} onChanged={onAvatarChanged} />
-                        : <Avatar name={username} path={avatarPath} size={avatarSize} />}
+        <CoverHead cover={cover} aria-label={`${username} 프로필`}>
+            <header className={HEAD}>
+                <div className={IDENTITY}>
+                    <div className="shrink-0">
+                        {onAvatarChanged
+                            ? <EditableAvatar username={username} avatarPath={avatarPath} size={avatarSize} onChanged={onAvatarChanged} />
+                            : <Avatar name={username} path={avatarPath} size={avatarSize} />}
+                    </div>
                     <div className="min-w-0">
-                        <h1 className="text-headline font-bold leading-tight text-mb-text [overflow-wrap:anywhere] sm:text-display-md">{username}</h1>
-                        <p className="mt-1.5 max-w-[52ch] text-body leading-relaxed text-mb-text-2 [overflow-wrap:anywhere]">
-                            {bio || '아직 소개글이 없습니다.'}
-                        </p>
-                        {/* 수 버튼의 44px 눌림 영역 가운데 글자가 소개 바로 아래에 오도록 위로 당김 */}
-                        <FollowCounts followerCount={followerCount} followingCount={followingCount} onOpen={onOpenFollow} className="-mb-2.5 -mt-1" />
+                        <div className="flex items-center gap-2">
+                            <h1 className="min-w-0 text-stat font-bold leading-tight tracking-[-0.02em] text-mb-on-cover [overflow-wrap:anywhere] md:text-headline">{username}</h1>
+                            <OverflowMenu items={settings} icon={Settings} label="프로필 설정" tone="coverPlain" align="left" className="-my-1" />
+                        </div>
+                        {bio && <p className="mt-1 max-w-[60ch] text-body leading-normal text-mb-on-cover-2 [overflow-wrap:anywhere]">{bio}</p>}
+                        <HeadStats stats={stats} className={bio ? 'mt-3' : 'mt-2'} />
                     </div>
                 </div>
-
-                <div className="w-full shrink-0 lg:w-[calc(var(--stat-cols)*6rem)]" style={{ '--stat-cols': stats.length }}>
-                    <StatTriplet items={stats} />
-                    <div className="mt-5">{action}</div>
-                </div>
+                {action && <div className="flex shrink-0 gap-2">{action}</div>}
             </header>
-        </Band>
+        </CoverHead>
     )
 }
 
-export function ProfileHeaderSkeleton() {
+export function ProfileHeaderSkeleton({ cover }) {
     const avatarSize = useAvatarSize()
+    const bar = 'rounded-md bg-mb-on-cover-hover'
     return (
-        <Band aria-hidden="true">
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-1 items-center gap-5 sm:gap-7">
-                    <Skeleton circle width={avatarSize} height={avatarSize} />
-                    <div className="flex-1">
-                        <Skeleton height={40} width="45%" />
-                        <Skeleton height={20} width="70%" className="mt-2" />
-                        <Skeleton height={20} width="40%" className="mt-2" />
+        <CoverHead cover={cover} aria-hidden="true">
+            <div className={HEAD}>
+                <div className={IDENTITY}>
+                    <div className="shrink-0 rounded-full bg-mb-on-cover-hover" style={{ width: avatarSize, height: avatarSize }} />
+                    <div>
+                        <div className={`h-7 w-32 md:h-8 md:w-44 ${bar}`} />
+                        <div className={`mt-3 h-4 w-44 max-w-full md:w-56 ${bar}`} />
                     </div>
-                </div>
-                <div className="w-full lg:w-[24rem]">
-                    <Skeleton height={52} />
-                    <Skeleton height={48} borderRadius={8} className="mt-5" />
                 </div>
             </div>
-        </Band>
+        </CoverHead>
     )
 }

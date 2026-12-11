@@ -18,6 +18,8 @@ describe('RatingHistogram', () => {
         const barOf = (name) => screen.getByRole('listitem', { name }).querySelector('.mb-bar')
         expect(barOf('1점 0명')).toHaveClass('bg-mb-border')
         expect(barOf('1점 0명')).not.toHaveClass('bg-mb-star')
+        // 축이 끊겨 보이지 않도록 바닥선 높이 유지
+        expect(barOf('1점 0명')).toHaveClass('h-[3px]')
         expect(barOf('4.5점 2명')).toHaveClass('bg-mb-star')
     })
 

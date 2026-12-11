@@ -6,12 +6,17 @@ const ITEM_HEIGHT = 44
 // 메뉴 안쪽 여백과 모바일 하단 막대에 가리지 않을 자리
 const BOTTOM_SPACE = 104
 
+// 왼쪽 선에 맞추는 메뉴(w-48)의 폭과, 화면 오른쪽에 남길 자리
+const LEFT_MENU_WIDTH = 192
+const EDGE_SPACE = 16
+
 const KEY_STEPS = { ArrowDown: 1, ArrowUp: -1 }
 
-// 글자 없는 ··· 단추로 여는 작은 메뉴. items: [{ key, label, icon, danger, onSelect }], 비면 그리지 않음.
+// 글자 없는 ··· 단추(icon으로 바꿀 수 있음)로 여는 작은 메뉴. items: [{ key, label, icon, danger, onSelect }], 비면 그리지 않음.
 // 화살표·Home·End로 옮기고 Esc·Tab·바깥 누름으로 닫힘. 고르면 초점을 단추로 되돌린 뒤 실행해, 이어 열린 대화상자가 닫힐 때도 초점이 단추로 옴
-// buttonRef는 메뉴 밖에서 초점을 단추로 되돌릴 때(삭제 확인 취소 등)
-export default function OverflowMenu({ items, label = '더 보기', buttonRef, className = '' }) {
+// buttonRef는 메뉴 밖에서 초점을 단추로 되돌릴 때(삭제 확인 취소 등). tone은 RoundButton의 모양, align은 메뉴를 맞출 쪽
+export default function OverflowMenu({ items, label = '더 보기', icon = MoreHorizontal, tone = 'plain', align = 'right', buttonRef, className = '' }) {
+    const TriggerIcon = icon
     const menuId = useId()
     const rootRef = useRef(null)
     const ownRef = useRef(null)
@@ -20,12 +25,15 @@ export default function OverflowMenu({ items, label = '더 보기', buttonRef, c
     const focusLastRef = useRef(false)
     const [state, setState] = useState('closed')
     const [above, setAbove] = useState(false)
+    const [shift, setShift] = useState(0)
     const open = state === 'open'
 
     const menuItems = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])]
 
     const show = ({ last = false } = {}) => {
-        const { bottom } = triggerRef.current.getBoundingClientRect()
+        const { bottom, left } = triggerRef.current.getBoundingClientRect()
+        // 화면 오른쪽을 넘는 만큼만 왼쪽으로
+        setShift(Math.min(0, window.innerWidth - EDGE_SPACE - LEFT_MENU_WIDTH - left))
         setAbove(window.innerHeight - bottom < items.length * ITEM_HEIGHT + BOTTOM_SPACE)
         focusLastRef.current = last
         setState('open')
@@ -63,6 +71,10 @@ export default function OverflowMenu({ items, label = '더 보기', buttonRef, c
     }, [open])
 
     if (items.length === 0) return null
+
+    const toLeft = align === 'left'
+    const placeX = toLeft ? 'w-48' : 'right-2 w-36'
+    const placeY = above ? 'mb-menu-pop-up bottom-full' : `${toLeft ? '' : 'mb-menu-pop-right'} top-full`
 
     const handleTriggerKeyDown = (event) => {
         if (open || !(event.key in KEY_STEPS)) return
@@ -103,7 +115,7 @@ export default function OverflowMenu({ items, label = '더 보기', buttonRef, c
         <div ref={rootRef} className={`relative inline-flex shrink-0 ${className}`} onClick={(event) => event.stopPropagation()}>
             <RoundButton
                 ref={triggerRef}
-                tone="plain"
+                tone={tone}
                 label={label}
                 aria-haspopup="menu"
                 aria-expanded={open}
@@ -111,7 +123,7 @@ export default function OverflowMenu({ items, label = '더 보기', buttonRef, c
                 onClick={() => (open ? hide() : show())}
                 onKeyDown={handleTriggerKeyDown}
             >
-                <MoreHorizontal aria-hidden="true" />
+                <TriggerIcon aria-hidden="true" />
             </RoundButton>
             {state !== 'closed' && (
                 <div
@@ -120,10 +132,11 @@ export default function OverflowMenu({ items, label = '더 보기', buttonRef, c
                     role="menu"
                     aria-label={label}
                     tabIndex={-1}
+                    style={toLeft ? { left: shift } : undefined}
                     data-state={open ? 'open' : 'closed'}
                     onKeyDown={handleMenuKeyDown}
                     onAnimationEnd={(event) => { if (!open && event.target === event.currentTarget) setState('closed') }}
-                    className={`mb-menu-pop ${above ? 'mb-menu-pop-up bottom-full' : 'mb-menu-pop-right top-full'} absolute right-2 z-20 w-36 overflow-hidden mb-float py-1.5 focus:outline-none data-[state=closed]:pointer-events-none`}
+                    className={`mb-menu-pop ${placeY} ${placeX} absolute z-20 overflow-hidden mb-float py-1.5 focus:outline-none data-[state=closed]:pointer-events-none`}
                 >
                     {items.map((item) => {
                         const Icon = item.icon

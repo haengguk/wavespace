@@ -9,7 +9,7 @@ import Button from '../ui/Button'
 const FOLLOW_ERROR = '팔로우를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'
 const NOT_FOUND = '탈퇴했거나 존재하지 않는 사용자입니다.'
 
-// emphasis "primary"는 프로필 머리말처럼 영역의 주 동작, "quiet"는 목록 행 같은 반복 배치.
+// emphasis "primary"는 영역의 주 동작, "quiet"는 목록 행 같은 반복 배치, "head"는 프로필의 색 머리 안.
 // onChange는 낙관적 갱신과 되돌림 때마다 바뀐 값을 알린다.
 // 보이는 글자(팔로우·팔로잉)를 이름 앞에 두어 음성 입력으로도 같은 말로 누름(WCAG 2.5.3).
 // 포커스·hover에도 글자를 바꾸지 않음. 바꾸면 보이는 글자가 이름에서 빠지는 Label in Name 위반.
@@ -55,7 +55,9 @@ export default function FollowButton({ userId, username, followed = false, onCha
     }
 
     let variant = 'primary'
-    if (current) {
+    if (emphasis === 'head') {
+        variant = current ? 'coverLine' : 'cover'
+    } else if (current) {
         variant = emphasis === 'quiet' ? 'ghost' : 'secondary'
     } else if (emphasis === 'quiet') {
         variant = 'secondary'

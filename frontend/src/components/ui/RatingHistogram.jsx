@@ -145,9 +145,9 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                         const dimmed = selectedRating != null && !selected
                         const bar = (
                             <div
-                                // 표가 없는 칸은 회색 바닥선만. 앰버는 실제 평가가 있는 칸에만
-                                className={`mb-bar w-full rounded-t transition-colors ${count === 0 ? 'bg-mb-border' : selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'}`}
-                                style={{ height: `${Math.max((count / max) * 100, count > 0 ? 6 : 2)}%` }}
+                                // 표가 없는 칸은 3px 회색 바닥선만. 앰버는 실제 평가가 있는 칸에만
+                                className={`mb-bar w-full transition-colors ${count === 0 ? 'h-[3px] rounded-sm bg-mb-border' : `rounded-t ${selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'}`}`}
+                                style={count === 0 ? undefined : { height: `${Math.max((count / max) * 100, 6)}%` }}
                             />
                         )
                         if (selectable) {

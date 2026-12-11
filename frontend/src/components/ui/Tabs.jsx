@@ -12,6 +12,7 @@ function measure(tab, list, underline) {
 // variant "underline": 목록·프로필 탭, "segment": 곡·앨범 상세 탭과 묶음 선택.
 // fill: true는 모든 폭에서 균등 분할, "mobile"은 모바일(<md)만 균등 분할하고 데스크톱은 콘텐츠 폭 유지
 // size "lg"는 상세 화면 세그먼트(칸 높이 34px, 좌우 22px)
+// 항목의 count는 라벨 옆 뮤트 숫자. 0이거나 아직 모르면 생략
 export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, size = 'md', className = '' }) {
     const refs = useRef([])
     const listRef = useRef(null)
@@ -157,6 +158,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                         className={`transition-colors focus-visible:outline-offset-[-2px] ${style}`}
                     >
                         {item.label}
+                        {item.count > 0 && <span className="font-medium tabular-nums text-mb-text-2">{` ${item.count.toLocaleString()}`}</span>}
                     </button>
                 )
             })}

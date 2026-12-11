@@ -6,6 +6,8 @@ const TONES = {
     // 채움 없는 단추. 회색으로 차오르는 줄 위에서도 보이도록 hover 면은 한 단계 진하게
     plain: 'h-11 w-11 text-mb-text-2 hover:bg-mb-surface-3 hover:text-mb-text',
     cover: 'h-12 w-12 text-mb-on-cover shadow-[inset_0_0_0_1.5px_var(--mb-on-cover-line)] hover:bg-mb-on-cover-hover',
+    // 색 머리의 제목 옆 작은 단추. 보이는 원은 32·36px, 눌림 영역은 44px
+    coverPlain: "relative h-8 w-8 text-mb-on-cover-2 before:absolute before:-inset-1.5 before:content-[''] hover:bg-mb-on-cover-hover hover:text-mb-on-cover aria-expanded:bg-mb-on-cover-hover aria-expanded:text-mb-on-cover md:h-9 md:w-9 md:before:-inset-1 [&_svg]:!h-[18px] [&_svg]:!w-[18px] md:[&_svg]:!h-5 md:[&_svg]:!w-5",
 }
 
 // 켜진 상태(나중에 듣기 등)는 면을 채워 구분
@@ -22,7 +24,7 @@ export default function RoundButton({ label, tooltip = label, tone = 'body', to,
     const classes = `mb-tap inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:h-[19px] [&_svg]:w-[19px] ${(active ? ACTIVE : TONES)[tone] ?? TONES.body} ${className}`
 
     return (
-        <Tooltip label={tooltip} tone={tone}>
+        <Tooltip label={tooltip} tone={tone === 'coverPlain' ? 'cover' : tone}>
             {to ? (
                 <Link to={to} aria-label={label} className={classes} {...rest}>
                     {children}

@@ -1187,6 +1187,11 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     opacity: 1;
     transform: translate(-50%, 0);
   }
+
+  /* 터치 기기는 이름표를 띄우지 않으므로, 화면 끝 단추의 숨은 이름표가 가로 넘침을 만들지 않게 */
+  @media (hover: none) {
+    .mb-tooltip { display: none; }
+  }
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
