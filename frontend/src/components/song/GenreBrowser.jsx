@@ -1,116 +1,105 @@
-import { useEffect, useState } from 'react'
-import api from '../../api/axios'
+import { useLayoutEffect, useRef } from 'react'
+import { useApiData } from '../../hooks/useApiData'
 import { artistSubjectPath } from '../../utils/reviewSubject'
-import { CoverCard, EmptyState, ErrorNotice, Skeleton } from '../ui'
-import { SITE_NAME } from '../../brand'
-import { logError } from '../../utils/logError'
+import { Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, SectionHeader, Skeleton } from '../ui'
 import { chipClass } from '../ui/chipClass'
 
-const GRID = 'grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6'
 const SONG_LIMIT = 24
 
-const toGenreSong = (song) => ({
-    key: song.id,
-    to: `/songs/${song.itunesTrackId || song.id}`,
-    cover: song.imageUrl?.replace('100x100', '300x300'),
-    title: song.title,
-    artist: song.artist,
-    artistTo: artistSubjectPath(song.artist, song.itunesArtistId),
-    averageRating: song.averageRating,
-    reviewCount: song.reviewCount ?? 0,
-})
-
-function SkeletonGrid() {
+function RetryNotice({ onRetry, children }) {
     return (
-        <div className={GRID} aria-busy="true">
-            {Array.from({ length: 6 }).map((_, index) => (
-                <div key={index}>
-                    <Skeleton className="aspect-square" height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />
-                    <Skeleton width="80%" className="mt-2" />
-                    <Skeleton width="50%" />
-                </div>
-            ))}
+        <div className="flex items-center gap-2">
+            <ErrorNotice>{children}</ErrorNotice>
+            <Button variant="ghost" className="h-11 px-3" onClick={onRetry}>다시 시도</Button>
         </div>
     )
 }
 
 function GenreSongs({ genre }) {
-    const [state, setState] = useState({ status: 'loading', songs: [] })
+    const { data, state, retry } = useApiData(`/api/songs/search?genreCode=${genre.code}&size=${SONG_LIMIT}`)
+    const songs = data?.content ?? []
 
-    useEffect(() => {
-        let active = true
-        api.get(`/api/songs/search?genre=${encodeURIComponent(genre)}&size=${SONG_LIMIT}&sort=reviewCount,desc`)
-            .then((response) => {
-                if (active) setState({ status: 'ready', songs: response.data.content || [] })
-            })
-            .catch((error) => {
-                logError('Failed to fetch genre songs', error)
-                if (active) setState({ status: 'error', songs: [] })
-            })
-        return () => { active = false }
-    }, [genre])
-
-    if (state.status === 'loading') return <SkeletonGrid />
-    if (state.status === 'error') return <ErrorNotice>곡을 불러오지 못했습니다.</ErrorNotice>
-    if (state.songs.length === 0) return <EmptyState title="이 장르의 곡이 없습니다" description="다른 장르를 선택해 보세요." />
     return (
-        <div className={GRID}>
-            {state.songs.map((song) => {
-                const { key, ...item } = toGenreSong(song)
-                return <CoverCard key={key} {...item} />
-            })}
+        <section aria-label={genre.label} className="mt-8 md:mt-10">
+            <SectionHeader title={genre.label} to={`/rankings?type=SONG&sort=popular&genre=${genre.code}`} moreLabel="순위 보기" />
+            {state === 'loading' && <CoverGridSkeleton count={6} />}
+            {state === 'error' && <RetryNotice onRetry={retry}>곡을 불러오지 못했습니다.</RetryNotice>}
+            {state === 'ready' && songs.length === 0 && (
+                <EmptyState title="아직 이 장르의 곡이 없습니다" description="다른 장르를 선택해 보세요." />
+            )}
+            {songs.length > 0 && (
+                <CoverGrid className="mb-fade-in">
+                    {songs.map((song) => (
+                        <CoverCard
+                            key={song.id}
+                            to={`/songs/${song.itunesTrackId || song.id}`}
+                            cover={song.imageUrl?.replace('100x100', '300x300')}
+                            title={song.title}
+                            artist={song.artist}
+                            artistTo={artistSubjectPath(song.artist, song.itunesArtistId)}
+                            averageRating={song.averageRating}
+                            reviewCount={song.reviewCount ?? 0}
+                        />
+                    ))}
+                </CoverGrid>
+            )}
+        </section>
+    )
+}
+
+// md 미만은 한 줄을 화면 끝까지 가로로 넘겨 첫 화면에 곡이 바로 보이게 함.
+// 넘기는 칸이 알약의 초점 테두리를 위아래로 자르지 않도록 4px씩 여유
+function GenreChips({ genres, current, onSelect }) {
+    const listRef = useRef(null)
+    const openedRef = useRef(false)
+
+    // 고른 알약이 줄 밖에 있거나 잘려 있으면 가운데로. 화면을 열 때는 움직임 없이
+    useLayoutEffect(() => {
+        const opened = openedRef.current
+        openedRef.current = true
+        const list = listRef.current
+        const chip = list?.querySelector('[aria-pressed="true"]')
+        if (!chip || list.scrollWidth <= list.clientWidth) return
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        list.scrollTo({ left: chip.offsetLeft - (list.clientWidth - chip.offsetWidth) / 2, behavior: opened && !reduced ? 'smooth' : 'auto' })
+    }, [current])
+
+    return (
+        <div
+            ref={listRef}
+            role="group"
+            aria-label="장르"
+            className="relative -mx-5 -my-1 flex gap-2 overflow-x-auto px-5 py-1 mb-scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+        >
+            {genres.map((genre) => (
+                <button
+                    key={genre.code}
+                    type="button"
+                    aria-pressed={genre.code === current}
+                    onClick={() => onSelect(genre.code)}
+                    className={chipClass(genre.code === current)}
+                >
+                    {genre.label}
+                </button>
+            ))}
         </div>
     )
 }
 
+// 장르 탭. 순위·리뷰의 장르 조건과 같은 열두 가지. iTunes 장르 이름을 그대로 늘어놓으면 수십 개라 고르기 어려움.
+// 고르지 않았거나 모르는 값이면 첫 장르를 보여 들어오자마자 곡이 있게 함
 export default function GenreBrowser({ selected, onSelect }) {
-    const [state, setState] = useState({ status: 'loading', genres: [] })
+    const { data, state, retry } = useApiData('/api/genres/preferred')
+    const genres = data ?? []
+    const current = genres.find((genre) => genre.code === selected) ?? genres[0]
 
-    useEffect(() => {
-        let active = true
-        api.get('/api/songs/genres')
-            .then((response) => {
-                if (active) setState({ status: 'ready', genres: response.data })
-            })
-            .catch((error) => {
-                logError('Failed to fetch genres', error)
-                if (active) setState({ status: 'error', genres: [] })
-            })
-        return () => { active = false }
-    }, [])
-
-    if (state.status === 'loading') return <Skeleton height={36} />
-    if (state.status === 'error') return <ErrorNotice>장르를 불러오지 못했습니다.</ErrorNotice>
-    if (state.genres.length === 0) {
-        return <EmptyState title="아직 등록된 장르가 없습니다" description="곡에 리뷰를 남기면 장르가 이곳에 모입니다." />
-    }
+    if (state === 'loading') return <Skeleton height={36} />
+    if (state === 'error') return <RetryNotice onRetry={retry}>장르를 불러오지 못했습니다.</RetryNotice>
 
     return (
-        <section>
-            <p className="text-sm text-mb-text-2">{SITE_NAME}에 등록된 곡 중에서 찾습니다</p>
-            <ul className="mt-3 flex flex-wrap gap-2" aria-label="장르">
-                {state.genres.map(({ genre, songCount }) => {
-                    const active = genre.toLowerCase() === (selected || '').toLowerCase()
-                    return (
-                        <li key={genre}>
-                            <button
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => onSelect(active ? '' : genre)}
-                                className={chipClass(active)}
-                            >
-                                {genre} <span className={active ? 'text-white' : 'text-mb-text-2'}>{songCount}</span>
-                            </button>
-                        </li>
-                    )
-                })}
-            </ul>
-            {selected && (
-                <div className="mt-6">
-                    <h2 className="mb-3 text-xl font-semibold">{selected}</h2>
-                    <GenreSongs key={selected.toLowerCase()} genre={selected} />
-                </div>
-            )}
-        </section>
+        <>
+            <GenreChips genres={genres} current={current?.code} onSelect={onSelect} />
+            {current && <GenreSongs key={current.code} genre={current} />}
+        </>
     )
 }

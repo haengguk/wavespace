@@ -49,16 +49,6 @@ describe('RankingsPage 주소와 조건', () => {
         expect(lastQuery().get('type')).toBe('ARTIST')
     })
 
-    it('정렬 기준 안내는 눌렀을 때만 조건 줄 아래에 펼침', async () => {
-        const { events } = renderWithProviders(<RankingsPage />, { route: '/rankings?sort=popular' })
-
-        const toggle = await screen.findByRole('button', { name: '정렬 기준 안내' })
-        expect(screen.queryByText(/지금까지 받은 평가가 많은 순서/)).toBeNull()
-        await events.click(toggle)
-        expect(toggle).toHaveAttribute('aria-expanded', 'true')
-        expect(screen.getByText(/지금까지 받은 평가가 많은 순서/)).toBeInTheDocument()
-    })
-
     it('정렬을 바꾸면 주소에 남기고, 기본값으로 돌아오면 주소에서 뺌', async () => {
         const { events, getLocation } = renderWithProviders(<RankingsPage />, { route: '/rankings?genre=ROCK' })
 
@@ -69,5 +59,33 @@ describe('RankingsPage 주소와 조건', () => {
         await events.click(screen.getByRole('combobox', { name: '정렬 평가 많은순' }))
         await events.click(screen.getByRole('option', { name: '평점 높은순' }))
         expect(getLocation().search).toBe('?genre=ROCK')
+    })
+
+    it('순위 줄에 순위·제목·아티스트·평점을 보이고 제목은 상세로 감', async () => {
+        const item = { rank: 1, type: 'SONG', itunesId: 42, title: 'Creep', artist: 'Radiohead', imageUrl: null, releaseYear: 1992, averageRating: 4.5, ratingCount: 1200 }
+        api.get.mockImplementation((url) => Promise.resolve(url.startsWith('/api/rankings') ? { data: { ...EMPTY_RANKING.data, items: [item] } } : { data: [] }))
+        renderWithProviders(<RankingsPage />, { route: '/rankings?type=SONG' })
+
+        expect(await screen.findByRole('link', { name: 'Creep' })).toHaveAttribute('href', '/songs/42')
+        const row = screen.getByRole('listitem')
+        expect(row).toHaveTextContent('1위')
+        expect(row).toHaveTextContent('Radiohead · 1992')
+        expect(row).toHaveTextContent('4.5')
+        expect(row).toHaveTextContent('평가 1,200')
+    })
+
+    it.each([
+        ['SONG', { album: 'Pablo Honey - EP', itunesCollectionId: 7, genre: '록' }, ['앨범 Pablo Honey', '장르 록'], ['발매 연도']],
+        ['ALBUM', { genre: '록' }, ['장르 록', '발매 연도 1992'], ['앨범 ']],
+        ['ARTIST', { artist: null, releaseYear: null, genre: '록' }, ['장르 록'], ['앨범 ', '발매 연도']],
+    ])('%s 순위는 제목과 평점 사이에 그 대상의 열을 둠', async (type, extra, shown, hidden) => {
+        const item = { rank: 1, type, itunesId: 42, title: 'Creep', artist: 'Radiohead', imageUrl: null, releaseYear: 1992, averageRating: 4.5, ratingCount: 3, ...extra }
+        api.get.mockImplementation((url) => Promise.resolve(url.startsWith('/api/rankings') ? { data: { ...EMPTY_RANKING.data, items: [item] } } : { data: [] }))
+        renderWithProviders(<RankingsPage />, { route: `/rankings?type=${type}` })
+
+        const row = await screen.findByRole('listitem')
+        shown.forEach((text) => expect(row).toHaveTextContent(text))
+        hidden.forEach((text) => expect(row).not.toHaveTextContent(text))
+        if (type === 'SONG') expect(screen.getByRole('link', { name: 'Pablo Honey' })).toHaveAttribute('href', '/albums/7')
     })
 })

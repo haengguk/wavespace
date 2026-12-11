@@ -8,17 +8,17 @@ import SongsPage from './SongsPage'
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
 
 const TRACK = { trackId: 11, itunesTrackId: 11, trackName: 'Supernova', artistName: 'aespa', artistId: 7 }
-const RECENT_SONG = { id: 3, itunesTrackId: 33, title: 'Ditto', artist: 'NewJeans', reviewCount: 1, averageRating: 4 }
+const RECENT_SONG = { type: 'SONG', itunesId: 33, title: 'Ditto', artist: 'NewJeans', itunesArtistId: 9, reviewCount: 1, averageRating: 4 }
 
 const networkError = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
 const searchCalls = () => api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/search'))
-const recentCalls = () => api.get.mock.calls.filter(([url]) => url.startsWith('/api/songs?hasReviews'))
+const recentCalls = () => api.get.mock.calls.filter(([url]) => url.startsWith('/api/reviews/recent-subjects'))
 
 // 주소별 응답. 값이 함수면 호출마다 새로 만듦
 function mockApi(routes = {}) {
     const table = {
         '/api/music/search': () => Promise.resolve({ data: [TRACK] }),
-        '/api/songs?hasReviews': () => Promise.resolve({ data: { content: [RECENT_SONG] } }),
+        '/api/reviews/recent-subjects': () => Promise.resolve({ data: [RECENT_SONG] }),
         '/api/albums/popular': () => Promise.resolve({ data: [] }),
         ...routes,
     }
@@ -51,7 +51,7 @@ describe('SongsPage', () => {
 
     it('최근 평가된 곡을 불러오지 못하면 다시 시도로 다시 조회', async () => {
         let fail = true
-        mockApi({ '/api/songs?hasReviews': () => (fail ? Promise.reject(networkError()) : Promise.resolve({ data: { content: [RECENT_SONG] } })) })
+        mockApi({ '/api/reviews/recent-subjects': () => (fail ? Promise.reject(networkError()) : Promise.resolve({ data: [RECENT_SONG] })) })
         const { events } = renderSongs()
 
         expect(await screen.findByText('최근 평가된 곡을 불러오지 못했습니다.')).toBeInTheDocument()
@@ -121,5 +121,37 @@ describe('SongsPage', () => {
         await events.click(result)
         expect(readRecentSearches()).toEqual(['aespa'])
         expect(getLocation().pathname).toBe('/songs/11')
+    })
+
+    it('앨범·아티스트 탭도 검색 전에는 그 종류의 최근 평가를 보임', async () => {
+        const album = { type: 'ALBUM', itunesId: 50, title: 'OK Computer', artist: 'Radiohead', itunesArtistId: 1, reviewCount: 2, averageRating: 4.5 }
+        const artist = { type: 'ARTIST', itunesId: 1, title: 'Radiohead', artist: null, itunesArtistId: 1, reviewCount: 1, averageRating: 5 }
+        mockApi({
+            '/api/reviews/recent-subjects': (url) => Promise.resolve({ data: url.includes('type=ALBUM') ? [album] : url.includes('type=ARTIST') ? [artist] : [RECENT_SONG] }),
+        })
+        const { events } = renderSongs()
+        expect(await screen.findByRole('link', { name: 'Ditto' })).toHaveAttribute('href', '/songs/33')
+
+        await events.click(screen.getByRole('tab', { name: '앨범' }))
+        expect(await screen.findByRole('heading', { name: '최근 평가된 앨범' })).toBeInTheDocument()
+        expect(await screen.findByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/albums/50')
+        expect(screen.queryByRole('link', { name: 'Ditto' })).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('tab', { name: '아티스트' }))
+        expect(await screen.findByRole('heading', { name: '최근 평가된 아티스트' })).toBeInTheDocument()
+        expect(await screen.findByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/artists/Radiohead?id=1')
+    })
+
+    it('인기 앨범은 있을 때만 최근 평가 위에 선반으로 보임', async () => {
+        mockApi({ '/api/albums/popular': () => Promise.resolve({ data: [{ itunesCollectionId: 1, title: '앨범 1', artist: '가수', reviewCount: 0 }] }) })
+        const { unmount } = renderSongs('/songs?type=album')
+        expect(await screen.findByRole('heading', { name: '인기 앨범' })).toBeInTheDocument()
+        expect(await screen.findByRole('link', { name: '앨범 1' })).toBeInTheDocument()
+        unmount()
+
+        mockApi()
+        renderSongs('/songs?type=album')
+        expect(await screen.findByRole('link', { name: 'Ditto' })).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '인기 앨범' })).not.toBeInTheDocument()
     })
 })

@@ -137,7 +137,8 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                     : mobileFill
                         ? 'min-w-fit flex-1 whitespace-nowrap px-1 md:flex-none md:shrink-0 md:px-5'
                         : 'shrink-0 px-4'
-                const segmentSize = `${size === 'lg' ? 'h-[34px] px-[22px]' : 'px-4 py-1.5'} ${fullFill ? 'flex-1' : mobileFill ? 'flex-1 md:flex-none' : ''}`
+                // 휴대폰에서 폭을 채우는 칸은 좌우 여백을 줄여 320px에서도 넘치지 않게
+                const segmentSize = `${size === 'lg' ? `h-[34px] ${mobileFill ? 'px-2 md:px-[22px]' : 'px-[22px]'}` : 'px-4 py-1.5'} ${fullFill ? 'flex-1' : mobileFill ? 'flex-1 md:flex-none' : ''}`
                 const style = variant === 'segment'
                     ? `relative whitespace-nowrap rounded-lg ${segmentSize} text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
                     : `${underlineSize} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`

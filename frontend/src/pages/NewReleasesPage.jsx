@@ -4,13 +4,15 @@ import {
     BrowseLayout,
     Button,
     CoverCard,
+    CoverGrid,
+    CoverGridSkeleton,
     EmptyState,
     ErrorNotice,
     FilterBar,
     Pagination,
+    SectionHeader,
     SegmentedControl,
     Select,
-    Skeleton,
 } from '../components/ui'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -20,7 +22,6 @@ import { artistSubjectPath } from '../utils/reviewSubject'
 import { formatReleaseDay, recordTypeLabel, releaseTitle, weekLabel, weeksBefore } from '../utils/release'
 
 const PAGE_SIZE = 24
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
 
 const SORTS = [
     { key: 'hot', label: '화제순' },
@@ -95,18 +96,21 @@ function ReleaseMeta({ item }) {
     )
 }
 
-function ReleaseCard({ item }) {
+function ReleaseCards({ items }) {
     return (
-        <li className="min-w-0">
-            <CoverCard
-                to={`/albums/${item.itunesCollectionId}`}
-                cover={item.imageUrl?.replace('100x100', '300x300')}
-                title={releaseTitle(item.title)}
-                artist={item.artist}
-                artistTo={artistSubjectPath(item.artist)}
-                footer={<ReleaseMeta item={item} />}
-            />
-        </li>
+        <CoverGrid>
+            {items.map((item) => (
+                <CoverCard
+                    key={item.itunesCollectionId}
+                    to={`/albums/${item.itunesCollectionId}`}
+                    cover={item.imageUrl?.replace('100x100', '300x300')}
+                    title={releaseTitle(item.title)}
+                    artist={item.artist}
+                    artistTo={artistSubjectPath(item.artist)}
+                    footer={<ReleaseMeta item={item} />}
+                />
+            ))}
+        </CoverGrid>
     )
 }
 
@@ -123,31 +127,14 @@ function weekGroups(items, today) {
 }
 
 function ReleaseGrid({ items, sort, today }) {
-    if (sort !== 'latest') {
-        return <ul className={GRID}>{items.map((item) => <ReleaseCard key={item.itunesCollectionId} item={item} />)}</ul>
-    }
+    if (sort !== 'latest') return <ReleaseCards items={items} />
     return (
-        <div className="space-y-10">
+        <div className="space-y-11 md:space-y-14">
             {weekGroups(items, today).map((group) => (
                 <section key={group.weeks} aria-label={weekLabel(group.weeks)}>
-                    <h2 className="mb-4 text-lg font-semibold text-mb-text">{weekLabel(group.weeks)}</h2>
-                    <ul className={GRID}>{group.items.map((item) => <ReleaseCard key={item.itunesCollectionId} item={item} />)}</ul>
+                    <SectionHeader title={weekLabel(group.weeks)} />
+                    <ReleaseCards items={group.items} />
                 </section>
-            ))}
-        </div>
-    )
-}
-
-function GridSkeletons() {
-    return (
-        <div className={GRID} aria-hidden="true">
-            {Array.from({ length: 12 }, (_, index) => (
-                <div key={index}>
-                    <Skeleton className="aspect-square" height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />
-                    <Skeleton height={18} width="80%" className="mt-2" />
-                    <Skeleton height={16} width="55%" />
-                    <Skeleton height={16} width="45%" />
-                </div>
             ))}
         </div>
     )
@@ -222,7 +209,7 @@ export default function NewReleasesPage() {
                 </div>
             )}
 
-            {firstLoad && <GridSkeletons />}
+            {firstLoad && <CoverGridSkeleton />}
 
             {data && !releases.error && items.length === 0 && (
                 <EmptyState className={`mb-results ${releases.busy ? '' : enter}`} {...emptyCopy} />

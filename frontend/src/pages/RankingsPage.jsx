@@ -1,30 +1,23 @@
-import { useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { CircleHelp } from 'lucide-react'
+import { useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import RankingList, { RankingListSkeleton } from '../components/ranking/RankingList'
 import {
-    ArtistLink,
     BrowseLayout,
     Button,
-    Card,
     EmptyState,
     ErrorNotice,
     FilterBar,
     SegmentedControl,
     Select,
-    Skeleton,
-    SubjectArt,
 } from '../components/ui'
-import StarIcon from '../components/ui/StarIcon'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useRetainedData } from '../hooks/useRetainedData'
 import { YEAR_OPTIONS, genreOptions as toGenreOptions, periodParams, readPeriod } from '../utils/filterOptions'
-import { formatAverage } from '../utils/rating'
-import { artistSubjectPath } from '../utils/reviewSubject'
 
 // 서버 상한(100위)까지 한 번에 받음. 조건별 10분 캐시라 페이지를 나눠 부를 이유가 없음
 const RANK_LIMIT = 100
-const TOP_RANKS = 3
+const NO_ITEMS = []
 
 // subject: 주격 조사를 붙인 형태("앨범이", "아티스트가"). catalog: 발매 연도·장르 조건이 있는 대상
 const TYPES = [
@@ -41,12 +34,6 @@ const SORTS = [
 ]
 
 const SORT_OPTIONS = SORTS.map((item) => ({ value: item.key, label: item.label }))
-
-const HELP = {
-    rating: (minRatings, noun) => `평가 ${minRatings}개 이상인 ${noun}만 보입니다. 평가가 적으면 전체 평균 쪽으로 보정한 점수로 정렬합니다.`,
-    popular: () => '지금까지 받은 평가가 많은 순서입니다. 수가 같으면 평균이 높은 쪽이 위에 옵니다.',
-    week: () => '최근 7일 동안 받은 평가가 많은 순서입니다. 평균과 평가 수도 이 기간의 값입니다.',
-}
 
 // 아티스트에는 발매 연도·장르가 없어 서버도 무시하므로 조건을 비우고 칸도 숨김
 const withoutCatalogFilters = (filters) => (hasCatalogFilters(filters.type) ? filters : { ...filters, period: '', genre: '' })
@@ -77,81 +64,11 @@ function apiUrl(filters) {
     return `/api/rankings?${params}`
 }
 
-const ROW_PATHS = {
-    ALBUM: (item) => `/albums/${item.itunesId}`,
-    SONG: (item) => `/songs/${item.itunesId}`,
-    ARTIST: (item) => artistSubjectPath(item.title, item.itunesId),
-}
-
-// 아티스트는 커버 대신 위키미디어 사진(없으면 기본 모노그램 원)과 이름만. 1~3위는 커버·순위 숫자로 에디토리얼 위계 강조
-function RankingRow({ item }) {
-    const isArtist = item.type === 'ARTIST'
-    const to = (ROW_PATHS[item.type] ?? ROW_PATHS.SONG)(item)
-    const top = item.rank <= TOP_RANKS
-    return (
-        // 제목 링크가 행 전체를 덮고 아티스트 링크만 그 위로 올림
-        <li className={`relative flex items-center gap-3 px-3 hover:bg-mb-surface-2 sm:gap-4 sm:px-4 ${top ? 'min-h-[5.5rem] py-3.5' : 'min-h-[4.5rem] py-2.5'}`}>
-            <span
-                className={`flex shrink-0 items-center justify-center tabular-nums ${top ? 'w-9 text-headline-sm font-bold text-mb-accent-text' : 'w-9 text-body font-semibold text-mb-text-2'}`}
-            >
-                {item.rank}
-                <span className="sr-only">위</span>
-            </span>
-            <SubjectArt
-                shape={isArtist ? 'round' : 'square'}
-                name={item.title}
-                src={item.imageUrl?.replace('100x100', '200x200')}
-                photo={item.artistImage}
-                size={top ? 64 : 52}
-            />
-            <span className="min-w-0 flex-1">
-                <Link
-                    to={to}
-                    className={`block truncate rounded font-semibold text-mb-text after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-mb-accent ${top ? 'text-lead' : ''}`}
-                >
-                    {item.title}
-                </Link>
-                {!isArtist && (
-                    <span className="block truncate text-sm text-mb-text-2">
-                        <ArtistLink name={item.artist} />{item.releaseYear ? ` · ${item.releaseYear}` : ''}
-                    </span>
-                )}
-            </span>
-            <span className="shrink-0 text-right">
-                <span className="flex items-center justify-end gap-1 font-semibold tabular-nums text-mb-text">
-                    <StarIcon fill={1} className="h-4 w-4" />
-                    <span className="sr-only">평균</span>
-                    {formatAverage(item.averageRating)}
-                </span>
-                <span className="block text-sm tabular-nums text-mb-text-2">평가 {item.ratingCount.toLocaleString()}</span>
-            </span>
-        </li>
-    )
-}
-
-function RowSkeletons() {
-    return (
-        <Card padded={false} aria-hidden="true" className="divide-y divide-mb-border">
-            {Array.from({ length: 8 }, (_, index) => (
-                <div key={index} className="flex items-center gap-4 px-4 py-2.5">
-                    <Skeleton circle width={32} height={32} />
-                    <Skeleton width={52} height={52} borderRadius={4} />
-                    <div className="flex-1">
-                        <Skeleton height={18} width="55%" />
-                        <Skeleton height={16} width="35%" />
-                    </div>
-                </div>
-            ))}
-        </Card>
-    )
-}
-
 export default function RankingsPage() {
     const [searchParams, setSearchParams] = useSearchParams()
     const filters = readFilters(searchParams)
     const rankings = useRetainedData(apiUrl(filters), '순위를 불러오지 못했습니다.')
     const genreOptions = toGenreOptions(useApiData('/api/genres/preferred').data)
-    const [showCriteria, setShowCriteria] = useState(false)
     const listRef = useRef(null)
 
     const type = TYPES.find((item) => item.key === filters.type)
@@ -161,7 +78,7 @@ export default function RankingsPage() {
 
     const data = rankings.data
     const minRatings = data?.minRatings ?? 2
-    const items = data?.items ?? []
+    const items = data?.items ?? NO_ITEMS
     const filtered = Boolean(filters.period || filters.genre)
     const firstLoad = !data && !rankings.error
     const enter = rankings.changed ? 'mb-rise' : 'mb-fade-in'
@@ -202,47 +119,25 @@ export default function RankingsPage() {
             },
         }[filters.sort]
 
-    const criteriaToggle = (
-        <button
-            type="button"
-            aria-expanded={showCriteria}
-            aria-controls={showCriteria ? 'rankings-criteria' : undefined}
-            onClick={() => setShowCriteria((open) => !open)}
-            className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
-        >
-            <CircleHelp className="h-4 w-4" aria-hidden="true" />
-            정렬 기준 안내
-        </button>
-    )
-
     return (
         <BrowseLayout
             title={heading}
             filterLabel="순위 조건"
             filters={(
-                <>
-                    {/* 메뉴는 정렬만 고르고 들어오므로 대상 전환을 맨 앞에. 좁은 화면은 대상이 한 줄을 다 쓰고 나머지 조건은 그 아래 줄 */}
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
-                        <SegmentedControl label="순위 대상" items={TYPES} value={filters.type} onChange={(next) => update({ type: next })} className="sm:shrink-0" />
-                        <FilterBar className="sm:flex-1" onReset={filtered ? resetFilters : null} end={criteriaToggle}>
-                            <Select variant="sort" label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(next) => update({ sort: next })} />
-                            {hasCatalogFilters(filters.type) && (
-                                <>
-                                    <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
-                                    <Select variant="filter" label="발매 연도" value={filters.period} options={YEAR_OPTIONS} onChange={(period) => update({ period })} />
-                                </>
-                            )}
-                        </FilterBar>
-                    </div>
-                    {showCriteria && (
-                        <p id="rankings-criteria" className="mt-4 max-w-[68ch] text-sm leading-relaxed text-mb-text-2">
-                            {HELP[filters.sort](minRatings, type.noun)}
-                            {` 순위는 최대 ${RANK_LIMIT}위까지 집계합니다.`}
-                        </p>
-                    )}
-                </>
+                // 메뉴는 정렬만 고르고 들어오므로 대상 전환을 맨 앞에. 좁은 화면은 대상이 한 줄을 다 쓰고 나머지 조건은 그 아래 줄
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
+                    <SegmentedControl label="순위 대상" items={TYPES} value={filters.type} onChange={(next) => update({ type: next })} className="sm:shrink-0" />
+                    <FilterBar className="sm:flex-1" onReset={filtered ? resetFilters : null}>
+                        <Select variant="sort" label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(next) => update({ sort: next })} />
+                        {hasCatalogFilters(filters.type) && (
+                            <>
+                                <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
+                                <Select variant="filter" label="발매 연도" value={filters.period} options={YEAR_OPTIONS} onChange={(period) => update({ period })} />
+                            </>
+                        )}
+                    </FilterBar>
+                </div>
             )}
-            narrow
             mainRef={listRef}
         >
             {rankings.error && (
@@ -253,7 +148,7 @@ export default function RankingsPage() {
                 </div>
             )}
 
-            {firstLoad && <RowSkeletons />}
+            {firstLoad && <RankingListSkeleton />}
 
             {data && !rankings.error && items.length === 0 && (
                 <EmptyState className={`mb-results ${rankings.busy ? '' : enter}`} {...emptyCopy} />
@@ -261,11 +156,7 @@ export default function RankingsPage() {
 
             {data && !rankings.error && items.length > 0 && (
                 <div className="mb-results" aria-busy={rankings.busy}>
-                    <Card padded={false} key={rankings.url} className={`overflow-hidden ${enter}`}>
-                        <ol className="divide-y divide-mb-border">
-                            {items.map((item) => <RankingRow key={`${item.type}-${item.itunesId}`} item={item} />)}
-                        </ol>
-                    </Card>
+                    <RankingList key={rankings.url} items={items} className={enter} />
                 </div>
             )}
         </BrowseLayout>
