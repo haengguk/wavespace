@@ -8,13 +8,15 @@ const STRETCHED = "after:absolute after:inset-0 after:rounded after:content-['']
 
 // reviewCount가 1 이상일 때만 별점 통계를 표시. 평가가 없으면 meta(발매 연도·장르 등)로 대체하고 없으면 비움
 // artistTo가 있으면 아티스트 이름을 아티스트 화면 링크로. art를 주면 커버 대신 그 이미지(아티스트 원형 사진 등)
-export default function CoverCard({ to, state, cover, art, title, artist, artistTo, averageRating, reviewCount, meta, footer }) {
+// action은 커버 오른쪽 위 모서리에 겹치는 단추(CoverAction)
+export default function CoverCard({ to, state, cover, art, title, artist, artistTo, averageRating, reviewCount, meta, action, footer }) {
     const titleClass = 'mt-2 line-clamp-2 font-semibold leading-snug text-mb-text'
     return (
         <div className={`min-w-0 ${to ? 'group relative' : ''}`}>
             <div className={to ? 'mb-cover-lift' : undefined}>
                 {art ?? <CoverArt src={cover} alt="" className="w-full" />}
             </div>
+            {action && <div className="absolute right-1.5 top-1.5 z-10">{action}</div>}
             {to ? (
                 <Link to={to} state={state} className={`block ${STRETCHED}`}>
                     <span className={titleClass}>{title}</span>

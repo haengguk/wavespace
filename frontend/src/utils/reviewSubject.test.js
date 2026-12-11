@@ -40,7 +40,7 @@ describe('reviewSubject', () => {
             kind: 'ALBUM',
             to: '/albums/55',
             title: 'Evolve',
-            sub: '앨범 · Imagine Dragons',
+            sub: 'Imagine Dragons · 앨범',
             artist: { name: 'Imagine Dragons', to: '/artists/Imagine%20Dragons' },
             cover: 'e.jpg',
             imageShape: 'square',

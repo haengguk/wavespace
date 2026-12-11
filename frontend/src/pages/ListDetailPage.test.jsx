@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -140,7 +140,7 @@ describe('ListDetailPage 더 보기 메뉴와 아래쪽 구성', () => {
         await ask()
         await events.click(screen.getByRole('button', { name: '삭제' }))
         expect(api.delete).toHaveBeenCalledWith('/api/lists/7')
-        expect(getLocation().pathname).toBe('/lists')
+        await waitFor(() => expect(getLocation().pathname).toBe('/lists'))
     })
 
     it('작성자의 다른 리스트는 댓글 아래에 작성자 이름 없이 두고, 지금 리스트는 뺌', async () => {

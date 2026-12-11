@@ -50,8 +50,8 @@ function SubjectRow({ review, subject }) {
 }
 
 // 피드 한 줄: 작성자 줄 → 곡·앨범·아티스트 행 → 리뷰 제목·별점·본문 → 반응. 모두 같은 왼쪽 선에서 시작하고 구분선은 FeedList가 맡음.
-// 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작
-export default function FeedReview({ review, isOwner = false, busy = false, error = '', onToggleLike, onEdit, onDelete }) {
+// 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작. showAuthor를 끄면 첫 줄은 날짜와 메뉴만
+export default function FeedReview({ review, isOwner = false, showAuthor = true, busy = false, error = '', onToggleLike, onEdit, onDelete }) {
     const { user } = useAuth()
     const menuButtonRef = useRef(null)
     const [confirming, setConfirming] = useState(false)
@@ -76,16 +76,20 @@ export default function FeedReview({ review, isOwner = false, busy = false, erro
         <>
             <article onClick={openReview} className="cursor-pointer py-6">
                 <div className="flex h-7 items-center gap-2">
-                    <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
-                        <Avatar name={authorName(review.username)} path={review.avatarPath} size={28} />
-                    </UserLink>
-                    <div className="flex min-w-0 flex-1 items-center gap-x-1.5 text-sm text-mb-text-2">
-                        <UserLink userId={review.userId} username={review.username} className="truncate font-semibold text-mb-text hover:underline">
-                            {authorName(review.username)}
+                    {showAuthor && (
+                        <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
+                            <Avatar name={authorName(review.username)} path={review.avatarPath} size={28} />
                         </UserLink>
+                    )}
+                    <div className="flex min-w-0 flex-1 items-center gap-x-1.5 text-sm text-mb-text-2">
+                        {showAuthor && (
+                            <UserLink userId={review.userId} username={review.username} className="truncate font-semibold text-mb-text hover:underline">
+                                {authorName(review.username)}
+                            </UserLink>
+                        )}
                         {date && (
                             <>
-                                <span aria-hidden="true">·</span>
+                                {showAuthor && <span aria-hidden="true">·</span>}
                                 <Link to={reviewUrl} className="shrink-0 rounded hover:text-mb-text hover:underline">{date}</Link>
                             </>
                         )}

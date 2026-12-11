@@ -6,8 +6,7 @@ import { formatRating } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { PROFILE_ACTIVITY_LIST } from '../profile/profileLayout'
 
-// 모바일 캐러셀은 최대 10개(+ 끝 '더 보기' 카드), 데스크톱(sm+)은 기존 4열 1줄 유지. 전체 목록은 평가 기록 화면에서
-const DESKTOP_LIMIT = 4
+// 휴대폰 캐러셀은 최대 10개(+ 끝 '더 보기' 카드), 격자는 칸 수(PROFILE_ACTIVITY_LIST)만큼 한 줄. 전체 목록은 평가 기록 화면에서
 const MOBILE_LIMIT = 10
 const LIST_LAYOUT = PROFILE_ACTIVITY_LIST
 const TILE_ITEM_CLASS = 'w-[132px] shrink-0 snap-start sm:w-auto sm:min-w-0 sm:shrink'
@@ -19,8 +18,13 @@ function subjectLabel(subject) {
     return `${subject.title ?? '곡'}${subject.sub ? `, ${subject.sub}` : ''}`
 }
 
+// 격자의 4열(sm)·5열(md)·4열(lg)·6열(xl)을 넘는 칸 숨김
+const ALWAYS_SHOWN = 4
+const SHOWN_FROM = { 4: 'sm:hidden md:list-item lg:hidden xl:list-item', 5: 'sm:hidden xl:list-item' }
+const hiddenClass = (index) => (index < ALWAYS_SHOWN ? '' : SHOWN_FROM[index] ?? 'sm:hidden')
+
 // 서버는 평가 활동만 내려줌
-function ActivityTile({ item, desktopHidden = false }) {
+function ActivityTile({ item, className = '' }) {
     const review = item.review
     if (!review) return null
     const subject = reviewSubject(review)
@@ -28,13 +32,14 @@ function ActivityTile({ item, desktopHidden = false }) {
     const label = `${subjectLabel(subject)}, ${formatRating(review.rating)}점 평가${hasComment ? ', 리뷰 있음' : ''}`
 
     return (
-        <li className={`${TILE_ITEM_CLASS}${desktopHidden ? ' sm:hidden' : ''}`}>
+        <li className={`${TILE_ITEM_CLASS} ${className}`}>
             <Link to={`/reviews/${review.id}`} aria-label={label} title={subject.title} className="group block rounded">
                 <div className="mb-cover-lift">
                     <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover?.replace('100x100', '300x300')} photo={subject.photo} className="w-full" />
                 </div>
                 <span className="mt-1.5 block truncate text-sm font-semibold leading-snug text-mb-text" aria-hidden="true">{subject.title}</span>
-                <span className="block min-h-[1.25rem] truncate text-sm leading-snug text-mb-text-2" aria-hidden="true">{subject.sub ?? ''}</span>
+                {/* 칸이 좁아 곡·앨범 모두 아티스트만. 종류는 위 label이 읽어 줌 */}
+                <span className="block min-h-[1.25rem] truncate text-sm leading-snug text-mb-text-2" aria-hidden="true">{subject.artist?.name ?? subject.sub ?? ''}</span>
                 <span className="mt-1.5 flex h-5 items-center justify-between gap-1 text-mb-text-2" aria-hidden="true">
                     <RatingStars value={review.rating} size="compact" />
                     {hasComment && <MessageSquareText className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />}
@@ -60,7 +65,7 @@ function MoreTile({ to }) {
     )
 }
 
-// 프로필의 최근 평가. 모바일은 최대 10개 가로 캐러셀 + 끝 '더 보기', 데스크톱은 4열 한 줄.
+// 프로필의 최근 평가. 휴대폰은 최대 10개 가로 캐러셀 + 끝 '더 보기', sm부터 한 줄 격자.
 // 제목 옆 화살표는 평가 기록 화면으로
 export default function RecentActivity({ userId }) {
     const list = useCursorList(`/api/users/${userId}/activities`, MOBILE_LIMIT)
@@ -68,13 +73,13 @@ export default function RecentActivity({ userId }) {
     const historyTo = `/users/${userId}/history`
 
     return (
-        <section className="mt-6" aria-busy={list.state === 'loading'}>
+        <section aria-label="최근 활동" aria-busy={list.state === 'loading'}>
             <SectionHeader title="최근 활동" to={hasItems ? historyTo : undefined} moreLabel="평가 기록 전체 보기" />
             {list.state === 'loading' && (
                 <div className={LIST_LAYOUT}>
-                    {Array.from({ length: DESKTOP_LIMIT }, (_, i) => (
+                    {Array.from({ length: ALWAYS_SHOWN }, (_, i) => (
                         <div key={i} className={TILE_ITEM_CLASS}>
-                            <Skeleton height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />
+                            <Skeleton height="auto" borderRadius={10} style={{ aspectRatio: '1 / 1' }} />
                         </div>
                     ))}
                 </div>
@@ -91,7 +96,7 @@ export default function RecentActivity({ userId }) {
             {list.state === 'ready' && list.items.length > 0 && (
                 <ul className={LIST_LAYOUT}>
                     {list.items.slice(0, MOBILE_LIMIT).map((item, index) => (
-                        <ActivityTile key={item.activityId} item={item} desktopHidden={index >= DESKTOP_LIMIT} />
+                        <ActivityTile key={item.activityId} item={item} className={hiddenClass(index)} />
                     ))}
                     {list.hasMore && <MoreTile to={historyTo} />}
                 </ul>

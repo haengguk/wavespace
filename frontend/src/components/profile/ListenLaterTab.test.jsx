@@ -27,7 +27,8 @@ describe('ListenLaterTab', () => {
         api.delete.mockResolvedValue({})
         api.put.mockResolvedValue({})
         const onRemoved = vi.fn()
-        const { events } = renderWithProviders(<ListenLaterTab userId={1} mine onRemoved={onRemoved} />)
+        const onRestored = vi.fn()
+        const { events } = renderWithProviders(<ListenLaterTab userId={1} mine onRemoved={onRemoved} onRestored={onRestored} />)
 
         await events.click(await screen.findByRole('button', { name: 'Yellow 나중에 듣기 해제' }))
 
@@ -42,6 +43,7 @@ describe('ListenLaterTab', () => {
         await waitFor(() => expect(removeButtons().map((button) => button.getAttribute('aria-label')))
             .toEqual(['Yellow 나중에 듣기 해제', 'Parachutes 나중에 듣기 해제']))
         expect(await screen.findByText('나중에 듣기로 되돌렸습니다.')).toBeInTheDocument()
+        expect(onRestored).toHaveBeenCalledTimes(1)
     })
 
     it('되돌리기에 실패하면 오류 톤으로 알리고 목록은 뺀 그대로 둠', async () => {

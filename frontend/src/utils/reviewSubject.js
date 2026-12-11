@@ -25,7 +25,7 @@ const SUBJECTS = {
         kind: 'ALBUM',
         to: review.itunesCollectionId ? `/albums/${review.itunesCollectionId}` : undefined,
         title: review.albumTitle,
-        sub: review.albumArtist ? `앨범 · ${review.albumArtist}` : '앨범',
+        sub: review.albumArtist ? `${review.albumArtist} · 앨범` : '앨범',
         artist: artistOf(review.albumArtist),
         cover: review.albumImageUrl,
         imageShape: 'square',

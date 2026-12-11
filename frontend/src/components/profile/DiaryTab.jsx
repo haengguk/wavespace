@@ -1,18 +1,25 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Repeat, Star } from 'lucide-react'
+import { CalendarDays, FileText, Repeat, Star, Trash2 } from 'lucide-react'
 import { deleteListen } from '../../api/listens'
 import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
 import { formatListenDate, listenDayParts, listenMonthLabel } from '../../utils/listenDate'
-import { targetPath, targetTypeLabel } from '../../utils/listenTarget'
+import { targetPath, targetSub } from '../../utils/listenTarget'
 import { logError } from '../../utils/logError'
 import { formatAverage, formatRating } from '../../utils/rating'
-import { Button, CoverArt, EmptyState, ErrorNotice, Skeleton } from '../ui'
-import OwnerActions from '../content/OwnerActions'
+import { Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu } from '../ui'
+import { ROW_LINE, ROW_LINK } from '../ui/rowClass'
+import { DeleteConfirm } from '../content/OwnerActions'
 import ListenDialog from '../listens/ListenDialog'
+import { RowTabSkeleton } from './ProfileSkeletons'
 
 const PAGE_SIZE = 30
+
+// 날짜 | 커버 | 제목·아티스트 | 별점·다시 들음·리뷰 | 메뉴(내 기록만). 휴대폰은 별점 줄을 제목 아래로
+const GRID = 'grid items-center gap-x-3 py-2.5 sm:gap-x-4'
+const GRID_MINE = `${GRID} grid-cols-[2.5rem_3.25rem_minmax(0,1fr)_auto] sm:grid-cols-[3rem_3.25rem_minmax(0,1fr)_auto_auto]`
+const GRID_READ = `${GRID} grid-cols-[2.5rem_3.25rem_minmax(0,1fr)] sm:grid-cols-[3rem_3.25rem_minmax(0,1fr)_auto]`
 
 // 월 머리글 단위로 묶고 기록 수·다시 들음·평균 별점 요약 계산
 function groupByMonth(items) {
@@ -36,40 +43,44 @@ function groupByMonth(items) {
     })
 }
 
-function DiaryRow({ entry, mine, confirming, deleting, error, onEdit, onRequestDelete, onConfirmDelete, onCancelDelete }) {
+// continued: 앞줄과 같은 날이라 날짜와 사이의 선을 비움
+function DiaryRow({ entry, mine, continued, confirming, deleting, error, onEdit, onRequestDelete, onConfirmDelete, onCancelDelete }) {
+    const menuButtonRef = useRef(null)
     const { target } = entry
     const { day, weekday } = listenDayParts(entry.listenedOn)
-    const path = targetPath(target)
     const hasRating = entry.rating != null
     const hasMeta = hasRating || entry.relisten || entry.hasReviewText
+    const tall = hasMeta ? 'row-span-2 sm:row-span-1' : ''
 
     return (
-        <li className="grid grid-cols-[2.5rem_3rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[2.5rem_3rem_minmax(0,1fr)_auto]">
-            <time dateTime={entry.listenedOn} aria-label={formatListenDate(entry.listenedOn)} className="flex flex-col items-center leading-none">
-                <span className="text-stat font-bold text-mb-text" aria-hidden="true">{day}</span>
-                <span className="mt-1 text-sm text-mb-text-2" aria-hidden="true">{weekday}</span>
+        <li className={`${ROW_LINE} ${continued ? 'before:hidden' : ''} ${mine ? GRID_MINE : GRID_READ}`}>
+            <time dateTime={entry.listenedOn} aria-label={formatListenDate(entry.listenedOn)} className={`block leading-tight tabular-nums ${tall}`}>
+                {!continued && (
+                    <>
+                        <span className="block text-lead font-semibold text-mb-text" aria-hidden="true">{day}</span>
+                        <span className="block text-sm text-mb-text-2" aria-hidden="true">{weekday}</span>
+                    </>
+                )}
             </time>
 
-            <Link to={path} tabIndex={-1} aria-hidden="true" className="block rounded">
-                <CoverArt src={target.imageUrl} alt="" className="h-12 w-12" />
-            </Link>
+            <CoverArt src={target.imageUrl} alt="" size={52} className={tall} />
 
-            <div className="min-w-0">
-                <Link to={path} className="block truncate rounded font-semibold leading-snug text-mb-text hover:underline">{target.title}</Link>
-                <p className="truncate text-sm text-mb-text-2">{targetTypeLabel(target)} · {target.artist}</p>
+            <div className={`min-w-0 ${hasMeta ? 'self-end sm:self-center' : ''}`}>
+                <Link to={targetPath(target)} className={`block truncate font-semibold leading-snug text-mb-text ${ROW_LINK}`}>{target.title}</Link>
+                <p className="truncate text-sm text-mb-text-2">{targetSub(target)}</p>
             </div>
 
             {hasMeta && (
-                <div className="col-start-3 flex items-center gap-3 sm:col-start-4 sm:row-start-1">
+                <div className="col-start-3 mt-1 flex items-center gap-3 self-start sm:col-start-4 sm:row-start-1 sm:mt-0 sm:self-center">
                     {hasRating && (
                         <span className="inline-flex items-center gap-1 text-sm text-mb-text">
                             <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
                             <span className="sr-only">별점 </span>
-                            <b className="font-semibold">{formatRating(entry.rating)}</b>
+                            <b className="font-semibold tabular-nums">{formatRating(entry.rating)}</b>
                         </span>
                     )}
                     {entry.relisten && (
-                        <span role="img" aria-label="다시 들음" title="다시 들음" className="inline-flex text-mb-text-2">
+                        <span role="img" aria-label="다시 들음" title="다시 들음" className="relative z-10 inline-flex text-mb-text-2">
                             <Repeat className="h-4 w-4" aria-hidden="true" />
                         </span>
                     )}
@@ -78,7 +89,7 @@ function DiaryRow({ entry, mine, confirming, deleting, error, onEdit, onRequestD
                             to={`/reviews/${entry.reviewId}`}
                             aria-label={`${target.title} 리뷰 보기`}
                             title="리뷰 보기"
-                            className="relative inline-flex h-5 w-5 items-center justify-center rounded text-mb-text-2 before:absolute before:-inset-3 before:content-[''] hover:text-mb-accent-text"
+                            className="relative z-10 inline-flex h-5 w-5 items-center justify-center rounded text-mb-text-2 before:absolute before:-inset-3 before:content-[''] hover:text-mb-text"
                         >
                             <FileText className="h-4 w-4" aria-hidden="true" />
                         </Link>
@@ -87,20 +98,28 @@ function DiaryRow({ entry, mine, confirming, deleting, error, onEdit, onRequestD
             )}
 
             {mine && (
-                <div className={`col-start-3 sm:col-end-5 ${confirming ? '' : '-ml-3'}`}>
-                    <OwnerActions
-                        itemLabel="이 기록"
-                        editLabel="날짜 바꾸기"
-                        confirming={confirming}
-                        loading={deleting}
-                        onEdit={onEdit}
-                        onRequestDelete={onRequestDelete}
-                        onConfirmDelete={onConfirmDelete}
-                        onCancelDelete={onCancelDelete}
-                    />
-                    <ErrorNotice className="ml-3">{error}</ErrorNotice>
-                </div>
+                <OverflowMenu
+                    buttonRef={menuButtonRef}
+                    items={[
+                        { key: 'edit', label: '날짜 바꾸기', icon: CalendarDays, onSelect: onEdit },
+                        { key: 'delete', label: '삭제', icon: Trash2, danger: true, onSelect: onRequestDelete },
+                    ]}
+                    // 열린 메뉴가 아랫줄의 단추에 가리지 않게
+                    className={`z-10 col-start-4 row-start-1 -mr-2 has-[[aria-expanded=true]]:z-20 sm:col-start-5 ${tall}`}
+                />
             )}
+
+            {confirming && (
+                <DeleteConfirm
+                    itemLabel="이 기록"
+                    loading={deleting}
+                    onConfirm={onConfirmDelete}
+                    onCancel={onCancelDelete}
+                    returnFocusRef={menuButtonRef}
+                    className="relative z-10 col-start-3 col-end-[-1] flex flex-wrap items-center gap-x-2 gap-y-1"
+                />
+            )}
+            {error && <ErrorNotice className="relative z-10 col-start-3 col-end-[-1]">{error}</ErrorNotice>}
         </li>
     )
 }
@@ -137,11 +156,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
     const initialFailure = diary.error && diary.items.length === 0
 
     if (initialLoading) {
-        return (
-            <div className="space-y-3" aria-busy="true">
-                <Skeleton height={72} borderRadius={8} count={3} />
-            </div>
-        )
+        return <RowTabSkeleton cover />
     }
 
     if (initialFailure) {
@@ -164,9 +179,9 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
     return (
         <div>
             {groupByMonth(diary.items).map((group) => (
-                <section key={group.label} className="mt-6 first:mt-0" aria-label={group.label}>
+                <section key={group.label} className="mt-8 first:mt-0" aria-label={group.label}>
                     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <h3 className="text-base font-semibold text-mb-text">{group.label}</h3>
+                        <h3 className="text-sm font-semibold text-mb-text-2">{group.label}</h3>
                         <p className="flex items-center gap-2 text-sm tabular-nums text-mb-text-2">
                             <span>{group.count}건</span>
                             {group.relistens > 0 && (
@@ -186,11 +201,12 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
                             )}
                         </p>
                     </div>
-                    <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
-                        {group.entries.map((entry) => (
+                    <ul>
+                        {group.entries.map((entry, index) => (
                             <DiaryRow
                                 key={entry.id}
                                 entry={entry}
+                                continued={group.entries[index - 1]?.listenedOn === entry.listenedOn}
                                 mine={mine}
                                 confirming={confirmId === entry.id}
                                 deleting={deletingId === entry.id}
