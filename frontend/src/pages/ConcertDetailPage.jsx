@@ -8,10 +8,10 @@ import ConcertPoster from '../components/concert/ConcertPoster'
 import ConcertSetlists from '../components/concert/ConcertSetlists'
 import TicketLinks from '../components/concert/TicketLinks'
 import { KopisCredit } from '../components/concert/SourceCredit'
-import { BackButton, EmptyState, Skeleton } from '../components/ui'
+import { BackButton, EmptyState, SectionHeader, Skeleton } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
-import { STATUS_LABELS, areaLabel, artistPath, formatConcertPeriod, naverMapUrl } from '../utils/concert'
+import { areaLabel, artistPath, concertLabels, formatConcertPeriod, naverMapUrl, STATUS_LABELS } from '../utils/concert'
 import NotFoundPage from './NotFoundPage'
 
 // 400(형식 오류)·404(없음·내린 공연)는 같은 404 화면
@@ -41,98 +41,98 @@ function useConcert(kopisId) {
     return { ...result, retry }
 }
 
-function BackLink() {
-    return <BackButton to="/concerts" label="공연" />
-}
+// 포스터는 sm부터 두 줄(제목·일정)에 걸치고 글은 포스터 아래 끝에 맞춤. 휴대폰은 일정이 포스터 아래 전체 폭
+const HEAD_GRID = 'grid grid-cols-[112px_minmax(0,1fr)] gap-x-5 gap-y-5 sm:grid-cols-[200px_minmax(0,1fr)] sm:grid-rows-[1fr_auto] sm:gap-x-8 sm:gap-y-0 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-x-12'
 
 function DetailSkeleton() {
     return (
         <div aria-busy="true">
-            <div className="flex gap-5 sm:gap-8">
-                <Skeleton className="aspect-[3/4] w-[120px] sm:w-[220px] lg:w-[280px]" borderRadius={4} containerClassName="shrink-0 self-start" />
-                <div className="min-w-0 flex-1">
-                    <Skeleton height={40} width="80%" />
-                    <Skeleton height={22} width="50%" className="mt-4" />
-                    <Skeleton height={22} width="40%" className="mt-2" />
+            <div className={HEAD_GRID}>
+                <Skeleton className="aspect-[3/4]" borderRadius={10} containerClassName="sm:row-span-2" />
+                <div className="min-w-0 sm:row-span-2 sm:self-end">
+                    <Skeleton height={36} width="80%" />
+                    <Skeleton height={22} width="50%" className="mt-3" />
+                    <Skeleton height={22} width="40%" className="mt-1" />
                 </div>
             </div>
-            <Skeleton height={240} borderRadius={8} className="mt-10" />
+            <Skeleton height={44} count={4} className="mt-3" containerClassName="mt-10 block md:mt-14" />
         </div>
     )
 }
 
-function ConcertHeader({ concert }) {
-    const venue = concert.venue
-    const venueName = venue?.name || concert.venueName
-    const mapQuery = venue?.address || venueName
+function ConcertHeader({ concert, venueName }) {
     const period = formatConcertPeriod(concert.startDate, concert.endDate, { full: true, openRun: concert.openRun })
 
     return (
-        <header className="grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <header className={HEAD_GRID}>
             <ConcertPoster
                 src={concert.posterUrl}
                 alt={`${concert.title} 포스터`}
                 eager
                 className="w-full self-start sm:row-span-2"
             />
-            <div className="min-w-0 sm:pt-2">
+            <div className="min-w-0 sm:self-end">
                 <div className="flex flex-wrap gap-1">
                     <ConcertBadge strong={concert.status === 'ONGOING'}>{STATUS_LABELS[concert.status]}</ConcertBadge>
-                    {concert.foreignTour && <ConcertBadge>내한</ConcertBadge>}
-                    {concert.festival && <ConcertBadge>페스티벌</ConcertBadge>}
+                    {concertLabels(concert).map((label) => <ConcertBadge key={label}>{label}</ConcertBadge>)}
                 </div>
-                <h1 className="mt-2 break-words text-headline-sm font-bold leading-tight text-mb-text sm:mt-3 sm:text-display-sm lg:text-display">
+                <h1 className="mt-2 text-section font-extrabold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] sm:mt-3 sm:text-headline lg:text-display">
                     {concert.title}
                 </h1>
-            </div>
-            <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
-                <ul className="space-y-2 sm:mt-6">
-                    <li className="flex items-start gap-2 text-title font-semibold text-mb-text sm:text-lead">
-                        <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2 sm:mt-1" aria-hidden="true" />
-                        <span>{period}</span>
-                    </li>
-                    {venueName && (
-                        <li className="flex items-start gap-2 text-body text-mb-text sm:text-lead">
-                            <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2 sm:mt-1" aria-hidden="true" />
-                            <span className="min-w-0">
-                                {concert.area && <span className="text-mb-text-2">{areaLabel(concert.area)} · </span>}
-                                {venueName}
-                                {' '}
-                                <a
-                                    href={naverMapUrl(mapQuery)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="mb-ext relative ml-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded text-sm font-semibold text-mb-accent-text before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:underline"
-                                >
-                                    네이버 지도
-                                    <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5" aria-hidden="true" />
-                                    <span className="sr-only">(새 창)</span>
-                                </a>
-                            </span>
-                        </li>
-                    )}
-                </ul>
-
                 {concert.artists.length > 0 && (
-                    <div className="mt-5 sm:mt-6">
+                    <>
                         <h2 className="sr-only">출연 아티스트</h2>
-                        <ul className="flex flex-wrap gap-2">
+                        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                             {concert.artists.map((artist) => (
                                 <li key={artist.itunesArtistId ?? artist.name}>
                                     <Link
                                         to={artistPath(artist)}
-                                        className="mb-chip mb-more relative inline-flex h-9 items-center gap-0.5 rounded-full bg-mb-surface-2 pl-3.5 pr-2.5 text-sm font-semibold text-mb-text before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:bg-mb-surface-3"
+                                        className="mb-more relative inline-flex items-center gap-0.5 rounded text-body font-bold text-mb-text before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:underline md:text-lead"
                                     >
                                         {artist.name}
-                                        <ChevronRight className="mb-more-arrow h-4 w-4 text-mb-text-2" aria-hidden="true" />
+                                        <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
                                     </Link>
                                 </li>
                             ))}
                         </ul>
-                    </div>
+                    </>
                 )}
             </div>
+            <ul className="col-span-2 min-w-0 space-y-1.5 text-body sm:col-span-1 sm:col-start-2 sm:mt-5 sm:text-lead">
+                <li className="flex items-start gap-2 font-semibold text-mb-text">
+                    <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
+                    <span>{period}</span>
+                </li>
+                {venueName && (
+                    <li className="flex items-start gap-2 text-mb-text">
+                        <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
+                        <span className="min-w-0">{[concert.area && areaLabel(concert.area), venueName].filter(Boolean).join(' · ')}</span>
+                    </li>
+                )}
+            </ul>
         </header>
+    )
+}
+
+function VenueSection({ name, address }) {
+    return (
+        <section aria-label="공연장">
+            <SectionHeader title="공연장" />
+            <div className="border-y border-mb-border py-3.5">
+                <p className="text-title font-semibold text-mb-text">{name}</p>
+                {address && <p className="mt-0.5 text-sm text-mb-text-2">{address}</p>}
+                <a
+                    href={naverMapUrl(address || name)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mb-ext relative mt-2 inline-flex items-center gap-0.5 rounded text-sm font-semibold text-mb-text before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] hover:underline"
+                >
+                    네이버 지도
+                    <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only">(새 창)</span>
+                </a>
+            </div>
+        </section>
     )
 }
 
@@ -144,20 +144,57 @@ export default function ConcertDetailPage() {
 
     if (concert.state === 'notfound') return <NotFoundPage />
 
-    const venue = data?.venue
-    const pending = data && !data.detailFetchedAt
+    const venueName = data?.venue?.name || data?.venueName
     const showTickets = data && data.status !== 'PAST'
     const showSetlists = data && data.status !== 'UPCOMING' && data.artists.length > 0
+    // 상세를 아직 못 받은 공연은 장르처럼 있는 값만
+    const info = data ? [
+        { label: '공연 시간', value: data.scheduleText },
+        { label: '관람 연령', value: data.ageLimit },
+        { label: '러닝타임', value: data.runtime },
+        { label: '가격', value: data.priceText },
+        { label: '출연진', value: data.castText },
+        { label: '제작진', value: data.crewText },
+        { label: '기획·제작', value: data.producerText },
+        { label: '장르', value: data.genreName },
+    ].filter((item) => item.value) : []
+    const setlists = showSetlists && <ConcertSetlists kopisId={data.kopisId} />
+
+    const side = data && (
+        <aside key="side" aria-label="예매와 공연장" className="space-y-10 lg:col-start-2 lg:row-start-1">
+            {showTickets && (
+                <section aria-label="예매처">
+                    <SectionHeader title="예매처" />
+                    <TicketLinks links={data.ticketLinks} />
+                </section>
+            )}
+            {venueName && <VenueSection name={venueName} address={data.venue?.address} />}
+        </aside>
+    )
+    const main = data && (
+        <div key="main" className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+            {/* 끝난 공연에서는 부른 곡이 먼저 궁금한 것이라 세트리스트를 위로 */}
+            {data.status === 'PAST' && setlists}
+            {info.length > 0 && (
+                <section aria-label="공연 정보">
+                    <SectionHeader title="공연 정보" />
+                    <ConcertMeta items={info} />
+                </section>
+            )}
+            {data.status !== 'PAST' && setlists}
+        </div>
+    )
 
     return (
-        <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-4">
-            <BackLink />
+        <div className="mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16">
+            <div className="flex min-h-14 items-center pt-1">
+                <BackButton to="/concerts" label="공연" />
+            </div>
 
-            <div className="mt-1 md:mt-2">
+            <div className="mt-2 md:mt-3">
                 {concert.state === 'loading' && <DetailSkeleton />}
                 {concert.state === 'error' && (
                     <EmptyState
-                        className="mt-6"
                         titleAs="h1"
                         role="alert"
                         title="공연 정보를 불러오지 못했습니다"
@@ -169,44 +206,11 @@ export default function ConcertDetailPage() {
 
                 {data && (
                     <div className="mb-fade-in">
-                        <ConcertHeader concert={data} />
+                        <ConcertHeader concert={data} venueName={venueName} />
 
-                        <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 md:mt-10 md:gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-                            <div className="min-w-0 space-y-6 md:space-y-10">
-                                <section aria-labelledby="concert-info-heading">
-                                    <h2 id="concert-info-heading" className="mb-3 text-xl font-semibold text-mb-text">공연 정보</h2>
-                                    <div className="mb-tile p-4 sm:p-5">
-                                        {pending && (
-                                            <p className="mb-4 text-sm text-mb-text-2">
-                                                시간·가격·출연진은 아직 불러오지 못했습니다. 다음 동기화 뒤에 채워집니다.
-                                            </p>
-                                        )}
-                                        <ConcertMeta
-                                            items={[
-                                                { label: '기간', value: formatConcertPeriod(data.startDate, data.endDate, { full: true, openRun: data.openRun }) },
-                                                { label: '공연 시간', value: data.scheduleText },
-                                                { label: '공연장', value: venue?.address ? `${venue.name}\n${venue.address}` : venue?.name || data.venueName },
-                                                { label: '관람 연령', value: data.ageLimit },
-                                                { label: '러닝타임', value: data.runtime },
-                                                { label: '가격', value: data.priceText },
-                                                { label: '출연진', value: data.castText },
-                                                { label: '제작진', value: data.crewText },
-                                                { label: '기획·제작', value: data.producerText },
-                                                { label: '장르', value: data.genreName },
-                                            ]}
-                                        />
-                                    </div>
-                                </section>
-
-                                {showSetlists && <ConcertSetlists kopisId={data.kopisId} />}
-                            </div>
-
-                            {showTickets && (
-                                <aside aria-labelledby="concert-tickets-heading" className="row-start-1 lg:row-start-auto">
-                                    <h2 id="concert-tickets-heading" className="mb-3 text-xl font-semibold text-mb-text">예매처</h2>
-                                    <TicketLinks links={data.ticketLinks} />
-                                </aside>
-                            )}
+                        {/* 예매할 수 있으면 휴대폰에서 예매처가 공연 정보보다 먼저 */}
+                        <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+                            {showTickets ? [side, main] : [main, side]}
                         </div>
                     </div>
                 )}

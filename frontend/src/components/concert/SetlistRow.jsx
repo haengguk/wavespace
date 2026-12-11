@@ -1,44 +1,28 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { ROW_LINE, ROW_LINK } from '../ui/rowClass'
 import { formatConcertPeriod } from '../../utils/concert'
 
-// 행 본문은 세트리스트 상세로, 끝의 화살표는 setlist.fm 원본으로. 약관상 세트리스트가 보이는 곳마다 원본 링크
-export default function SetlistRow({ setlist, artistName }) {
+// 세트리스트 한 줄. 줄 전체가 상세 링크. 약관상 필요한 setlist.fm 링크는 목록 아래 출처(SetlistFmCredit)가 맡음
+// 제목은 날짜. 여러 아티스트가 섞이는 공연 상세에서는 앞에 아티스트 이름
+export default function SetlistRow({ setlist, artistName, className = '' }) {
     const place = [setlist.venueName, setlist.cityName, setlist.countryCode].filter(Boolean).join(', ')
     const date = formatConcertPeriod(setlist.eventDate, setlist.eventDate, { full: true })
+    const sub = [place, setlist.tourName].filter(Boolean).join(' · ')
 
     return (
-        <li className="flex">
-            <Link
-                to={`/setlists/${setlist.id}`}
-                className="mb-more min-w-0 flex-1 px-4 py-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
-            >
-                <span className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate font-semibold text-mb-text">
-                        {artistName && <>{artistName}<span className="font-normal text-mb-text-2"> · </span></>}
-                        {date}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-0.5 text-sm text-mb-text-2">
-                        {setlist.songCount > 0 ? `${setlist.songCount}곡` : '곡 목록 없음'}
-                        <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
-                    </span>
-                </span>
-                {(place || setlist.tourName) && (
-                    <span className="mt-0.5 block truncate text-sm text-mb-text-2">
-                        {[place, setlist.tourName].filter(Boolean).join(' · ')}
-                    </span>
-                )}
-            </Link>
-            <a
-                href={setlist.url}
-                target="_blank"
-                rel="noopener"
-                aria-label={`${artistName ? `${artistName} ` : ''}${date} setlist on setlist.fm (새 창)`}
-                title="setlist.fm에서 보기"
-                className="mb-ext flex w-12 shrink-0 items-center justify-center border-l border-mb-border text-mb-text-2 transition-colors hover:bg-mb-surface-2 hover:text-mb-text focus-visible:outline-offset-[-2px]"
-            >
-                <ArrowUpRight className="mb-ext-arrow h-4 w-4" aria-hidden="true" />
-            </a>
+        <li className={`${ROW_LINE} mb-more flex min-h-16 items-center gap-3 py-2.5 ${className}`}>
+            <div className="min-w-0 flex-1">
+                <Link to={`/setlists/${setlist.id}`} className={`block truncate text-title font-semibold tabular-nums text-mb-text ${ROW_LINK}`}>
+                    {artistName && <>{artistName}<span className="font-normal text-mb-text-2"> · </span></>}
+                    {date}
+                </Link>
+                {sub && <p className="truncate text-sm tabular-nums text-mb-text-2">{sub}</p>}
+            </div>
+            <span className="shrink-0 text-sm tabular-nums text-mb-text-2">
+                {setlist.songCount > 0 ? `${setlist.songCount}곡` : '곡 목록 없음'}
+            </span>
+            <ChevronRight className="mb-more-arrow h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
         </li>
     )
 }

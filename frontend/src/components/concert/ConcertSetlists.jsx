@@ -1,22 +1,26 @@
-import { Button, ErrorNotice, Skeleton } from '../ui'
+import { Button, ErrorNotice, SectionHeader, Skeleton } from '../ui'
 import { useApiData } from '../../hooks/useApiData'
 import SetlistRow from './SetlistRow'
+import { SetlistFmCredit } from './SourceCredit'
 
 // setlist.fm 데이터는 저장하지 않고 서버 캐시로만 받음. 실패해도 공연 상세의 나머지는 그대로
 export default function ConcertSetlists({ kopisId }) {
     const { data, state, retry } = useApiData(`/api/concerts/${kopisId}/setlists`)
 
+    // 이틀 공연처럼 같은 아티스트가 여러 줄이어도 출처는 아티스트마다 하나
+    const sources = new Map((data?.setlists ?? []).map(({ artist, artistUrl, setlist }) => [artist.name, artistUrl ?? setlist.url]))
+
     // 서버에 setlist.fm 키가 없으면 구역 자체를 숨김
     if (state === 'ready' && !data?.enabled) return null
 
     return (
-        <section aria-labelledby="concert-setlists-heading">
-            <h2 id="concert-setlists-heading" className="mb-3 text-xl font-semibold text-mb-text">이 공연의 세트리스트</h2>
+        <section aria-label="이 공연의 세트리스트">
+            <SectionHeader title="이 공연의 세트리스트" />
 
             {state === 'loading' && (
-                <div className="mb-tile p-4" aria-busy="true">
+                <div className="border-y border-mb-border py-3" aria-busy="true">
                     <Skeleton height={20} width="40%" />
-                    <Skeleton height={16} width="70%" className="mt-2" />
+                    <Skeleton height={16} width="70%" className="mt-1" />
                 </div>
             )}
 
@@ -28,19 +32,21 @@ export default function ConcertSetlists({ kopisId }) {
             )}
 
             {state === 'ready' && data.setlists.length === 0 && (
-                <p className="mb-tile px-4 py-5 text-sm text-mb-text-2">
-                    이 공연 기간의 세트리스트가 setlist.fm에 아직 없습니다.
-                </p>
+                <p className="text-body text-mb-text-2">이 공연 기간의 세트리스트가 setlist.fm에 아직 없습니다.</p>
             )}
 
             {state === 'ready' && data.setlists.length > 0 && (
                 <>
-                    <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
+                    <ul>
                         {data.setlists.map(({ artist, setlist }) => (
                             <SetlistRow key={setlist.id} setlist={setlist} artistName={artist.name} />
                         ))}
                     </ul>
-                    <p className="mt-3 text-sm text-mb-text-2">출처: setlist.fm. 행 끝의 화살표로 원본을 엽니다.</p>
+                    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                        {[...sources].map(([name, url]) => (
+                            <SetlistFmCredit key={name} url={url} label={`${name} setlists on setlist.fm`} />
+                        ))}
+                    </p>
                 </>
             )}
         </section>

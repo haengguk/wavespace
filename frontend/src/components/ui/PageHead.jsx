@@ -4,7 +4,7 @@ export default function PageHead({ title, description, actions, titleProps, clas
         <header className={`pb-4 pt-6 md:pb-8 md:pt-12 ${className}`}>
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="min-w-0">
-                    <h1 className="text-headline font-bold tracking-[-0.03em] text-mb-text md:text-display" {...titleProps}>{title}</h1>
+                    <h1 className="text-headline font-bold tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] md:text-display" {...titleProps}>{title}</h1>
                     {description && <p className="mt-2 max-w-[60ch] text-body text-mb-text-2">{description}</p>}
                 </div>
                 {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}

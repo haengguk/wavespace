@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { logError } from '../../utils/logError'
-import { Button, EmptyState, ErrorNotice, Skeleton } from '../ui'
+import { Button, EmptyState, ErrorNotice, SectionHeader, Skeleton } from '../ui'
 import ConcertCard from './ConcertCard'
 import SetlistRow from './SetlistRow'
 import { KopisCredit, SetlistFmCredit } from './SourceCredit'
@@ -50,14 +50,14 @@ function useArtistSetlists(artistName, artistId) {
 
 function UpcomingConcerts({ concerts }) {
     return (
-        <section aria-labelledby="artist-upcoming-heading">
-            <h2 id="artist-upcoming-heading" className="mb-3 text-xl font-semibold text-mb-text">다가오는 공연</h2>
+        <section aria-label="다가오는 공연">
+            <SectionHeader title="다가오는 공연" />
 
             {concerts.state === 'loading' && (
                 <div className={GRID} aria-busy="true">
                     {Array.from({ length: 4 }, (_, index) => (
                         <div key={index}>
-                            <Skeleton className="aspect-[3/4]" borderRadius={4} />
+                            <Skeleton className="aspect-[3/4]" borderRadius={10} />
                             <Skeleton height={20} width="85%" className="mt-2" />
                         </div>
                     ))}
@@ -107,31 +107,30 @@ function PastSetlists({ artistName, artistId }) {
     const hasMore = meta && setlists.page < meta.totalPages
 
     return (
-        <section aria-labelledby="artist-setlists-heading">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 id="artist-setlists-heading" className="text-xl font-semibold text-mb-text">지난 세트리스트</h2>
-                {meta?.total > 0 && <p className="text-sm text-mb-text-2">총 {meta.total.toLocaleString()}개</p>}
-            </div>
+        <section aria-label="지난 세트리스트">
+            <SectionHeader
+                title="지난 세트리스트"
+                action={meta?.total > 0 && <p className="text-sm text-mb-text-2">총 {meta.total.toLocaleString()}개</p>}
+            />
 
             {firstLoad && setlists.status === 'loading' && (
-                <div className="space-y-px overflow-hidden mb-tile p-4" aria-busy="true">
+                <div className="border-y border-mb-border py-3" aria-busy="true">
                     <Skeleton height={20} width="45%" />
-                    <Skeleton height={16} width="70%" className="mt-2" />
+                    <Skeleton height={16} width="70%" className="mt-1" />
                 </div>
             )}
 
             {meta && meta.total === 0 && (
-                <p className="mb-tile px-4 py-5 text-sm text-mb-text-2">setlist.fm에 등록된 세트리스트가 아직 없습니다.</p>
+                <p className="text-body text-mb-text-2">setlist.fm에 등록된 세트리스트가 아직 없습니다.</p>
             )}
 
             {setlists.groups.some((group) => group.length > 0) && (
-                <div className="divide-y divide-mb-border overflow-hidden mb-tile">
-                    {setlists.groups.map((group, index) => (
-                        <ul key={index} className={`divide-y divide-mb-border ${index === 0 ? 'mb-fade-in' : 'mb-rise'}`}>
-                            {group.map((setlist) => <SetlistRow key={setlist.id} setlist={setlist} />)}
-                        </ul>
-                    ))}
-                </div>
+                <ul>
+                    {/* 더 보기로 붙은 묶음만 살짝 올라오고 처음 묶음은 그대로 */}
+                    {setlists.groups.map((group, index) => group.map((setlist) => (
+                        <SetlistRow key={setlist.id} setlist={setlist} className={index === 0 ? 'mb-fade-in' : 'mb-rise'} />
+                    )))}
+                </ul>
             )}
 
             {setlists.status === 'error' && (
