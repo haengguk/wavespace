@@ -163,6 +163,25 @@ class TasteNeighborListApiIntegrationTests {
     }
 
     @Test
+    void 추천_사용자와_회원_목록은_같은_회원의_취향_일치를_같은_값으로_준다() throws Exception {
+        String token = token();
+        User viewer = user(token + "v");
+        User close = user(token + "a");
+        neighbor(viewer, close, 83, "52.00");
+        // 반대 방향 줄의 값은 보는 사람이 달라 섞이지 않아야 함
+        neighbor(close, viewer, 61, "30.00");
+
+        JsonNode suggestion = json(perform(get("/api/users/me/follow-suggestions").param("size", "1"), viewer)).get(0);
+        JsonNode member = json(perform(get("/api/users").param("sort", "new").param("q", token + "a"), viewer))
+                .get("items").get(0);
+
+        assertThat(suggestion.get("id").asLong()).isEqualTo(close.getId());
+        assertThat(member.get("id").asLong()).isEqualTo(close.getId());
+        assertThat(suggestion.get("matchPercent").asInt()).isEqualTo(83);
+        assertThat(member.get("matchPercent").asInt()).isEqualTo(83);
+    }
+
+    @Test
     void 이웃이_없으면_추천_사용자는_기존_순서_그대로다() throws Exception {
         User viewer = user(token() + "v");
 

@@ -1,52 +1,66 @@
 import { useApiData } from '../../hooks/useApiData'
-import { Avatar, Button, Card, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
+import { Avatar, Button, CoverArt, ErrorNotice, SectionHeader, Skeleton, UserLink } from '../ui'
+import { ROW_RULE } from '../ui/rowClass'
 import FollowButton from './FollowButton'
 import { suggestionReason } from './suggestionReason'
 
-// 추천 카드는 프로필 링크 없이 근거(취향 일치나 겹치는 장르, 최근 평가한 곡 표지)만 보여 주고 팔로우를 받음.
-function SuggestionCard({ person, followed, onFollowChange }) {
-    const songs = person.recentSongs || []
+const GRID = 'grid min-h-[72px] grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-x-3 py-3 sm:grid-cols-[48px_minmax(0,1fr)_auto_auto] sm:gap-x-4 lg:gap-x-6'
+const COVER_SLOTS = 3
+
+// 추천 한 줄. 근거(취향 일치나 겹치는 장르, 최근 평가한 곡 표지)와 팔로우. 휴대폰은 줄이 길어지지 않도록 표지를 뺌
+function SuggestionRow({ person, followed, onFollowChange }) {
+    const songs = (person.recentSongs || []).slice(0, COVER_SLOTS)
 
     return (
-        <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-                <Avatar name={person.username} path={person.avatarPath} size={48} />
-                <div className="min-w-0">
-                    <UserLink userId={person.id} username={person.username} className="block truncate font-semibold text-mb-text hover:underline">
-                        {person.username}
-                    </UserLink>
-                    <p className="truncate text-sm text-mb-text-2">{suggestionReason(person)}</p>
+        <li className={`${ROW_RULE} ${GRID}`}>
+            <Avatar name={person.username} path={person.avatarPath} size={48} />
+            <div className="min-w-0">
+                <UserLink userId={person.id} username={person.username} className="block w-fit max-w-full truncate font-semibold text-mb-text hover:underline">
+                    {person.username}
+                </UserLink>
+                <p className="truncate text-sm text-mb-text-2">{suggestionReason(person)}</p>
+            </div>
+            <ul className="hidden gap-1.5 sm:flex" aria-label={songs.length > 0 ? `${person.username} 님이 최근 평가한 곡` : undefined}>
+                {songs.map((song) => (
+                    <li key={song.songId} title={song.title}>
+                        <CoverArt src={song.imageUrl?.replace('100x100', '200x200')} alt={song.title} size={44} />
+                    </li>
+                ))}
+            </ul>
+            <FollowButton userId={person.id} username={person.username} followed={followed} emphasis="quiet" size="sm" className="max-md:min-w-[76px]" onChange={(next) => onFollowChange?.(person.id, next)} />
+        </li>
+    )
+}
+
+function SuggestionSkeleton({ rows }) {
+    return (
+        <div className="divide-y divide-mb-border border-y border-mb-border">
+            {Array.from({ length: rows }, (_, index) => (
+                <div key={index} className={GRID}>
+                    <Skeleton circle width={48} height={48} />
+                    <div className="min-w-0">
+                        <Skeleton height={18} width="35%" />
+                        <Skeleton height={14} width="60%" />
+                    </div>
                 </div>
-            </div>
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
-                {songs.length > 0 && (
-                    <ul className="flex gap-1.5" aria-label={`${person.username} 님이 최근 평가한 곡`}>
-                        {songs.slice(0, 3).map((song) => (
-                            <li key={song.songId} title={song.title}>
-                                <CoverArt src={song.imageUrl?.replace('100x100', '200x200')} alt={song.title} size={44} />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <FollowButton userId={person.id} username={person.username} followed={followed} emphasis="quiet" onChange={(next) => onFollowChange?.(person.id, next)} />
-            </div>
-        </Card>
+            ))}
+        </div>
     )
 }
 
 // 추천이 없으면 empty를 그림(기본은 아무것도 안 그림). 부가 영역이라 오류도 짧게만 알림.
 // title을 주면 제목과 함께 구역으로 그림. 응답이 오며 아래 내용이 밀리지 않도록 로딩 중에도 제목과 자리를 잡고, 추천이 비면 접음.
-// followedFor는 같은 화면의 다른 목록에서 바꾼 팔로우 상태를 카드에 맞출 때 사용
+// followedFor는 같은 화면의 다른 목록에서 바꾼 팔로우 상태를 줄에 맞출 때 사용
 export default function FollowSuggestions({ size = 5, onFollowChange, followedFor, empty = null, title, className = '' }) {
     const { data, state, retry } = useApiData(`/api/users/me/follow-suggestions?size=${size}`)
 
     if (state === 'loading') {
-        const skeleton = <Skeleton height={76} borderRadius={8} count={title ? size : 3} className="mb-3" />
+        const skeleton = <SuggestionSkeleton rows={title ? size : 3} />
         if (!title) return <div className={className} aria-busy="true">{skeleton}</div>
         return (
             <section aria-label={title} aria-busy="true" className={className}>
-                <h2 className="text-lg font-semibold text-mb-text">{title}</h2>
-                <div className="mt-3">{skeleton}</div>
+                <SectionHeader title={title} />
+                {skeleton}
             </section>
         )
     }
@@ -60,16 +74,14 @@ export default function FollowSuggestions({ size = 5, onFollowChange, followedFo
     }
     if (!Array.isArray(data) || data.length === 0) return empty
 
-    const cards = data.map((person) => (
-        <li key={person.id}>
-            <SuggestionCard person={person} followed={followedFor?.(person.id) ?? false} onFollowChange={onFollowChange} />
-        </li>
+    const rows = data.map((person) => (
+        <SuggestionRow key={person.id} person={person} followed={followedFor?.(person.id) ?? false} onFollowChange={onFollowChange} />
     ))
-    if (!title) return <ul className={`space-y-3 ${className}`}>{cards}</ul>
+    if (!title) return <ul className={className}>{rows}</ul>
     return (
         <section aria-label={title} className={className}>
-            <h2 className="text-lg font-semibold text-mb-text">{title}</h2>
-            <ul className="mt-3 space-y-3">{cards}</ul>
+            <SectionHeader title={title} />
+            <ul>{rows}</ul>
         </section>
     )
 }

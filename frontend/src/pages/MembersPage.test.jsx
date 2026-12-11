@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -62,8 +62,22 @@ describe('MembersPage 취향이 비슷한 순', () => {
         expect(listCalls()).toContain('/api/users?sort=taste&page=0&size=20')
         expect(screen.getAllByText('같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.').length)
             .toBeGreaterThan(0)
-        // 추천 맨 앞이 취향 이웃이라 취향 순에서는 추천 카드를 다시 보이지 않음
-        expect(screen.queryByRole('region', { name: '팔로우할 만한 회원' })).not.toBeInTheDocument()
+    })
+
+    it('추천 회원은 첫 화면에만 두고 검색하거나 정렬을 고르면 숨김', async () => {
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url.startsWith('/api/users?') ? page([member(1, 'alpha')]) : [{ id: 2, username: 'beta', bio: '', overlappingGenres: [], recentSongs: [], matchPercent: 80 }],
+        }))
+        const { unmount } = renderWithProviders(<MembersPage />, { route: '/members', user: USER })
+        expect(await screen.findByRole('heading', { name: '팔로우할 만한 회원' })).toBeInTheDocument()
+        unmount()
+
+        for (const route of ['/members?sort=followers', '/members?q=al', '/members?page=2']) {
+            const view = renderWithProviders(<MembersPage />, { route, user: USER })
+            expect(await screen.findByText('alpha')).toBeInTheDocument()
+            expect(screen.queryByRole('heading', { name: '팔로우할 만한 회원' })).not.toBeInTheDocument()
+            view.unmount()
+        }
     })
 
     it('정렬과 관계없이 취향 일치 값이 있는 행에만 퍼센트를 보인다', async () => {
@@ -74,8 +88,23 @@ describe('MembersPage 취향이 비슷한 순', () => {
         renderWithProviders(<MembersPage />, { route: '/members', user: USER })
 
         const alpha = (await screen.findByText('alpha')).closest('li')
-        expect(alpha).toHaveTextContent('최근 30일 리뷰 4 · 취향 일치 80% · 리뷰 12 · 팔로워 3')
+        expect(alpha).toHaveTextContent('최근 30일 리뷰 4누적 12 · 팔로워 3')
+        expect(within(alpha).getAllByText('취향 일치 80%').length).toBeGreaterThan(0)
         expect(screen.getByText('beta').closest('li')).not.toHaveTextContent('취향 일치')
+    })
+
+    it('정렬 기준이 된 숫자를 앞에 세우고 소개글과 장르를 함께 보인다', async () => {
+        mockApi([member(1, 'alpha', { bio: '조용한 곡을 좋아해요', genres: ['재즈', '클래식'] })])
+        const { unmount } = renderWithProviders(<MembersPage />, { route: '/members?sort=followers' })
+
+        const row = (await screen.findByText('alpha')).closest('li')
+        expect(row).toHaveTextContent('조용한 곡을 좋아해요')
+        expect(row).toHaveTextContent('재즈, 클래식')
+        expect(row).toHaveTextContent('팔로워 3리뷰 12')
+        unmount()
+
+        renderWithProviders(<MembersPage />, { route: '/members?sort=new' })
+        expect((await screen.findByText('alpha')).closest('li')).toHaveTextContent('리뷰 12팔로워 3')
     })
 
     it('이웃이 없으면 빈 상태에서 활발한 순으로 돌려보낸다', async () => {

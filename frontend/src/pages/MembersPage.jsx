@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/authState'
 import FollowSuggestions from '../components/follow/FollowSuggestions'
-import MemberRow from '../components/members/MemberRow'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, Pagination, SearchInput, Select, Skeleton } from '../components/ui'
+import MemberRow, { MemberRowsSkeleton } from '../components/members/MemberRow'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, Pagination, SearchInput, SectionHeader, Select } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useKeptResult } from '../hooks/useKeptResult'
 
@@ -17,10 +17,7 @@ const SORTS = [
 ]
 // 보는 사람 기준 정렬이라 로그인했을 때만. 비로그인이 이 주소로 오면 활발한 순
 const SIGNED_IN_SORTS = [...SORTS, { value: 'taste', label: '취향이 비슷한 순' }]
-const SORT_NOTES = {
-    active: '활발한 순은 최근 30일에 쓴 리뷰 수 기준입니다.',
-    taste: '같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.',
-}
+const TASTE_NOTE = '같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.'
 
 function readFilters(searchParams, sorts) {
     const sortKey = searchParams.get('sort')
@@ -61,27 +58,6 @@ function MemberSearch({ value, onChange, className = '' }) {
     )
 }
 
-function RowSkeletons() {
-    return (
-        <div className="overflow-hidden mb-tile" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, index) => (
-                <div key={index} className="flex min-h-[72px] items-center gap-3 border-b border-mb-border px-4 py-3 last:border-b-0">
-                    <Skeleton circle width={48} height={48} />
-                    <div className="min-w-0 flex-1">
-                        <Skeleton height={20} width="35%" />
-                        <Skeleton height={16} width="60%" />
-                    </div>
-                </div>
-            ))}
-        </div>
-    )
-}
-
-function SortNote({ sort }) {
-    if (!SORT_NOTES[sort]) return null
-    return <p className="mt-3 text-sm text-mb-text-2">{SORT_NOTES[sort]}</p>
-}
-
 export default function MembersPage() {
     useDocumentTitle('회원')
     const { user, loading } = useAuth()
@@ -109,8 +85,8 @@ export default function MembersPage() {
     const items = data?.items ?? []
     const hasResults = items.length > 0 && !members.error
     const enter = members.changed ? 'mb-rise' : 'mb-fade-in'
-    // 추천 맨 앞이 취향 이웃이라 취향 순에서는 목록 첫 줄과 겹쳐 생략
-    const showSuggestions = Boolean(user) && !filters.q && filters.page === 1 && filters.sort !== 'taste'
+    // 추천은 첫 화면에서만. 검색하거나 정렬을 고르면 결과가 바로 보이게 숨김
+    const showSuggestions = Boolean(user) && !filters.q && filters.page === 1 && filters.sort === 'active'
 
     let empty = { title: '아직 회원이 없습니다' }
     if (filters.q) {
@@ -125,7 +101,6 @@ export default function MembersPage() {
         <BrowseLayout
             title="회원"
             mainRef={mainRef}
-            narrow
             filterLabel="회원 검색과 정렬"
             filters={(
                 <>
@@ -133,7 +108,8 @@ export default function MembersPage() {
                         <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1 sm:max-w-[320px]" />
                         <Select variant="sort" label="정렬" value={filters.sort} options={sorts} onChange={(sort) => update({ sort })} />
                     </div>
-                    <SortNote sort={filters.sort} />
+                    {/* 다른 정렬은 줄마다 앞세운 숫자가 기준을 알리므로 설명 생략 */}
+                    {filters.sort === 'taste' && <p className="mt-3 text-sm text-mb-text-2">{TASTE_NOTE}</p>}
                 </>
             )}
         >
@@ -141,13 +117,13 @@ export default function MembersPage() {
                 <FollowSuggestions
                     size={3}
                     title="팔로우할 만한 회원"
-                    className="mb-8"
+                    className="mb-11 md:mb-14"
                     onFollowChange={setFollowed}
                     followedFor={(userId) => followOverrides[userId]}
                 />
             )}
 
-            {showSuggestions && <h2 className="mb-3 text-lg font-semibold text-mb-text">{sortLabel(filters.sort)}</h2>}
+            {showSuggestions && <SectionHeader title={sortLabel(filters.sort)} />}
             <p className="sr-only" role="status">
                 {hasResults && !members.busy ? `회원 ${data.totalElements.toLocaleString()}명` : ''}
             </p>
@@ -159,7 +135,7 @@ export default function MembersPage() {
                 </div>
             )}
 
-            {firstLoad && <RowSkeletons />}
+            {firstLoad && <MemberRowsSkeleton />}
 
             {data && !members.error && items.length === 0 && (
                 <EmptyState className={`mb-results ${members.busy ? '' : enter}`} {...empty} />
@@ -167,16 +143,16 @@ export default function MembersPage() {
 
             {hasResults && (
                 <div className="mb-results" aria-busy={members.busy}>
-                    <ul key={members.url} className={`${enter} divide-y divide-mb-border overflow-hidden mb-tile`}>
+                    <ul key={members.url} className={enter}>
                         {items.map((member) => (
-                            <li key={member.id}>
-                                <MemberRow
-                                    member={member}
-                                    self={user?.username === member.username}
-                                    followed={followOverrides[member.id] ?? member.followedByMe}
-                                    onFollowChange={(next) => setFollowed(member.id, next)}
-                                />
-                            </li>
+                            <MemberRow
+                                key={member.id}
+                                member={member}
+                                sort={filters.sort}
+                                self={user?.username === member.username}
+                                followed={followOverrides[member.id] ?? member.followedByMe}
+                                onFollowChange={(next) => setFollowed(member.id, next)}
+                            />
                         ))}
                     </ul>
                     <div className="mt-8 flex justify-center">
