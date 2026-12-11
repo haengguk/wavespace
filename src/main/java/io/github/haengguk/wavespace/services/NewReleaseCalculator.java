@@ -13,7 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 // 캐시가 프록시로 동작하므로 NewReleaseService 안에서 부르지 않고 별도 빈으로 분리
 @Service
@@ -40,10 +43,24 @@ public class NewReleaseCalculator {
         NewReleaseFilter filter = new NewReleaseFilter(from, today, condition.type().getRecordTypes(),
                 CatalogFilters.itunesGenreNames(condition.genre()));
         NewReleaseOrder order = condition.sort() == NewReleaseSort.LATEST ? NewReleaseOrder.LATEST : NewReleaseOrder.HOT;
+        // Apple Music은 같은 앨범의 무삭제판·클린판을 따로 등록함. 정렬이 끝난 뒤라 차트에 들거나 반응이 많은 쪽이 남음
+        Set<EditionKey> seen = new HashSet<>();
         List<NewReleaseItemResponseDto> items = newReleaseRepository.find(filter, order, MAX_ITEMS).stream()
+                .filter(row -> seen.add(EditionKey.of(row)))
                 .map(NewReleaseCalculator::item)
                 .toList();
         return new NewReleaseSnapshot(items, from, today);
+    }
+
+    private record EditionKey(String title, String artist, LocalDate releaseDate) {
+
+        static EditionKey of(NewReleaseRow row) {
+            return new EditionKey(normalize(row.title()), normalize(row.artist()), row.releaseDate());
+        }
+
+        private static String normalize(String value) {
+            return value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
+        }
     }
 
     private static NewReleaseItemResponseDto item(NewReleaseRow row) {
