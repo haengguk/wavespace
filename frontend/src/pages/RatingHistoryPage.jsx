@@ -3,10 +3,10 @@ import { MessageSquareText } from 'lucide-react'
 import { useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import { BackButton, Button, Card, EmptyState, ErrorNotice, RatingStars, Select, Skeleton, SubjectArt } from '../components/ui'
-import { PROFILE_CONTAINER } from '../components/profile/profileLayout'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterBar, RatingStars, SegmentedControl, Select, Skeleton, SubjectArt } from '../components/ui'
+import { ROW_LINE } from '../components/ui/rowClass'
 import { formatRating } from '../utils/rating'
-import { reviewSubject } from '../utils/reviewSubject'
+import { SUBJECT_KIND_LABEL, reviewSubject } from '../utils/reviewSubject'
 
 const PAGE_SIZE = 20
 const SKELETON_ROWS = 6
@@ -18,83 +18,123 @@ const SORT_OPTIONS = [
     { value: 'low', label: '별점 낮은순' },
 ]
 const SORT_PARAMS = { '': 'createdAt,desc', high: 'ratingHalf,desc', low: 'ratingHalf,asc' }
-const TYPE_OPTIONS = [
-    { value: '', label: '전체' },
-    { value: 'SONG', label: '곡' },
-    { value: 'ALBUM', label: '앨범' },
-    { value: 'ARTIST', label: '아티스트' },
+const TYPES = [
+    { key: '', label: '전체' },
+    { key: 'SONG', label: '곡' },
+    { key: 'ALBUM', label: '앨범' },
+    { key: 'ARTIST', label: '아티스트' },
 ]
-const KIND_LABELS = { SONG: '곡', ALBUM: '앨범', ARTIST: '아티스트' }
 
-const optionValue = (options, value) => (options.some((option) => option.value === value) ? value : '')
+const oneOf = (values, value) => (values.includes(value) ? value : '')
 
-// 날짜 칸: 위는 일, 아래는 월. 올해가 아니면 아래 줄에 연도를 붙여 구분
-function DateBox({ value }) {
-    const date = value ? new Date(value) : null
-    if (!date || Number.isNaN(date.getTime())) return <span className="w-12 shrink-0" aria-hidden="true" />
-    const thisYear = date.getFullYear() === new Date().getFullYear()
-    const month = date.getMonth() + 1
+// 줄마다 따로인 격자라 세로선이 맞도록 날짜·커버·별점 칸은 폭을 고정. 별점 칸은 작은 별 다섯 개의 폭
+const GRID = 'grid grid-cols-[2.5rem_3.25rem_minmax(0,1fr)] items-center gap-x-3 py-2.5 sm:grid-cols-[3rem_3.25rem_minmax(0,1fr)_6rem] sm:gap-x-4 md:grid-cols-[3rem_3.25rem_minmax(0,4fr)_minmax(0,5fr)_6rem] lg:gap-x-6'
+
+// 순위의 숫자 칸처럼 줄 왼쪽 끝에 놓는 날짜. 위는 일, 아래는 요일이나 월
+function DateCell({ day, sub, dateTime }) {
     return (
-        <time
-            dateTime={value}
-            title={date.toLocaleDateString('ko-KR')}
-            className="flex w-12 shrink-0 flex-col items-center rounded-md border border-mb-border py-1 leading-tight"
-        >
-            <span className="text-base font-semibold tabular-nums text-mb-text">{date.getDate()}</span>
-            <span className="text-sm tabular-nums text-mb-text-2">{thisYear ? `${month}월` : `${String(date.getFullYear()).slice(2)}.${month}`}</span>
+        <time dateTime={dateTime} className="block leading-tight tabular-nums">
+            <span className="block text-lead font-semibold text-mb-text">{day}</span>
+            <span className="block text-sm text-mb-text-2">{sub}</span>
         </time>
     )
 }
 
-function HistoryRow({ review }) {
+// 넓은 화면의 가운데 칸. 제목이 있으면 제목과 본문 한 줄씩, 없으면 본문 두 줄
+function Excerpt({ headline, comment }) {
+    return (
+        <span className="hidden min-w-0 text-sm text-mb-text-2 md:block">
+            {headline && <span className="block truncate font-semibold text-mb-text">{headline}</span>}
+            {comment && <span className={`break-words ${headline ? 'line-clamp-1' : 'line-clamp-2'}`}>{comment}</span>}
+        </span>
+    )
+}
+
+// continued: 앞줄과 같은 날이라 사이의 선을 두지 않음
+function HistoryRow({ review, cell, continued = false }) {
     const subject = reviewSubject(review)
-    const hasComment = Boolean(review.comment?.trim())
-    const kind = KIND_LABELS[subject.kind] ?? '곡'
-    // 앨범·아티스트는 보조 줄에 이미 종류가 들어 있고 곡만 종류를 앞에 붙임
-    const sub = subject.kind === 'SONG' ? ['곡', subject.sub].filter(Boolean).join(' · ') : subject.sub
-    const label = `${kind} ${subject.title ?? ''}, ${formatRating(review.rating)}점 평가${hasComment ? ', 리뷰 있음' : ''}`
+    const headline = review.headline?.trim()
+    const comment = review.comment?.trim()
+    const hasReview = Boolean(headline || comment)
+    const kind = SUBJECT_KIND_LABEL[subject.kind] ?? '곡'
+    const sub = subject.kind === 'ARTIST' ? kind : [subject.artist?.name, kind].filter(Boolean).join(' · ')
+    const label = `${kind} ${subject.title ?? ''}, ${formatRating(review.rating)}점 평가${hasReview ? ', 리뷰 있음' : ''}`
 
     return (
-        <li>
-            <Link
-                to={`/reviews/${review.id}`}
-                aria-label={label}
-                className="mb-press flex items-center gap-3 px-3 py-2.5 hover:bg-mb-surface-2 sm:gap-4 sm:px-4"
-            >
-                <DateBox value={review.createdAt} />
-                <SubjectArt
-                    shape={subject.imageShape}
-                    name={subject.title}
-                    src={subject.cover}
-                    photo={subject.photo}
-                    size={48}
-                    className="shrink-0"
-                />
-                <span className="min-w-0 flex-1" aria-hidden="true">
-                    <span className="block truncate text-title font-semibold text-mb-text">{subject.title}</span>
+        <li className={`${ROW_LINE} ${continued ? 'before:hidden' : ''}`}>
+            <Link to={`/reviews/${review.id}`} aria-label={label} className={`${GRID} -mx-2 rounded-[10px] px-2 focus-visible:outline-offset-[-2px]`}>
+                {cell ? <DateCell {...cell} dateTime={review.createdAt} /> : <span aria-hidden="true" />}
+                <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover} photo={subject.photo} size={52} />
+                <span className="min-w-0" aria-hidden="true">
+                    <span className="block truncate font-semibold text-mb-text">{subject.title}</span>
                     <span className="block truncate text-sm text-mb-text-2">{sub}</span>
-                    {/* 좁은 화면은 제목 폭을 지키려고 별점을 셋째 줄로 내림 */}
-                    <span className="mt-1 flex items-center gap-1.5 text-mb-text-2 sm:hidden">
-                        <RatingStars value={review.rating} size="sm" />
-                        {hasComment && <MessageSquareText className="h-4 w-4" />}
+                    {/* 좁은 화면은 제목 폭을 지키려고 별점을 셋째 줄로 내리고, 리뷰 글은 아이콘으로만 알림 */}
+                    <span className="mt-1 flex items-center gap-1.5 text-mb-text-2 md:hidden">
+                        <RatingStars value={review.rating} size="sm" className="sm:hidden" />
+                        {hasReview && <MessageSquareText className="h-4 w-4" />}
                     </span>
                 </span>
-                <span className="hidden shrink-0 items-center gap-2 text-mb-text-2 sm:flex" aria-hidden="true">
-                    <RatingStars value={review.rating} size="sm" />
-                    {/* 리뷰 본문 유무와 상관없이 별점 열이 같은 자리에 오도록 자리 유지 */}
-                    <MessageSquareText className={`h-4 w-4 ${hasComment ? '' : 'invisible'}`} />
-                </span>
+                <Excerpt headline={headline} comment={comment} />
+                <span className="hidden justify-end sm:flex" aria-hidden="true"><RatingStars value={review.rating} size="sm" /></span>
             </Link>
         </li>
     )
+}
+
+function RowSkeletons() {
+    return (
+        <div aria-hidden="true" className="divide-y divide-mb-border border-y border-mb-border">
+            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <div key={index} className={GRID}>
+                    <Skeleton width={24} height={36} />
+                    <Skeleton width={52} height={52} borderRadius={6} />
+                    <div className="min-w-0">
+                        <Skeleton height={18} width="45%" />
+                        <Skeleton height={14} width="30%" />
+                    </div>
+                </div>
+            ))}
+        </div>
+    )
+}
+
+const dateOf = (value) => {
+    const date = value ? new Date(value) : null
+    return date && !Number.isNaN(date.getTime()) ? date : null
+}
+
+// 최근 평가순은 달마다 묶고, 같은 날의 둘째 줄부터는 날짜와 위쪽 선을 비움. 달 제목이 있으니 날짜 아래에는 요일
+function monthsOf(reviews) {
+    const months = []
+    let previousDay = ''
+    reviews.forEach((review) => {
+        const date = dateOf(review.createdAt)
+        const label = date ? `${date.getFullYear()}년 ${date.getMonth() + 1}월` : '날짜 없음'
+        if (months.at(-1)?.label !== label) months.push({ label, rows: [] })
+        const day = date?.toDateString() ?? ''
+        const continued = Boolean(date) && day === previousDay
+        const cell = date && !continued ? { day: date.getDate(), sub: date.toLocaleDateString('ko-KR', { weekday: 'short' }) } : null
+        months.at(-1).rows.push({ review, cell, continued })
+        previousDay = day
+    })
+    return months
+}
+
+// 별점순은 날짜가 뒤섞여 줄마다 월까지. 올해가 아니면 연도도 붙여 구분
+function dateCellOf(review) {
+    const date = dateOf(review.createdAt)
+    if (!date) return null
+    const month = date.getMonth() + 1
+    const thisYear = date.getFullYear() === new Date().getFullYear()
+    return { day: date.getDate(), sub: thisYear ? `${month}월` : `${String(date.getFullYear()).slice(2)}.${month}` }
 }
 
 // 회원 한 명의 평가 기록. 프로필 최근 활동의 전체 보기
 export default function RatingHistoryPage() {
     const { userId } = useParams()
     const [searchParams, setSearchParams] = useSearchParams()
-    const sort = optionValue(SORT_OPTIONS, searchParams.get('sort') ?? '')
-    const type = optionValue(TYPE_OPTIONS, searchParams.get('type') ?? '')
+    const sort = oneOf(SORT_OPTIONS.map((option) => option.value), searchParams.get('sort'))
+    const type = oneOf(TYPES.map((item) => item.key), searchParams.get('type'))
 
     const profile = useApiData(`/api/users/${userId}`)
     const query = new URLSearchParams({ sort: SORT_PARAMS[sort] })
@@ -114,31 +154,29 @@ export default function RatingHistoryPage() {
     const filtered = Boolean(sort || type)
 
     return (
-        <div className={`${PROFILE_CONTAINER} pb-8 pt-2 md:pb-16 md:pt-6`}>
-            <BackButton to={`/users/${userId}`} label={username ?? '프로필'} />
+        <BrowseLayout
+            // 뒤로 줄 대신 제목의 이름이 프로필 링크(아티스트 인기 곡 화면과 같은 방식)
+            title={username ? (
+                <>
+                    <Link to={`/users/${userId}`} className="rounded hover:underline">{username}</Link>
+                    의 평가 기록
+                </>
+            ) : '평가 기록'}
+            mainLabel="평가 목록"
+            filterLabel="평가 기록 조건"
+            filters={(
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
+                    <SegmentedControl label="종류" items={TYPES} value={type} onChange={(value) => update('type', value)} className="sm:shrink-0" />
+                    <FilterBar className="sm:flex-1">
+                        <Select variant="sort" label="정렬" value={sort} options={SORT_OPTIONS} onChange={(value) => update('sort', value)} />
+                    </FilterBar>
+                </div>
+            )}
+        >
+            {profile.state === 'error' && <ErrorNotice className="mb-4">회원 정보를 불러오지 못했습니다.</ErrorNotice>}
 
-            <h1 className="mt-1 text-headline font-bold leading-tight text-mb-text md:mt-2">
-                {username ? `${username}의 평가 기록` : '평가 기록'}
-            </h1>
-            {profile.state === 'error' && <ErrorNotice className="mt-2">회원 정보를 불러오지 못했습니다.</ErrorNotice>}
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Select label="정렬" value={sort} options={SORT_OPTIONS} onChange={(value) => update('sort', value)} className="-ml-2" />
-                <Select label="종류" value={type} options={TYPE_OPTIONS} onChange={(value) => update('type', value)} />
-            </div>
-
-            <section className="mt-3" aria-label="평가 목록" aria-busy={reviews.loading || undefined}>
-                {firstLoading && (
-                    <Card padded={false} className="divide-y divide-mb-border overflow-hidden" aria-hidden="true">
-                        {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-                            <div key={index} className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4">
-                                <Skeleton width={48} height={48} borderRadius={6} />
-                                <Skeleton width={48} height={48} borderRadius={4} />
-                                <span className="flex-1"><Skeleton width="40%" /></span>
-                            </div>
-                        ))}
-                    </Card>
-                )}
+            <div aria-busy={reviews.loading || undefined}>
+                {firstLoading && <RowSkeletons />}
 
                 {reviews.error && reviews.items.length === 0 && (
                     <div className="flex items-center gap-2">
@@ -154,22 +192,29 @@ export default function RatingHistoryPage() {
                 )}
 
                 {reviews.items.length > 0 && (
-                    <Card padded={false} className="overflow-hidden">
-                        <ul className="divide-y divide-mb-border">
-                            {reviews.items.map((review) => <HistoryRow key={review.id} review={review} />)}
-                        </ul>
-                    </Card>
+                    sort === '' ? (
+                        <div className="space-y-8">
+                            {monthsOf(reviews.items).map((month) => (
+                                <section key={month.label} aria-label={month.label}>
+                                    <h2 className="mb-2 text-sm font-semibold text-mb-text-2">{month.label}</h2>
+                                    <ul>{month.rows.map((row) => <HistoryRow key={row.review.id} {...row} />)}</ul>
+                                </section>
+                            ))}
+                        </div>
+                    ) : (
+                        <ul>{reviews.items.map((review) => <HistoryRow key={review.id} review={review} cell={dateCellOf(review)} />)}</ul>
+                    )
                 )}
 
                 {reviews.error && reviews.items.length > 0 && (
                     <ErrorNotice className="mt-3">더 불러오지 못했습니다. 다시 시도해 주세요.</ErrorNotice>
                 )}
                 {!reviews.last && reviews.items.length > 0 && (
-                    <div className="mt-4 flex justify-center">
+                    <div className="mt-6 flex justify-center">
                         <Button variant="secondary" loading={reviews.loading} onClick={reviews.loadMore}>더 보기</Button>
                     </div>
                 )}
-            </section>
-        </div>
+            </div>
+        </BrowseLayout>
     )
 }

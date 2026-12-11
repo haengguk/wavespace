@@ -44,9 +44,13 @@ describe('RatingHistoryPage', () => {
         expect(rows).toHaveLength(2)
         expect(rows[0]).toHaveAccessibleName('앨범 OK Computer, 4.5점 평가, 리뷰 있음')
         expect(rows[0]).toHaveAttribute('href', '/reviews/11')
-        expect(within(rows[0]).getByText('12월')).toBeInTheDocument()
-        // 올해가 아닌 기록은 연도를 붙여 표기
-        expect(within(rows[1]).getByText('24.11')).toBeInTheDocument()
+        expect(within(rows[0]).getByText('4')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { level: 2, name: `${thisYear}년 12월` })).toBeInTheDocument()
+        expect(within(rows[0]).getByText('Radiohead · 앨범')).toBeInTheDocument()
+        // 리뷰 글은 줄 안에서 바로 읽힘
+        expect(within(rows[0]).getByText('좋음')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'needy' })).toHaveAttribute('href', '/users/7')
+        expect(screen.getByRole('heading', { level: 2, name: '2024년 11월' })).toBeInTheDocument()
         expect(rows[1]).toHaveAccessibleName('아티스트 Frank Ocean, 5점 평가')
         expect(api.get).toHaveBeenCalledWith('/api/users/7/reviews?sort=createdAt%2Cdesc', expect.objectContaining({ params: { page: 0, size: 20 } }))
     })
@@ -58,7 +62,39 @@ describe('RatingHistoryPage', () => {
         expect(await screen.findByText('조건에 맞는 평가가 없습니다')).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/users/8/reviews?sort=ratingHalf%2Cdesc&type=ALBUM', expect.anything())
         expect(screen.getByRole('combobox', { name: '정렬 별점 높은순' })).toBeInTheDocument()
-        expect(screen.getByRole('combobox', { name: '종류 앨범' })).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: '앨범' })).toBeChecked()
+    })
+
+    it('같은 날의 둘째 줄부터는 날짜를 비우고, 별점순에서는 줄마다 월까지 보임', async () => {
+        const sameDay = [REVIEWS[0], { ...REVIEWS[0], id: 13, albumTitle: 'Kid A', createdAt: `${thisYear}-12-04T09:00:00` }, { ...REVIEWS[1], id: 14, createdAt: `${thisYear}-12-03T09:00:00` }]
+        mockApi(11, sameDay)
+        const { unmount } = renderHistory(11)
+        const rows = await screen.findAllByRole('link', { name: /점 평가/ })
+        expect(within(rows[0]).getByText('4')).toBeInTheDocument()
+        expect(within(rows[1]).queryByText('4')).not.toBeInTheDocument()
+        expect(within(rows[2]).getByText('3')).toBeInTheDocument()
+        expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+        unmount()
+
+        mockApi(12, [...sameDay, REVIEWS[1]])
+        renderHistory(12, '?sort=high')
+        const sorted = await screen.findAllByRole('link', { name: /점 평가/ })
+        expect(within(sorted[1]).getByText('12월')).toBeInTheDocument()
+        // 올해가 아닌 기록은 연도를 붙여 표기
+        expect(within(sorted[3]).getByText('24.11')).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    })
+
+    it('종류를 바꾸면 주소에 남기고 그 종류만 다시 읽음', async () => {
+        mockApi(10)
+        const { events, getLocation } = renderHistory(10, '?sort=low')
+
+        await events.click(await screen.findByRole('radio', { name: '곡' }))
+        expect(getLocation().search).toBe('?sort=low&type=SONG')
+        expect(api.get).toHaveBeenCalledWith('/api/users/10/reviews?sort=ratingHalf%2Casc&type=SONG', expect.anything())
+
+        await events.click(screen.getByRole('radio', { name: '전체' }))
+        expect(getLocation().search).toBe('?sort=low')
     })
 
     it('모르는 값은 기본값으로 돌리고 평가가 없으면 빈 상태', async () => {
