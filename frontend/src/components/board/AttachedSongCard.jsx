@@ -3,13 +3,13 @@ import { CoverArt } from '../ui'
 
 const SIZED_ARTWORK = /\/\d+x\d+bb\.(jpg|png|webp)$/
 
-// 목록 행마다 큰 blur 필터를 그리지 않도록 8px 썸네일을 늘려 번진 색만 사용. 크기를 바꿀 수 없는 주소만 필터로 흐림
+// 큰 blur 필터를 그리지 않도록 8px 썸네일을 늘려 번진 색만 사용. 크기를 바꿀 수 없는 주소만 필터로 흐림
 function washOf(imageUrl) {
     if (SIZED_ARTWORK.test(imageUrl)) return { src: imageUrl.replace(SIZED_ARTWORK, '/8x8bb.$1'), filter: '' }
     return { src: imageUrl, filter: 'blur-2xl' }
 }
 
-// 글에 첨부한 곡 카드. 목록 행과 글쓰기 화면이 같은 모양을 쓰도록 공유. action은 오른쪽 끝 단추 자리
+// 글쓰기 화면의 첨부한 곡 카드. action은 오른쪽 끝 단추 자리
 export default function AttachedSongCard({ title, artist, imageUrl, action, className = '' }) {
     const wash = imageUrl ? washOf(imageUrl) : null
     return (
