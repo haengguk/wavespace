@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test/render'
 import ListEditorPage from './ListEditorPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('../utils/kick', () => ({ kick: vi.fn() }))
 
 const PICKED = Array.from({ length: 6 }, (_, index) => ({
     type: 'SONG',
@@ -65,6 +66,39 @@ describe('ListEditorPage 항목 저장', () => {
 
         const bar = screen.getByRole('button', { name: '만들기' }).closest('[data-scroll-inset]')
         expect(bar).toHaveAttribute('data-scroll-inset', 'list-bar')
+    })
+
+    it('좁은 화면은 음악·정보 탭으로 나뉘고, 제목 없이 저장하면 정보 탭으로 옮겨 제목에 초점', async () => {
+        const { events } = renderEditor()
+        const musicTab = screen.getByRole('tab', { name: '음악' })
+        expect(musicTab).toHaveAttribute('aria-selected', 'true')
+        const addButton = screen.getByRole('button', { name: /이 리스트에 음악 담기/ })
+        const titleBox = screen.getByRole('textbox', { name: /제목/ })
+        expect(screen.getByRole('tabpanel', { name: '음악' })).toContainElement(addButton)
+        expect(titleBox.closest('section')).toHaveClass('hidden', 'lg:block')
+
+        await events.click(screen.getByRole('button', { name: /이 리스트에 음악 담기/ }))
+        await events.click(screen.getByRole('button', { name: '고른 음악 담기' }))
+        expect(musicTab).toHaveTextContent('음악 6')
+        expect(screen.getAllByText('가수 · 곡')).toHaveLength(6)
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+
+        expect(screen.getByRole('tab', { name: '정보' })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByRole('tabpanel', { name: '정보' })).toContainElement(titleBox)
+        expect(addButton.closest('section')).toHaveClass('hidden')
+        await waitFor(() => expect(titleBox).toHaveFocus())
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('설정 세 가지는 이름과 설명이 따로 읽히는 스위치', async () => {
+        const { events } = renderEditor()
+        const ranked = screen.getByRole('switch', { name: '리스트에 순위 표시' })
+        expect(ranked).toHaveAccessibleDescription('켜면 항목에 1, 2, 3… 번호가 붙고 순서가 순위가 됩니다.')
+        expect(screen.getByRole('switch', { name: '비공개 리스트' })).not.toBeChecked()
+        expect(screen.getByRole('switch', { name: '내 프로필에 고정' })).not.toBeChecked()
+
+        await events.click(screen.getByText('리스트에 순위 표시'))
+        expect(ranked).toBeChecked()
     })
 
     it('새 항목은 동시 4개까지만 추가하고, 끝난 순서와 상관없이 화면 순서대로 순서를 저장', async () => {

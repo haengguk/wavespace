@@ -17,7 +17,8 @@ export const previewTargetOfItem = (item) => {
     }
     return { key: `SONG:${item.itunesId}`, url: `/api/music/previews/songs/${item.itunesId}` }
 }
-export const itemSub = (item) => [TYPE_LABEL[item.type], item.artist].filter(Boolean).join(' · ')
+// 보조 줄은 앱 전체와 같이 '아티스트 · 종류'. 아티스트 항목은 이름이 제목이라 종류만
+export const itemSub = (item) => [item.artist, TYPE_LABEL[item.type]].filter(Boolean).join(' · ')
 
 export const ITEM_SORTS = [
     { key: 'order', label: '리스트 순서' },

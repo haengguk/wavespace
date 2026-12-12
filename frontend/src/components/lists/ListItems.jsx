@@ -4,7 +4,7 @@ import PreviewButton from '../review/PreviewButton'
 import { SubjectArt } from '../ui'
 import { TYPE_LABEL, itemPath, previewTargetOfItem } from './listItemUtils'
 
-const rowSub = (item) => [TYPE_LABEL[item.type], item.artist, item.releaseYear].filter(Boolean).join(' · ')
+const rowSub = (item) => [item.artist, TYPE_LABEL[item.type], item.releaseYear].filter(Boolean).join(' · ')
 
 // 격자 보기: 커버 아래 제목·아티스트·메모(세 줄까지). 다른 커버 격자처럼 왼쪽 정렬.
 // 번호 배지는 순위 리스트를 리스트 순서로 볼 때만(다른 정렬에서는 번호가 뒤섞여 의미 없음). 밝은 커버에서도 읽히도록 반투명 검정 바탕, 어두운 커버에서는 옅은 흰 테두리로 구분.
