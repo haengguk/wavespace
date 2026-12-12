@@ -47,7 +47,8 @@ export default function SwapText({ children, direction = 'up' }) {
             {state.previous !== null && (
                 <span key={`out-${state.tick}`} className="mb-swap-out" aria-hidden="true">{state.previous}</span>
             )}
-            <span key={`in-${state.tick}`} ref={innerRef} className={animating ? 'mb-swap-in' : ''}>{state.shown}</span>
+            {/* 인라인 요소는 ResizeObserver가 크기를 알리지 않아, 숨은 채 처음 그려진 뒤 보일 때 폭을 다시 재도록 인라인 블록 */}
+            <span key={`in-${state.tick}`} ref={innerRef} className={`inline-block ${animating ? 'mb-swap-in' : ''}`}>{state.shown}</span>
         </span>
     )
 }
