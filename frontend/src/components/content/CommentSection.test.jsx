@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
@@ -147,5 +147,82 @@ describe('CommentSection 댓글 접기', () => {
         renderFolded({ route: '/lists/3#comment-7' })
 
         expect(await screen.findByText('댓글 본문 7')).toBeInTheDocument()
+    })
+})
+
+describe('CommentSection 댓글 더 보기 메뉴', () => {
+    const MINE = [
+        { id: 1, content: '내 댓글', username: 'me', userId: 1, likeCount: 0, liked: false, createdAt: '2026-12-01T10:00:00' },
+        { id: 2, content: '남의 댓글', username: 'other', userId: 8, likeCount: 0, liked: false, createdAt: '2026-12-01T11:00:00' },
+        { id: 3, content: '탈퇴한 회원 댓글', username: null, userId: null, likeCount: 0, liked: false, createdAt: '2026-12-01T12:00:00' },
+    ]
+    const renderMenu = (user = { id: 1, username: 'me' }) => {
+        api.get.mockResolvedValue({ data: { content: MINE, last: true } })
+        return renderWithProviders(<CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes />, { user })
+    }
+    const rowOf = async (text) => (await screen.findByText(text)).closest('li')
+    const openMenuIn = async (events, row) => {
+        await events.click(within(row).getByRole('button', { name: '더 보기' }))
+        return screen.getAllByRole('menuitem').map((item) => item.textContent)
+    }
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.put.mockReset()
+        api.delete.mockReset()
+    })
+
+    it('수정·삭제·신고는 단추로 늘어놓지 않고 메뉴에만 둠', async () => {
+        renderMenu()
+        await rowOf('내 댓글')
+
+        expect(screen.queryByRole('button', { name: '수정' })).toBeNull()
+        expect(screen.queryByRole('button', { name: '삭제' })).toBeNull()
+        expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
+        expect(screen.getAllByRole('button', { name: '더 보기' })[0]).toHaveAttribute('aria-haspopup', 'menu')
+    })
+
+    it('내 댓글은 수정·삭제, 삭제는 한 번 더 확인한 뒤 지움', async () => {
+        api.delete.mockResolvedValue({})
+        const { events } = renderMenu()
+        const row = await rowOf('내 댓글')
+
+        expect(await openMenuIn(events, row)).toEqual(['수정', '삭제'])
+        await events.click(screen.getByRole('menuitem', { name: '삭제' }))
+        expect(api.delete).not.toHaveBeenCalled()
+        await events.click(within(row).getByRole('button', { name: '삭제' }))
+
+        expect(api.delete).toHaveBeenCalledWith('/api/board/3/comments/1')
+        await waitFor(() => expect(screen.queryByText('내 댓글')).toBeNull())
+    })
+
+    it('수정을 취소하면 초점이 더 보기 단추로 돌아옴', async () => {
+        const { events } = renderMenu()
+        const row = await rowOf('내 댓글')
+
+        await openMenuIn(events, row)
+        await events.click(screen.getByRole('menuitem', { name: '수정' }))
+        expect(screen.getByRole('textbox', { name: '댓글 수정' })).toHaveFocus()
+        expect(within(row).queryByRole('button', { name: '더 보기' })).toBeNull()
+        await events.click(within(row).getByRole('button', { name: '취소' }))
+
+        expect(within(row).getByRole('button', { name: '더 보기' })).toHaveFocus()
+    })
+
+    it('남의 댓글은 신고만, 고르면 신고 창을 엶', async () => {
+        const { events } = renderMenu()
+        const row = await rowOf('남의 댓글')
+
+        expect(await openMenuIn(events, row)).toEqual(['신고'])
+        await events.click(screen.getByRole('menuitem', { name: '신고' }))
+
+        expect(screen.getByRole('heading', { name: '콘텐츠 신고' })).toBeInTheDocument()
+    })
+
+    it('로그인 전에는 탈퇴한 회원 댓글을 포함해 더 보기 단추가 없음', async () => {
+        renderMenu(null)
+        await rowOf('탈퇴한 회원 댓글')
+
+        expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
     })
 })
