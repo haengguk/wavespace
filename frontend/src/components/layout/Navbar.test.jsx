@@ -101,6 +101,16 @@ describe('Navbar', () => {
         expect(document.getElementById('user-menu')).toBeNull()
     })
 
+    it('커뮤니티 메뉴는 /community로 가고, /board 아래 글 상세에서도 현재 메뉴로 표시', () => {
+        renderWithProviders(<Navbar />, { route: '/board/12' })
+
+        const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
+        const community = within(nav).getByRole('link', { name: '커뮤니티' })
+        expect(community).toHaveAttribute('href', '/community')
+        expect(community).toHaveClass('text-mb-text')
+        expect(within(nav).getByRole('link', { name: '리뷰' })).toHaveClass('text-mb-text-2')
+    })
+
     it('데스크톱 메뉴 링크와 검색 트리거는 44px 높이', () => {
         renderWithProviders(<Navbar />, { route: '/reviews' })
 

@@ -44,9 +44,14 @@ describe('MobileBottomNav', () => {
 
     it('커뮤니티 탭은 데스크톱 커뮤니티와 같이 게시판에서만 현재 위치로 표시', () => {
         const user = { id: 1, username: 'tester' }
-        const { unmount } = renderWithProviders(<MobileBottomNav />, { user, route: '/board/12' })
-        expect(screen.getByRole('link', { name: '커뮤니티' })).toHaveAttribute('aria-current', 'page')
-        unmount()
+        // 목록은 /community, 글 상세·글쓰기는 /board 아래
+        ;['/community', '/board/12'].forEach((route) => {
+            const view = renderWithProviders(<MobileBottomNav />, { user, route })
+            const link = screen.getByRole('link', { name: '커뮤니티' })
+            expect(link).toHaveAttribute('href', '/community')
+            expect(link).toHaveAttribute('aria-current', 'page')
+            view.unmount()
+        })
 
         // 햄버거 메뉴 항목인 리뷰·리스트·공연·세트리스트·회원 화면에서는 어떤 하단 탭도 현재 위치가 아님
         ;['/reviews', '/lists/3', '/concerts', '/setlists/abc', '/members'].forEach((route) => {

@@ -101,7 +101,7 @@ export default function StepTour({ onLeave }) {
                     title="커뮤니티"
                     description="곡을 첨부해 글을 쓰고 다른 리스너와 이야기를 나눌 수 있습니다."
                     linkLabel="커뮤니티"
-                    to="/board"
+                    to="/community"
                     onLeave={onLeave}
                 />
                 <TourCard

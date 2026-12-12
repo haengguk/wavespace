@@ -9,7 +9,7 @@ import { KOPIS_ATTRIBUTION } from '../../utils/concert'
 const LINKS = [
     { name: '음악', to: '/songs' },
     { name: '공연', to: '/concerts' },
-    { name: '커뮤니티', to: '/board' },
+    { name: '커뮤니티', to: '/community' },
     { name: '회원', to: '/members' },
 ]
 const LOGIN_LINK = { name: '로그인', to: '/login' }

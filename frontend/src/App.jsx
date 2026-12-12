@@ -22,7 +22,7 @@ import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
 
 const LandingPage = lazy(() => import('./pages/LandingPage'))
-const BoardPage = lazy(() => import('./pages/BoardPage'))
+const CommunityPage = lazy(() => import('./pages/CommunityPage'))
 const RatingHistoryPage = lazy(() => import('./pages/RatingHistoryPage'))
 const PostWritePage = lazy(() => import('./pages/PostWritePage'))
 const PostDetailPage = lazy(() => import('./pages/PostDetailPage'))
@@ -262,7 +262,9 @@ function App() {
             <Route path="/concerts" element={<ConcertsPage />} />
             <Route path="/concerts/:kopisId" element={<PatternRoute param="kopisId" pattern={KOPIS_ID_PATTERN}><ConcertDetailPage /></PatternRoute>} />
             <Route path="/setlists/:setlistId" element={<PatternRoute param="setlistId" pattern={SETLIST_ID_PATTERN}><SetlistDetailPage /></PatternRoute>} />
-            <Route path="/board" element={<BoardPage />} />
+            <Route path="/community" element={<CommunityPage />} />
+            {/* 예전 목록 주소. 글 상세·글쓰기는 공유 미리보기·신고 링크가 쓰는 /board 아래 그대로 */}
+            <Route path="/board" element={<Navigate to="/community" replace />} />
             <Route
               path="/board/write"
               element={(

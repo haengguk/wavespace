@@ -7,7 +7,7 @@ import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
 // 탭마다 목적지와 같은 범위에서만 활성. 커뮤니티는 데스크톱 '커뮤니티'처럼 게시판만이고,
 // 리뷰·리스트·공연·회원은 햄버거 메뉴 항목이라 하단 탭 활성 없음
 const DISCOVER_PREFIXES = ['/songs', '/dig', '/rankings', '/new-releases', '/albums', '/artists']
-const COMMUNITY_PREFIXES = ['/board']
+const COMMUNITY_PREFIXES = ['/community', '/board']
 
 const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
@@ -80,7 +80,7 @@ export default function MobileBottomNav() {
                     </span>
                     <span>평가</span>
                 </button>
-                <Link to="/board" aria-current={communityActive ? 'page' : undefined} className={TAB_CLASS(communityActive)}>
+                <Link to="/community" aria-current={communityActive ? 'page' : undefined} className={TAB_CLASS(communityActive)}>
                     <MessageSquare className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>커뮤니티</span>
                 </Link>

@@ -134,7 +134,7 @@ export default function PostWritePage() {
             setStatus('done')
             holdTimerRef.current = setTimeout(() => {
                 toast('글을 등록했습니다.')
-                leave(response.data?.id ? `/board/${response.data.id}` : '/board')
+                leave(response.data?.id ? `/board/${response.data.id}` : '/community')
             }, DONE_HOLD_MS)
         } catch (error) {
             logError(error)
@@ -161,7 +161,7 @@ export default function PostWritePage() {
                 {/* data-scroll-inset: 초점이 고정 막대 밑에 가려지지 않도록 그 높이만큼 스크롤 여백 추가(index.css) */}
                 <div data-scroll-inset="write-bar" className="sticky top-16 z-30 border-b border-mb-border bg-mb-surface">
                     <div className="mx-auto grid h-14 max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 md:px-6">
-                        <BackButton to="/board" label="커뮤니티" className="justify-self-start" />
+                        <BackButton to="/community" label="커뮤니티" className="justify-self-start" />
                         <h1 className="text-lead font-semibold text-mb-text">새 글</h1>
                         <SubmitButton
                             status={status}

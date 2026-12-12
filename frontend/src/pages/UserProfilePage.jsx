@@ -91,7 +91,7 @@ function UserProfileView({ userId }) {
                     title={notFound ? '사용자를 찾을 수 없습니다' : '프로필을 불러오지 못했습니다'}
                     description={notFound ? '탈퇴했거나 존재하지 않는 사용자입니다.' : '네트워크 상태를 확인하고 다시 시도해 주세요.'}
                     actionLabel={notFound ? '커뮤니티로' : '다시 시도'}
-                    actionTo={notFound ? '/board' : undefined}
+                    actionTo={notFound ? '/community' : undefined}
                     onAction={notFound ? undefined : () => { setStatus('loading'); setRetryKey((k) => k + 1) }}
                 />
             </div>

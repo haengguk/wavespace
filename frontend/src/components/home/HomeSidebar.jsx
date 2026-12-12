@@ -91,7 +91,7 @@ function RecentPosts() {
     const { data, state } = useApiData(POSTS_URL)
     const posts = pageItems(data)
     return (
-        <Panel title="커뮤니티 최근 글" to="/board" state={state} empty={posts.length === 0}>
+        <Panel title="커뮤니티 최근 글" to="/community" state={state} empty={posts.length === 0}>
             {posts.map((post) => (
                 <li key={post.id}>
                     <Link to={`/board/${post.id}`} className="group flex min-h-[52px] items-center gap-3 py-2">

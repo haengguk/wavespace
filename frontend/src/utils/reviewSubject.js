@@ -62,7 +62,7 @@ const SUBJECTS = {
             to: songKey ? `/songs/${songKey}` : undefined,
             title: review?.songTitle,
             sub: review?.songArtist,
-            artist: artistOf(review?.songArtist),
+            artist: artistOf(review?.songArtist, review?.songItunesArtistId),
             cover: review?.songImageUrl,
             imageShape: 'square',
             isAlbum: false,

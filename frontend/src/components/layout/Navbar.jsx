@@ -20,12 +20,13 @@ import { expectsSession } from '../../utils/sessionHint'
 import LazyCommandPalette from '../search/LazyCommandPalette'
 import { preloadCommandPalette } from '../search/paletteLoader'
 
-// 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림
+// 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림.
+// also는 주소가 달라도 같은 메뉴로 볼 하위 경로(커뮤니티 글 상세·글쓰기는 /board 아래)
 const NAV_LINKS = [
     { name: '리뷰', path: '/reviews' },
     { name: '리스트', path: '/lists' },
     { name: '공연', path: '/concerts' },
-    { name: '커뮤니티', path: '/board' },
+    { name: '커뮤니티', path: '/community', also: '/board/' },
 ]
 // 회원 목록과 관리 화면은 상단 메뉴 줄 대신 프로필 메뉴(데스크톱)와 메뉴 시트(모바일)
 const MEMBERS_LINK = { name: '회원', path: '/members' }
@@ -43,7 +44,6 @@ const ADMIN_LINK = { name: '관리', path: '/admin' }
 // 바탕 상자 없이 글자색만으로 현재 메뉴 표시
 const desktopNavLinkClass = (active) =>
     `mb-tap inline-flex h-11 items-center rounded-lg px-2 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
-const desktopMenuLinkClass = ({ isActive }) => desktopNavLinkClass(isActive)
 const mobileSheetLinkClass = ({ isActive }) =>
     `group flex h-11 items-center gap-3 rounded-md px-3 text-body transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${isActive ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`
 
@@ -237,7 +237,11 @@ export default function Navbar() {
                 <nav aria-label="주요 메뉴" className="hidden items-center gap-3 lg:flex xl:gap-5">
                     <MusicMenu linkClassName={desktopNavLinkClass} />
                     {NAV_LINKS.map((link) => (
-                        <NavLink key={link.path} to={link.path} className={desktopMenuLinkClass}>
+                        <NavLink
+                            key={link.path}
+                            to={link.path}
+                            className={({ isActive }) => desktopNavLinkClass(isActive || Boolean(link.also && location.pathname.startsWith(link.also)))}
+                        >
                             {link.name}
                         </NavLink>
                     ))}
