@@ -15,7 +15,7 @@ import { DeleteConfirm } from '../content/OwnerActions'
 import ReportDialog from '../content/ReportDialog'
 import { Avatar, Button, ErrorNotice, ExpandableComment, IconSwap, LikeIcon, OverflowMenu, RollingNumber, Skeleton, Tooltip, UserLink } from '../ui'
 import MusicEmbed from './MusicEmbed'
-import { showsTitle, titleFor } from './postTitle'
+import { shake } from '../../utils/kick'
 
 const HOT_POST_SCORE = 10
 const ITEM = 'flex gap-3 px-5 py-5 lg:px-6'
@@ -54,18 +54,26 @@ function ShareButton({ url }) {
 }
 
 function EditForm({ post, onSaved, onCancel }) {
-    const [title, setTitle] = useState(() => (showsTitle(post) ? post.title : ''))
+    const [title, setTitle] = useState(post.title || '')
     const [content, setContent] = useState(post.content || '')
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
+    const [titleMissing, setTitleMissing] = useState(false)
+    const titleRef = useRef(null)
 
     const save = async (event) => {
         event.preventDefault()
         if (!content.trim() || saving) return
+        if (!title.trim()) {
+            setTitleMissing(true)
+            titleRef.current?.focus()
+            shake(titleRef.current)
+            return
+        }
         setSaving(true)
         setError('')
         try {
-            const response = await api.put(`/api/board/${post.id}`, { title: titleFor(title, content), content: content.trim() })
+            const response = await api.put(`/api/board/${post.id}`, { title: title.trim(), content: content.trim() })
             onSaved(response.data)
         } catch (err) {
             logError(err)
@@ -76,14 +84,16 @@ function EditForm({ post, onSaved, onCancel }) {
 
     return (
         <form onSubmit={save} className="mb-tile mt-2 !rounded-[14px] p-3.5 transition-shadow focus-within:ring-1 focus-within:ring-black/15">
-            <label htmlFor={`edit-title-${post.id}`} className="sr-only">제목(선택)</label>
+            <label htmlFor={`edit-title-${post.id}`} className="sr-only">제목</label>
             <input
+                ref={titleRef}
                 id={`edit-title-${post.id}`}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => { setTitle(e.target.value); setTitleMissing(false) }}
                 maxLength={255}
-                placeholder="제목 (선택)"
-                className={`${EDIT_FIELD} font-bold md:text-base`}
+                placeholder={titleMissing ? '제목을 입력해 주세요' : '제목'}
+                aria-invalid={titleMissing || undefined}
+                className={`${EDIT_FIELD} font-bold md:text-base ${titleMissing ? 'placeholder:!text-mb-danger' : ''}`}
             />
             <label htmlFor={`edit-content-${post.id}`} className="sr-only">본문</label>
             <textarea
@@ -102,7 +112,7 @@ function EditForm({ post, onSaved, onCancel }) {
     )
 }
 
-// 피드 한 글. 왼쪽 40px 아바타 축, 오른쪽 열에 작성자 줄 → 제목(직접 단 것만) → 본문 네 줄 → 첨부 곡 → 반응이 한 기준선으로 쌓임.
+// 피드 한 글. 왼쪽 40px 아바타 축, 오른쪽 열에 작성자 줄 → 제목 → 본문 네 줄 → 첨부 곡 → 반응이 한 기준선으로 쌓임.
 // 빈 곳을 누르면 글 상세, 안쪽 링크·단추는 각자 동작. 수정은 그 자리에서
 export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     const { user } = useAuth()
@@ -194,7 +204,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
                         <EditForm post={post} onSaved={finishEdit} onCancel={() => finishEdit(null)} />
                     ) : (
                         <>
-                            {showsTitle(post) && (
+                            {post.title && (
                                 <h2 className="mt-1 text-base font-bold leading-snug text-mb-text [overflow-wrap:anywhere]">{post.title}</h2>
                             )}
                             {post.content && (

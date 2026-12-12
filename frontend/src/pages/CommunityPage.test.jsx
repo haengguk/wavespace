@@ -2,10 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { shake } from '../utils/kick'
 import { renderWithProviders } from '../test/render'
 import CommunityPage from './CommunityPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('../utils/kick', () => ({ kick: vi.fn(), shake: vi.fn() }))
 
 const ME = { id: 7, username: 'listener' }
 const POSTS = [
@@ -64,11 +66,11 @@ describe('CommunityPage 피드', () => {
         await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/api/board?sort=likeCount,desc&sort=createdAt,desc', expect.anything()))
     })
 
-    it('직접 단 제목만 보이고, 본문 첫 줄로 채운 제목은 다시 보이지 않음', async () => {
+    it('제목은 본문과 같은 글자로 시작해도 늘 보임', async () => {
         renderPage()
 
         expect(await screen.findByRole('heading', { name: '요즘 이 곡만 반복해서 듣고 있어요' })).toBeInTheDocument()
-        expect(screen.queryByRole('heading', { name: '본문 첫 줄이 제목' })).toBeNull()
+        expect(screen.getByRole('heading', { name: '본문 첫 줄이 제목' })).toBeInTheDocument()
     })
 
     it('첨부한 곡은 곡 화면 링크와 미리듣기 단추가 있는 카드', async () => {
@@ -98,8 +100,16 @@ describe('CommunityPage 피드', () => {
 
         await events.click(within(item).getByRole('button', { name: '더 보기' }))
         await events.click(screen.getByRole('menuitem', { name: '수정' }))
-        expect(within(item).getByRole('textbox', { name: '제목(선택)' })).toHaveValue('')
-        await events.type(within(item).getByRole('textbox', { name: '제목(선택)' }), '새 제목')
+        const title = within(item).getByRole('textbox', { name: '제목' })
+        expect(title).toHaveValue('본문 첫 줄이 제목')
+        await events.clear(title)
+        await events.click(within(item).getByRole('button', { name: '저장' }))
+        expect(api.put).not.toHaveBeenCalled()
+        expect(title).toHaveFocus()
+        expect(title).toHaveAttribute('aria-invalid', 'true')
+        expect(title).toHaveAttribute('placeholder', '제목을 입력해 주세요')
+        await events.type(title, '새 제목')
+        expect(title).not.toHaveAttribute('aria-invalid')
         await events.click(within(item).getByRole('button', { name: '저장' }))
         expect(api.put).toHaveBeenCalledWith('/api/board/502', { title: '새 제목', content: '본문 첫 줄이 제목\n둘째 줄' })
         expect(await screen.findByRole('heading', { name: '새 제목' })).toBeInTheDocument()
@@ -123,23 +133,33 @@ describe('CommunityPage 인라인 글쓰기', () => {
         answer()
     })
 
-    it('입력칸에 들어오면 제목·도구줄이 펼쳐지고, 제목을 비우면 본문 첫 줄로 채워 게시한 글을 맨 위에 더함', async () => {
-        const created = { id: 900, title: 'Wonderwall만 듣는 중', content: 'Wonderwall만 듣는 중\n후렴이 좋아요', createdAt: '2026-12-12T09:00:00', userId: ME.id, username: ME.username, likeCount: 0, commentCount: 0 }
+    it('접힌 칸을 누르면 펼쳐지며 제목으로 가고, 제목 없이 게시하면 제목 줄을 흔들어 알린 뒤 채우면 맨 위에 더함', async () => {
+        const created = { id: 900, title: 'Wonderwall만 듣는 중', content: '후렴이 좋아요', createdAt: '2026-12-12T09:00:00', userId: ME.id, username: ME.username, likeCount: 0, commentCount: 0 }
         api.post.mockResolvedValue({ data: created })
         const { events } = renderPage()
         await itemOf('출근길에 우연히 나왔는데 그대로 한 시간을 반복했습니다.')
-        const title = screen.getByRole('textbox', { name: '제목(선택)', hidden: true })
+        const title = screen.getByRole('textbox', { name: '제목', hidden: true })
         expect(title.closest('[inert]')).not.toBeNull()
 
         await events.click(screen.getByRole('textbox', { name: '본문' }))
         expect(title.closest('[inert]')).toBeNull()
+        await waitFor(() => expect(title).toHaveFocus())
         expect(screen.getByRole('button', { name: '곡 첨부' })).toBeInTheDocument()
-        await events.type(screen.getByRole('textbox', { name: '본문' }), 'Wonderwall만 듣는 중{Shift>}{Enter}{/Shift}후렴이 좋아요')
+        expect(screen.getByRole('button', { name: '게시' })).toBeDisabled()
+        await events.type(screen.getByRole('textbox', { name: '본문' }), '후렴이 좋아요')
+        shake.mockClear()
+        await events.click(screen.getByRole('button', { name: '게시' }))
+        expect(api.post).not.toHaveBeenCalled()
+        expect(shake).toHaveBeenCalledTimes(1)
+        expect(shake.mock.calls[0][0]).toContainElement(title)
+        expect(title).toHaveFocus()
+        expect(title).toHaveAttribute('placeholder', '제목을 입력해 주세요')
+        await events.type(title, 'Wonderwall만 듣는 중')
         await events.click(screen.getByRole('button', { name: '게시' }))
 
-        expect(api.post).toHaveBeenCalledWith('/api/board', { title: 'Wonderwall만 듣는 중', content: 'Wonderwall만 듣는 중\n후렴이 좋아요' })
+        expect(api.post).toHaveBeenCalledWith('/api/board', { title: 'Wonderwall만 듣는 중', content: '후렴이 좋아요' })
         const items = await screen.findAllByRole('article')
-        expect(items[0]).toHaveTextContent('후렴이 좋아요')
+        expect(items[0]).toHaveTextContent('Wonderwall만 듣는 중')
         expect(screen.getByRole('textbox', { name: '본문' })).toHaveValue('')
     })
 

@@ -10,7 +10,7 @@ import UnsavedDialog from '../content/UnsavedDialog'
 import PickDialog from '../profile/PickDialog'
 import { Avatar, Button, ErrorNotice } from '../ui'
 import MusicEmbed from './MusicEmbed'
-import { titleFor } from './postTitle'
+import { shake } from '../../utils/kick'
 
 export const PLACEHOLDER = '요즘 반복해서 듣는 곡이나 음악 이야기를 남겨보세요...'
 const SONG_ONLY = ['SONG']
@@ -33,7 +33,7 @@ function fromPicked(item) {
 }
 
 // 피드 맨 위의 글쓰기. 접혀 있을 때는 아바타 · 안내 문구 · 비활성 '게시' 한 줄이고,
-// 입력칸에 들어오면 제목(선택) · 본문 · 도구줄('곡 첨부' | '취소' · '게시')이 펼쳐짐. 로그인 전에는 누르면 로그인으로
+// 입력칸에 들어오면 제목 · 본문 · 도구줄('곡 첨부' | '취소' · '게시')이 펼쳐짐. 본문이 있으면 게시가 켜지고, 제목이 비었으면 제목 줄을 흔들어 알림. 로그인 전에는 누르면 로그인으로
 export default function InlineComposer({ onPosted }) {
     const { user } = useAuth()
     const navigate = useNavigate()
@@ -46,6 +46,9 @@ export default function InlineComposer({ onPosted }) {
     const [pickerOpen, setPickerOpen] = useState(false)
     const [posting, setPosting] = useState(false)
     const [error, setError] = useState('')
+    const [titleMissing, setTitleMissing] = useState(false)
+    const titleRowRef = useRef(null)
+    const titleRef = useRef(null)
     const contentRef = useRef(null)
     const dirty = title.trim() !== '' || content.trim() !== '' || song !== null
     const { pending, confirmLeave, stay } = useUnsavedGuard(dirty && !posting)
@@ -75,6 +78,14 @@ export default function InlineComposer({ onPosted }) {
         setContent('')
         setSong(null)
         setError('')
+        setTitleMissing(false)
+    }
+
+    // 접힌 줄을 눌러 처음 펼칠 때는 제목부터 쓰도록 초점 이동. 제목 칸은 펼친 뒤에야 inert가 풀려 다음 프레임에 옮김
+    const handleFocus = (event) => {
+        if (open) return
+        setOpen(true)
+        if (event.target === contentRef.current && !title && !content) requestAnimationFrame(() => titleRef.current?.focus())
     }
 
     // 펼친 곳에서 빠져나가도 쓴 것이 없으면 접음. 곡 고르는 창으로 옮겨 간 경우는 그대로
@@ -92,11 +103,18 @@ export default function InlineComposer({ onPosted }) {
     const submit = async (event) => {
         event.preventDefault()
         if (!content.trim() || posting) return
+        if (!title.trim()) {
+            setTitleMissing(true)
+            titleRef.current?.focus()
+            // 제목 칸은 넘친 부분을 자르는 상자 안이라 칸 대신 줄째 흔듦
+            shake(titleRowRef.current)
+            return
+        }
         setPosting(true)
         setError('')
         try {
             const response = await api.post('/api/board', {
-                title: titleFor(title, content),
+                title: title.trim(),
                 content: content.trim(),
                 ...(song && {
                     itunesTrackId: Number(song.itunesTrackId),
@@ -139,20 +157,22 @@ export default function InlineComposer({ onPosted }) {
 
     return (
         <>
-            <form onSubmit={submit} onFocus={() => setOpen(true)} onBlur={handleBlur} onKeyDown={handleKeyDown} className={ROW}>
+            <form onSubmit={submit} onFocus={handleFocus} onBlur={handleBlur} onKeyDown={handleKeyDown} className={ROW}>
                 <div className="flex gap-3">
                     <Avatar name={user.username} path={user.avatarPath} size={40} />
                     <div className="min-w-0 flex-1">
-                        <div className={`${REVEAL} ${reveal}`} inert={!open}>
+                        <div ref={titleRowRef} className={`${REVEAL} ${reveal}`} inert={!open}>
                             <div className="min-h-0 overflow-hidden">
-                                <label htmlFor="composer-title" className="sr-only">제목(선택)</label>
+                                <label htmlFor="composer-title" className="sr-only">제목</label>
                                 <input
+                                    ref={titleRef}
                                     id="composer-title"
                                     value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
+                                    onChange={(e) => { setTitle(e.target.value); setTitleMissing(false) }}
                                     maxLength={TITLE_MAX}
-                                    placeholder="제목 (선택)"
-                                    className={`${FIELD} py-2 font-bold md:text-base`}
+                                    placeholder={titleMissing ? '제목을 입력해 주세요' : '제목'}
+                                    aria-invalid={titleMissing || undefined}
+                                    className={`${FIELD} py-2 font-bold md:text-base ${titleMissing ? 'placeholder:!text-mb-danger' : ''}`}
                                 />
                             </div>
                         </div>
