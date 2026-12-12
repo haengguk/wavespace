@@ -200,12 +200,6 @@ h1[tabindex='-1']:focus-visible {
   animation: mb-grow var(--mb-dur-5) var(--mb-ease-enter);
 }
 
-/* 커버 색이 번진 면 위의 보조 글자·빈 별 외곽선. 회색 대신 반투명 잉크라 바탕 색을 머금고, 커버 번짐 30% 이하에서 각각 4.5:1·3:1 유지 */
-.mb-tint {
-  --mb-text-2: rgb(23 22 20 / 0.72);
-  --mb-input-border: rgb(23 22 20 / 0.55);
-}
-
 /* 장식용 모노그램 이니셜. DOM 텍스트·복사에 섞이지 않도록 의사 요소로 표기 */
 .mb-avatar-initial::before {
   content: attr(data-initial);

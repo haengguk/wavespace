@@ -6,7 +6,7 @@ import AttachedSongCard from '../components/board/AttachedSongCard'
 import UnsavedDialog from '../components/content/UnsavedDialog'
 import PickDialog from '../components/profile/PickDialog'
 import { useToast } from '../context/toastState'
-import { BackButton, Button, ErrorNotice, SubmitButton } from '../components/ui'
+import { BackButton, Button, ErrorNotice, SubmitButton, Tooltip } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { kick } from '../utils/kick'
@@ -69,13 +69,14 @@ export default function PostWritePage() {
     const dirty = status === 'idle' && (title.trim() !== '' || content.trim() !== '')
     const { pending, confirmLeave, stay, leave } = useUnsavedGuard(dirty)
 
-    // 본문 칸은 내용만큼 늘어나 시트 안에서 스크롤이 겹치지 않음
+    // 제목·본문 칸은 내용만큼 늘어나 칸 안에서 스크롤이 생기지 않음. 제목도 글 상세처럼 여러 줄로 줄바꿈
     useLayoutEffect(() => {
-        const field = contentRef.current
-        if (!field) return
-        field.style.height = 'auto'
-        field.style.height = `${field.scrollHeight}px`
-    }, [content])
+        [titleRef.current, contentRef.current].forEach((field) => {
+            if (!field) return
+            field.style.height = 'auto'
+            field.style.height = `${field.scrollHeight}px`
+        })
+    }, [title, content])
 
     const errors = {
         title: !title.trim() ? '제목을 입력해 주세요.' : '',
@@ -149,15 +150,23 @@ export default function PostWritePage() {
         formRef.current?.requestSubmit()
     }
 
-    // 시트의 빈 곳을 눌러도 본문에 이어 쓰도록 초점 이동
+    // 쓰는 영역의 빈 곳을 눌러도 본문에 이어 쓰도록 초점 이동
     const focusBody = (event) => {
         if (event.target === event.currentTarget) contentRef.current?.focus()
+    }
+
+    // 제목은 한 문단이라 Enter는 줄바꿈 대신 본문으로
+    const handleTitleKeyDown = (event) => {
+        if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        contentRef.current?.focus()
     }
 
     // 대화상자는 폼 밖에 두어 검색칸의 Enter가 글 등록으로 이어지지 않음
     return (
         <>
-            <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="pb-16">
+            {/* 도구줄이 화면 아래에 붙도록 상단 막대·재생 막대를 뺀 높이를 채움 */}
+            <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="flex min-h-[calc(100dvh-4rem-var(--mb-player-h))] flex-col">
                 {/* data-scroll-inset: 초점이 고정 막대 밑에 가려지지 않도록 그 높이만큼 스크롤 여백 추가(index.css) */}
                 <div data-scroll-inset="write-bar" className="sticky top-16 z-30 border-b border-mb-border bg-mb-surface">
                     <div className="mx-auto grid h-14 max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 md:px-6">
@@ -169,88 +178,81 @@ export default function PostWritePage() {
                             loadingLabel="등록 중"
                             doneLabel="등록됨"
                             aria-keyshortcuts="Control+Enter Meta+Enter"
-                            className="justify-self-end"
+                            size="sm"
+                            className="justify-self-end px-4 !text-sm"
                         />
                     </div>
                 </div>
 
-                <div className="mx-auto max-w-[760px] px-4 pt-6 md:px-6">
-                    <div className="flex min-h-[calc(100dvh-64px-56px-24px-64px)] flex-col rounded-lg border border-mb-border/80 bg-mb-surface">
-                        <div className="flex flex-1 cursor-text flex-col px-5 pb-6 pt-6 sm:px-8 sm:pt-8" onClick={focusBody}>
-                            {song && (
-                                <AttachedSongCard
-                                    key={songKey}
-                                    title={song.title}
-                                    artist={song.artist}
-                                    imageUrl={song.imageUrl?.replace('100x100', '200x200')}
-                                    className={`mb-6 cursor-default ${songKey > 0 ? 'mb-attach-in' : ''}`}
-                                    action={(
-                                        <button
-                                            type="button"
-                                            onClick={() => setSong(null)}
-                                            aria-label={`첨부한 곡 ${song.title} 빼기`}
-                                            className="flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface hover:text-mb-text"
-                                        >
-                                            <X className="h-5 w-5" aria-hidden="true" />
-                                        </button>
-                                    )}
-                                />
+                {/* 종이 없이 흰 바탕에 바로 씀. 글 상세와 같은 열 폭·글자 크기라 쓰는 모습이 올라갈 모습과 같음 */}
+                <div className="mx-auto flex w-full max-w-[760px] flex-1 cursor-text flex-col px-5 pb-10 pt-8 md:px-6 md:pt-12" onClick={focusBody}>
+                    {song && (
+                        <AttachedSongCard
+                            key={songKey}
+                            title={song.title}
+                            artist={song.artist}
+                            imageUrl={song.imageUrl?.replace('100x100', '200x200')}
+                            className={`mb-8 cursor-default ${songKey > 0 ? 'mb-attach-in' : ''}`}
+                            action={(
+                                <Tooltip label="빼기">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSong(null)}
+                                        aria-label={`첨부한 곡 ${song.title} 빼기`}
+                                        className="relative flex h-8 w-8 items-center justify-center rounded-full text-mb-text-2 transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+                                    >
+                                        <X className="h-[18px] w-[18px]" aria-hidden="true" />
+                                    </button>
+                                </Tooltip>
                             )}
+                        />
+                    )}
 
-                            <label htmlFor="post-title" className="sr-only">제목</label>
-                            <input
-                                id="post-title"
-                                ref={titleRef}
-                                type="text"
-                                value={title}
-                                maxLength={TITLE_MAX}
-                                onChange={(event) => setTitle(event.target.value)}
-                                aria-invalid={attempted && Boolean(errors.title)}
-                                aria-describedby={attempted && errors.title ? 'post-title-error' : undefined}
-                                autoComplete="off"
-                                placeholder="제목"
-                                className="-mx-1 w-full rounded bg-transparent px-1 text-headline-sm font-bold leading-tight text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mb-accent sm:text-headline"
-                            />
-                            {attempted && <ErrorNotice id="post-title-error" className="mt-2">{errors.title}</ErrorNotice>}
+                    <label htmlFor="post-title" className="sr-only">제목</label>
+                    <textarea
+                        id="post-title"
+                        ref={titleRef}
+                        rows={1}
+                        value={title}
+                        maxLength={TITLE_MAX}
+                        onChange={(event) => setTitle(event.target.value.replace(/\n/g, ' '))}
+                        onKeyDown={handleTitleKeyDown}
+                        aria-invalid={attempted && Boolean(errors.title)}
+                        aria-describedby={attempted && errors.title ? 'post-title-error' : undefined}
+                        autoComplete="off"
+                        placeholder="제목"
+                        className="w-full resize-none overflow-hidden bg-transparent text-headline font-bold leading-tight tracking-[-0.03em] text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-display-md"
+                    />
+                    {attempted && <ErrorNotice id="post-title-error" className="mt-2">{errors.title}</ErrorNotice>}
 
-                            <div className="my-5 h-px bg-mb-border" aria-hidden="true" />
+                    <label htmlFor="post-content" className="sr-only">본문</label>
+                    {/* 본문 칸은 최소 높이가 커서 오류를 입력 위치 바로 위에 둠 */}
+                    {attempted && <ErrorNotice id="post-content-error" className="mt-4">{errors.content}</ErrorNotice>}
+                    <textarea
+                        id="post-content"
+                        ref={contentRef}
+                        value={content}
+                        onChange={(event) => setContent(event.target.value)}
+                        aria-invalid={attempted && Boolean(errors.content)}
+                        aria-describedby={attempted && errors.content ? 'post-content-error' : undefined}
+                        rows={8}
+                        placeholder={song ? '이 곡에 대한 이야기를 자유롭게 적어 보세요.' : '요즘 듣는 음악, 추천하고 싶은 앨범을 자유롭게 적어 보세요.'}
+                        className="mt-4 min-h-[200px] w-full resize-none overflow-hidden bg-transparent text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus:outline-none"
+                    />
+                    <ErrorNotice className="mt-4">{submitError}</ErrorNotice>
+                </div>
 
-                            <label htmlFor="post-content" className="sr-only">본문</label>
-                            {/* 본문 칸은 최소 높이가 커서 오류를 입력 위치 바로 위에 둠 */}
-                            {attempted && <ErrorNotice id="post-content-error" className="mb-2">{errors.content}</ErrorNotice>}
-                            <textarea
-                                id="post-content"
-                                ref={contentRef}
-                                value={content}
-                                onChange={(event) => setContent(event.target.value)}
-                                aria-invalid={attempted && Boolean(errors.content)}
-                                aria-describedby={attempted && errors.content ? 'post-content-error' : undefined}
-                                rows={8}
-                                placeholder={song ? '이 곡에 대한 이야기를 자유롭게 적어 보세요.' : '요즘 듣는 음악, 추천하고 싶은 앨범을 자유롭게 적어 보세요.'}
-                                className="-mx-1 min-h-[200px] w-full resize-none overflow-hidden rounded bg-transparent px-1 text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mb-accent"
-                            />
-                        </div>
-
-                        <ErrorNotice className="px-5 pb-3 sm:px-8">{submitError}</ErrorNotice>
-
-                        <div data-scroll-inset="write-tools" className="sticky bottom-[var(--mb-player-h)] flex items-center justify-between gap-3 rounded-b-lg border-t border-mb-border bg-mb-surface px-3 py-2 sm:px-6">
-                            <Button ref={attachRef} variant="secondary" onClick={openPicker} aria-haspopup="dialog">
-                                <Music className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
-                                {song ? '곡 바꾸기' : '곡 첨부'}
-                            </Button>
-                            <SubmitButton
-                                status={status}
-                                label="등록"
-                                loadingLabel="등록 중"
-                                doneLabel="등록됨"
-                                className="sm:hidden"
-                            />
-                            <p className="hidden items-center gap-1 text-sm text-mb-text-2 sm:flex">
-                                <kbd className="mb-kbd">{MOD_KEY}</kbd>
-                                <kbd className="mb-kbd">Enter</kbd>
-                                <span className="ml-1">등록</span>
-                            </p>
-                        </div>
+                <div data-scroll-inset="write-tools" className="sticky bottom-[var(--mb-player-h)] z-20 border-t border-mb-border bg-mb-surface py-2">
+                    <div className="mx-auto flex max-w-[760px] items-center justify-between gap-3 px-3 md:px-6">
+                        <Button ref={attachRef} variant="secondary" onClick={openPicker} aria-haspopup="dialog">
+                            <Music className="h-4 w-4" aria-hidden="true" />
+                            {song ? '곡 바꾸기' : '곡 첨부'}
+                        </Button>
+                        <p className="hidden items-center gap-1 text-sm text-mb-text-2 sm:flex">
+                            <kbd className="mb-kbd">{MOD_KEY}</kbd>
+                            <kbd className="mb-kbd">Enter</kbd>
+                            <span className="ml-1">등록</span>
+                        </p>
                     </div>
                 </div>
             </form>
