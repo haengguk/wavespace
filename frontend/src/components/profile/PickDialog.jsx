@@ -84,20 +84,22 @@ export default function PickDialog({
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
-                {/* 검색 팔레트와 같이 포커스 고리는 입력 행 안쪽에 표시. 창 좌우 가장자리에 붙어 바깥 고리는 잘림 */}
-                <div className="flex items-center gap-3 border-b border-mb-border pl-5 pr-2 has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[-2px] has-[input:focus-visible]:outline-mb-accent">
-                    <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
-                    <input
-                        type="text"
-                        ref={inputRef}
-                        aria-label={searchLabel}
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder={placeholder}
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="h-12 min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
-                    />
+                {/* 공용 입력 모양: 회색 면 하나에 검색 아이콘과 입력칸, 포커스는 면의 옅은 고리 */}
+                <div className="border-b border-mb-border px-4 pb-3 pt-2">
+                    <label className="flex h-11 cursor-text items-center gap-2.5 rounded-[12px] bg-mb-surface-2 px-3.5 ring-1 ring-transparent transition-shadow focus-within:ring-black/15">
+                        <Search className="h-[18px] w-[18px] shrink-0 text-mb-text-2" aria-hidden="true" />
+                        <input
+                            type="text"
+                            ref={inputRef}
+                            aria-label={searchLabel}
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={placeholder}
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="h-full min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus:outline-none"
+                        />
+                    </label>
                 </div>
 
                 <div className="min-h-[200px] flex-1 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]" aria-busy={stale || undefined}>
