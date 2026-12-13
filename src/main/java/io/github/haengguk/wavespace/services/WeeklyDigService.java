@@ -161,6 +161,14 @@ public class WeeklyDigService {
         return getCurrent(userId);
     }
 
+    // 홈 머리용. 배치가 만들지 못한 회원(가입 직후·월요일 뒤 첫 방문)도 이번 주 탭을 열지 않고 다음 곡이 보이도록
+    // 묶음을 보장한 뒤 요약을 돌려줌. 미리듣기 확인이 없어 외부 호출 없음. 만든 주체는 탭 열기와 같은 OPEN
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public WeeklyDigSummaryDto prepareSummary(Long userId) {
+        ensureCurrent(userId, WeeklyDigCreatedBy.OPEN);
+        return getSummary(userId);
+    }
+
     // 미리듣기 확인에 외부 호출이 있어 트랜잭션 없이 조회만. 남은 곡이 없으면 iTunes를 부르지 않음
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public WeeklyDigResponseDto getCurrent(Long userId) {

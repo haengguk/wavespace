@@ -421,6 +421,40 @@ class WeeklyDigApiIntegrationTests {
     }
 
     @Test
+    void 홈의_준비_요청은_외부_호출_없이_묶음을_만들어_요약을_돌려주고_다시_불러도_묶음은_하나다() throws Exception {
+        User me = user("weekly-prepare");
+        for (int i = 0; i < 6; i++) {
+            chartSong("차트 곡 " + i);
+        }
+
+        JsonNode first = prepare(me);
+        JsonNode again = prepare(me);
+
+        assertThat(first.get("status").asText()).isEqualTo("READY");
+        assertThat(first.get("total").asInt()).isGreaterThanOrEqualTo(5);
+        assertThat(first.get("songs")).isNotEmpty();
+        assertThat(again.get("total").asInt()).isEqualTo(first.get("total").asInt());
+        assertThat(summary(me).get("status").asText()).isEqualTo("READY");
+        assertThat(jdbc.queryForList("SELECT created_by FROM weekly_digs WHERE user_id = ?", String.class,
+                me.getId())).containsExactly("OPEN");
+        verifyNoInteractions(itunesClient);
+    }
+
+    @Test
+    void 후보가_모자라면_준비_요청도_묶음을_만들지_않고_NONE이다() throws Exception {
+        User me = user("weekly-prepare-few");
+        for (int i = 0; i < 4; i++) {
+            chartSong("차트 곡 " + i);
+        }
+
+        JsonNode none = prepare(me);
+
+        assertThat(none.get("status").asText()).isEqualTo("NONE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM weekly_digs WHERE user_id = ?", Integer.class,
+                me.getId())).isZero();
+    }
+
+    @Test
     void 아직_묶음이_없으면_조회와_요약은_NONE이다() throws Exception {
         User me = user("weekly-none");
 
@@ -598,6 +632,14 @@ class WeeklyDigApiIntegrationTests {
 
     private JsonNode create(User user) throws Exception {
         String body = mockMvc.perform(post("/api/dig/weekly")
+                        .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body);
+    }
+
+    private JsonNode prepare(User user) throws Exception {
+        String body = mockMvc.perform(post("/api/dig/weekly/prepare")
                         .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId())))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

@@ -102,6 +102,13 @@ public class DigController {
         return ResponseEntity.ok(weeklyDigService.getSummary(authUser.id()));
     }
 
+    // 홈 머리용 멱등 요청. 요약이 NONE일 때 화면이 한 번 부름. 묶음이 없으면 만들고(외부 호출 없음) 요약을 돌려주며,
+    // 후보가 모자라면 만들지 않고 NONE
+    @PostMapping("/weekly/prepare")
+    public ResponseEntity<WeeklyDigSummaryDto> prepareWeeklySummary(@AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(weeklyDigService.prepareSummary(authUser.id()));
+    }
+
     @GetMapping("/saved")
     public ResponseEntity<Page<DigSavedSongDto>> getSaved(
             @RequestParam(value = "page", defaultValue = "0") int page,

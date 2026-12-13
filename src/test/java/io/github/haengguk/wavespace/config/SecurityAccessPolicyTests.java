@@ -718,6 +718,25 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 홈의_주간_디깅_준비는_로그인과_이메일_인증이_필요하다() throws Exception {
+        mockMvc.perform(post("/api/dig/weekly/prepare"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(post("/api/dig/weekly/prepare").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verifyNoInteractions(weeklyDigService);
+
+        UsernamePasswordAuthenticationToken verified = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(post("/api/dig/weekly/prepare").with(authentication(verified))).andExpect(status().isOk());
+        verify(weeklyDigService).prepareSummary(5L);
+    }
+
+    @Test
     void 주간_디깅_조회와_요약은_로그인이_필요하고_이메일_인증_전에도_볼_수_있다() throws Exception {
         mockMvc.perform(get("/api/dig/weekly/current"))
                 .andExpect(status().isUnauthorized())
