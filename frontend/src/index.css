@@ -19,6 +19,8 @@
     --mb-input-border: var(--mb-input-line);
     --mb-text: #111111;
     --mb-text-2: #6e6e73;
+    /* 꺼진 주 단추 글자 전용. 읽히는 글자에는 쓰지 않음 */
+    --mb-text-3: #8e8e93;
     --mb-accent: #111111;
     --mb-accent-hover: #000000;
     --mb-accent-soft: #f5f5f7;

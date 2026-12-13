@@ -32,6 +32,7 @@ export default {
           "input-border": "var(--mb-input-border)",
           text: "var(--mb-text)",
           "text-2": "var(--mb-text-2)",
+          "text-3": "var(--mb-text-3)",
           accent: "var(--mb-accent)",
           "accent-hover": "var(--mb-accent-hover)",
           "accent-soft": "var(--mb-accent-soft)",

@@ -29,7 +29,11 @@ export default function Button({
     children,
     ...rest
 }) {
-    const classes = `mb-tap inline-flex ${SIZES[size]} items-center justify-center gap-2 whitespace-nowrap rounded-full text-title font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`
+    // 꺼진 주 단추는 검정을 흐리지 않고 연회색 채움 + 흐린 글자. 저장 중(loading)은 검정 유지
+    const dim = variant === 'primary' && disabled && !loading
+        ? 'disabled:bg-mb-surface-2 disabled:text-mb-text-3'
+        : 'disabled:opacity-50'
+    const classes = `mb-tap inline-flex ${SIZES[size]} items-center justify-center gap-2 whitespace-nowrap rounded-full text-title font-semibold disabled:cursor-not-allowed ${dim} ${VARIANTS[variant]} ${className}`
 
     if (to) {
         return (
