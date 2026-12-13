@@ -56,4 +56,13 @@ describe('CohortTable', () => {
         expect(within(rows[1]).getAllByText('기록 없음')).toHaveLength(6)
         expect(within(rows[2]).getByText('30%')).toBeInTheDocument()
     })
+
+    it('가장 진한 칸(50% 이상)만 흰 글자로 대비 유지', () => {
+        render(<CohortTable cohorts={[
+            { week: '2026-11-23', size: 10, cells: [{ k: 1, returned: 6, ratio: 0.6 }, { k: 2, returned: 4, ratio: 0.4 }] },
+        ]} />)
+
+        expect(screen.getByText('60%')).toHaveClass('text-white')
+        expect(screen.getByText('40%')).toHaveClass('text-mb-text')
+    })
 })

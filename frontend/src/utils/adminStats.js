@@ -49,7 +49,8 @@ export const formatCount = (value) => Number(value ?? 0).toLocaleString('ko-KR')
 // 적은 표본은 비율 대신 n/N
 export const formatShare = ({ count, of, ratio }) => (ratio == null ? `${count}/${of}` : `${Math.round(ratio * 100)}%`)
 
-// 코발트 진하기 5단계(0·10·25·45·70%). 글자는 모든 단계에서 본문색(70% 위 6.2:1)
+// 강조색(검정) 진하기 5단계(0·10·25·45·70%), 바탕은 표를 감싼 회색 타일 색이라 0%는 타일과 같음.
+// 글자는 70% 단계만 흰색(7.4:1), 나머지는 본문색(45%에서 5.7:1)
 export const INTENSITY_STEPS = [0, 0.1, 0.25, 0.45, 0.7]
 export const intensityStep = (share) => {
     if (!share || share <= 0) return 0
@@ -58,4 +59,4 @@ export const intensityStep = (share) => {
     if (share < 0.5) return 3
     return 4
 }
-export const intensityColor = (step) => `color-mix(in srgb, var(--mb-accent) ${INTENSITY_STEPS[step] * 100}%, var(--mb-surface))`
+export const intensityColor = (step) => `color-mix(in srgb, var(--mb-accent) ${INTENSITY_STEPS[step] * 100}%, var(--mb-fill))`

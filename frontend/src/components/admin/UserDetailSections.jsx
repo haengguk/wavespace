@@ -104,7 +104,7 @@ export function ActivityCard({ user, thisYear }) {
     ]
     return (
         <div className={`${CARD} overflow-hidden`}>
-            <StatTriplet variant="panel" items={items} className="rounded-none border-b border-mb-border" />
+            <StatTriplet variant="panel" items={items} className="rounded-none border-b-2 border-mb-bg" />
             <h3 className="px-4 pt-4 text-title font-semibold text-mb-text md:px-5">최근 작성 {recentWritings.length > 0 && <span className="font-normal text-mb-text-2">{recentWritings.length}개</span>}</h3>
             {recentWritings.length === 0
                 ? <p className="px-4 pb-5 pt-2 text-sm text-mb-text-2 md:px-5">아직 쓴 글이 없습니다</p>
