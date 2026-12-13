@@ -38,7 +38,7 @@ describe('SocialLoginButtons', () => {
         useSocialProviders.mockReturnValue(['google', 'kakao'])
         const { container } = render(<SocialLoginButtons redirect="/" />)
 
-        expect(screen.getByRole('link', { name: '구글로 계속하기' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '구글 로그인' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '카카오 로그인' })).toBeInTheDocument()
         expect(placeholders(container)).toHaveLength(0)
         expect(localStorage.getItem(COUNT_KEY)).toBe('2')

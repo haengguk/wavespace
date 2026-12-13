@@ -5,16 +5,18 @@ import { socialStartUrl } from '../../utils/socialLogin'
 import { Skeleton } from '../ui'
 import { GoogleMark, KakaoSymbol } from './SocialMarks'
 
-const BUTTON = 'block h-12 w-full overflow-hidden rounded-lg'
+// 모서리는 카카오 가이드의 12px에 맞추고 회색 면 입력칸과 같은 값으로 통일
+const BUTTON = 'block h-12 w-full overflow-hidden rounded-xl'
 
+// 구글 공식 Neutral 테마(채우기 #F2F2F2, 테두리 없음). 문구는 네이버·카카오와 같은 '… 로그인' 꼴로 현지화
 function GoogleButton({ href }) {
     return (
         <a
             href={href}
-            className={`${BUTTON} flex items-center justify-center gap-2.5 border border-[var(--social-google-border)] bg-[var(--social-google-fill)] px-3 text-body font-medium text-[var(--social-google-text)] transition-colors hover:bg-[var(--social-google-hover)] active:bg-[var(--social-google-press)]`}
+            className={`${BUTTON} flex items-center justify-center gap-2.5 bg-[var(--social-google-fill)] px-3 text-body font-medium text-[var(--social-google-text)] transition-colors hover:bg-[var(--social-google-hover)] active:bg-[var(--social-google-press)]`}
         >
             <GoogleMark />
-            구글로 계속하기
+            구글 로그인
         </a>
     )
 }
@@ -28,7 +30,7 @@ function NaverButton({ href }) {
     )
 }
 
-// 카카오 디자인 가이드 수치(노란 바탕, 검정 심볼, 85% 검정 문구)로 직접 그림
+// 카카오 디자인 가이드 수치(노란 바탕, 검정 심볼, 85% 검정 문구, 12px 모서리)로 직접 그림. 문구는 가이드가 정한 '카카오 로그인'만
 function KakaoButton({ href }) {
     return (
         <a
@@ -91,7 +93,7 @@ export default function SocialLoginButtons({ redirect }) {
             <div aria-hidden="true">
                 <div className="mt-5 flex flex-col gap-2">
                     {Array.from({ length: expected }, (_, index) => (
-                        <Skeleton key={index} height={48} borderRadius={8} inline containerClassName="flex" />
+                        <Skeleton key={index} height={48} borderRadius={12} inline containerClassName="flex" />
                     ))}
                 </div>
                 <Divider />
