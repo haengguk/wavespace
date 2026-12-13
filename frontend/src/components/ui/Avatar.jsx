@@ -1,16 +1,6 @@
 import { useState } from 'react'
+import { avatarTone } from '../../utils/avatarTone'
 import { mediaUrl } from '../../utils/media'
-
-// index.css의 10쌍 고대비 아바타 데이터 색(--mb-avatar-*)
-const TONES = ['blue', 'violet', 'pink', 'orange', 'amber', 'green', 'teal', 'cyan', 'rose', 'indigo']
-
-const toneFor = (name) => {
-    let hash = 0
-    for (let i = 0; i < name.length; i += 1) {
-        hash = (hash * 31 + name.charCodeAt(i)) >>> 0
-    }
-    return TONES[hash % TONES.length]
-}
 
 const initialOf = (name) => {
     const trimmed = typeof name === 'string' ? name.trim() : ''
@@ -37,7 +27,7 @@ export default function Avatar({ name = '', path = null, photoUrl = null, title,
     const [failedSrc, setFailedSrc] = useState(null)
     const showPhoto = src !== null && failedSrc !== src
     const initial = initialOf(name)
-    const tone = initial ? toneFor(name.trim()) : null
+    const tone = initial ? avatarTone(name.trim()) : null
     const containerStyle = {
         ...(sized ? { width: size, height: size } : {}),
         ...(tone
