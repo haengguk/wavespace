@@ -3,14 +3,16 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
 import { SITE_NAME } from '../brand'
 import UnsavedDialog from '../components/content/UnsavedDialog'
-import OnboardingLayout, { TOTAL_STEPS } from '../components/onboarding/OnboardingLayout'
+import OnboardingLayout, { OnboardingTopBar, TOTAL_STEPS } from '../components/onboarding/OnboardingLayout'
 import StepGenres from '../components/onboarding/StepGenres'
 import StepCommunity from '../components/onboarding/StepCommunity'
 import StepProfile from '../components/onboarding/StepProfile'
 import StepRate from '../components/onboarding/StepRate'
 import StepTour from '../components/onboarding/StepTour'
 import StepWelcome from '../components/onboarding/StepWelcome'
+import { moodOf } from '../components/onboarding/genreMood'
 import { EmptyState, Skeleton } from '../components/ui'
+import { avatarColors } from '../utils/avatarTone'
 import { logError } from '../utils/logError'
 
 const STEP_TITLES = ['환영', '프로필', '장르 선택', '첫 평가', '커뮤니티', '둘러보기']
@@ -32,6 +34,8 @@ export default function OnboardingPage() {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const [leaveAsk, setLeaveAsk] = useState(false)
+    // 장르·평가 단계가 고른 것에 맞춰 바꾼 광원 색. 그 단계에 있을 때만 씀
+    const [glowOverride, setGlowOverride] = useState({ step: null, colors: null })
     const saveRef = useRef(null)
     const dirtyRef = useRef(false)
     const errorRef = useRef(null)
@@ -70,29 +74,36 @@ export default function OnboardingPage() {
     }, [loadState])
 
     const updateMe = useCallback((patch) => setMe((prev) => ({ ...prev, ...patch })), [])
+    const setGlowFor = useCallback((target, colors) => setGlowOverride({ step: target, colors }), [])
 
     if (!step) return <Navigate to="/welcome/1" replace />
 
     if (loadState === 'loading') {
         return (
-            <div className="mx-auto max-w-[1120px] px-4 pt-16 md:px-6" aria-busy="true">
-                <Skeleton height={240} borderRadius={12} />
-            </div>
+            <>
+                <OnboardingTopBar />
+                <div className="mx-auto max-w-[1120px] px-4 pt-10 md:px-6" aria-busy="true">
+                    <Skeleton height={240} borderRadius={12} />
+                </div>
+            </>
         )
     }
 
     if (loadState === 'error') {
         return (
-            <div ref={errorRef} className="mx-auto max-w-[560px] px-4 pt-16 md:px-6">
-                <EmptyState
-                    titleAs="h1"
-                    role="alert"
-                    title="온보딩을 불러오지 못했습니다"
-                    description="네트워크 상태를 확인하고 다시 시도해 주세요."
-                    actionLabel="다시 시도"
-                    onAction={() => { setLoadState('loading'); setRetryKey((key) => key + 1) }}
-                />
-            </div>
+            <>
+                <OnboardingTopBar />
+                <div ref={errorRef} className="mx-auto max-w-[560px] px-4 pt-10 md:px-6">
+                    <EmptyState
+                        titleAs="h1"
+                        role="alert"
+                        title="온보딩을 불러오지 못했습니다"
+                        description="네트워크 상태를 확인하고 다시 시도해 주세요."
+                        actionLabel="다시 시도"
+                        onAction={() => { setLoadState('loading'); setRetryKey((key) => key + 1) }}
+                    />
+                </div>
+            </>
         )
     }
 
@@ -145,6 +156,13 @@ export default function OnboardingPage() {
     }
 
     const stepProps = { me, updateMe, saveRef, dirtyRef }
+    // 기본 광원: 앞 단계는 아바타 색, 장르를 고른 뒤로는 앞의 두 장르 색
+    const avatarInk = avatarColors(me.username).glow
+    const [firstGenre, secondGenre] = me.preferredGenres || []
+    const baseGlow = step <= 2 || !firstGenre
+        ? [avatarInk, firstGenre ? moodOf(firstGenre).glow : avatarInk]
+        : [moodOf(firstGenre).glow, secondGenre ? moodOf(secondGenre).glow : avatarInk]
+    const glow = glowOverride.step === step && glowOverride.colors ? glowOverride.colors : baseGlow
     const nextLabel = singleStepEdit
         ? '저장'
         : step === TOTAL_STEPS ? (revisit ? '프로필로 돌아가기' : '시작하기') : '다음'
@@ -175,14 +193,15 @@ export default function OnboardingPage() {
                 error={error}
                 laterLabel={singleStepEdit ? '취소' : '나중에 하기'}
                 onLater={requestLater}
+                glow={glow}
             >
                 <div key={step} className={direction === 'prev' ? 'mb-step-in-prev' : 'mb-step-in-next'}>
                     {step === 1 && <StepWelcome me={me} />}
                     {step === 2 && <StepProfile {...stepProps} />}
-                    {step === 3 && <StepGenres {...stepProps} singleStep={singleStepEdit} />}
-                    {step === 4 && <StepRate me={me} />}
+                    {step === 3 && <StepGenres {...stepProps} singleStep={singleStepEdit} onGlow={(colors) => setGlowFor(3, colors)} />}
+                    {step === 4 && <StepRate me={me} onGlow={(colors) => setGlowFor(4, colors)} />}
                     {step === 5 && <StepCommunity onSkip={() => goTo(step + 1, 'next')} />}
-                    {step === 6 && <StepTour onLeave={leave} />}
+                    {step === 6 && <StepTour me={me} onLeave={leave} />}
                 </div>
             </OnboardingLayout>
 

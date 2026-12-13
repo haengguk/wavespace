@@ -931,19 +931,41 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   to { opacity: 0; }
 }
 
-/* 온보딩: 단계 전환은 들어오는 쪽만 움직이고, 진행선은 채워지는 방향으로 늘어난다 */
+/* 온보딩: 단계 전환은 들어오는 쪽만 20px 미끄러지며 나타나고, 진행선은 채워지는 방향으로 늘어난다 */
 @keyframes mb-step-in-next {
-  from { opacity: 0; transform: translateX(12px); }
+  from { opacity: 0; transform: translateX(20px); }
   to { opacity: 1; transform: none; }
 }
 
 @keyframes mb-step-in-prev {
-  from { opacity: 0; transform: translateX(-12px); }
+  from { opacity: 0; transform: translateX(-20px); }
   to { opacity: 1; transform: none; }
 }
 
-.mb-step-in-next { animation: mb-step-in-next var(--mb-dur-4) var(--mb-ease-enter) both; }
-.mb-step-in-prev { animation: mb-step-in-prev var(--mb-dur-4) var(--mb-ease-enter) both; }
+.mb-step-in-next { animation: mb-step-in-next 380ms var(--mb-spring-fade) both; }
+.mb-step-in-prev { animation: mb-step-in-prev 380ms var(--mb-spring-fade) both; }
+
+/* 온보딩 첫 화면 표지 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리.
+   멀수록 작고 낮고 더 기울어짐. 휴대폰은 바깥 두 장(data-outer) 숨김 */
+.mb-cover-arc { position: relative; height: 104px; }
+.mb-cover-arc > * {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(104px - var(--d) * 17px);
+  height: calc(104px - var(--d) * 17px);
+  transform: translateX(calc(-50% + var(--i) * 50px)) translateY(calc(var(--d) * var(--d) * 3px)) rotate(calc(var(--i) * 4deg));
+}
+.mb-cover-arc > [data-outer] { display: none; }
+@media (min-width: 640px) {
+  .mb-cover-arc { height: 132px; }
+  .mb-cover-arc > * {
+    width: calc(132px - var(--d) * 18px);
+    height: calc(132px - var(--d) * 18px);
+    transform: translateX(calc(-50% + var(--i) * 66px)) translateY(calc(var(--d) * var(--d) * 4px)) rotate(calc(var(--i) * 4deg));
+  }
+  .mb-cover-arc > [data-outer] { display: block; }
+}
 
 .mb-progress-fill {
   transform: scaleX(0);

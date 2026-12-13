@@ -202,6 +202,9 @@ export default function Navbar() {
         logout()
     }
 
+    // 온보딩은 자기 머리(로고 · 나중에 하기)를 씀. 검색·메뉴로 흐름을 벗어나지 않도록 전역 머리 숨김
+    if (location.pathname.startsWith('/welcome')) return null
+
     // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김
     if (user?.emailVerificationPending) {
         return (

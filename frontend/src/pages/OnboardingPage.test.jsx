@@ -37,10 +37,10 @@ describe('OnboardingPage 불러오기 오류', () => {
         const again = await screen.findByRole('heading', { level: 1, name: '온보딩을 불러오지 못했습니다' })
         await waitFor(() => expect(again).toHaveFocus())
 
-        api.get.mockResolvedValueOnce({ data: ME })
+        api.get.mockImplementation((url) => Promise.resolve({ data: url === '/api/users/me' ? ME : { content: [] } }))
         await events.click(screen.getByRole('button', { name: '다시 시도' }))
         const title = await screen.findByRole('heading', { level: 1, name: /환영합니다/ })
         await waitFor(() => expect(title).toHaveFocus())
-        expect(api.get).toHaveBeenCalledTimes(3)
+        expect(api.get.mock.calls.filter(([url]) => url === '/api/users/me')).toHaveLength(3)
     })
 })

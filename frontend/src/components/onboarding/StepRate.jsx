@@ -1,15 +1,48 @@
 import { useEffect, useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import api from '../../api/axios'
+import { loadCoverTone } from '../../hooks/useCoverTone'
+import { FALLBACK_LIGHT } from '../../utils/coverTone'
 import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
+import { moodOf } from './genreMood'
 import OnboardingRateCard from './OnboardingRateCard'
 import { StepFrame } from './OnboardingLayout'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
-// 카드 폭이 별 5칸(28px씩, 140px)보다 좁아지지 않도록 모바일은 2열 유지
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
+// 카드 폭이 별 5칸(28px씩, 140px)보다 좁아지지 않도록 모바일은 2열, 1024px 이상(오른쪽 2/3 칸)은 4열까지
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4'
 const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const GOAL = 3
+
+// 첫 세 곡까지 채워지는 금빛 게이지. 다 채우면 문구가 완료로 바뀜
+function RateGauge({ count }) {
+    const done = count >= GOAL
+    const filled = Math.min(count, GOAL)
+    return (
+        <div>
+            <p aria-live="polite" className="flex items-center gap-1.5 text-title font-semibold text-mb-text">
+                {done && <Sparkles key="done" className="mb-pop h-4 w-4 text-mb-star-edge" aria-hidden="true" />}
+                {done ? '취향 분석 준비 완료!' : `${count}/${GOAL}곡 평가됨`}
+            </p>
+            <div
+                role="progressbar"
+                aria-label="첫 평가 진행"
+                aria-valuemin={0}
+                aria-valuemax={GOAL}
+                aria-valuenow={filled}
+                className="mt-2.5 h-2 overflow-hidden rounded-full bg-mb-surface-2"
+            >
+                <div
+                    className="h-full rounded-full bg-mb-star transition-[width] duration-500 ease-[var(--mb-spring-soft)] motion-reduce:transition-none"
+                    style={{ width: `${(filled / GOAL) * 100}%` }}
+                />
+            </div>
+            <p className="mt-2 text-sm text-mb-text-2">{done ? `${count}곡 평가함. ` : ''}평가한 곡이 많을수록 취향에 맞는 곡을 찾기 쉬워집니다.</p>
+        </div>
+    )
+}
 
 const fromSong = (song) => ({
     trackId: song.itunesTrackId,
@@ -46,7 +79,7 @@ const dedupe = (items) => {
     return items.filter((item) => item.trackId && !seen.has(item.trackId) && seen.add(item.trackId))
 }
 
-export default function StepRate({ me }) {
+export default function StepRate({ me, onGlow }) {
     const genreKey = (me.preferredGenres || []).join(',')
     const [entries, setEntries] = useState({})
     const [entriesState, setEntriesState] = useState('loading')
@@ -177,12 +210,22 @@ export default function StepRate({ me }) {
         }
     }
 
+    // 방금 평가한 곡 표지 색으로 광원을 옮김. 색을 못 뽑은 표지는 그대로 둠
+    const glowFrom = (item) => {
+        loadCoverTone(item.imageUrl).then((tone) => {
+            if (tone === FALLBACK_LIGHT) return
+            const genre = (me.preferredGenres || [])[0]
+            onGlow?.([tone.cover, genre ? moodOf(genre).glow : tone.cover])
+        })
+    }
+
     const handleRate = async (item, rating) => {
         setCardBusy(item.trackId, true)
         setCardError(item.trackId, '')
         const message = await saveRating(item, rating)
         setCardError(item.trackId, message)
         setCardBusy(item.trackId, false)
+        if (!message) glowFrom(item)
     }
 
     const handleClear = async (item) => {
@@ -219,12 +262,7 @@ export default function StepRate({ me }) {
         <StepFrame
             title="첫 곡을 평가해 보세요"
             description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 리뷰 글도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
-            aside={(
-                <div>
-                    <p aria-live="polite" className="text-title font-semibold text-mb-text">{ratedCount}곡 평가함</p>
-                    <p className="mt-1 text-sm text-mb-text-2">평가한 곡이 많을수록 취향에 맞는 곡을 찾기 쉬워집니다.</p>
-                </div>
-            )}
+            aside={<RateGauge count={ratedCount} />}
         >
             <SearchInput
                 value={query}
@@ -242,7 +280,7 @@ export default function StepRate({ me }) {
             <div className="mt-5">
                 {listState === 'loading' && (
                     <div className={GRID} aria-busy="true">
-                        {Array.from({ length: 10 }, (_, index) => <Skeleton key={index} height={200} borderRadius={12} />)}
+                        {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} height={200} borderRadius={12} />)}
                     </div>
                 )}
                 {listState === 'error' && (

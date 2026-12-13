@@ -1,11 +1,12 @@
+import BrandLogo from '../layout/BrandLogo'
 import { Button, ErrorNotice } from '../ui'
 import OnboardingProgress from './OnboardingProgress'
 
 export const TOTAL_STEPS = 6
 
-// 단계 본문: 왼쪽에 제목·설명, 오른쪽에 콘텐츠. centered면 가운데 정렬 1열이다.
-export function StepFrame({ title, description, aside, centered = false, children }) {
-    const heading = (
+// 단계 제목과 설명. 단계가 바뀌면 이 제목으로 초점 이동
+export function StepHeading({ title, description }) {
+    return (
         <>
             <h1 id="onboarding-title" tabIndex={-1} className="text-headline font-bold leading-tight text-mb-text [text-wrap:balance] focus-visible:outline-none">
                 {title}
@@ -13,6 +14,11 @@ export function StepFrame({ title, description, aside, centered = false, childre
             {description && <p className="mt-3 max-w-[48ch] text-body leading-relaxed text-mb-text-2">{description}</p>}
         </>
     )
+}
+
+// 단계 본문: 왼쪽에 제목·설명, 오른쪽에 콘텐츠. centered면 가운데 정렬 1열이다.
+export function StepFrame({ title, description, aside, centered = false, children }) {
+    const heading = <StepHeading title={title} description={description} />
 
     if (centered) {
         return (
@@ -25,7 +31,7 @@ export function StepFrame({ title, description, aside, centered = false, childre
 
     return (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
-            <div className="lg:sticky lg:top-24 lg:self-start">
+            <div className="lg:sticky lg:top-8 lg:self-start">
                 {heading}
                 {aside && <div className="mt-6">{aside}</div>}
             </div>
@@ -34,28 +40,56 @@ export function StepFrame({ title, description, aside, centered = false, childre
     )
 }
 
+// 전역 머리 대신 쓰는 머리. 왼쪽 로고(흐름을 벗어나지 않도록 링크 아님), 오른쪽은 '나중에 하기' 자리
+export function OnboardingTopBar({ children }) {
+    return (
+        <header className="relative z-[1] mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-4 px-4 md:px-6">
+            <BrandLogo height={28} />
+            {children}
+        </header>
+    )
+}
+
+// 흰 바탕 뒤 위쪽 두 모서리의 흐린 광원. 단계·고른 장르·평가한 곡에 따라 색만 700ms로 바뀌고 스스로 움직이지 않음
+function AmbientGlow({ glow }) {
+    const [primary, secondary] = glow
+    return (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            <span
+                className="absolute -right-32 -top-40 h-[340px] w-[340px] rounded-full opacity-[0.22] blur-3xl transition-colors duration-700 motion-reduce:transition-none md:-right-40 md:-top-48 md:h-[560px] md:w-[560px]"
+                style={{ backgroundColor: primary }}
+            />
+            <span
+                className="absolute -left-40 -top-20 h-[280px] w-[280px] rounded-full opacity-[0.15] blur-3xl transition-colors duration-700 motion-reduce:transition-none md:-left-48 md:-top-24 md:h-[440px] md:w-[440px]"
+                style={{ backgroundColor: secondary }}
+            />
+        </div>
+    )
+}
+
 // 저장 실패는 긴 본문 끝이 아니라 하단 고정 막대 안, '다음' 단추 바로 위에 표시.
 // 막대가 오류 두 줄만큼 높아지므로 본문 아래 여백도 그만큼 늘려 마지막 내용이 막대에 가리지 않도록 방지
-export default function OnboardingLayout({ step, singleStep = false, onPrev, onNext, nextLabel, busy, error, laterLabel = '나중에 하기', onLater, children }) {
+export default function OnboardingLayout({ step, singleStep = false, onPrev, onNext, nextLabel, busy, error, laterLabel = '나중에 하기', onLater, glow = ['#e8e8ed', '#e8e8ed'], children }) {
     return (
         <div
-            className={error
+            className={`relative ${error
                 ? 'pb-[calc(144px+env(safe-area-inset-bottom))] sm:pb-[calc(160px+env(safe-area-inset-bottom))]'
-                : 'pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))]'}
+                : 'pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))]'}`}
         >
-            <div className={`mx-auto max-w-[1120px] px-4 md:px-6 ${singleStep ? 'pt-8' : 'pt-4'}`}>
+            <AmbientGlow glow={glow} />
+            <OnboardingTopBar>
                 {!singleStep && (
-                    <div className="flex justify-end">
-                        <button
-                            type="button"
-                            onClick={onLater}
-                            disabled={busy}
-                            className="inline-flex h-11 items-center rounded px-2 text-sm text-mb-text-2 hover:text-mb-text hover:underline disabled:opacity-50"
-                        >
-                            {laterLabel}
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        onClick={onLater}
+                        disabled={busy}
+                        className="-mr-2 inline-flex h-11 items-center rounded px-2 text-sm font-semibold text-mb-text-2 hover:text-mb-text disabled:opacity-50"
+                    >
+                        {laterLabel}
+                    </button>
                 )}
+            </OnboardingTopBar>
+            <div className="relative z-[1] mx-auto max-w-[1120px] px-4 pt-6 md:px-6 md:pt-10">
                 {children}
             </div>
 
