@@ -492,6 +492,7 @@ UI 강조색이 아니라 데이터나 브랜드 자산이 가져오는 색이�
 
 ### Inputs / Fields
 - **Style:** 서피스 배경, 1px `input-border` 테두리, 12px 라운드, 좌우 14px, 높이 44px(텍스트 영역은 상하 8px), 15px, 자리표시자는 뮤트. 라벨은 위에 15px/600, 입력과 8px 간격. 모양은 `frontend/src/components/ui/fieldClass.js`의 `FIELD_CLASS` 하나에서 가져오고 높이·여백만 쓰는 곳에서 덧붙인다.
+- **Soft(작성·편집 화면):** `SOFT_FIELD_CLASS`(같은 파일). 테두리 없는 `surface-2` 면, 12px 라운드, 좌우 14px, 포커스는 `ring-1 black/15`, `aria-invalid`면 빨간 고리. 라벨은 위에 14px/600 뮤트, 입력과 6px 간격. 리스트 만들기·편집과 계정 설정이 쓰고, 비밀번호 칸은 `PasswordInput soft`. 로그인·회원가입·관리 화면의 테두리 입력칸은 6단계에서 다시 본다.
 - **Mobile size:** 768px 미만에서 입력 글자는 16px다(`FIELD_CLASS`의 `text-base md:text-body`, `.mb-textarea`의 미디어 쿼리). iOS Safari가 16px 미만 입력칸에 포커스하면 화면을 확대하고 되돌리지 않기 때문이다. 새 입력칸도 16px 아래로 내리지 않는다.
 - **Search:** 곡 찾기 입력은 높이 48px 서피스 바탕·테두리 없음, 상단 내비 검색은 높이 44px 페이지 회색 바탕. 둘 다 왼쪽 돋보기 아이콘, `role="search"`. 두 입력은 3:1 테두리 규칙의 예외다. 돋보기 아이콘과 자리표시자로 식별하며, 새 입력칸은 이 예외를 따르지 않는다.
 - **Focus:** 전역 `:focus-visible` 검정 `#111111` 2px 외곽선, 2px 간격. 어두운 색 머리 안에서는 `--mb-on-cover`(흰색) 외곽선. 탭·내비 항목처럼 가장자리에 붙은 요소는 오프셋 -2px.

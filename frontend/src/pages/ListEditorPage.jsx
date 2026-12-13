@@ -8,7 +8,7 @@ import UnsavedDialog from '../components/content/UnsavedDialog'
 import ListBannerPicker from '../components/lists/ListBannerPicker'
 import ListMusicPicker from '../components/lists/ListMusicPicker'
 import { itemKey, TYPE_LABEL } from '../components/lists/listItemUtils'
-import { BackButton, EmptyState, ErrorNotice, Skeleton, SubjectArt, SubmitButton, Tabs, tabPanelProps } from '../components/ui'
+import { BackButton, EmptyState, ErrorNotice, Skeleton, SOFT_FIELD_CLASS, SubjectArt, SubmitButton, Tabs, tabPanelProps } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { prepareBannerBlob } from '../utils/bannerImage'
@@ -17,9 +17,6 @@ import { logError } from '../utils/logError'
 import { mediaEnabled, mediaUrl } from '../utils/media'
 
 const ICON_BUTTON = 'mb-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
-// 정보 카드 안 제목·설명칸. 흰 카드 위 흰 칸이라 경계는 3:1 입력 테두리, 초점은 코발트 테두리 + 옅은 고리
-// 공용 입력 모양: 테두리 없는 회색 면, 포커스는 옅은 고리. 768px 미만 16px은 iOS Safari 확대 방지
-const SOFT_FIELD = 'block w-full rounded-[12px] bg-mb-surface-2 px-3.5 text-base text-mb-text ring-1 ring-transparent transition-shadow placeholder:text-mb-text-2 focus:outline-none focus:ring-black/15 aria-[invalid=true]:ring-mb-danger md:text-body'
 const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
 const MAX_ITEMS = 100
 const MAX_TITLE = 100
@@ -703,7 +700,7 @@ function ListEditor({ listId }) {
                                                         rows={1}
                                                         onChange={(event) => updateNote(item.uid, event.target.value)}
                                                         placeholder="한 줄 메모 (선택)"
-                                                        className={`${SOFT_FIELD} min-h-11 resize-none py-2.5 [field-sizing:content]`}
+                                                        className={`${SOFT_FIELD_CLASS} min-h-11 resize-none py-2.5 [field-sizing:content]`}
                                                     />
                                                     {item.note.length >= MAX_NOTE - 50 && (
                                                         <p className="mt-1 text-right text-sm text-mb-text-2">{item.note.length}/{MAX_NOTE}</p>
@@ -746,7 +743,7 @@ function ListEditor({ listId }) {
                                 aria-invalid={titleError ? true : undefined}
                                 aria-describedby={titleError ? 'list-title-error' : undefined}
                                 autoComplete="off"
-                                className={`${SOFT_FIELD} h-12`}
+                                className={`${SOFT_FIELD_CLASS} h-12`}
                             />
                             <ErrorNotice id="list-title-error" className="mt-1">{titleError}</ErrorNotice>
                         </div>
@@ -759,7 +756,7 @@ function ListEditor({ listId }) {
                                 onChange={(event) => setDescription(event.target.value)}
                                 placeholder="설명을 적어 보세요…"
                                 aria-describedby="list-description-count"
-                                className={`${SOFT_FIELD} max-h-[50dvh] min-h-40 resize-none py-2.5 [field-sizing:content]`}
+                                className={`${SOFT_FIELD_CLASS} max-h-[50dvh] min-h-40 resize-none py-2.5 [field-sizing:content]`}
                             />
                             <p id="list-description-count" className="mt-1 text-right text-sm text-mb-text-2">
                                 {description.length}/{MAX_DESCRIPTION}
