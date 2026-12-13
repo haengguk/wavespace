@@ -22,13 +22,13 @@ describe('LoginPage', () => {
         api.get.mockResolvedValue({ data: [] })
     })
 
-    it('카드 위 로고와 카드 아래 가입 전환 링크는 문장 흐름 그대로 눌림 높이 44px', async () => {
+    it('로고는 전역 머리에만 두고, 아래 가입 전환 링크는 문장 흐름 그대로 눌림 높이 44px', async () => {
         const { events, getLocation } = renderWithProviders(<LoginPage />, { route: '/login' })
 
-        expect(screen.getByRole('link', { name: /홈$/ })).toHaveClass('flex', 'min-h-11')
+        expect(screen.queryByRole('link', { name: /홈$/ })).toBeNull()
         const signup = screen.getByRole('link', { name: '회원가입' })
         expect(signup).toHaveClass('inline-flex', 'min-h-11', 'items-center')
-        expect(signup.parentElement).toHaveTextContent('계정이 없으십니까? 회원가입')
+        expect(signup.parentElement).toHaveTextContent('아직 계정이 없으신가요? 회원가입')
 
         await events.click(signup)
         expect(getLocation().pathname).toBe('/signup')

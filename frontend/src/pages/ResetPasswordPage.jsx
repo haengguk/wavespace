@@ -92,6 +92,7 @@ export default function ResetPasswordPage() {
             <form onSubmit={handleSubmit} className="mt-5" noValidate>
                 <label htmlFor="reset-password" className="block text-title font-semibold">새 비밀번호</label>
                 <PasswordInput
+                    soft
                     id="reset-password"
                     className="mt-2"
                     revealLabel="새 비밀번호 보기"
@@ -109,6 +110,7 @@ export default function ResetPasswordPage() {
 
                 <label htmlFor="reset-confirm" className="mt-4 block text-title font-semibold">새 비밀번호 확인</label>
                 <PasswordInput
+                    soft
                     id="reset-confirm"
                     className="mt-2"
                     revealLabel="새 비밀번호 확인 보기"

@@ -9,6 +9,15 @@ vi.mock('../../hooks/useAdminPendingCount', () => ({ default: () => 0 }))
 vi.mock('../../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
 
 describe('Navbar', () => {
+    it('로그인·가입 화면은 검색·메뉴·중복 로그인 단추 없이 로고만 둔 머리', () => {
+        renderWithProviders(<Navbar />, { route: '/login' })
+
+        expect(screen.getByRole('link', { name: /홈$/ })).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull()
+        expect(screen.queryByRole('link', { name: '로그인' })).toBeNull()
+        expect(screen.queryByRole('button', { name: /검색/ })).toBeNull()
+    })
+
     it('로그인 단서가 없는 첫 방문은 세션 확인 중에도 랜딩 상단 바를 바로 그림', () => {
         expectsSession.mockReturnValue(false)
         renderWithProviders(<Navbar />, { route: '/', auth: { status: 'loading', loading: true } })

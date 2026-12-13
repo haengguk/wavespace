@@ -2,17 +2,17 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
-import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
+import { Button, ErrorNotice, SOFT_FIELD_CLASS } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useNoIndex from '../hooks/useNoIndex'
 import { EMAIL_HINT, validateEmail } from '../utils/emailRules'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 
 const FOOTER = (
-    <>기억나셨습니까? <Link to="/login" className="inline-flex h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>
+    <>기억나셨나요? <Link to="/login" className="inline-flex h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>
 )
 
 // 계정이 있든 없든 서버가 항상 같은 응답을 주므로 화면도 항상 같은 안내만 보여 줌

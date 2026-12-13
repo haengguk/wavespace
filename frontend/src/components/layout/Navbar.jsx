@@ -14,6 +14,7 @@ import { MusicMenu, MusicSheetLinks } from './MusicMenu'
 import NotificationBell, { CountBadge } from './NotificationBell'
 import QuickReviewButton from './QuickReviewButton'
 import { OPEN_QUICK_REVIEW_EVENT, loadQuickReviewDialog } from '../../utils/quickReview'
+import { isAuthPath } from '../../utils/authRedirect'
 import { isMac } from '../../utils/platform'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
 import { expectsSession } from '../../utils/sessionHint'
@@ -205,18 +206,22 @@ export default function Navbar() {
     // 온보딩은 자기 머리(로고 · 나중에 하기)를 씀. 검색·메뉴로 흐름을 벗어나지 않도록 전역 머리 숨김
     if (location.pathname.startsWith('/welcome')) return null
 
-    // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김
-    if (user?.emailVerificationPending) {
+    // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김.
+    // 로그인·가입 흐름도 같은 머리에 로고만(검색·메뉴·중복 로그인 단추 없음)
+    const pending = Boolean(user?.emailVerificationPending)
+    if (pending || isAuthPath(location.pathname)) {
         return (
             <header className="mb-glass sticky top-0 z-50 border-b border-mb-border">
                 <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:px-6">
                     <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded" aria-label={`${SITE_NAME} 홈`}>
                         <BrandLogo height={28} alt="" busy={pageBusy} />
                     </Link>
-                    <Button variant="ghost" size="sm" onClick={handleLogout}>
-                        <LogOut className="h-4 w-4" aria-hidden="true" />
-                        로그아웃
-                    </Button>
+                    {pending && (
+                        <Button variant="ghost" size="sm" onClick={handleLogout}>
+                            <LogOut className="h-4 w-4" aria-hidden="true" />
+                            로그아웃
+                        </Button>
+                    )}
                 </div>
             </header>
         )

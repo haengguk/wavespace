@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Compass, Home, MessageSquare, Plus, User } from 'lucide-react'
 import { useAuth } from '../../context/authState'
+import { isAuthPath } from '../../utils/authRedirect'
 import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
 
 // 탭마다 목적지와 같은 범위에서만 활성. 커뮤니티는 데스크톱 '커뮤니티'처럼 게시판만이고,
@@ -22,6 +23,7 @@ export default function MobileBottomNav() {
 
     const hidden = Boolean(
         user?.emailVerificationPending
+        || isAuthPath(pathname)
         || pathname.startsWith('/welcome')
         || pathname === '/board/write'
         || pathname === '/lists/new'

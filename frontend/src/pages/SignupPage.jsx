@@ -7,7 +7,7 @@ import { EMPTY_AGREEMENTS } from '../components/auth/agreementItems'
 import SignupAgreements from '../components/auth/SignupAgreements'
 import UsernameField from '../components/auth/UsernameField'
 import { startMailWait } from '../components/auth/verificationMailWait'
-import { Button, ErrorNotice, FIELD_CLASS, PasswordInput } from '../components/ui'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../components/ui'
 import { useAuth } from '../context/authState'
 import {
     LOGIN_ID_HINT,
@@ -25,7 +25,7 @@ import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUsernameAvailability from '../hooks/useUsernameAvailability'
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 const HINT = 'mt-1 text-sm text-mb-text-2'
 const FIELDS = ['loginId', 'password', 'username', 'email']
 const UNTOUCHED = Object.fromEntries(FIELDS.map((name) => [name, false]))
@@ -140,7 +140,7 @@ export default function SignupPage() {
     return (
         <AuthCard
             title="회원가입"
-            footer={<>이미 계정이 있으십니까? <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
+            footer={<>이미 계정이 있으신가요? <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
         >
             <SocialLoginButtons redirect="/" />
             <form onSubmit={handleSubmit} className="mt-5" noValidate>
@@ -165,6 +165,7 @@ export default function SignupPage() {
 
                 <label htmlFor="signup-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <PasswordInput
+                    soft
                     id="signup-password"
                     className="mt-2"
                     value={formData.password}

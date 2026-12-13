@@ -43,7 +43,7 @@ describe('SignupPage', () => {
 
         const login = screen.getByRole('link', { name: '로그인' })
         expect(login).toHaveClass('inline-flex', 'min-h-11', 'items-center')
-        expect(login.parentElement).toHaveTextContent('이미 계정이 있으십니까? 로그인')
+        expect(login.parentElement).toHaveTextContent('이미 계정이 있으신가요? 로그인')
         const views = screen.getAllByRole('link', { name: /^보기/ })
         expect(views.length).toBeGreaterThan(0)
         views.forEach((link) => expect(link).toHaveClass('h-11', 'min-w-11', 'justify-center'))

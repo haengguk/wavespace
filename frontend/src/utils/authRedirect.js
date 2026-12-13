@@ -5,6 +5,11 @@ const PENDING_ALLOWED_PATHS = ['/verify-email', VERIFY_PENDING_PATH, '/terms', '
 
 export const isPendingAllowedPath = (pathname) => PENDING_ALLOWED_PATHS.includes(pathname)
 
+// 로그인·가입·메일 인증 흐름 화면. 전역 메뉴 대신 로고만 둔 머리를 쓰고 휴대폰 하단 탭을 숨김
+const AUTH_PATHS = ['/login', '/signup', '/signup/social', '/auth/callback', '/find-account', '/reset-password', '/verify-email', VERIFY_PENDING_PATH]
+
+export const isAuthPath = (pathname) => AUTH_PATHS.includes(pathname)
+
 // 로그인·가입 직후 갈 곳. 이메일 인증이 먼저이고, 그다음이 온보딩
 export const afterLoginPath = (user, next = '/') => {
     if (user?.emailVerificationPending) return VERIFY_PENDING_PATH

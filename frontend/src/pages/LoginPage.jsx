@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import SocialLoginButtons from '../components/auth/SocialLoginButtons'
-import { Button, ErrorNotice, FIELD_CLASS, PasswordInput } from '../components/ui'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
@@ -17,7 +17,7 @@ const NOTICE_TEXT = {
     passwordSet: '비밀번호를 설정했습니다. 이제 아이디와 비밀번호로도 로그인할 수 있습니다. 다시 로그인해 주세요.',
 }
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 
 // 정지 안내 뒤에 붙이는 문의 경로. 운영자 연락처는 개인정보처리방침·푸터와 같은 값
 const SUSPENSION_CONTACT = `문의: ${operatorValue(OPERATOR.contactEmail, '연락처')}`
@@ -91,7 +91,7 @@ export default function LoginPage() {
     return (
         <AuthCard
             title="로그인"
-            footer={<>계정이 없으십니까? <Link to="/signup" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">회원가입</Link></>}
+            footer={<>아직 계정이 없으신가요? <Link to="/signup" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">회원가입</Link></>}
         >
             {NOTICE_TEXT[notice] && (
                 <p role="status" className="mt-3 text-body text-mb-text-2">{NOTICE_TEXT[notice]}</p>
@@ -114,6 +114,7 @@ export default function LoginPage() {
 
                 <label htmlFor="login-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <PasswordInput
+                    soft
                     id="login-password"
                     className="mt-2"
                     value={formData.password}
