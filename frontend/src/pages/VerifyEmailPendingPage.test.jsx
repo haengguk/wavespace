@@ -47,17 +47,20 @@ describe('VerifyEmailPendingPage', () => {
         api.put.mockReset()
     })
 
-    it('보낸 주소와 최신 링크·발송 한도를 안내하고 인증 메일을 다시 보냄', async () => {
+    it('보낸 주소와 최신 링크를 안내하고, 발송 한도는 다시 보낸 뒤에만 보조 안내로 보임', async () => {
         api.post.mockResolvedValue({ data: null })
         const { events } = render(pendingUser())
 
         expect(screen.getByRole('heading', { name: '메일함을 확인해 주세요' })).toBeInTheDocument()
         expect(screen.getByText('fan@mail.test').parentElement).toHaveTextContent('fan@mail.test 주소로 인증 메일을 보냈습니다.')
-        expect(screen.getByText(/가장 최근에 받은 메일의 링크만 쓸 수 있습니다/)).toHaveTextContent('주소마다 한 시간에 세 번까지')
+        expect(screen.getByText('메일이 보이지 않으면 스팸함도 확인해 주세요. 가장 최근에 받은 링크만 24시간 동안 사용할 수 있습니다.')).toBeInTheDocument()
+        expect(screen.queryByText(/한 시간에 세 번까지/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '다른 계정으로 로그인' })).not.toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '인증 메일 다시 보내기' }))
 
         expect(api.post).toHaveBeenCalledWith('/api/users/me/email/verification')
         expect(await screen.findByText('인증 메일을 다시 보냈습니다.')).toBeInTheDocument()
+        expect(screen.getByText('인증 메일은 주소마다 한 시간에 세 번까지 보낼 수 있습니다.')).toBeInTheDocument()
     })
 
     it('보낸 뒤 60초 동안 다시 보내기를 막고 남은 시간을 초 단위로 보여 줌', async () => {
@@ -211,14 +214,5 @@ describe('VerifyEmailPendingPage', () => {
         expect(screen.getByLabelText('이메일')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '인증 메일 받기' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: '인증 메일 다시 보내기' })).not.toBeInTheDocument()
-    })
-
-    it('다른 계정으로 로그인하면 로그아웃하고 로그인 화면으로 감', async () => {
-        const { events, auth, getLocation } = render(pendingUser())
-
-        await events.click(screen.getByRole('button', { name: '다른 계정으로 로그인' }))
-
-        expect(auth.logout).toHaveBeenCalled()
-        await vi.waitFor(() => expect(getLocation().pathname).toBe('/login'))
     })
 })

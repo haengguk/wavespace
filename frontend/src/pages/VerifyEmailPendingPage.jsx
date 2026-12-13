@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Mail } from 'lucide-react'
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import MailWaitStatus from '../components/auth/MailWaitStatus'
 import useVerificationMailWait, { MAIL_RATE_LIMITED_TEXT, retryAfterSeconds } from '../components/auth/verificationMailWait'
-import { Button, ErrorNotice, FIELD_CLASS, PasswordInput } from '../components/ui'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -14,7 +15,7 @@ import { EMAIL_HINT, validateEmail } from '../utils/emailRules'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 const WRONG_PASSWORD = 400
 const SAME_EMAIL = 409
 const WAIT_STATUS_ID = 'pending-mail-wait'
@@ -27,7 +28,7 @@ const failureMessage = (error, action) => error.response?.data?.message
 export default function VerifyEmailPendingPage() {
     useDocumentTitle('이메일 인증')
     useNoIndex()
-    const { user, logout, reloadUser } = useAuth()
+    const { user, reloadUser } = useAuth()
     const toast = useToast()
     const navigate = useNavigate()
     const email = user?.email
@@ -48,6 +49,10 @@ export default function VerifyEmailPendingPage() {
     const mailWait = useVerificationMailWait()
     const waiting = mailWait.remaining > 0
     const limitNotice = limited && waiting ? MAIL_RATE_LIMITED_TEXT : ''
+    // 발송 한도는 처음부터 늘어놓지 않고 다시 보낸 뒤 기다리는 동안만 보조 안내로
+    const limitHint = waiting && !limitNotice
+        ? <p className="mt-1 text-sm text-mb-text-2">인증 메일은 주소마다 한 시간에 세 번까지 보낼 수 있습니다.</p>
+        : null
     const wasPending = useRef(Boolean(user?.emailVerificationPending))
     const reloading = useRef(false)
 
@@ -183,11 +188,6 @@ export default function VerifyEmailPendingPage() {
         }
     }
 
-    const switchAccount = async () => {
-        await logout()
-        navigate('/login', { replace: true })
-    }
-
     if (!user?.emailVerificationPending) return null
 
     const form = (
@@ -212,6 +212,7 @@ export default function VerifyEmailPendingPage() {
                 <>
                     <label htmlFor="pending-email-password" className="mt-3 block text-title font-semibold">현재 비밀번호</label>
                     <PasswordInput
+                        soft
                         id="pending-email-password"
                         className="mt-2"
                         value={password}
@@ -235,11 +236,12 @@ export default function VerifyEmailPendingPage() {
                 </Button>
             </div>
             <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} />
+            {limitHint}
         </form>
     )
 
     return (
-        <AuthCard title={email ? '메일함을 확인해 주세요' : '이메일을 등록해 주세요'}>
+        <AuthCard icon={Mail} title={email ? '메일함을 확인해 주세요' : '이메일을 등록해 주세요'}>
             {email ? (
                 <>
                     <p className="mt-3 text-body leading-relaxed text-mb-text-2">
@@ -247,8 +249,7 @@ export default function VerifyEmailPendingPage() {
                         인증 메일을 보냈습니다. 메일의 &lsquo;이메일 인증하기&rsquo; 버튼을 누르면 가입이 완료됩니다.
                     </p>
                     <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                        메일이 보이지 않으면 스팸함도 확인해 주세요. 링크는 24시간 동안 사용할 수 있고, 여러 번 받았다면
-                        가장 최근에 받은 메일의 링크만 쓸 수 있습니다. 인증 메일은 주소마다 한 시간에 세 번까지 보낼 수 있습니다.
+                        메일이 보이지 않으면 스팸함도 확인해 주세요. 가장 최근에 받은 링크만 24시간 동안 사용할 수 있습니다.
                     </p>
                     {editing ? form : (
                         <>
@@ -263,6 +264,7 @@ export default function VerifyEmailPendingPage() {
                             </Button>
                             <ErrorNotice className="mt-3">{resendError || limitNotice}</ErrorNotice>
                             <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} />
+                            {limitHint}
                             <Button variant="secondary" onClick={() => setEditing(true)} className="mt-3 w-full">
                                 이메일 주소 바꾸기
                             </Button>
@@ -281,12 +283,9 @@ export default function VerifyEmailPendingPage() {
             <div className="mt-6 border-t border-mb-border pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <p className="text-sm text-mb-text-2">다른 기기에서 인증했다면</p>
-                    <Button variant="ghost" size="sm" loading={checking} onClick={check}>확인하기</Button>
+                    <Button variant="ghost" size="sm" loading={checking} onClick={check} className="-mr-3">확인하기</Button>
                 </div>
                 <p role="status" className="text-sm text-mb-text-2">{checkNotice}</p>
-                <Button variant="ghost" size="sm" onClick={switchAccount} className="mt-2 -ml-3">
-                    다른 계정으로 로그인
-                </Button>
             </div>
         </AuthCard>
     )
