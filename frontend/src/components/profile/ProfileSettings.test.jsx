@@ -45,16 +45,21 @@ describe('ProfileSettings', () => {
 
         await events.type(screen.getByLabelText('새 비밀번호'), 'secret-pass')
         await events.type(screen.getByLabelText('새 비밀번호 확인'), 'secret-pass')
-        await events.click(screen.getByRole('button', { name: '비밀번호 설정' }))
+        // 아이디 칸이 비어 있으면 설정 단추가 꺼진 채
+        const submit = screen.getByRole('button', { name: '비밀번호 설정' })
+        expect(submit).toBeDisabled()
 
-        // 아이디 없이 내면 아이디 칸으로 돌려보냄
-        expect(api.put).not.toHaveBeenCalled()
+        // 형식에 맞지 않는 아이디로 내면 아이디 칸으로 돌려보냄
         const loginId = screen.getByLabelText('아이디', { selector: 'input' })
+        await events.type(loginId, 'wa')
+        await events.click(submit)
+        expect(api.put).not.toHaveBeenCalled()
         expect(loginId).toHaveFocus()
 
+        await events.clear(loginId)
         await events.type(loginId, 'Wave_Login')
         expect(loginId).toHaveValue('wave_login')
-        await events.click(screen.getByRole('button', { name: '비밀번호 설정' }))
+        await events.click(submit)
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me', expect.objectContaining({
             password: 'secret-pass',
@@ -78,7 +83,8 @@ describe('ProfileSettings', () => {
         expect(screen.getByLabelText('새 비밀번호')).toBeDisabled()
         expect(screen.getByLabelText('새 비밀번호 확인')).toBeDisabled()
         expect(screen.getByLabelText('아이디', { selector: 'input' })).toBeDisabled()
-        // 소개는 독립된 폼으로 그대로 저장 가능하고, 비밀번호 설정 버튼은 본인 확인 전 잠김
+        // 소개는 독립된 폼이라 고치면 바로 저장 가능하고, 비밀번호 설정 버튼은 본인 확인 전 잠김
+        await events.type(screen.getByLabelText('소개'), '새 소개')
         expect(screen.getByRole('button', { name: '소개 저장' })).toBeEnabled()
         expect(screen.getByRole('button', { name: '비밀번호 설정' })).toBeDisabled()
 
@@ -184,6 +190,37 @@ describe('ProfileSettings', () => {
         await events.click(screen.getByRole('button', { name: '회원 탈퇴' }))
         expect(screen.getByLabelText('현재 비밀번호', { selector: '#withdraw-password' })).toHaveAttribute('type', 'password')
         expect(screen.getByRole('button', { name: '탈퇴용 비밀번호 보기' })).toBeInTheDocument()
+    })
+
+    it('소개 저장은 저장된 소개와 달라졌을 때만 켜짐', async () => {
+        const { events } = renderWithProviders(<ProfileSettings {...socialOnly} bio="밤에는 시티팝" />, user)
+
+        const save = screen.getByRole('button', { name: '소개 저장' })
+        expect(save).toBeDisabled()
+        await events.type(screen.getByLabelText('소개'), '!')
+        expect(save).toBeEnabled()
+        await events.type(screen.getByLabelText('소개'), '{Backspace}')
+        expect(save).toBeDisabled()
+    })
+
+    it('비밀번호 변경은 현재·새·확인 세 칸이 모두 차야 켜짐', async () => {
+        const { events } = renderWithProviders(
+            <ProfileSettings {...socialOnly} loginId="wave_login" hasPassword />,
+            user,
+        )
+
+        const submit = screen.getByRole('button', { name: '비밀번호 변경' })
+        expect(submit).toBeDisabled()
+        await events.type(screen.getByLabelText('현재 비밀번호'), 'old-pass-1')
+        await events.type(screen.getByLabelText('새 비밀번호'), 'new-pass-1')
+        expect(submit).toBeDisabled()
+        await events.type(screen.getByLabelText('새 비밀번호 확인'), 'new-pass-2')
+        expect(submit).toBeEnabled()
+
+        // 서로 다르면 누른 뒤 문구로 알림
+        await events.click(submit)
+        expect(api.put).not.toHaveBeenCalled()
+        expect(screen.getByText('새 비밀번호가 서로 일치하지 않습니다.')).toBeInTheDocument()
     })
 
     it('소개 폼은 비밀번호 폼과 독립적으로 저장됨', async () => {

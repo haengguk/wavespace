@@ -9,10 +9,12 @@ import { isRateLimited, rateLimitMessage } from '../../utils/rateLimit'
 import { isReauthRequired } from '../../utils/reauth'
 import MailWaitStatus from '../auth/MailWaitStatus'
 import useVerificationMailWait, { MAIL_RATE_LIMITED_TEXT, retryAfterSeconds } from '../auth/verificationMailWait'
-import { Button, Card, ErrorNotice, FIELD_CLASS, PasswordInput } from '../ui'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../ui'
 import ReauthBlock from './ReauthBlock'
+import SettingsSection from './SettingsSection'
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `h-11 ${SOFT_FIELD_CLASS}`
+const LABEL = 'mb-1.5 block text-sm font-semibold text-mb-text-2'
 const WAIT_STATUS_ID = 'profile-email-mail-wait'
 
 const failureMessage = (error, action) => {
@@ -131,13 +133,12 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
     }
 
     return (
-        <Card className="p-5">
-            <h2 className="text-xl font-semibold">이메일</h2>
-            <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                인증된 이메일로 아이디와 비밀번호를 찾을 수 있습니다. 이메일은 다른 이용자에게 보이지 않습니다.
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <SettingsSection
+            id="settings-email"
+            title="이메일"
+            description="인증된 이메일로 아이디와 비밀번호를 찾을 수 있습니다. 이메일은 다른 이용자에게 보이지 않습니다."
+        >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {email ? (
                     <>
                         <p className="min-w-0 text-title font-semibold text-mb-text [overflow-wrap:anywhere]">{email}</p>
@@ -175,7 +176,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                             />
                         </div>
                     )}
-                    <label htmlFor="profile-email-input" className={`block text-title font-semibold ${locked ? 'opacity-50' : ''}`}>
+                    <label htmlFor="profile-email-input" className={`${LABEL} ${locked ? 'opacity-50' : ''}`}>
                         {email ? '새 이메일' : '이메일'}
                     </label>
                     <input
@@ -190,14 +191,14 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                         autoComplete="email"
                         aria-describedby="profile-email-hint"
                     />
-                    <p id="profile-email-hint" className="mt-1 text-sm text-mb-text-2">{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>
+                    <p id="profile-email-hint" className="mt-1.5 text-sm text-mb-text-2">{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>
 
                     {needsPassword && (
                         <>
-                            <label htmlFor="profile-email-password" className="mt-3 block text-title font-semibold">현재 비밀번호</label>
+                            <label htmlFor="profile-email-password" className={`mt-4 ${LABEL}`}>현재 비밀번호</label>
                             <PasswordInput
                                 id="profile-email-password"
-                                className="mt-2"
+                                soft
                                 revealLabel="이메일 변경용 비밀번호 보기"
                                 value={password}
                                 onChange={(event) => setPassword(event.target.value)}
@@ -208,9 +209,11 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
 
                     <ErrorNotice className="mt-3">{error || limitNotice}</ErrorNotice>
                     <div className="mt-4 flex justify-end gap-2">
-                        <Button variant="secondary" onClick={close} disabled={saving}>취소</Button>
+                        <Button variant="secondary" size="sm" className="px-4" onClick={close} disabled={saving}>취소</Button>
                         <Button
                             type="submit"
+                            size="sm"
+                            className="px-4"
                             loading={saving}
                             disabled={locked || waiting}
                             aria-describedby={waiting ? WAIT_STATUS_ID : undefined}
@@ -223,12 +226,14 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
             ) : (
                 <>
                     <div className="mt-4 flex flex-wrap gap-2">
-                        <Button id="profile-email-edit" variant="secondary" onClick={() => setEditing(true)}>
+                        <Button id="profile-email-edit" variant="secondary" size="sm" className="px-4" onClick={() => setEditing(true)}>
                             {email ? '이메일 변경' : '이메일 등록'}
                         </Button>
                         {email && !verified && (
                             <Button
                                 variant="secondary"
+                                size="sm"
+                                className="px-4"
                                 loading={sending}
                                 disabled={waiting}
                                 onClick={resend}
@@ -243,6 +248,6 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
                     )}
                 </>
             )}
-        </Card>
+        </SettingsSection>
     )
 }

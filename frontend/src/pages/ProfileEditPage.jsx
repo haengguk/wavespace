@@ -25,7 +25,7 @@ const toAccount = (data) => ({
 })
 
 export default function ProfileEditPage() {
-    useDocumentTitle('프로필 수정')
+    useDocumentTitle('계정 설정')
     const location = useLocation()
     const [searchParams, setSearchParams] = useSearchParams()
     const toast = useToast()
@@ -97,23 +97,32 @@ export default function ProfileEditPage() {
     }, [loaded, focusTarget])
 
     return (
-        <div className="mx-auto max-w-[720px] px-4 pb-16 pt-6 md:px-6">
-            <BackButton to="/profile" label="내 프로필" />
-            <h1 className="mt-2 text-headline font-bold leading-tight text-mb-text">프로필 수정</h1>
+        <div className="mx-auto max-w-[920px] px-4 pb-16 pt-6 md:px-6">
+            {/* 제목 아래 선은 머리가 가짐. 불러오기 오류 화면에서도 같은 자리에 남도록 첫 칸은 위 선 없음 */}
+            <header className="border-b border-mb-border pb-8">
+                <BackButton to="/profile" label="내 프로필" />
+                <h1 className="mt-2 text-headline font-bold leading-tight text-mb-text">계정 설정</h1>
+            </header>
 
-            <div className="mt-6">
+            <div>
                 {loadError ? (
                     <EmptyState
                         role="alert"
+                        className="mt-8"
                         title="내 정보를 불러오지 못했습니다"
                         description="네트워크 상태를 확인하고 다시 시도해 주세요."
                         actionLabel="다시 시도"
                         onAction={retry}
                     />
                 ) : !account ? (
+                    // 칸 줄 두 개 자리. 왼쪽 제목, 오른쪽 입력
                     <div aria-busy="true">
-                        <Skeleton height={220} borderRadius={8} />
-                        <Skeleton height={160} borderRadius={8} className="mt-6" />
+                        {[0, 1].map((row) => (
+                            <div key={row} className="grid grid-cols-1 gap-x-12 gap-y-5 border-t border-mb-border py-8 first:border-t-0 md:grid-cols-[220px_minmax(0,1fr)] md:py-10">
+                                <Skeleton height={20} width={96} borderRadius={6} />
+                                <Skeleton height={row === 0 ? 200 : 160} borderRadius={12} />
+                            </div>
+                        ))}
                     </div>
                 ) : (
                     <ProfileSettings

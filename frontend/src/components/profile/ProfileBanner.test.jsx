@@ -81,7 +81,8 @@ describe('ProfileBanner', () => {
     afterEach(restoreBrowser)
 
     it('사용자 이름과 아이디를 보이고 소셜 전용 계정은 아이디 대신 계정 종류를 보임', () => {
-        const { unmount } = renderBanner()
+        const { unmount } = renderBanner({ username: '파도', loginId: 'wave_fan' })
+        expect(screen.getByText('파도', { selector: 'p' })).toBeInTheDocument()
         expect(screen.getByText('wave_fan', { selector: 'p' })).toBeInTheDocument()
         unmount()
 
@@ -155,7 +156,9 @@ describe('ProfileBanner', () => {
         renderBanner()
 
         expect(screen.queryByRole('button', { name: '사진 변경' })).not.toBeInTheDocument()
-        expect(screen.getByText('wave_fan', { selector: 'p' })).toBeInTheDocument()
+        // 사용자 이름 줄과 아이디 줄은 그대로
+        expect(screen.getAllByText('wave_fan', { selector: 'p' })).toHaveLength(2)
+        expect(screen.getByRole('button', { name: '사용자 이름 변경' })).toHaveTextContent('이름 변경')
     })
 
     it('사용자 이름을 바꾸면 서버 값으로 화면과 상단 메뉴를 함께 갱신', async () => {

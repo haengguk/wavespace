@@ -18,6 +18,6 @@ describe('ProfileEditPage 불러오기 오류', () => {
         const alert = await screen.findByRole('alert')
         expect(alert).toHaveTextContent('내 정보를 불러오지 못했습니다')
         expect(alert).toContainElement(screen.getByRole('button', { name: '다시 시도' }))
-        expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual(['프로필 수정'])
+        expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual(['계정 설정'])
     })
 })

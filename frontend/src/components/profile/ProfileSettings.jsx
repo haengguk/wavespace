@@ -5,7 +5,7 @@ import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import useUnsavedGuard from '../../hooks/useUnsavedGuard'
 import UnsavedDialog from '../content/UnsavedDialog'
-import { Button, Card, ErrorNotice, FIELD_CLASS, PasswordInput } from '../ui'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../ui'
 import {
     LOGIN_ID_HINT,
     PASSWORD_HINT,
@@ -20,14 +20,15 @@ import IdentitySettings from './IdentitySettings'
 import LogoutEverywhereDialog from './LogoutEverywhereDialog'
 import ProfileBanner from './ProfileBanner'
 import ReauthBlock from './ReauthBlock'
+import SettingsSection from './SettingsSection'
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `h-11 ${SOFT_FIELD_CLASS}`
 
-// 위에 라벨, 아래 입력칸. 비밀번호 칸이 공용 PasswordInput(테두리 있는 입력칸)을 쓰므로 소개·아이디 칸도 같은 모양으로 통일
+// 위에 라벨, 아래 입력칸. 소개·아이디·비밀번호 칸 모두 작성·편집 화면의 회색 면 입력칸
 function Field({ id, label, disabled = false, className = '', children }) {
     return (
         <div className={`${disabled ? 'opacity-50' : ''} ${className}`}>
-            <label htmlFor={id} className="block text-title font-semibold">{label}</label>
+            <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-mb-text-2">{label}</label>
             {children}
         </div>
     )
@@ -97,6 +98,11 @@ export default function ProfileSettings({
         setReauthNotice({ section: null, text: '' })
     }
     const passwordLocked = socialOnly && !reauthConfirmed
+    // 보이는 세 칸(현재 비밀번호 또는 아이디, 새 비밀번호, 확인)이 다 차야 켜짐. 형식·일치 검사는 누른 뒤 문구로 안내
+    const passwordReady = !passwordLocked
+        && (!hasPassword || Boolean(currentPassword))
+        && (!needsLoginId || Boolean(newLoginId))
+        && Boolean(password && passwordConfirm)
 
     const [withdrawOpen, setWithdrawOpen] = useState(returnedSection === 'withdraw')
     const [withdrawPassword, setWithdrawPassword] = useState('')
@@ -217,8 +223,8 @@ export default function ProfileSettings({
     }
 
     return (
-        <div className="space-y-6">
-            <section aria-label="프로필" className="mb-tile p-4 sm:p-6">
+        <div>
+            <SettingsSection id="settings-profile" title="프로필" description="다른 회원에게 표시되는 이름과 소개입니다.">
                 <ProfileBanner
                     username={username}
                     loginId={loginId}
@@ -236,42 +242,42 @@ export default function ProfileSettings({
                             onChange={(event) => setBio(event.target.value)}
                             maxLength={200}
                             rows={3}
-                            className={`mt-2 ${FIELD_CLASS} resize-none py-2 leading-relaxed`}
+                            className={`${SOFT_FIELD_CLASS} resize-none py-2.5 leading-relaxed`}
                             placeholder="나를 표현하는 소개를 입력하세요."
                         />
                     </Field>
-                    <p className="mt-1 text-right text-sm text-mb-text-2">{bio.length}/200</p>
                     <ErrorNotice className="mt-2">{bioError}</ErrorNotice>
-                    <div className="mt-4 flex justify-end">
-                        <Button type="submit" loading={savingBio}>{savingBio ? '저장 중' : '소개 저장'}</Button>
+                    <div className="mt-3 flex items-center justify-end gap-4">
+                        <p className="text-sm tabular-nums text-mb-text-2">{bio.length}/200</p>
+                        <Button type="submit" size="sm" loading={savingBio} disabled={!bioDirty} className="px-4">{savingBio ? '저장 중' : '소개 저장'}</Button>
                     </div>
                 </form>
+            </SettingsSection>
 
-                <form onSubmit={handleSavePassword} className="mt-6 border-t border-mb-border pt-6">
-                    <fieldset>
-                        <legend className="text-lead font-semibold">{hasPassword ? '비밀번호 변경' : '비밀번호 설정'}</legend>
-                        <p className="mt-1 text-sm text-mb-text-2">
-                            {hasPassword
-                                ? '변경하면 모든 기기에서 로그아웃됩니다.'
-                                : needsLoginId
-                                    ? '로그인에 쓸 아이디와 비밀번호를 정하면 소셜 계정 없이도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'
-                                    : '설정하면 아이디와 비밀번호로도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'}
-                        </p>
+            <SettingsSection
+                id="settings-password"
+                title={hasPassword ? '비밀번호 변경' : '비밀번호 설정'}
+                description={hasPassword
+                    ? '변경하면 모든 기기에서 로그아웃됩니다.'
+                    : needsLoginId
+                        ? '로그인에 쓸 아이디와 비밀번호를 정하면 소셜 계정 없이도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'
+                        : '설정하면 아이디와 비밀번호로도 로그인할 수 있습니다. 설정하면 모든 기기에서 로그아웃됩니다.'}
+            >
+                <form onSubmit={handleSavePassword}>
+                    <div className="space-y-4">
                         {socialOnly && (
-                            <div className="mt-3">
-                                <ReauthBlock
-                                    section="password"
-                                    linked={linkedProviders}
-                                    confirmed={reauthConfirmed}
-                                    error={reauthErrorFor('password')}
-                                    action="설정하기"
-                                    focusOnMount={returnedSection === 'password'}
-                                />
-                            </div>
+                            <ReauthBlock
+                                section="password"
+                                linked={linkedProviders}
+                                confirmed={reauthConfirmed}
+                                error={reauthErrorFor('password')}
+                                action="설정하기"
+                                focusOnMount={returnedSection === 'password'}
+                            />
                         )}
                         {needsLoginId && (
-                            <>
-                                <Field id="profile-login-id" label="아이디" disabled={passwordLocked} className="mt-4">
+                            <div>
+                                <Field id="profile-login-id" label="아이디" disabled={passwordLocked}>
                                     <input
                                         id="profile-login-id"
                                         type="text"
@@ -285,16 +291,16 @@ export default function ProfileSettings({
                                         aria-describedby="profile-login-id-hint"
                                     />
                                 </Field>
-                                <p id="profile-login-id-hint" className="mt-1 text-sm text-mb-text-2">
+                                <p id="profile-login-id-hint" className="mt-1.5 text-sm text-mb-text-2">
                                     다른 사람에게 보이지 않으며 나중에 바꿀 수 없습니다. {LOGIN_ID_HINT}
                                 </p>
-                            </>
+                            </div>
                         )}
                         {hasPassword && (
-                            <Field id="profile-current-password" label="현재 비밀번호" className="mt-4">
+                            <Field id="profile-current-password" label="현재 비밀번호">
                                 <PasswordInput
                                     id="profile-current-password"
-                                    className="mt-2"
+                                    soft
                                     revealLabel="현재 비밀번호 보기"
                                     value={currentPassword}
                                     onChange={(event) => setCurrentPassword(event.target.value)}
@@ -302,12 +308,12 @@ export default function ProfileSettings({
                                 />
                             </Field>
                         )}
-                        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                             <div>
                                 <Field id="profile-new-password" label="새 비밀번호" disabled={passwordLocked}>
                                     <PasswordInput
                                         id="profile-new-password"
-                                        className="mt-2"
+                                        soft
                                         revealLabel="새 비밀번호 보기"
                                         disabled={passwordLocked}
                                         value={password}
@@ -316,12 +322,12 @@ export default function ProfileSettings({
                                         aria-describedby="profile-new-password-hint"
                                     />
                                 </Field>
-                                <p id="profile-new-password-hint" className="mt-1 text-sm text-mb-text-2">{PASSWORD_HINT}</p>
+                                <p id="profile-new-password-hint" className="mt-1.5 text-sm text-mb-text-2">{PASSWORD_HINT}</p>
                             </div>
                             <Field id="profile-confirm-password" label="새 비밀번호 확인" disabled={passwordLocked}>
                                 <PasswordInput
                                     id="profile-confirm-password"
-                                    className="mt-2"
+                                    soft
                                     revealLabel="새 비밀번호 확인 보기"
                                     disabled={passwordLocked}
                                     value={passwordConfirm}
@@ -330,17 +336,17 @@ export default function ProfileSettings({
                                 />
                             </Field>
                         </div>
-                    </fieldset>
+                    </div>
 
                     <ErrorNotice className="mt-3">{passwordError}</ErrorNotice>
 
-                    <div className="mt-5 flex justify-end">
-                        <Button type="submit" loading={savingPassword} disabled={passwordLocked}>
+                    <div className="mt-4 flex justify-end">
+                        <Button type="submit" size="sm" loading={savingPassword} disabled={!passwordReady} className="px-4">
                             {savingPassword ? '저장 중' : hasPassword ? '비밀번호 변경' : '비밀번호 설정'}
                         </Button>
                     </div>
                 </form>
-            </section>
+            </SettingsSection>
 
             <IdentitySettings linked={linkedProviders} hasPassword={hasPassword} onChanged={onAccountChanged} />
 
@@ -358,40 +364,37 @@ export default function ProfileSettings({
                 } : null}
             />
 
-            <Card className="p-5">
-                <h2 className="text-xl font-semibold">로그인 유지</h2>
-                <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                    이 기기는 로그인한 채로 최대 30일 유지됩니다. 공용 기기에서 로그인했거나 기기를 잃어버렸다면
-                    모든 기기에서 로그아웃해 로그인 유지를 끊을 수 있습니다.
-                </p>
-                <Button variant="secondary" className="mt-4" onClick={() => setLogoutAllOpen(true)}>모든 기기에서 로그아웃</Button>
-            </Card>
+            <SettingsSection
+                id="settings-sessions"
+                title="로그인 유지"
+                description="이 기기는 로그인한 채로 최대 30일 유지됩니다. 공용 기기에서 로그인했거나 기기를 잃어버렸다면 모든 기기에서 로그아웃해 로그인 유지를 끊을 수 있습니다."
+            >
+                <Button variant="secondary" size="sm" className="px-4" onClick={() => setLogoutAllOpen(true)}>모든 기기에서 로그아웃</Button>
+            </SettingsSection>
 
-            <Card className="p-5">
-                <h2 className="text-xl font-semibold text-mb-danger">회원 탈퇴</h2>
-                <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                    탈퇴하면 좋아요, 들은 기록, 나중에 듣기, 디깅에서 담은 곡과 디깅 기록이 삭제되고 같은 계정으로 다시 로그인할 수 없습니다.
-                    작성한 리뷰, 게시글, 댓글은 &lsquo;탈퇴한 사용자&rsquo;로 표시되어 남습니다.
-                </p>
-
+            <SettingsSection
+                id="settings-withdraw"
+                title="회원 탈퇴"
+                danger
+                description={'탈퇴하면 좋아요, 들은 기록, 나중에 듣기, 디깅에서 담은 곡과 디깅 기록이 삭제되고 같은 계정으로 다시 로그인할 수 없습니다. 작성한 리뷰, 게시글, 댓글은 \u2018탈퇴한 사용자\u2019로 표시되어 남습니다.'}
+            >
                 {withdrawOpen ? (
-                    <form onSubmit={handleWithdraw} className="mt-4">
+                    <form onSubmit={handleWithdraw}>
                         {hasPassword ? (
-                            <>
-                                <label htmlFor="withdraw-password" className="block text-title font-semibold">현재 비밀번호</label>
+                            <Field id="withdraw-password" label="현재 비밀번호">
                                 <PasswordInput
                                     id="withdraw-password"
-                                    className="mt-2"
+                                    soft
                                     revealLabel="탈퇴용 비밀번호 보기"
                                     autoFocus
                                     value={withdrawPassword}
                                     onChange={(event) => setWithdrawPassword(event.target.value)}
                                     autoComplete="current-password"
                                 />
-                            </>
+                            </Field>
                         ) : (
                             <>
-                                <p className="text-title font-semibold">탈퇴하면 되돌릴 수 없습니다.</p>
+                                <p className="text-body font-semibold text-mb-text">탈퇴하면 되돌릴 수 없습니다.</p>
                                 <div className="mt-3">
                                     <ReauthBlock
                                         section="withdraw"
@@ -407,16 +410,16 @@ export default function ProfileSettings({
                         )}
                         <ErrorNotice className="mt-3">{withdrawError}</ErrorNotice>
                         <div className="mt-4 flex justify-end gap-2">
-                            <Button variant="secondary" onClick={closeWithdraw} disabled={withdrawing}>취소</Button>
-                            <Button type="submit" variant="danger" loading={withdrawing} disabled={socialOnly && !reauthConfirmed}>
+                            <Button variant="secondary" size="sm" className="px-4" onClick={closeWithdraw} disabled={withdrawing}>취소</Button>
+                            <Button type="submit" variant="danger" size="sm" className="px-4" loading={withdrawing} disabled={socialOnly && !reauthConfirmed}>
                                 {withdrawing ? '처리 중' : '회원 탈퇴'}
                             </Button>
                         </div>
                     </form>
                 ) : (
-                    <Button variant="danger" className="mt-4" onClick={() => setWithdrawOpen(true)}>회원 탈퇴</Button>
+                    <Button variant="danger" size="sm" className="px-4" onClick={() => setWithdrawOpen(true)}>회원 탈퇴</Button>
                 )}
-            </Card>
+            </SettingsSection>
 
             {logoutAllOpen && (
                 <LogoutEverywhereDialog

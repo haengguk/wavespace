@@ -5,7 +5,8 @@ import useSocialProviders from '../../hooks/useSocialProviders'
 import { logError } from '../../utils/logError'
 import { PROVIDER_ORDER, providerLabel, socialStartUrl } from '../../utils/socialLogin'
 import { ProviderMark } from '../auth/SocialMarks'
-import { Button, Card, ErrorNotice } from '../ui'
+import { Button, ErrorNotice } from '../ui'
+import SettingsSection from './SettingsSection'
 
 // 설정의 "로그인 연결". 연결은 브라우저 이동이라 액세스 토큰을 실을 수 없어 일회용 티켓으로 사용자를 확인
 export default function IdentitySettings({ linked, hasPassword, onChanged }) {
@@ -53,15 +54,14 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
     }
 
     return (
-        <Card className="p-5">
-            <h2 className="text-xl font-semibold">로그인 연결</h2>
-            <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
-                {hasPassword
-                    ? '연결한 계정으로도 로그인할 수 있습니다. 연결을 해제해도 아이디와 비밀번호로는 계속 로그인할 수 있습니다.'
-                    : '현재는 소셜 계정으로만 로그인합니다. 비밀번호를 설정하면 아이디와 비밀번호로도 로그인할 수 있고, 연결을 해제할 수도 있습니다.'}
-            </p>
-
-            <ul className="mt-4 divide-y divide-mb-border">
+        <SettingsSection
+            id="settings-identities"
+            title="로그인 연결"
+            description={hasPassword
+                ? '연결한 계정으로도 로그인할 수 있습니다. 연결을 해제해도 아이디와 비밀번호로는 계속 로그인할 수 있습니다.'
+                : '현재는 소셜 계정으로만 로그인합니다. 비밀번호를 설정하면 아이디와 비밀번호로도 로그인할 수 있고, 연결을 해제할 수도 있습니다.'}
+        >
+            <ul className="divide-y divide-mb-border">
                 {visible.map((provider) => {
                     const isLinked = linked.includes(provider)
                     const label = providerLabel(provider)
@@ -76,6 +76,8 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
                                 {isLinked ? (
                                     <Button
                                         variant="secondary"
+                                        size="sm"
+                                        className="px-4"
                                         loading={busy === provider}
                                         disabled={busy !== null}
                                         aria-label={`${label} 연결 해제`}
@@ -86,6 +88,8 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
                                 ) : (
                                     <Button
                                         variant="secondary"
+                                        size="sm"
+                                        className="px-4"
                                         loading={busy === provider}
                                         disabled={busy !== null}
                                         aria-label={`${label} 연결`}
@@ -100,6 +104,6 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
                     )
                 })}
             </ul>
-        </Card>
+        </SettingsSection>
     )
 }
