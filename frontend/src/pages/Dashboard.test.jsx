@@ -118,4 +118,37 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         await digHeading()
         await waitFor(() => expect(sideRequests().sort()).toEqual([...SIDE_URLS].sort()))
     })
+
+    it('이번 주 묶음이 아직 없으면 이번 주 탭을 열지 않아도 한 번 준비해 다음 곡을 보여 줌', async () => {
+        sessionStorage.clear()
+        mockApi()
+        const base = api.get.getMockImplementation()
+        api.get.mockImplementation((url) => (url === DIG_URL ? Promise.resolve({ data: { status: 'NONE' } }) : base(url)))
+        api.post.mockReset()
+        api.post.mockResolvedValue({ data: { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 15, songs: [{ itunesTrackId: 2, title: 'And July', artist: 'Heize', imageUrl: null }] } })
+        stubObserver()
+        renderWithProviders(<Dashboard />, { user: USER })
+
+        expect(await screen.findByText('이번 주 디깅 · 15곡 남음')).toBeInTheDocument()
+        expect(api.post).toHaveBeenCalledTimes(1)
+        expect(api.post).toHaveBeenCalledWith('/api/dig/weekly/prepare')
+    })
+
+    it('후보가 모자라 준비해도 NONE이면 이 탭에서는 다시 준비하지 않음', async () => {
+        sessionStorage.clear()
+        mockApi()
+        const base = api.get.getMockImplementation()
+        api.get.mockImplementation((url) => (url === DIG_URL ? Promise.resolve({ data: { status: 'NONE' } }) : base(url)))
+        api.post.mockReset()
+        api.post.mockResolvedValue({ data: { status: 'NONE' } })
+        stubObserver()
+        const first = renderWithProviders(<Dashboard />, { user: USER })
+        await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+        await screen.findByRole('link', { name: /디깅 시작/ })
+        first.unmount()
+
+        renderWithProviders(<Dashboard />, { user: USER })
+        await screen.findByRole('link', { name: /디깅 시작/ })
+        expect(api.post).toHaveBeenCalledTimes(1)
+    })
 })

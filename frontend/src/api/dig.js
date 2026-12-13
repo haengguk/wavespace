@@ -27,6 +27,9 @@ export const fetchWeeklyDig = () => api.get('/api/dig/weekly/current').then((res
 
 export const openWeeklyDig = () => api.post('/api/dig/weekly').then((response) => response.data)
 
+// 홈 머리용. 이번 주 묶음이 없으면 만들고(미리듣기 확인 없음) 요약을 돌려주는 멱등 요청. 후보가 모자라면 NONE
+export const prepareWeeklySummary = () => api.post('/api/dig/weekly/prepare').then((response) => response.data)
+
 export const saveDigFeedback = (itunesTrackId, body) => api.put(`/api/dig/feedback/${itunesTrackId}`, body)
 
 export const undoDigFeedback = (itunesTrackId) => api.delete(`/api/dig/feedback/${itunesTrackId}`)

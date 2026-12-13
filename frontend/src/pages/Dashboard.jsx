@@ -11,10 +11,10 @@ import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery from '../hooks/useMediaQuery'
+import useWeeklySummary from '../hooks/useWeeklySummary'
 import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 
 const ME_URL = '/api/users/me'
-const WEEKLY_DIG_URL = '/api/dig/weekly/summary'
 const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
 // 머리의 디깅과 사이드바가 옆 칸에 서는 폭(grid lg 열과 같은 기준)
 const SIDE_BY_SIDE_QUERY = '(min-width: 1024px)'
@@ -49,7 +49,7 @@ export default function Dashboard() {
     const sideBySide = useMediaQuery(SIDE_BY_SIDE_QUERY)
     const me = useApiData(ME_URL)
     // 머리 색과 첫 화면을 함께 정하므로 여기서 받음
-    const dig = useApiData(WEEKLY_DIG_URL)
+    const dig = useWeeklySummary(user?.id)
     const popularSongs = useApiData(POPULAR_SONGS_URL)
     const popular = { state: popularSongs.state, songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId) }
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
