@@ -27,7 +27,8 @@ export default function SiteFooter() {
 
     return (
         <footer className="border-t border-mb-border">
-            <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 py-8 text-sm text-mb-text-2 md:flex-row md:items-start md:justify-between md:px-6">
+            {/* 1024px 미만은 하단 탭 막대가 바로 밑에 붙으므로 마지막 줄(약관 링크)과의 사이 여유 확보 */}
+            <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pb-14 pt-8 text-sm text-mb-text-2 lg:pb-8 md:flex-row md:items-start md:justify-between md:px-6">
                 <div>
                     <BrandLogo height={22} />
                     <p className="mt-1">곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.</p>
