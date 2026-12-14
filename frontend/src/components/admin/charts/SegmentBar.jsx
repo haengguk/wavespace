@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { formatCount } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
 import { shareText } from './chartFormat'
+import ChartLive from './ChartLive'
 import ChartTooltip from './ChartTooltip'
 import useChartCursor from './useChartCursor'
 import useElementWidth from './useElementWidth'
@@ -36,7 +37,7 @@ export default function SegmentBar({ title, parts, size = 'thin', noun = '', emp
         const found = edges.findIndex((edge) => ratio < edge)
         return found < 0 ? drawn.length - 1 : found
     }
-    const { active, targetProps } = useChartCursor({ count: drawn.length, container: bar?.parentElement, indexAt })
+    const { active, targetProps, focused } = useChartCursor({ count: drawn.length, container: bar?.parentElement, indexAt })
 
     // 조각 값이 바뀌거나 폭이 바뀔 때만 다시 잼
     const signature = drawn.map((part) => `${part.key}:${part.value}`).join('|')
@@ -58,18 +59,21 @@ export default function SegmentBar({ title, parts, size = 'thin', noun = '', emp
     const valueText = (part) => `${formatCount(part.value)}${noun}`
     const summary = `${title}: ${drawn.map((part) => `${part.label} ${valueText(part)} ${shareText(part.value, total)}`).join(', ')}`
     const tipPart = active == null ? null : drawn[active]
+    const tipText = tipPart && `${tipPart.label} · ${valueText(tipPart)} · ${shareText(tipPart.value, total)}`
     const tipCenter = active == null ? 0 : ((active === 0 ? 0 : edges[active - 1]) + edges[active]) / 2 * width
 
     return (
         <div className={className}>
             <div className="relative">
+                {/* 말풍선은 막대 아래, 같은 값을 적은 범례 자리에. 위에 놓인 제목을 가리지 않음 */}
                 <ChartTooltip
                     index={active}
                     center={tipCenter}
                     width={width}
-                    className="bottom-full mb-1.5"
-                    title={tipPart && `${tipPart.label} · ${valueText(tipPart)} · ${shareText(tipPart.value, total)}`}
+                    className="top-full mt-1.5"
+                    title={tipText}
                 />
+                <ChartLive text={focused && tipText} />
                 <div
                     ref={setBar}
                     role="img"
@@ -104,12 +108,14 @@ export default function SegmentBar({ title, parts, size = 'thin', noun = '', emp
             </div>
             {legend && (
                 <ul aria-hidden="true" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mb-text">
-                    {drawn.map((part) => (
+                    {drawn.map((part, index) => (
                         <li key={part.key} className="inline-flex items-center gap-1.5">
                             <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: part.tone.fill }} />
                             {part.label}
-                            {/* 두꺼운 막대는 조각 안에 비율이 있으므로 범례는 이름만 */}
-                            {!tall && <span className="tabular-nums text-mb-text-2">{valueText(part)}</span>}
+                            {/* 값은 늘 범례에. 두꺼운 막대에서 조각이 좁아 안쪽 비율을 못 적은 조각은 비율도 범례에 */}
+                            <span className="tabular-nums text-mb-text-2">
+                                {valueText(part)}{tall && !fits[index] && ` · ${shareText(part.value, total)}`}
+                            </span>
                         </li>
                     ))}
                 </ul>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatCount } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
+import ChartLive from './ChartLive'
 import ChartTooltip from './ChartTooltip'
 import TimeAxis from './TimeAxis'
 import useChartCursor from './useChartCursor'
@@ -28,7 +29,7 @@ export default function BarSeries({
     const [plot, setPlot] = useState(null)
     const width = useElementWidth(plot)
     const count = points.length
-    const { active: shown, targetProps } = useChartCursor({ count, container: plot?.parentElement })
+    const { active: shown, targetProps, focused } = useChartCursor({ count, container: plot?.parentElement })
     const { max, peak } = seriesStats(points)
     const empty = max === 0
     const amount = seriesAmount({ points, unit, noun, aggregate })
@@ -59,6 +60,7 @@ export default function BarSeries({
     }
 
     const tipPoint = shown == null ? null : points[shown]
+    const tipText = tipPoint && `${bucketLabel(tipPoint.date, unit)} · ${tipPoint.value == null ? '기록 전' : `${formatCount(tipPoint.value)}${noun}`}`
 
     return (
         <div>
@@ -73,8 +75,9 @@ export default function BarSeries({
                     center={shown == null ? 0 : (shown + 0.5) * slot}
                     width={width}
                     className="top-0"
-                    title={tipPoint && `${bucketLabel(tipPoint.date, unit)} · ${tipPoint.value == null ? '기록 전' : `${formatCount(tipPoint.value)}${noun}`}`}
+                    title={tipText}
                 />
+                <ChartLive text={focused && tipText} />
             </div>
             <div>
                 <div

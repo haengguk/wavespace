@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatCount } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
-import { PERCENT_FROM, shareText } from './chartFormat'
+import { PERCENT_FROM, shareText, sweepsOf } from './chartFormat'
 
 const SIZE = 132
 const STROKE = 18
@@ -11,6 +11,7 @@ const CENTER = SIZE / 2
 const GAP_ANGLE = 2 / RADIUS
 const MIN_ANGLE = 3 / RADIUS
 const LIMIT = 4
+
 
 const pointAt = (angle) => [CENTER + RADIUS * Math.sin(angle), CENTER - RADIUS * Math.cos(angle)]
 
@@ -36,11 +37,10 @@ export default function Donut({ title, parts, noun = '', centerLabel, emptyText,
     const showShare = total >= PERCENT_FROM
     const drawn = parts.filter((part) => part.value > 0)
     const gap = drawn.length > 1 ? GAP_ANGLE : 0
-    const arcs = drawn.reduce((list, part) => {
-        const from = list.length ? list[list.length - 1].to : 0
-        const to = from + (part.value / total) * Math.PI * 2
-        const start = from + gap / 2
-        return [...list, { ...part, from, to, start, end: Math.max(to - gap / 2, start + MIN_ANGLE) }]
+    const sweeps = sweepsOf(drawn.map((part) => part.value), total, gap, MIN_ANGLE)
+    const arcs = drawn.reduce((list, part, index) => {
+        const start = (list.length ? list[list.length - 1].end + gap / 2 : 0) + gap / 2
+        return [...list, { ...part, start, end: start + sweeps[index] }]
     }, [])
     const summary = `${title}: 합계 ${valueText(total)}, ${parts.map((part) => `${part.label} ${valueText(part.value)} ${shareText(part.value, total)}`).join(', ')}`
     const dim = (key) => (hovered == null || hovered === key ? 1 : 0.35)
@@ -52,8 +52,9 @@ export default function Donut({ title, parts, noun = '', centerLabel, emptyText,
     return (
         <div className={className}>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-                <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
-                    <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={summary} className="block">
+                {/* 링은 rem 크기(평소 132px)라 글자를 키우면 가운데 합계와 함께 커짐 */}
+                <div className="relative h-[8.25rem] w-[8.25rem] shrink-0">
+                    <svg width="100%" height="100%" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={summary} className="block">
                         {arcs.length === 1
                             ? <circle cx={CENTER} cy={CENTER} r={RADIUS} fill="none" stroke={arcs[0].tone.fill} strokeWidth={STROKE} />
                             : arcs.map((arc) => (

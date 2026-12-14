@@ -1,6 +1,6 @@
 // 관리자 차트 전용 색. 색은 항목을 따라가야 하므로 호출하는 쪽이 항목마다 고정 번호를 줌(순위로 칠하지 않음)
 const CATEGORY = [
-    { fill: 'var(--mb-viz-1)', ink: '#ffffff' },
+    { fill: 'var(--mb-viz-1)', ink: 'var(--mb-accent-ink)' },
     { fill: 'var(--mb-viz-2)', ink: 'var(--mb-ink)' },
     { fill: 'var(--mb-viz-3)', ink: 'var(--mb-ink)' },
     { fill: 'var(--mb-viz-4)', ink: 'var(--mb-ink)' },
@@ -9,9 +9,9 @@ const CATEGORY = [
 
 // 조각 안 글자색은 대비가 큰 쪽. 보라·검정 3단계는 흰 글자(5.3:1 이상), 나머지는 검정(6.5:1 이상)
 const ORDINAL = [
-    { fill: 'var(--mb-viz-ord-1)', ink: '#ffffff' },
-    { fill: 'var(--mb-viz-ord-2)', ink: '#ffffff' },
-    { fill: 'var(--mb-viz-ord-3)', ink: '#ffffff' },
+    { fill: 'var(--mb-viz-ord-1)', ink: 'var(--mb-accent-ink)' },
+    { fill: 'var(--mb-viz-ord-2)', ink: 'var(--mb-accent-ink)' },
+    { fill: 'var(--mb-viz-ord-3)', ink: 'var(--mb-accent-ink)' },
     { fill: 'var(--mb-viz-ord-4)', ink: 'var(--mb-ink)' },
 ]
 

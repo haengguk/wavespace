@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatCount } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
+import ChartLive from './ChartLive'
 import ChartTooltip from './ChartTooltip'
 import TimeAxis from './TimeAxis'
 import useChartCursor from './useChartCursor'
@@ -49,7 +50,7 @@ export default function LineSeries({
     const [plot, setPlot] = useState(null)
     const width = useElementWidth(plot)
     const count = points.length
-    const { active: shown, targetProps } = useChartCursor({ count, container: plot?.parentElement })
+    const { active: shown, targetProps, focused } = useChartCursor({ count, container: plot?.parentElement })
     const recorded = points.filter((point) => point.value != null)
 
     if (recorded.length === 0) {
@@ -86,9 +87,14 @@ export default function LineSeries({
                     {formatValue(high)}{noun}
                 </span>
                 <ChartTooltip index={shown} center={shown == null ? 0 : xAt(shown)} width={width} className="top-0" title={tipText} />
+                <ChartLive text={focused && tipText} />
             </div>
             <div>
                 <div ref={setPlot} role="img" aria-label={summary} {...targetProps} className="relative cursor-default rounded-sm" style={{ height }}>
+                    {/* 아래 눈금은 플롯 안 왼쪽 아래. 축 글자 줄은 날짜가 왼쪽 끝을 씀 */}
+                    <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-0 text-sm leading-none tabular-nums text-mb-text-2">
+                        {formatValue(low)}{noun}
+                    </span>
                     {width > 0 && (
                         <svg width={width} height={height} aria-hidden="true" className="block overflow-visible">
                             <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-border)" />

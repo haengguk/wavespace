@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectClosed, expectShown } from './chartTestUtils'
 import Heatmap from './Heatmap'
 
 const DAYS = ['월', '화', '수']
@@ -38,19 +39,19 @@ describe('Heatmap', () => {
         renderHeatmap()
 
         await user.tab()
-        expect(screen.getByText('화요일 2시 · 5건')).toBeInTheDocument()
+        expectShown('화요일 2시 · 5건')
 
         await user.keyboard('{ArrowRight}')
-        expect(screen.getByText('화요일 3시 · 2건')).toBeInTheDocument()
+        expectShown('화요일 3시 · 2건')
 
         await user.keyboard('{ArrowDown}{Home}')
-        expect(screen.getByText('수요일 0시 · 3건')).toBeInTheDocument()
+        expectShown('수요일 0시 · 3건')
 
         await user.keyboard('{ArrowDown}')
-        expect(screen.getByText('수요일 0시 · 3건')).toBeInTheDocument()
+        expectShown('수요일 0시 · 3건')
 
         await user.keyboard('{Escape}')
-        expect(screen.queryByText(/수요일 0시/)).not.toBeInTheDocument()
+        expectClosed()
     })
 
     describe('좁은 화면에서 격자가 넘칠 때', () => {

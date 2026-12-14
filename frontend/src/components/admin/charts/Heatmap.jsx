@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatCount, intensityColor } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
+import ChartLive from './ChartLive'
 import ChartTooltip from './ChartTooltip'
 import { CELL_EDGE } from './vizColors'
 import useElementWidth from './useElementWidth'
 
-const ROW = 24
+// 줄 높이는 rem이라 글자를 키우면 행 이름과 함께 늘어남. 말풍선 높이(h-6)도 1.5rem
+const ROW = '1.5rem'
 const GAP = 2
-const TIP = 24
 const TIP_GAP = 4
 // 재방문 표와 같은 농도 단계(adminStats INTENSITY_STEPS) 중 0건은 10%, 나머지는 최댓값의 세 구간에 25·45·70%
 const STEPS = [1, 2, 3, 4]
@@ -65,8 +66,11 @@ export default function Heatmap({
     const scrollRef = useRef(null)
     const width = useElementWidth(area)
     const [active, setActive] = useState(null)
+    const [focused, setFocused] = useState(false)
     const rows = cells.length
     const columns = cells[0]?.length ?? 0
+    // 기간이 바뀌어 줄·열이 줄면 고른 칸이 격자 밖에 남지 않게 함
+    const shown = active && active.row < rows && active.column < columns ? active : null
 
     const { total, max, peak } = scan(cells)
 
@@ -77,13 +81,13 @@ export default function Heatmap({
     }, [startAtEnd, columns])
 
     useEffect(() => {
-        if (active == null) return undefined
+        if (shown == null) return undefined
         const onOutside = (event) => {
             if (!frame?.contains(event.target)) setActive(null)
         }
         document.addEventListener('pointerdown', onOutside)
         return () => document.removeEventListener('pointerdown', onOutside)
-    }, [active, frame])
+    }, [shown, frame])
 
     const valueText = (value) => `${formatCount(value)}${noun}`
     const rowTotals = cells.map((values) => values.reduce((sum, value) => sum + value, 0))
@@ -102,7 +106,7 @@ export default function Heatmap({
             setActive(null)
             return
         }
-        const current = active ?? peak
+        const current = shown ?? peak
         const next = {
             ArrowLeft: { ...current, column: current.column - 1 },
             ArrowRight: { ...current, column: current.column + 1 },
@@ -128,20 +132,25 @@ export default function Heatmap({
         const visible = scroller.clientWidth - areaLeft
         scroller.scrollLeft = (cell.column + 0.5) * slot - visible / 2
     }
-    const index = active == null ? null : active.row * columns + active.column
+    const index = shown == null ? null : shown.row * columns + shown.column
     // 위 두 줄은 칸 아래, 나머지는 칸 위에 말풍선. 넘김 칸 밖으로 잘리지 않음
-    const tipTop = active == null ? 0 : active.row < 2
-        ? (active.row + 1) * (ROW + GAP) + TIP_GAP
-        : active.row * (ROW + GAP) - TIP - TIP_GAP
+    const tipTop = shown == null ? 0 : shown.row < 2
+        ? `calc(${shown.row + 1} * (${ROW} + ${GAP}px) + ${TIP_GAP}px)`
+        : `calc(${shown.row} * (${ROW} + ${GAP}px) - ${ROW} - ${TIP_GAP}px)`
+    const tipText = shown && `${cellLabel(shown.row, shown.column)} · ${valueText(cells[shown.row][shown.column])}`
     const legend = legendOf(max, noun)
 
     return (
         <div className={className}>
-            <div ref={scrollRef} className="overflow-x-auto [contain:paint]">
+            {/* 위·오른쪽 3px은 가장자리 칸의 초점선 자리(바깥 여백으로 되돌려 정렬 유지). 두 줄 이하 격자는 칸 아래 말풍선 자리를 아래에 더 둠 */}
+            <div ref={scrollRef} className={`-mr-[3px] -mt-[3px] overflow-x-auto pr-[3px] pt-[3px] [contain:paint] ${rows <= 2 ? 'pb-2' : ''}`}>
                 <div ref={setFrame} className="flex min-w-[30rem] gap-2">
                     <div aria-hidden="true" className="sticky left-0 z-[1] shrink-0 bg-[var(--mb-fill)] text-sm text-mb-text-2">
+                        {/* 좁은 화면에서 긴 행 이름이 격자 자리를 먹지 않도록 줄임. 전체 이름은 말풍선과 표에 있음 */}
                         {rowLabels.map((label) => (
-                            <div key={label} className="flex items-center pr-1" style={{ height: ROW, marginBottom: GAP }}>{label}</div>
+                            <div key={label} className="flex max-w-[7.5rem] items-center pr-1 sm:max-w-none" style={{ height: ROW, marginBottom: GAP }}>
+                                <span className="truncate">{label}</span>
+                            </div>
                         ))}
                     </div>
                     <div className="relative min-w-0 flex-1">
@@ -151,10 +160,14 @@ export default function Heatmap({
                             aria-label={summary}
                             tabIndex={0}
                             onFocus={(event) => {
+                                setFocused(true)
                                 setActive((current) => current ?? peak)
-                                if (active == null && keyboardFocus(event.currentTarget)) follow(peak)
+                                if (shown == null && keyboardFocus(event.currentTarget)) follow(peak)
                             }}
-                            onBlur={() => setActive(null)}
+                            onBlur={() => {
+                                setFocused(false)
+                                setActive(null)
+                            }}
                             onKeyDown={onKeyDown}
                             onPointerMove={(event) => { if (event.pointerType === 'mouse') setActive(cellAt(event)) }}
                             onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
@@ -163,7 +176,7 @@ export default function Heatmap({
                             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: GAP }}
                         >
                             {cells.map((values, row) => values.map((value, column) => {
-                                const on = active?.row === row && active?.column === column
+                                const on = shown?.row === row && shown?.column === column
                                 return (
                                     <span
                                         key={`${row}-${column}`}
@@ -190,15 +203,16 @@ export default function Heatmap({
                         <div className="pointer-events-none absolute inset-x-0 top-0">
                             <ChartTooltip
                                 index={index}
-                                center={active == null ? 0 : (active.column + 0.5) * slot}
+                                center={shown == null ? 0 : (shown.column + 0.5) * slot}
                                 width={width}
                                 style={{ top: tipTop }}
-                                title={active && `${cellLabel(active.row, active.column)} · ${valueText(cells[active.row][active.column])}`}
+                                title={tipText}
                             />
                         </div>
                     </div>
                 </div>
             </div>
+            <ChartLive text={focused && tipText} />
             <div aria-hidden="true" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mb-text-2">
                 {legend.map((item) => (
                     <span key={item.level} className="inline-flex items-center gap-1.5">

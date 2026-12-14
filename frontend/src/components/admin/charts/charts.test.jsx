@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { expectClosed, expectShown } from './chartTestUtils'
 import { describe, expect, it } from 'vitest'
 import BarSeries from './BarSeries'
 import BarList from './BarList'
@@ -29,13 +30,13 @@ describe('BarSeries', () => {
         render(<BarSeries title="가입" points={days([0, 2, 1])} noun="명" periodLabel="최근 7일" emptyText="없음" />)
 
         await user.tab()
-        expect(screen.getByText('12월 3일 · 1명')).toBeInTheDocument()
+        expectShown('12월 3일 · 1명')
 
         await user.keyboard('{ArrowLeft}')
-        expect(screen.getByText('12월 2일 · 2명')).toBeInTheDocument()
+        expectShown('12월 2일 · 2명')
 
         await user.keyboard('{Escape}')
-        expect(screen.queryByText(/12월 2일 ·/)).not.toBeInTheDocument()
+        expectClosed()
     })
 
     it('기록 전 날은 0과 구분하고 평균은 기록 있는 날로만 계산', () => {
@@ -77,7 +78,7 @@ describe('CohortTable', () => {
             { week: '2026-11-23', size: 10, cells: [{ k: 1, returned: 6, ratio: 0.6 }, { k: 2, returned: 4, ratio: 0.4 }] },
         ]} />)
 
-        expect(screen.getByText('60%')).toHaveClass('text-white')
+        expect(screen.getByText('60%')).toHaveClass('text-mb-accent-ink')
         expect(screen.getByText('40%')).toHaveClass('text-mb-text')
     })
 })

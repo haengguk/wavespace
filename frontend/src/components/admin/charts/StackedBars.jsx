@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatCount } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
+import ChartLive from './ChartLive'
 import ChartTooltip from './ChartTooltip'
 import TimeAxis from './TimeAxis'
 import useChartCursor from './useChartCursor'
@@ -13,18 +14,24 @@ const MIN_SEGMENT = 2
 const ZERO_MARK = 2
 const TIP_GAP = 8
 
-// 한 칸의 조각 자리(아래부터). 조각 사이 2px 틈을 빼고 나눔. 아주 작은 칸도 조각마다 2px는 보이도록 칸을 키움(눈금 오차보다 조각이 사라지는 쪽이 나쁨)
+// 한 칸의 조각 자리(아래부터). 조각 사이 2px 틈을 빼고 나눔. 아주 작은 칸도 조각마다 2px는 보이도록 칸을 키움(눈금 오차보다 조각이 사라지는 쪽이 나쁨).
+// 2px로 올린 작은 조각만큼 나머지 조각에서 비례로 덜어 칸 높이(=맨 위 선)를 넘지 않음
 function segmentsOf(values, total, max, height) {
-    const drawn = values.filter((value) => value > 0).length
-    const floor = drawn * MIN_SEGMENT + (drawn - 1) * GAP
+    const parts = values.map((value, part) => ({ value, part })).filter((item) => item.value > 0)
+    const floor = parts.length * MIN_SEGMENT + (parts.length - 1) * GAP
     const column = Math.max((total / max) * height, floor)
-    const room = column - (drawn - 1) * GAP
-    return values.reduce((list, value, part) => {
-        if (value <= 0) return list
-        const size = Math.max((value / total) * room, MIN_SEGMENT)
-        const bottom = list.length ? list[list.length - 1].y - GAP : height
-        return [...list, { part, y: bottom - size, size }]
-    }, [])
+    const room = column - (parts.length - 1) * GAP
+    const small = (value) => (value / total) * room < MIN_SEGMENT
+    const smallCount = parts.filter((item) => small(item.value)).length
+    const bigTotal = parts.reduce((sum, item) => (small(item.value) ? sum : sum + item.value), 0)
+    const bigRoom = room - smallCount * MIN_SEGMENT
+    let bottom = height
+    return parts.map(({ value, part }) => {
+        const size = small(value) ? MIN_SEGMENT : (value / bigTotal) * bigRoom
+        const y = bottom - size
+        bottom = y - GAP
+        return { part, y, size }
+    })
 }
 
 // series: [{ key, label, tone, points: [{ date, value }] }]. 모든 계열의 날짜가 같은 순서.
@@ -34,7 +41,7 @@ export default function StackedBars({ title, series, unit = 'DAY', noun = '', pe
     const width = useElementWidth(plot)
     const dates = series[0]?.points.map((point) => point.date) ?? []
     const count = dates.length
-    const { active, targetProps } = useChartCursor({ count, container: plot?.parentElement })
+    const { active, targetProps, focused } = useChartCursor({ count, container: plot?.parentElement })
 
     const columns = dates.map((date, index) => {
         const values = series.map((item) => item.points[index]?.value ?? 0)
@@ -55,10 +62,20 @@ export default function StackedBars({ title, series, unit = 'DAY', noun = '', pe
     const slot = count ? width / count : 0
     const barWidth = barWidthFor(slot)
     const tipColumn = active == null ? null : columns[active]
+    const tipTitle = tipColumn && `${bucketLabel(tipColumn.date, unit)} · 합계 ${valueText(tipColumn.total)}`
+    // 말풍선 줄은 막대에 쌓인 순서 그대로 위에서 아래로(맨 위 조각이 첫 줄)
+    const tipRows = tipColumn && series.map((item, index) => ({
+        key: item.key,
+        label: item.label,
+        value: valueText(tipColumn.values[index]),
+        color: item.tone.fill,
+    })).reverse()
+    const liveText = focused && tipColumn && `${tipTitle}, ${tipRows.map((row) => `${row.label} ${row.value}`).join(', ')}`
 
     return (
         <div>
-            <div aria-hidden="true" className="h-6 text-sm tabular-nums text-mb-text-2">{formatCount(max)}</div>
+            {/* 말풍선은 플롯 아래 시간 축을 덮지 않도록 위로 자라며, 그동안 최대값 글자는 비켜 줌 */}
+            <div aria-hidden="true" className={`h-6 text-sm tabular-nums text-mb-text-2 transition-opacity ${active == null ? '' : 'opacity-0'}`}>{formatCount(max)}</div>
             <div className="relative">
                 <ChartTooltip
                     index={active}
@@ -66,15 +83,11 @@ export default function StackedBars({ title, series, unit = 'DAY', noun = '', pe
                     beside={barWidth / 2 + TIP_GAP}
                     width={width}
                     swatch="square"
-                    className="top-0"
-                    title={tipColumn && `${bucketLabel(tipColumn.date, unit)} · 합계 ${valueText(tipColumn.total)}`}
-                    rows={tipColumn && series.map((item, index) => ({
-                        key: item.key,
-                        label: item.label,
-                        value: valueText(tipColumn.values[index]),
-                        color: item.tone.fill,
-                    }))}
+                    className="bottom-0"
+                    title={tipTitle}
+                    rows={tipRows}
                 />
+                <ChartLive text={liveText} />
                 <div
                     ref={setPlot}
                     role="img"

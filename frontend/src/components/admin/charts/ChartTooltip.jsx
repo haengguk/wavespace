@@ -35,7 +35,7 @@ export default function ChartTooltip({ index, center, width, title, rows, swatch
                 ref={ref}
                 aria-hidden="true"
                 style={style}
-                className={`mb-tip pointer-events-none absolute z-10 h-6 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 tabular-nums text-white ${className}`}
+                className={`mb-tip pointer-events-none absolute z-10 h-6 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 tabular-nums text-mb-accent-ink ${className}`}
             >
                 {title}
             </div>
@@ -47,9 +47,9 @@ export default function ChartTooltip({ index, center, width, title, rows, swatch
             ref={ref}
             aria-hidden="true"
             style={style}
-            className={`mb-tip pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-mb-text px-2.5 py-2 text-sm tabular-nums text-white ${className}`}
+            className={`mb-tip pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-mb-text px-2.5 py-2 text-sm tabular-nums text-mb-accent-ink ${className}`}
         >
-            <p className="text-white/70">{title}</p>
+            <p className="opacity-70">{title}</p>
             <ul className="mt-1 space-y-0.5">
                 {rows.map((row) => (
                     <li key={row.key} className="flex items-center gap-2">
@@ -59,7 +59,7 @@ export default function ChartTooltip({ index, center, width, title, rows, swatch
                             style={{ background: row.color }}
                         />
                         <span className="font-semibold">{row.value}</span>
-                        <span className="text-white/70">{row.label}</span>
+                        <span className="opacity-70">{row.label}</span>
                     </li>
                 ))}
             </ul>

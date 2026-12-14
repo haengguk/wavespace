@@ -43,7 +43,7 @@ export default function CohortTable({ cohorts }) {
                                         return (
                                             <td
                                                 key={k}
-                                                className={`h-11 rounded-sm text-center ${CELL_EDGE} ${step === INTENSITY_STEPS.length - 1 ? 'text-white' : 'text-mb-text'}`}
+                                                className={`h-11 rounded-sm text-center ${CELL_EDGE} ${step === INTENSITY_STEPS.length - 1 ? 'text-mb-accent-ink' : 'text-mb-text'}`}
                                                 style={{ background: intensityColor(step) }}
                                             >
                                                 {cell.ratio == null ? `${cell.returned}/${cohort.size}` : `${Math.round(cell.ratio * 100)}%`}

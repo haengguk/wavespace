@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { expectClosed, expectShown } from './chartTestUtils'
 import { describe, expect, it } from 'vitest'
 import SegmentBar from './SegmentBar'
 import { categoryTone } from './vizColors'
@@ -35,27 +36,27 @@ describe('SegmentBar', () => {
         render(<SegmentBar title="가입 경로" parts={methods} noun="명" />)
 
         await user.tab()
-        expect(screen.getByText('카카오 · 4명 · 22%')).toBeInTheDocument()
+        expectShown('카카오 · 4명 · 22%')
 
         await user.keyboard('{ArrowLeft}')
-        expect(screen.getByText('구글 · 9명 · 50%')).toBeInTheDocument()
+        expectShown('구글 · 9명 · 50%')
 
         await user.keyboard('{Home}')
-        expect(screen.getByText('이메일 · 5명 · 28%')).toBeInTheDocument()
+        expectShown('이메일 · 5명 · 28%')
 
         await user.keyboard('{Escape}')
-        expect(screen.queryByText(/이메일 · 5명/)).not.toBeInTheDocument()
+        expectClosed()
     })
 
-    it('얇은 막대는 범례에 이름과 값, 두꺼운 막대는 조각 안에 비율이 있어 이름만', () => {
+    it('범례에는 늘 값, 두꺼운 막대에서 조각 안에 비율을 못 적은 조각은 범례에 비율도', () => {
         const { container, rerender } = render(<SegmentBar title="가입 경로" parts={methods} noun="명" />)
         expect(within(container.querySelector('ul')).getByText('9명')).toBeInTheDocument()
 
+        // jsdom은 폭을 재지 못해 모든 조각이 안쪽 글자를 못 담는 상황
         rerender(<SegmentBar title="가입 경로" parts={methods} noun="명" size="tall" />)
         const legend = container.querySelector('ul')
         expect(within(legend).getByText('구글')).toBeInTheDocument()
-        expect(within(legend).queryByText('9명')).not.toBeInTheDocument()
-        expect(within(screen.getByRole('img')).getByText('50%')).toBeInTheDocument()
+        expect(within(legend).getByText('9명 · 50%')).toBeInTheDocument()
     })
 
     it('합계가 0이면 막대 대신 빈 문구', () => {

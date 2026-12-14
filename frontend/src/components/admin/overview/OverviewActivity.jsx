@@ -1,5 +1,5 @@
 import { RatingHistogram } from '../../ui'
-import ChartCard from '../charts/ChartCard'
+import ChartCard, { ChartTable } from '../charts/ChartCard'
 import Heatmap from '../charts/Heatmap'
 import SegmentBar from '../charts/SegmentBar'
 import StackedBars from '../charts/StackedBars'
@@ -77,6 +77,8 @@ export function ReviewsCard({ engagement }) {
     const targets = fixedParts(REVIEW_TARGET_ORDER, engagement.reviewTargets, REVIEW_TARGET_LABELS)
     const distribution = engagement.ratingDistribution.map((item) => ({ rating: item.ratingHalf / 2, count: item.count }))
     const rated = targets.reduce((sum, part) => sum + part.value, 0)
+    // 별점 표는 반 별 10칸을 모두(없는 칸은 0). 막대 그림과 같은 칸 수
+    const countByHalf = new Map(engagement.ratingDistribution.map((item) => [item.ratingHalf, item.count]))
     return (
         <ChartCard title="평가" meta={rated > 0 ? `이 기간 ${formatCount(rated)}개` : '이 기간'} table={rated > 0}>
             {rated === 0
@@ -90,6 +92,14 @@ export function ReviewsCard({ engagement }) {
                         <div className="min-w-0">
                             <h4 className="text-sm text-mb-text-2">별점</h4>
                             <RatingHistogram distribution={distribution} unit="건" className="mt-2" />
+                            <ChartTable
+                                caption="평가 별점 분포"
+                                columns={['별점', '평가']}
+                                rows={Array.from({ length: 10 }, (_, index) => index + 1).map((half) => ({
+                                    key: half,
+                                    cells: [`${half / 2}점`, `${formatCount(countByHalf.get(half) ?? 0)}건`],
+                                }))}
+                            />
                         </div>
                     </div>
                 )}

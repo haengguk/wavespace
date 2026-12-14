@@ -35,6 +35,21 @@ describe('ChartCard', () => {
         expect(screen.getByRole('rowheader', { name: '12월 1일' })).toBeInTheDocument()
     })
 
+    it('펼친 표는 높이를 묶은 스크롤 영역에서 머리 줄·첫 열을 고정하고, 단추는 카드 본문을 가리킴', async () => {
+        const user = userEvent.setup()
+        render(<ChartCard title="가입"><SignupTable /></ChartCard>)
+
+        await user.click(screen.getByRole('button', { name: '표로 보기' }))
+
+        const region = screen.getByRole('region', { name: '가입 날짜별 값' })
+        expect(region).toHaveClass('max-h-80', 'overflow-auto')
+        expect(region).toHaveAttribute('tabindex', '0')
+        expect(screen.getByRole('columnheader', { name: '날짜' })).toHaveClass('sticky', 'top-0', 'left-0')
+        expect(screen.getByRole('rowheader', { name: '12월 1일' })).toHaveClass('sticky', 'left-0')
+        const controls = screen.getByRole('button', { name: '표 접기' }).getAttribute('aria-controls')
+        expect(document.getElementById(controls)).toContainElement(region)
+    })
+
     it('표가 없는 카드(빈 상태 등)는 단추 없이 낭독기 전용 표만', () => {
         render(<ChartCard title="가입" table={false}><SignupTable /></ChartCard>)
 

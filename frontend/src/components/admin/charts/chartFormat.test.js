@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeChange, limitStatus, shareText } from './chartFormat'
+import { describeChange, limitStatus, shareText, sweepsOf } from './chartFormat'
 import { categoryTone, ordinalTone } from './vizColors'
 
 describe('describeChange', () => {
@@ -37,6 +37,24 @@ describe('limitStatus', () => {
     })
 })
 
+describe('sweepsOf', () => {
+    it('아주 작은 조각은 최소 각도로 올리고 그만큼 큰 조각에서 덜어 틈까지 합이 한 바퀴', () => {
+        const gap = 0.02
+        const min = 0.05
+        const sweeps = sweepsOf([1, 499], 500, gap, min)
+
+        expect(sweeps[0]).toBe(min)
+        expect(sweeps[0] + sweeps[1] + gap * 2).toBeCloseTo(Math.PI * 2, 10)
+    })
+
+    it('모두 충분히 크면 값 비율 그대로', () => {
+        const sweeps = sweepsOf([1, 3], 4, 0, 0.05)
+
+        expect(sweeps[0]).toBeCloseTo(Math.PI / 2, 10)
+        expect(sweeps[1]).toBeCloseTo((Math.PI * 3) / 2, 10)
+    })
+})
+
 describe('vizColors', () => {
     it('범주 색은 5개까지만, 넘으면 기타로 접도록 오류', () => {
         expect(categoryTone(0).fill).toBe('var(--mb-viz-1)')
@@ -44,7 +62,7 @@ describe('vizColors', () => {
     })
 
     it('순서 램프의 가장 밝은 단계만 검정 글자', () => {
-        expect(ordinalTone(0).ink).toBe('#ffffff')
+        expect(ordinalTone(0).ink).toBe('var(--mb-accent-ink)')
         expect(ordinalTone(3).ink).toBe('var(--mb-ink)')
         expect(ordinalTone(9)).toBe(ordinalTone(3))
     })
