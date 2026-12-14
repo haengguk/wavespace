@@ -2,17 +2,19 @@ import { useSearchParams } from 'react-router-dom'
 import { SegmentedControl, Skeleton } from '../components/ui'
 import {
     AttentionList,
+    AttentionSkeleton,
     CompositionGrid,
     CompositionSkeleton,
+    ContentFlowCard,
+    FlowSkeleton,
     Kept,
-    KpiPanel,
-    OverviewSkeleton,
+    KpiSection,
+    KpiSkeleton,
+    MemberFlowCard,
     PeopleGrid,
     RetentionPanel,
     SectionError,
     SectionTitle,
-    TrendGrid,
-    TrendSkeleton,
 } from '../components/admin/overview/OverviewSections'
 import { adminStatsUrl } from '../api/admin'
 import { useApiData } from '../hooks/useApiData'
@@ -50,6 +52,7 @@ export default function AdminOverviewPage() {
     const trendsData = show(trends)
     const engagementData = show(engagement)
     const retentionData = show(retention)
+    const busy = overview.busy || trends.busy
 
     return (
         <div className="pt-6">
@@ -72,27 +75,49 @@ export default function AdminOverviewPage() {
             <section aria-labelledby="admin-attention" className="mt-6">
                 <h2 id="admin-attention" className="sr-only">확인할 일과 이 기간 지표</h2>
                 {overview.error && <SectionError message="개요를 불러오지 못했습니다." onRetry={overview.retry} />}
-                {!overview.data && !overview.error && <OverviewSkeleton />}
+                {!overview.data && !overview.error && (
+                    <>
+                        <AttentionSkeleton />
+                        <div className="mt-8"><KpiSkeleton /></div>
+                    </>
+                )}
                 {overviewData && (
-                    <Kept busy={overview.busy}>
-                        <AttentionList attention={overviewData.attention} generatedAt={overviewData.generatedAt} />
-                        <div className="mt-8">
-                            <KpiPanel overview={overviewData} />
-                        </div>
-                    </Kept>
+                    <>
+                        <Kept busy={overview.busy}>
+                            <AttentionList attention={overviewData.attention} generatedAt={overviewData.generatedAt} />
+                        </Kept>
+                        {/* KPI 값은 overview, 스파크라인·리스트·들은 기록은 trends. 둘 중 하나라도 다시 부르는 동안 함께 흐림 */}
+                        <Kept busy={busy} className="mt-8">
+                            <KpiSection overview={overviewData} trends={trendsData} />
+                        </Kept>
+                        {trends.error && (
+                            <div className="mt-3"><SectionError message="추이를 불러오지 못했습니다." onRetry={trends.retry} /></div>
+                        )}
+                    </>
                 )}
             </section>
 
-            <section aria-labelledby="admin-trends" className="mt-12">
-                <SectionTitle id="admin-trends">추이</SectionTitle>
-                <div className="mt-3">
-                    {trends.error && <SectionError message="추이를 불러오지 못했습니다." onRetry={trends.retry} />}
-                    {!trends.data && !trends.error && <TrendSkeleton />}
-                    {trendsData && (
-                        <Kept busy={trends.busy}>
-                            <TrendGrid trends={trendsData} />
-                        </Kept>
-                    )}
+            <section aria-labelledby="admin-flow" className="mt-12">
+                <SectionTitle id="admin-flow">흐름</SectionTitle>
+                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+                    <div className="min-w-0">
+                        {overview.error && <SectionError message="회원 수 변화를 불러오지 못했습니다." onRetry={overview.retry} />}
+                        {!overview.data && !overview.error && <FlowSkeleton className="h-full" />}
+                        {overviewData && (
+                            <Kept busy={overview.busy} className="h-full [&>*]:h-full">
+                                <MemberFlowCard overview={overviewData} />
+                            </Kept>
+                        )}
+                    </div>
+                    <div className="min-w-0 lg:col-span-2">
+                        {trends.error && <SectionError message="콘텐츠 생성을 불러오지 못했습니다." onRetry={trends.retry} />}
+                        {!trends.data && !trends.error && <FlowSkeleton className="h-full" />}
+                        {trendsData && (
+                            <Kept busy={trends.busy} className="h-full [&>*]:h-full">
+                                <ContentFlowCard trends={trendsData} />
+                            </Kept>
+                        )}
+                    </div>
                 </div>
             </section>
 

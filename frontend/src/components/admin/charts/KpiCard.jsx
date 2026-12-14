@@ -65,7 +65,7 @@ export default function KpiCard({
             <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
                 <span className="text-stat font-bold leading-tight text-mb-text proportional-nums">
                     {value == null ? '—' : <RollingNumber value={formatCount(value)} />}
-                    {value != null && unit && <span className="text-sm font-normal text-mb-text-2"> {unit}</span>}
+                    {value != null && unit && <span className="ml-0.5 text-sm font-normal text-mb-text-2">{unit}</span>}
                 </span>
                 <Delta change={change} previous={previous} unit={unit} compareLabel={compareLabel} goodWhen={goodWhen} />
             </span>

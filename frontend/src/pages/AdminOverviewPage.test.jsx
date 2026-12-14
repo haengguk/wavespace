@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -62,16 +62,66 @@ describe('AdminOverviewPage', () => {
         api.get.mockReset()
     })
 
-    it('할 일이 없으면 카드 대신 한 줄, 지표 칸은 증감 색 없이 이전 기간 값', async () => {
+    it('할 일이 없으면 카드 대신 한 줄, 지표 칸은 증감 색 없이 이전 기간 대비 문장', async () => {
         respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
 
         renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
 
         expect(await screen.findByText('지금 확인할 일이 없습니다')).toBeInTheDocument()
         expect(screen.getByText('12월 3일 14:20 기준')).toBeInTheDocument()
-        expect(screen.getByText('전체 회원 42명 · 정지 1명')).toBeInTheDocument()
-        expect(screen.getByText(/이전 30일 3/)).toBeInTheDocument()
+        expect(screen.getByText(/이전 30일 3명보다 2명 늘어남/)).toBeInTheDocument()
         expect(screen.getByRole('link', { name: /listener/ })).toHaveAttribute('href', '/admin/users/7')
+    })
+
+    it('KPI 6장: 응답에만 있던 한 줄 평 비율·하루 평균과 추이 합계로 센 리스트·들은 기록', async () => {
+        respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
+
+        renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
+
+        const cards = await screen.findAllByRole('button', { expanded: false })
+        const kpis = cards.filter((card) => card.getAttribute('aria-controls') === 'admin-kpi-trend')
+        expect(kpis).toHaveLength(6)
+        expect(screen.getByText('한 줄 평 39%')).toBeInTheDocument()
+        expect(screen.getByText('하루 평균 4.2명')).toBeInTheDocument()
+        expect(screen.getByText('글 6 · 댓글 18')).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: /^리스트\s*1/ })).toBeInTheDocument()
+    })
+
+    it('KPI 카드를 누르면 그 지표의 큰 추이를 펼치고, 다시 누르면 접음', async () => {
+        respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
+
+        const { events } = renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
+
+        const card = await screen.findByRole('button', { name: /^글·댓글/ })
+        await screen.findByRole('img', { name: /콘텐츠 생성/ })
+        await events.click(card)
+        expect(card).toHaveAttribute('aria-expanded', 'true')
+        expect(screen.getByRole('heading', { name: '글·댓글 추이' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: /글·댓글: 최근 30일 동안 2개, 가장 많은 날 12월 3일 2개/ })).toBeInTheDocument()
+
+        await events.click(card)
+        expect(card).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.queryByRole('heading', { name: '글·댓글 추이' })).not.toBeInTheDocument()
+    })
+
+    it('회원 수 변화는 지금 회원에서 기간 가입을 빼고 탈퇴를 더해 기간 초를 셈', async () => {
+        respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
+
+        renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
+
+        expect(await screen.findByRole('img', { name: '회원 수 변화: 기간 초 37명, 가입 +5명, 탈퇴 0명, 지금 42명' })).toBeInTheDocument()
+        expect(screen.getByText('지금 회원에 정지 중 1명 포함')).toBeInTheDocument()
+    })
+
+    it('구성: 가입 경로 도넛은 없는 경로도 0으로, 평가 대상은 두꺼운 세그먼트 막대', async () => {
+        respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
+
+        renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
+
+        expect(await screen.findByRole('img', { name: '가입 경로: 합계 4명, 이메일 4명 4/4, 구글 0명 0/4, 네이버 0명 0/4, 카카오 0명 0/4' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: '평가 대상: 곡 3개 3/4, 앨범 1개 1/4' })).toBeInTheDocument()
+        const table = screen.getByRole('table', { name: '평가 대상 구성' })
+        expect(within(table).getByRole('rowheader', { name: '아티스트' })).toBeInTheDocument()
     })
 
     it('처리 대기 신고가 있으면 신고 화면으로 가는 행', async () => {
