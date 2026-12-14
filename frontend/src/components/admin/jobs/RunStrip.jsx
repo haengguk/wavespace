@@ -2,9 +2,9 @@ import { RUN_STATUS_LABELS, RUN_STRIP_ORDER, runStripSummary } from '../jobLabel
 
 export const RUN_SLOTS = 20
 
-// 실패만 위험 빨강, 부분 성공은 경고 호박. 건너뜀은 아무것도 안 한 실행이라 반 높이로 색 말고 모양으로도 구분
+// 성공은 물러난 회색, 부분 성공은 경고 호박, 실패만 위험 빨강. 건너뜀은 아무것도 안 한 실행이라 반 높이로 색 말고 모양으로도 구분
 const CELL = {
-    SUCCEEDED: { fill: 'var(--mb-viz-ord-3)', half: false },
+    SUCCEEDED: { fill: 'var(--mb-viz-quiet)', half: false },
     PARTIAL: { fill: 'var(--mb-viz-warn)', half: false },
     FAILED: { fill: 'var(--mb-danger)', half: false },
     SKIPPED: { fill: 'var(--mb-viz-muted)', half: true },
