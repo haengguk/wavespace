@@ -4,6 +4,8 @@ import { ADMIN_JOBS_URL, fetchJobRun } from '../api/admin'
 import JobRow from '../components/admin/jobs/JobRow'
 import JobRunDialog from '../components/admin/jobs/JobRunDialog'
 import { RunStripLegend } from '../components/admin/jobs/RunStrip'
+import BarSeries from '../components/admin/charts/BarSeries'
+import Gauge from '../components/admin/charts/Gauge'
 import { RUN_STATUS_LABELS, formatRunMoment } from '../components/admin/jobLabels'
 import { withObjectParticle } from '../components/admin/reportLabels'
 import { Button, ErrorNotice, Skeleton } from '../components/ui'
@@ -57,31 +59,57 @@ function JobsSkeleton() {
     )
 }
 
+// 최근 14일 중 한도·정지로 보내지 못한 호출이 있던 날
+function blockedNote(days) {
+    const blocked = days.filter((day) => day.blocked > 0)
+    if (blocked.length === 0) return '최근 14일 동안 한도·정지로 거절한 호출 없음'
+    const total = blocked.reduce((sum, day) => sum + day.blocked, 0)
+    return `최근 14일 중 ${blocked.length}일, 모두 ${formatCount(total)}회를 한도·정지로 거절`
+}
+
 function SetlistUsage({ setlistFm, today }) {
-    let value
-    if (!setlistFm.configured) {
-        value = <span className="text-mb-text-2">키가 없어 쓰지 않음</span>
-    } else {
-        value = (
-            <span className="text-mb-text">
-                오늘 <b className="font-semibold">{formatCount(setlistFm.usedToday)}</b> / {formatCount(setlistFm.dailyLimit)}회
-            </span>
-        )
-    }
+    const days = setlistFm.recentDays ?? []
     return (
         <section aria-labelledby="admin-jobs-external" className="mt-10">
             <h2 id="admin-jobs-external" className="text-xl font-semibold text-mb-text">외부 API</h2>
-            <div className={`mt-3 px-4 py-4 md:px-5 ${CARD}`}>
+            <div className={`mt-3 p-4 md:p-5 ${CARD}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <span className="text-title font-semibold text-mb-text">setlist.fm</span>
-                    <span className="text-body tabular-nums">{value}</span>
+                    <h3 className="text-title font-semibold text-mb-text">setlist.fm</h3>
+                    {!setlistFm.configured && <span className="text-body text-mb-text-2">키가 없어 쓰지 않음</span>}
                 </div>
                 {setlistFm.pausedUntil && (
                     <p className="mt-1 text-sm font-semibold text-mb-text">
                         {formatRunMoment(setlistFm.pausedUntil, today)}까지 호출 정지
                     </p>
                 )}
-                <p className="mt-1 text-sm text-mb-text-2">세트리스트 화면이 부를 때마다 셉니다. 서버를 다시 띄우면 0부터 셉니다.</p>
+                {setlistFm.configured && (
+                    <div className="mt-4 grid gap-x-10 gap-y-6 md:grid-cols-[15rem_minmax(0,1fr)]">
+                        <Gauge
+                            label="오늘 호출"
+                            value={setlistFm.usedToday}
+                            max={setlistFm.dailyLimit}
+                            unit="회"
+                            dangerText="한도 도달, 0시까지 거절"
+                        />
+                        <div className="min-w-0">
+                            <p className="flex items-baseline justify-between gap-3 text-sm">
+                                <span className="text-mb-text">최근 14일</span>
+                                <span className="tabular-nums text-mb-text-2">{formatCount(days.reduce((sum, day) => sum + day.calls, 0))}회</span>
+                            </p>
+                            <BarSeries
+                                title="최근 14일 호출"
+                                points={days.map((day) => ({ date: day.date, value: day.calls }))}
+                                noun="회"
+                                periodLabel="최근 14일"
+                                emptyText="최근 14일 동안 호출 없음"
+                                height={96}
+                                heading={false}
+                            />
+                            <p className="mt-2 text-sm text-mb-text-2">{blockedNote(days)}</p>
+                        </div>
+                    </div>
+                )}
+                <p className="mt-4 text-sm text-mb-text-2">세트리스트 화면이 부를 때마다 셉니다. 하루 한도는 한국 시간 0시에 새로 시작합니다.</p>
             </div>
         </section>
     )

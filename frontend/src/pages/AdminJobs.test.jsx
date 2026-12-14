@@ -40,9 +40,14 @@ const job = (key, patch = {}) => ({
     ...patch,
 })
 
-const list = (jobs) => ({
+const USAGE_DATES = Array.from({ length: 14 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
+const usageDays = (patch = {}) => USAGE_DATES.map((date) => ({ date, calls: 0, blocked: 0, ...patch[date] }))
+
+const list = (jobs, setlistFm = {}) => ({
     jobs,
-    external: { setlistFm: { configured: true, usedToday: 312, dailyLimit: 1000, pausedUntil: null } },
+    external: {
+        setlistFm: { configured: true, usedToday: 312, dailyLimit: 1000, pausedUntil: null, recentDays: usageDays(), ...setlistFm },
+    },
 })
 
 function mockGet(listData, runs = { items: [run(10)] }) {
@@ -79,6 +84,35 @@ describe('AdminJobsPage', () => {
         expect(within(external).getByRole('button', { name: /차트 동기화/ })).toHaveTextContent('매일 04:00 · 이 서버에서 꺼짐')
         expect(within(screen.getByRole('region', { name: '정리' })).getByRole('button', { name: /통계 보관 정리/ })).toBeInTheDocument()
         expect(screen.getByText('312')).toBeInTheDocument()
+    })
+
+    it('setlist.fm은 오늘 호출 게이지와 최근 14일 막대, 거절한 날을 보인다', async () => {
+        mockGet(list([job('CHART_SYNC')], {
+            usedToday: 870,
+            recentDays: usageDays({
+                '2026-12-10': { calls: 1000, blocked: 4 },
+                '2026-12-12': { calls: 640, blocked: 0 },
+                '2026-12-14': { calls: 870, blocked: 0 },
+            }),
+        }))
+
+        renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs', user: ADMIN })
+
+        const external = await screen.findByRole('region', { name: '외부 API' })
+        expect(within(external).getByRole('meter', { name: '오늘 호출' }))
+            .toHaveAttribute('aria-valuetext', '870회, 한도 1,000회의 87%, 한도에 가까움')
+        expect(within(external).getByText('최근 14일 중 1일, 모두 4회를 한도·정지로 거절')).toBeInTheDocument()
+        expect(within(external).getByRole('table', { name: /최근 14일/ })).toBeInTheDocument()
+    })
+
+    it('키가 없으면 게이지 없이 쓰지 않는다고만 보인다', async () => {
+        mockGet(list([job('CHART_SYNC')], { configured: false, usedToday: 0 }))
+
+        renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs', user: ADMIN })
+
+        const external = await screen.findByRole('region', { name: '외부 API' })
+        expect(within(external).getByText('키가 없어 쓰지 않음')).toBeInTheDocument()
+        expect(within(external).queryByRole('meter')).not.toBeInTheDocument()
     })
 
     it('#작업으로 열면 그 행이 펼쳐지고 막힌 이유를 단추 옆에 보인다', async () => {
