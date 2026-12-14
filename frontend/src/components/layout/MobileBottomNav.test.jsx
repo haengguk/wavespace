@@ -73,6 +73,11 @@ describe('MobileBottomNav', () => {
         unmount()
     })
 
+    it('브랜드 랜딩(/landing)에서는 로그인 상태여도 하단 탭을 숨김', () => {
+        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/landing' })
+        expect(screen.queryByRole('navigation', { name: '하단 메뉴' })).toBeNull()
+    })
+
     it('로그인·가입·메일 인증 화면에서도 폼과 키보드 자리를 위해 하단 탭을 숨김', () => {
         for (const route of ['/login', '/signup', '/verify-email']) {
             const { unmount } = renderWithProviders(<MobileBottomNav />, { route })

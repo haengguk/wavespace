@@ -25,6 +25,7 @@ export default function MobileBottomNav() {
         user?.emailVerificationPending
         || isAuthPath(pathname)
         || pathname.startsWith('/welcome')
+        || pathname === '/landing'
         || pathname === '/board/write'
         || pathname === '/lists/new'
         || /^\/lists\/\d+\/edit$/.test(pathname),

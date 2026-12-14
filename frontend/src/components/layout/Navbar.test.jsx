@@ -9,6 +9,13 @@ vi.mock('../../hooks/useAdminPendingCount', () => ({ default: () => 0 }))
 vi.mock('../../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
 
 describe('Navbar', () => {
+    it('브랜드 랜딩(/landing)은 자기 머리를 쓰므로 로그인 상태여도 전역 머리를 그리지 않음', () => {
+        renderWithProviders(<Navbar />, { route: '/landing', user: { id: 1, username: 'tester' } })
+
+        expect(screen.queryByRole('banner')).toBeNull()
+        expect(screen.queryByRole('link')).toBeNull()
+    })
+
     it('로그인·가입 화면은 검색·메뉴·중복 로그인 단추 없이 로고만 둔 머리', () => {
         renderWithProviders(<Navbar />, { route: '/login' })
 
