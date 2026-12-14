@@ -4,8 +4,9 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 // 차트 공용 말풍선. 표시 대상 가운데(center)에 맞추되 차트 폭(width) 안으로 가둠.
 // 대상끼리 이어서 옮겨 갈 때만 방향 전환 모션(.mb-tip[data-dir]). 값은 표에도 있으므로 낭독기에는 숨김.
-// 세로 자리는 감싼 칸이 정함(className). rows가 있으면 줄마다 짧은 선 견본 + 값 + 이름
-export default function ChartTooltip({ index, center, width, title, rows, className = '' }) {
+// 세로 자리는 감싼 칸이 정함(className). rows가 있으면 줄마다 견본 + 값 + 이름(선 차트는 짧은 선, 막대는 네모).
+// beside(px)를 주면 가운데 대신 대상 오른쪽 옆, 자리가 모자라면 왼쪽 옆. 여러 줄 말풍선이 가리키는 막대를 덮지 않게 함
+export default function ChartTooltip({ index, center, width, title, rows, swatch = 'line', beside, className = '' }) {
     const ref = useRef(null)
     const previousRef = useRef(null)
 
@@ -15,13 +16,16 @@ export default function ChartTooltip({ index, center, width, title, rows, classN
             previousRef.current = null
             return
         }
-        const left = clamp(center - tip.offsetWidth / 2, 0, Math.max(width - tip.offsetWidth, 0))
+        const tipWidth = tip.offsetWidth
+        let left = center - tipWidth / 2
+        if (beside != null) left = center + beside + tipWidth <= width ? center + beside : center - beside - tipWidth
+        left = clamp(left, 0, Math.max(width - tipWidth, 0))
         const previous = previousRef.current
         if (previous == null || previous === index) delete tip.dataset.dir
         else tip.dataset.dir = index > previous ? 'next' : 'prev'
         tip.style.left = `${left}px`
         previousRef.current = index
-    }, [index, center, width, title])
+    }, [index, center, width, title, beside])
 
     if (index == null) return null
 
@@ -48,7 +52,10 @@ export default function ChartTooltip({ index, center, width, title, rows, classN
                 {rows.map((row) => (
                     <li key={row.key} className="flex items-center gap-2">
                         {/* 검정 계열 견본도 어두운 말풍선 위에서 보이도록 옅은 흰 테두리 */}
-                        <span className="h-[3px] w-3 shrink-0 rounded-full ring-1 ring-white/40" style={{ background: row.color }} />
+                        <span
+                            className={`shrink-0 ring-1 ring-white/40 ${swatch === 'square' ? 'h-2.5 w-2.5 rounded-sm' : 'h-[3px] w-3 rounded-full'}`}
+                            style={{ background: row.color }}
+                        />
                         <span className="font-semibold">{row.value}</span>
                         <span className="text-white/70">{row.label}</span>
                     </li>
