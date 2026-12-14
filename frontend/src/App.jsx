@@ -64,6 +64,8 @@ const AdminArtistsPage = lazy(() => import('./pages/AdminArtistsPage'))
 const AdminArtistDetailPage = lazy(() => import('./pages/AdminArtistDetailPage'))
 const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'))
 const AdminDigPage = lazy(() => import('./pages/AdminDigPage'))
+const AdminContentPage = lazy(() => import('./pages/AdminContentPage'))
+const AdminCatalogPage = lazy(() => import('./pages/AdminCatalogPage'))
 const AdminReportsPage = lazy(() => import('./pages/AdminReportsPage'))
 const AdminJobsPage = lazy(() => import('./pages/AdminJobsPage'))
 const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'))
@@ -308,6 +310,8 @@ function App() {
             <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
               <Route index element={<AdminOverviewPage />} />
               <Route path="dig" element={<AdminDigPage />} />
+              <Route path="content" element={<AdminContentPage />} />
+              <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="reports" element={<AdminReportsPage />} />
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="users/:userId" element={<NumericRoute param="userId" remount><AdminUserDetailPage /></NumericRoute>} />

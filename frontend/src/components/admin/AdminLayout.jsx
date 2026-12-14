@@ -9,6 +9,8 @@ import { Skeleton } from '../ui'
 const LINKS = [
     { name: '개요', path: '/admin', end: true, wide: true },
     { name: '디깅', path: '/admin/dig', wide: true },
+    { name: '콘텐츠', path: '/admin/content', wide: true },
+    { name: '카탈로그', path: '/admin/catalog', wide: true },
     { name: '신고', path: '/admin/reports' },
     { name: '회원', path: '/admin/users' },
     { name: '아티스트', path: '/admin/artists' },
