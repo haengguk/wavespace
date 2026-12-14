@@ -52,7 +52,23 @@ class FlywayPostgreSqlIntegrationTests {
 
         assertThat(success).isEqualTo(37);
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("52");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("53");
+    }
+
+    @Test
+    void 외부_API_사용량은_하루_API마다_한_행이고_정해진_API와_0_이상만_받는다() {
+        jdbcTemplate.update("INSERT INTO external_api_usage (day, provider, calls) VALUES (DATE '2026-12-01', 'SETLIST_FM', 3)");
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO external_api_usage (day, provider) VALUES (DATE '2026-12-01', 'SETLIST_FM')"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> jdbcTemplate.update(
+                "INSERT INTO external_api_usage (day, provider) VALUES (DATE '2026-12-01', 'ITUNES')"))
+                .hasMessageContaining("ck_external_api_usage_provider");
+        assertThatCode(() -> jdbcTemplate.update(
+                "INSERT INTO external_api_usage (day, provider, blocked) VALUES (DATE '2026-12-02', 'SETLIST_FM', -1)"))
+                .hasMessageContaining("ck_external_api_usage_counts");
+        jdbcTemplate.update("DELETE FROM external_api_usage");
     }
 
     @Test
