@@ -1,10 +1,9 @@
 import { useSearchParams } from 'react-router-dom'
 import { SegmentedControl, Skeleton } from '../components/ui'
 import {
+    ActivityHoursCard,
     AttentionList,
     AttentionSkeleton,
-    CompositionGrid,
-    CompositionSkeleton,
     ContentFlowCard,
     FlowSkeleton,
     Kept,
@@ -12,9 +11,13 @@ import {
     KpiSkeleton,
     MemberFlowCard,
     PeopleGrid,
+    PreferredGenresCard,
+    ReviewsCard,
     RetentionPanel,
     SectionError,
     SectionTitle,
+    SignupFunnelCard,
+    SignupMethodsCard,
 } from '../components/admin/overview/OverviewSections'
 import { adminStatsUrl } from '../api/admin'
 import { useApiData } from '../hooks/useApiData'
@@ -25,7 +28,23 @@ import NotFoundPage from './NotFoundPage'
 
 const RETENTION_WEEKS = 8
 
-// 네 API를 따로 불러 구역마다 로딩·오류를 따로 둠. 한 구역이 실패해도 나머지는 보임
+// 카드 한 장 자리. 불러오는 중에는 같은 크기 뼈대, 실패하면 그 자리에서 다시 시도, 기간을 바꾸는 동안 이전 카드는 흐림
+function Slot({ result, message, className = '', children }) {
+    const data = result.data && !result.error ? result.data : null
+    return (
+        <div className={`min-w-0 ${className}`}>
+            {result.error && <SectionError message={message} onRetry={result.retry} />}
+            {!result.data && !result.error && <FlowSkeleton className="h-full" />}
+            {data && (
+                <Kept busy={result.busy} className="h-full [&>*]:h-full">
+                    {children(data)}
+                </Kept>
+            )}
+        </div>
+    )
+}
+
+// API를 따로 불러 구역마다 로딩·오류를 따로 둠. 한 구역이 실패해도 나머지는 보임
 export default function AdminOverviewPage() {
     useDocumentTitle('관리 개요')
     const [params, setParams] = useSearchParams()
@@ -33,11 +52,12 @@ export default function AdminOverviewPage() {
     const overview = useRetainedData(adminStatsUrl('overview', { range }), 'Failed to fetch admin overview')
     const trends = useRetainedData(adminStatsUrl('trends', { range }), 'Failed to fetch admin trends')
     const engagement = useRetainedData(adminStatsUrl('engagement', { range }), 'Failed to fetch admin engagement')
+    const activity = useRetainedData(adminStatsUrl('activity-hours', { range }), 'Failed to fetch admin activity hours')
     const retention = useRetainedData(adminStatsUrl('retention', { weeks: RETENTION_WEEKS }), 'Failed to fetch admin retention')
     const genres = useApiData('/api/genres/preferred')
 
     // 보는 중에 관리자 권한이 사라지면 AdminRoute와 같은 404
-    if ([overview, trends, engagement, retention].some((result) => result.forbidden)) return <NotFoundPage />
+    if ([overview, trends, engagement, activity, retention].some((result) => result.forbidden)) return <NotFoundPage />
 
     const changeRange = (next) => {
         const nextParams = new URLSearchParams(params)
@@ -97,40 +117,37 @@ export default function AdminOverviewPage() {
                 )}
             </section>
 
-            <section aria-labelledby="admin-flow" className="mt-12">
-                <SectionTitle id="admin-flow">흐름</SectionTitle>
-                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
-                    <div className="min-w-0">
-                        {overview.error && <SectionError message="회원 수 변화를 불러오지 못했습니다." onRetry={overview.retry} />}
-                        {!overview.data && !overview.error && <FlowSkeleton className="h-full" />}
-                        {overviewData && (
-                            <Kept busy={overview.busy} className="h-full [&>*]:h-full">
-                                <MemberFlowCard overview={overviewData} />
-                            </Kept>
-                        )}
-                    </div>
-                    <div className="min-w-0 lg:col-span-2">
-                        {trends.error && <SectionError message="콘텐츠 생성을 불러오지 못했습니다." onRetry={trends.retry} />}
-                        {!trends.data && !trends.error && <FlowSkeleton className="h-full" />}
-                        {trendsData && (
-                            <Kept busy={trends.busy} className="h-full [&>*]:h-full">
-                                <ContentFlowCard trends={trendsData} />
-                            </Kept>
-                        )}
-                    </div>
+            <section aria-labelledby="admin-members" className="mt-12">
+                <SectionTitle id="admin-members">회원</SectionTitle>
+                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <Slot result={overview} message="회원 수 변화를 불러오지 못했습니다.">
+                        {(data) => <MemberFlowCard overview={data} />}
+                    </Slot>
+                    <Slot result={engagement} message="가입 경로를 불러오지 못했습니다.">
+                        {(data) => <SignupMethodsCard engagement={data} />}
+                    </Slot>
+                    <Slot result={engagement} message="선호 장르를 불러오지 못했습니다." className="md:col-span-2 xl:col-span-1">
+                        {(data) => <PreferredGenresCard engagement={data} genreLabels={genreLabels} />}
+                    </Slot>
+                    <Slot result={engagement} message="가입 퍼널을 불러오지 못했습니다." className="md:col-span-2 xl:col-span-3">
+                        {(data) => <SignupFunnelCard engagement={data} />}
+                    </Slot>
                 </div>
             </section>
 
-            <section aria-labelledby="admin-composition" className="mt-12">
-                <SectionTitle id="admin-composition">구성</SectionTitle>
-                <div className="mt-3">
-                    {engagement.error && <SectionError message="구성을 불러오지 못했습니다." onRetry={engagement.retry} />}
-                    {!engagement.data && !engagement.error && <CompositionSkeleton />}
-                    {engagementData && (
-                        <Kept busy={engagement.busy}>
-                            <CompositionGrid engagement={engagementData} genreLabels={genreLabels} />
-                        </Kept>
-                    )}
+            <section aria-labelledby="admin-activity" className="mt-12">
+                <SectionTitle id="admin-activity">활동</SectionTitle>
+                <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
+                    <Slot result={trends} message="콘텐츠 생성을 불러오지 못했습니다." className="xl:col-span-2">
+                        {(data) => <ContentFlowCard trends={data} />}
+                    </Slot>
+                    <Slot result={engagement} message="평가를 불러오지 못했습니다.">
+                        {(data) => <ReviewsCard engagement={data} />}
+                    </Slot>
+                    {/* 24시간 칸이 읽히도록 한 줄 전체 */}
+                    <Slot result={activity} message="활동 시간대를 불러오지 못했습니다." className="xl:col-span-3">
+                        {(data) => <ActivityHoursCard activity={data} />}
+                    </Slot>
                 </div>
             </section>
 

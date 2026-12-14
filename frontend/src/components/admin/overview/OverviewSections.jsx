@@ -7,11 +7,13 @@ import BarList from '../charts/BarList'
 import ChartCard from '../charts/ChartCard'
 import CohortTable from '../charts/CohortTable'
 import Donut from '../charts/Donut'
+import Funnel from '../charts/Funnel'
+import Heatmap from '../charts/Heatmap'
 import KpiCard, { KpiGrid } from '../charts/KpiCard'
 import SegmentBar from '../charts/SegmentBar'
 import StackedBars from '../charts/StackedBars'
 import Waterfall from '../charts/Waterfall'
-import { shareText } from '../charts/chartFormat'
+import { biggestDrop, shareText } from '../charts/chartFormat'
 import { seriesAmount, seriesStats } from '../charts/timeSeries'
 import { categoryTone } from '../charts/vizColors'
 import { formatRelativeTime } from '../../../utils/formatRelativeTime'
@@ -306,6 +308,7 @@ export function ContentFlowCard({ trends }) {
                 noun="개"
                 periodLabel={`최근 ${trends.range.days}일`}
                 emptyText="이 기간에 만든 콘텐츠가 없습니다"
+                height={200}
             />
         </ChartCard>
     )
@@ -320,12 +323,75 @@ export function FlowSkeleton({ className = '' }) {
     )
 }
 
-const FIRST_ACTIONS = [
-    { key: 'onboarded', label: '온보딩 완료' },
-    { key: 'rated', label: '평가 1개 이상' },
-    { key: 'followed', label: '팔로우 1명 이상' },
-    { key: 'returnedWithinWeek', label: '7일 안 재방문' },
+const FUNNEL_STEPS = [
+    { key: 'signups', label: '가입' },
+    { key: 'verified', label: '인증', note: '소셜 가입은 바로 통과' },
+    { key: 'onboarded', label: '온보딩' },
+    { key: 'rated', label: '첫 평가' },
+    { key: 'followed', label: '첫 팔로우' },
+    { key: 'returned', label: '7일 안 재방문' },
 ]
+
+// 마지막 단계는 가입 뒤 7일이 지나야 셀 수 있어 분모가 팔로우까지 간 사람 중 7일이 지난 사람
+function funnelSteps(funnel) {
+    return FUNNEL_STEPS.map((step) => {
+        if (step.key !== 'returned') return { ...step, value: funnel[step.key] }
+        const waiting = funnel.followed - funnel.returnEligible
+        let note = null
+        if (funnel.followed > 0 && funnel.returnEligible === 0) note = '가입 7일이 지난 회원이 아직 없음'
+        else if (waiting > 0) note = `가입 7일이 지난 ${formatCount(funnel.returnEligible)}명 중`
+        return { ...step, value: funnel.returned, of: funnel.returnEligible, note }
+    })
+}
+
+export function SignupFunnelCard({ engagement }) {
+    const { funnel } = engagement
+    const steps = funnelSteps(funnel)
+    const drop = biggestDrop(steps)
+    return (
+        <ChartCard
+            title="가입 퍼널"
+            meta={`이 기간 가입 ${formatCount(funnel.signups)}명`}
+            note={drop && `${drop.label} 단계에서 가장 많이 빠집니다 (${formatCount(drop.of)}명 중 ${formatCount(drop.value)}명 통과)`}
+            table={funnel.signups > 0}
+        >
+            <Funnel title="가입 퍼널" steps={steps} noun="명" emptyText="이 기간에 가입한 회원이 없습니다" />
+        </ChartCard>
+    )
+}
+
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']
+const HOURS = Array.from({ length: 24 }, (_, hour) => `${hour}시`)
+const HOUR_MARKS = [0, 6, 12, 18]
+
+export function ActivityHoursCard({ activity }) {
+    const { cells, total } = activity
+    const peak = cells.reduce((best, values, row) => values.reduce(
+        (acc, value, column) => (value > acc.value ? { row, column, value } : acc), best), { row: 0, column: 0, value: 0 })
+    return (
+        <ChartCard
+            title="활동 시간대"
+            meta={total > 0 ? `평가·글·댓글 ${formatCount(total)}건` : null}
+            note={peak.value > 0 && `가장 많은 때는 ${WEEKDAYS[peak.row]}요일 ${peak.column}시 (${formatCount(peak.value)}건)`}
+            table={total > 0}
+        >
+            {total === 0
+                ? <p className="py-6 text-center text-sm text-mb-text-2">이 기간에 남긴 평가·글·댓글이 없습니다</p>
+                : (
+                    <Heatmap
+                        title="요일·시간별 활동"
+                        cells={cells}
+                        rowLabels={WEEKDAYS}
+                        columnLabels={HOURS}
+                        columnMarks={HOUR_MARKS}
+                        noun="건"
+                        rowHeading="요일"
+                        cellLabel={(row, column) => `${WEEKDAYS[row]}요일 ${column}시`}
+                    />
+                )}
+        </ChartCard>
+    )
+}
 
 const SIGNUP_ORDER = ['PASSWORD', 'GOOGLE', 'NAVER', 'KAKAO']
 const REVIEW_TARGET_ORDER = ['SONG', 'ALBUM', 'ARTIST']
@@ -338,50 +404,48 @@ const fixedParts = (order, items, labels) => order.map((key, index) => ({
     tone: categoryTone(index),
 }))
 
-export function CompositionGrid({ engagement, genreLabels }) {
+export function SignupMethodsCard({ engagement }) {
     const methods = fixedParts(SIGNUP_ORDER, engagement.signupMethods, SIGNUP_METHOD_LABELS)
-    const targets = fixedParts(REVIEW_TARGET_ORDER, engagement.reviewTargets, REVIEW_TARGET_LABELS)
-    const genres = engagement.preferredGenres.map((item) => ({ ...item, label: genreLabels[item.key] ?? item.key }))
-    const distribution = engagement.ratingDistribution.map((item) => ({ rating: item.ratingHalf / 2, count: item.count }))
-    const first = engagement.firstActions
-    const actions = FIRST_ACTIONS.map((action) => ({ key: action.key, label: action.label, ...first[action.key] }))
-    const rated = targets.reduce((sum, part) => sum + part.value, 0)
     const members = methods.reduce((sum, part) => sum + part.value, 0)
-
     return (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <ChartCard title="가입 경로" meta="전체 회원" table={members > 0}>
-                <Donut title="가입 경로" parts={methods} noun="명" emptyText="회원이 없습니다" />
-            </ChartCard>
-            <ChartCard title="평점 분포" meta="이 기간" table={false}>
-                <RatingHistogram distribution={distribution} unit="건" />
-            </ChartCard>
-            <ChartCard title="선호 장르 상위 8" meta="전체 회원" table={false}>
-                <BarList items={genres} noun="명" emptyText="선호 장르를 고른 회원이 없습니다" />
-            </ChartCard>
-            {/* 막대 하나뿐인 짧은 카드라 높이가 비슷한 첫 행동 옆 줄에 둠 */}
-            <ChartCard title="평가 대상" meta={rated > 0 ? `이 기간 ${formatCount(rated)}개` : '이 기간'} table={rated > 0}>
-                <SegmentBar title="평가 대상" parts={targets} size="tall" noun="개" emptyText="이 기간에 남긴 평가가 없습니다" />
-            </ChartCard>
-            <ChartCard title="가입 회원의 첫 행동" meta={`이 기간 가입 ${formatCount(first.signups)}명`} table={false} className="md:col-span-2 xl:col-span-2">
-                {first.signups === 0
-                    ? <p className="py-6 text-center text-sm text-mb-text-2">이 기간에 가입한 회원이 없습니다</p>
-                    : <BarList items={actions} />}
-            </ChartCard>
-        </div>
+        <ChartCard title="가입 경로" meta="전체 회원" table={members > 0}>
+            <Donut title="가입 경로" parts={methods} noun="명" emptyText="회원이 없습니다" />
+        </ChartCard>
     )
 }
 
-export function CompositionSkeleton() {
+export function PreferredGenresCard({ engagement, genreLabels }) {
+    const genres = engagement.preferredGenres.map((item) => ({ ...item, label: genreLabels[item.key] ?? item.key }))
     return (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-            {Array.from({ length: 3 }, (_, index) => (
-                <div key={index} className={`${CARD} p-4 md:p-5`}>
-                    <Skeleton width={96} />
-                    <Skeleton count={3} height={14} className="mt-3" />
-                </div>
-            ))}
-        </div>
+        <ChartCard title="선호 장르 상위 8" meta="전체 회원" table={false}>
+            <BarList items={genres} noun="명" emptyText="선호 장르를 고른 회원이 없습니다" />
+        </ChartCard>
+    )
+}
+
+// 같은 기간 평가의 대상과 별점을 한 카드에. 막대 하나뿐인 대상만 따로 두면 카드 아래가 크게 빔.
+// 넓은 화면에서는 콘텐츠 생성 옆 1/3 칸이라 위아래로, 그보다 좁아 카드가 한 줄을 다 쓰면 나란히
+export function ReviewsCard({ engagement }) {
+    const targets = fixedParts(REVIEW_TARGET_ORDER, engagement.reviewTargets, REVIEW_TARGET_LABELS)
+    const distribution = engagement.ratingDistribution.map((item) => ({ rating: item.ratingHalf / 2, count: item.count }))
+    const rated = targets.reduce((sum, part) => sum + part.value, 0)
+    return (
+        <ChartCard title="평가" meta={rated > 0 ? `이 기간 ${formatCount(rated)}개` : '이 기간'} table={rated > 0}>
+            {rated === 0
+                ? <p className="py-6 text-center text-sm text-mb-text-2">이 기간에 남긴 평가가 없습니다</p>
+                : (
+                    <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2 xl:grid-cols-1">
+                        <div className="min-w-0">
+                            <h4 className="text-sm text-mb-text-2">대상</h4>
+                            <SegmentBar title="평가 대상" parts={targets} size="tall" noun="개" className="mt-2" />
+                        </div>
+                        <div className="min-w-0">
+                            <h4 className="text-sm text-mb-text-2">별점</h4>
+                            <RatingHistogram distribution={distribution} unit="건" className="mt-2" />
+                        </div>
+                    </div>
+                )}
+        </ChartCard>
     )
 }
 

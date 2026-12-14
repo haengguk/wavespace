@@ -29,7 +29,7 @@ const overview = (attention) => ({
 const series = () => Object.fromEntries(['signups', 'visitors', 'reviews', 'posts', 'comments', 'lists', 'listens', 'follows']
     .map((key) => [key, [{ date: '2026-12-02', value: 0 }, { date: '2026-12-03', value: 1 }]]))
 
-const share = (n, of) => ({ count: n, of, ratio: null })
+const hours = () => Array.from({ length: 7 }, (_, day) => Array.from({ length: 24 }, (_, hour) => (day === 1 && hour === 21 ? 3 : day === 4 && hour === 9 ? 1 : 0)))
 
 const responses = (attention) => ({
     '/api/admin/stats/overview': overview(attention),
@@ -41,10 +41,11 @@ const responses = (attention) => ({
         ratingDistribution: [{ ratingHalf: 8, count: 2 }],
         signupMethods: [{ key: 'PASSWORD', count: 4 }],
         preferredGenres: [],
-        firstActions: { signups: 5, onboarded: share(4, 5), rated: share(2, 5), followed: share(1, 5), returnedWithinWeek: share(1, 3) },
+        funnel: { signups: 5, verified: 5, onboarded: 4, rated: 2, followed: 1, returnEligible: 1, returned: 1 },
         activeMembers: [{ id: 7, username: 'listener', activityCount: 12 }],
         recentSignups: [],
     },
+    '/api/admin/stats/activity-hours': { generatedAt: '2026-12-03T14:20:00', range: RANGE, cells: hours(), total: 4 },
     '/api/admin/stats/retention': { generatedAt: '2026-12-03T14:20:00', weeks: 8, visitsSince: '2026-11-20', cohorts: [] },
 })
 
@@ -111,6 +112,17 @@ describe('AdminOverviewPage', () => {
 
         expect(await screen.findByRole('img', { name: '회원 수 변화: 기간 초 37명, 가입 +5명, 탈퇴 0명, 지금 42명' })).toBeInTheDocument()
         expect(screen.getByText('지금 회원에 정지 중 1명 포함')).toBeInTheDocument()
+    })
+
+    it('가입 퍼널은 가장 많이 빠진 단계를 해석 줄로, 활동 시간대는 가장 많은 때를 해석 줄로', async () => {
+        respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
+
+        renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
+
+        expect(await screen.findByRole('img', { name: /^가입 퍼널: 가입 5명, 인증 5명\(직전 대비 5\/5\), 온보딩 4명/ })).toBeInTheDocument()
+        expect(screen.getByText('첫 평가 단계에서 가장 많이 빠집니다 (4명 중 2명 통과)')).toBeInTheDocument()
+        expect(await screen.findByText('가장 많은 때는 화요일 21시 (3건)')).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: /요일·시간별 활동: 합계 4건/ })).toBeInTheDocument()
     })
 
     it('구성: 가입 경로 도넛은 없는 경로도 0으로, 평가 대상은 두꺼운 세그먼트 막대', async () => {
