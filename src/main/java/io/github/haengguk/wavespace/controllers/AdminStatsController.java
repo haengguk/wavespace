@@ -1,8 +1,11 @@
 package io.github.haengguk.wavespace.controllers;
 
 import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
-import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsAuditResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsCatalogResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsContentResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsReportsResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
@@ -59,6 +62,27 @@ public class AdminStatsController {
             @RequestParam(defaultValue = "30") int range,
             @AuthenticationPrincipal AuthUser authUser) {
         return ResponseEntity.ok(adminStatsService.dig(authUser.id(), range));
+    }
+
+    @GetMapping("/content")
+    public ResponseEntity<AdminStatsContentResponseDto> content(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.content(authUser.id(), range));
+    }
+
+    @GetMapping("/catalog")
+    public ResponseEntity<AdminStatsCatalogResponseDto> catalog(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.catalog(authUser.id(), range));
+    }
+
+    @GetMapping("/audit")
+    public ResponseEntity<AdminStatsAuditResponseDto> audit(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.audit(authUser.id(), range));
     }
 
     @GetMapping("/reports")
