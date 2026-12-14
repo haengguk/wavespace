@@ -25,6 +25,22 @@ export const JOB_LABELS = {
     AVATAR_ORPHAN_CLEANUP: '프로필 사진 정리',
 }
 
+// 디깅 카드 출처. 관리 화면의 출처별 담음률 이름표
+export const DIG_SOURCE_LABELS = {
+    SIMILAR_ARTIST: '비슷한 아티스트',
+    KNOWN_ARTIST: '아는 아티스트',
+    FRIEND_RATING: '친구 평가',
+    LIST_NEIGHBOR: '같은 리스트',
+    GENRE_TOP: '장르 인기곡',
+    GENRE_CHART: '장르 차트',
+    GENRE_CATALOG: '같은 장르',
+    CHART: '차트',
+    LABEL_MATE: '같은 레이블',
+    FAN_RATING: '팬 평가',
+    TASTE_NEIGHBOR: '취향 이웃',
+    CONCERT_ARTIST: '공연 아티스트',
+}
+
 // LocalDate 문자열은 UTC로 읽으면 하루 밀리므로 숫자만 떼어 씀
 const dateParts = (value) => {
     const [year, month, day] = String(value).slice(0, 10).split('-').map(Number)

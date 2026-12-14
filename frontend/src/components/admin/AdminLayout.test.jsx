@@ -12,6 +12,7 @@ const renderAt = (route) => renderWithProviders(
     <Routes>
         <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<p>개요 본문</p>} />
+            <Route path="dig" element={<p>디깅 본문</p>} />
             <Route path="users" element={<p>회원 본문</p>} />
         </Route>
     </Routes>,
@@ -19,10 +20,15 @@ const renderAt = (route) => renderWithProviders(
 )
 
 describe('AdminLayout', () => {
-    it('대시보드 탭(개요)은 본문을 탭 줄 폭 그대로, 표 탭은 960px로 좁힘', () => {
+    it('대시보드 탭(개요·디깅)은 본문을 탭 줄 폭 그대로, 표 탭은 960px로 좁힘', () => {
         const { unmount } = renderAt('/admin')
         expect(screen.getByText('개요 본문').parentElement).not.toHaveClass('max-w-[960px]')
         unmount()
+
+        const dig = renderAt('/admin/dig')
+        expect(screen.getByText('디깅 본문').parentElement).not.toHaveClass('max-w-[960px]')
+        expect(screen.getByRole('link', { name: '디깅' })).toHaveAttribute('aria-current', 'page')
+        dig.unmount()
 
         renderAt('/admin/users')
         expect(screen.getByText('회원 본문').parentElement).toHaveClass('max-w-[960px]')

@@ -5,7 +5,8 @@ import { biggestDrop, shareText } from './chartFormat'
 // steps: [{ key, label, value, of?, note? }]. 첫 단계가 전체. of는 전환율 분모로, 없으면 바로 앞 단계 값.
 // 막대는 첫 단계 대비 길이(한 기준선에서 왼쪽 정렬), 트랙은 첫 단계 전체. 단계는 이름과 위치가 순서를 말하므로 색은 하나.
 // 인원과 직전 대비를 늘 글자로 적어 말풍선 없음. 가장 많이 빠진 단계의 전환율만 진한 글자
-export default function Funnel({ title, steps, noun = '', emptyText, className = '' }) {
+// countLabel은 단계별 수 열의 이름(회원이면 인원, 묶음이면 묶음)
+export default function Funnel({ title, steps, noun = '', countLabel = '인원', emptyText, className = '' }) {
     const first = steps[0]?.value ?? 0
     if (first === 0) {
         return <p className={`py-6 text-center text-sm text-mb-text-2 ${className}`}>{emptyText}</p>
@@ -31,7 +32,7 @@ export default function Funnel({ title, steps, noun = '', emptyText, className =
             <div role="img" aria-label={summary} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-3 text-sm">
                 <span aria-hidden="true" className="contents text-mb-text-2">
                     <span className="col-span-2" />
-                    <span className="text-right">인원</span>
+                    <span className="text-right">{countLabel}</span>
                     <span className="text-right">직전 대비</span>
                 </span>
                 {rows.map((row) => {
@@ -55,8 +56,8 @@ export default function Funnel({ title, steps, noun = '', emptyText, className =
                 })}
             </div>
             <ChartTable
-                caption={`${title} 단계별 인원`}
-                columns={['단계', '인원', '직전 대비', `${steps[0].label} 대비`]}
+                caption={`${title} 단계별 ${countLabel}`}
+                columns={['단계', countLabel, '직전 대비', `${steps[0].label} 대비`]}
                 rows={rows.map((row) => ({
                     key: row.key,
                     cells: [row.note ? `${row.label} (${row.note})` : row.label, valueText(row.value), row.conversion ?? '—', row.fromFirst],

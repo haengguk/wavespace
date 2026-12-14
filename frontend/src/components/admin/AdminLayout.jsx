@@ -8,6 +8,7 @@ import { Skeleton } from '../ui'
 // wide: 차트가 주인 대시보드 탭은 본문 1200px, 표·목록 탭은 960px. 탭 줄은 늘 1200px이라 탭을 오가도 흔들리지 않음
 const LINKS = [
     { name: '개요', path: '/admin', end: true, wide: true },
+    { name: '디깅', path: '/admin/dig', wide: true },
     { name: '신고', path: '/admin/reports' },
     { name: '회원', path: '/admin/users' },
     { name: '아티스트', path: '/admin/artists' },
