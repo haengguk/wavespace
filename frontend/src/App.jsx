@@ -22,6 +22,7 @@ import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
 
 const LandingPage = lazy(() => import('./pages/LandingPage'))
+const BrandLandingPage = lazy(() => import('./pages/BrandLandingPage'))
 const CommunityPage = lazy(() => import('./pages/CommunityPage'))
 const RatingHistoryPage = lazy(() => import('./pages/RatingHistoryPage'))
 const PostWritePage = lazy(() => import('./pages/PostWritePage'))
@@ -218,6 +219,7 @@ function App() {
           <RouteTransition>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
+            <Route path="/landing" element={<BrandLandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />

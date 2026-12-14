@@ -1,0 +1,174 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { renderWithProviders } from '../test/render'
+import BrandLandingPage from './BrandLandingPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+
+const song = (id, title, artist, genre) => ({
+    rank: id,
+    type: 'SONG',
+    itunesId: id,
+    title,
+    artist,
+    album: `${title} 앨범`,
+    genre,
+    releaseYear: 2000 + id,
+    imageUrl: `https://example.test/${id}/100x100bb.jpg`,
+    averageRating: 4.5,
+    ratingCount: 3,
+})
+
+const SONGS = [
+    song(1, 'Karma Police', 'Radiohead', '얼터너티브/인디'),
+    song(2, 'Shivers', 'Ed Sheeran', '팝'),
+    song(3, 'Stitches', 'Shawn Mendes', '팝'),
+    song(4, '24K Magic', 'Bruno Mars', '팝'),
+    song(5, "Can't Stop", 'Red Hot Chili Peppers', '얼터너티브/인디'),
+    song(6, 'Demons', 'Imagine Dragons', '얼터너티브/인디'),
+    song(7, 'Blood Sweat & Tears', 'BTS', 'K-Pop'),
+    song(8, 'Set Fire to the Rain', 'Adele', '팝'),
+    song(9, 'Yellow', 'Coldplay', '얼터너티브/인디'),
+    song(10, 'Tom and Jerry', 'John Mayer', '팝'),
+    song(11, 'Superpowers', 'Daniel Caesar', 'R&B/소울'),
+    song(12, 'Best Part', 'Daniel Caesar', 'R&B/소울'),
+]
+
+const SETLIST = {
+    id: 'dc2',
+    eventDate: '2026-09-09',
+    artist: { name: 'Daniel Caesar' },
+    venueName: 'Adidas Arena',
+    cityName: 'Paris',
+    sets: [{ songs: [{ name: 'Rain Down', itunesTrackId: 601, imageUrl: 'https://example.test/601/100x100bb.jpg', previewUrl: 'https://example.test/601.m4a' }] }],
+}
+
+function respond() {
+    api.get.mockImplementation((url) => {
+        if (url.startsWith('/api/rankings')) return Promise.resolve({ data: { items: SONGS } })
+        if (url.startsWith('/api/music/previews/songs?ids=')) {
+            return Promise.resolve({ data: SONGS.map((item) => ({ itunesTrackId: item.itunesId, previewUrl: `https://example.test/${item.itunesId}.m4a` })) })
+        }
+        if (url.startsWith('/api/concerts')) {
+            return Promise.resolve({ data: { items: [{ kopisId: 'PF1', title: '겨울 밤 공연', startDate: '2026-12-20', endDate: '2026-12-20', venueName: '작은 홀', area: '서울특별시' }] } })
+        }
+        if (url === '/api/songs/itunes/2') return Promise.resolve({ data: { id: 22 } })
+        if (url === '/api/songs/22/ratings') {
+            return Promise.resolve({ data: { distribution: [{ rating: 4, count: 2 }, { rating: 5, count: 1 }] } })
+        }
+        // 가장 최근 공연은 곡이 아직 없어 건너뛰고 그다음 세트리스트를 씀
+        if (url === '/api/artists/Daniel%20Caesar/setlists') {
+            return Promise.resolve({ data: { setlists: [{ id: 'dc1', songCount: 0 }, { id: 'dc2', songCount: 21 }] } })
+        }
+        if (url === '/api/setlists/dc2') return Promise.resolve({ data: SETLIST })
+        return Promise.resolve({ data: {} })
+    })
+}
+
+// 화면에 들어온 것으로 바로 알리는 관찰기(취향 일치율 오름 확인용)
+class VisibleObserver {
+    constructor(callback) {
+        this.callback = callback
+    }
+
+    observe() {
+        this.callback([{ isIntersecting: true }])
+    }
+
+    disconnect() {}
+}
+
+const renderPage = () => renderWithProviders(<BrandLandingPage />, { route: '/landing' })
+
+describe('BrandLandingPage', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        respond()
+    })
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('전용 머리·히어로 커버 무대·채움 문단·마무리를 그리고 회원 목록은 부르지 않음', async () => {
+        renderPage()
+
+        expect(screen.getByRole('heading', { level: 1, name: /들은 음악을 기록하고,\s*취향이 닮은 사람과 나누세요\./ })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '기능 둘러보기' })).toHaveAttribute('href', '#features')
+        const anchors = within(screen.getByRole('navigation', { name: '랜딩 바로가기' }))
+        expect(anchors.getByRole('link', { name: '기능' })).toHaveAttribute('href', '#features')
+        expect(anchors.getByRole('link', { name: '디깅' })).toHaveAttribute('href', '#dig')
+        expect(anchors.getByRole('link', { name: '취향 찾기' })).toHaveAttribute('href', '#taste')
+        expect(await screen.findByRole('group', { name: '지금 인기 곡 커버. 누르면 30초 미리듣기' })).toBeInTheDocument()
+
+        const intro = screen.getByRole('region', { name: 'Wavespace 소개' })
+        expect(intro).toHaveTextContent('남긴 기록이 쌓일수록, 다음에 들을 곡과 취향이 닮은 사람이 보입니다.')
+        expect(screen.getByRole('link', { name: '지금 시작하기' })).toHaveAttribute('href', '/signup')
+
+        await screen.findAllByRole('button', { name: /30초 미리듣기$/ })
+        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/users'))).toBe(false)
+    })
+
+    it('기능 탭 넷(기록·리스트·커뮤니티·공연)은 패널마다 실제로 동작하는 부품을 보여 줌', async () => {
+        const { events } = renderPage()
+        const features = within(document.getElementById('features'))
+        const panel = () => within(screen.getByRole('tabpanel'))
+
+        expect(features.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['기록', '리스트', '커뮤니티', '공연'])
+        expect(features.getByText('커뮤니티 글의 글쓴이와 문구는 예시입니다.')).toBeInTheDocument()
+
+        expect(await panel().findByText('평균 4.3점, 평가 3개', {}, { timeout: 5000 })).toBeInTheDocument()
+        await events.click(panel().getByRole('radio', { name: '3.5점' }))
+        await waitFor(() => expect(panel().getByText('평균 4.1점, 평가 4개')).toBeInTheDocument())
+
+        await events.click(features.getByRole('tab', { name: '리스트' }))
+        await events.click(panel().getByRole('radio', { name: '순위 목록' }))
+        expect(panel().getByRole('radio', { name: '순위 목록' })).toHaveAttribute('aria-checked', 'true')
+
+        await events.click(features.getByRole('tab', { name: '커뮤니티' }))
+        expect(panel().getByText('lowtide')).toBeInTheDocument()
+        expect(panel().getByText('Tom and Jerry')).toBeInTheDocument()
+        await events.click(panel().getByRole('button', { name: '좋아요' }))
+        expect(panel().getByRole('button', { name: '좋아요 취소' })).toHaveAttribute('aria-pressed', 'true')
+
+        await events.click(features.getByRole('tab', { name: '공연' }))
+        expect(panel().getByRole('link', { name: /겨울 밤 공연/ })).toHaveAttribute('href', '/concerts/PF1')
+        expect(await panel().findByText('Rain Down')).toBeInTheDocument()
+        expect(panel().getByRole('link', { name: '세트리스트 전체 보기' })).toHaveAttribute('href', '/setlists/dc2')
+    })
+
+    it('디깅 장면은 담기·되돌리기가 순번과 담은 곡 칸에 반영됨', async () => {
+        const { events } = renderPage()
+        const dig = within(document.getElementById('dig'))
+
+        expect(dig.getByRole('heading', { name: /한 장씩 넘기며\s*디깅하세요/ })).toBeInTheDocument()
+        expect(await dig.findByRole('article', { name: 'John Mayer · Tom and Jerry' })).toBeInTheDocument()
+        expect(dig.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+
+        await events.click(dig.getByRole('button', { name: '담기' }))
+        expect(dig.getByText('2 / 5')).toBeInTheDocument()
+        expect(within(dig.getByRole('list', { name: '담은 곡' })).getByText('John Mayer · Tom and Jerry')).toBeInTheDocument()
+
+        await events.click(dig.getByRole('button', { name: '되돌리기' }))
+        expect(dig.getByText('1 / 5')).toBeInTheDocument()
+    })
+
+    it('취향 찾기 장은 아티스트별 두 사람 별점과 차이를 보이고, 실제 계산식대로 일치율이 88%까지 오름', async () => {
+        vi.stubGlobal('IntersectionObserver', VisibleObserver)
+        renderPage()
+        const taste = within(document.getElementById('taste'))
+
+        const table = within(await taste.findByRole('table', { name: 'lowtide님과 같이 평가한 아티스트 5팀' }))
+        expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['아티스트', '나', 'lowtide', '차이'])
+        const rows = table.getAllByRole('row').slice(1)
+        expect(rows).toHaveLength(5)
+        expect(rows[0]).toHaveTextContent('Radiohead4.54.50')
+        expect(rows[1]).toHaveTextContent('Ed Sheeran4.04.50.5')
+
+        expect(taste.getByText('0.3점')).toBeInTheDocument()
+        await waitFor(() => expect(taste.getByText('88%')).toBeInTheDocument(), { timeout: 4000 })
+        expect(taste.getByText('이름과 별점은 예시입니다. 일치율은 실제 계산 방식으로 구했습니다.')).toBeInTheDocument()
+        expect(taste.getByRole('link', { name: '회원 둘러보기' })).toHaveAttribute('href', '/members')
+    })
+})
