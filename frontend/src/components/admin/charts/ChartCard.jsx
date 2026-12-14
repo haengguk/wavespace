@@ -41,7 +41,7 @@ export default function ChartCard({ title, meta, note, table = true, className =
 export function ChartTable({ caption, columns, rows }) {
     const visible = useContext(TableVisible)
     const table = (
-        <table className={visible ? 'w-full text-sm tabular-nums' : 'sr-only'}>
+        <table className="w-full text-sm tabular-nums">
             <caption className="sr-only">{caption}</caption>
             <thead>
                 <tr className="text-mb-text-2">
@@ -62,7 +62,8 @@ export function ChartTable({ caption, columns, rows }) {
             </tbody>
         </table>
     )
-    if (!visible) return table
+    // 표는 1px 폭 제한을 무시하고 내용만큼 넓어져 문서 폭을 밀므로 1px 감싸개 안에 숨김
+    if (!visible) return <div className="sr-only">{table}</div>
     // 휴대폰에서 넓은 표는 이 칸 안에서만 가로로 넘김
     return <div className="mt-4 overflow-x-auto [contain:paint]">{table}</div>
 }

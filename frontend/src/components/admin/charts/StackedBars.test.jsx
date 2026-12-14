@@ -61,8 +61,8 @@ describe('StackedBars', () => {
             </ChartCard>,
         )
 
-        expect(screen.getByRole('table')).toHaveClass('sr-only')
+        expect(screen.getByRole('table').closest('.sr-only')).not.toBeNull()
         await user.click(screen.getByRole('button', { name: '표로 보기' }))
-        expect(screen.getByRole('table')).not.toHaveClass('sr-only')
+        expect(screen.getByRole('table').closest('.sr-only')).toBeNull()
     })
 })

@@ -25,13 +25,13 @@ describe('ChartCard', () => {
         render(<ChartCard title="가입"><SignupTable /></ChartCard>)
 
         const table = screen.getByRole('table', { name: '가입 날짜별 값' })
-        expect(table).toHaveClass('sr-only')
+        expect(table.closest('.sr-only')).not.toBeNull()
         expect(screen.getAllByRole('row')).toHaveLength(3)
 
         await user.click(screen.getByRole('button', { name: '표로 보기' }))
 
         expect(screen.getByRole('button', { name: '표 접기' })).toHaveAttribute('aria-expanded', 'true')
-        expect(screen.getByRole('table', { name: '가입 날짜별 값' })).not.toHaveClass('sr-only')
+        expect(screen.getByRole('table', { name: '가입 날짜별 값' }).closest('.sr-only')).toBeNull()
         expect(screen.getByRole('rowheader', { name: '12월 1일' })).toBeInTheDocument()
     })
 
@@ -39,12 +39,12 @@ describe('ChartCard', () => {
         render(<ChartCard title="가입" table={false}><SignupTable /></ChartCard>)
 
         expect(screen.queryByRole('button')).not.toBeInTheDocument()
-        expect(screen.getByRole('table')).toHaveClass('sr-only')
+        expect(screen.getByRole('table').closest('.sr-only')).not.toBeNull()
     })
 
     it('카드 밖에서 쓴 표는 늘 낭독기 전용', () => {
         render(<SignupTable />)
 
-        expect(screen.getByRole('table')).toHaveClass('sr-only')
+        expect(screen.getByRole('table').closest('.sr-only')).not.toBeNull()
     })
 })
