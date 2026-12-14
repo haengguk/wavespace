@@ -19,6 +19,24 @@ describe('auditSentence', () => {
         expect(text(auditSentence(item))).toBe('someone 님의 리뷰를 숨기고 신고 3건을 처리했습니다')
     })
 
+    it('아티스트 사진 기록은 대상 이름을 링크 글자로, 이름이 없으면 기록에 남은 이름', () => {
+        const target = { type: 'ARTIST', id: 5, path: '/admin/artists/5', label: '검정치마', deleted: false }
+        const pieces = auditSentence({ action: 'ARTIST_MEDIA_SET', target, details: { kind: 'PHOTO', fileName: 'a.jpg' } })
+        expect(pieces[0]).toEqual({ target, label: '검정치마' })
+        expect(text(pieces)).toBe('검정치마의 프로필 사진을 직접 지정했습니다')
+
+        const unnamed = auditSentence({ action: 'ARTIST_MEDIA_RELEASE', target: { ...target, label: null }, details: { kind: 'BANNER', artistName: '새소년' } })
+        expect(unnamed[0].label).toBe('새소년')
+        expect(text(unnamed)).toBe('새소년의 배경 사진 지정을 풀었습니다')
+    })
+
+    it('작업 바로 실행은 작업 탭의 그 작업 자리로 이어짐', () => {
+        const target = { type: 'JOB_RUN', id: 3, path: '/admin/jobs#CHART_SYNC', label: 'CHART_SYNC', deleted: false }
+        const pieces = auditSentence({ action: 'JOB_RUN', target, details: { job: 'CHART_SYNC' } })
+        expect(pieces[0].target).toBe(target)
+        expect(text(pieces)).toBe('차트 동기화를 바로 실행했습니다')
+    })
+
     it('로그아웃은 끊은 기기 수를 덧붙이고 메모는 보조 줄', () => {
         const item = { action: 'USER_SESSIONS_REVOKE', subjectUser: someone, note: '비밀번호 유출 문의', details: { revokedFamilies: 2 } }
         expect(text(auditSentence(item))).toBe('someone 님을 모든 기기에서 로그아웃했습니다 (기기 2대)')

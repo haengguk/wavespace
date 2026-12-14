@@ -44,12 +44,15 @@ export function auditSentence(item) {
             return [subject, { text: ' 님의 프로필 사진을 지웠습니다' }]
         case 'JOB_RUN': {
             const job = JOB_LABELS[details.job] ?? item.target?.label ?? '작업'
-            return [{ text: `${withObjectParticle(job)} 바로 실행했습니다` }]
+            // 서버가 작업 탭의 그 작업 자리(#작업키)를 주면 펼친 채 이어짐
+            const run = item.target?.path ? { target: item.target, label: withObjectParticle(job) } : { text: withObjectParticle(job) }
+            return [run, { text: ' 바로 실행했습니다' }]
         }
         case 'ARTIST_MEDIA_SET':
         case 'ARTIST_MEDIA_RELEASE': {
             const media = details.kind === 'BANNER' ? '배경 사진' : '프로필 사진'
-            const artist = item.target ? { target: item.target } : { text: details.artistName ?? '아티스트' }
+            const name = item.target?.label ?? details.artistName ?? '아티스트'
+            const artist = item.target ? { target: item.target, label: name } : { text: name }
             if (item.action === 'ARTIST_MEDIA_RELEASE') return [artist, { text: `의 ${media} 지정을 풀었습니다` }]
             const what = details.fileName && details.fileName === details.previousFile && details.focusY != null
                 ? ` 초점을 ${details.focusY}%로 맞췄습니다`
