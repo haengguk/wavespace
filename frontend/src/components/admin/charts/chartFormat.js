@@ -31,3 +31,16 @@ export function limitStatus(value, max, { warnAt = 0.8 } = {}) {
     if (ratio >= warnAt) return 'warn'
     return 'ok'
 }
+
+// 깔때기에서 직전 단계 대비 가장 많이 빠진 단계(앞 단계가 0이면 비교 안 함). 빠진 사람이 없으면 null
+export function biggestDrop(steps) {
+    let found = null
+    steps.forEach((step, index) => {
+        if (index === 0) return
+        const of = step.of ?? steps[index - 1].value
+        if (of <= 0 || step.value >= of) return
+        const kept = step.value / of
+        if (!found || kept < found.kept) found = { ...step, of, kept }
+    })
+    return found
+}

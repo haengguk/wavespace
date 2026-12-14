@@ -6,7 +6,7 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 // 대상끼리 이어서 옮겨 갈 때만 방향 전환 모션(.mb-tip[data-dir]). 값은 표에도 있으므로 낭독기에는 숨김.
 // 세로 자리는 감싼 칸이 정함(className). rows가 있으면 줄마다 견본 + 값 + 이름(선 차트는 짧은 선, 막대는 네모).
 // beside(px)를 주면 가운데 대신 대상 오른쪽 옆, 자리가 모자라면 왼쪽 옆. 여러 줄 말풍선이 가리키는 막대를 덮지 않게 함
-export default function ChartTooltip({ index, center, width, title, rows, swatch = 'line', beside, className = '' }) {
+export default function ChartTooltip({ index, center, width, title, rows, swatch = 'line', beside, style, className = '' }) {
     const ref = useRef(null)
     const previousRef = useRef(null)
 
@@ -34,6 +34,7 @@ export default function ChartTooltip({ index, center, width, title, rows, swatch
             <div
                 ref={ref}
                 aria-hidden="true"
+                style={style}
                 className={`mb-tip pointer-events-none absolute z-10 h-6 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 tabular-nums text-white ${className}`}
             >
                 {title}
@@ -45,6 +46,7 @@ export default function ChartTooltip({ index, center, width, title, rows, swatch
         <div
             ref={ref}
             aria-hidden="true"
+            style={style}
             className={`mb-tip pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-mb-text px-2.5 py-2 text-sm tabular-nums text-white ${className}`}
         >
             <p className="text-white/70">{title}</p>
