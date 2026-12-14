@@ -54,6 +54,8 @@
     --mb-viz-muted: #c7c7cc;
     /* 한도 근접 경고 채움. 실패·초과는 --mb-danger */
     --mb-viz-warn: var(--mb-amber-edge);
+    /* 워터폴의 줄어든 몫. 늘어난 몫은 검정, 기준 시점은 --mb-viz-ord-4. 회색 타일 위 4.5:1 */
+    --mb-viz-down: #e11d48;
 
     /* 아바타 데이터 색 10쌍(바탕 / 글자, 모두 7:1 이상). 작성자 구별 전용이라 버튼·배지에 쓰지 않음 */
     --mb-avatar-blue: #dbeafe;

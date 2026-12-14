@@ -83,6 +83,7 @@ function QueueCard({ queue }) {
             <Waterfall
                 title="신고 대기열 변화"
                 noun="건"
+                lossDown={false}
                 steps={[
                     { key: 'start', label: '기간 초', value: queue.start, kind: 'total' },
                     { key: 'received', label: '접수', value: queue.received, kind: 'delta' },
