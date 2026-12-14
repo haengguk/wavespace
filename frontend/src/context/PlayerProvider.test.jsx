@@ -128,8 +128,11 @@ describe('PlayerProvider', () => {
         expect(screen.getByTestId('playing')).toHaveTextContent('false')
 
         await events.click(screen.getAllByRole('button', { name: '미리듣기 닫기' })[0])
-        await waitFor(() => expect(screen.queryByRole('region', { name: '미리듣기 플레이어' })).toBeNull())
-        expect(document.documentElement.hasAttribute('data-player')).toBe(false)
+        // data-player는 바가 빠진 커밋 뒤의 effect에서 지워져 한 박자 늦을 수 있어 같은 대기 안에서 확인
+        await waitFor(() => {
+            expect(screen.queryByRole('region', { name: '미리듣기 플레이어' })).toBeNull()
+            expect(document.documentElement.hasAttribute('data-player')).toBe(false)
+        })
     })
 
     it('하단 바를 숨긴 재생은 같은 오디오로 재생하되 바와 data-player 표시를 띄우지 않고, 일반 재생이 오면 바를 다시 띄움', async () => {

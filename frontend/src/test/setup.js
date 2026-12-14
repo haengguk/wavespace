@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { installBrowserMocks, resetMediaQueries } from './browserMocks'
 
 installBrowserMocks()
+
+// findBy·waitFor 대기 상한. 부하가 걸리면 지연 로딩·첫 변환이 1초 기본값을 넘기는 일이 있어 3초. 조건이 맞으면 바로 끝나므로 평소 실행 시간은 그대로
+configure({ asyncUtilTimeout: 3000 })
 
 // 전역 API(globals)를 켜지 않으므로 Testing Library 자동 정리 대신 직접 등록
 afterEach(() => {

@@ -1,6 +1,6 @@
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { useCoverHeadState } from '../components/layout/coverHeadStore'
 import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
@@ -9,6 +9,9 @@ import { FALLBACK_LIGHT } from '../utils/coverTone'
 import DigPage from './DigPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+// 평가 창은 지연 로딩이라 첫 변환이 findBy 대기 시간을 넘기지 않도록 미리 불러 둠
+beforeAll(() => import('../components/ui/ReviewDialog'))
 
 const USER = { id: 7, username: 'listener', role: 'USER' }
 
