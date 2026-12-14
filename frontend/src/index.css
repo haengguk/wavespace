@@ -1144,13 +1144,16 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 .mb-dig-leave[data-dir='left'] { animation-name: mb-dig-leave-left; }
 .mb-dig-leave[data-dir='up'] { animation-name: mb-dig-leave-up; }
+/* 처음부터 흐려지면 떠나는 카드 글자가 앞 카드 글자 위로 비쳐 겹치므로 후반에만 투명 */
 @keyframes mb-dig-leave-right {
-  from { transform: translateX(var(--leave-x, 0px)) rotate(var(--leave-r, 0deg)); }
-  to { transform: translateX(140%) rotate(12deg); opacity: 0; }
+  0% { transform: translateX(var(--leave-x, 0px)) rotate(var(--leave-r, 0deg)); opacity: 1; }
+  55% { opacity: 1; }
+  100% { transform: translateX(140%) rotate(12deg); opacity: 0; }
 }
 @keyframes mb-dig-leave-left {
-  from { transform: translateX(var(--leave-x, 0px)) rotate(var(--leave-r, 0deg)); }
-  to { transform: translateX(-140%) rotate(-12deg); opacity: 0; }
+  0% { transform: translateX(var(--leave-x, 0px)) rotate(var(--leave-r, 0deg)); opacity: 1; }
+  55% { opacity: 1; }
+  100% { transform: translateX(-140%) rotate(-12deg); opacity: 0; }
 }
 @keyframes mb-dig-leave-up {
   to { transform: translateY(-24%); opacity: 0; }
