@@ -10,16 +10,19 @@ import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.Manual;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.RecentRun;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.RunCounts;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.SetlistFm;
+import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.UsageDay;
 import io.github.haengguk.wavespace.dto.AdminJobRunDto;
 import io.github.haengguk.wavespace.dto.AdminJobRunDto.Actor;
 import io.github.haengguk.wavespace.dto.AdminJobRunListResponseDto;
 import io.github.haengguk.wavespace.dto.AdminJobRunStartResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.models.ExternalApi;
 import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.models.JobRun;
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.repositories.ExternalApiUsageRepository;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.AlbumReleases;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ArtistLookups;
@@ -69,6 +72,7 @@ public class AdminJobService {
     public static final int MAX_RUNS = 50;
     static final int RECENT_RUNS = 20;
     static final int RUN_COUNT_DAYS = 30;
+    static final int USAGE_DAYS = 14;
     private static final RunCounts NO_RUNS = new RunCounts(0, 0, 0, 0);
 
     private static final Set<JobRunStatus> SUCCESS = Set.of(JobRunStatus.SUCCEEDED, JobRunStatus.PARTIAL);
@@ -82,6 +86,7 @@ public class AdminJobService {
     private final JobRunRepository runRepository;
     private final UserRepository userRepository;
     private final JobGaugeRepository gaugeRepository;
+    private final ExternalApiUsageRepository usageRepository;
     private final JobSchedules schedules;
     private final JobRunHistory history;
     private final JobRunWriter writer;
@@ -100,6 +105,7 @@ public class AdminJobService {
             JobRunRepository runRepository,
             UserRepository userRepository,
             JobGaugeRepository gaugeRepository,
+            ExternalApiUsageRepository usageRepository,
             JobSchedules schedules,
             JobRunHistory history,
             JobRunWriter writer,
@@ -117,6 +123,7 @@ public class AdminJobService {
         this.runRepository = runRepository;
         this.userRepository = userRepository;
         this.gaugeRepository = gaugeRepository;
+        this.usageRepository = usageRepository;
         this.schedules = schedules;
         this.history = history;
         this.writer = writer;
@@ -161,7 +168,21 @@ public class AdminJobService {
 
         SetlistCallGuard.Usage usage = setlistGuard.snapshot();
         return new AdminJobListResponseDto(items, new External(new SetlistFm(usage.configured(),
-                usage.usedToday(), usage.dailyBudget(), usage.pausedUntil())));
+                usage.usedToday(), usage.dailyBudget(), usage.pausedUntil(),
+                usageDays(now.toLocalDate(), usage.usedToday()))));
+    }
+
+    // 오늘 호출 수는 예산을 세는 메모리 값으로 바꿔 게이지와 막대가 같은 수를 보이게 함
+    private List<UsageDay> usageDays(LocalDate today, int usedToday) {
+        LocalDate from = today.minusDays(USAGE_DAYS - 1);
+        Map<LocalDate, ExternalApiUsageRepository.UsageDay> recorded = usageRepository
+                .since(ExternalApi.SETLIST_FM, from).stream()
+                .collect(Collectors.toMap(ExternalApiUsageRepository.UsageDay::day, day -> day));
+        return from.datesUntil(today.plusDays(1)).map(date -> {
+            ExternalApiUsageRepository.UsageDay day = recorded.get(date);
+            long calls = date.equals(today) ? usedToday : day == null ? 0 : day.calls();
+            return new UsageDay(date, calls, day == null ? 0 : day.blocked());
+        }).toList();
     }
 
     @Transactional(readOnly = true)

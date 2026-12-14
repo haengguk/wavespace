@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.models.JobGroup;
 import io.github.haengguk.wavespace.models.JobRunStatus;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -35,7 +36,12 @@ public record AdminJobListResponseDto(List<JobItem> jobs, External external) {
     public record External(SetlistFm setlistFm) {
     }
 
-    // 사용량은 메모리 기록이라 서버를 다시 띄우면 0부터
-    public record SetlistFm(boolean configured, int usedToday, int dailyLimit, LocalDateTime pausedUntil) {
+    // recentDays는 오늘까지 14일, 오래된 날부터. 기록 없는 날은 0
+    public record SetlistFm(boolean configured, int usedToday, int dailyLimit, LocalDateTime pausedUntil,
+            List<UsageDay> recentDays) {
+    }
+
+    // blocked는 일일 예산·호출 정지에 걸려 보내지 않은 호출
+    public record UsageDay(LocalDate date, long calls, long blocked) {
     }
 }
