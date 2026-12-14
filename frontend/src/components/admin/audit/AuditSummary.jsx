@@ -35,6 +35,7 @@ function ActionsCard({ data }) {
                     noun="건"
                     rowHeading="조치"
                     cellLabel={(row, column) => `${auditActionLabel(rows[row].action)} ${columnLabels[column]}`}
+                    startAtEnd
                 />
             )}
         </ChartCard>

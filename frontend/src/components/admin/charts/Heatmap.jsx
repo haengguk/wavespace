@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatCount, intensityColor } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
 import ChartTooltip from './ChartTooltip'
@@ -13,6 +13,15 @@ const STEPS = [1, 2, 3, 4]
 const levelOf = (value, max) => (value <= 0 || max <= 0 ? 0 : Math.min(3, Math.ceil((value / max) * 3)))
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
+
+// 키보드로 들어온 초점만. 누르거나 클릭해 들어온 초점은 이미 보이는 칸이라 넘기지 않음
+const keyboardFocus = (element) => {
+    try {
+        return element.matches(':focus-visible')
+    } catch {
+        return false
+    }
+}
 
 // 합계와 가장 많은 칸(같으면 앞선 칸)
 function scan(cells) {
@@ -36,7 +45,8 @@ function legendOf(max, noun) {
 
 // cells: [행][열] 개수. 칸에 숫자를 적기엔 작아 값은 말풍선과 표로, 색은 보조.
 // 격자 전체가 탭 한 칸이고 처음엔 가장 많은 칸에 초점, 화살표로 칸을 옮기고 Esc로 닫음. 마우스는 올린 칸, 터치는 누른 칸.
-// 좁은 화면에서는 격자만 칸 안에서 가로로 넘기고 행 이름 열은 고정
+// 좁은 화면에서는 격자만 칸 안에서 가로로 넘기고 행 이름 열은 고정.
+// startAtEnd: 열이 날짜처럼 오른쪽이 최근인 격자는 처음부터 오른쪽 끝을 보여 줌
 export default function Heatmap({
     title,
     cells,
@@ -46,16 +56,24 @@ export default function Heatmap({
     noun = '',
     rowHeading = '',
     cellLabel = (row, column) => `${rowLabels[row]} ${columnLabels[column]}`,
+    startAtEnd = false,
     className = '',
 }) {
     const [area, setArea] = useState(null)
     const [frame, setFrame] = useState(null)
+    const scrollRef = useRef(null)
     const width = useElementWidth(area)
     const [active, setActive] = useState(null)
     const rows = cells.length
     const columns = cells[0]?.length ?? 0
 
     const { total, max, peak } = scan(cells)
+
+    // 기간이 바뀌어 열 수가 달라질 때만 다시 맞춤. 같은 기간 새로고침은 보던 자리 유지
+    useLayoutEffect(() => {
+        const scroller = scrollRef.current
+        if (startAtEnd && scroller) scroller.scrollLeft = scroller.scrollWidth
+    }, [startAtEnd, columns])
 
     useEffect(() => {
         if (active == null) return undefined
@@ -94,10 +112,21 @@ export default function Heatmap({
         }[event.key]
         if (!next) return
         event.preventDefault()
-        setActive({ row: clamp(next.row, 0, rows - 1), column: clamp(next.column, 0, columns - 1) })
+        const cell = { row: clamp(next.row, 0, rows - 1), column: clamp(next.column, 0, columns - 1) }
+        setActive(cell)
+        follow(cell)
     }
 
     const slot = columns ? width / columns : 0
+
+    // 격자가 넘칠 때 키보드로 고른 칸을 행 이름 열 오른쪽, 보이는 영역 가운데로 넘김. 말풍선도 함께 보이게 함
+    const follow = (cell) => {
+        const scroller = scrollRef.current
+        if (!scroller || !area || scroller.scrollWidth <= scroller.clientWidth) return
+        const areaLeft = area.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft
+        const visible = scroller.clientWidth - areaLeft
+        scroller.scrollLeft = (cell.column + 0.5) * slot - visible / 2
+    }
     const index = active == null ? null : active.row * columns + active.column
     // 위 두 줄은 칸 아래, 나머지는 칸 위에 말풍선. 넘김 칸 밖으로 잘리지 않음
     const tipTop = active == null ? 0 : active.row < 2
@@ -107,7 +136,7 @@ export default function Heatmap({
 
     return (
         <div className={className}>
-            <div className="overflow-x-auto [contain:paint]">
+            <div ref={scrollRef} className="overflow-x-auto [contain:paint]">
                 <div ref={setFrame} className="flex min-w-[30rem] gap-2">
                     <div aria-hidden="true" className="sticky left-0 z-[1] shrink-0 bg-[var(--mb-fill)] text-sm text-mb-text-2">
                         {rowLabels.map((label) => (
@@ -120,7 +149,10 @@ export default function Heatmap({
                             role="img"
                             aria-label={summary}
                             tabIndex={0}
-                            onFocus={() => setActive((current) => current ?? peak)}
+                            onFocus={(event) => {
+                                setActive((current) => current ?? peak)
+                                if (active == null && keyboardFocus(event.currentTarget)) follow(peak)
+                            }}
                             onBlur={() => setActive(null)}
                             onKeyDown={onKeyDown}
                             onPointerMove={(event) => { if (event.pointerType === 'mouse') setActive(cellAt(event)) }}
