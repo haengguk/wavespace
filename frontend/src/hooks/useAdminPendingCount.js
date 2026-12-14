@@ -118,6 +118,12 @@ export function announceReportsChanged() {
     window.dispatchEvent(new Event(CHANGED_EVENT))
 }
 
+// 신고를 처리한 뒤 다시 불러올 다른 요약(신고 탭 요약 띠). 해제 함수 반환
+export function subscribeReportsChanged(listener) {
+    window.addEventListener(CHANGED_EVENT, listener)
+    return () => window.removeEventListener(CHANGED_EVENT, listener)
+}
+
 // 관리자만 처리 대기 대상 수를 5분마다 조회. 여러 곳에서 불러도 요청은 한 번
 export default function useAdminPendingCount() {
     const { user } = useAuth()

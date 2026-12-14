@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fetchReportGroups } from '../api/admin'
 import ReportGroupRow from '../components/admin/ReportGroupRow'
+import ReportsSummary from '../components/admin/reports/ReportsSummary'
 import { Button, EmptyState, ErrorNotice, RollingNumber, Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -179,13 +180,15 @@ export default function AdminReportsPage() {
                 )}
             </div>
 
+            <ReportsSummary className="mt-6" />
+
             <Tabs
                 items={TAB_ITEMS}
                 value={tab}
                 onChange={changeTab}
                 label="신고 목록 구분"
                 idBase={TABS_ID}
-                className="mt-6"
+                className="mt-8"
             />
 
             <section {...tabPanelProps(TABS_ID, tab)} ref={listTopRef} className="mt-4 scroll-mt-20">

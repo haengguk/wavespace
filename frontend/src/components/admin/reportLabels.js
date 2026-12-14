@@ -48,3 +48,13 @@ export const isIndefinite = (value) => typeof value === 'string' && value.starts
 import { withObjectParticle } from '../../utils/korean'
 
 export { withObjectParticle }
+
+const MINUTES_PER_DAY = 24 * 60
+
+// 분 → 카드 한 장에 맞는 단위 하나. 이틀부터는 일, 한 시간부터는 시간(내림)
+export function durationParts(minutes) {
+    if (minutes == null) return { value: null, unit: '' }
+    if (minutes < 60) return { value: Math.max(Math.round(minutes), 0), unit: '분' }
+    if (minutes < 2 * MINUTES_PER_DAY) return { value: Math.floor(minutes / 60), unit: '시간' }
+    return { value: Math.floor(minutes / MINUTES_PER_DAY), unit: '일' }
+}
