@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { Link } from 'react-router-dom'
 import { Camera, Settings } from 'lucide-react'
 import CoverHead from '../layout/CoverHead'
 import { Avatar, OverflowMenu, RollingNumber } from '../ui'
@@ -48,21 +49,29 @@ function EditableAvatar({ username, avatarPath, size, onChanged }) {
 }
 
 // 이름 아래 한 줄. 항목마다 '라벨 숫자'. 휴대폰 폭에서도 한 줄이 되도록 리뷰·팔로워·팔로잉만 두고 나머지 개수는 탭 라벨이 맡음
+const STAT_CLASS = "group relative flex items-baseline gap-1.5 rounded text-sm leading-5 before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']"
+
+function StatText({ item }) {
+    return (
+        <>
+            <span className="text-mb-on-cover-2 group-hover:text-mb-on-cover group-hover:underline">{item.label}</span>
+            <span className="font-semibold tabular-nums text-mb-on-cover md:text-body md:leading-5">
+                {item.value == null ? '—' : <RollingNumber value={item.value} />}
+            </span>
+        </>
+    )
+}
+
 function HeadStats({ stats, className = '' }) {
     return (
         <ul className={`flex flex-wrap gap-x-4 gap-y-1 max-[359px]:gap-x-3 md:gap-x-5 ${className}`}>
             {stats.map((item) => (
                 <li key={item.key}>
-                    <button
-                        type="button"
-                        onClick={item.onClick}
-                        className="group relative flex items-baseline gap-1.5 rounded text-sm leading-5 before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']"
-                    >
-                        <span className="text-mb-on-cover-2 group-hover:text-mb-on-cover group-hover:underline">{item.label}</span>
-                        <span className="font-semibold tabular-nums text-mb-on-cover md:text-body md:leading-5">
-                            {item.value == null ? '—' : <RollingNumber value={item.value} />}
-                        </span>
-                    </button>
+                    {item.to ? (
+                        <Link to={item.to} className={STAT_CLASS}><StatText item={item} /></Link>
+                    ) : (
+                        <button type="button" onClick={item.onClick} className={STAT_CLASS}><StatText item={item} /></button>
+                    )}
                 </li>
             ))}
         </ul>
@@ -70,7 +79,7 @@ function HeadStats({ stats, className = '' }) {
 }
 
 // 프로필 머리. 색은 첫 최애의 커버(없으면 연회색)에서 옴.
-// stats: [{ key, label, value, onClick }]. 값을 모르면 '—'
+// stats: [{ key, label, value, onClick | to }]. to가 있으면 다른 화면으로 가는 링크, 값을 모르면 '—'
 // settings(OverflowMenu 항목)는 본인 프로필의 이름 옆 톱니바퀴, action은 남의 프로필의 팔로우 단추
 // onAvatarChanged가 있으면 본인 프로필로 보고 아바타를 사진 바꾸기 단추로 그림
 export default function ProfileHeader({ cover, username, avatarPath, bio, stats, settings = [], action, onAvatarChanged }) {

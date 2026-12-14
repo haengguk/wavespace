@@ -16,7 +16,7 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
     const max = Math.max(...counts, 1)
     const summary = total === 0
         ? '아직 평가가 없습니다'
-        : `평점 분포: ${counts.map((c, i) => `${formatRating(RATING_VALUES[i])}점 ${c}${unit}`).join(', ')}`
+        : `별점 분포: ${counts.map((c, i) => `${formatRating(RATING_VALUES[i])}점 ${c}${unit}`).join(', ')}`
 
     // 툴팁 하나가 막대 사이를 옮겨 다닌다. previous는 이어서 옮겨 온 경우에만 값이 있다.
     const [tip, setTip] = useState({ index: 0, previous: null, tick: 0, visible: false })

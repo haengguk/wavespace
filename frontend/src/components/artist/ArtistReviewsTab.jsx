@@ -16,14 +16,14 @@ function LoadError({ onRetry, children }) {
 function DistributionCard({ reviews }) {
     const { summary, ratings } = reviews
     if (ratings.state === 'error' && !summary) {
-        return <LoadError onRetry={ratings.retry}>평점 분포를 불러오지 못했습니다.</LoadError>
+        return <LoadError onRetry={ratings.retry}>별점 분포를 불러오지 못했습니다.</LoadError>
     }
     if (!summary) return <Skeleton height={168} borderRadius={8} />
     if (summary.reviewCount === 0) return null
     return (
         <Card>
             <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold text-mb-text">평점 분포</h2>
+                <h2 className="text-lg font-semibold text-mb-text">별점 분포</h2>
                 <p className="flex items-center gap-1 text-sm text-mb-text-2 tabular-nums">
                     <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
                     <b className="font-semibold text-mb-text">{formatAverage(summary.averageRating)}</b> / 5 · 평가 {summary.reviewCount}

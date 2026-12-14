@@ -4,6 +4,7 @@ import { useCursorList } from '../../hooks/useCursorList'
 import { Button, EmptyState, ErrorNotice, RatingStars, SectionHeader, Skeleton, SubjectArt } from '../ui'
 import { formatRating } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
+import { hasReviewText } from '../../utils/reviewText'
 import { PROFILE_ACTIVITY_LIST } from '../profile/profileLayout'
 
 // 휴대폰 캐러셀은 최대 10개(+ 끝 '모두 보기' 카드), 격자는 칸 수(PROFILE_ACTIVITY_LIST)만큼 한 줄. 전체 목록은 평가 기록 화면에서
@@ -28,8 +29,8 @@ function ActivityTile({ item, className = '' }) {
     const review = item.review
     if (!review) return null
     const subject = reviewSubject(review)
-    const hasComment = Boolean(review.comment?.trim())
-    const label = `${subjectLabel(subject)}, ${formatRating(review.rating)}점 평가${hasComment ? ', 리뷰 있음' : ''}`
+    const hasText = hasReviewText(review)
+    const label = `${subjectLabel(subject)}, ${formatRating(review.rating)}점 평가${hasText ? ', 리뷰 있음' : ''}`
 
     return (
         <li className={`${TILE_ITEM_CLASS} ${className}`}>
@@ -42,7 +43,7 @@ function ActivityTile({ item, className = '' }) {
                 <span className="block min-h-[1.25rem] truncate text-sm leading-snug text-mb-text-2" aria-hidden="true">{subject.artist?.name ?? subject.sub ?? ''}</span>
                 <span className="mt-1.5 flex h-5 items-center justify-between gap-1 text-mb-text-2" aria-hidden="true">
                     <RatingStars value={review.rating} size="compact" />
-                    {hasComment && <MessageSquareText className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />}
+                    {hasText && <MessageSquareText className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />}
                 </span>
             </Link>
         </li>

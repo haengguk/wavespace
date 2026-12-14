@@ -277,7 +277,8 @@ function ArtistContent({ artistName, artistId }) {
     const { summary, myReview } = reviews
     const rated = summary && summary.reviewCount > 0
 
-    const summaryReviewCount = rated ? summary.reviewCount : null
+    // 리뷰 탭은 글 있는 리뷰만이라 별점만 남긴 평가를 뺀 수
+    const summaryReviewCount = rated ? (summary.writtenReviewCount ?? 0) : null
     const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
         { key: 'albums', label: '앨범' },

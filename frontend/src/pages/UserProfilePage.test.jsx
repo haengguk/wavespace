@@ -9,7 +9,7 @@ import UserProfilePage from './UserProfilePage'
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 
 const ME = { user: { id: 1, username: '파도' } }
-const PROFILE = { id: 2, username: 'mellow_jin', bio: '', avatarPath: null, reviewCount: 1, listenCount: 0, listenLaterCount: 4, postCount: 2, listCount: 0, followerCount: 4, followingCount: 3, followedByMe: false }
+const PROFILE = { id: 2, username: 'mellow_jin', bio: '', avatarPath: null, reviewCount: 1, listenCount: 0, listenLaterCount: 4, postCount: 2, listCount: 0, followerCount: 4, followingCount: 3, followedByMe: false, writtenReviewCount: 1 }
 const REVIEW = { id: 41, targetType: 'SONG', rating: 4, headline: '다정한 4분', comment: '', userId: 2, username: 'mellow_jin', likeCount: 0, commentCount: 0, liked: false, createdAt: '2026-12-02T10:00:00', songItunesTrackId: 1001, songTitle: 'Yellow', songArtist: 'Coldplay' }
 const page = (content) => ({ content, last: true, number: 0, totalElements: content.length })
 
@@ -54,6 +54,20 @@ describe('UserProfilePage', () => {
         expect(api.put).toHaveBeenCalledWith('/api/users/2/follow')
         expect(screen.getByRole('button', { name: '팔로잉, mellow_jin' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /^팔로워/ })).toHaveTextContent('5')
+    })
+
+    it('머리의 평가 수는 전체(별점만 포함)이고 평가 기록으로, 리뷰 탭은 글 있는 리뷰 수와 목록', async () => {
+        renderPage({ '/api/users/2': { ...PROFILE, reviewCount: 3, writtenReviewCount: 1 } })
+
+        const ratings = await screen.findByRole('link', { name: /^평가/ })
+        expect(ratings).toHaveTextContent('3')
+        expect(ratings).toHaveAttribute('href', '/users/2/history')
+        // 평점은 요약 차트라 머리에 링크 없음. 평가 기록 길은 머리 숫자와 최근 활동 쪽
+        expect(await screen.findByText('평가 1개')).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: /^평점/ })).toBeNull()
+        await screen.findByText('다정한 4분')
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toContain('리뷰 1')
+        expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/users/2/reviews?hasText=true'), expect.anything())
     })
 
     it('탭 라벨에 개수를 붙이고 0개면 생략', async () => {

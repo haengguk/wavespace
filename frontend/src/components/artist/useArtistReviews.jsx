@@ -8,6 +8,8 @@ import { usePagedList } from '../../hooks/usePagedList'
 import { logError } from '../../utils/logError'
 import { undoQuickRating } from '../../utils/quickRatingUndo'
 import { formatRating } from '../../utils/rating'
+import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
+import { hasReviewText } from '../../utils/reviewText'
 import { ReviewCard, ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
@@ -29,8 +31,8 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
 
     const ratings = useApiData(base ? `${base}/ratings?${query}` : null)
     const [sort, setSort] = useState('recent')
-    const popular = usePagedList(base ? `${base}/reviews?${query}&sort=popular` : null, PREVIEW_COUNT)
-    const list = usePagedList(base ? `${base}/reviews?${query}&sort=${sort}` : null, PAGE_SIZE)
+    const popular = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=popular` : null, PREVIEW_COUNT)
+    const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}` : null, PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
@@ -88,11 +90,12 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                 || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
         refreshAll()
+        const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = isEdit
-            ? { message: '평가를 수정했습니다.' }
+            ? { message: reviewSavedMessage({ edited: true, withText }) }
             : {
-                message: '평가를 등록했습니다.',
-                action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
+                message: reviewSavedMessage({ withText }),
+                action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
     }
@@ -125,7 +128,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                     resync: refreshAll,
                     logLabel: 'Artist quick rating undo failed',
                 })
-                const hasText = Boolean(myReview.comment?.trim())
+                const hasText = hasReviewText(myReview)
                 toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
@@ -146,7 +149,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                     resync: refreshAll,
                     logLabel: 'Artist quick rating undo failed',
                 })
-                toast(`${formatRating(rating)}점으로 기록했습니다.`, {
+                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -167,8 +170,9 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         setBusyId(reviewId)
         setActionError(null)
         try {
+            const deleting = myReview?.id === reviewId ? myReview : list.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('리뷰를 삭제했습니다.')
+            toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshAll()
         } catch (error) {
             logError('Artist review delete failed', error)

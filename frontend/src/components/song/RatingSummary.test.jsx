@@ -13,7 +13,7 @@ describe('RatingSummary', () => {
 
         expect(screen.getByText('아직 평가와 리뷰가 없습니다.')).toBeInTheDocument()
         expect(screen.queryByText('5점 만점')).toBeNull()
-        expect(screen.queryByRole('list', { name: /평점 분포/ })).toBeNull()
+        expect(screen.queryByRole('list', { name: /별점 분포/ })).toBeNull()
         expect(screen.queryByText('아직 평가하지 않았습니다.')).toBeNull()
         expect(screen.getByRole('radiogroup', { name: '바로 별점 남기기' })).toBeInTheDocument()
         expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toBeInTheDocument()
@@ -32,8 +32,19 @@ describe('RatingSummary', () => {
 
         expect(screen.getByText('4.5')).toBeInTheDocument()
         expect(screen.getByText('5점 만점')).toBeInTheDocument()
-        const title = screen.getByRole('heading', { name: '내 평점' })
+        const title = screen.getByRole('heading', { name: '내 별점' })
         expect(title.parentElement.parentElement).toContainElement(screen.getByRole('button', { name: '삭제' }))
         expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toBeInTheDocument()
+    })
+
+    it('삭제 확인은 별점만이면 내 평가, 글이 있으면 내 리뷰와 별점도 지워진다는 안내', async () => {
+        const events = userEvent.setup()
+        const { rerender } = render(<RatingSummary summary={rated} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+        expect(screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })).toBeInTheDocument()
+
+        rerender(<RatingSummary summary={rated} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} withText />)
+        expect(screen.getByRole('group', { name: '내 리뷰를 삭제하시겠습니까? 별점도 함께 지워집니다.' })).toBeInTheDocument()
     })
 })

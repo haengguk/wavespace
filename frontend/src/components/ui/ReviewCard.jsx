@@ -17,6 +17,7 @@ import { artistSubjectPath, reviewSubject } from '../../utils/reviewSubject'
 import { useCardLink } from '../../hooks/useCardLink'
 import { previewTargetOf } from '../../utils/reviewPreview'
 import { authorName } from '../../utils/userName'
+import { hasReviewText } from '../../utils/reviewText'
 import PreviewButton from '../review/PreviewButton'
 
 // 좋아요와 같은 모양의 하단 동작. 눌림 영역을 위아래로 넓혀 44px를 채움
@@ -154,7 +155,7 @@ export default function ReviewCard({
                         onRequestDelete={() => setConfirming(true)}
                         onConfirmDelete={onDelete}
                         onCancelDelete={() => setConfirming(false)}
-                        itemLabel="리뷰"
+                        itemLabel={hasReviewText(review) ? '리뷰' : '평가'}
                     />
                 )}
             </div>

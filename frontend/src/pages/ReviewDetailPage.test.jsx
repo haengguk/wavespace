@@ -122,6 +122,26 @@ describe('ReviewDetailPage', () => {
 
         expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
     })
+
+    it('별점만 남긴 평가는 제목을 평가로 두고, 작성자에게만 그 자리에서 리뷰 쓰기를 보임', async () => {
+        const rated = { ...REVIEW, comment: '', headline: null }
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/reviews/5' ? rated : { content: [], last: true, totalElements: 0 },
+        }))
+        const { events, unmount } = renderPage()
+
+        expect(await screen.findByRole('heading', { level: 1, name: /님의 평가/ })).toBeInTheDocument()
+        expect(screen.getByRole('region', { name: '평가한 앨범' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: /앨범 보기/ })).toHaveAttribute('href', '/albums/1097861387')
+        expect(screen.getByText('별점만 남긴 평가입니다. 감상을 더하면 리뷰로 쌓입니다.')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '리뷰 쓰기' }))
+        expect(screen.getByRole('dialog', { name: '평가 수정' })).toBeInTheDocument()
+        unmount()
+
+        renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: { id: 99, username: 'other' } })
+        expect(await screen.findByText('별점만 남긴 평가입니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '리뷰 쓰기' })).not.toBeInTheDocument()
+    })
 })
 
 describe('ReviewDetailPage 오류·없음 상태', () => {

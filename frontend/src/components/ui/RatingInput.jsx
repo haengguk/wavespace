@@ -19,7 +19,7 @@ export default function RatingInput({
     onChange,
     size = 32,
     disabled = false,
-    label = '평점',
+    label = '별점',
     showScore = false,
     half = true,
     emptyClassName = 'fill-transparent text-mb-text-2',

@@ -117,7 +117,7 @@ describe('FeedItem', () => {
         await chooseMenu(events, '삭제')
         await events.click(screen.getByRole('button', { name: '삭제' }))
         expect(api.delete).toHaveBeenCalledWith('/api/reviews/411')
-        expect(await screen.findByText('리뷰를 삭제했습니다.')).toBeInTheDocument()
+        expect(await screen.findByText('평가를 삭제했습니다.')).toBeInTheDocument()
         expect(screen.queryByRole('article')).toBeNull()
     })
 
@@ -166,9 +166,9 @@ describe('FeedItem', () => {
         expect(api.put).toHaveBeenCalledWith('/api/reviews/411', expect.objectContaining({ rating: 4 }))
         // 저장 완료를 잠깐 보여 주는 동안 창은 열려 있고 알림은 아직 없음
         expect(screen.getByRole('dialog')).toBeInTheDocument()
-        expect(screen.queryByText('평가를 수정했습니다.')).toBeNull()
+        expect(screen.queryByText('리뷰를 수정했습니다.')).toBeNull()
 
-        expect(await screen.findByText('평가를 수정했습니다.', {}, { timeout: 3000 })).toBeInTheDocument()
+        expect(await screen.findByText('리뷰를 수정했습니다.', {}, { timeout: 3000 })).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
     })
 

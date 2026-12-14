@@ -54,7 +54,7 @@ export default function OnboardingRateCard({ item, entry, busy, error, onRate, o
                 size={28}
                 half={false}
                 disabled={busy}
-                label={`${item.title} 평점`}
+                label={`${item.title} 별점`}
                 onChange={onRate}
                 className="mt-1"
             />

@@ -4,7 +4,7 @@ import PageHead from './PageHead'
 // 커버 격자와, 넓은 화면에서 열이 여럿인 줄 목록(순위·리스트·회원·평가 기록)은 1200px를 다 씀.
 // 글을 읽는 리뷰 피드만 narrow로 가운데 760px 열.
 // aside는 조건이 아닌 곁들이 내용(커뮤니티)이라 좁은 화면에서는 숨김
-export default function BrowseLayout({ title, description, actions, filters, filterLabel, narrow = false, aside, asideLabel, mainRef, mainLabel, children }) {
+export default function BrowseLayout({ title, description, actions, top, filters, filterLabel, narrow = false, aside, asideLabel, mainRef, mainLabel, children }) {
     const main = (
         <section ref={mainRef} aria-label={mainLabel ?? title} className="min-w-0 scroll-mt-24">
             {children}
@@ -13,7 +13,7 @@ export default function BrowseLayout({ title, description, actions, filters, fil
 
     return (
         <div className={`mx-auto px-5 pb-8 md:px-10 md:pb-16 ${narrow ? 'max-w-[840px]' : 'max-w-[1200px]'}`}>
-            <PageHead title={title} description={description} actions={actions}>
+            <PageHead title={title} description={description} actions={actions} top={top}>
                 {filters && <div role="group" aria-label={filterLabel}>{filters}</div>}
             </PageHead>
             {aside ? (

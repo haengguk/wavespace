@@ -25,6 +25,7 @@ import useProfileTab from '../components/profile/useProfileTab'
 import { Button, CoverAction, CoverCard, EmptyState, ErrorNotice, Tabs, tabPanelProps } from '../components/ui'
 import { logError } from '../utils/logError'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
+import { hasReviewText } from '../utils/reviewText'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TAB_ITEMS = [
@@ -100,7 +101,7 @@ function MyProfile() {
     const [activityLoading, setActivityLoading] = useState(true)
     const [tabErrors, setTabErrors] = useState({ reviews: '', posts: '', liked: '' })
     const navigate = useNavigate()
-    const { tab: activeTab, changeTab, openTab, tabsRef } = useProfileTab(TAB_ITEMS)
+    const { tab: activeTab, changeTab, tabsRef } = useProfileTab(TAB_ITEMS)
     const picks = useProfilePicks(userInfo.id)
     const [myReviews, setMyReviews] = useState([])
     const [myPosts, setMyPosts] = useState([])
@@ -253,9 +254,11 @@ function MyProfile() {
     }
 
     const statCount = (key, items) => (!activityLoading && !tabErrors[key] ? items.length : null)
+    // 평가 수는 별점만 남긴 것까지, 리뷰 탭은 글(제목·본문)이 있는 것만
+    const writtenReviews = myReviews.filter(hasReviewText)
     const activeTabError = tabErrors[activeTab] || ''
     const stats = [
-        { key: 'reviews', label: '리뷰', value: statCount('reviews', myReviews), onClick: () => openTab('reviews') },
+        { key: 'ratings', label: '평가', value: statCount('reviews', myReviews), to: `/users/${user?.id ?? userInfo.id}/history` },
         { key: 'followers', label: '팔로워', value: followCounts.followerCount, onClick: () => setFollowDialog('followers') },
         { key: 'following', label: '팔로잉', value: followCounts.followingCount, onClick: () => setFollowDialog('following') },
     ]
@@ -264,7 +267,7 @@ function MyProfile() {
         { key: 'genres', label: '선호 장르 바꾸기', icon: Music, onSelect: () => navigate('/welcome/3', { state: { returnTo: '/profile' } }) },
     ]
     const tabCounts = {
-        reviews: statCount('reviews', myReviews),
+        reviews: statCount('reviews', writtenReviews),
         diary: userInfo.listenCount,
         listenLater: userInfo.listenLaterCount,
         liked: statCount('liked', likedSongs),
@@ -317,14 +320,18 @@ function MyProfile() {
                     )}
 
                     {activeTab === 'reviews' && (
-                        activityLoading ? <div className="-mt-6 [&>*]:border-t-0"><FeedSkeleton /></div> : myReviews.length > 0 ? (
+                        activityLoading ? <div className="-mt-6 [&>*]:border-t-0"><FeedSkeleton /></div> : writtenReviews.length > 0 ? (
                             <FeedList className={PROFILE_FLUSH_FEED}>
-                                {myReviews.map((review) => (
+                                {writtenReviews.map((review) => (
                                     <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} showAuthor={false} /></li>
                                 ))}
                             </FeedList>
                         ) : (
-                            <EmptyState title="작성한 리뷰가 없습니다" description="곡을 찾아 첫 평점과 리뷰를 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />
+                            myReviews.length > 0 ? (
+                                <EmptyState title="작성한 리뷰가 없습니다" description="별점만 남긴 평가는 평가 기록에서 볼 수 있습니다. 감상을 더하면 리뷰로 쌓입니다." actionLabel="평가 기록 보기" actionTo={`/users/${user?.id ?? userInfo.id}/history`} />
+                            ) : (
+                                <EmptyState title="작성한 리뷰가 없습니다" description="곡을 찾아 첫 리뷰를 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />
+                            )
                         )
                     )}
 

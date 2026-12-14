@@ -5,6 +5,8 @@ import { useToast } from '../../context/toastState'
 import useLikeToggle from '../../hooks/useLikeToggle'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
+import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
+import { hasReviewText } from '../../utils/reviewText'
 import { reviewSubject } from '../../utils/reviewSubject'
 import FeedReview from '../review/FeedReview'
 
@@ -38,7 +40,7 @@ function ReviewItem({ item, showAuthor }) {
             return error.response?.data?.message || '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         setEdited({ rating, headline, comment })
-        pendingToastRef.current = '평가를 수정했습니다.'
+        pendingToastRef.current = reviewSavedMessage({ edited: true, withText: hasReviewText({ headline, comment }) })
         notifyReviewSaved()
         return ''
     }
@@ -56,7 +58,7 @@ function ReviewItem({ item, showAuthor }) {
         try {
             await api.delete(`/api/reviews/${review.id}`)
             setDeleted(true)
-            toast('리뷰를 삭제했습니다.')
+            toast(reviewDeletedMessage(hasReviewText(review)))
             notifyReviewSaved()
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)

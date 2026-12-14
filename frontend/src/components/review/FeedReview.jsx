@@ -6,6 +6,7 @@ import { useCardLink } from '../../hooks/useCardLink'
 import { formatDate } from '../../utils/formatDate'
 import { formatRating, roundToHalf } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
+import { hasReviewText } from '../../utils/reviewText'
 import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
 import LikeButton from '../content/LikeButton'
@@ -94,7 +95,7 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
 
                 {confirming && (
                     <DeleteConfirm
-                        itemLabel="리뷰"
+                        itemLabel={hasReviewText(review) ? '리뷰' : '평가'}
                         loading={busy}
                         onConfirm={onDelete}
                         onCancel={() => setConfirming(false)}

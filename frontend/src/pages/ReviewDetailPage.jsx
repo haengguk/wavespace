@@ -23,6 +23,7 @@ import { logError } from '../utils/logError'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
 import { formatAverage, formatRating } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
+import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import { SUBJECT_KIND_LABEL, reviewTargetPath } from '../utils/reviewSubject'
 
 const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
@@ -79,7 +80,7 @@ function ReviewDetailView({ reviewId }) {
     const menuButtonRef = useRef(null)
 
     const authorName = review?.author?.username ?? WITHDRAWN_NAME
-    useDocumentTitle(review ? `${authorName}의 ${review.target.title} 리뷰` : '리뷰')
+    useDocumentTitle(review ? `${authorName}님의 ${review.target.title} ${hasReviewText(review) ? '리뷰' : '평가'}` : '리뷰')
 
     const fetchReview = useCallback(async () => {
         try {
@@ -123,6 +124,8 @@ function ReviewDetailView({ reviewId }) {
     const targetPath = reviewTargetPath(target)
     const isOwner = Boolean(user?.username) && user.username === author?.username
     const hasText = Boolean(review.comment?.trim())
+    // 제목·본문 중 하나라도 있으면 리뷰, 별점만이면 평가
+    const written = hasReviewText(review)
 
     const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate(targetPath))
 
@@ -160,7 +163,7 @@ function ReviewDetailView({ reviewId }) {
             return error.response?.data?.message || '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         fetchReview()
-        pendingToastRef.current = '리뷰를 수정했습니다.'
+        pendingToastRef.current = reviewSavedMessage({ edited: true, withText: hasReviewText({ headline, comment }) })
         return ''
     }
 
@@ -169,7 +172,7 @@ function ReviewDetailView({ reviewId }) {
         setDeleteError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('리뷰를 삭제했습니다.')
+            toast(reviewDeletedMessage(hasReviewText(review)))
             navigate(targetPath, { replace: true })
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
@@ -199,8 +202,8 @@ function ReviewDetailView({ reviewId }) {
             <DetailCoverHead
                 compact
                 cover={headCover}
-                label={`리뷰한 ${kind}`}
-                top={<BackButton onClick={goBack} />}
+                label={`${written ? '리뷰한' : '평가한'} ${kind}`}
+                top={<BackButton onClick={goBack} label={location.key === 'default' ? target.title : '뒤로'} />}
                 art={(isArtist ? artistHasPhoto : true) && (
                     <Link to={targetPath} tabIndex={-1} aria-hidden="true" className={`block ${isArtist ? 'rounded-full' : 'rounded-[10px]'}`}>
                         {isArtist
@@ -257,7 +260,7 @@ function ReviewDetailView({ reviewId }) {
                                 <div className="min-w-0 flex-1">
                                     <h1 className="text-lead leading-snug text-mb-text-2 [overflow-wrap:anywhere]">
                                         <UserLink userId={author?.id} username={author?.username} className="font-semibold text-mb-text hover:underline">{authorName}</UserLink>
-                                        님의 리뷰
+                                        님의 {written ? '리뷰' : '평가'}
                                     </h1>
                                     <p className="mt-0.5 text-sm text-mb-text-2">
                                         <time dateTime={review.createdAt}>{formatDate(review.createdAt)}</time> 작성
@@ -268,7 +271,7 @@ function ReviewDetailView({ reviewId }) {
                             </div>
                             {confirmDelete && (
                                 <DeleteConfirm
-                                    itemLabel="리뷰"
+                                    itemLabel={written ? '리뷰' : '평가'}
                                     loading={deleting}
                                     onConfirm={handleDelete}
                                     onCancel={() => setConfirmDelete(false)}
@@ -301,7 +304,15 @@ function ReviewDetailView({ reviewId }) {
                             {hasText && (
                                 <p className={`${review.headline ? 'mt-3' : 'mt-6'} max-w-[68ch] whitespace-pre-line text-lead leading-[1.75] text-mb-text [overflow-wrap:anywhere]`}>{review.comment}</p>
                             )}
-                            {!hasReviewText(review) && <p className="mt-6 text-body text-mb-text-2">별점만 남긴 평가입니다</p>}
+                            {/* 별점만 남긴 평가. 작성자에게는 이 자리에서 바로 감상을 더하는 길을 둠 */}
+                            {!written && (isOwner ? (
+                                <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+                                    <p className="text-body text-mb-text-2">별점만 남긴 평가입니다. 감상을 더하면 리뷰로 쌓입니다.</p>
+                                    <Button variant="secondary" size="sm" onClick={() => setDialogOpen(true)}>리뷰 쓰기</Button>
+                                </div>
+                            ) : (
+                                <p className="mt-6 text-body text-mb-text-2">별점만 남긴 평가입니다.</p>
+                            ))}
 
                             <div className="mt-8 border-y border-mb-border py-2">
                                 <div className="-ml-2 flex flex-wrap items-center gap-1">

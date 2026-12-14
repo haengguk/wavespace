@@ -39,7 +39,7 @@ describe('RatingHistoryPage', () => {
         mockApi(7)
         renderHistory(7)
 
-        expect(await screen.findByRole('heading', { name: 'needy의 평가 기록' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'needy님의 평가 기록' })).toBeInTheDocument()
         const rows = await screen.findAllByRole('link', { name: /점 평가/ })
         expect(rows).toHaveLength(2)
         expect(rows[0]).toHaveAccessibleName('앨범 OK Computer, 4.5점 평가, 리뷰 있음')
@@ -49,10 +49,18 @@ describe('RatingHistoryPage', () => {
         expect(within(rows[0]).getByText('Radiohead · 앨범')).toBeInTheDocument()
         // 리뷰 글은 줄 안에서 바로 읽힘
         expect(within(rows[0]).getByText('좋음')).toBeInTheDocument()
+        // 프로필 하위 화면이라 뒤로 줄은 늘 그 회원 프로필로
         expect(screen.getByRole('link', { name: 'needy' })).toHaveAttribute('href', '/users/7')
         expect(screen.getByRole('heading', { level: 2, name: '2024년 11월' })).toBeInTheDocument()
         expect(rows[1]).toHaveAccessibleName('아티스트 Frank Ocean, 5점 평가')
         expect(api.get).toHaveBeenCalledWith('/api/users/7/reviews?sort=createdAt%2Cdesc', expect.objectContaining({ params: { page: 0, size: 20 } }))
+    })
+
+    it('내 평가 기록의 뒤로 줄은 내 프로필로', async () => {
+        mockApi(8)
+        renderWithProviders(<RatingHistoryPage />, { route: '/users/8/history', path: '/users/:userId/history', user: { id: 8, username: 'needy' } })
+
+        expect(await screen.findByRole('link', { name: '내 프로필' })).toHaveAttribute('href', '/profile')
     })
 
     it('주소의 정렬·종류를 그대로 요청에 싣고, 결과가 없으면 조건 안내', async () => {

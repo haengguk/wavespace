@@ -4,6 +4,8 @@ import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import { songPayload, yearOf } from '../../utils/musicReview'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
+import { reviewSavedMessage } from '../../utils/reviewMessages'
+import { hasReviewText } from '../../utils/reviewText'
 import { ReviewDialog } from '../ui'
 
 // 상세 화면 밖에서 곡·앨범을 바로 평가하는 창. 이미 평가했으면 수정으로 엶.
@@ -32,9 +34,10 @@ export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) 
                 || (myReview ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
         notifyReviewSaved()
+        const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = {
-            message: myReview ? '평가를 수정했습니다.' : listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
-            action: reviewId ? { label: '리뷰 보기', to: `/reviews/${reviewId}` } : undefined,
+            message: reviewSavedMessage({ edited: Boolean(myReview), listened: !myReview && Boolean(listen), withText }),
+            action: withText && reviewId ? { label: '리뷰 보기', to: `/reviews/${reviewId}` } : undefined,
         }
         return ''
     }

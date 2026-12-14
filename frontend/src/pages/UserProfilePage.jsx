@@ -47,11 +47,11 @@ function UserProfileView({ userId }) {
     const [profile, setProfile] = useState(null)
     useDocumentTitle(profile?.username || '프로필')
     const [status, setStatus] = useState('loading')
-    const { tab: activeTab, changeTab, openTab, tabsRef } = useProfileTab(TAB_ITEMS)
+    const { tab: activeTab, changeTab, tabsRef } = useProfileTab(TAB_ITEMS)
     const picks = useProfilePicks(userId)
     const [followDialog, setFollowDialog] = useState(null)
     const [retryKey, setRetryKey] = useState(0)
-    const reviews = usePagedList(activeTab === 'reviews' ? `/api/users/${userId}/reviews` : null)
+    const reviews = usePagedList(activeTab === 'reviews' ? `/api/users/${userId}/reviews?hasText=true` : null)
     const posts = usePagedList(activeTab === 'posts' ? `/api/users/${userId}/posts` : null)
     const tasteMatch = useTasteMatch(userId)
 
@@ -103,12 +103,13 @@ function UserProfileView({ userId }) {
     }
 
     const stats = [
-        { key: 'reviews', label: '리뷰', value: profile.reviewCount, onClick: () => openTab('reviews') },
+        { key: 'ratings', label: '평가', value: profile.reviewCount, to: `/users/${userId}/history` },
         { key: 'followers', label: '팔로워', value: profile.followerCount, onClick: () => setFollowDialog('followers') },
         { key: 'following', label: '팔로잉', value: profile.followingCount, onClick: () => setFollowDialog('following') },
     ]
     const tabCounts = {
-        reviews: profile.reviewCount,
+        // 리뷰 탭은 글(제목·본문)이 있는 것만. 별점만 남긴 평가는 위 평가 수와 평가 기록에
+        reviews: profile.writtenReviewCount ?? null,
         diary: profile.listenCount,
         listenLater: profile.listenLaterCount,
         posts: profile.postCount,

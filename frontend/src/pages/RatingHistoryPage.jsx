@@ -1,9 +1,10 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../context/authState'
 import { MessageSquareText } from 'lucide-react'
 import { useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterBar, RatingStars, SegmentedControl, Select, Skeleton, SubjectArt } from '../components/ui'
+import { BackButton, BrowseLayout, Button, EmptyState, ErrorNotice, FilterBar, RatingStars, SegmentedControl, Select, Skeleton, SubjectArt } from '../components/ui'
 import { ROW_LINE } from '../components/ui/rowClass'
 import { formatRating } from '../utils/rating'
 import { SUBJECT_KIND_LABEL, reviewSubject } from '../utils/reviewSubject'
@@ -141,7 +142,9 @@ export default function RatingHistoryPage() {
     if (type) query.set('type', type)
     const reviews = usePagedList(`/api/users/${userId}/reviews?${query}`, PAGE_SIZE)
     const username = profile.data?.username
-    useDocumentTitle(username ? `${username}의 평가 기록` : '평가 기록')
+    const { user } = useAuth()
+    const own = user?.id != null && String(user.id) === userId
+    useDocumentTitle(username ? `${username}님의 평가 기록` : '평가 기록')
 
     const update = (key, value) => setSearchParams((previous) => {
         const next = new URLSearchParams(previous)
@@ -155,13 +158,9 @@ export default function RatingHistoryPage() {
 
     return (
         <BrowseLayout
-            // 뒤로 줄 대신 제목의 이름이 프로필 링크(아티스트 인기 곡 화면과 같은 방식)
-            title={username ? (
-                <>
-                    <Link to={`/users/${userId}`} className="rounded hover:underline">{username}</Link>
-                    의 평가 기록
-                </>
-            ) : '평가 기록'}
+            // 프로필의 하위 화면이라 들어온 경로와 관계없이 그 회원 프로필로 돌아감(계층 뒤로가기)
+            top={<BackButton to={own ? '/profile' : `/users/${userId}`} label={own ? '내 프로필' : username ?? '프로필'} />}
+            title={username ? `${username}님의 평가 기록` : '평가 기록'}
             mainLabel="평가 목록"
             filterLabel="평가 기록 조건"
             filters={(

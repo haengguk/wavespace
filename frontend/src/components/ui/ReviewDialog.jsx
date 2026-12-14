@@ -124,7 +124,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
         event.preventDefault()
         if (rating < 0.5) {
             setError('')
-            setRatingError('평점을 선택해 주세요.')
+            setRatingError('별점을 선택해 주세요.')
             kick(ratingRef.current)
             // 전체 화면 배치에서는 제출 단추와 평점이 멀어 초점을 평점 첫 별로 옮겨 오류 위치까지 스크롤
             ratingRef.current?.querySelector('input[type="radio"]')?.focus()
@@ -312,7 +312,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                 <div className="mt-4 grid grid-cols-1 items-start gap-y-3 sm:grid-cols-2 sm:gap-x-5">
                                     <div className="sm:col-span-2">
                                         <div className="mb-1 flex items-baseline justify-between gap-3">
-                                            <p className="text-title font-semibold">평점</p>
+                                            <p className="text-title font-semibold">별점</p>
                                             <p aria-hidden="true" className="text-sm tabular-nums text-mb-text-2">{rating > 0 ? `${formatRating(rating)} / 5` : ''}</p>
                                         </div>
                                         {ratingStars(false)}
@@ -390,7 +390,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
             {discardAsk && (
                 <UnsavedDialog
                     title="작성 중인 내용을 버리시겠습니까?"
-                    description="지금 닫으면 이 창에서 바꾼 평점과 글이 사라집니다."
+                    description="지금 닫으면 이 창에서 바꾼 별점과 리뷰가 사라집니다."
                     leaveLabel={discardAsk === 'back' ? '버리고 돌아가기' : '버리고 닫기'}
                     stayLabel="계속 쓰기"
                     onStay={() => setDiscardAsk(null)}

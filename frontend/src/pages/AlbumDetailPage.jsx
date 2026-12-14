@@ -48,6 +48,7 @@ import { undoQuickRating } from '../utils/quickRatingUndo'
 import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
 import { hasReviewText } from '../utils/reviewText'
+import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import { genreLabel } from '../utils/genreLabel'
 
 const SORT_ITEMS = [
@@ -105,11 +106,11 @@ export default function AlbumDetailPage() {
     const status = useApiData(user ? `/api/albums/${itunesCollectionId}/status` : null)
     const [reviewSort, setReviewSort] = useState('createdAt')
     const [ratingFilter, setRatingFilter] = useState(null)
-    const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?sort=likeCount`, POPULAR_POOL)
+    const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?hasText=true&sort=likeCount`, POPULAR_POOL)
     const popularReviews = popular.items.filter(hasReviewText).slice(0, POPULAR_COUNT)
     // 별점 필터는 서버가 거르므로 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
-    const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
+    const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
@@ -145,7 +146,8 @@ export default function AlbumDetailPage() {
 
     const myReview = user ? status.data?.myReview ?? null : null
     const summary = ratings.data
-    const summaryReviewCount = summary?.reviewCount ?? null
+    // 리뷰 탭은 글 있는 리뷰만이라 별점만 남긴 평가를 뺀 수
+    const summaryReviewCount = summary?.writtenReviewCount ?? null
     const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
         { key: 'reviews', label: summaryReviewCount != null ? `리뷰 ${summaryReviewCount}` : '리뷰' },
@@ -181,7 +183,7 @@ export default function AlbumDetailPage() {
             return
         }
         setDialog(myReview
-            ? { mode: 'edit', review: myReview, allowListen: !myReview.comment?.trim() && listenCount === 0 }
+            ? { mode: 'edit', review: myReview, allowListen: !hasReviewText(myReview) && listenCount === 0 }
             : { mode: 'create' })
     }
 
@@ -216,11 +218,12 @@ export default function AlbumDetailPage() {
                 || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
         refreshAll()
+        const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = isEdit
-            ? { message: listen ? '평가를 저장하고 들은 기록에 남겼습니다.' : '평가를 수정했습니다.' }
+            ? { message: reviewSavedMessage({ edited: true, listened: Boolean(listen), withText }) }
             : {
-                message: listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
-                action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
+                message: reviewSavedMessage({ listened: Boolean(listen), withText }),
+                action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
     }
@@ -254,7 +257,7 @@ export default function AlbumDetailPage() {
                     resync: refreshAll,
                     logLabel: 'Album quick rating undo failed',
                 })
-                const hasText = Boolean(myReview.comment?.trim())
+                const hasText = hasReviewText(myReview)
                 toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
@@ -275,7 +278,7 @@ export default function AlbumDetailPage() {
                     resync: refreshAll,
                     logLabel: 'Album quick rating undo failed',
                 })
-                toast(`${formatRating(rating)}점으로 기록했습니다.`, {
+                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -296,8 +299,9 @@ export default function AlbumDetailPage() {
         setBusyId(reviewId)
         setActionError(null)
         try {
+            const deleting = myReview?.id === reviewId ? myReview : list.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('리뷰를 삭제했습니다.')
+            toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshAll()
         } catch (error) {
             logError('Album review delete failed', error)
@@ -480,8 +484,8 @@ export default function AlbumDetailPage() {
     const emptyReviews = (
         <EmptyState
             title="아직 리뷰가 없습니다"
-            description="첫 평가를 남겨 보세요."
-            actionLabel={writeLabel}
+            description={myReview && !hasReviewText(myReview) ? '남긴 별점에 감상을 더하면 첫 리뷰가 됩니다.' : '이 앨범을 들었다면 첫 리뷰를 남겨 주세요.'}
+            actionLabel={user ? '리뷰 쓰기' : '로그인하고 평가하기'}
             onAction={openReviewDialog}
         />
     )
@@ -497,6 +501,7 @@ export default function AlbumDetailPage() {
         locked: statusPending,
         onDelete: myReview ? () => handleDelete(myReview.id) : undefined,
         deleting: Boolean(myReview && busyId === myReview.id),
+        withText: hasReviewText(myReview),
         signedIn: Boolean(user),
     }
 
@@ -619,7 +624,7 @@ export default function AlbumDetailPage() {
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
-                                <AvatarStack reviewsUrl={`/api/albums/${itunesCollectionId}/reviews`} refreshKey={summary?.reviewCount} onOpen={() => changeTab('reviews')} className="mt-3" />
+                                <AvatarStack reviewsUrl={`/api/albums/${itunesCollectionId}/reviews`} refreshKey={summary?.reviewCount} className="mt-3" />
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summary?.reviewCount > 0 && (
@@ -738,7 +743,7 @@ export default function AlbumDetailPage() {
                                         onSelectRating={setRatingFilter}
                                     />
                                 ) : ratings.state === 'error' ? (
-                                    <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
+                                    <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>
                                 ) : (
                                     <Skeleton height={124} />
                                 )}

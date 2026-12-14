@@ -17,6 +17,7 @@ export default function RatingSummary({
     locked = false,
     onDelete,
     deleting = false,
+    withText = false,
     signedIn = true,
     onWrite,
     writeLabel = '리뷰 쓰기',
@@ -46,6 +47,7 @@ export default function RatingSummary({
             ratingBusy={ratingBusy}
             ratingError={ratingError}
             locked={locked}
+            withText={withText}
             onDelete={onDelete}
             deleting={deleting}
             signedIn={signedIn}
@@ -70,6 +72,7 @@ export default function RatingSummary({
                         ratingBusy={ratingBusy}
                         ratingError={ratingError}
                         locked={locked}
+                        withText={withText}
                         signedIn={signedIn}
                     />
                 )}
@@ -94,7 +97,7 @@ export default function RatingSummary({
 
 // 내 평점: 바로 별점과 내 리뷰 삭제. 홈 탭 평가 블록과 리뷰 탭 옆 칸에 같이 씀
 // showState: "N점으로 평가했습니다 / 아직 평가하지 않았습니다" 줄. 평가·리뷰가 모두 없는 통합 타일에서는 왼쪽 안내와 겹쳐 생략
-export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingError = '', locked = false, onDelete, deleting = false, signedIn = true, showState = true, className = '' }) {
+export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingError = '', locked = false, onDelete, deleting = false, withText = false, signedIn = true, showState = true, className = '' }) {
     const [confirming, setConfirming] = useState(false)
     const deleteRef = useRef(null)
     const canDelete = Boolean(myRating && onDelete)
@@ -108,7 +111,7 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
         <div className={className}>
             <div className="flex min-h-9 items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2">
-                    <h3 className="text-title font-semibold text-mb-text">내 평점</h3>
+                    <h3 className="text-title font-semibold text-mb-text">내 별점</h3>
                     {/* 내용과 함께 새로 붙은 라이브 리전은 일부 낭독기가 읽지 않아 늘 붙여 두고 글자만 교체 */}
                     <span role="status" className="text-sm text-mb-text-2">{ratingBusy ? '저장 중' : ''}</span>
                 </div>
@@ -136,7 +139,8 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
             <ErrorNotice className="mt-1">{ratingError}</ErrorNotice>
             {canDelete && confirming ? (
                 <DeleteConfirm
-                    itemLabel="내 리뷰"
+                    itemLabel={withText ? '내 리뷰' : '내 평가'}
+                    note={withText ? '별점도 함께 지워집니다.' : undefined}
                     loading={deleting}
                     onConfirm={confirmDelete}
                     onCancel={() => setConfirming(false)}

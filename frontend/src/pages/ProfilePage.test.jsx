@@ -46,18 +46,31 @@ describe('ProfilePage', () => {
         expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
     })
 
-    it('머리의 숫자를 누르면 그 탭을 열고 탭 자리로 내림', async () => {
-        const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
-        const { events } = renderWithProviders(<ProfilePage />, { ...ME, route: '/profile?tab=posts' })
+    it('머리의 평가 수는 별점만 남긴 것까지 세고 평가 기록으로 가는 링크, 리뷰 탭은 글이 있는 것만', async () => {
+        const rated = { id: 51, targetType: 'SONG', rating: 4, headline: null, comment: '  ', songTitle: 'Yellow', songArtist: 'Coldplay', createdAt: '2026-12-02T10:00:00' }
+        const titled = { ...rated, id: 52, headline: '다정한 4분' }
+        const written = { ...rated, id: 53, comment: '다시 들어도 좋습니다.' }
+        api.get.mockImplementation(answer({ '/api/users/me/reviews': [rated, titled, written] }))
+        renderWithProviders(<ProfilePage />, { ...ME, route: '/profile?tab=reviews' })
 
-        await events.click(await screen.findByRole('button', { name: /^리뷰/ }))
-
-        expect(screen.getByRole('tab', { name: '리뷰' })).toHaveAttribute('aria-selected', 'true')
-        expect(scroll).toHaveBeenCalled()
-        scroll.mockRestore()
+        const ratings = await screen.findByRole('link', { name: /^평가/ })
+        await waitFor(() => expect(ratings).toHaveTextContent('3'))
+        expect(ratings).toHaveAttribute('href', '/users/1/history')
+        await waitFor(() => expect(screen.getAllByRole('tab').find((tab) => tab.textContent === '리뷰 2')).toHaveAttribute('aria-selected', 'true'))
+        expect(screen.getByText('다정한 4분')).toBeInTheDocument()
+        expect(screen.getByText('다시 들어도 좋습니다.')).toBeInTheDocument()
     })
 
-    it('머리에는 리뷰·팔로워·팔로잉만 두고 나머지 개수는 탭 라벨에, 0개면 숫자 없이', async () => {
+    it('별점만 남긴 평가뿐이면 리뷰 탭 빈 상태에서 평가 기록으로 보냄', async () => {
+        const rated = { id: 51, targetType: 'SONG', rating: 4, headline: null, comment: null, songTitle: 'Yellow', songArtist: 'Coldplay', createdAt: '2026-12-02T10:00:00' }
+        api.get.mockImplementation(answer({ '/api/users/me/reviews': [rated] }))
+        renderWithProviders(<ProfilePage />, { ...ME, route: '/profile?tab=reviews' })
+
+        expect(await screen.findByText('작성한 리뷰가 없습니다')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '평가 기록 보기' })).toHaveAttribute('href', '/users/1/history')
+    })
+
+    it('머리에는 평가·팔로워·팔로잉만 두고 나머지 개수는 탭 라벨에, 0개면 숫자 없이', async () => {
         renderWithProviders(<ProfilePage />, { ...ME, route: '/profile' })
 
         expect(await screen.findByRole('button', { name: /^팔로워/ })).toHaveTextContent('6')

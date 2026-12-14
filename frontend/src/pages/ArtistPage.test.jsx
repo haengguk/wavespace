@@ -67,7 +67,7 @@ describe('ArtistPage 머리와 사이드', () => {
         navigator.share = originalShare
     })
 
-    it('동작은 머리 버튼 줄에, 사이드에는 내 평점·Apple Music 배지·평점 분포를 고정 없이 둠', async () => {
+    it('동작은 머리 버튼 줄에, 사이드에는 내 평점·Apple Music 배지·별점 분포를 고정 없이 둠', async () => {
         mockApi()
         const { events } = renderArtist('가수 하나')
 
@@ -81,7 +81,7 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(aside.getByRole('radiogroup', { name: '바로 별점 남기기' })).toBeInTheDocument()
         expect(screen.getAllByRole('radiogroup', { name: '바로 별점 남기기' })).toHaveLength(1)
         expect(screen.getByRole('link', { name: 'Apple Music에서 듣기' })).toHaveAttribute('href', 'https://music.apple.com/kr/artist/123')
-        expect(await screen.findByRole('list', { name: /평점 분포/ })).toBeInTheDocument()
+        expect(await screen.findByRole('list', { name: /별점 분포/ })).toBeInTheDocument()
         expect(screen.getByText('첫 발매')).toBeInTheDocument()
         expect(screen.getByRole('complementary').className).not.toContain('sticky')
         // Apple Music 배지와 미리듣기 출처는 정보 카드 맨 아래, 곡 평가 통계 줄은 없음
@@ -147,7 +147,7 @@ describe('ArtistPage 머리와 사이드', () => {
             expect.stringContaining('/reviews?artistId=123'),
             { rating: 4.5, headline: '', comment: '' },
         ))
-        expect(await screen.findByText('4.5점으로 기록했습니다.')).toBeInTheDocument()
+        expect(await screen.findAllByText('4.5점으로 평가했습니다.')).not.toHaveLength(0)
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/91'))
@@ -164,7 +164,7 @@ describe('ArtistPage 머리와 사이드', () => {
         const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
         await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy', 'true'))
         await events.click(within(ratingGroup).getByRole('radio', { name: '3점' }))
-        expect(await screen.findByText('3점으로 기록했습니다.')).toBeInTheDocument()
+        expect(await screen.findAllByText('3점으로 평가했습니다.')).not.toHaveLength(0)
         const before = ratingCalls()
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
@@ -209,7 +209,7 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(head.getByRole('button', { name: '리스트에 담기' })).toBeDisabled()
         expect(screen.queryByRole('radiogroup', { name: '바로 별점 남기기' })).toBeNull()
         expect(screen.queryByRole('link', { name: 'Apple Music에서 듣기' })).toBeNull()
-        expect(screen.queryByRole('list', { name: /평점 분포/ })).toBeNull()
+        expect(screen.queryByRole('list', { name: /별점 분포/ })).toBeNull()
         expect((await openMore(events)).getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()
     })
 

@@ -24,7 +24,7 @@ describe('RatingInput', () => {
         render(<Controlled onChange={onChange} />)
         const user = userEvent.setup()
 
-        const group = screen.getByRole('radiogroup', { name: '평점' })
+        const group = screen.getByRole('radiogroup', { name: '별점' })
         expect(group.querySelectorAll('input[type="radio"]')).toHaveLength(10)
 
         await user.click(screen.getByRole('radio', { name: '3.5점' }))

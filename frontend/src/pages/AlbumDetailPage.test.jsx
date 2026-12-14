@@ -60,11 +60,11 @@ describe('AlbumDetailPage', () => {
         const { events } = renderAlbum()
 
         expect(await screen.findByRole('heading', { name: 'Parachutes' })).toBeInTheDocument()
-        await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?sort=likeCount'), expect.anything()))
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=likeCount'), expect.anything()))
         expect(api.get.mock.calls.some(([url]) => url.includes('sort=createdAt'))).toBe(false)
 
         await events.click(screen.getByRole('tab', { name: /리뷰/ }))
-        await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?sort=createdAt'), expect.anything()))
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=createdAt'), expect.anything()))
     })
 
     it('로그인 사용자는 히어로 별 1탭으로 즉시 평점을 기록하고 되돌리기로 취소', async () => {
@@ -81,7 +81,7 @@ describe('AlbumDetailPage', () => {
             headline: '',
             comment: '',
         }))
-        expect(await screen.findByText('4.5점으로 기록했습니다.')).toBeInTheDocument()
+        expect(await screen.findAllByText('4.5점으로 평가했습니다.')).not.toHaveLength(0)
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/77'))
@@ -211,7 +211,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         })
         const fallback = api.get.getMockImplementation()
         api.get.mockImplementation((url, config) => {
-            if (url.startsWith('/api/albums/2001/reviews?sort=createdAt') && config?.params) {
+            if (url.startsWith('/api/albums/2001/reviews?hasText=true&sort=createdAt') && config?.params) {
                 const rating = new URLSearchParams(url.split('?')[1]).get('rating')
                 return Promise.resolve({ data: handler(rating, config.params.page) })
             }
@@ -220,7 +220,7 @@ describe('AlbumDetailPage 별점 필터', () => {
     }
 
     const listUrls = () => api.get.mock.calls
-        .filter(([url, config]) => url.startsWith('/api/albums/2001/reviews?sort=createdAt') && config?.params)
+        .filter(([url, config]) => url.startsWith('/api/albums/2001/reviews?hasText=true&sort=createdAt') && config?.params)
         .map(([url, config]) => `${url} page=${config.params.page}`)
 
     it('분포를 누르면 rating을 붙여 서버에서 다시 받고, 더 보기도 그 별점 안에서 이어 받으며, 0건이면 그 별점 빈 상태', async () => {
@@ -252,11 +252,11 @@ describe('AlbumDetailPage 별점 필터', () => {
         await events.click(screen.getByRole('button', { name: '전체 리뷰 보기' }))
         expect(await screen.findByText('전체 리뷰')).toBeInTheDocument()
         expect(listUrls()).toEqual([
-            '/api/albums/2001/reviews?sort=createdAt page=0',
-            '/api/albums/2001/reviews?sort=createdAt&rating=4.5 page=0',
-            '/api/albums/2001/reviews?sort=createdAt&rating=4.5 page=1',
-            '/api/albums/2001/reviews?sort=createdAt&rating=3.5 page=0',
-            '/api/albums/2001/reviews?sort=createdAt page=0',
+            '/api/albums/2001/reviews?hasText=true&sort=createdAt page=0',
+            '/api/albums/2001/reviews?hasText=true&sort=createdAt&rating=4.5 page=0',
+            '/api/albums/2001/reviews?hasText=true&sort=createdAt&rating=4.5 page=1',
+            '/api/albums/2001/reviews?hasText=true&sort=createdAt&rating=3.5 page=0',
+            '/api/albums/2001/reviews?hasText=true&sort=createdAt page=0',
         ])
     })
 })

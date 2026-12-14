@@ -105,7 +105,7 @@ describe('SongDetailPage', () => {
             itunesTrackId: 1001,
             rating: 4,
         })))
-        expect(await screen.findByText('4점으로 기록했습니다.')).toBeInTheDocument()
+        expect(await screen.findAllByText('4점으로 평가했습니다.')).not.toHaveLength(0)
 
         await events.click(screen.getByRole('button', { name: '되돌리기' }))
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/88'))
@@ -132,7 +132,7 @@ describe('SongDetailPage', () => {
 
         const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
         await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
-        expect(await screen.findByText('4점으로 기록했습니다.')).toBeInTheDocument()
+        expect(await screen.findAllByText('4점으로 평가했습니다.')).not.toHaveLength(0)
         await waitFor(() => expect(screen.getByRole('button', { name: '되돌리기' })).toBeEnabled())
         const statusBefore = calls('/api/songs/42/status')
         const ratingsBefore = calls('/api/songs/42/ratings')
@@ -158,7 +158,7 @@ describe('SongDetailPage', () => {
         await events.click(within(screen.getByRole('radiogroup', { name: '리뷰 정렬' })).getByRole('radio', { name: '인기순' }))
 
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(
-            '/api/reviews?songId=42&sort=likes',
+            '/api/reviews?songId=42&hasText=true&sort=likes',
             expect.objectContaining({ params: { page: 0, size: 20 } }),
         ))
     })
@@ -201,7 +201,7 @@ const mockReviewPages = (handler, overrides) => {
     mockSongApi(overrides)
     const fallback = api.get.getMockImplementation()
     api.get.mockImplementation((url, config) => {
-        if (url.startsWith('/api/reviews?songId=42&sort=') && config?.params) {
+        if (url.startsWith('/api/reviews?songId=42&hasText=true&sort=') && config?.params) {
             const query = new URLSearchParams(url.split('?')[1])
             return handler(query.get('sort'), config.params.page, query.get('rating'))
         }
@@ -215,7 +215,7 @@ const listCallsFor = (listUrl) => api.get.mock.calls
     .filter(([url, config]) => url === listUrl && config?.params)
     .map(([, config]) => config.params)
 
-const listCalls = (sort) => listCallsFor(`/api/reviews?songId=42&sort=${sort}`)
+const listCalls = (sort) => listCallsFor(`/api/reviews?songId=42&hasText=true&sort=${sort}`)
 
 // 4점 10명·3점 15명. 첫 페이지(20개)만으로는 4점 리뷰가 안 보일 수 있는 곡
 const SPLIT_RATINGS = {
@@ -236,6 +236,19 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
         await events.click(screen.getByRole('tab', { name: /리뷰/ }))
     }
+
+    it('머리는 별점만 남긴 것까지 센 평가 수, 리뷰 탭은 글 있는 리뷰 수이고 목록은 hasText로 받음', async () => {
+        mockReviewPages(() => page([pageReview(31, '글이 있는 리뷰')], true), {
+            '/api/songs/42/ratings': { data: { reviewCount: 25, writtenReviewCount: 4, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] } },
+        })
+        const { events } = renderSong()
+
+        expect(await screen.findByText(/평가 25개/)).toBeInTheDocument()
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toContain('리뷰 4')
+        await openReviewsTab(events)
+        expect(await screen.findByText('글이 있는 리뷰')).toBeInTheDocument()
+        expect(listCalls('latest')[0]).toEqual({ page: 0, size: 20 })
+    })
 
     it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
         const second = deferred()
@@ -373,14 +386,14 @@ describe('SongDetailPage 별점 필터', () => {
         expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('4점 둘째 리뷰')).toBeInTheDocument()
-        expect(listCallsFor('/api/reviews?songId=42&sort=latest&rating=4')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }])
+        expect(listCallsFor('/api/reviews?songId=42&hasText=true&sort=latest&rating=4')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }])
 
         await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
         expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
         expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
         expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
         // 홈의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
-        expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&sort=likes&size=20')).toHaveLength(1)
+        expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&hasText=true&sort=likes&size=20')).toHaveLength(1)
     })
 
     it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {
@@ -398,7 +411,7 @@ describe('SongDetailPage 별점 필터', () => {
         expect(screen.queryByText(/불러온 리뷰/)).not.toBeInTheDocument()
 
         await events.click(screen.getByRole('radio', { name: '인기순' }))
-        await waitFor(() => expect(listCallsFor('/api/reviews?songId=42&sort=likes&rating=3')).toEqual([{ page: 0, size: 20 }]))
+        await waitFor(() => expect(listCallsFor('/api/reviews?songId=42&hasText=true&sort=likes&rating=3')).toEqual([{ page: 0, size: 20 }]))
         expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '전체 리뷰 보기' }))

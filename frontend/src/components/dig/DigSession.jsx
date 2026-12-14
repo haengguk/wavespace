@@ -9,6 +9,8 @@ import { useToast } from '../../context/toastState'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
+import { reviewSavedMessage } from '../../utils/reviewMessages'
+import { hasReviewText } from '../../utils/reviewText'
 import { Button, CoverArt, ErrorNotice, Skeleton } from '../ui'
 import DigActions from './DigActions'
 import DigDeck from './DigDeck'
@@ -311,7 +313,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             return submitError.response?.data?.message || '평가를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         notifyReviewSaved()
-        ratedRef.current = { card, rating, listened: Boolean(listen) }
+        ratedRef.current = { card, rating, listened: Boolean(listen), withText: hasReviewText({ headline, comment }) }
         // 리뷰가 저장됐으면 이 곡은 다음 판부터 어차피 빠지므로 판단 기록 실패는 막지 않음
         saveDigFeedback(song.itunesTrackId, feedbackBody(card, 'RATE'))
             .catch((feedbackError) => logError('디깅 평가 기록을 남기지 못했습니다.', feedbackError))
@@ -329,8 +331,9 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         setJudgments((list) => [...list, { card: rated.card, action: 'RATE', rating: rated.rating }])
         setIndex(index + 1)
         setCanUndo(false)
-        setAnnounce(next ? `평가를 남겼습니다. 다음 곡: ${next.song.title}` : '평가를 남겼습니다. 마지막 곡이었습니다.')
-        toast(rated.listened ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.')
+        const noun = rated.withText ? '리뷰를' : '평가를'
+        setAnnounce(next ? `${noun} 남겼습니다. 다음 곡: ${next.song.title}` : `${noun} 남겼습니다. 마지막 곡이었습니다.`)
+        toast(reviewSavedMessage({ listened: rated.listened, withText: rated.withText }))
     }
 
     // 최신 처리 함수를 단축키 처리에서 읽도록 보관. 렌더 중에는 쓰지 않고 그린 뒤 갱신

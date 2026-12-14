@@ -17,7 +17,7 @@ function useOtherReviews(url, currentId) {
 
 // 같은 대상의 인기 리뷰 주소. 대상 종류마다 정렬 이름이 달라 따로 지정
 function othersUrlOf(target) {
-    if (target.type === 'ALBUM') return `/api/albums/${target.itunesId}/reviews?sort=likeCount&size=${FETCHED}`
+    if (target.type === 'ALBUM') return `/api/albums/${target.itunesId}/reviews?hasText=true&sort=likeCount&size=${FETCHED}`
     if (target.type === 'ARTIST') {
         return `/api/artists/${encodeURIComponent(target.title)}/reviews?artistId=${target.itunesId}&sort=popular&size=${FETCHED}`
     }
@@ -66,7 +66,7 @@ export default function ReviewSideLists({ review, className = '' }) {
     const { target, author } = review
     const othersUrl = othersUrlOf(target)
     const others = useOtherReviews(othersUrl, review.id)
-    const recent = useOtherReviews(author?.id ? `/api/users/${author.id}/reviews?size=${FETCHED}` : null, review.id)
+    const recent = useOtherReviews(author?.id ? `/api/users/${author.id}/reviews?hasText=true&size=${FETCHED}` : null, review.id)
 
     if (others.length === 0 && recent.length === 0) return null
 

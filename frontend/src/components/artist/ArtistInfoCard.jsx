@@ -97,7 +97,7 @@ function artistInfoItems(info, itunes) {
     ]
 }
 
-// 아티스트 사이드의 정보 카드: 평점 분포 → 정보 행 → 듣는 곳과 출처.
+// 아티스트 사이드의 정보 카드: 별점 분포 → 정보 행 → 듣는 곳과 출처.
 // info: 프로필의 위키데이터 정보(없으면 iTunes 행만), itunesItems: 장르·첫 발매·앨범 행,
 // unavailable: iTunes 아티스트 ID를 확인하지 못해 분포를 그릴 수 없는 상태
 export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, info, itunesItems, artistId, preview, media }) {
@@ -108,7 +108,7 @@ export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, in
                 {summary ? (
                     <RatingHistogram distribution={summary.distribution} />
                 ) : ratingsFailed ? (
-                    <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
+                    <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>
                 ) : !unavailable && (
                     <Skeleton height={124} />
                 )}

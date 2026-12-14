@@ -47,9 +47,10 @@ import { logError } from '../utils/logError'
 import { undoQuickRating } from '../utils/quickRatingUndo'
 import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
+import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-
 import { genreLabel } from '../utils/genreLabel'
+
 const YouTube = lazy(() => import('react-youtube'))
 
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
@@ -126,6 +127,7 @@ const fetchRatingSummary = async (songId) => {
     const { data } = await api.get(`/api/songs/${songId}/ratings`)
     return {
         reviewCount: data.reviewCount || 0,
+        writtenReviewCount: data.writtenReviewCount || 0,
         averageRating: data.averageRating || 0,
         distribution: data.distribution || [],
     }
@@ -165,9 +167,10 @@ export default function SongDetailPage() {
     const [ratingFilter, setRatingFilter] = useState(null)
     // 리뷰 탭은 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
     // 별점 필터는 서버가 거르므로 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
+    // 리뷰 탭과 인기 리뷰는 글이 있는 것만(hasText). 별점만 남긴 평가는 분포와 평가 수에만 모임
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
-    const reviewList = usePagedList(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
-    const popular = useApiData(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&sort=likes&size=${POPULAR_POOL}` : null)
+    const reviewList = usePagedList(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
+    const popular = useApiData(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=likes&size=${POPULAR_POOL}` : null)
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
@@ -184,7 +187,7 @@ export default function SongDetailPage() {
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
     const [searchParams, setSearchParams] = useSearchParams()
     const tab = searchParams.get('tab') === 'reviews' ? 'reviews' : 'home'
-    const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.reviewCount ?? null)
+    const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
     const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
         { key: 'reviews', label: tabReviewCount != null ? `리뷰 ${tabReviewCount}` : '리뷰' },
@@ -476,7 +479,7 @@ export default function SongDetailPage() {
             setDialog({
                 mode: 'edit',
                 review: status.myReview,
-                allowListen: !status.myReview.comment?.trim() && status.listenCount === 0,
+                allowListen: !hasReviewText(status.myReview) && status.listenCount === 0,
             })
             return
         }
@@ -484,7 +487,7 @@ export default function SongDetailPage() {
     }
 
     const submitNewReview = async (rating, comment, listen, headline) => {
-        if (status.reviewed) return '이미 리뷰를 작성하셨습니다.'
+        if (status.reviewed) return '이미 이 곡을 평가했습니다.'
         if (!songInfo) return '곡 정보를 불러오지 못했습니다.'
 
         const payload = {
@@ -517,9 +520,10 @@ export default function SongDetailPage() {
             }
         }
         refreshAll()
+        const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = {
-            message: listen ? '평가를 등록하고 들은 기록에 남겼습니다.' : '평가를 등록했습니다.',
-            action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
+            message: reviewSavedMessage({ listened: Boolean(listen), withText }),
+            action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
         }
         return ''
     }
@@ -527,7 +531,12 @@ export default function SongDetailPage() {
     const submitReviewEdit = async (reviewId, rating, comment, headline, listen) => {
         try {
             const response = await api.put(`/api/reviews/${reviewId}`, { rating, headline, comment })
-            reviewList.mutate((items) => items.map((review) => (review.id === reviewId ? response.data : review)))
+            // 리뷰 탭은 글 있는 것만이라 글을 지우거나 새로 더하면 목록에서 빠지고 들어오도록 첫 페이지부터 다시 받음
+            if (hasReviewText(response.data) && reviewList.items.some((review) => review.id === reviewId)) {
+                reviewList.mutate((items) => items.map((review) => (review.id === reviewId ? response.data : review)))
+            } else {
+                reviewList.refresh()
+            }
             setStatus((prev) => (prev.myReview?.id === reviewId ? { ...prev, myReview: response.data } : prev))
             if (listen) {
                 await createListen({
@@ -549,7 +558,7 @@ export default function SongDetailPage() {
             Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
         }
         pendingToastRef.current = {
-            message: listen ? '평가를 저장하고 들은 기록에 남겼습니다.' : '평가를 수정했습니다.',
+            message: reviewSavedMessage({ edited: true, listened: Boolean(listen), withText: hasReviewText({ headline, comment }) }),
         }
         return ''
     }
@@ -597,7 +606,7 @@ export default function SongDetailPage() {
                     resync: resyncQuickRating,
                     logLabel: 'Quick rating undo failed',
                 })
-                const hasText = Boolean(existing.comment?.trim())
+                const hasText = hasReviewText(existing)
                 toast(`${formatRating(rating)}점으로 수정했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
@@ -630,7 +639,7 @@ export default function SongDetailPage() {
                     resync: resyncQuickRating,
                     logLabel: 'Quick rating undo failed',
                 })
-                toast(`${formatRating(rating)}점으로 기록했습니다.`, {
+                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -651,10 +660,11 @@ export default function SongDetailPage() {
         setReviewActionLoadingId(reviewId)
         setActionError(null)
         try {
+            const deleting = status.myReview?.id === reviewId ? status.myReview : reviewList.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
             reviewList.mutate((items) => items.filter((review) => review.id !== reviewId))
             setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
-            toast('리뷰를 삭제했습니다.')
+            toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshReviews()
             if (resolvedSongId) {
                 await refreshSummary(resolvedSongId)
@@ -832,7 +842,7 @@ export default function SongDetailPage() {
     const emptyReviews = (
         <EmptyState
             title="아직 리뷰가 없습니다"
-            description="이 곡을 들었다면 첫 리뷰를 남겨 주세요."
+            description={status.myReview && !hasReviewText(status.myReview) ? '남긴 별점에 감상을 더하면 첫 리뷰가 됩니다.' : '이 곡을 들었다면 첫 리뷰를 남겨 주세요.'}
             actionLabel={user ? '리뷰 쓰기' : '로그인하고 평가하기'}
             onAction={openReviewDialog}
         />
@@ -1003,11 +1013,12 @@ export default function SongDetailPage() {
                                 locked={statusPending}
                                 onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
                                 deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
+                                withText={hasReviewText(myReview)}
                                 signedIn={Boolean(user)}
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
-                                <AvatarStack reviewsUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/reviews` : null} refreshKey={summaryData?.reviewCount} onOpen={() => changeTab('reviews')} className="mt-3" />
+                                <AvatarStack reviewsUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/reviews` : null} refreshKey={summaryData?.reviewCount} className="mt-3" />
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summaryData?.reviewCount > 0 && (
@@ -1155,7 +1166,7 @@ export default function SongDetailPage() {
                                         onSelectRating={setRatingFilter}
                                     />
                                 ) : summaryFailed ? (
-                                    <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
+                                    <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>
                                 ) : (
                                     <Skeleton height={124} />
                                 )}
@@ -1169,6 +1180,7 @@ export default function SongDetailPage() {
                                     locked={statusPending}
                                     onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
                                     deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
+                                    withText={hasReviewText(myReview)}
                                     signedIn={Boolean(user)}
                                 />
                             </Card>

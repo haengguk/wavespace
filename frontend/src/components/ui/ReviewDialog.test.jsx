@@ -18,7 +18,7 @@ describe('ReviewDialog', () => {
         await user.type(screen.getByLabelText(/리뷰 \(선택\)/), '좋았습니다')
         await user.click(screen.getByRole('button', { name: '등록' }))
 
-        expect(screen.getByRole('alert')).toHaveTextContent('평점을 선택해 주세요.')
+        expect(screen.getByRole('alert')).toHaveTextContent('별점을 선택해 주세요.')
         expect(onSubmit).not.toHaveBeenCalled()
     })
 
@@ -29,17 +29,17 @@ describe('ReviewDialog', () => {
         await user.click(screen.getByRole('button', { name: '등록' }))
 
         const alert = screen.getByRole('alert')
-        expect(alert).toHaveTextContent('평점을 선택해 주세요.')
+        expect(alert).toHaveTextContent('별점을 선택해 주세요.')
         expect(alert).toHaveAttribute('id', 'review-rating-error')
         // 별 묶음 바로 다음, 본문 칸보다 앞
-        const stars = screen.getByRole('radiogroup', { name: '평점' })
+        const stars = screen.getByRole('radiogroup', { name: '별점' })
         const comment = screen.getByLabelText(/리뷰 \(선택\)/)
         expect(stars.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(alert.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(screen.getByRole('radio', { name: '0.5점' })).toHaveFocus()
         // 별 묶음에 오류 상태와 설명 연결
         expect(stars).toHaveAttribute('aria-invalid', 'true')
-        expect(stars).toHaveAccessibleDescription('평점을 선택해 주세요.')
+        expect(stars).toHaveAccessibleDescription('별점을 선택해 주세요.')
 
         await user.click(screen.getByRole('radio', { name: '3점' }))
         expect(screen.queryByRole('alert')).toBeNull()
