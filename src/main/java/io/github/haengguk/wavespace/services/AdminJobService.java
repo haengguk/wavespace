@@ -7,6 +7,8 @@ import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.External;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.Gauge;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.JobItem;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.Manual;
+import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.RecentRun;
+import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.RunCounts;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.SetlistFm;
 import io.github.haengguk.wavespace.dto.AdminJobRunDto;
 import io.github.haengguk.wavespace.dto.AdminJobRunDto.Actor;
@@ -23,6 +25,7 @@ import io.github.haengguk.wavespace.repositories.JobGaugeRepository.AlbumRelease
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ArtistLookups;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ConcertBacklog;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.DigPool;
+import io.github.haengguk.wavespace.repositories.JobGaugeRepository.RunMark;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.SongCatalog;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.TasteNeighbors;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.WeeklyDigs;
@@ -64,6 +67,9 @@ import java.util.stream.Stream;
 public class AdminJobService {
 
     public static final int MAX_RUNS = 50;
+    static final int RECENT_RUNS = 20;
+    static final int RUN_COUNT_DAYS = 30;
+    private static final RunCounts NO_RUNS = new RunCounts(0, 0, 0, 0);
 
     private static final Set<JobRunStatus> SUCCESS = Set.of(JobRunStatus.SUCCEEDED, JobRunStatus.PARTIAL);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -133,13 +139,24 @@ public class AdminJobService {
                 .filter(Objects::nonNull)
                 .map(JobRun::getTriggeredBy)
                 .toList());
+        // 작업마다 따로 묻지 않고 전체를 한 번씩 읽어 나눔. 목록은 실행 중에 5초마다 다시 불림
+        Map<String, List<RecentRun>> recentRuns = gaugeRepository.recentRunMarks(RECENT_RUNS).stream()
+                .collect(Collectors.groupingBy(RunMark::job, Collectors.mapping(
+                        mark -> new RecentRun(JobRunStatus.valueOf(mark.status()), mark.seconds()),
+                        Collectors.toList())));
+        Map<String, RunCounts> runCounts = gaugeRepository.runCountsSince(now.minusDays(RUN_COUNT_DAYS))
+                .values().stream()
+                .collect(Collectors.toMap(JobGaugeRepository.RunCounts::job,
+                        counts -> new RunCounts(counts.succeeded(), counts.partial(), counts.failed(),
+                                counts.skipped())));
 
         List<JobItem> items = states.stream().map(state -> {
             Job job = state.job();
             JobSchedule schedule = schedules.of(job);
             return new JobItem(job, job.label(), job.group(), schedule.label(), schedule.nextRunAt(now),
                     schedule.enabled(), manual(state, now), dto(state.running(), names), dto(state.lastRun(), names),
-                    state.lastSuccessAt(), history.consecutiveFailures(job), gauges(job, now));
+                    state.lastSuccessAt(), history.consecutiveFailures(job), gauges(job, now),
+                    recentRuns.getOrDefault(job.name(), List.of()), runCounts.getOrDefault(job.name(), NO_RUNS));
         }).toList();
 
         SetlistCallGuard.Usage usage = setlistGuard.snapshot();

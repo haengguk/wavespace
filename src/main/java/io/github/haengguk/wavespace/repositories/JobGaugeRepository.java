@@ -9,6 +9,9 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 // 작업 화면의 지표. 작업이 남긴 상태(밀린 양·마지막 수집 시각)를 테이블에서 바로 셈
 @Repository
@@ -36,6 +39,13 @@ public class JobGaugeRepository {
     }
 
     public record TasteNeighbors(long pairs, long users) {
+    }
+
+    // 끝난 실행 하나. 걸린 시간은 끝 시각이 없으면 null
+    public record RunMark(String job, String status, Long seconds) {
+    }
+
+    public record RunCounts(String job, long succeeded, long partial, long failed, long skipped) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -132,5 +142,36 @@ public class JobGaugeRepository {
                 "SELECT COUNT(*) FROM concert_artists WHERE status = 'SUGGESTED'", params, Long.class);
         return new ConcertBacklog(cursor.isEmpty() ? null : cursor.get(0).toLocalDate(),
                 pending == null ? 0 : pending, suggested == null ? 0 : suggested);
+    }
+
+    // 작업마다 끝난 실행의 최근 limit회. 오래된 것부터라 상태 띠·걸린 시간 추이를 그대로 그림
+    public List<RunMark> recentRunMarks(int limit) {
+        return jdbc.query("""
+                SELECT job, status, CAST(EXTRACT(EPOCH FROM (finished_at - started_at)) AS BIGINT) AS seconds
+                FROM (SELECT job, status, started_at, finished_at, id,
+                             ROW_NUMBER() OVER (PARTITION BY job ORDER BY started_at DESC, id DESC) AS rn
+                      FROM job_runs WHERE status <> 'RUNNING') r
+                WHERE rn <= :limit
+                ORDER BY job, started_at, id
+                """, new MapSqlParameterSource("limit", limit), (rs, row) -> {
+            long seconds = rs.getLong("seconds");
+            return new RunMark(rs.getString("job"), rs.getString("status"), rs.wasNull() ? null : seconds);
+        });
+    }
+
+    // 작업마다 since 이후 시작한 실행의 결과별 횟수. 실행 기록이 없는 작업은 빠짐
+    public Map<String, RunCounts> runCountsSince(LocalDateTime since) {
+        return jdbc.query("""
+                SELECT job,
+                       COUNT(*) FILTER (WHERE status = 'SUCCEEDED') AS succeeded,
+                       COUNT(*) FILTER (WHERE status = 'PARTIAL') AS partial,
+                       COUNT(*) FILTER (WHERE status = 'FAILED') AS failed,
+                       COUNT(*) FILTER (WHERE status = 'SKIPPED') AS skipped
+                FROM job_runs WHERE started_at >= :since AND status <> 'RUNNING'
+                GROUP BY job
+                """, new MapSqlParameterSource("since", Timestamp.valueOf(since)),
+                (rs, row) -> new RunCounts(rs.getString("job"), rs.getLong("succeeded"), rs.getLong("partial"),
+                        rs.getLong("failed"), rs.getLong("skipped")))
+                .stream().collect(Collectors.toMap(RunCounts::job, Function.identity()));
     }
 }

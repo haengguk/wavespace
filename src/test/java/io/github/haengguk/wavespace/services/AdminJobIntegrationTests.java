@@ -161,6 +161,34 @@ class AdminJobIntegrationTests {
     }
 
     @Test
+    void 작업_목록은_끝난_실행의_최근_20회와_30일_결과_횟수를_준다() throws Exception {
+        // 25일 전부터 하루 한 번, 5의 배수 날은 실패. 2시간 전 부분 성공, 실행 중과 40일 전 건너뜀은 빠짐
+        for (int day = 25; day >= 1; day--) {
+            insertRun(Job.CHART_SYNC, day % 5 == 0 ? "FAILED" : "SUCCEEDED", now.minusDays(day), null);
+        }
+        insertRun(Job.CHART_SYNC, "PARTIAL", now.minusHours(2), null);
+        insertRun(Job.CHART_SYNC, "RUNNING", now.minusMinutes(1), null);
+        insertRun(Job.CHART_SYNC, "SKIPPED", now.minusDays(40), null);
+
+        String chart = "$.jobs[?(@.job == 'CHART_SYNC')]";
+        adminGet("/api/admin/jobs")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(chart + ".recentRuns[*].status", hasSize(20)))
+                // 오래된 것부터: 19일 전 성공 … 2시간 전 부분 성공
+                .andExpect(jsonPath(chart + ".recentRuns[0].status").value("SUCCEEDED"))
+                .andExpect(jsonPath(chart + ".recentRuns[19].status").value("PARTIAL"))
+                .andExpect(jsonPath(chart + ".recentRuns[19].durationSeconds").value(180))
+                .andExpect(jsonPath(chart + ".recentRuns[?(@.status == 'FAILED')]", hasSize(3)))
+                .andExpect(jsonPath(chart + ".runs30d.succeeded").value(20))
+                .andExpect(jsonPath(chart + ".runs30d.partial").value(1))
+                .andExpect(jsonPath(chart + ".runs30d.failed").value(5))
+                .andExpect(jsonPath(chart + ".runs30d.skipped").value(0))
+                // 기록이 없는 작업은 빈 띠와 0
+                .andExpect(jsonPath("$.jobs[?(@.job == 'RELEASE_SYNC')].recentRuns[*]", hasSize(0)))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'RELEASE_SYNC')].runs30d.failed").value(0));
+    }
+
+    @Test
     void 꺼진_작업과_정리_작업은_수동으로_실행할_수_없다() throws Exception {
         mockMvc.perform(post("/api/admin/jobs/CHART_SYNC/runs").header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isConflict())
