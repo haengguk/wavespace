@@ -6,11 +6,13 @@ colors:
   surface: "#ffffff"
   fill: "#f5f5f7"
   fill-strong: "#e8e8ed"
+  fill-deep: "#dcdce1"
   hairline: "#e8e8ed"
   field-border: "#8e8e93"
   ink: "#111111"
   ink-hover: "#000000"
   ink-muted: "#6e6e73"
+  ink-disabled: "#8e8e93"
   on-dark: "#ffffff"
   cover-fallback-light: "#f3f4f6"
   cover-fallback-dark: "#18181b"
@@ -23,19 +25,19 @@ typography:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "3.625rem"
     fontWeight: 800
-    lineHeight: 1.04
+    lineHeight: 1.06
     letterSpacing: "-0.04em"
   display:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "2.5rem"
     fontWeight: 700
-    lineHeight: 1.1
+    lineHeight: 1.3
     letterSpacing: "-0.03em"
-  headline:
+  headline-sm:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 700
-    lineHeight: 1.25
+    lineHeight: 1.3
     letterSpacing: "-0.02em"
   avg:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
@@ -44,29 +46,40 @@ typography:
     lineHeight: 1
     letterSpacing: "-0.04em"
     fontFeature: "tnum"
+  stat:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 700
+    lineHeight: 1.25
   lead:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "1.0625rem"
-    fontWeight: 650
-    lineHeight: 1.35
+    fontWeight: 600
+    lineHeight: 1.3
   title:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 600
-    lineHeight: 1.4
   body:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.6
     fontFeature: "tnum"
+  label:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: 1.43
   meta:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
 rounded:
+  thumb: "6px"
   cover: "10px"
+  row: "10px"
   tooltip: "8px"
   segment: "8px"
   segment-track: "10px"
@@ -91,6 +104,9 @@ components:
     height: "44px"
   button-primary-hover:
     backgroundColor: "{colors.ink-hover}"
+  button-primary-disabled:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink-disabled}"
   button-secondary:
     backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
@@ -104,13 +120,17 @@ components:
     textColor: "{colors.ink-muted}"
     typography: "{typography.title}"
     rounded: "{rounded.pill}"
-    padding: "0 16px"
-    height: "44px"
+    padding: "0 12px"
+    height: "36px"
+  button-ghost-hover:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
   button-danger:
     backgroundColor: "{colors.fill}"
     textColor: "{colors.alert-red}"
     typography: "{typography.title}"
     rounded: "{rounded.pill}"
+    padding: "0 22px"
     height: "44px"
   button-head-primary-on-light:
     backgroundColor: "{colors.ink}"
@@ -131,6 +151,9 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
     size: "44px"
+  icon-button-round-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
   tooltip:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-dark}"
@@ -142,6 +165,9 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.tile}"
     padding: "22px"
+  row-hover:
+    backgroundColor: "{colors.fill}"
+    rounded: "{rounded.row}"
   input-field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -149,31 +175,38 @@ components:
     rounded: "{rounded.field}"
     padding: "0 14px"
     height: "44px"
-  input-search:
+  input-soft:
     backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.field}"
+    padding: "0 14px"
+  input-search:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.body}"
+    rounded: "{rounded.field}"
+    padding: "0 14px"
     height: "44px"
   tab-active:
     textColor: "{colors.ink}"
     typography: "{typography.title}"
-    padding: "14px 0"
+    padding: "12px 0"
   tab-inactive:
     textColor: "{colors.ink-muted}"
     typography: "{typography.title}"
-    padding: "14px 0"
+    padding: "12px 0"
   chip-active:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-dark}"
-    typography: "{typography.title}"
+    typography: "{typography.label}"
     rounded: "{rounded.pill}"
     padding: "0 14px"
     height: "36px"
   chip-inactive:
     backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
-    typography: "{typography.title}"
+    typography: "{typography.label}"
     rounded: "{rounded.pill}"
     padding: "0 14px"
     height: "36px"
@@ -184,9 +217,19 @@ components:
   segment-active:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
+    typography: "{typography.label}"
     rounded: "{rounded.segment}"
     padding: "0 22px"
     height: "34px"
+  segment-inactive:
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.label}"
+  pagination-current:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.title}"
+    rounded: "{rounded.segment}"
+    size: "44px"
   head-fallback-light:
     backgroundColor: "{colors.cover-fallback-light}"
     textColor: "{colors.ink}"
@@ -203,15 +246,15 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Wavespace
-Status: 목표 체계(2026-12-11 결정, `feat/redesign`). 코드가 따라오는 중이며 8단계에서 실제 코드 기준으로 다시 정리. 단계·수치의 근거는 docs/plan/30-fe-redesign-cover-head.md(로컬)
-Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑) (+7 more in the sidecar)
-Fonts: Pretendard Variable (display-xl, display, headline, avg, lead, title, body, meta)
+Status: 실제 코드 기준(2026-12-14 갱신, `feat/redesign`). 2026-12-11 목표 체계로 먼저 쓰고 구현하며 고쳐 온 문서를 배포될 코드에 맞춤. 목표와 달라 실제를 따른 곳은 docs/plan/30-fe-redesign-cover-head.md(로컬) 14장 결정 기록
+Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 아바타 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*` (+ more in the sidecar)
+Fonts: Pretendard Variable (display-xl, display, headline-sm, avg, stat, lead, title, body, label, meta)
 Spacing: xs 8px, sm 12px, md 16px, lg 24px, gutter 40px, section 56px
-Radius: cover 10px, tooltip 8px, segment 8px, field 12px, dialog 16px, tile 18px, pill 9999px
+Radius: thumb 6px, cover 10px, row 10px, tooltip 8px, segment 8px, segment-track 10px, field 12px, dialog 16px, tile 18px, pill 9999px
 North Star: "커버가 칠한 머리, 조용한 본문"
 Rules:
 - The Two Layers Rule. 커버가 있는 화면은 상단 막대까지 감싸는 커버 색 머리 + 흰 무채색 본문으로 짠다. 커버가 없는 화면은 흰 머리(큰 제목). 둘은 직선으로 나뉘고 그라데이션으로 섞지 않는다. 이미 고른 이미지가 우선이다. 아티스트 배경 사진이 있으면 사진 띠, 리스트 R2 배너가 있으면 배너 + 흰 머리를 쓰고, 없을 때만 색 머리를 쓴다. 프로필은 최애 4선 1번 곡 색 머리.
-- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다.
+- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 커뮤니티 정렬 알약은 로고 파랑 테두리 그라데이션).
 - The Muted Cover Rule. 커버 대표색을 원색 그대로 칠하지 않는다. OKLCH 밝기 `L' = clamp(L − 0.08, 0.30, 0.70)`, 채도 `C' = min(C × 0.75, 0.12)`, 색상 유지(노랑 `#fdc903` → 머스타드 `#bc9a39`).
 - The Contrast Flip Rule. 머리 글자·아이콘·버튼은 머리 면 명도에 따라 검정 `#111111` 또는 흰색 중 대비가 큰 쪽을 쓰고 4.5:1 이상을 지킨다. 둘 다 못 미치면 면 밝기를 내린다.
 - The Head Button Rule. 머리 안 주 버튼(리뷰 쓰기 등)도 커버 색이 아니라 검정이다. 어두운 머리 위에서만 흰 바탕 + 검정 글자로 자동 반전한다.
@@ -224,7 +267,7 @@ Rules:
 - The Admin Data Color Rule. 관리자 데이터 시각화(누적 막대·도넛·세그먼트 막대 등 "무엇인지"가 주제인 차트)에만 범주 색 5개를 고정 순서로 쓴다: 보라 `#6a4ce2` · 주황 `#f47230` · 청록 `#00b894` · 노랑 `#f2a600` · 분홍 `#ee7fac` (`--mb-viz-1~5`). 단계형은 검정 순서 램프 `--mb-viz-ord-1~4`. 주황·청록·노랑·분홍은 바탕 대비 3:1 미만이라 범례와 표 보기를 반드시 함께 둔다. 5개를 넘으면 새 색을 만들지 않고 '기타'로 접는다.
 Don't:
 - Don't 커버 원색을 그대로 머리에 칠하거나, 커버 추출 색을 버튼·링크·글자 색으로 쓰지 않는다.
-- Don't 그라데이션, 글로우, 두 번째 강조색을 쓰지 않는다. 색 면은 커버 머리와 디깅 바탕에만 허용한다. 예외: 온보딩(`/welcome`)은 몰입 화면이라 흐린 광원·장르 무드 그라데이션·미리보기 카드 그림자를 쓴다. 랜딩(비로그인 첫 화면 `/`)은 설득 화면이라 히어로 커버 무대 뒤 커버 색 광원과 고른 기능 탭 알약의 커버 색을 쓴다. 관리자 데이터 색(The Admin Data Color Rule)은 차트의 막대·조각·견본에만 쓰고 버튼·링크·글자·배지에는 쓰지 않는다.
+- Don't 그라데이션, 글로우, 두 번째 강조색을 쓰지 않는다. 색 면은 커버 머리와 디깅 바탕에만 허용한다. 예외: 커뮤니티 정렬 알약의 로고 파랑 테두리 그라데이션. 온보딩(`/welcome`)은 몰입 화면이라 흐린 광원·장르 무드 그라데이션·미리보기 카드 그림자를 쓴다. 랜딩(비로그인 첫 화면 `/`)은 설득 화면이라 히어로 커버 무대 뒤 커버 색 광원과 고른 기능 탭 알약의 커버 색을 쓴다. 관리자 데이터 색(The Admin Data Color Rule)은 차트의 막대·조각·견본에만 쓰고 버튼·링크·글자·배지에는 쓰지 않는다.
 - Don't 카드·타일·버튼·칩에 그림자나 경계선을 쓰지 않는다(그림자는 커버, 대화상자·메뉴, 세그먼트 활성만). 경계선 예외: 색 머리 안의 머리 선 버튼(Head Line)과 둥근 아이콘 버튼은 `--mb-on-cover-line` 1.5px 안쪽 테두리, 일반 입력칸은 `--mb-input-border` 1px.
 - Don't 흐림(`backdrop-filter`)을 상단 막대·플레이어·모바일 하단 막대 밖에서 쓰지 않는다. 막대 바탕도 흰 95% 아래로 내리지 않는다(어두운 커버가 지나갈 때 보조 글자 4.5:1 유지).
 - Don't 보조 글자에 `#6e6e73`보다 옅은 회색을 쓰지 않는다(`#86868b`은 흰 바탕 3.6:1로 미달).
@@ -244,8 +287,9 @@ Do:
 - Do 타일 바탕은 hover에도 `#f5f5f7` 그대로다. 카드 전체가 링크인 타일만 누르는 동안 한 단계 진해진다.
 Map: frontend/src/index.css
 Map: frontend/tailwind.config.js
-Map: frontend/src/utils/coverTone.js (예정)
-Map: frontend/src/hooks/useCoverTone.js (예정)
+Map: frontend/src/utils/coverTone.js
+Map: frontend/src/hooks/useCoverTone.js
+Map: frontend/src/components/layout/CoverHead.jsx
 Map: frontend/src/components/ui/
 Map: frontend/public/fonts/pretendard-43768097
 Map: frontend/src/pretendard.css
