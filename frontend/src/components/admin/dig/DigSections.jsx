@@ -68,7 +68,7 @@ export function DigKpiSkeleton() {
 
 const FUNNEL_STEPS = [
     { key: 'received', label: '묶음 받음' },
-    { key: 'opened', label: '열어 봄', note: '판단이 있으면 연 것으로 셈' },
+    { key: 'opened', label: '열어 봄', note: '판단이 있으면 연 것으로 셉니다' },
     { key: 'judged', label: '1곡 이상 판단' },
     { key: 'saved', label: '1곡 이상 담음' },
     { key: 'rated', label: '1곡 이상 평가', note: '담은 묶음 중에서' },
@@ -110,7 +110,7 @@ function CreatedBy({ data, className = '' }) {
                 </span>
             </p>
             <SegmentBar title="묶음을 만든 때" parts={parts} noun="개" emptyText="이 기간에 만든 묶음이 없습니다" className="mt-2" />
-            <p className="mt-1 text-sm text-mb-text-2">홈 준비는 나눠 세기 시작한 뒤부터. 그 전 묶음은 탭 열기에 들어 있음</p>
+            <p className="mt-1 text-sm text-mb-text-2">홈 준비는 나눠 세기 시작한 뒤부터 셉니다. 그 전 묶음은 탭 열기에 들어 있습니다</p>
         </div>
     )
 }

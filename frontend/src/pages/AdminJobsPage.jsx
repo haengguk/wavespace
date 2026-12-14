@@ -62,9 +62,9 @@ function JobsSkeleton() {
 // 최근 14일 중 한도·정지로 보내지 못한 호출이 있던 날
 function blockedNote(days) {
     const blocked = days.filter((day) => day.blocked > 0)
-    if (blocked.length === 0) return '최근 14일 동안 한도·정지로 거절한 호출 없음'
+    if (blocked.length === 0) return '최근 14일 동안 한도·정지로 거절한 호출이 없습니다'
     const total = blocked.reduce((sum, day) => sum + day.blocked, 0)
-    return `최근 14일 중 ${blocked.length}일, 모두 ${formatCount(total)}회를 한도·정지로 거절`
+    return `최근 14일 중 ${blocked.length}일, 모두 ${formatCount(total)}회를 한도·정지로 거절했습니다`
 }
 
 function SetlistUsage({ setlistFm, today }) {
@@ -101,7 +101,7 @@ function SetlistUsage({ setlistFm, today }) {
                                 points={days.map((day) => ({ date: day.date, value: day.calls }))}
                                 noun="회"
                                 periodLabel="최근 14일"
-                                emptyText="최근 14일 동안 호출 없음"
+                                emptyText="최근 14일 동안 호출이 없습니다"
                                 height={96}
                                 heading={false}
                             />

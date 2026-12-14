@@ -87,7 +87,7 @@ export function RatingTrendCard({ data, className = '' }) {
         <ChartCard
             title="평균 별점 추이"
             meta={rating.average != null ? `이 기간 ${rating.average.toFixed(1)}점` : null}
-            note={hasValue && `리뷰가 없는 ${unit === 'WEEK' ? '주' : '날'}은 선을 끊음. 전체 평균은 지금 남은 리뷰 기준`}
+            note={hasValue && `리뷰가 없는 ${unit === 'WEEK' ? '주' : '날'}은 선을 끊습니다. 전체 평균은 지금 남은 리뷰로 계산합니다`}
             table={hasValue}
             className={className}
         >
@@ -134,7 +134,7 @@ export function LikesCard({ data, className = '' }) {
         <ChartCard
             title="리뷰 좋아요"
             meta={empty ? null : seriesAmount({ points: likes, unit, noun: '개' })}
-            note="좋아요 시각을 남기기 전에 누른 좋아요는 빠짐"
+            note="좋아요 시각을 남기기 전에 누른 좋아요는 세지 않습니다"
             table={!empty}
             className={className}
         >

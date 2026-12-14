@@ -101,7 +101,7 @@ describe('AdminJobsPage', () => {
         const external = await screen.findByRole('region', { name: '외부 API' })
         expect(within(external).getByRole('meter', { name: '오늘 호출' }))
             .toHaveAttribute('aria-valuetext', '870회, 한도 1,000회의 87%, 한도에 가까움')
-        expect(within(external).getByText('최근 14일 중 1일, 모두 4회를 한도·정지로 거절')).toBeInTheDocument()
+        expect(within(external).getByText('최근 14일 중 1일, 모두 4회를 한도·정지로 거절했습니다')).toBeInTheDocument()
         expect(within(external).getByRole('table', { name: /최근 14일/ })).toBeInTheDocument()
     })
 

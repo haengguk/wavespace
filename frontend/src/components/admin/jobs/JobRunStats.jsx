@@ -38,7 +38,7 @@ function DurationTrend({ runs }) {
                 />
             ) : (
                 <p className="mt-2 text-sm text-mb-text-2">
-                    {durations.length === 0 ? '끝난 실행 기록 없음' : '추이는 두 번째 실행부터 보입니다'}
+                    {durations.length === 0 ? '끝난 실행 기록이 없습니다' : '추이는 두 번째 실행부터 보입니다'}
                 </p>
             )}
         </div>

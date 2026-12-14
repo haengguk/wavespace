@@ -32,7 +32,7 @@ export function CatalogStatusCard({ data, className = '' }) {
         { key: 'albums', title: '앨범', statuses: data.albums },
     ]
     return (
-        <ChartCard title="카탈로그 상태" meta="지금" note="제공 중단은 스토어에서 내려간 것" table={rows.some((row) => totalOf(row.statuses) > 0)} className={className}>
+        <ChartCard title="카탈로그 상태" meta="지금" note="제공 중단은 스토어에서 내려간 곡·앨범입니다" table={rows.some((row) => totalOf(row.statuses) > 0)} className={className}>
             <div className="space-y-5">
                 {rows.map((row) => (
                     <div key={row.key}>
@@ -57,12 +57,14 @@ export function CatalogStatusCard({ data, className = '' }) {
 export function AlbumAdditionsCard({ data, className = '' }) {
     const { albumsAdded, albumAdditions, unit, range } = data
     const change = describeChange({ value: albumsAdded.value, previous: albumsAdded.previous, unit: '개' })
-    const compare = change && `이전 ${range.days}일 대비 ${change.direction === 0 ? '같음' : `${change.amount} ${change.direction > 0 ? '많음' : '적음'}`}`
+    const compare = change && (change.direction === 0
+        ? `이전 ${range.days}일과 같습니다`
+        : `이전 ${range.days}일보다 ${change.amount} ${change.direction > 0 ? '많습니다' : '적습니다'}`)
     return (
         <ChartCard
             title="새로 들어온 앨범"
             meta={`${formatCount(albumsAdded.value)}개`}
-            note={compare ? `${compare}. 곡은 들어온 시각이 없어 앨범으로 봄` : '곡은 들어온 시각이 없어 앨범으로 봄'}
+            note={compare ? `${compare}. 곡은 들어온 시각이 없어 앨범만 셉니다` : '곡은 들어온 시각이 없어 앨범만 셉니다'}
             table={albumsAdded.value > 0}
             className={className}
         >
@@ -121,7 +123,7 @@ export function ConcertFunnelCard({ concerts, className = '' }) {
         <ChartCard
             title="공연 연결"
             meta="지금"
-            note={concerts.suggestedOnly > 0 ? `확신 못 한 후보만 있는 공연 ${formatCount(concerts.suggestedOnly)}개는 화면에 안 보임` : null}
+            note={concerts.suggestedOnly > 0 ? `확신 못 한 후보만 있는 공연 ${formatCount(concerts.suggestedOnly)}개는 화면에 보이지 않습니다` : null}
             table={concerts.active > 0}
             className={className}
         >

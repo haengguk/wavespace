@@ -338,7 +338,7 @@ function funnelSteps(funnel) {
         if (step.key !== 'returned') return { ...step, value: funnel[step.key] }
         const waiting = funnel.followed - funnel.returnEligible
         let note = null
-        if (funnel.followed > 0 && funnel.returnEligible === 0) note = '가입 7일이 지난 회원이 아직 없음'
+        if (funnel.followed > 0 && funnel.returnEligible === 0) note = '가입 7일이 지난 회원이 아직 없습니다'
         else if (waiting > 0) note = `가입 7일이 지난 ${formatCount(funnel.returnEligible)}명 중`
         return { ...step, value: funnel.returned, of: funnel.returnEligible, note }
     })

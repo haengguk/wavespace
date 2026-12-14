@@ -24,7 +24,7 @@ describe('JobRunStats', () => {
 
         expect(screen.getByRole('meter', { name: '30일 성공률' })).toHaveAttribute('aria-valuetext', '3/4')
         expect(screen.getByText('부분 성공 1번 포함 · 건너뜀 3번 제외')).toBeInTheDocument()
-        expect(screen.getByText('끝난 실행 기록 없음')).toBeInTheDocument()
+        expect(screen.getByText('끝난 실행 기록이 없습니다')).toBeInTheDocument()
     })
 
     it('10번 이상에서 95%에 못 미치면 목표 아래로 표시한다', () => {

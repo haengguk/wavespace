@@ -68,7 +68,7 @@ function ShownPhotoCard({ data, className = '' }) {
         <ChartCard
             title="보이는 사진 출처"
             meta={data.artists > 0 ? `${formatCount(data.artists)}명` : null}
-            note={`관리자 지정이 가장 앞서고, 다음이 ${data.fanartEnabled ? 'Fanart, 위키미디어' : '위키미디어'}`}
+            note={`관리자 지정이 가장 앞서고, 그다음은 ${data.fanartEnabled ? 'Fanart, 위키미디어 순입니다' : '위키미디어입니다'}`}
             table={data.artists > 0}
             className={className}
         >
