@@ -5,8 +5,9 @@ import useNoIndex from '../../hooks/useNoIndex'
 import { CountBadge } from '../layout/NotificationBell'
 import { Skeleton } from '../ui'
 
+// wide: 차트가 주인 대시보드 탭은 본문 1200px, 표·목록 탭은 960px. 탭 줄은 늘 1200px이라 탭을 오가도 흔들리지 않음
 const LINKS = [
-    { name: '개요', path: '/admin', end: true },
+    { name: '개요', path: '/admin', end: true, wide: true },
     { name: '신고', path: '/admin/reports' },
     { name: '회원', path: '/admin/users' },
     { name: '아티스트', path: '/admin/artists' },
@@ -22,6 +23,7 @@ export default function AdminLayout() {
     const { pathname } = useLocation()
     const pending = useAdminPendingCount()
     const activeIndex = activeIndexOf(pathname)
+    const wide = LINKS[activeIndex]?.wide ?? false
     const listRef = useRef(null)
     const linkRefs = useRef([])
     const indicatorRef = useRef(null)
@@ -72,7 +74,7 @@ export default function AdminLayout() {
     }, [])
 
     return (
-        <div className="mx-auto max-w-[960px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
+        <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
             <nav aria-label="관리 메뉴">
                 <ul ref={listRef} className="mb-scrollbar-none relative flex overflow-x-auto border-b border-mb-border">
                     {LINKS.map((link, index) => {
@@ -101,9 +103,11 @@ export default function AdminLayout() {
                 </ul>
             </nav>
             {/* 탭을 옮길 때 다음 화면 조각만 기다리고 탭 줄은 그대로 */}
-            <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
-                <Outlet />
-            </Suspense>
+            <div className={wide ? '' : 'max-w-[960px]'}>
+                <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
+                    <Outlet />
+                </Suspense>
+            </div>
         </div>
     )
 }
