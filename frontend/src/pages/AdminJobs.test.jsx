@@ -35,6 +35,8 @@ const job = (key, patch = {}) => ({
     lastSuccessAt: '2026-12-02T05:42:00',
     consecutiveFailures: 0,
     gauges: [],
+    recentRuns: [],
+    runs30d: { succeeded: 0, partial: 0, failed: 0, skipped: 0 },
     ...patch,
 })
 

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { ADMIN_JOBS_URL, fetchJobRun } from '../api/admin'
 import JobRow from '../components/admin/jobs/JobRow'
 import JobRunDialog from '../components/admin/jobs/JobRunDialog'
+import { RunStripLegend } from '../components/admin/jobs/RunStrip'
 import { RUN_STATUS_LABELS, formatRunMoment } from '../components/admin/jobLabels'
 import { withObjectParticle } from '../components/admin/reportLabels'
 import { Button, ErrorNotice, Skeleton } from '../components/ui'
@@ -188,6 +189,7 @@ export default function AdminJobsPage() {
 
             {data && (
                 <div className="mb-results" aria-busy={jobs.busy}>
+                    <RunStripLegend className="mt-6" />
                     {GROUPS.map((group) => {
                         const groupJobs = items.filter((job) => job.group === group.key)
                         if (groupJobs.length === 0) return null

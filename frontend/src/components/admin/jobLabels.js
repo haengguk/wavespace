@@ -49,12 +49,16 @@ const minutesText = (totalMinutes) => {
     return minutes === 0 ? `${hours}시간` : `${hours}시간 ${minutes}분`
 }
 
-export const formatDuration = (startedAt, finishedAt) => {
-    if (!startedAt || !finishedAt) return ''
-    const seconds = (new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000
-    if (!Number.isFinite(seconds)) return ''
+// 걸린 초 → "1분 미만", "12분", "1시간 5분"
+export const formatSeconds = (seconds) => {
+    if (seconds == null || !Number.isFinite(seconds)) return ''
     if (seconds < 60) return '1분 미만'
     return minutesText(Math.floor(seconds / 60))
+}
+
+export const formatDuration = (startedAt, finishedAt) => {
+    if (!startedAt || !finishedAt) return ''
+    return formatSeconds((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000)
 }
 
 // 실행 중 경과. 시작 직후는 분 대신 "방금 시작"
@@ -80,4 +84,16 @@ export const formatGaugeValue = (value, today) => {
 export const triggerText = (run) => {
     if (run.trigger !== 'MANUAL') return '예약'
     return run.triggeredBy?.username ? `수동 · ${run.triggeredBy.username}` : '수동'
+}
+
+export const RUN_STRIP_ORDER = ['SUCCEEDED', 'PARTIAL', 'FAILED', 'SKIPPED']
+
+// 상태 띠를 낭독기로 읽을 한 줄. 상태마다 횟수, 없는 상태는 뺌
+export function runStripSummary(runs) {
+    if (runs.length === 0) return '끝난 실행 기록 없음'
+    const parts = RUN_STRIP_ORDER
+        .map((status) => [status, runs.filter((run) => run.status === status).length])
+        .filter(([, count]) => count > 0)
+        .map(([status, count]) => `${RUN_STATUS_LABELS[status]} ${count}번`)
+    return `최근 ${runs.length}회 실행: ${parts.join(', ')}`
 }
