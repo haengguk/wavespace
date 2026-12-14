@@ -6,7 +6,7 @@ import LandingCover from './LandingCover'
 import { POST } from './landingData'
 import useCountUp from './useCountUp'
 import useInView from './useInView'
-import Reveal from './Reveal'
+import StaggerGroup from './StaggerGroup'
 
 // 예시 별점(나, 상대). 실제 계산과 같게 '같이 평가한 아티스트 5팀 이상', 일치율 = 100 - 별점 차 평균 ÷ 2.5 × 100
 const PAIRS = [[4.5, 4.5], [4, 4.5], [5, 4.5], [3.5, 3.5], [4, 4.5]]
@@ -59,7 +59,8 @@ function TasteCompare({ tracks, inView }) {
     }), [tracks])
     const averageGap = rows.length > 0 ? rows.reduce((sum, row) => sum + row.gap, 0) / rows.length : 0
     const target = Math.round(100 - (averageGap / ZERO_MATCH_GAP) * 100)
-    const percent = useCountUp(target, inView && rows.length > 0)
+    // 표 블록 떠오름(불투명도 700ms)이 거의 끝난 뒤 오르기 시작
+    const percent = useCountUp(target, inView && rows.length > 0, { delay: 350 })
 
     return (
         <div className="mb-tile rounded-[28px] p-4 sm:p-7">
@@ -138,30 +139,29 @@ export default function TasteChapter({ tracks, status = 'ready' }) {
 
     return (
         <section id="taste" aria-labelledby="lv-taste-title" className="scroll-mt-16 px-5 py-24 md:px-10 md:py-36">
-            <div className="mx-auto max-w-[720px] text-center">
-                <Reveal as="h2" id="lv-taste-title" className="break-keep text-display-sm font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-display-xl">
+            <StaggerGroup className="mx-auto max-w-[720px] text-center">
+                <h2 id="lv-taste-title" style={{ '--i': 0 }} className="lv-st break-keep text-display-sm font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-display-xl">
                     취향이 닮은 사람을,<br />별점이 찾아 줍니다.
-                </Reveal>
-                <p className="mx-auto mt-5 max-w-[34rem] break-keep text-lead leading-[1.65] text-mb-text-2">
+                </h2>
+                <p style={{ '--i': 1 }} className="lv-st mx-auto mt-5 max-w-[34rem] break-keep text-lead leading-[1.65] text-mb-text-2">
                     같이 평가한 아티스트가 다섯 팀 이상인 사람과 별점 차이를 견줘 취향 일치도를 계산합니다. 차이가 작을수록 일치율이 높아지고, 닮은 사람의 기록이 나의 다음 곡이 됩니다.
                 </p>
-                <Reveal className="mt-10 text-left md:mt-14">
+                <div data-media style={{ '--i': 2 }} className="lv-st mt-10 text-left md:mt-14">
                     {/* 관찰 대상은 표가 늦게 붙어도 처음부터 있어야 하므로 자리 칸에 둠 */}
                     <div ref={ref}>
                         {complete && <TasteCompare tracks={tracks} inView={inView} />}
                         {waiting && <div aria-hidden="true" className="mb-tile h-[520px] rounded-[28px] motion-safe:animate-pulse" />}
                     </div>
-                    <div className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 ${complete ? 'justify-between' : 'justify-center'}`}>
-                        {complete && <p className="text-sm text-mb-text-2">이름과 별점은 예시입니다. 일치율은 실제 계산 방식으로 구했습니다.</p>}
-                        <Link
-                            to="/members"
-                            className="lv-press inline-flex h-11 items-center rounded-full bg-mb-surface-2 px-5 text-body font-bold text-mb-text hover:bg-mb-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
-                        >
-                            회원 둘러보기
-                        </Link>
-                    </div>
-                </Reveal>
-            </div>
+                </div>
+                <div style={{ '--i': 3 }} className="lv-st mt-6 flex justify-center">
+                    <Link
+                        to="/members"
+                        className="lv-press inline-flex h-11 items-center rounded-full bg-mb-surface-2 px-5 text-body font-bold text-mb-text hover:bg-mb-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                    >
+                        회원 둘러보기
+                    </Link>
+                </div>
+            </StaggerGroup>
         </section>
     )
 }

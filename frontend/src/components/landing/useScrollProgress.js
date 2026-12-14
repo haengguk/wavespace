@@ -22,17 +22,24 @@ export default function useScrollProgress(ref, { start = 0.95, span = 0.75 } = {
         let current = progressOf(element, start, span)
         let target = current
         let frame = 0
+        let last = 0
         element.style.setProperty('--p', current.toFixed(4))
 
-        const step = () => {
+        // 따라붙는 비율을 프레임 수가 아니라 경과 시간으로(시간 상수 90ms ≈ 60Hz에서 프레임당 0.17). 120Hz 화면에서도 같은 질감
+        const step = (now) => {
+            const dt = Math.min(now - last, 100)
+            last = now
             const gap = target - current
-            current = Math.abs(gap) < 0.0015 ? target : current + gap * 0.18
+            current = Math.abs(gap) < 0.0015 ? target : current + gap * (1 - Math.exp(-dt / 90))
             element.style.setProperty('--p', current.toFixed(4))
             frame = current === target ? 0 : window.requestAnimationFrame(step)
         }
         const onScroll = () => {
             target = progressOf(element, start, span)
-            if (!frame && target !== current) frame = window.requestAnimationFrame(step)
+            if (!frame && target !== current) {
+                last = performance.now()
+                frame = window.requestAnimationFrame(step)
+            }
         }
 
         window.addEventListener('scroll', onScroll, { passive: true })

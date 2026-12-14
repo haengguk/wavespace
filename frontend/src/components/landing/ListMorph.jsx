@@ -29,7 +29,7 @@ export default function ListMorph({ tracks, view }) {
                             src={track.cover}
                             px={300}
                             className="lv-morph-cover absolute rounded-[12px] shadow-[0_18px_32px_-20px_rgba(0,0,0,0.5)]"
-                            style={{ '--k': k, '--ak': Math.abs(k), '--row': index, zIndex: view === 'fan' ? 10 - Math.abs(k) : 10 }}
+                            style={{ '--k': k, '--ak': Math.abs(k), '--row': index, zIndex: 10 - Math.abs(k) }}
                         />
                         <div className="lv-morph-row flex items-center gap-3" style={{ '--row': index }} aria-hidden={view !== 'list'}>
                             <span className="w-6 shrink-0 text-lead font-extrabold tabular-nums text-mb-text">{index + 1}</span>

@@ -63,6 +63,35 @@ describe('bootSplash', () => {
 
         expect(vi.getTimerCount()).toBe(pending)
     })
+
+    it('첫 화면 등장은 시작 화면이 흐려지기 시작할 때 한 번 부름', async () => {
+        mountShell({ rootContent: true })
+        const { afterBootSplash, hideBootSplash } = await loadModule()
+        const start = vi.fn()
+
+        afterBootSplash(start)
+        expect(start).not.toHaveBeenCalled()
+
+        hideBootSplash()
+        // 글꼴 대기(최대 400ms) 뒤 흐려지기 시작
+        await vi.advanceTimersByTimeAsync(400)
+        expect(start).toHaveBeenCalledTimes(1)
+        await vi.advanceTimersByTimeAsync(6000)
+        expect(start).toHaveBeenCalledTimes(1)
+    })
+
+    it('시작 화면이 없으면 바로 부르고, 끝내 걷히지 않아도 상한 뒤에는 부름', async () => {
+        const { afterBootSplash } = await loadModule()
+        const now = vi.fn()
+        afterBootSplash(now)
+        expect(now).toHaveBeenCalledTimes(1)
+
+        mountShell()
+        const late = vi.fn()
+        afterBootSplash(late)
+        await vi.advanceTimersByTimeAsync(4900)
+        expect(late).toHaveBeenCalledTimes(1)
+    })
 })
 
 describe('index.html 부팅 실패 안내', () => {

@@ -31,8 +31,9 @@ const BARS = [
     { x: 140, h: 26 },
 ]
 
-// busy: 화면 내용을 받는 동안 파형이 새로고침 시작 화면처럼 출렁임. 꺼져도 진행 중인 한 번은 끝까지 마무리
-export default function BrandLogo({ height = 28, alt = SITE_NAME, busy = false, className = '' }) {
+// busy: 화면 내용을 받는 동안 파형이 새로고침 시작 화면처럼 출렁임. 꺼져도 진행 중인 한 번은 끝까지 마무리.
+// wordmark=false면 파형만(좁은 머리용)
+export default function BrandLogo({ height = 28, alt = SITE_NAME, busy = false, wordmark = true, className = '' }) {
     const [playing, setPlaying] = useState(false)
     if (busy && !playing) setPlaying(true)
     const svgRef = useRef(null)
@@ -65,7 +66,7 @@ export default function BrandLogo({ height = 28, alt = SITE_NAME, busy = false, 
             role={alt ? 'img' : undefined}
             aria-label={alt || undefined}
             className={`flex shrink-0 items-center ${className}`}
-            style={{ width: Math.round(SOURCE_WIDTH * scale), height }}
+            style={{ width: Math.round((wordmark ? SOURCE_WIDTH : MARK_WIDTH) * scale), height }}
         >
             <svg
                 viewBox={`0 0 ${MARK_WIDTH} ${SOURCE_HEIGHT}`}
@@ -80,19 +81,21 @@ export default function BrandLogo({ height = 28, alt = SITE_NAME, busy = false, 
                     <rect key={bar.x} x={bar.x} y={(SOURCE_HEIGHT - bar.h) / 2} width="16" height={bar.h} rx="8" style={{ fill: 'var(--mb-logo)' }} />
                 ))}
             </svg>
-            <span aria-hidden="true" className="block h-full overflow-hidden" style={{ marginLeft: (WORDMARK_X - MARK_WIDTH) * scale }}>
-                <img
-                    src={wordmark72}
-                    srcSet={assets.map((asset) => `${asset.src} ${asset.width}w`).join(', ')}
-                    sizes={`${wordmarkWidth}px`}
-                    alt=""
-                    width={Math.round(wordmarkWidth)}
-                    height={height}
-                    decoding="async"
-                    className="block max-w-none"
-                    style={{ width: wordmarkWidth, filter: 'var(--mb-logo-filter, none)' }}
-                />
-            </span>
+            {wordmark && (
+                <span aria-hidden="true" className="block h-full overflow-hidden" style={{ marginLeft: (WORDMARK_X - MARK_WIDTH) * scale }}>
+                    <img
+                        src={wordmark72}
+                        srcSet={assets.map((asset) => `${asset.src} ${asset.width}w`).join(', ')}
+                        sizes={`${wordmarkWidth}px`}
+                        alt=""
+                        width={Math.round(wordmarkWidth)}
+                        height={height}
+                        decoding="async"
+                        className="block max-w-none"
+                        style={{ width: wordmarkWidth, filter: 'var(--mb-logo-filter, none)' }}
+                    />
+                </span>
+            )}
         </span>
     )
 }

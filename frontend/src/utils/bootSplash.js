@@ -38,3 +38,31 @@ function fadeOut(splash) {
     // 백그라운드 탭에서는 transitionend가 오지 않을 수 있어 시간 기준 제거
     window.setTimeout(() => splash.remove(), FADE_MS)
 }
+
+// 시작 화면이 흐려지기 시작하면(이미 없거나 걷히는 중이면 바로) 한 번 부름. 첫 화면 등장 모션이 시작 화면에 가려 지나가지 않도록 맞춤.
+// 시작 화면이 끝내 걷히지 않아도 상한 시간 뒤에는 부름. 돌려준 함수로 취소
+export function afterBootSplash(callback) {
+    const splash = typeof document === 'undefined' ? null : document.getElementById('boot-splash')
+    if (!splash || splash.hasAttribute('data-hide')) {
+        callback()
+        return () => {}
+    }
+    let done = false
+    const finish = () => {
+        if (done) return
+        done = true
+        observer.disconnect()
+        window.clearTimeout(timer)
+        callback()
+    }
+    const observer = new MutationObserver(() => {
+        if (splash.hasAttribute('data-hide')) finish()
+    })
+    observer.observe(splash, { attributes: true, attributeFilter: ['data-hide'] })
+    const timer = window.setTimeout(finish, MAX_WAIT_MS + FONT_WAIT_MS)
+    return () => {
+        done = true
+        observer.disconnect()
+        window.clearTimeout(timer)
+    }
+}

@@ -50,7 +50,11 @@ export default function RatingCard({ track, className = '' }) {
                     <RollingNumber value={stats.averageText} />
                 </p>
             </div>
-            <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            {/* 빈 별 다섯 개가 평균과 어긋난 0점처럼 보이지 않도록, 눌러 보는 자리라는 것을 글로 */}
+            <p className="mt-6 text-sm font-semibold text-mb-text-2">
+                {mine ? `내 별점 ${mine}점 · 저장되지 않습니다` : '별을 눌러 매겨 보세요. 저장되지 않습니다.'}
+            </p>
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
                 <RatingInput value={mine} onChange={setMine} size={34} label={`${track.title} 별점`} />
                 <p className="pb-2 text-sm text-mb-text-2">
                     {stats.total === 0 ? '아직 평가가 없습니다' : `평가 ${stats.total}개${mine ? ' · 내 별점 포함' : ''}`}

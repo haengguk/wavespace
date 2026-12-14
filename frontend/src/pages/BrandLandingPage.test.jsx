@@ -63,6 +63,8 @@ function respond() {
             return Promise.resolve({ data: { setlists: [{ id: 'dc1', songCount: 0 }, { id: 'dc2', songCount: 21 }] } })
         }
         if (url === '/api/setlists/dc2') return Promise.resolve({ data: SETLIST })
+        // 운영에서 켜진 제공자만 마무리 문구에 적음(네이버 꺼짐 가정)
+        if (url === '/api/auth/providers') return Promise.resolve({ data: ['kakao', 'google'] })
         return Promise.resolve({ data: {} })
     })
 }
@@ -80,7 +82,7 @@ class VisibleObserver {
     disconnect() {}
 }
 
-const renderPage = () => renderWithProviders(<BrandLandingPage />, { route: '/landing' })
+const renderPage = () => renderWithProviders(<BrandLandingPage />, { route: '/' })
 
 describe('BrandLandingPage', () => {
     beforeEach(() => {
@@ -97,6 +99,10 @@ describe('BrandLandingPage', () => {
 
         expect(screen.getByRole('heading', { level: 1, name: /들은 음악을 기록하고,\s*취향이 닮은 사람과 나누세요\./ })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '기능 둘러보기' })).toHaveAttribute('href', '#features')
+        // 머리 가입 단추는 좁은 화면에서 '시작하기'로 보여도 읽는 이름은 그대로
+        expect(within(screen.getByRole('banner')).getByRole('link', { name: '무료로 시작하기' })).toHaveAttribute('href', '/signup')
+        expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Wavespace' })).toHaveAttribute('href', '/')
+        expect(document.title).toBe('Wavespace - 음악 커뮤니티')
         const anchors = within(screen.getByRole('navigation', { name: '랜딩 바로가기' }))
         expect(anchors.getByRole('link', { name: '기능' })).toHaveAttribute('href', '#features')
         expect(anchors.getByRole('link', { name: '디깅' })).toHaveAttribute('href', '#dig')
@@ -108,6 +114,7 @@ describe('BrandLandingPage', () => {
         // 제목은 모두 마침표로 끝남
         expect(screen.getByRole('heading', { level: 2, name: /오늘 들은 한 곡부터\s*남겨 보세요\./ })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '지금 시작하기' })).toHaveAttribute('href', '/signup')
+        expect(await screen.findByText('구글 · 카카오로 바로 시작할 수 있습니다.')).toBeInTheDocument()
 
         await screen.findAllByRole('button', { name: /30초 미리듣기$/ })
         expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/users'))).toBe(false)
@@ -126,7 +133,10 @@ describe('BrandLandingPage', () => {
         expect(panel().getByRole('link', { name: '리뷰 둘러보기' })).toBeInTheDocument()
 
         expect(await panel().findByText('평균 4.3점, 평가 3개', {}, { timeout: 5000 })).toBeInTheDocument()
+        // 빈 별이 0점처럼 보이지 않도록 눌러 보는 자리라는 안내
+        expect(panel().getByText('별을 눌러 매겨 보세요. 저장되지 않습니다.')).toBeInTheDocument()
         await events.click(panel().getByRole('radio', { name: '3.5점' }))
+        expect(panel().getByText('내 별점 3.5점 · 저장되지 않습니다')).toBeInTheDocument()
         await waitFor(() => expect(panel().getByText('평균 4.1점, 평가 4개')).toBeInTheDocument())
 
         await events.click(features.getByRole('tab', { name: '리스트' }))
@@ -191,7 +201,7 @@ describe('BrandLandingPage', () => {
 
         expect(taste.getByText('0.3점')).toBeInTheDocument()
         await waitFor(() => expect(taste.getByText('88%')).toBeInTheDocument(), { timeout: 4000 })
-        expect(taste.getByText('이름과 별점은 예시입니다. 일치율은 실제 계산 방식으로 구했습니다.')).toBeInTheDocument()
+        expect(taste.queryByText(/예시입니다/)).not.toBeInTheDocument()
         expect(taste.getByRole('link', { name: '회원 둘러보기' })).toHaveAttribute('href', '/members')
     })
 

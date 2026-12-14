@@ -31,7 +31,7 @@ function Card({ track, front }) {
     return (
         <article
             aria-label={front ? subjectLine(track) : undefined}
-            className={`flex h-full flex-col bg-mb-surface text-mb-text rounded-[22px] p-3 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.55)] ring-1 ring-black/[0.06] sm:p-4`}
+            className="flex h-full flex-col rounded-[22px] bg-mb-surface p-3 text-mb-text ring-1 ring-black/[0.08] sm:p-4"
         >
             <LandingCover src={track.cover} px={600} eager={front} className="aspect-square w-full rounded-[14px]" />
             <div className="mt-3 flex items-center gap-3 px-1 pb-1">

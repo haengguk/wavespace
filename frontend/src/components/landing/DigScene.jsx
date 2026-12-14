@@ -4,6 +4,7 @@ import { Plus, RotateCcw, Undo2, X } from 'lucide-react'
 import useCoverTone from '../../hooks/useCoverTone'
 import LandingCover from './LandingCover'
 import DigDeck from './DigDeck'
+import StaggerGroup from './StaggerGroup'
 import useDigDeck from './useDigDeck'
 import { DIG_SIZE, digTracks, subjectLine } from './landingData'
 
@@ -125,29 +126,29 @@ export default function DigScene({ tracks, status = 'ready' }) {
     return (
         <section id="dig" aria-labelledby="lv-dig-title" className="lv-tone scroll-mt-16" style={tone.vars} data-tone={tone.tone}>
             {/* 휴대폰은 글 → 덱 → 트레이, 데스크톱은 왼쪽에 글과 트레이, 오른쪽에 덱 */}
-            <div className="mx-auto grid max-w-[1200px] gap-x-16 gap-y-10 px-5 py-20 [grid-template-areas:'text'_'deck'_'tray'] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:px-10 md:py-28 md:[grid-template-areas:'text_deck'_'tray_deck']">
+            <StaggerGroup className="mx-auto grid max-w-[1200px] gap-x-16 gap-y-10 px-5 py-20 [grid-template-areas:'text'_'deck'_'tray'] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:px-10 md:py-28 md:[grid-template-areas:'text_deck'_'tray_deck']">
                 <div className="[grid-area:text] md:self-end">
-                    <h2 id="lv-dig-title" className="break-keep text-display-sm font-extrabold leading-[1.18] tracking-[-0.03em] md:text-display-lg">
+                    <h2 id="lv-dig-title" style={{ '--i': 0 }} className="lv-st break-keep text-display-sm font-extrabold leading-[1.18] tracking-[-0.03em] md:text-display-lg">
                         한 장씩 넘기며<br />디깅하세요.
                     </h2>
-                    <p className="lv-ink-2 mt-4 max-w-[28rem] break-keep text-lead leading-[1.65]">
-                        오른쪽으로 넘기면 담고, 왼쪽으로 넘기면 지나갑니다. 카드를 넘길 때마다 바탕이 다음 곡의 색으로 바뀝니다.
+                    <p style={{ '--i': 1 }} className="lv-st lv-ink-2 mt-4 max-w-[28rem] break-keep text-lead leading-[1.65]">
+                        오른쪽으로 넘기면 담고, 왼쪽으로 넘기면 지나갑니다. 카드마다 30초 미리듣기가 있어 들어 보고 고를 수 있습니다.
                     </p>
                 </div>
 
                 {hasCards && (
-                    <div className="flex justify-center [grid-area:tray] md:block md:self-start">
+                    <div style={{ '--i': 2 }} className="lv-st flex justify-center [grid-area:tray] md:block md:self-start">
                         <Tray saved={saved} size={Math.min(DIG_SIZE, cards.length)} />
                     </div>
                 )}
 
-                <div className="[grid-area:deck] md:self-center">
+                <div data-media style={{ '--i': 1 }} className="lv-st [grid-area:deck] md:self-center">
                     {hasCards
                         ? <DigPlay deck={deck} hintId={hintId} total={cards.length} />
                         : <DeckFallback status={status === 'loading' ? 'loading' : 'empty'} />}
                 </div>
                 <p className="sr-only" aria-live="polite">{announcement(deck)}</p>
-            </div>
+            </StaggerGroup>
         </section>
     )
 }

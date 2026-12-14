@@ -1,7 +1,9 @@
-/* 브랜드 랜딩(/landing) 전용. 가만히 있으면 정지, 스크롤·조작에만 반응. 움직임 줄이기면 모든 전환을 끈 완성 상태 */
+/* 브랜드 랜딩(비로그인 첫 화면 /) 전용. 가만히 있으면 정지, 첫 화면 등장과 스크롤·조작에만 반응. 움직임 줄이기면 모든 전환을 끈 완성 상태 */
 
 .lv-root {
   overflow-x: clip;
+  /* 등장 감속. 사용자 지정 값이라 공용 이징 토큰과 따로 둠 */
+  --lv-ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lv-root ::selection {
@@ -192,11 +194,6 @@
   pointer-events: auto;
 }
 
-/* 마무리 커버 띠. 정지해 있다가 올린 커버에서 멀수록 덜 들림 */
-.lv-strip-cover {
-  transform: translateY(calc(var(--lift, 0) * -1px));
-}
-
 /* 글 카드 좋아요. 켜짐 색은 앱 좋아요 단추와 같은 강조 글자색 */
 .lv-heart[data-on] { color: var(--mb-accent-text); }
 .lv-heart[data-on] svg { fill: currentColor; }
@@ -213,6 +210,9 @@
       --lv-fill 450ms var(--mb-ease-enter);
   }
   .lv-press { transition: transform 160ms var(--mb-ease-enter), background-color 200ms var(--mb-ease-standard); }
+  /* 바탕 톤을 따르는 단추는 --lv-fill·--lv-btn의 450ms 전환만. 배경 전환이 겹치면 카드를 넘길 때 채움이 잠깐 사라짐 */
+  .lv-fill.lv-press,
+  .lv-btn.lv-press { transition: transform 160ms var(--mb-ease-enter); }
   .lv-stage-cover { transition: box-shadow 240ms var(--mb-ease-standard), transform 320ms var(--mb-spring-soft); }
   .lv-stage-play { transition: opacity 200ms var(--mb-ease-standard), transform 320ms var(--mb-spring-soft); }
   @media (hover: hover) and (pointer: fine) {
@@ -220,22 +220,38 @@
   }
   .lv-glow { transition: opacity 700ms var(--mb-ease-enter), --lv-glow 700ms var(--mb-ease-enter); }
   .lv-bar { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
-  .lv-drop { animation: lv-drop var(--mb-spring-pop-time) var(--mb-spring-pop) both; }
+  /* 카드 퇴장·바탕 전환이 주인공이라 담긴 칸은 튀지 않는 짧은 스프링 */
+  .lv-drop { animation: lv-drop var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
   /* 끝난 뒤 채움을 남기면 끌기 변형을 덮으므로 시작 전만 채움 */
   .lv-return { animation: lv-return var(--mb-spring-settle-time) var(--mb-spring-settle) backwards; }
   .lv-swap { animation: lv-swap 420ms var(--mb-ease-enter) both; }
   .lv-morph-cover { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft), border-radius var(--mb-spring-soft-time) var(--mb-spring-soft); }
   .lv-morph-row { transition: opacity 260ms var(--mb-ease-standard), transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
   .lv-morph[data-view='list'] .lv-morph-row { transition-delay: 80ms; }
-  .lv-strip-cover { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
-  /* 블록이 화면에 들어올 때 한 번 떠오름(목록 순차 없음) */
-  .lv-reveal {
+  /* 마무리 커버 띠. 정지해 있다가 올린 커버에서 멀수록 덜 들림. 움직임 줄이기에서는 들지 않음 */
+  .lv-strip-cover {
+    transform: translateY(calc(var(--lift, 0) * -1px));
+    transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft);
+  }
+  /* 스크롤 등장(사용자 지정 수치, Apple Ads 참고). 28px 아래·투명 → 제자리, 큰 그림·카드는 0.97배에서.
+     글 700ms·그림 850ms, 끝에서 길게 미끄러지는 감속(튀지 않음), 같은 묶음은 --i 순서로 80ms 간격. transform·opacity만 */
+  .lv-reveal,
+  .lv-st {
+    transition: opacity 700ms var(--lv-ease-reveal), transform 700ms var(--lv-ease-reveal);
+    transition-delay: calc(var(--i, 0) * 80ms);
+  }
+  .lv-reveal[data-media],
+  .lv-st[data-media] { transition-duration: 850ms; }
+  .lv-reveal:not([data-in]),
+  .lv-stagger:not([data-in]) .lv-st {
     opacity: 0;
     transform: translateY(28px);
-    transition: opacity 700ms var(--mb-ease-enter), transform 900ms var(--mb-ease-expressive);
   }
-  .lv-reveal[data-in] { opacity: 1; transform: none; }
-  .lv-pill { transition: background-color 240ms var(--mb-ease-standard), color 240ms var(--mb-ease-standard); }
+  .lv-reveal[data-media]:not([data-in]),
+  .lv-stagger:not([data-in]) .lv-st[data-media] { transform: translateY(28px) scale(0.97); }
+  /* 첫 화면 제목은 LCP 요소. 투명에서 시작하면 전환이 끝나야 첫 콘텐츠로 잡혀(실측 0.5초 → 1.35초) 위치만 올라옴 */
+  .lv-stagger:not([data-in]) .lv-st[data-rise] { opacity: 1; }
+  /* 탭 알약은 누르는 즉시 선택 표시. 새 곡 톤으로의 색 이동은 --lv-bg 450ms 전환이 맡음 */
   /* 패널 전환은 고른 방향에서 미끄러져 들어옴 */
   .lv-panel[data-dir='next'] { animation: lv-in-next 560ms var(--mb-ease-expressive) both; }
   .lv-panel[data-dir='prev'] { animation: lv-in-prev 560ms var(--mb-ease-expressive) both; }
@@ -245,7 +261,7 @@
 }
 
 @keyframes lv-drop {
-  from { opacity: 0; transform: translateY(-18px) scale(0.6); }
+  from { opacity: 0; transform: translateY(-10px) scale(0.8); }
   to { opacity: 1; transform: none; }
 }
 /* 되돌린 카드가 떠난 쪽에서 덱으로 돌아옴 */
@@ -268,4 +284,45 @@
 @keyframes lv-pop {
   from { transform: scale(0.6); }
   to { transform: scale(1); }
+}
+
+/* 움직임 줄이기: 누름 축소·재생 표시 확대 없이 최종 모양 */
+@media (prefers-reduced-motion: reduce) {
+  .lv-press:active,
+  .lv-stage-play { transform: none; }
+}
+
+/* 랜딩 머리 줄임. 한 줄에 안 들어가면 바로가기 숨김 → '시작하기'로 짧게 → 로고 파형만 → 머리 가입 단추 숨김(히어로·마무리에 있음).
+   기준 폭은 rem이라 글자를 키운 만큼 일찍 줄어듦. 로고(143px 고정)도 rem으로 환산해 기본 글자 크기에서 딱 맞음 */
+.lv-head-row { container: lv-head / inline-size; }
+.lv-head .lv-logo-mark,
+.lv-head .lv-cta-short { display: none; }
+@container lv-head (max-width: 37.5rem) {
+  .lv-head .lv-head-anchors { display: none; }
+  .lv-head .lv-head-right { margin-left: auto; }
+}
+/* 줄어든 쪽만 보이고, 읽는 이름은 원래 로고·문구 그대로 */
+@container lv-head (max-width: 21.75rem) {
+  .lv-head .lv-cta-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lv-head .lv-cta-short { display: inline; }
+}
+@container lv-head (max-width: 19.625rem) {
+  .lv-head .lv-logo-full {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lv-head .lv-logo-mark { display: flex; }
+}
+@container lv-head (max-width: 13rem) {
+  .lv-head .lv-head-cta { display: none; }
 }

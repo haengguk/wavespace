@@ -5,6 +5,7 @@ import { usePlayer } from '../../context/playerState'
 import useCoverTone from '../../hooks/useCoverTone'
 import NowPlayingBars from '../ui/NowPlayingBars'
 import LandingCover from './LandingCover'
+import StaggerGroup from './StaggerGroup'
 import { subjectLine, toQueueItem } from './landingData'
 import useScrollProgress from './useScrollProgress'
 import { stageOffsets, stageTracks } from './landingData'
@@ -35,7 +36,7 @@ function StageCover({ track, offset, selected, playing, onPick }) {
                 {playable && (
                     <span
                         aria-hidden="true"
-                        className="lv-stage-play absolute bottom-3 right-3 inline-flex size-11 items-center justify-center rounded-full bg-mb-surface text-mb-text shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)]"
+                        className="lv-stage-play absolute bottom-3 right-3 inline-flex size-11 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink"
                     >
                         {selected && playing
                             ? <Pause className="size-[18px]" fill="currentColor" strokeWidth={0} />
@@ -101,9 +102,10 @@ export default function HeroStage({ tracks, status = 'ready' }) {
     }
 
     return (
-        <section aria-labelledby="lv-hero-title" className="pt-12 md:pt-20">
+        // 첫 화면이라 스크롤을 기다리지 않고 마운트 즉시 제목 → 단추 → 커버 무대 순서로 등장
+        <StaggerGroup as="section" immediate aria-labelledby="lv-hero-title" className="pt-12 md:pt-20">
             <div className="mx-auto max-w-[1200px] px-5 text-center md:px-10">
-                <h1 id="lv-hero-title" className="break-keep text-display font-extrabold leading-[1.12] tracking-[-0.035em] text-mb-text sm:text-display-xl lg:text-avg">
+                <h1 id="lv-hero-title" data-rise style={{ '--i': 0 }} className="lv-st break-keep text-display font-extrabold leading-[1.12] tracking-[-0.035em] text-mb-text sm:text-display-xl lg:text-avg">
                     {TITLE.map((line, index) => (
                         <span key={line}>
                             {index > 0 && <br />}
@@ -111,7 +113,7 @@ export default function HeroStage({ tracks, status = 'ready' }) {
                         </span>
                     ))}
                 </h1>
-                <div className="mt-9 flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
+                <div style={{ '--i': 1 }} className="lv-st mt-9 flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
                     <Link
                         to="/signup"
                         className="lv-press inline-flex h-[52px] items-center rounded-full bg-mb-accent px-7 text-lead font-bold text-mb-accent-ink hover:bg-mb-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
@@ -129,7 +131,7 @@ export default function HeroStage({ tracks, status = 'ready' }) {
             </div>
 
             {status !== 'empty' && (
-                <div className="relative mt-12 md:mt-16">
+                <div data-media style={{ '--i': 2 }} className="lv-st relative mt-12 md:mt-16">
                     <div aria-hidden="true" className="lv-glow" data-on={picked ? '' : undefined} style={{ '--lv-glow': tone.vars['--mb-cover'] }} />
                     <div
                         ref={stageRef}
@@ -153,6 +155,6 @@ export default function HeroStage({ tracks, status = 'ready' }) {
                     </div>
                 </div>
             )}
-        </section>
+        </StaggerGroup>
     )
 }

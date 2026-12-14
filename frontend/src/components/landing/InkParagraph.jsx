@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import Reveal from './Reveal'
 import useScrollProgress from './useScrollProgress'
 
 // 히어로 문장을 되풀이하지 않고, 기록이 무엇으로 돌아오는지(주간 디깅·취향 이웃)를 한 문장으로
@@ -12,13 +13,15 @@ export default function InkParagraph() {
 
     return (
         <section aria-label="Wavespace 소개" className="px-5 py-28 md:px-10 md:py-40">
-            <p ref={ref} className="mx-auto max-w-[54rem] break-keep text-center text-headline-sm font-bold leading-[1.5] tracking-[-0.02em] md:text-display" style={{ '--n': WORDS.length }}>
-                {WORDS.map((word, index) => (
-                    <span key={index} className="lv-word" style={{ '--i': index }}>
-                        {word}{index < WORDS.length - 1 ? ' ' : ''}
-                    </span>
-                ))}
-            </p>
+            <Reveal>
+                <p ref={ref} className="mx-auto max-w-[54rem] break-keep text-center text-headline-sm font-bold leading-[1.5] tracking-[-0.02em] md:text-display" style={{ '--n': WORDS.length }}>
+                    {WORDS.map((word, index) => (
+                        <span key={index} className="lv-word" style={{ '--i': index }}>
+                            {word}{index < WORDS.length - 1 ? ' ' : ''}
+                        </span>
+                    ))}
+                </p>
+            </Reveal>
         </section>
     )
 }
