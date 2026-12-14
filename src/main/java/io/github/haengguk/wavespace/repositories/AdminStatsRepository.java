@@ -125,6 +125,7 @@ public class AdminStatsRepository {
     public HandlingTime reportHandlingTime(LocalDateTime start, LocalDateTime end) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*) AS handled,
+                       COUNT(*) FILTER (WHERE g.handled_at - g.first_at <= INTERVAL '24 hours') AS within_day,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (g.handled_at - g.first_at)))
                            AS median_seconds
                 FROM (SELECT handled_at, MIN(created_at) AS first_at FROM reports
@@ -132,8 +133,42 @@ public class AdminStatsRepository {
                       GROUP BY target_type, target_id, handled_at) g
                 """, range(start, end), (rs, rowNum) -> {
             double median = rs.getDouble("median_seconds");
-            return new HandlingTime(rs.getLong("handled"), rs.wasNull() ? null : median);
+            Double medianSeconds = rs.wasNull() ? null : median;
+            return new HandlingTime(rs.getLong("handled"), medianSeconds, rs.getLong("within_day"));
         });
+    }
+
+    // at 시각에 처리 대기였던 신고 건. 처리 시각이 없는 처리 완료 행은 대기로 보지 않음
+    public long countPendingReportsAt(LocalDateTime at) {
+        return queryLong("""
+                SELECT COUNT(*) FROM reports
+                WHERE created_at < :at AND (status = 'RECEIVED' OR handled_at >= :at)
+                """, new MapSqlParameterSource("at", at));
+    }
+
+    // 기간 안에 처리한 신고 건. 숨김이 아닌 처리는 모두 기각
+    public HandledReports countReportsHandled(LocalDateTime start, LocalDateTime end) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FILTER (WHERE action = 'HIDE') AS hidden,
+                       COUNT(*) FILTER (WHERE action IS DISTINCT FROM 'HIDE') AS dismissed
+                FROM reports WHERE handled_at >= :start AND handled_at < :end
+                """, range(start, end), (rs, rowNum) -> new HandledReports(rs.getLong("hidden"),
+                rs.getLong("dismissed")));
+    }
+
+    // 사유별 버킷 시작 날짜별 접수 건. 0인 버킷은 빠지므로 채우기는 호출한 쪽에서
+    public Map<String, Map<LocalDate, Long>> countReportsByReasonBucket(LocalDateTime start, LocalDateTime end,
+            boolean weekly) {
+        Map<String, Map<LocalDate, Long>> counts = new HashMap<>();
+        jdbc.query("""
+                SELECT reason, CAST(date_trunc(CAST(:unit AS text), created_at) AS DATE) AS bucket, COUNT(*) AS n
+                FROM reports WHERE created_at >= :start AND created_at < :end
+                GROUP BY 1, 2
+                """, range(start, end).addValue("unit", weekly ? "week" : "day"), rs -> {
+            counts.computeIfAbsent(rs.getString("reason"), reason -> new HashMap<>())
+                    .put(rs.getObject("bucket", LocalDate.class), rs.getLong("n"));
+        });
+        return counts;
     }
 
     public Map<String, Long> countReviewTargets(LocalDateTime start, LocalDateTime end) {
@@ -289,7 +324,10 @@ public class AdminStatsRepository {
     public record MemberCounts(long total, long suspended, long withdrawnInRange) {
     }
 
-    public record HandlingTime(long handledTargets, Double medianSeconds) {
+    public record HandlingTime(long handledTargets, Double medianSeconds, long withinDay) {
+    }
+
+    public record HandledReports(long hidden, long dismissed) {
     }
 
     public record Funnel(long signups, long verified, long onboarded, long rated, long followed, long returnEligible,

@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.services;
 import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsReportsResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
@@ -46,6 +47,12 @@ public class AdminStatsService {
         adminGuard.requireAdmin(adminId);
         AdminStatsPeriod.validate(days);
         return calculator.activityHours(days);
+    }
+
+    public AdminStatsReportsResponseDto reports(Long adminId, int days) {
+        adminGuard.requireAdmin(adminId);
+        AdminStatsPeriod.validate(days);
+        return calculator.reports(days);
     }
 
     public AdminStatsRetentionResponseDto retention(Long adminId, int weeks) {

@@ -7,6 +7,9 @@ import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.KeyCount;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsReportsResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsReportsResponseDto.ReasonSeries;
+import io.github.haengguk.wavespace.dto.AdminStatsShareDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto.Cell;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto.Cohort;
@@ -252,6 +255,49 @@ class AdminStatsIntegrationTests {
         AdminStatsEngagementResponseDto monthly = calculator.engagementAt(30, NOW);
         assertThat(monthly.funnel()).extracting("signups", "verified", "onboarded", "rated", "followed",
                 "returnEligible", "returned").containsExactly(4L, 4L, 2L, 2L, 2L, 1L, 1L);
+    }
+
+    @Test
+    void 신고_요약은_대기열_변화가_맞아떨어지고_처리_시간은_대상_단위로_센다() throws Exception {
+        // 기간 전(12-08)에 들어와 기간 안(12-11)에 기각한 신고. 기간 초 대기에 들고 기각으로 빠짐
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason, created_at, status, action, "
+                        + "handled_by, handled_at) VALUES (?, 'REVIEW', ?, 'PRIVACY', ?, 'DISMISSED', 'DISMISS', ?, ?)",
+                b, reviewA, at(8, 10, 0), admin, at(11, 9, 0));
+        try {
+            AdminStatsReportsResponseDto reports = calculator.reportsAt(7, NOW);
+
+            assertThat(reports.pendingTargets()).isEqualTo(1);
+            assertThat(reports.oldestPendingAt()).isEqualTo(at(15, 8, 0));
+            // 12-08 신고는 비교 기간(12-03~12-09) 접수
+            assertThat(reports.received()).extracting("value", "previous").containsExactly(3L, 1L);
+            // 기간 초 1 + 접수 3 − 숨김 2 − 기각 1 = 지금 1
+            assertThat(reports.queue()).extracting("start", "received", "hidden", "dismissed", "end")
+                    .containsExactly(1L, 3L, 2L, 1L, 1L);
+            // 처리 두 번: 글 두 건을 2시간 만에, 리뷰 한 건을 71시간 만에. 중앙값은 둘의 가운데
+            assertThat(reports.handledTargets()).isEqualTo(2);
+            assertThat(reports.medianHandlingMinutes()).isEqualTo(2190L);
+            assertThat(reports.handledWithinDay()).isEqualTo(new AdminStatsShareDto(1, 2, null));
+            assertThat(reports.reasons()).extracting(ReasonSeries::reason)
+                    .containsExactly("ABUSE", "SPAM", "COPYRIGHT", "PRIVACY", "OTHER");
+            assertThat(reports.reasons().get(0).points()).extracting(Point::value)
+                    .containsExactly(0L, 0L, 0L, 2L, 0L, 0L, 0L);
+            assertThat(reports.reasons().get(1).points()).extracting(Point::value)
+                    .containsExactly(0L, 0L, 0L, 0L, 0L, 1L, 0L);
+            assertThat(reports.reasons().get(3).points()).allSatisfy(point -> assertThat(point.value()).isZero());
+
+            // 처리하는 화면이라 캐시하지 않아 새 신고가 바로 보임
+            String adminToken = "Bearer " + jwtUtil.createJwtToken(admin);
+            mockMvc.perform(get("/api/admin/stats/reports?range=7").header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.queue.end").value(1));
+            jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason, created_at) "
+                    + "VALUES (?, 'POST', ?, 'SPAM', ?)", a, postId, at(16, 13, 0));
+            mockMvc.perform(get("/api/admin/stats/reports?range=7").header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(jsonPath("$.queue.end").value(2))
+                    .andExpect(jsonPath("$.reasons[1].points[6].value").value(1));
+        } finally {
+            jdbc.update("DELETE FROM reports WHERE reason = 'PRIVACY' OR (reporter_id = ? AND target_type = 'POST')", a);
+        }
     }
 
     @Test
