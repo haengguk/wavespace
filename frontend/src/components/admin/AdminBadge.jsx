@@ -1,10 +1,11 @@
 import { UserRound } from 'lucide-react'
 import { suspensionUntilText } from './userLabels'
 
-// 같은 크기에 코발트 진하기만 다르게 구분. strong은 지금 손볼 상태, soft는 역할, plain은 끝난 상태·유형
+// 같은 크기에 검정 진하기만 다르게 구분. strong(검정 면)은 지금 손볼 상태, soft(한 단계 진한 회색·본문 글자)는 역할,
+// plain(연회색·보조 글자)은 끝난 상태·유형. 칩에는 테두리를 두지 않으므로 면 단계로만 나눔
 const TONES = {
-    strong: 'bg-mb-accent text-white',
-    soft: 'bg-mb-accent-soft text-mb-accent-text',
+    strong: 'bg-mb-accent text-mb-accent-ink',
+    soft: 'bg-mb-surface-3 text-mb-text',
     plain: 'bg-mb-surface-2 text-mb-text-2',
 }
 

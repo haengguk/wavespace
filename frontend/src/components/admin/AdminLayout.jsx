@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, matchPath, useLocation } from 'react-router-dom'
 import useAdminPendingCount from '../../hooks/useAdminPendingCount'
 import useNoIndex from '../../hooks/useNoIndex'
@@ -40,6 +40,8 @@ export default function AdminLayout() {
     const indicatorRef = useRef(null)
     const previousIndexRef = useRef(-1)
     const activeIndexRef = useRef(activeIndex)
+    // 오른쪽에 가려진 탭이 남았는지(Tabs underline과 같은 끝 흐림 단서)
+    const [fadeRight, setFadeRight] = useState(false)
 
     useLayoutEffect(() => {
         activeIndexRef.current = activeIndex
@@ -66,7 +68,10 @@ export default function AdminLayout() {
     useEffect(() => {
         const list = listRef.current
         if (!list) return undefined
+        const updateFade = () => setFadeRight(list.scrollWidth - list.clientWidth - list.scrollLeft > 4)
+        updateFade()
         const observer = new ResizeObserver(() => {
+            updateFade()
             const indicator = indicatorRef.current
             const link = linkRefs.current[activeIndexRef.current]
             if (!indicator || !link) return
@@ -77,13 +82,20 @@ export default function AdminLayout() {
         })
         observer.observe(list)
         linkRefs.current.forEach((link) => link && observer.observe(link))
-        return () => observer.disconnect()
+        list.addEventListener('scroll', updateFade, { passive: true })
+        return () => {
+            observer.disconnect()
+            list.removeEventListener('scroll', updateFade)
+        }
     }, [])
 
     return (
         <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
             <nav aria-label="관리 메뉴">
-                <ul ref={listRef} className="mb-scrollbar-none relative flex overflow-x-auto border-b border-mb-border">
+                <ul
+                    ref={listRef}
+                    className={`mb-scrollbar-none relative flex overflow-x-auto border-b border-mb-border ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''}`}
+                >
                     {LINKS.map((link, index) => {
                         const reports = link.path === '/admin/reports'
                         const label = reports && pending > 0 ? `${link.name}, 처리 대기 ${pending}건` : undefined
@@ -105,7 +117,7 @@ export default function AdminLayout() {
                     <span
                         ref={indicatorRef}
                         aria-hidden="true"
-                        className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
+                        className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[2px] bg-mb-accent opacity-0"
                     />
                 </ul>
             </nav>

@@ -12,7 +12,7 @@ describe('RunStrip', () => {
         const strip = screen.getByRole('img', { name: '최근 3회 실행: 성공 1번, 실패 1번, 건너뜀 1번' })
         const cells = [...strip.children]
         expect(cells).toHaveLength(RUN_SLOTS)
-        expect(cells.slice(0, RUN_SLOTS - 3).every((cell) => cell.className.includes('bg-mb-surface-2'))).toBe(true)
+        expect(cells.slice(0, RUN_SLOTS - 3).every((cell) => cell.className.includes('bg-[var(--mb-viz-track)]'))).toBe(true)
         // 성공은 물러난 회색, 실패만 위험 빨강
         expect(cells.at(-3).style.background).toBe('var(--mb-viz-quiet)')
         expect(cells.at(-2).style.background).toBe('var(--mb-danger)')

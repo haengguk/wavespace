@@ -54,7 +54,8 @@ export function CatalogStatusCard({ data, className = '' }) {
     )
 }
 
-export function AlbumAdditionsCard({ data, className = '' }) {
+// action: 이 카드에만 걸리는 기간 고르기(상태·수집·공연 카드는 지금 시점)
+export function AlbumAdditionsCard({ data, action, className = '' }) {
     const { albumsAdded, albumAdditions, unit, range } = data
     const change = describeChange({ value: albumsAdded.value, previous: albumsAdded.previous, unit: '개' })
     const compare = change && (change.direction === 0
@@ -66,6 +67,7 @@ export function AlbumAdditionsCard({ data, className = '' }) {
             meta={`${formatCount(albumsAdded.value)}개`}
             note={compare ? `${compare}. 곡은 들어온 시각이 없어 앨범만 셉니다` : '곡은 들어온 시각이 없어 앨범만 셉니다'}
             table={albumsAdded.value > 0}
+            action={action}
             className={className}
         >
             <BarSeries
@@ -107,7 +109,7 @@ export function ChartFreshnessCard({ fetches, now, className = '' }) {
         <ChartCard title="차트 수집" meta="마지막으로 받은 때" note="매일 04:00 수집" table={false} className={className}>
             {items.length === 0
                 ? <p className="py-6 text-center text-sm text-mb-text-2">아직 받은 차트가 없습니다</p>
-                : <MeterList items={items} target={{ value: FRESH_HOURS, max: STALE_HOURS, label: '허용 간격', text: `${FRESH_HOURS}시간` }} />}
+                : <MeterList items={items} target={{ value: FRESH_HOURS, max: STALE_HOURS, label: '허용 간격', text: `${FRESH_HOURS}시간` }} end={`${STALE_HOURS}시간`} />}
         </ChartCard>
     )
 }

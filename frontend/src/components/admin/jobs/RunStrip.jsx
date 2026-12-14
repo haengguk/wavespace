@@ -21,7 +21,7 @@ export default function RunStrip({ runs, className = '' }) {
     return (
         <span role="img" aria-label={runStripSummary(shown)} className={`flex h-3.5 items-end gap-0.5 ${className}`}>
             {Array.from({ length: RUN_SLOTS - shown.length }, (_, index) => (
-                <span key={`empty-${index}`} className="h-full w-1.5 rounded-[2px] bg-mb-surface-2" />
+                <span key={`empty-${index}`} className="h-full w-1.5 rounded-[2px] bg-[var(--mb-viz-track)]" />
             ))}
             {shown.map((run, index) => <Cell key={index} status={run.status} />)}
         </span>

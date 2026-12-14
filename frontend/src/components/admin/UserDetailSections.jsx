@@ -56,7 +56,8 @@ export function AccountCard({ user, today }) {
                     { label: '약관 동의', value: account.termsAgreedAt ? formatFullDate(account.termsAgreedAt) : '기록 없음' },
                     { label: '로그인된 기기', value: `${formatCount(account.activeSessions)}대` },
                 ]}
-                className="[&>div:last-child]:border-b-0 sm:[&>div:nth-last-child(-n+2)]:border-b-0"
+                // 방문 달력 옆 반 폭(xl)에서는 두 칸이 좁아 값이 여러 줄로 접히므로 1열. 밑줄은 마지막 줄만 빼고(2열이면 두 칸, 1열이면 한 칸)
+                className="xl:grid-cols-1 [&>div:nth-last-child(-n+2)]:border-b-0 xl:[&>div:nth-last-child(2)]:border-b"
             />
         </div>
     )
