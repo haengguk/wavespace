@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { formatCount, formatMonthDay } from '../../../utils/adminStats'
+import ChartTooltip from './ChartTooltip'
+import useChartCursor from './useChartCursor'
+import useElementWidth from './useElementWidth'
 
 const PLOT_HEIGHT = 96
 const MAX_BAR_WIDTH = 28
@@ -15,29 +18,13 @@ const barPath = (x, y, width, height) => {
     return `M${x},${bottom}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${bottom}Z`
 }
 
-// 빈 상태에서 값이 생기면 그때 붙는 요소를 재야 하므로 콜백 ref로 받음
-function useWidth(node) {
-    const [width, setWidth] = useState(0)
-    useLayoutEffect(() => {
-        if (!node) return undefined
-        const observer = new ResizeObserver(() => setWidth(node.clientWidth))
-        observer.observe(node)
-        return () => observer.disconnect()
-    }, [node])
-    return node ? width : 0
-}
-
 // points: [{ date, value }]. value가 null이면 기록 전이라 빈칸(0과 구분).
 // 하루 0~3건이 대부분이라 선 대신 막대, 0인 날은 회색 2px 자국. 차트 전체가 탭 한 칸이고 화살표로 막대를 옮겨 다님
 export default function BarSeries({ title, points, unit = 'DAY', noun, periodLabel, aggregate = 'sum', emptyText, note }) {
     const [plot, setPlot] = useState(null)
-    const tipRef = useRef(null)
-    // 말풍선이 막대 사이를 이어서 옮겨 갈 때만 히스토그램 툴팁과 같은 스프링
-    const previousRef = useRef(null)
-    const width = useWidth(plot)
-    const [active, setActive] = useState(null)
-
+    const width = useElementWidth(plot)
     const count = points.length
+    const { active: shown, targetProps } = useChartCursor({ count, container: plot?.parentElement })
     const recorded = points.filter((point) => point.value != null)
     const max = recorded.reduce((best, point) => Math.max(best, point.value), 0)
     const total = recorded.reduce((sum, point) => sum + point.value, 0)
@@ -53,49 +40,6 @@ export default function BarSeries({ title, points, unit = 'DAY', noun, periodLab
 
     const slot = count ? width / count : 0
     const barWidth = Math.max(2, Math.min(slot * 0.72, MAX_BAR_WIDTH))
-    const shown = active != null && active < count ? active : null
-
-    // 말풍선은 막대 위 띠에 두고 차트 폭 안으로 가둠
-    useLayoutEffect(() => {
-        const tip = tipRef.current
-        if (!tip || shown == null) {
-            previousRef.current = null
-            return
-        }
-        const center = (shown + 0.5) * slot
-        const left = Math.min(Math.max(center - tip.offsetWidth / 2, 0), Math.max(width - tip.offsetWidth, 0))
-        const previous = previousRef.current
-        if (previous == null || previous === shown) delete tip.dataset.dir
-        else tip.dataset.dir = shown > previous ? 'next' : 'prev'
-        tip.style.left = `${left}px`
-        previousRef.current = shown
-    }, [shown, slot, width])
-
-    useEffect(() => {
-        if (shown == null) return undefined
-        const onOutside = (event) => {
-            if (!plot?.parentElement?.contains(event.target)) setActive(null)
-        }
-        document.addEventListener('pointerdown', onOutside)
-        return () => document.removeEventListener('pointerdown', onOutside)
-    }, [shown, plot])
-
-    const indexAt = (event) => {
-        const rect = event.currentTarget.getBoundingClientRect()
-        return Math.min(Math.max(Math.floor(((event.clientX - rect.left) / rect.width) * count), 0), count - 1)
-    }
-
-    const handleKeyDown = (event) => {
-        if (event.key === 'Escape') {
-            setActive(null)
-            return
-        }
-        const current = shown ?? count - 1
-        const next = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: count - 1 }[event.key]
-        if (next === undefined) return
-        event.preventDefault()
-        setActive(Math.min(Math.max(next, 0), count - 1))
-    }
 
     const axis = count > 0 ? [0, Math.floor((count - 1) / 2), count - 1] : []
     const axisText = (index) => {
@@ -132,28 +76,20 @@ export default function BarSeries({ title, points, unit = 'DAY', noun, periodLab
                 <span aria-hidden="true" className={`absolute left-0 top-0 text-sm tabular-nums text-mb-text-2 transition-opacity ${shown == null ? '' : 'opacity-0'}`}>
                     {formatCount(max)}
                 </span>
-                {tipPoint && (
-                    <div
-                        ref={tipRef}
-                        aria-hidden="true"
-                        className="mb-tip pointer-events-none absolute top-0 z-10 h-6 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 tabular-nums text-white"
-                    >
-                        {bucketLabel(tipPoint.date, unit)} · {tipPoint.value == null ? '기록 전' : `${formatCount(tipPoint.value)}${noun}`}
-                    </div>
-                )}
+                <ChartTooltip
+                    index={shown}
+                    center={shown == null ? 0 : (shown + 0.5) * slot}
+                    width={width}
+                    className="top-0"
+                    title={tipPoint && `${bucketLabel(tipPoint.date, unit)} · ${tipPoint.value == null ? '기록 전' : `${formatCount(tipPoint.value)}${noun}`}`}
+                />
             </div>
             <div>
                 <div
                     ref={setPlot}
                     role="img"
                     aria-label={summary}
-                    tabIndex={0}
-                    onFocus={() => setActive((current) => current ?? count - 1)}
-                    onBlur={() => setActive(null)}
-                    onKeyDown={handleKeyDown}
-                    onPointerMove={(event) => { if (event.pointerType === 'mouse') setActive(indexAt(event)) }}
-                    onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
-                    onPointerDown={(event) => { if (event.pointerType !== 'mouse') setActive(indexAt(event)) }}
+                    {...targetProps}
                     className="relative cursor-default rounded-sm"
                     style={{ height: PLOT_HEIGHT }}
                 >

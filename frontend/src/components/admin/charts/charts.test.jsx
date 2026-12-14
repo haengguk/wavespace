@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import BarSeries from './BarSeries'
 import BarList from './BarList'
@@ -21,6 +22,20 @@ describe('BarSeries', () => {
 
         expect(screen.getByText('이 기간에 올라온 글이 없습니다')).toBeInTheDocument()
         expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    })
+
+    it('초점이 들어오면 오늘 막대부터 말풍선, 화살표로 옮기고 Esc로 닫음', async () => {
+        const user = userEvent.setup()
+        render(<BarSeries title="가입" points={days([0, 2, 1])} noun="명" periodLabel="최근 7일" emptyText="없음" />)
+
+        await user.tab()
+        expect(screen.getByText('12월 3일 · 1명')).toBeInTheDocument()
+
+        await user.keyboard('{ArrowLeft}')
+        expect(screen.getByText('12월 2일 · 2명')).toBeInTheDocument()
+
+        await user.keyboard('{Escape}')
+        expect(screen.queryByText(/12월 2일 ·/)).not.toBeInTheDocument()
     })
 
     it('기록 전 날은 0과 구분하고 평균은 기록 있는 날로만 계산', () => {
