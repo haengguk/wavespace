@@ -46,7 +46,7 @@ function SummaryKpis({ data }) {
                 label="처리 시간 중앙값"
                 value={median.value}
                 unit={median.unit}
-                note={data.handledTargets > 0 ? `처리 ${formatCount(data.handledTargets)}번 기준` : '이 기간에 처리한 신고 없음'}
+                note={data.handledTargets > 0 ? `처리 ${formatCount(data.handledTargets)}번 기준` : '이 기간에 처리한 신고가 없습니다'}
             />
             <KpiCard
                 label="가장 오래 기다린 신고"
@@ -68,7 +68,7 @@ function SummaryKpis({ data }) {
                 ) : (
                     <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                         <span className="text-mb-text">첫 신고부터 24시간 안에 처리</span>
-                        <span className="text-mb-text-2">이 기간에 처리한 신고 없음</span>
+                        <span className="text-mb-text-2">이 기간에 처리한 신고가 없습니다</span>
                     </p>
                 )}
             </div>

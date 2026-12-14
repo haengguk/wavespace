@@ -9,6 +9,9 @@ import { PERCENT_FROM, shareText } from '../charts/chartFormat'
 import { seriesAmount, seriesStats } from '../charts/timeSeries'
 import { formatCount } from '../../../utils/adminStats'
 
+// 평균 별점은 아래 추이 차트와 같은 소수 한 자리
+const ratingText = (value) => value.toFixed(1)
+
 // 별점은 0.5~5, 눈금은 0~5 고정(위아래로 늘여 작은 차이를 키우지 않음)
 const RATING_DOMAIN = [0, 5]
 
@@ -44,6 +47,7 @@ export function ContentKpis({ data }) {
                 value={rating.average}
                 previous={rating.previous}
                 unit="점"
+                format={ratingText}
                 compareLabel={compareLabel}
                 note={rating.rated > 0 ? `리뷰 ${formatCount(rating.rated)}개` : '이 기간 리뷰 없음'}
             />
@@ -66,7 +70,7 @@ export function ContentKpis({ data }) {
                     <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                         <span className="text-mb-text">새로 쓴 것 대비 신고로 숨긴 것</span>
                         <span className="text-mb-text-2">
-                            {hidden.hidden > 0 ? `새로 쓴 것 없이 ${formatCount(hidden.hidden)}개 숨김` : '이 기간에 새로 쓴 것이 없음'}
+                            {hidden.hidden > 0 ? `새로 쓴 것 없이 ${formatCount(hidden.hidden)}개를 숨겼습니다` : '이 기간에 새로 쓴 것이 없습니다'}
                         </span>
                     </p>
                 )}

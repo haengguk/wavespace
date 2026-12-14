@@ -15,11 +15,12 @@ import NotFoundPage from './NotFoundPage'
 const RETENTION_WEEKS = 8
 
 // 카드 한 장 자리. 불러오는 중에는 같은 크기 뼈대, 실패하면 그 자리에서 다시 시도, 기간을 바꾸는 동안 이전 카드는 흐림
-function Slot({ result, message, className = '', children }) {
+// announce=false: 같은 응답을 쓰는 앞 자리가 이미 실패를 알림. 한 API 실패에 경고가 카드 수만큼 겹쳐 읽히지 않게 함
+function Slot({ result, message, announce = true, className = '', children }) {
     const data = result.data && !result.error ? result.data : null
     return (
         <div className={`min-w-0 ${className}`}>
-            {result.error && <SectionError message={message} onRetry={result.retry} />}
+            {result.error && <SectionError message={message} onRetry={result.retry} live={announce} />}
             {!result.data && !result.error && <FlowSkeleton className="h-full" />}
             {data && (
                 <Kept busy={result.busy} className="h-full [&>*]:h-full">
@@ -84,16 +85,16 @@ export default function AdminOverviewPage() {
             <section aria-labelledby="admin-members" className="mt-12">
                 <SectionTitle id="admin-members">회원</SectionTitle>
                 <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    <Slot result={overview} message="회원 수 변화를 불러오지 못했습니다.">
+                    <Slot result={overview} message="회원 수 변화를 불러오지 못했습니다." announce={false}>
                         {(data) => <MemberFlowCard overview={data} />}
                     </Slot>
                     <Slot result={engagement} message="가입 경로를 불러오지 못했습니다.">
                         {(data) => <SignupMethodsCard engagement={data} />}
                     </Slot>
-                    <Slot result={engagement} message="선호 장르를 불러오지 못했습니다." className="md:col-span-2 xl:col-span-1">
+                    <Slot result={engagement} message="선호 장르를 불러오지 못했습니다." announce={false} className="md:col-span-2 xl:col-span-1">
                         {(data) => <PreferredGenresCard engagement={data} genreLabels={genreLabels} />}
                     </Slot>
-                    <Slot result={engagement} message="가입 퍼널을 불러오지 못했습니다." className="md:col-span-2 xl:col-span-3">
+                    <Slot result={engagement} message="가입 퍼널을 불러오지 못했습니다." announce={false} className="md:col-span-2 xl:col-span-3">
                         {(data) => <SignupFunnelCard engagement={data} />}
                     </Slot>
                 </div>
@@ -102,10 +103,11 @@ export default function AdminOverviewPage() {
             <section aria-labelledby="admin-activity" className="mt-12">
                 <SectionTitle id="admin-activity">활동</SectionTitle>
                 <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
-                    <Slot result={trends} message="콘텐츠 생성을 불러오지 못했습니다." className="xl:col-span-2">
+                    {/* 지표 칸이 보이면 추이 실패는 그 아래에서 이미 알림 */}
+                    <Slot result={trends} message="콘텐츠 생성을 불러오지 못했습니다." announce={!overviewData} className="xl:col-span-2">
                         {(data) => <ContentFlowCard trends={data} />}
                     </Slot>
-                    <Slot result={engagement} message="평가를 불러오지 못했습니다.">
+                    <Slot result={engagement} message="평가를 불러오지 못했습니다." announce={false}>
                         {(data) => <ReviewsCard engagement={data} />}
                     </Slot>
                     {/* 24시간 칸이 읽히도록 한 줄 전체 */}
@@ -128,7 +130,7 @@ export default function AdminOverviewPage() {
             <section aria-labelledby="admin-people" className="mt-12">
                 <SectionTitle id="admin-people">사람</SectionTitle>
                 <div className="mt-3">
-                    {engagement.error && <SectionError message="회원 목록을 불러오지 못했습니다." onRetry={engagement.retry} />}
+                    {engagement.error && <SectionError message="회원 목록을 불러오지 못했습니다." onRetry={engagement.retry} live={false} />}
                     {!engagement.data && !engagement.error && <Skeleton height={300} borderRadius={8} />}
                     {engagementData && (
                         <Kept busy={engagement.busy}>

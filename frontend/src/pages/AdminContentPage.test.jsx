@@ -38,7 +38,7 @@ describe('AdminContentPage', () => {
         // 리뷰 10개 전에는 비율 대신 n/N
         expect(cardText('글을 쓴 리뷰')).toContain('/2')
         expect(cardText('공개 리스트')).toContain('%')
-        expect(screen.getByText(/이전 7일 5점보다 1\.5점 줄어듦/)).toBeInTheDocument()
+        expect(screen.getByText(/이전 7일 5\.0점보다 1\.5점 줄어듦/)).toBeInTheDocument()
         expect(screen.getByRole('meter', { name: '새로 쓴 것 대비 신고로 숨긴 것' })).toHaveAttribute('aria-valuetext', '1/5 · 1개')
     })
 
@@ -68,6 +68,6 @@ describe('AdminContentPage', () => {
 
         expect(await screen.findByText('이 기간에 리뷰가 없습니다')).toBeInTheDocument()
         expect(cardText('평균 별점')).toContain('—')
-        expect(screen.getByText('이 기간에 새로 쓴 것이 없음')).toBeInTheDocument()
+        expect(screen.getByText('이 기간에 새로 쓴 것이 없습니다')).toBeInTheDocument()
     })
 })

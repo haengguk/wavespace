@@ -55,7 +55,7 @@ function SuccessRate({ counts }) {
             <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                 <span className="text-mb-text">{label}</span>
                 <span className="text-mb-text-2">
-                    {counts.skipped > 0 ? `건너뜀만 ${counts.skipped}번` : '30일 동안 끝난 실행 없음'}
+                    {counts.skipped > 0 ? `건너뛴 실행만 ${counts.skipped}번입니다` : '30일 동안 끝난 실행이 없습니다'}
                 </span>
             </p>
         )

@@ -94,7 +94,7 @@ describe('ReportsSummary', () => {
         renderWithProviders(<ReportsSummary />)
 
         expect(await screen.findAllByText('대기 중인 신고 없음')).toHaveLength(2)
-        expect(screen.getAllByText('이 기간에 처리한 신고 없음')).toHaveLength(2)
+        expect(screen.getAllByText('이 기간에 처리한 신고가 없습니다')).toHaveLength(2)
         expect(screen.queryByRole('meter')).not.toBeInTheDocument()
         // 0뿐인 대기열과 빈 사유 그림에는 표 단추를 두지 않음
         expect(screen.queryByRole('button', { name: '표로 보기' })).not.toBeInTheDocument()

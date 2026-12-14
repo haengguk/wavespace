@@ -49,10 +49,11 @@ const minutesText = (totalMinutes) => {
     return minutes === 0 ? `${hours}시간` : `${hours}시간 ${minutes}분`
 }
 
-// 걸린 초 → "1분 미만", "12분", "1시간 5분"
+// 걸린 초 → "1초 미만", "40초", "12분", "1시간 5분". 빠른 작업의 추이 굴곡이 글자에서도 보이도록 1분 아래는 초 단위
 export const formatSeconds = (seconds) => {
     if (seconds == null || !Number.isFinite(seconds)) return ''
-    if (seconds < 60) return '1분 미만'
+    if (seconds < 1) return '1초 미만'
+    if (seconds < 60) return `${Math.floor(seconds)}초`
     return minutesText(Math.floor(seconds / 60))
 }
 

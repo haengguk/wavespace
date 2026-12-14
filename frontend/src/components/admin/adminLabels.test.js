@@ -84,8 +84,9 @@ describe('jobLabels', () => {
         expect(formatRunMoment('2025-12-31T03:50:00', today)).toBe('2025년 12월 31일 03:50')
     })
 
-    it('걸린 시간과 경과는 분 단위, 1분 미만과 시간 단위를 따로', () => {
-        expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:30:40')).toBe('1분 미만')
+    it('걸린 시간은 1분 아래 초 단위, 그 위 분·시간 단위', () => {
+        expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:30:40')).toBe('40초')
+        expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:30:00.400')).toBe('1초 미만')
         expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:42:10')).toBe('12분')
         expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T07:05:00')).toBe('1시간 35분')
         expect(formatDuration('2026-12-03T05:30:00', null)).toBe('')

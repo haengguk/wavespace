@@ -157,6 +157,22 @@ describe('AdminOverviewPage', () => {
         expect(urls).toContain('/api/admin/stats/retention?weeks=8')
     })
 
+    it('한 API가 실패하면 그 API를 쓰는 카드마다 다시 시도를 두되 경고는 한 번만 읽힘', async () => {
+        respond({ pendingReportTargets: 0, oldestPendingReportAt: null, failingJobs: [] })
+        const answered = api.get.getMockImplementation()
+        api.get.mockImplementation((url) => (url.startsWith('/api/admin/stats/engagement')
+            ? Promise.reject(Object.assign(new Error('fail'), { response: { status: 500 } }))
+            : answered(url)))
+
+        renderWithProviders(<AdminOverviewPage />, { route: '/admin', user: ADMIN })
+
+        expect(await screen.findByText('가입 경로를 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(screen.getByText('선호 장르를 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(screen.getByText('회원 목록을 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(screen.getAllByRole('button', { name: '다시 시도' }).length).toBeGreaterThanOrEqual(5)
+        expect(screen.getAllByRole('alert')).toHaveLength(1)
+    })
+
     it('API가 403이면 관리 화면 대신 404', async () => {
         api.get.mockImplementation((url) => {
             if (url.startsWith('/api/genres')) return Promise.resolve({ data: [] })

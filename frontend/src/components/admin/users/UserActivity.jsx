@@ -65,7 +65,7 @@ export function ActivityKpis({ user }) {
                 ))}
                 <DigActions digActions={digActions} />
             </KpiGrid>
-            <p className="mt-2 text-sm text-mb-text-2">카드 아래 막대는 최근 12주, 주마다 새로 생긴 수</p>
+            <p className="mt-2 text-sm text-mb-text-2">카드 아래 막대는 최근 12주 동안 주마다 새로 생긴 수입니다</p>
         </div>
     )
 }

@@ -53,7 +53,7 @@ export function DigKpis({ data }) {
                 ) : (
                     <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                         <span className="text-mb-text">이번 주 묶음 곡 중 판단한 곡</span>
-                        <span className="text-mb-text-2">이번 주 묶음이 아직 없음</span>
+                        <span className="text-mb-text-2">이번 주 묶음이 아직 없습니다</span>
                     </p>
                 )}
             </div>

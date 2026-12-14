@@ -21,8 +21,16 @@ const META_LABEL = {
     INFO: '위키데이터 정보',
 }
 
-// 있음 비율 막대. 메타별 확인 전 수는 표에, 합친 대기 수는 맨 아래 한 줄에. Fanart 키가 없으면 수집하지 않으니 그 사실을 적음
+// 있음 비율 막대. 메타별 확인 전 수는 표에, 합친 대기 수는 맨 아래 한 줄에. Fanart 키가 없으면 수집하지 않으니 그 사실을 적음.
+// 아티스트가 0명이면 0/0 막대 여섯 줄 대신 빈 문구 한 줄
 function CoverageCard({ data, className = '' }) {
+    if (data.artists === 0) {
+        return (
+            <ChartCard title="메타 보유율" table={false} className={className}>
+                <p className="py-6 text-center text-sm text-mb-text-2">등록된 아티스트가 없습니다</p>
+            </ChartCard>
+        )
+    }
     const items = data.coverage.map((item) => {
         const label = META_LABEL[item.meta] ?? item.meta
         const idle = item.meta === 'FANART' && !data.fanartEnabled
@@ -30,7 +38,7 @@ function CoverageCard({ data, className = '' }) {
             key: item.meta,
             label,
             value: item.found,
-            max: Math.max(data.artists, 1),
+            max: data.artists,
             valueText: shareText(item.found, data.artists),
             statusText: idle ? '키가 없어 수집하지 않음' : null,
         }
@@ -39,7 +47,7 @@ function CoverageCard({ data, className = '' }) {
         <ChartCard
             title="메타 보유율"
             meta={`아티스트 ${formatCount(data.artists)}명`}
-            note={data.waiting > 0 ? `하나라도 확인 전인 아티스트 ${formatCount(data.waiting)}명. 수집 작업이 차례로 채웁니다` : '모든 메타를 한 번씩 확인함'}
+            note={data.waiting > 0 ? `하나라도 확인 전인 아티스트 ${formatCount(data.waiting)}명. 수집 작업이 차례로 채웁니다` : '모든 메타를 한 번씩 확인했습니다'}
             className={className}
         >
             <MeterList items={items} />

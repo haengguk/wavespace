@@ -111,7 +111,7 @@ describe('AdminJobsPage', () => {
         renderWithProviders(<AdminJobsPage />, { route: '/admin/jobs', user: ADMIN })
 
         const external = await screen.findByRole('region', { name: '외부 API' })
-        expect(within(external).getByText('키가 없어 쓰지 않음')).toBeInTheDocument()
+        expect(within(external).getByText('키가 없어 쓰지 않습니다')).toBeInTheDocument()
         expect(within(external).queryByRole('meter')).not.toBeInTheDocument()
     })
 

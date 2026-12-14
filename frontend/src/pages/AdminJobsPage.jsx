@@ -75,7 +75,7 @@ function SetlistUsage({ setlistFm, today }) {
             <div className={`mt-3 p-4 md:p-5 ${CARD}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <h3 className="text-title font-semibold text-mb-text">setlist.fm</h3>
-                    {!setlistFm.configured && <span className="text-body text-mb-text-2">키가 없어 쓰지 않음</span>}
+                    {!setlistFm.configured && <span className="text-body text-mb-text-2">키가 없어 쓰지 않습니다</span>}
                 </div>
                 {setlistFm.pausedUntil && (
                     <p className="mt-1 text-sm font-semibold text-mb-text">

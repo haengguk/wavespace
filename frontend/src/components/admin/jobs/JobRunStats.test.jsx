@@ -16,7 +16,7 @@ describe('JobRunStats', () => {
 
         expect(screen.getByText('10분')).toBeInTheDocument()
         expect(screen.getByText(/중앙값 2분/)).toBeInTheDocument()
-        expect(screen.getByRole('img', { name: '최근 3회 걸린 시간. 가장 짧게 1분 미만, 가장 길게 10분, 마지막 10분' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: '최근 3회 걸린 시간. 가장 짧게 30초, 가장 길게 10분, 마지막 10분' })).toBeInTheDocument()
     })
 
     it('성공률은 부분 성공을 성공으로, 건너뜀은 분모에서 빼고 10번 전에는 n/N만 보인다', () => {
@@ -37,6 +37,6 @@ describe('JobRunStats', () => {
         render(<JobRunStats runs={[]} counts={counts({ skipped: 2 })} />)
 
         expect(screen.queryByRole('meter')).not.toBeInTheDocument()
-        expect(screen.getByText('건너뜀만 2번')).toBeInTheDocument()
+        expect(screen.getByText('건너뛴 실행만 2번입니다')).toBeInTheDocument()
     })
 })

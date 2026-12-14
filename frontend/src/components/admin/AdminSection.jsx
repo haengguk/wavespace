@@ -6,10 +6,11 @@ export function SectionTitle({ id, children }) {
     return <h2 id={id} className="text-xl font-semibold text-mb-text">{children}</h2>
 }
 
-export function SectionError({ message, onRetry }) {
+// live=false: 같은 응답의 실패를 앞 구역에서 이미 알렸을 때(한 API가 여러 카드를 채우는 개요)
+export function SectionError({ message, onRetry, live = true }) {
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <ErrorNotice>{message}</ErrorNotice>
+            <ErrorNotice live={live}>{message}</ErrorNotice>
             <Button variant="ghost" className="px-3" onClick={onRetry}>다시 시도</Button>
         </div>
     )
