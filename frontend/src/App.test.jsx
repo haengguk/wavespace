@@ -7,7 +7,7 @@ import { hideBootSplash } from './utils/bootSplash'
 import { expectsSession, rememberSessionStatus } from './utils/sessionHint'
 import { BootSplashRelease, HomeRoute, SessionHintRecorder } from './App'
 
-vi.mock('./pages/LandingPage', () => ({ default: () => <h1>랜딩</h1> }))
+vi.mock('./pages/BrandLandingPage', () => ({ default: () => <h1>랜딩</h1> }))
 vi.mock('./pages/Dashboard', () => ({ default: () => <h1>대시보드</h1> }))
 vi.mock('./utils/bootSplash', () => ({ hideBootSplash: vi.fn(), scheduleBootSplashFallback: vi.fn() }))
 vi.mock('./utils/sessionHint', () => ({ expectsSession: vi.fn(), rememberSessionStatus: vi.fn() }))

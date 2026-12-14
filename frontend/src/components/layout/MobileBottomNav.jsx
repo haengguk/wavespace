@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Compass, Home, MessageSquare, Plus, User } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { isAuthPath } from '../../utils/authRedirect'
+import { showsBrandLanding } from '../../utils/brandLanding'
 import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
 
 // 탭마다 목적지와 같은 범위에서만 활성. 커뮤니티는 데스크톱 '커뮤니티'처럼 게시판만이고,
@@ -15,9 +16,9 @@ const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname
 const TAB_CLASS = (active) =>
     `mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
 
-// 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기에서는 숨김
+// 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
 export default function MobileBottomNav() {
-    const { user } = useAuth()
+    const { user, loading } = useAuth()
     const { pathname } = useLocation()
     const navigate = useNavigate()
 
@@ -25,7 +26,7 @@ export default function MobileBottomNav() {
         user?.emailVerificationPending
         || isAuthPath(pathname)
         || pathname.startsWith('/welcome')
-        || pathname === '/landing'
+        || showsBrandLanding(pathname, { user, loading })
         || pathname === '/board/write'
         || pathname === '/lists/new'
         || /^\/lists\/\d+\/edit$/.test(pathname),

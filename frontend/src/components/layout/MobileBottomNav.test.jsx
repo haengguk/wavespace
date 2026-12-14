@@ -35,7 +35,7 @@ describe('MobileBottomNav', () => {
     })
 
     it('찾기 탭은 상단 검색 팔레트의 돋보기와 구분되는 나침반 아이콘', () => {
-        renderWithProviders(<MobileBottomNav />, { route: '/' })
+        renderWithProviders(<MobileBottomNav />, { route: '/songs' })
         const discover = screen.getByRole('link', { name: '찾기' })
         expect(discover).toHaveAttribute('href', '/songs')
         expect(discover.querySelector('svg.lucide-compass')).not.toBeNull()
@@ -73,9 +73,13 @@ describe('MobileBottomNav', () => {
         unmount()
     })
 
-    it('브랜드 랜딩(/landing)에서는 로그인 상태여도 하단 탭을 숨김', () => {
-        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/landing' })
+    it('비로그인 첫 화면(브랜드 랜딩)에서는 하단 탭을 숨기고, 로그인한 첫 화면에서는 보임', () => {
+        const { unmount } = renderWithProviders(<MobileBottomNav />, { route: '/' })
         expect(screen.queryByRole('navigation', { name: '하단 메뉴' })).toBeNull()
+        unmount()
+
+        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/' })
+        expect(screen.getByRole('navigation', { name: '하단 메뉴' })).toBeInTheDocument()
     })
 
     it('로그인·가입·메일 인증 화면에서도 폼과 키보드 자리를 위해 하단 탭을 숨김', () => {

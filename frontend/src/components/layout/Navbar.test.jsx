@@ -9,11 +9,22 @@ vi.mock('../../hooks/useAdminPendingCount', () => ({ default: () => 0 }))
 vi.mock('../../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
 
 describe('Navbar', () => {
-    it('브랜드 랜딩(/landing)은 자기 머리를 쓰므로 로그인 상태여도 전역 머리를 그리지 않음', () => {
-        renderWithProviders(<Navbar />, { route: '/landing', user: { id: 1, username: 'tester' } })
+    it('비로그인 첫 화면(브랜드 랜딩)은 자기 머리를 쓰므로 전역 머리를 그리지 않음', () => {
+        renderWithProviders(<Navbar />, { route: '/' })
 
         expect(screen.queryByRole('banner')).toBeNull()
         expect(screen.queryByRole('link')).toBeNull()
+    })
+
+    it('같은 첫 화면이라도 로그인했거나 세션 복구를 기다리는 기기는 전역 머리 유지', () => {
+        const { unmount } = renderWithProviders(<Navbar />, { route: '/', user: { id: 1, username: 'tester' } })
+        expect(screen.getByRole('banner')).toBeInTheDocument()
+        unmount()
+
+        expectsSession.mockReturnValue(true)
+        renderWithProviders(<Navbar />, { route: '/', auth: { status: 'loading', loading: true } })
+        expect(screen.getByRole('banner')).toBeInTheDocument()
+        expectsSession.mockReturnValue(false)
     })
 
     it('로그인·가입 화면은 검색·메뉴·중복 로그인 단추 없이 로고만 둔 머리', () => {
@@ -25,12 +36,14 @@ describe('Navbar', () => {
         expect(screen.queryByRole('button', { name: /검색/ })).toBeNull()
     })
 
-    it('로그인 단서가 없는 첫 방문은 세션 확인 중에도 랜딩 상단 바를 바로 그림', () => {
+    it('로그인 단서가 없는 첫 방문은 세션 확인 중에도 비로그인 머리를 바로 그리고, 첫 화면에서는 랜딩 머리에 맡김', () => {
         expectsSession.mockReturnValue(false)
-        renderWithProviders(<Navbar />, { route: '/', auth: { status: 'loading', loading: true } })
-
+        const { unmount } = renderWithProviders(<Navbar />, { route: '/songs', auth: { status: 'loading', loading: true } })
         expect(screen.getByRole('link', { name: '로그인' })).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: /검색/ })).toBeNull()
+        unmount()
+
+        renderWithProviders(<Navbar />, { route: '/', auth: { status: 'loading', loading: true } })
+        expect(screen.queryByRole('banner')).toBeNull()
     })
 
     it('로그인 단서가 있으면 세션 확인 중에는 로그인 단추 대신 같은 크기의 빈 자리', () => {

@@ -21,7 +21,6 @@ import { startActivity } from './utils/pageActivity'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
 
-const LandingPage = lazy(() => import('./pages/LandingPage'))
 const BrandLandingPage = lazy(() => import('./pages/BrandLandingPage'))
 const CommunityPage = lazy(() => import('./pages/CommunityPage'))
 const RatingHistoryPage = lazy(() => import('./pages/RatingHistoryPage'))
@@ -128,7 +127,7 @@ export const HomeRoute = () => {
 
   // 로그인 단서가 있는 기기는 랜딩이 번쩍이지 않도록 세션 복구까지 자리표시자. 단서가 없으면 비로그인으로 보고 랜딩부터
   if (loading && expectsSession()) return <RouteFallback />
-  return user ? <Dashboard /> : <LandingPage />
+  return user ? <Dashboard /> : <BrandLandingPage />
 }
 
 // 이메일 인증 전인 비밀번호 가입 계정은 인증을 마칠 때까지 대기 화면에만 머묾. 공개 화면도 포함
@@ -219,7 +218,8 @@ function App() {
           <RouteTransition>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
-            <Route path="/landing" element={<BrandLandingPage />} />
+            {/* 확정 전 비교용으로 쓰던 주소. 첫 화면으로 옮겨 감 */}
+            <Route path="/landing" element={<Navigate to="/" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />

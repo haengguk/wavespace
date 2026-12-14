@@ -1,6 +1,5 @@
 import { Suspense, lazy } from 'react'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import useNoIndex from '../hooks/useNoIndex'
 import ClosingScene from '../components/landing/ClosingScene'
 import FeatureGallery from '../components/landing/FeatureGallery'
 import HeroStage from '../components/landing/HeroStage'
@@ -13,10 +12,9 @@ import '../components/landing/landing.css'
 const DigScene = lazy(() => import('../components/landing/DigScene'))
 const TasteChapter = lazy(() => import('../components/landing/TasteChapter'))
 
-// 브랜드 랜딩(/landing). 로그인 여부와 상관없이 열리고, 비로그인 첫 화면 연결 전까지 검색 노출 막음
+// 비로그인 첫 화면(/). 탭 제목은 정적 index.html과 같은 기본 제목(검색·공유 미리보기와 일치)
 export default function BrandLandingPage() {
-    useDocumentTitle('들은 음악을 기록하고, 취향이 닮은 사람과 나누세요')
-    useNoIndex()
+    useDocumentTitle(null)
     const { tracks, concert, status } = useLandingData()
 
     return (
