@@ -5,13 +5,14 @@ import { adminUserUrl } from '../api/admin'
 import { UserStatusBadges, WithdrawnAvatar } from '../components/admin/AdminBadge'
 import {
     AccountCard,
-    ActivityCard,
     AuditCard,
     DetailSection,
+    RecentWritingsCard,
     ReportsCard,
     VisitCard,
 } from '../components/admin/UserDetailSections'
 import { LiftSuspensionDialog, RemoveAvatarDialog, RevokeSessionsDialog, SuspendDialog } from '../components/admin/UserActionDialogs'
+import { ActivityKpis, ActivityMixCard } from '../components/admin/users/UserActivity'
 import { formatFullDate, localToday, signupSentence, suspensionUntilText } from '../components/admin/userLabels'
 import { Avatar, Button, ErrorNotice, Skeleton } from '../components/ui'
 import { useAuth } from '../context/authState'
@@ -135,14 +136,16 @@ export default function AdminUserDetailPage() {
                     )}
 
                     {/* 방문 칸이 이 화면의 주인공이라 좁은 화면에서도 첫 화면 안에 들도록 계정보다 먼저 */}
-                    <DetailSection id="admin-user-visits" title="최근 30일 방문">
+                    <DetailSection id="admin-user-visits" title="방문">
                         <VisitCard visits={user.visits} />
                     </DetailSection>
                     <DetailSection id="admin-user-account" title="계정">
                         <AccountCard user={user} today={today} />
                     </DetailSection>
                     <DetailSection id="admin-user-activity" title="활동">
-                        <ActivityCard user={user} thisYear={thisYear} />
+                        <ActivityKpis user={user} />
+                        <div className="mt-3"><ActivityMixCard weeklyActivity={user.weeklyActivity} /></div>
+                        <div className="mt-3"><RecentWritingsCard user={user} thisYear={thisYear} /></div>
                     </DetailSection>
                     <DetailSection id="admin-user-reports" title="받은 신고">
                         <ReportsCard reports={user.reports} now={now} />

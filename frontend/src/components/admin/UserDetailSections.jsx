@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { InfoGrid, StatTriplet } from '../ui'
+import { InfoGrid } from '../ui'
 import AdminBadge from './AdminBadge'
 import AuditRow from './AuditRow'
-import VisitStrip from './VisitStrip'
+import VisitCalendar from './VisitCalendar'
 import { TARGET_TYPE_LABEL } from './reportLabels'
 import { PROVIDER_LABELS, formatFullDate, formatShortDate, formatVisitDay, signupMethodLabel } from './userLabels'
 import { formatCount } from '../../utils/adminStats'
@@ -65,7 +65,7 @@ export function AccountCard({ user, today }) {
 export function VisitCard({ visits }) {
     return (
         <div className={`${CARD} p-4 md:p-5`}>
-            <VisitStrip visits={visits} />
+            <VisitCalendar visits={visits} />
         </div>
     )
 }
@@ -91,21 +91,11 @@ function WritingRow({ writing, thisYear }) {
     )
 }
 
-export function ActivityCard({ user, thisYear }) {
-    const { activity, recentWritings } = user
-    const items = [
-        { label: '평가·리뷰', value: activity.reviews },
-        { label: '글', value: activity.posts },
-        { label: '댓글', value: activity.comments },
-        { label: '리스트', value: activity.lists },
-        { label: '들은 기록', value: activity.listens },
-        { label: '팔로워', value: activity.followers },
-        { label: '팔로잉', value: activity.following },
-    ]
+export function RecentWritingsCard({ user, thisYear }) {
+    const { recentWritings } = user
     return (
         <div className={`${CARD} overflow-hidden`}>
-            <StatTriplet variant="panel" items={items} className="rounded-none border-b-2 border-mb-bg" />
-            <h3 className="px-4 pt-4 text-title font-semibold text-mb-text md:px-5">최근 작성 {recentWritings.length > 0 && <span className="font-normal text-mb-text-2">{recentWritings.length}개</span>}</h3>
+            <h3 className="px-4 pt-4 text-lead font-semibold text-mb-text md:px-5">최근 작성 {recentWritings.length > 0 && <span className="font-normal text-mb-text-2">{recentWritings.length}개</span>}</h3>
             {recentWritings.length === 0
                 ? <p className="px-4 pb-5 pt-2 text-sm text-mb-text-2 md:px-5">아직 쓴 글이 없습니다</p>
                 : (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { auditNotes, auditSentence } from './auditLabels'
 import { formatDuration, formatElapsed, formatGaugeValue, formatRunMoment, triggerText } from './jobLabels'
-import { addDays, daysBetween, formatShortDate, formatVisitDay, signupSentence, suspensionUntilText } from './userLabels'
+import { addDays, daysBetween, formatShortDate, formatVisitDay, signupSentence, suspensionUntilText, visitSeries } from './userLabels'
 
 const text = (pieces) => pieces.map((piece) => piece.text ?? piece.label ?? piece.user?.username).join('')
 const someone = { id: 7, username: 'someone' }
@@ -39,6 +39,12 @@ describe('userLabels', () => {
         expect(addDays('2026-11-30', 1)).toBe('2026-12-01')
         expect(daysBetween('2025-12-31', '2026-01-02')).toBe(2)
         expect(formatShortDate('2025-11-30T10:00:00', 2026)).toBe('2025.11.30')
+    })
+
+    it('목록 방문 막대는 방문 1, 안 옴 0, 기록 전은 빈칸', () => {
+        const window = { from: '2026-11-29', to: '2026-12-03', since: '2026-11-30' }
+        expect(visitSeries(window, ['2026-12-01', '2026-12-03'])).toEqual([null, 0, 1, 0, 1])
+        expect(visitSeries({ ...window, since: null }, [])).toEqual([null, null, null, null, null])
     })
 
     it('가입 경로 문장과 정지 기한', () => {

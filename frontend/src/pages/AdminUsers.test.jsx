@@ -49,8 +49,19 @@ const detail = (patch = {}) => ({
     suspendedUntil: null,
     suspensionReason: null,
     account: { emailMasked: 'so***@gmail.com', emailVerified: true, hasPassword: false, identities: [], onboardedAt: null, termsAgreedAt: null, activeSessions: 2 },
-    visits: { lastVisitDate: '2026-12-02', from: '2026-11-04', to: '2026-12-03', dates: ['2026-12-01', '2026-12-02'], visitsSince: '2026-11-20' },
+    visits: { lastVisitDate: '2026-12-02', from: '2026-06-08', to: '2026-12-03', dates: ['2026-12-01', '2026-12-02'], visitsSince: '2026-11-20' },
     activity: { reviews: 4, posts: 1, comments: 2, lists: 0, listens: 0, followers: 3, following: 5 },
+    // 12주, 오래된 주부터. 마지막 주에만 평가 2·댓글 1
+    weeklyActivity: Array.from({ length: 12 }, (_, index) => ({
+        weekStart: new Date(Date.UTC(2026, 8, 14 + index * 7)).toISOString().slice(0, 10),
+        reviews: index === 11 ? 2 : 0,
+        posts: 0,
+        comments: index === 11 ? 1 : 0,
+        lists: 0,
+        listens: 0,
+        followers: 0,
+    })),
+    digActions: { save: 2, skip: 1, rate: 0 },
     recentWritings: [],
     reports: { received: 0, hidden: 0, dismissed: 0, recent: [] },
     auditLogs: [],
@@ -61,18 +72,28 @@ describe('AdminUsersPage', () => {
     beforeEach(() => api.get.mockReset())
 
     it('주소 조건으로 요청하고 행 전체가 상세 링크', async () => {
-        api.get.mockResolvedValue({ data: { items: [row(7, { status: 'SUSPENDED', suspendedUntil: '2026-12-10T10:00:00' })], page: 0, size: 20, totalElements: 1, totalPages: 1 } })
+        api.get.mockResolvedValue({
+            data: {
+                items: [row(7, { status: 'SUSPENDED', suspendedUntil: '2026-12-10T10:00:00', lastVisitDate: '2026-12-02', recentVisits: ['2026-11-30', '2026-12-02'] })],
+                page: 0,
+                size: 20,
+                totalElements: 1,
+                totalPages: 1,
+                visits: { from: '2026-11-04', to: '2026-12-03', since: '2026-11-20' },
+            },
+        })
 
         renderWithProviders(<AdminUsersPage />, { route: '/admin/users?status=SUSPENDED&sort=REPORTS', user: ADMIN })
 
         const link = await screen.findByRole('link', { name: /user7/ })
         expect(link).toHaveAttribute('href', '/admin/users/7')
         expect(within(link).getByText('정지 중 · 12월 10일까지')).toBeInTheDocument()
+        expect(within(link).getByText(', 최근 30일 중 2일 방문')).toBeInTheDocument()
         expect(api.get.mock.calls[0][0]).toBe('/api/admin/users?status=SUSPENDED&sort=REPORTS&page=0&size=20')
     })
 
     it('검색 결과가 없으면 검색어와 지우기', async () => {
-        api.get.mockResolvedValue({ data: { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 } })
+        api.get.mockResolvedValue({ data: { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visits: { from: '2026-11-04', to: '2026-12-03', since: null } } })
 
         renderWithProviders(<AdminUsersPage />, { route: '/admin/users?q=nobody', user: ADMIN })
 
@@ -99,7 +120,15 @@ describe('AdminUserDetailPage', () => {
         expect(screen.getByRole('button', { name: '모든 기기에서 로그아웃' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '이용 정지' })).toBeInTheDocument()
         expect(screen.getByText('14일 중 2일 방문')).toBeInTheDocument()
+        expect(screen.getByText('· 최근 30일 2일', { exact: false })).toBeInTheDocument()
+        expect(screen.getByText('월별 방문한 날: 11월 0일, 12월 2일')).toBeInTheDocument()
         expect(screen.getByText('받은 신고가 없습니다')).toBeInTheDocument()
+        // 합계 카드, 팔로잉은 팔로워 카드 아래 한 줄
+        expect(screen.getAllByText('평가·리뷰').length).toBeGreaterThan(0)
+        expect(screen.getByText('팔로잉 5명')).toBeInTheDocument()
+        expect(screen.getByText('3곡 · 담음 2/3')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: '주별 작성' })).toBeInTheDocument()
+        expect(screen.getByText('최근 12주 3개')).toBeInTheDocument()
     })
 
     it('탈퇴 회원은 동작 대신 안내 한 줄', async () => {
