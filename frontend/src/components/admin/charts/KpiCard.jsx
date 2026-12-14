@@ -27,10 +27,14 @@ function Delta({ change, previous, unit, compareLabel, goodWhen }) {
     )
 }
 
+// 휴대폰 열 수는 rem 최소 폭으로 정함. 평소엔 2·3열 그대로, 글자를 키우면 숫자가 칸을 넘기 전에 열이 줄어듦
+const UP_TO_TWO = 'grid-cols-[repeat(auto-fit,minmax(min(100%,max(7rem,calc((100%_-_2px)/2))),1fr))]'
+const UP_TO_THREE = 'grid-cols-[repeat(auto-fit,minmax(min(100%,max(5.5rem,calc((100%_-_4px)/3))),1fr))]'
+
 const GRID_COLUMNS = {
-    3: 'grid-cols-3',
-    4: 'grid-cols-2 md:grid-cols-4',
-    6: 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6',
+    3: UP_TO_THREE,
+    4: `${UP_TO_TWO} md:grid-cols-4`,
+    6: `${UP_TO_TWO} md:grid-cols-3 xl:grid-cols-6`,
 }
 
 // 카드들을 회색 타일 하나에 담아 흰 2px 틈으로 나눔(StatTriplet panel과 같은 짜임). 스파크라인이 줄마다 바닥에 맞도록 칸 높이를 맞춤
@@ -64,7 +68,7 @@ export default function KpiCard({
         <>
             <span className="block text-sm text-mb-text-2">{label}</span>
             <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-stat font-bold leading-tight text-mb-text proportional-nums">
+                <span className="whitespace-nowrap text-stat font-bold leading-tight text-mb-text proportional-nums">
                     {value == null ? '—' : <RollingNumber value={formatCount(value)} />}
                     {value != null && unit && <span className="ml-0.5 text-sm font-normal text-mb-text-2">{unit}</span>}
                 </span>

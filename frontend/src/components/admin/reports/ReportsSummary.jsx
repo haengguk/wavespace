@@ -54,7 +54,7 @@ function SummaryKpis({ data }) {
                 unit={waiting.unit}
                 note={data.oldestPendingAt ? `${formatMonthDayTime(data.oldestPendingAt)} 접수` : '대기 중인 신고 없음'}
             />
-            <div className="col-span-2 bg-[var(--mb-fill)] px-4 py-4 md:col-span-4 md:px-5">
+            <div className="col-span-full bg-[var(--mb-fill)] px-4 py-4 md:px-5">
                 {within.of > 0 ? (
                     <Meter
                         label="첫 신고부터 24시간 안에 처리"

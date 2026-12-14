@@ -24,7 +24,7 @@ function saveRateCard(share) {
 export function DigKpis({ data }) {
     const { week, judgements, saveShare, neighborPairs, range } = data
     const saveRate = saveRateCard(saveShare)
-    const cell = 'col-span-2 bg-[var(--mb-fill)] px-4 py-4 md:px-5'
+    const cell = 'col-span-full bg-[var(--mb-fill)] px-4 py-4 md:col-span-2 md:px-5'
     return (
         <KpiGrid>
             <KpiCard

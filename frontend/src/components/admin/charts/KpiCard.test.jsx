@@ -12,6 +12,14 @@ describe('KpiCard', () => {
         expect(screen.getByText(/이전 30일 0명보다 6명 늘어남/)).toHaveClass('sr-only')
     })
 
+    it('값과 단위는 숫자 중간에서 줄바꿈하지 않는 한 덩어리', () => {
+        const { container } = render(<KpiCard label="평균 별점" value={1284} unit="건" />)
+
+        const value = container.querySelector('.text-stat')
+        expect(value).toHaveClass('whitespace-nowrap')
+        expect(value).toHaveTextContent('1,284건')
+    })
+
     it('이전 값이 10 이상이면 백분율로 줄어듦', () => {
         render(<KpiCard label="평가·리뷰" value={88} previous={100} />)
 

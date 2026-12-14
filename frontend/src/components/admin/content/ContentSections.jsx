@@ -54,7 +54,7 @@ export function ContentKpis({ data }) {
                 unit={lists.unit}
                 note={publicLists.of > 0 ? `지금 리스트 ${formatCount(publicLists.of)}개 중` : '리스트 없음'}
             />
-            <div className="col-span-2 bg-[var(--mb-fill)] px-4 py-4 md:col-span-4 md:px-5">
+            <div className="col-span-full bg-[var(--mb-fill)] px-4 py-4 md:px-5">
                 {hidden.created > 0 ? (
                     <Meter
                         label="새로 쓴 것 대비 신고로 숨긴 것"

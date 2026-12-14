@@ -36,7 +36,7 @@ function DigActions({ digActions }) {
     const parts = DIG_ACTIONS.map((item, index) => ({ ...item, value: digActions[item.key], tone: categoryTone(index) }))
     const total = parts.reduce((sum, part) => sum + part.value, 0)
     return (
-        <div className="col-span-2 bg-[var(--mb-fill)] px-4 py-4 md:col-span-3 md:px-5 xl:col-span-6">
+        <div className="col-span-full bg-[var(--mb-fill)] px-4 py-4 md:px-5">
             <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                 <span className="text-mb-text">디깅 판단</span>
                 <span className="tabular-nums text-mb-text-2">
