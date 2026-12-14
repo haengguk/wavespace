@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { adminAuditUrl, fetchAuditPage } from '../api/admin'
 import AuditRow from '../components/admin/AuditRow'
+import AuditSummary from '../components/admin/audit/AuditSummary'
 import { AUDIT_ACTION_OPTIONS, auditActionLabel } from '../components/admin/auditLabels'
 import { Button, EmptyState, ErrorNotice, Select, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
@@ -116,7 +117,9 @@ export default function AdminAuditPage() {
         <div className="pt-6">
             <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display">관리 기록</h1>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <AuditSummary className="mt-6" />
+
+            <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Select
                     label="조치"
                     value={filters.action}

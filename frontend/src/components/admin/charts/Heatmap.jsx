@@ -145,7 +145,11 @@ export default function Heatmap({
                         </div>
                         <div aria-hidden="true" className="relative mt-1 h-5 text-sm text-mb-text-2">
                             {columnMarks.map((column) => (
-                                <span key={column} className="absolute top-0 whitespace-nowrap" style={{ left: `${(column / columns) * 100}%` }}>
+                                <span
+                                    key={column}
+                                    className="absolute top-0 whitespace-nowrap"
+                                    style={column === columns - 1 && column > 0 ? { right: 0 } : { left: `${(column / columns) * 100}%` }}
+                                >
                                     {columnLabels[column]}
                                 </span>
                             ))}
