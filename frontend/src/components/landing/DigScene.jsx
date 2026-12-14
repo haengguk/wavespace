@@ -11,7 +11,7 @@ import { DIG_SIZE, digTracks } from './landingData'
 function Tray({ saved, size }) {
     return (
         <div>
-            <p className="text-[15px] font-bold">
+            <p className="text-body font-bold">
                 담은 곡 <span className="tabular-nums">{saved.length}</span>
                 <span className="lv-ink-2 font-medium"> / {size}</span>
             </p>
@@ -39,31 +39,34 @@ function DigPlay({ deck, hintId, total }) {
     const { index, saved, history, done, decide, undo, restart } = deck
     return done ? (
         <div className="lv-swap mx-auto flex max-w-[360px] flex-col items-center text-center" role="status">
-            <p className="text-[32px] font-extrabold tracking-[-0.02em] md:text-[40px]">
+            <p className="text-display-sm font-extrabold tracking-[-0.02em] md:text-display">
                 {saved.length > 0 ? `${saved.length}곡을 담았습니다` : '이번에는 담은 곡이 없습니다'}
             </p>
-            <p className="lv-ink-2 mt-3 break-keep text-[16px] leading-[1.6]">
+            <p className="lv-ink-2 mt-3 break-keep text-base leading-[1.6]">
                 가입하면 내 별점을 바탕으로 매주 새 곡을 골라 드립니다.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={restart} className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-2 rounded-full px-5 text-[16px] font-bold">
+                <button type="button" onClick={restart} className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-2 rounded-full px-5 text-base font-bold">
                     <RotateCcw aria-hidden="true" className="size-4" />
                     다시 해 보기
                 </button>
-                <Link to="/signup" className="lv-press lv-btn lv-focus inline-flex h-12 items-center rounded-full px-6 text-[16px] font-bold">
+                <Link to="/signup" className="lv-press lv-btn lv-focus inline-flex h-12 items-center rounded-full px-6 text-base font-bold">
                     가입하고 디깅 시작하기
                 </Link>
             </div>
         </div>
     ) : (
-        <div className="mx-auto max-w-[280px] sm:max-w-[340px]">
-            <p className="lv-ink-2 mb-3 text-center text-[15px] font-semibold tabular-nums">
-                {Math.min(index + 1, total)} / {total}
-            </p>
-            <DigDeck deck={deck} hintId={hintId} />
-            <p id={hintId} className="sr-only">왼쪽 화살표는 넘기기, 오른쪽 화살표는 담기, 백스페이스는 되돌리기입니다.</p>
-            <div className="mt-6 flex items-center justify-center gap-2">
-                <button type="button" onClick={() => decide('left')} className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-[16px] font-bold">
+        // 단추 세 개는 카드 폭(280px)보다 넓으므로 카드 칸 밖의 줄에 둠
+        <div>
+            <div className="mx-auto max-w-[280px] sm:max-w-[340px]">
+                <p className="lv-ink-2 mb-3 text-center text-body font-semibold tabular-nums">
+                    {Math.min(index + 1, total)} / {total}
+                </p>
+                <DigDeck deck={deck} hintId={hintId} />
+                <p id={hintId} className="sr-only">왼쪽 화살표는 넘기기, 오른쪽 화살표는 담기, 백스페이스는 되돌리기입니다.</p>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                <button type="button" onClick={() => decide('left')} className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-base font-bold">
                     <X aria-hidden="true" className="size-[18px]" strokeWidth={2.5} />
                     넘기기
                 </button>
@@ -71,12 +74,12 @@ function DigPlay({ deck, hintId, total }) {
                     type="button"
                     onClick={undo}
                     disabled={history.length === 0}
-                    className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-4 text-[16px] font-bold disabled:opacity-40"
+                    className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-4 text-base font-bold disabled:opacity-40"
                 >
                     <Undo2 aria-hidden="true" className="size-[18px]" strokeWidth={2.25} />
                     되돌리기
                 </button>
-                <button type="button" onClick={() => decide('right')} className="lv-press lv-btn lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-[16px] font-bold">
+                <button type="button" onClick={() => decide('right')} className="lv-press lv-btn lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-base font-bold">
                     <Plus aria-hidden="true" className="size-[18px]" strokeWidth={2.5} />
                     담기
                 </button>
@@ -99,10 +102,10 @@ export default function DigScene({ tracks }) {
             {/* 휴대폰은 글 → 덱 → 트레이, 데스크톱은 왼쪽에 글과 트레이, 오른쪽에 덱 */}
             <div className="mx-auto grid max-w-[1200px] gap-x-16 gap-y-10 px-5 py-20 [grid-template-areas:'text'_'deck'_'tray'] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:px-10 md:py-28 md:[grid-template-areas:'text_deck'_'tray_deck']">
                 <div className="[grid-area:text] md:self-end">
-                    <h2 id="lv-dig-title" className="break-keep text-[32px] font-extrabold leading-[1.18] tracking-[-0.03em] md:text-[48px]">
-                        한 장씩 넘기며<br />디깅하세요
+                    <h2 id="lv-dig-title" className="break-keep text-display-sm font-extrabold leading-[1.18] tracking-[-0.03em] md:text-display-lg">
+                        한 장씩 넘기며<br />디깅하세요.
                     </h2>
-                    <p className="lv-ink-2 mt-4 max-w-[28rem] break-keep text-[17px] leading-[1.65]">
+                    <p className="lv-ink-2 mt-4 max-w-[28rem] break-keep text-lead leading-[1.65]">
                         오른쪽으로 넘기면 담고, 왼쪽으로 넘기면 지나갑니다. 카드를 넘길 때마다 바탕이 다음 곡의 색으로 바뀝니다.
                     </p>
                 </div>

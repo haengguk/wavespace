@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import LandingCover from './LandingCover'
-import { subjectLine } from './landingData'
+import { stripTracks, subjectLine } from './landingData'
 import usePreviewToggle from './usePreviewToggle'
-import { stripTracks } from './landingData'
 
 // 올리거나 초점이 온 커버에서 멀수록 덜 들림(14 → 7 → 3px)
 const LIFT = [14, 7, 3]
@@ -59,16 +58,16 @@ export default function ClosingScene({ tracks }) {
                     ))}
                 </ul>
             )}
-            <h2 id="lv-close-title" className="mx-auto mt-14 max-w-[16em] break-keep text-[36px] font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:mt-20 md:text-[60px]">
-                오늘 들은 한 곡부터<br />남겨 보세요
+            <h2 id="lv-close-title" className="mx-auto mt-14 max-w-[16em] break-keep text-display-md font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:mt-20 md:text-display-xl">
+                오늘 들은 한 곡부터<br />남겨 보세요.
             </h2>
             <Link
                 to="/signup"
-                className="lv-press mt-10 inline-flex h-[58px] items-center rounded-full bg-mb-accent px-9 text-[18px] font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                className="lv-press mt-10 inline-flex h-[58px] items-center rounded-full bg-mb-accent px-9 text-lg font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
             >
                 지금 시작하기
             </Link>
-            <p className="mt-4 text-[15px] text-mb-text-2">구글 · 네이버 · 카카오로 바로 시작할 수 있습니다.</p>
+            <p className="mt-4 text-body text-mb-text-2">구글 · 네이버 · 카카오로 바로 시작할 수 있습니다.</p>
         </section>
     )
 }

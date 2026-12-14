@@ -1,20 +1,15 @@
 import { useState } from 'react'
 import SegmentedControl from '../ui/SegmentedControl'
-import { ConcertLink, SetlistCard } from './LiveCards'
 import ListMorph from './ListMorph'
+import LiveCard from './LiveCard'
 import PostCard from './PostCard'
 import RatingCard from './RatingCard'
+import VisualSkeleton from './VisualSkeleton'
 
 const VIEWS = [
     { key: 'fan', label: '부채꼴' },
     { key: 'list', label: '순위 목록' },
 ]
-
-// 패널 색과 같은 곡을 먼저, 순위에 없으면 미리듣기가 있는 앞쪽 곡
-const pick = (tracks, title) => tracks.find((track) => track.title === title)
-    ?? tracks.find((track) => track.previewUrl)
-    ?? tracks[0]
-    ?? null
 
 function ListVisual({ tracks }) {
     const [view, setView] = useState('fan')
@@ -26,25 +21,18 @@ function ListVisual({ tracks }) {
     )
 }
 
-function LiveVisual({ tracks, concert }) {
-    return (
-        <div className="flex flex-col gap-3">
-            {concert && <ConcertLink concert={concert} />}
-            <SetlistCard tracks={tracks} lead={pick(tracks, 'Superpowers')} />
-        </div>
-    )
-}
-
-// 기능 탭 오른쪽. 패널마다 실제로 동작하는 부품 하나
-export default function FeatureVisual({ panel, tracks, concert }) {
-    const record = pick(tracks, 'Shivers')
-    const post = pick(tracks, 'Tom and Jerry')
-    return (
-        <div className="px-5 pb-8 sm:px-8 md:py-14 md:pl-0 md:pr-12 lg:pr-14">
-            {panel.key === 'record' && record && <RatingCard key={record.id} track={record} />}
-            {panel.key === 'list' && <ListVisual tracks={tracks} />}
-            {panel.key === 'community' && post && <PostCard track={post} />}
-            {panel.key === 'live' && <LiveVisual tracks={tracks} concert={concert} />}
-        </div>
-    )
+// 기능 탭 그림. 패널마다 실제로 동작하는 부품 하나(별점 분포·리스트 전환·글 카드·공연과 세트리스트)
+export default function FeatureVisual({ panel, picks, tracks, concert }) {
+    if (tracks.length === 0) return <VisualSkeleton />
+    if (panel.key === 'record') return picks.record ? <RatingCard key={picks.record.id} track={picks.record} /> : null
+    if (panel.key === 'list') return <ListVisual tracks={picks.list} />
+    if (panel.key === 'community') {
+        return picks.community ? (
+            <div>
+                <PostCard track={picks.community} />
+                <p className="mt-3 text-sm text-mb-text-2">글쓴이와 문구는 예시입니다. 곡과 미리듣기는 실제입니다.</p>
+            </div>
+        ) : null
+    }
+    return <LiveCard tracks={tracks} concert={concert} lead={picks.live} />
 }

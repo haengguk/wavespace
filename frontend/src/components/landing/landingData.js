@@ -1,5 +1,4 @@
-import { CalendarDays, Heart, ImagePlus, ListMusic, ListOrdered, MessageCircle, MessagesSquare, Music2, Pin, PlayCircle, Star, Ticket } from 'lucide-react'
-import { contrastRatio, fromOklch, parseHex, toHex, toOklch } from '../../utils/coverTone'
+import { ListMusic, MessagesSquare, Star, Ticket } from 'lucide-react'
 
 // 랜딩 데이터 주소와 큐레이션. 곡·커버·미리듣기·평점·공연·세트리스트는 실제 공개 API, 글과 취향 표의 이름·별점은 예시
 export const SONGS_URL = '/api/rankings?type=SONG&size=20'
@@ -43,10 +42,10 @@ const fill = (picked, pool, size) => {
     return out.slice(0, size)
 }
 
-// 히어로 무대 아홉 장. 가운데부터 오른쪽·왼쪽 번갈아(0, 1, -1, 2, -2 …) 1위가 가운데
+// 히어로 무대 아홉 장. 미리듣기 되는 곡 먼저. 가운데부터 오른쪽·왼쪽 번갈아(0, 1, -1, 2, -2 …) 앞 순위가 가운데
 const STAGE_SIZE = 9
 export const stageOffsets = (count) => Array.from({ length: count }, (_, index) => (index === 0 ? 0 : (index % 2 === 1 ? 1 : -1) * Math.ceil(index / 2)))
-export const stageTracks = (tracks) => fill([], tracks, STAGE_SIZE)
+export const stageTracks = (tracks) => fill(playable(tracks), tracks, STAGE_SIZE)
 
 // 디깅 덱이 피하는 네 곡. 기록 탭 별점 카드 곡(Shivers)과 순위 앞쪽 곡이 덱 첫 장에 겹치지 않게
 const DIG_SKIP_TITLES = ['Shivers', 'Karma Police', 'Yellow', "Can't Stop"]
@@ -73,7 +72,7 @@ export const stripTracks = (tracks) => fill(tracks.slice(-STRIP_SIZE).reverse(),
 
 const cover = (path) => `https://is1-ssl.mzstatic.com/image/thumb/${path}/100x100bb.jpg`
 
-// 기능 탭 패널 색을 정하는 곡 커버. 인기 곡 다수가 무채색 커버라 색이 갈리는 곡으로 고정
+// 순위 응답이 오기 전 탭 색. 오른쪽 그림에 세울 곡과 같은 커버
 const COVERS = {
     shivers: cover('Music125/v4/c5/d8/c6/c5d8c675-63e3-6632-33db-2401eabe574d/190296491412.jpg'),
     divide: cover('Music115/v4/15/e6/e8/15e6e8a4-4190-6a8b-86c3-ab4a51b88288/190295851286.jpg'),
@@ -81,70 +80,63 @@ const COVERS = {
     superpowers: cover('Music126/v4/24/4f/ec/244fec58-ea20-e0b0-eea6-e06c6aff948b/23UMGIM14483.rgb.jpg'),
 }
 
+// 기능 탭. 문구는 실제 기능 그대로(지어낸 수치 없음), 제목은 모두 마침표로 끝냄
 export const FEATURES = [
     {
         key: 'record',
         label: '기록',
         icon: Star,
-        accent: COVERS.shivers,
-        lines: ['들은 곡을,', '별점과 한 줄로', '남기세요.'],
+        fallback: COVERS.shivers,
+        title: '들은 날의 별점과 한 줄이 쌓입니다.',
+        text: '0.5점부터 5점까지 반 개 단위로 매기고, 들은 날과 다시 들은 음악을 함께 남깁니다. 리뷰에는 좋아요와 댓글이 이어집니다.',
         more: { to: '/reviews', label: '리뷰 둘러보기' },
-        facts: [
-            { icon: Star, text: '반 개 단위 별점으로 0.5점부터 5점까지 남깁니다.' },
-            { icon: CalendarDays, text: '들은 날과 다시 들은 음악을 함께 기록합니다.' },
-            { icon: MessageCircle, text: '리뷰에는 좋아요와 댓글로 이야기가 이어집니다.' },
-        ],
     },
     {
         key: 'list',
         label: '리스트',
         icon: ListMusic,
-        accent: COVERS.divide,
-        lines: ['좋아하는 곡을 모아,', '한 장의 리스트로', '나누세요.'],
+        fallback: COVERS.divide,
+        title: '순위를 매기거나, 그냥 모아 두거나.',
+        text: '배너 이미지를 올려 꾸미고, 아끼는 리스트는 프로필에 고정해 둡니다.',
         more: { to: '/lists', label: '리스트 둘러보기' },
-        facts: [
-            { icon: ListOrdered, text: '순위를 매기거나 그냥 모아 둘 수 있습니다.' },
-            { icon: ImagePlus, text: '배너 이미지를 올려 리스트를 꾸밉니다.' },
-            { icon: Pin, text: '아끼는 리스트는 프로필에 고정합니다.' },
-        ],
     },
     {
         key: 'community',
         label: '커뮤니티',
         icon: MessagesSquare,
-        accent: COVERS.tomAndJerry,
-        lines: ['곡을 붙여,', '추천하고', '이야기하세요.'],
+        fallback: COVERS.tomAndJerry,
+        title: '추천글에 붙인 곡은 바로 들어 봅니다.',
+        text: '읽는 사람은 글을 떠나지 않고 30초 미리듣기로 곡을 확인합니다. 곡 없이 쓰는 자유글과 댓글로도 이야기가 이어집니다.',
         more: { to: '/community', label: '커뮤니티 둘러보기' },
-        facts: [
-            { icon: Music2, text: '추천글에 곡을 붙이면 바로 30초 미리듣기가 됩니다.' },
-            { icon: MessagesSquare, text: '자유글로 음악 이야기를 나눕니다.' },
-            { icon: Heart, text: '댓글과 좋아요로 대화가 이어집니다.' },
-        ],
     },
     {
         key: 'live',
         label: '공연',
         icon: Ticket,
-        accent: COVERS.superpowers,
-        lines: ['좋아하는 아티스트의', '무대까지', '따라가세요.'],
+        fallback: COVERS.superpowers,
+        title: '다가오는 공연과 지난 세트리스트.',
+        text: '국내 공연 일정은 공연예술통합전산망에서, 그날 부른 곡은 setlist.fm에서 가져와 곡 화면과 이어 둡니다.',
         more: { to: '/concerts', label: '공연 둘러보기' },
-        facts: [
-            { icon: CalendarDays, text: '공연예술통합전산망의 국내 공연 일정을 봅니다.' },
-            { icon: ListMusic, text: 'setlist.fm 세트리스트로 그날 부른 곡을 확인합니다.' },
-            { icon: PlayCircle, text: '세트리스트의 곡을 그 자리에서 미리 듣습니다.' },
-        ],
     },
 ]
 
-const PANEL_BG = parseHex('#f5f5f7')
+const byTitle = (tracks, title) => tracks.find((track) => track.title.toLowerCase().startsWith(title.toLowerCase())) ?? null
+const firstPlayable = (tracks) => tracks.find((track) => track.previewUrl) ?? tracks[0] ?? null
 
-// 패널 제목 첫 줄 색. 커버 머리 색이 회색 타일 위에서 4.5:1에 못 미치면 같은 색조로 어둡게
-export function accentInk(hex) {
-    let rgb = parseHex(hex)
-    let { L, C, h } = toOklch(rgb)
-    for (let step = 0; step < 30 && contrastRatio(rgb, PANEL_BG) < 4.5; step += 1) {
-        L = Math.max(0, L - 0.03)
-        rgb = fromOklch({ L, C, h })
+// 기능 탭마다 오른쪽에 세울 곡. 리스트는 다섯 장 중 가운데(부채 맨 앞)에 Perfect(÷)
+export const featurePicks = (tracks) => {
+    const perfect = byTitle(tracks, 'Perfect')
+    const rest = tracks.filter((track) => track !== perfect).slice(0, perfect ? 4 : 5)
+    return {
+        record: byTitle(tracks, 'Shivers') ?? firstPlayable(tracks),
+        list: perfect ? [...rest.slice(0, 2), perfect, ...rest.slice(2)] : rest,
+        community: byTitle(tracks, 'Tom and Jerry') ?? firstPlayable(tracks),
+        live: byTitle(tracks, 'Superpowers') ?? tracks[0] ?? null,
     }
-    return toHex(rgb)
+}
+
+// 탭 색은 그림 맨 앞 곡 커버에서. 순위가 오기 전에는 같은 곡의 고정 커버
+export const featureAccent = (panel, picks) => {
+    const track = panel.key === 'list' ? picks.list[Math.floor(picks.list.length / 2)] : picks[panel.key]
+    return track?.cover ?? panel.fallback
 }

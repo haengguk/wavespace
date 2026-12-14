@@ -18,7 +18,7 @@ function Stamp({ dir, leaving = false }) {
     return (
         <span
             aria-hidden="true"
-            className={`mb-dig-stamp pointer-events-none absolute top-4 rounded-full px-3.5 py-1 text-[15px] font-bold ${stamp.className}`}
+            className={`mb-dig-stamp pointer-events-none absolute top-4 rounded-full px-3.5 py-1 text-body font-bold ${stamp.className}`}
             style={{ opacity: leaving ? 'var(--leave-label, 1)' : stamp.opacity }}
         >
             {stamp.label}
@@ -36,8 +36,8 @@ function Card({ track, front }) {
             <LandingCover src={track.cover} px={600} eager={front} className="aspect-square w-full rounded-[14px]" />
             <div className="mt-3 flex items-center gap-3 px-1 pb-1">
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-[17px] font-bold">{track.title}</p>
-                    <p className="truncate text-[15px] text-mb-text-2">{track.artist}{meta && ` · ${meta}`}</p>
+                    <p className="truncate text-lead font-bold">{track.title}</p>
+                    <p className="truncate text-body text-mb-text-2">{track.artist}{meta && ` · ${meta}`}</p>
                 </div>
                 {front && <PreviewButton track={track} size={44} />}
             </div>

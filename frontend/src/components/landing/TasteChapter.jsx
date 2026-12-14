@@ -44,13 +44,13 @@ function TasteCompare({ tracks, inView }) {
     const percent = useCountUp(target, inView && rows.length > 0)
 
     return (
-        <div className="rounded-[22px] bg-white p-4 sm:p-7">
-            <table className="w-full table-fixed text-[14px] sm:text-[15px]">
-                <caption className="pb-4 text-left text-[15px] font-bold text-mb-text">
+        <div className="mb-tile rounded-[28px] p-4 sm:p-7">
+            <table className="w-full table-fixed text-sm sm:text-body">
+                <caption className="pb-4 text-left text-body font-bold text-mb-text">
                     {POST.author}님과 같이 평가한 아티스트 {rows.length}팀
                 </caption>
                 <thead>
-                    <tr className="text-[14px] font-semibold text-mb-text-2">
+                    <tr className="text-sm font-semibold text-mb-text-2">
                         <th scope="col" className="pb-2 text-left font-semibold">아티스트</th>
                         {/* 휴대폰은 아바타를 빼 아티스트 이름 칸을 넓힘 */}
                         <th scope="col" className="w-[50px] pb-2 text-right font-semibold sm:w-[76px]">
@@ -70,7 +70,7 @@ function TasteCompare({ tracks, inView }) {
                 </thead>
                 <tbody>
                     {rows.map(({ track, mine, theirs, gap }) => (
-                        <tr key={track.artist} className="border-t border-[#e8e8ed]">
+                        <tr key={track.artist} className="border-t border-mb-border">
                             <th scope="row" className="py-2.5 text-left font-semibold text-mb-text">
                                 <span className="flex min-w-0 items-center gap-2.5">
                                     <LandingCover src={track.cover} px={100} className="hidden size-9 shrink-0 rounded-[8px] sm:block" />
@@ -84,51 +84,48 @@ function TasteCompare({ tracks, inView }) {
                     ))}
                 </tbody>
             </table>
-            <div className="mt-4 flex items-end justify-between gap-4 border-t border-[#e8e8ed] pt-5">
+            <div className="mt-4 flex items-end justify-between gap-4 border-t border-mb-border pt-5">
                 <div>
-                    <p className="text-[14px] font-semibold text-mb-text-2">별점 차 평균</p>
-                    <p className="mt-1 text-[20px] font-extrabold tabular-nums text-mb-text">{averageGap.toFixed(1)}점</p>
+                    <p className="text-sm font-semibold text-mb-text-2">별점 차 평균</p>
+                    <p className="mt-1 text-section font-extrabold tabular-nums text-mb-text">{averageGap.toFixed(1)}점</p>
                 </div>
                 <div className="text-right">
-                    <p className="text-[14px] font-semibold text-mb-text-2">취향 일치</p>
-                    <p className="text-[44px] font-extrabold leading-none tracking-[-0.03em] text-mb-text tabular-nums">{percent}%</p>
+                    <p className="text-sm font-semibold text-mb-text-2">취향 일치</p>
+                    <p className="text-display-lg font-extrabold leading-none tracking-[-0.03em] text-mb-text tabular-nums">{percent}%</p>
                 </div>
             </div>
-            <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-full bg-[#e8e8ed]">
+            <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-full bg-mb-surface-2">
                 <div className="h-full rounded-full bg-mb-text" style={{ width: `${percent}%` }} />
             </div>
         </div>
     )
 }
 
-// 취향 이웃 소개 장. 일치율이 어디서 나오는지 표로 먼저 보이고, 화면에 들어오면 숫자가 오름
+// 취향 이웃 소개 장. 앞 두 장(좌우 나눔)과 달리 가운데 한 줄로 쌓아 표를 넓게. 화면에 들어오면 일치율이 오름
 export default function TasteChapter({ tracks }) {
     const [ref, inView] = useInView({ threshold: 0.5 })
 
     return (
         <section id="taste" aria-labelledby="lv-taste-title" className="scroll-mt-16 px-5 py-24 md:px-10 md:py-36">
-            <div className="mx-auto max-w-[1200px]">
-                <Reveal as="h2" id="lv-taste-title" className="break-keep text-[34px] font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-[56px]">
+            <div className="mx-auto max-w-[720px] text-center">
+                <Reveal as="h2" id="lv-taste-title" className="break-keep text-display-sm font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-display-xl">
                     취향이 닮은 사람을,<br />별점이 찾아 줍니다.
                 </Reveal>
-                <Reveal className="mt-10 grid gap-8 rounded-[32px] bg-[#f5f5f7] p-5 sm:p-8 md:mt-14 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center md:gap-12 md:p-14">
-                    <div className="px-2 pt-3 sm:p-0">
-                        <h3 className="break-keep text-[24px] font-extrabold leading-[1.3] tracking-[-0.02em] text-mb-text md:text-[28px]">
-                            같은 아티스트, 비슷한 별점.
-                        </h3>
-                        <p className="mt-3 max-w-[28rem] break-keep text-[16px] leading-[1.65] text-[#52525b]">
-                            같이 평가한 아티스트가 다섯 팀 이상인 사람과 별점 차이를 견줘 취향 일치도를 계산합니다. 차이가 작을수록 일치율이 높아지고, 닮은 사람의 기록이 나의 다음 곡이 됩니다.
-                        </p>
+                <p className="mx-auto mt-5 max-w-[34rem] break-keep text-lead leading-[1.65] text-mb-text-2">
+                    같이 평가한 아티스트가 다섯 팀 이상인 사람과 별점 차이를 견줘 취향 일치도를 계산합니다. 차이가 작을수록 일치율이 높아지고, 닮은 사람의 기록이 나의 다음 곡이 됩니다.
+                </p>
+                <Reveal className="mt-10 text-left md:mt-14">
+                    <div ref={ref}>
+                        <TasteCompare tracks={tracks} inView={inView} />
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <p className="text-sm text-mb-text-2">이름과 별점은 예시입니다. 일치율은 실제 계산 방식으로 구했습니다.</p>
                         <Link
                             to="/members"
-                            className="lv-press mt-7 inline-flex h-12 items-center rounded-full bg-[#e8e8ed] px-6 text-[16px] font-bold text-mb-text hover:bg-[#dcdce1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                            className="lv-press inline-flex h-11 items-center rounded-full bg-mb-surface-2 px-5 text-body font-bold text-mb-text hover:bg-mb-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
                         >
                             회원 둘러보기
                         </Link>
-                    </div>
-                    <div ref={ref}>
-                        <TasteCompare tracks={tracks} inView={inView} />
-                        <p className="mt-3 px-2 text-[14px] text-mb-text-2 sm:px-0">이름과 별점은 예시입니다. 일치율은 실제 계산 방식으로 구했습니다.</p>
                     </div>
                 </Reveal>
             </div>

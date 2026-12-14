@@ -41,6 +41,7 @@ const SETLIST = {
     artist: { name: 'Daniel Caesar' },
     venueName: 'Adidas Arena',
     cityName: 'Paris',
+    url: 'https://www.setlist.fm/setlist/daniel-caesar/2026/adidas-arena-paris-dc2.html',
     sets: [{ songs: [{ name: 'Rain Down', itunesTrackId: 601, imageUrl: 'https://example.test/601/100x100bb.jpg', previewUrl: 'https://example.test/601.m4a' }] }],
 }
 
@@ -103,20 +104,23 @@ describe('BrandLandingPage', () => {
         expect(await screen.findByRole('group', { name: '지금 인기 곡 커버. 누르면 30초 미리듣기' })).toBeInTheDocument()
 
         const intro = screen.getByRole('region', { name: 'Wavespace 소개' })
-        expect(intro).toHaveTextContent('남긴 기록이 쌓일수록, 다음에 들을 곡과 취향이 닮은 사람이 보입니다.')
+        expect(intro).toHaveTextContent('남긴 별점이 쌓일수록 매주 디깅에는 처음 듣는 곡이 채워지고, 같은 아티스트를 비슷하게 평가한 사람이 보입니다.')
+        // 제목은 모두 마침표로 끝남
+        expect(screen.getByRole('heading', { level: 2, name: /오늘 들은 한 곡부터\s*남겨 보세요\./ })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '지금 시작하기' })).toHaveAttribute('href', '/signup')
 
         await screen.findAllByRole('button', { name: /30초 미리듣기$/ })
         expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/users'))).toBe(false)
     })
 
-    it('기능 탭 넷(기록·리스트·커뮤니티·공연)은 패널마다 실제로 동작하는 부품을 보여 줌', async () => {
+    it('기능 탭 넷은 한 줄 제목·설명과 실제로 동작하는 부품을 보이고, 예시 안내는 커뮤니티 탭에만', async () => {
         const { events } = renderPage()
         const features = within(document.getElementById('features'))
         const panel = () => within(screen.getByRole('tabpanel'))
 
         expect(features.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['기록', '리스트', '커뮤니티', '공연'])
-        expect(features.getByText('커뮤니티 글의 글쓴이와 문구는 예시입니다.')).toBeInTheDocument()
+        expect(panel().getByRole('heading', { level: 3 })).toHaveTextContent('들은 날의 별점과 한 줄이 쌓입니다.')
+        expect(features.queryByText(/글쓴이와 문구는 예시입니다/)).not.toBeInTheDocument()
 
         expect(await panel().findByText('평균 4.3점, 평가 3개', {}, { timeout: 5000 })).toBeInTheDocument()
         await events.click(panel().getByRole('radio', { name: '3.5점' }))
@@ -127,7 +131,8 @@ describe('BrandLandingPage', () => {
         expect(panel().getByRole('radio', { name: '순위 목록' })).toHaveAttribute('aria-checked', 'true')
 
         await events.click(features.getByRole('tab', { name: '커뮤니티' }))
-        expect(panel().getByText('lowtide')).toBeInTheDocument()
+        expect(await panel().findByText('lowtide')).toBeInTheDocument()
+        expect(panel().getByText('글쓴이와 문구는 예시입니다. 곡과 미리듣기는 실제입니다.')).toBeInTheDocument()
         expect(panel().getByText('Tom and Jerry')).toBeInTheDocument()
         await events.click(panel().getByRole('button', { name: '좋아요' }))
         expect(panel().getByRole('button', { name: '좋아요 취소' })).toHaveAttribute('aria-pressed', 'true')
@@ -136,13 +141,24 @@ describe('BrandLandingPage', () => {
         expect(panel().getByRole('link', { name: /겨울 밤 공연/ })).toHaveAttribute('href', '/concerts/PF1')
         expect(await panel().findByText('Rain Down')).toBeInTheDocument()
         expect(panel().getByRole('link', { name: '세트리스트 전체 보기' })).toHaveAttribute('href', '/setlists/dc2')
+        expect(panel().getByRole('link', { name: 'Daniel Caesar setlist on setlist.fm' })).toHaveAttribute('href', SETLIST.url)
+
+        // 이전·다음 단추와 방향키도 네 탭을 돎
+        await events.click(features.getByRole('button', { name: '다음 기능: 기록' }))
+        expect(features.getByRole('tab', { name: '기록' })).toHaveAttribute('aria-selected', 'true')
+        await events.keyboard('{ArrowLeft}')
+        expect(features.getByRole('tab', { name: '기록' })).toHaveAttribute('aria-selected', 'true')
+        features.getByRole('tab', { name: '기록' }).focus()
+        await events.keyboard('{ArrowLeft}')
+        expect(features.getByRole('tab', { name: '공연' })).toHaveAttribute('aria-selected', 'true')
     })
 
     it('디깅 장면은 담기·되돌리기가 순번과 담은 곡 칸에 반영됨', async () => {
         const { events } = renderPage()
+        // 첫 화면 아래 장은 따로 받으므로 제목이 보일 때까지 기다림
+        expect(await screen.findByRole('heading', { name: /한 장씩 넘기며\s*디깅하세요\./ })).toBeInTheDocument()
         const dig = within(document.getElementById('dig'))
 
-        expect(dig.getByRole('heading', { name: /한 장씩 넘기며\s*디깅하세요/ })).toBeInTheDocument()
         expect(await dig.findByRole('article', { name: 'John Mayer · Tom and Jerry' })).toBeInTheDocument()
         expect(dig.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
@@ -157,9 +173,8 @@ describe('BrandLandingPage', () => {
     it('취향 찾기 장은 아티스트별 두 사람 별점과 차이를 보이고, 실제 계산식대로 일치율이 88%까지 오름', async () => {
         vi.stubGlobal('IntersectionObserver', VisibleObserver)
         renderPage()
+        const table = within(await screen.findByRole('table', { name: 'lowtide님과 같이 평가한 아티스트 5팀' }))
         const taste = within(document.getElementById('taste'))
-
-        const table = within(await taste.findByRole('table', { name: 'lowtide님과 같이 평가한 아티스트 5팀' }))
         expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['아티스트', '나', 'lowtide', '차이'])
         const rows = table.getAllByRole('row').slice(1)
         expect(rows).toHaveLength(5)

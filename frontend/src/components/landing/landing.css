@@ -5,11 +5,12 @@
 }
 
 .lv-root ::selection {
-  background: #111111;
-  color: #ffffff;
+  background: var(--mb-text);
+  color: var(--mb-bg);
 }
 
 /* 커버 색 면. 머리 변수를 등록한 색 변수로 옮겨 바탕·글자·단추가 함께 450ms로 넘어감(등록 안 한 변수는 즉시 바뀜) */
+/* 등록 변수 초기값은 var()를 받지 않아 토큰 값을 그대로 적음 */
 @property --lv-bg { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
 @property --lv-ink { syntax: '<color>'; inherits: true; initial-value: #111111; }
 @property --lv-ink-2 { syntax: '<color>'; inherits: true; initial-value: #52525b; }
@@ -36,7 +37,7 @@
 .lv-fill:hover { background-color: color-mix(in srgb, var(--lv-fill), var(--lv-ink) 8%); }
 
 .lv-focus:focus-visible {
-  outline: 2px solid var(--lv-ink, #111111);
+  outline: 2px solid var(--lv-ink, var(--mb-text));
   outline-offset: 3px;
 }
 
@@ -76,7 +77,6 @@
     )
     rotateY(calc(var(--i) * -10deg * var(--p)))
     rotateZ(calc(var(--i) * 2.2deg * (1 - var(--p))));
-  will-change: transform;
 }
 @media (max-width: 639px) {
   .lv-stage-slot[data-far] { display: none; }
@@ -89,7 +89,7 @@
   box-shadow: 0 22px 40px -22px rgba(0, 0, 0, 0.45);
 }
 .lv-stage-btn[aria-pressed='true'] .lv-stage-cover {
-  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #111111, 0 26px 44px -22px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 3px var(--mb-bg), 0 0 0 5px var(--mb-text), 0 26px 44px -22px rgba(0, 0, 0, 0.5);
 }
 .lv-stage-play {
   opacity: 0;
@@ -99,6 +99,10 @@
 .lv-stage-btn:focus-visible .lv-stage-play { opacity: 1; transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .lv-stage-btn:hover .lv-stage-play { opacity: 1; transform: none; }
+}
+/* 올릴 수 없는 터치 기기는 가운데 커버에 재생 단서를 처음부터 보임 */
+@media (hover: none) {
+  .lv-stage-slot[data-center] .lv-stage-play { opacity: 1; transform: none; }
 }
 
 /* 고른 곡 커버 색 광원 하나. 고르기 전에는 없음 */
@@ -122,7 +126,7 @@
   border-radius: 10px;
 }
 
-/* 기능 탭: 패널 색 변수만 옮기고 바탕은 칠하지 않는 묶음(알약·사실 타일이 씀). 등록 변수라 패널을 바꿀 때 450ms로 넘어감 */
+/* 기능 탭: 패널 색 변수만 옮기고 바탕은 칠하지 않는 묶음(고른 알약이 씀). 등록 변수라 패널을 바꿀 때 450ms로 넘어감 */
 .lv-toned {
   --lv-bg: var(--mb-cover);
   --lv-ink: var(--mb-on-cover);
@@ -138,12 +142,9 @@
   color: var(--lv-ink);
 }
 
-/* 패널 사실 타일 아이콘 */
-.lv-fact svg { width: 30px; height: 30px; }
-
 /* 소개 문단. 단어마다 --i번째, 전체 --n개. 진행도만큼 회색 → 검정 */
 .lv-word {
-  color: color-mix(in srgb, #111111 calc(clamp(0, var(--p, 1) * (var(--n) + 4) - var(--i), 1) * 100%), #c7c7cc);
+  color: color-mix(in srgb, var(--mb-text) calc(clamp(0, var(--p, 1) * (var(--n) + 4) - var(--i), 1) * 100%), var(--mb-text-3));
 }
 
 /* 리스트 탭: 부채 ↔ 순위 목록. 커버 한 장이 두 배치 사이를 스프링으로 옮겨 감 */
@@ -172,6 +173,8 @@
 .lv-morph[data-view='list'] .lv-morph-cover {
   /* 156px 커버를 60px로 줄이면 가운데 기준이라 왼쪽 위가 48px 안쪽으로 들어옴. 순위 숫자 칸(32px) 뒤에 놓음 */
   transform: translate(-16px, calc(var(--row) * 72px - 48px)) scale(0.3846);
+  /* 0.3846배로 줄면 반경도 줄어들므로 키워서 줄어든 모양이 앱 목록 썸네일(8px)과 같게 */
+  border-radius: 21px;
 }
 .lv-morph-row {
   position: absolute;
@@ -194,8 +197,8 @@
   transform: translateY(calc(var(--lift, 0) * -1px));
 }
 
-/* 글 카드 좋아요 */
-.lv-heart[data-on] { color: #e11d48; }
+/* 글 카드 좋아요. 켜짐 색은 앱 좋아요 단추와 같은 강조 글자색 */
+.lv-heart[data-on] { color: var(--mb-accent-text); }
 .lv-heart[data-on] svg { fill: currentColor; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -221,7 +224,7 @@
   /* 끝난 뒤 채움을 남기면 끌기 변형을 덮으므로 시작 전만 채움 */
   .lv-return { animation: lv-return var(--mb-spring-settle-time) var(--mb-spring-settle) backwards; }
   .lv-swap { animation: lv-swap 420ms var(--mb-ease-enter) both; }
-  .lv-morph-cover { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
+  .lv-morph-cover { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft), border-radius var(--mb-spring-soft-time) var(--mb-spring-soft); }
   .lv-morph-row { transition: opacity 260ms var(--mb-ease-standard), transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
   .lv-morph[data-view='list'] .lv-morph-row { transition-delay: 80ms; }
   .lv-strip-cover { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft); }

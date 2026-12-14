@@ -23,7 +23,7 @@ export default function LandingHeader() {
     return (
         <header
             data-scrolled={scrolled || undefined}
-            className={`sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 ${scrolled ? 'mb-glass border-[#e8e8ed]' : 'border-transparent bg-white'}`}
+            className={`sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 ${scrolled ? 'mb-glass border-mb-border' : 'border-transparent bg-white'}`}
         >
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-5 md:px-10">
                 <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text">
@@ -34,7 +34,7 @@ export default function LandingHeader() {
                         <a
                             key={anchor.id}
                             href={`#${anchor.id}`}
-                            className="inline-flex h-11 items-center rounded-full px-4 text-[15px] font-semibold text-mb-text-2 transition-colors hover:bg-[#f5f5f7] hover:text-mb-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
+                            className="inline-flex h-11 items-center rounded-full px-4 text-body font-semibold text-mb-text-2 transition-colors hover:bg-mb-surface-2 hover:text-mb-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
                         >
                             {anchor.label}
                         </a>
@@ -43,13 +43,13 @@ export default function LandingHeader() {
                 <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
                     <Link
                         to="/login"
-                        className="inline-flex h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-mb-text transition-colors hover:bg-[#f5f5f7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
+                        className="inline-flex h-11 items-center rounded-full px-3.5 text-body font-semibold text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
                     >
                         로그인
                     </Link>
                     <Link
                         to="/signup"
-                        className="lv-press inline-flex h-11 items-center rounded-full bg-mb-accent px-5 text-[15px] font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                        className="lv-press inline-flex h-11 items-center rounded-full bg-mb-accent px-5 text-body font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
                     >
                         무료로 시작하기
                     </Link>

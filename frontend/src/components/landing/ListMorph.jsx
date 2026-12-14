@@ -6,7 +6,7 @@ function Rating({ track }) {
     const average = formatAverage(track.averageRating)
     if (!average) return null
     return (
-        <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold tabular-nums text-mb-text-2">
+        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-mb-text-2">
             <Star aria-hidden="true" className="size-3.5 fill-[var(--mb-star)] text-[var(--mb-star)]" />
             {average}
             <span className="font-medium">· {track.ratingCount}명</span>
@@ -14,7 +14,7 @@ function Rating({ track }) {
     )
 }
 
-// 같은 커버 다섯 장이 부채꼴과 순위 목록 사이를 옮겨 감. 순위·평균은 실제 순위 응답 값
+// 같은 커버 다섯 장이 부채꼴과 순위 목록 사이를 옮겨 감. 번호는 예시 리스트 안 순서, 평균은 실제 순위 응답 값
 export default function ListMorph({ tracks, view }) {
     const top = tracks.slice(0, 5)
     const middle = Math.floor(top.length / 2)
@@ -32,12 +32,12 @@ export default function ListMorph({ tracks, view }) {
                             style={{ '--k': k, '--ak': Math.abs(k), '--row': index, zIndex: view === 'fan' ? 10 - Math.abs(k) : 10 }}
                         />
                         <div className="lv-morph-row flex items-center gap-3" style={{ '--row': index }} aria-hidden={view !== 'list'}>
-                            <span className="w-6 shrink-0 text-[17px] font-extrabold tabular-nums text-mb-text">{index + 1}</span>
+                            <span className="w-6 shrink-0 text-lead font-extrabold tabular-nums text-mb-text">{index + 1}</span>
                             {/* 커버가 옮겨 와 앉는 자리 */}
                             <span aria-hidden="true" className="w-[66px] shrink-0" />
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-[16px] font-bold text-mb-text">{track.title}</p>
-                                <p className="truncate text-[14px] text-mb-text-2">{track.artist}</p>
+                                <p className="truncate text-base font-bold text-mb-text">{track.title}</p>
+                                <p className="truncate text-sm text-mb-text-2">{track.artist}</p>
                             </div>
                             <Rating track={track} />
                         </div>

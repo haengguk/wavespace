@@ -1,75 +1,91 @@
-import { useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import useCoverTone from '../../hooks/useCoverTone'
 import RoundButton from '../ui/RoundButton'
-import FeatureVisual from './FeatureVisual'
 import Reveal from './Reveal'
-import { FEATURES, accentInk } from './landingData'
+import VisualSkeleton from './VisualSkeleton'
+import { FEATURES, featureAccent, featurePicks } from './landingData'
+
+// 탭 그림은 고른 탭에서만 쓰므로 첫 화면 코드에서 떼어 냄
+const FeatureVisual = lazy(() => import('./FeatureVisual'))
 
 const tabId = (key) => `lv-tab-${key}`
 const PANEL_ID = 'lv-feature-panel'
 
-function Panel({ panel, dir, tracks, concert, ink }) {
-    const [first, ...rest] = panel.lines
+const reducedMotion = () => typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function Panel({ panel, dir, picks, tracks, concert }) {
     return (
-        <div data-dir={dir ?? undefined} className="lv-panel">
-            <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[32px] bg-[#f5f5f7] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center">
-                <div className="px-7 pb-8 pt-10 md:py-16 md:pl-14 md:pr-4 lg:pl-16">
-                    <h3 className="break-keep text-[36px] font-extrabold leading-[1.12] tracking-[-0.035em] text-[#6e6e73] lg:text-[52px]">
-                        <span style={{ color: ink }}>{first}</span>
-                        {rest.map((line) => (
-                            <span key={line}>
-                                <br />
-                                {line}
-                            </span>
-                        ))}
-                    </h3>
-                    <div className="mt-8 flex flex-wrap gap-2">
-                        <Link
-                            to="/signup"
-                            className="lv-press inline-flex h-12 items-center rounded-full bg-mb-accent px-6 text-[16px] font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
-                        >
-                            시작하기
-                        </Link>
-                        <Link
-                            to={panel.more.to}
-                            className="lv-press inline-flex h-12 items-center rounded-full bg-[#e8e8ed] px-6 text-[16px] font-bold text-mb-text hover:bg-[#dcdce1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
-                        >
-                            {panel.more.label}
-                        </Link>
-                    </div>
+        <div data-dir={dir ?? undefined} className="lv-panel grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
+            <div className="max-w-[34rem]">
+                <h3 className="break-keep text-display-md font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text [text-wrap:balance] lg:text-display-lg">{panel.title}</h3>
+                <p className="mt-5 break-keep text-lead leading-[1.65] text-mb-text-2">{panel.text}</p>
+                <div className="mt-8 flex flex-wrap gap-2">
+                    <Link
+                        to="/signup"
+                        className="lv-press inline-flex h-12 items-center rounded-full bg-mb-accent px-6 text-base font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                    >
+                        시작하기
+                    </Link>
+                    <Link
+                        to={panel.more.to}
+                        className="lv-press inline-flex h-12 items-center rounded-full bg-mb-surface-2 px-6 text-base font-bold text-mb-text hover:bg-mb-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                    >
+                        {panel.more.label}
+                    </Link>
                 </div>
-                <FeatureVisual panel={panel} tracks={tracks} concert={concert} />
             </div>
-            <ul className="mt-4 grid gap-3 md:grid-cols-3 md:gap-4">
-                {panel.facts.map((fact) => {
-                    const Icon = fact.icon
-                    return (
-                        <li key={fact.text} className="lv-fact flex flex-col gap-5 rounded-[24px] bg-[var(--lv-bg)] p-7 text-[var(--lv-ink)] md:min-h-[188px] md:justify-between">
-                            <Icon aria-hidden="true" strokeWidth={1.75} />
-                            <p className="break-keep text-[18px] font-bold leading-[1.45] tracking-[-0.01em]">{fact.text}</p>
-                        </li>
-                    )
-                })}
-            </ul>
+            <div className="min-w-0">
+                <Suspense fallback={<VisualSkeleton />}>
+                    <FeatureVisual panel={panel} picks={picks} tracks={tracks} concert={concert} />
+                </Suspense>
+            </div>
         </div>
     )
 }
 
-// 애플 광고 제품 탭처럼 기능 넷을 같은 무게로. 탭은 누를 때만 바뀌고(자동 넘김 없음), 색은 패널마다 정한 곡 커버에서
+// 기능 넷을 같은 무게의 탭으로. 누를 때만 바뀌고(자동 넘김 없음), 고른 알약 색은 그림 맨 앞 곡 커버에서
 export default function FeatureGallery({ tracks, concert }) {
     const [state, setState] = useState({ index: 0, dir: null })
+    const [fadeRight, setFadeRight] = useState(false)
+    const listRef = useRef(null)
     const tabRefs = useRef([])
+    const picks = useMemo(() => featurePicks(tracks), [tracks])
     const panel = FEATURES[state.index]
-    const { tone } = useCoverTone(panel.accent)
+    const { tone } = useCoverTone(featureAccent(panel, picks))
     const labelAt = (offset) => FEATURES[(state.index + offset + FEATURES.length) % FEATURES.length].label
+
+    // 좁은 화면에서 탭 줄이 넘치면 오른쪽 흐림으로 더 있음을 알림
+    useLayoutEffect(() => {
+        const list = listRef.current
+        if (!list) return undefined
+        const measure = () => setFadeRight(list.scrollLeft + list.clientWidth < list.scrollWidth - 1)
+        measure()
+        list.addEventListener('scroll', measure, { passive: true })
+        window.addEventListener('resize', measure)
+        return () => {
+            list.removeEventListener('scroll', measure)
+            window.removeEventListener('resize', measure)
+        }
+    }, [])
+
+    // 이전·다음 단추나 방향키로 고른 탭이 줄 밖이면 그 탭까지 가로로만 밀어 줌(페이지 세로 위치는 그대로)
+    useEffect(() => {
+        const list = listRef.current
+        const tab = tabRefs.current[state.index]
+        if (!list || !tab || list.scrollWidth <= list.clientWidth) return
+        const left = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+        list.scrollTo({ left, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    }, [state.index])
 
     const select = (next, focus = false) => {
         const index = (next + FEATURES.length) % FEATURES.length
         if (index === state.index) return
         setState({ index, dir: index > state.index ? 'next' : 'prev' })
-        if (focus) tabRefs.current[index]?.focus()
+        if (focus) tabRefs.current[index]?.focus({ preventScroll: true })
     }
 
     const onTabKey = (event, index) => {
@@ -82,11 +98,16 @@ export default function FeatureGallery({ tracks, concert }) {
     return (
         <section id="features" aria-labelledby="lv-features-title" className="lv-toned scroll-mt-16 px-5 pb-24 md:px-10 md:pb-36" style={tone.vars}>
             <div className="mx-auto max-w-[1200px]">
-                <Reveal as="h2" id="lv-features-title" className="break-keep text-center text-[34px] font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-[56px]">
+                <Reveal as="h2" id="lv-features-title" className="break-keep text-center text-display-sm font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-display-xl">
                     기록부터 공연까지,<br />한곳에서.
                 </Reveal>
                 <div className="mt-10 flex justify-center md:mt-14">
-                    <div role="tablist" aria-label="Wavespace 기능" className="mb-scrollbar-none flex max-w-full gap-1 overflow-x-auto rounded-full bg-[#f5f5f7] p-1.5">
+                    <div
+                        ref={listRef}
+                        role="tablist"
+                        aria-label="Wavespace 기능"
+                        className={`mb-scrollbar-none relative flex max-w-full gap-1 overflow-x-auto rounded-full bg-mb-surface-2 p-1.5 ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)]' : ''}`}
+                    >
                         {FEATURES.map((item, index) => {
                             const Icon = item.icon
                             const selected = index === state.index
@@ -102,28 +123,26 @@ export default function FeatureGallery({ tracks, concert }) {
                                     tabIndex={selected ? 0 : -1}
                                     onClick={() => select(index)}
                                     onKeyDown={(event) => onTabKey(event, index)}
-                                    className="lv-pill inline-flex h-12 shrink-0 items-center gap-2 rounded-full px-5 text-[16px] font-bold text-[#424245] hover:bg-[#e8e8ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-mb-text aria-selected:hover:bg-[var(--lv-bg)] md:px-6 md:text-[17px]"
+                                    className="lv-pill inline-flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-body font-bold text-mb-text-2 hover:bg-mb-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-mb-text aria-selected:hover:bg-[var(--lv-bg)] sm:px-5 sm:text-base md:px-6 md:text-lead"
                                 >
-                                    <Icon aria-hidden="true" className="size-[18px]" strokeWidth={2.25} />
+                                    {/* 휴대폰은 네 탭이 한 줄에 들어가도록 아이콘 없이 이름만 */}
+                                    <Icon aria-hidden="true" className="hidden size-[18px] sm:block" strokeWidth={2.25} />
                                     {item.label}
                                 </button>
                             )
                         })}
                     </div>
                 </div>
-                <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(panel.key)} className="mt-6 md:mt-8">
-                    <Panel key={panel.key} panel={panel} dir={state.dir} tracks={tracks} concert={concert} ink={accentInk(tone.cover)} />
+                <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(panel.key)} className="mt-10 md:mt-14">
+                    <Panel key={panel.key} panel={panel} dir={state.dir} picks={picks} tracks={tracks} concert={concert} />
                 </div>
-                <div className="mt-6 flex items-center justify-between gap-4">
-                    <p className="text-[14px] text-mb-text-2">커뮤니티 글의 글쓴이와 문구는 예시입니다.</p>
-                    <div className="flex shrink-0 gap-2">
-                        <RoundButton label={`이전 기능: ${labelAt(-1)}`} onClick={() => select(state.index - 1)} className="size-11">
-                            <ChevronLeft aria-hidden="true" />
-                        </RoundButton>
-                        <RoundButton label={`다음 기능: ${labelAt(1)}`} onClick={() => select(state.index + 1)} className="size-11">
-                            <ChevronRight aria-hidden="true" />
-                        </RoundButton>
-                    </div>
+                <div className="mt-8 flex justify-end gap-2">
+                    <RoundButton label={`이전 기능: ${labelAt(-1)}`} onClick={() => select(state.index - 1)} className="size-11">
+                        <ChevronLeft aria-hidden="true" />
+                    </RoundButton>
+                    <RoundButton label={`다음 기능: ${labelAt(1)}`} onClick={() => select(state.index + 1)} className="size-11">
+                        <ChevronRight aria-hidden="true" />
+                    </RoundButton>
                 </div>
             </div>
         </section>
