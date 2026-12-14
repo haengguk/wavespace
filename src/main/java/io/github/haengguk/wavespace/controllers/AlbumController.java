@@ -76,10 +76,11 @@ public class AlbumController {
             @PathVariable("itunesCollectionId") Long itunesCollectionId,
             @RequestParam(value = "sort", defaultValue = "createdAt") String sort,
             @RequestParam(value = "rating", required = false) BigDecimal rating,
+            @RequestParam(value = "hasText", defaultValue = "false") boolean hasText,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @AuthenticationPrincipal AuthUser authUser) {
-        return reviewService.getReviewByAlbum(itunesCollectionId, sort, rating, page, size,
+        return reviewService.getReviewByAlbum(itunesCollectionId, sort, rating, hasText, page, size,
                 authUser == null ? null : authUser.id());
     }
 

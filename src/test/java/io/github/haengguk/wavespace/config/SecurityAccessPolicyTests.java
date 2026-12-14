@@ -436,7 +436,7 @@ class SecurityAccessPolicyTests {
     @Test
     void 비로그인_사용자도_아티스트_평가를_조회하고_작성은_로그인이_필요하다() throws Exception {
         when(reviewService.getArtistRatings(eq(1L), eq(null)))
-                .thenReturn(new ArtistRatingSummaryResponseDto(1L, 0, 0.0, List.of(), null));
+                .thenReturn(new ArtistRatingSummaryResponseDto(1L, 0, 0, 0.0, List.of(), null));
         when(reviewService.getReviewsByArtist(eq(1L), any(), anyInt(), anyInt(), eq(null))).thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/artists/{artistName}/ratings", "oasis").param("artistId", "1"))
@@ -460,7 +460,7 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_곡_리뷰를_별점별_페이지_단위로_조회할_수_있다() throws Exception {
-        when(reviewService.getReviewBySong(eq(1L), eq("likes"), eq(new BigDecimal("4.5")), eq(2),
+        when(reviewService.getReviewBySong(eq(1L), eq("likes"), eq(new BigDecimal("4.5")), eq(false), eq(2),
                 eq(ReviewService.SONG_REVIEW_PAGE_SIZE), eq(null)))
                 .thenReturn(new ReviewPageResponseDto(List.of(), 2, ReviewService.SONG_REVIEW_PAGE_SIZE, true));
 
@@ -483,7 +483,8 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_앨범_정보_분포_리뷰_인기_목록을_조회할_수_있다() throws Exception {
-        when(reviewService.getReviewByAlbum(any(), any(), any(), anyInt(), anyInt(), any())).thenReturn(Page.empty());
+        when(reviewService.getReviewByAlbum(any(), any(), any(), anyBoolean(), anyInt(), anyInt(), any()))
+                .thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/albums/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/albums/1/ratings")).andExpect(status().isOk());
@@ -545,7 +546,7 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 공개_프로필_조회는_로그인이_필요_없다() throws Exception {
-        when(userService.getPublicReviews(any(), any(), any(), any())).thenReturn(Page.empty());
+        when(userService.getPublicReviews(any(), any(), anyBoolean(), any(), any())).thenReturn(Page.empty());
         when(userService.getPublicPosts(any(), any())).thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/users/1/reviews")).andExpect(status().isOk());

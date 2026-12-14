@@ -276,6 +276,7 @@ public class UserService {
                 && followRepository.existsByFollowerIdAndFolloweeId(viewerId, userId);
         return PublicUserResponseDto.of(user,
                 reviewRepository.countByUserIdAndDeletedAtIsNull(userId),
+                reviewRepository.countWrittenByUserId(userId),
                 postRepository.countByUserIdAndDeletedAtIsNull(userId),
                 followRepository.countFollowers(userId),
                 followRepository.countFollowing(userId),
@@ -292,22 +293,39 @@ public class UserService {
                 : musicListRepository.countPublicByOwner(userId);
     }
 
+    // 기본은 별점만 남긴 평가까지 전부(평가 기록 화면). hasText면 글 있는 리뷰만
     @Transactional(readOnly = true)
-    public Page<ReviewResponseDto> getPublicReviews(Long userId, ReviewSubjectType type, Pageable pageable,
-            Long viewerId) {
+    public Page<ReviewResponseDto> getPublicReviews(Long userId, ReviewSubjectType type, boolean hasText,
+            Pageable pageable, Long viewerId) {
         findActiveUser(userId);
         Pageable sorted = historyPageable(pageable);
-        Page<Review> page = type == null
-                ? reviewRepository.findByUserIdAndDeletedAtIsNull(userId, sorted)
-                : switch (type) {
-                    case SONG -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNullAndArtistIsNull(userId, sorted);
-                    case ALBUM -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNotNull(userId, sorted);
-                    case ARTIST -> reviewRepository.findByUserIdAndDeletedAtIsNullAndArtistIsNotNull(userId, sorted);
-                };
+        Page<Review> page = hasText ? findWrittenHistory(userId, type, sorted) : findHistory(userId, type, sorted);
         Set<Long> likedIds = viewerId == null || page.isEmpty() ? Set.of()
                 : Set.copyOf(reviewLikeRepository.findLikedReviewIds(viewerId, page.getContent().stream().map(Review::getId).toList()));
         return page.map(review -> ReviewResponseDto.from(review, likedIds.contains(review.getId()),
                         artistMedia.image(review.getArtist())));
+    }
+
+    private Page<Review> findHistory(Long userId, ReviewSubjectType type, Pageable pageable) {
+        if (type == null) {
+            return reviewRepository.findByUserIdAndDeletedAtIsNull(userId, pageable);
+        }
+        return switch (type) {
+            case SONG -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNullAndArtistIsNull(userId, pageable);
+            case ALBUM -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNotNull(userId, pageable);
+            case ARTIST -> reviewRepository.findByUserIdAndDeletedAtIsNullAndArtistIsNotNull(userId, pageable);
+        };
+    }
+
+    private Page<Review> findWrittenHistory(Long userId, ReviewSubjectType type, Pageable pageable) {
+        if (type == null) {
+            return reviewRepository.findWrittenByUserId(userId, pageable);
+        }
+        return switch (type) {
+            case SONG -> reviewRepository.findWrittenSongReviewsByUserId(userId, pageable);
+            case ALBUM -> reviewRepository.findWrittenAlbumReviewsByUserId(userId, pageable);
+            case ARTIST -> reviewRepository.findWrittenArtistReviewsByUserId(userId, pageable);
+        };
     }
 
     @Transactional(readOnly = true)
@@ -334,9 +352,12 @@ public class UserService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
     }
 
+    // 기본은 별점만 남긴 평가까지 전부. hasText면 글 있는 리뷰만
     @Transactional(readOnly = true)
-    public List<ReviewResponseDto> getMyReviews(Long userId) {
-        List<Review> reviews = reviewRepository.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId);
+    public List<ReviewResponseDto> getMyReviews(Long userId, boolean hasText) {
+        List<Review> reviews = hasText
+                ? reviewRepository.findWrittenByUserIdOrderByCreatedAtDesc(userId)
+                : reviewRepository.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId);
         Set<Long> likedIds = reviews.isEmpty() ? Set.of()
                 : Set.copyOf(reviewLikeRepository.findLikedReviewIds(userId, reviews.stream().map(Review::getId).toList()));
         return reviews.stream()

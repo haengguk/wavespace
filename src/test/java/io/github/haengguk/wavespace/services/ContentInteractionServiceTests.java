@@ -283,7 +283,7 @@ class ContentInteractionServiceTests {
         when(reviewRepository.findSliceBySongIdAndDeletedAtIsNull(eq(10L), any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), false));
 
-        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", null, -1, 500, null);
+        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", null, false, -1, 500, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(reviewRepository).findSliceBySongIdAndDeletedAtIsNull(eq(10L), pageable.capture());
@@ -299,7 +299,7 @@ class ContentInteractionServiceTests {
         when(reviewRepository.findSliceBySongIdAndDeletedAtIsNull(eq(10L), any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), true));
 
-        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "unknown", null, 2, 0, null);
+        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "unknown", null, false, 2, 0, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(reviewRepository).findSliceBySongIdAndDeletedAtIsNull(eq(10L), pageable.capture());
@@ -316,8 +316,8 @@ class ContentInteractionServiceTests {
                 any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(2), false));
 
-        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", new BigDecimal("4.50"), 1, 20,
-                null);
+        ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", new BigDecimal("4.50"), false, 1,
+                20, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(reviewRepository).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(eq(10L), eq((byte) 9),
@@ -330,15 +330,34 @@ class ContentInteractionServiceTests {
     }
 
     @Test
+    void 곡_리뷰_목록에_hasText를_주면_별점_조건과_정렬은_같게_글_있는_리뷰만_조회한다() {
+        when(reviewRepository.findWrittenSliceBySongId(eq(10L), any(Pageable.class)))
+                .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), false));
+        when(reviewRepository.findWrittenSliceBySongIdAndRatingHalf(eq(10L), eq((byte) 9), any(Pageable.class)))
+                .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(2), false));
+
+        reviewService.getReviewBySong(10L, "likes", null, true, 0, 20, null);
+        reviewService.getReviewBySong(10L, "likes", new BigDecimal("4.5"), true, 0, 20, null);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewRepository).findWrittenSliceBySongId(eq(10L), pageable.capture());
+        verify(reviewRepository).findWrittenSliceBySongIdAndRatingHalf(eq(10L), eq((byte) 9), any(Pageable.class));
+        verify(reviewRepository, never()).findSliceBySongIdAndDeletedAtIsNull(any(), any());
+        verify(reviewRepository, never()).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(any(), anyByte(), any());
+        assertThat(pageable.getValue().getSort())
+                .isEqualTo(Sort.by(Sort.Direction.DESC, "likeCount").and(Sort.by(Sort.Direction.DESC, "id")));
+    }
+
+    @Test
     void 별점_필터가_범위_밖이거나_반_단위가_아니면_조회하지_않고_400이다() {
         for (String invalid : List.of("0", "5.5", "3.3", "-1", "0.25")) {
-            assertThatThrownBy(() -> reviewService.getReviewBySong(10L, "latest", new BigDecimal(invalid), 0, 20,
-                    null))
+            assertThatThrownBy(() -> reviewService.getReviewBySong(10L, "latest", new BigDecimal(invalid), false, 0,
+                    20, null))
                     .isInstanceOf(BusinessException.class)
                     .hasMessage("별점은 0.5점 단위로 0.5~5.0 사이여야 합니다.")
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
-            assertThatThrownBy(() -> reviewService.getReviewByAlbum(20L, "createdAt", new BigDecimal(invalid), 0,
-                    10, null))
+            assertThatThrownBy(() -> reviewService.getReviewByAlbum(20L, "createdAt", new BigDecimal(invalid), false,
+                    0, 10, null))
                     .isInstanceOf(BusinessException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
         }

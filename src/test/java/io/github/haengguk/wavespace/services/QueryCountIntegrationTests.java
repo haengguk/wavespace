@@ -191,20 +191,29 @@ class QueryCountIntegrationTests {
         assertQueryCount(3, () -> reviewService.getReviewBySongId(firstSong.getId(), PAGE, viewer.getId()));
         assertQueryCount(2, () -> reviewService.getReviewBySongId(firstSong.getId(), PAGE, null));
         // 곡 상세 리뷰 탭은 count 쿼리 없이 본문 1회, 로그인 사용자는 좋아요 여부 1회 추가
-        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null, 0, ITEM_COUNT,
-                viewer.getId()));
-        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null, 0, ITEM_COUNT, null));
-        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", null, 0, 2, null));
+        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null, false, 0,
+                ITEM_COUNT, viewer.getId()));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null, false, 0,
+                ITEM_COUNT, null));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", null, false, 0, 2,
+                null));
         // 별점 필터도 같은 방식. 다음 페이지가 남은 경우(3점 리뷰가 크기보다 많음)에도 count 쿼리 없음
-        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", THREE_STARS, 0, 2,
-                viewer.getId()));
-        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", THREE_STARS, 0, 2, null));
+        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", THREE_STARS, false, 0,
+                2, viewer.getId()));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", THREE_STARS, false, 0,
+                2, null));
+        // 글 있는 리뷰만 받아도 count 쿼리 없음
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", null, true, 0, 2,
+                null));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", THREE_STARS, true, 0,
+                2, null));
     }
 
     @Test
     void 내_리뷰_목록은_작성자와_곡을_함께_조회한다() {
         // 리뷰 목록 1회 + 좋아요 여부 1회
-        assertQueryCount(2, () -> userService.getMyReviews(viewer.getId()));
+        assertQueryCount(2, () -> userService.getMyReviews(viewer.getId(), false));
+        assertQueryCount(2, () -> userService.getMyReviews(viewer.getId(), true));
     }
 
     @Test

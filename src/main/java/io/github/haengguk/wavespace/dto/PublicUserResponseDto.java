@@ -14,7 +14,10 @@ public class PublicUserResponseDto {
     private String username;
     private String avatarPath;
     private String bio;
+    // 별점만 남긴 평가까지 센 수
     private long reviewCount;
+    // 그중 제목이나 본문이 있는 리뷰 수
+    private long writtenReviewCount;
     private long postCount;
     private long followerCount;
     private long followingCount;
@@ -23,7 +26,7 @@ public class PublicUserResponseDto {
     private long listCount;
     private boolean followedByMe;
 
-    public static PublicUserResponseDto of(User user, long reviewCount, long postCount,
+    public static PublicUserResponseDto of(User user, long reviewCount, long writtenReviewCount, long postCount,
             long followerCount, long followingCount, long listenCount, long listenLaterCount,
             long listCount, boolean followedByMe) {
         PublicUserResponseDto dto = new PublicUserResponseDto();
@@ -32,6 +35,7 @@ public class PublicUserResponseDto {
         dto.setAvatarPath(user.getAvatarPath());
         dto.setBio(user.getBio() != null ? user.getBio() : "");
         dto.setReviewCount(reviewCount);
+        dto.setWrittenReviewCount(writtenReviewCount);
         dto.setPostCount(postCount);
         dto.setFollowerCount(followerCount);
         dto.setFollowingCount(followingCount);

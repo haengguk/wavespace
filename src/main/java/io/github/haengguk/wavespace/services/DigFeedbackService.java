@@ -44,8 +44,8 @@ import java.util.stream.Collectors;
 @Service
 public class DigFeedbackService {
 
-    private static final String RATE_WITHOUT_REVIEW_MESSAGE = "리뷰를 남긴 곡만 평가로 기록할 수 있습니다.";
-    private static final String RATE_UNDO_MESSAGE = "평가한 곡은 되돌릴 수 없습니다. 리뷰 화면에서 삭제해 주세요.";
+    private static final String RATE_WITHOUT_RATING_MESSAGE = "별점을 남긴 곡만 평가로 기록할 수 있습니다.";
+    private static final String RATE_UNDO_MESSAGE = "평가한 곡은 되돌릴 수 없습니다. 곡 화면에서 내 평가를 삭제해 주세요.";
     private static final int MAX_PAGE_SIZE = 50;
 
     // 서버가 확인한 출처. 확인하지 못하면 모두 비움
@@ -96,7 +96,7 @@ public class DigFeedbackService {
         DigAction action = request.action();
         if (action == DigAction.RATE && !reviewRepository.existsBySongIdAndUserIdAndDeletedAtIsNull(song.getId(),
                 userId)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, RATE_WITHOUT_REVIEW_MESSAGE);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, RATE_WITHOUT_RATING_MESSAGE);
         }
         Origin origin = verify(userId, song, request);
         feedbackRepository.upsert(userId, song.getId(), action.name(),

@@ -147,11 +147,13 @@ public class AlbumService {
 
     // 앨범 행이 없으면 리뷰가 없는 것이므로 외부 조회 없이 전부 0
     public AlbumRatingSummaryResponseDto getRatingSummary(Long itunesCollectionId) {
-        RatingDistribution distribution = albumRepository.findByItunesCollectionId(itunesCollectionId)
-                .map(album -> RatingDistribution.from(reviewRepository.countRatingsByAlbumId(album.getId())))
+        Optional<Album> album = albumRepository.findByItunesCollectionId(itunesCollectionId);
+        RatingDistribution distribution = album
+                .map(found -> RatingDistribution.from(reviewRepository.countRatingsByAlbumId(found.getId())))
                 .orElseGet(() -> RatingDistribution.from(List.of()));
-        return new AlbumRatingSummaryResponseDto(itunesCollectionId, distribution.total(), distribution.average(),
-                distribution.buckets());
+        long writtenReviewCount = album.map(found -> reviewRepository.countWrittenByAlbumId(found.getId())).orElse(0L);
+        return new AlbumRatingSummaryResponseDto(itunesCollectionId, distribution.total(), writtenReviewCount,
+                distribution.average(), distribution.buckets());
     }
 
     // 앨범 행이 없으면 리뷰·기록·나중에 듣기도 없으므로 조회 없이 빈 상태

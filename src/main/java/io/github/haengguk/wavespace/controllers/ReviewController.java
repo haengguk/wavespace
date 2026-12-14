@@ -67,10 +67,11 @@ public class ReviewController {
             @RequestParam("songId") Long songId,
             @RequestParam(value = "sort", required = false, defaultValue = "latest") String sort,
             @RequestParam(value = "rating", required = false) BigDecimal rating,
+            @RequestParam(value = "hasText", defaultValue = "false") boolean hasText,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = SONG_REVIEW_PAGE_SIZE) int size,
             @AuthenticationPrincipal AuthUser authUser) {
-        return ResponseEntity.ok(reviewService.getReviewBySong(songId, sort, rating, page, size,
+        return ResponseEntity.ok(reviewService.getReviewBySong(songId, sort, rating, hasText, page, size,
                 viewerId(authUser)));
     }
 

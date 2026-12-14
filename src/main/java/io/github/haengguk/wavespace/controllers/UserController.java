@@ -94,9 +94,10 @@ public class UserController {
     public ResponseEntity<Page<ReviewResponseDto>> getPublicReviews(
             @PathVariable("userId") Long userId,
             @RequestParam(name = "type", required = false) ReviewSubjectType type,
+            @RequestParam(name = "hasText", defaultValue = "false") boolean hasText,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
-        return ResponseEntity.ok(userService.getPublicReviews(userId, type, pageable,
+        return ResponseEntity.ok(userService.getPublicReviews(userId, type, hasText, pageable,
                 authUser == null ? null : authUser.id()));
     }
 
@@ -122,8 +123,9 @@ public class UserController {
 
     @GetMapping("/me/reviews")
     public ResponseEntity<List<ReviewResponseDto>> getMyReviews(
+            @RequestParam(name = "hasText", defaultValue = "false") boolean hasText,
             @AuthenticationPrincipal AuthUser authUser) {
-        return ResponseEntity.ok(userService.getMyReviews(authUser.id()));
+        return ResponseEntity.ok(userService.getMyReviews(authUser.id(), hasText));
     }
 
     @GetMapping("/me/rating-stats")

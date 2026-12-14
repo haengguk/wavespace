@@ -237,8 +237,8 @@ public class SongService {
     public RatingSummaryResponseDto getRatingSummary(Long songId) {
         getSongById(songId);
         RatingDistribution distribution = RatingDistribution.from(reviewRepository.countRatingsBySongId(songId));
-        return new RatingSummaryResponseDto(songId, distribution.total(), distribution.average(),
-                distribution.buckets());
+        return new RatingSummaryResponseDto(songId, distribution.total(), reviewRepository.countWrittenBySongId(songId),
+                distribution.average(), distribution.buckets());
     }
 
     // 리뷰 통계를 바꾸는 쓰기는 곡 행을 먼저 잠근 뒤 시작한다. 리뷰 INSERT가 곡 행에 거는 FK 락과 엇갈려 교착하는 것을 막는다.

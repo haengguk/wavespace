@@ -151,7 +151,7 @@ public class OgPreviewLoader {
                 .orElseThrow(OgPreviewLoader::notFound);
         long reviews = reviewRepository.countByUserIdAndDeletedAtIsNull(userId);
         long lists = musicListRepository.countPublicByOwner(userId);
-        return new OgPreviewResponseDto(user.getUsername(), "리뷰 " + reviews + SEPARATOR + "리스트 " + lists,
+        return new OgPreviewResponseDto(user.getUsername(), "평가 " + reviews + SEPARATOR + "리스트 " + lists,
                 null, "/users/" + userId);
     }
 

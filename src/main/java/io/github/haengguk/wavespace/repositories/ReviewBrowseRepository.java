@@ -29,6 +29,11 @@ public class ReviewBrowseRepository {
     // 반응마다 반감기 2일로 줄어드는 가중치. 오늘 1, 이틀 전 0.5, 6일 전 0.125
     private static final int HALF_LIFE_SECONDS = 2 * 24 * 60 * 60;
 
+    // 별점만 남긴 평가는 빈 카드가 되므로 글 있는 리뷰만. JPQL·SQL 양쪽에서 같은 열 이름이라 공용.
+    // 기준은 ReviewRepository.HAS_TEXT와 동일
+    private static final String HAS_TEXT = "((r.headline is not null and trim(r.headline) <> '')"
+            + " or (r.comment is not null and trim(r.comment) <> ''))";
+
     // 창 안 반응을 리뷰별로 모은 점수. 좋아요 1점, 댓글 단 사람 2점(여러 번 달아도 마지막 댓글 시각으로 한 번).
     // 리뷰 작성자 본인의 반응, 시각 모르는 좋아요(null), 삭제 댓글은 제외.
     // 리뷰를 쓴 시점은 묻지 않아 오래된 리뷰도 다시 오름
@@ -58,7 +63,7 @@ public class ReviewBrowseRepository {
             JOIN reviews r ON r.id = sc.review_id
             LEFT JOIN songs s ON s.id = r.song_id
             LEFT JOIN albums a ON a.id = r.album_id%3$s
-            WHERE r.deleted_at IS NULL AND r.comment IS NOT NULL AND trim(r.comment) <> ''%4$s
+            WHERE r.deleted_at IS NULL AND %4$s%5$s
             """;
 
     private final EntityManager entityManager;
@@ -97,7 +102,7 @@ public class ReviewBrowseRepository {
         String where = trendingWhere(filter);
 
         Query idQuery = entityManager.createNativeQuery(
-                TRENDING_SQL.formatted(HALF_LIFE_SECONDS, "sc.review_id", yearJoin, where)
+                TRENDING_SQL.formatted(HALF_LIFE_SECONDS, "sc.review_id", yearJoin, HAS_TEXT, where)
                         + "ORDER BY sc.score DESC, sc.last_reacted_at DESC, sc.review_id DESC\n"
                         + "LIMIT :limit OFFSET :offset");
         bindTrending(idQuery, filter, window);
@@ -109,7 +114,7 @@ public class ReviewBrowseRepository {
 
         return PageableExecutionUtils.getPage(findAllInOrder(ids), pageable, () -> {
             Query count = entityManager.createNativeQuery(
-                    TRENDING_SQL.formatted(HALF_LIFE_SECONDS, "count(*)", yearJoin, where));
+                    TRENDING_SQL.formatted(HALF_LIFE_SECONDS, "count(*)", yearJoin, HAS_TEXT, where));
             bindTrending(count, filter, window);
             return ((Number) count.getSingleResult()).longValue();
         });
@@ -163,10 +168,8 @@ public class ReviewBrowseRepository {
         }
     }
 
-    // 별점만 남긴 리뷰는 빈 카드가 되므로 본문이 있는 리뷰만
     private String whereClause(ReviewBrowseFilter filter) {
-        StringBuilder where = new StringBuilder(
-                " where r.deletedAt is null and r.comment is not null and trim(r.comment) <> ''");
+        StringBuilder where = new StringBuilder(" where r.deletedAt is null and " + HAS_TEXT);
         if (filter.type() != null) {
             where.append(switch (filter.type()) {
                 case SONG -> " and r.song is not null";

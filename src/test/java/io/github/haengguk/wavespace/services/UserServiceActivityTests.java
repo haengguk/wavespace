@@ -227,7 +227,7 @@ class UserServiceActivityTests {
         review.setComment("좋은 곡");
         when(reviewRepository.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(user.getId())).thenReturn(List.of(review));
 
-        List<ReviewResponseDto> result = userService.getMyReviews(user.getId());
+        List<ReviewResponseDto> result = userService.getMyReviews(user.getId(), false);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getSongTitle()).isEqualTo("Test Song");

@@ -19,6 +19,11 @@ import java.util.Optional;
 // 삭제 표시된 리뷰는 조회 메서드마다 deletedAt 조건으로 제외한다.
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
+    // 글 있는 리뷰 판정. 제목·본문 중 하나라도 공백 아닌 글자가 있으면 글 있음(프론트 hasReviewText와 같은 기준)
+    String HAS_TEXT = """
+            ((review.headline is not null and trim(review.headline) <> '')
+              or (review.comment is not null and trim(review.comment) <> ''))""";
+
     // 신고 관리 미리보기. 삭제된 리뷰도 포함하고 작성자·대상을 함께 읽어 N+1 방지
     @Query("select r from Review r join fetch r.user left join fetch r.song left join fetch r.album left join fetch r.artist where r.id in :ids")
     List<Review> findForReportPreview(@Param("ids") Collection<Long> ids);
@@ -50,17 +55,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """, nativeQuery = true)
     List<Long> findRecentCoverReviewIds(@Param("userIds") Collection<Long> userIds, @Param("limit") int limit);
 
-    // 별점만 남긴 리뷰는 홈의 리뷰 목록에서 빈 카드가 되므로 코멘트가 있는 리뷰만 조회한다.
+    // 별점만 남긴 평가는 홈의 리뷰 목록에서 빈 카드가 되므로 글 있는 리뷰만
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    @Query(value = """
-            select review from Review review
-            where review.deletedAt is null and review.comment is not null and trim(review.comment) <> ''
-            """,
-            countQuery = """
-            select count(review) from Review review
-            where review.deletedAt is null and review.comment is not null and trim(review.comment) <> ''
-            """)
-    Page<Review> findCommentedReviews(Pageable pageable);
+    @Query("select review from Review review where review.deletedAt is null and " + HAS_TEXT)
+    Page<Review> findWrittenReviews(Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Page<Review> findBySongIdAndDeletedAtIsNull(Long songId, Pageable pageable);
@@ -72,6 +70,17 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     // 별점 분포 필터. 별점 열은 인덱스에 없어 곡 인덱스를 정렬 순서대로 읽으며 거름
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Slice<Review> findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(Long songId, byte ratingHalf, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.song.id = :songId and review.deletedAt is null and "
+            + HAS_TEXT)
+    Slice<Review> findWrittenSliceBySongId(@Param("songId") Long songId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.song.id = :songId and review.ratingHalf = :ratingHalf"
+            + " and review.deletedAt is null and " + HAS_TEXT)
+    Slice<Review> findWrittenSliceBySongIdAndRatingHalf(@Param("songId") Long songId,
+            @Param("ratingHalf") byte ratingHalf, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Page<Review> findByUserIdAndDeletedAtIsNull(Long userId, Pageable pageable);
@@ -86,7 +95,32 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Page<Review> findByUserIdAndDeletedAtIsNullAndArtistIsNotNull(Long userId, Pageable pageable);
 
+    // 위 평가 기록 조회의 글 있는 리뷰판. 종류 판정 규칙 동일
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.user.id = :userId and review.deletedAt is null and "
+            + HAS_TEXT)
+    Page<Review> findWrittenByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.user.id = :userId and review.deletedAt is null"
+            + " and review.album is null and review.artist is null and " + HAS_TEXT)
+    Page<Review> findWrittenSongReviewsByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.user.id = :userId and review.deletedAt is null"
+            + " and review.album is not null and " + HAS_TEXT)
+    Page<Review> findWrittenAlbumReviewsByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.user.id = :userId and review.deletedAt is null"
+            + " and review.artist is not null and " + HAS_TEXT)
+    Page<Review> findWrittenArtistReviewsByUserId(@Param("userId") Long userId, Pageable pageable);
+
     long countByUserIdAndDeletedAtIsNull(Long userId);
+
+    @Query("select count(review) from Review review where review.user.id = :userId and review.deletedAt is null and "
+            + HAS_TEXT)
+    long countWrittenByUserId(@Param("userId") Long userId);
 
     @Query("""
             select new io.github.haengguk.wavespace.repositories.UserCount(review.user.id, count(review))
@@ -111,6 +145,17 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Page<Review> findByAlbumIdAndRatingHalfAndDeletedAtIsNull(Long albumId, byte ratingHalf, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.album.id = :albumId and review.deletedAt is null and "
+            + HAS_TEXT)
+    Page<Review> findWrittenByAlbumId(@Param("albumId") Long albumId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.album.id = :albumId and review.ratingHalf = :ratingHalf"
+            + " and review.deletedAt is null and " + HAS_TEXT)
+    Page<Review> findWrittenByAlbumIdAndRatingHalf(@Param("albumId") Long albumId,
+            @Param("ratingHalf") byte ratingHalf, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Optional<Review> findByAlbumIdAndUserIdAndDeletedAtIsNull(Long albumId, Long userId);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
@@ -119,12 +164,21 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     List<Review> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId);
 
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.user.id = :userId and review.deletedAt is null and "
+            + HAS_TEXT + " order by review.createdAt desc")
+    List<Review> findWrittenByUserIdOrderByCreatedAtDesc(@Param("userId") Long userId);
+
     @Query("""
             select new io.github.haengguk.wavespace.repositories.ReviewStats(count(review), avg(review.ratingHalf))
             from Review review
             where review.song.id = :songId and review.deletedAt is null
             """)
     ReviewStats findStatsBySongId(@Param("songId") Long songId);
+
+    @Query("select count(review) from Review review where review.song.id = :songId and review.deletedAt is null and "
+            + HAS_TEXT)
+    long countWrittenBySongId(@Param("songId") Long songId);
 
     @Query("""
             select new io.github.haengguk.wavespace.repositories.RatingCount(review.ratingHalf, count(review))
@@ -141,6 +195,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     ReviewStats findStatsByAlbumId(@Param("albumId") Long albumId);
 
+    @Query("select count(review) from Review review where review.album.id = :albumId and review.deletedAt is null"
+            + " and " + HAS_TEXT)
+    long countWrittenByAlbumId(@Param("albumId") Long albumId);
+
     @Query("""
             select new io.github.haengguk.wavespace.repositories.RatingCount(review.ratingHalf, count(review))
             from Review review
@@ -154,19 +212,15 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     Optional<Review> findByArtistIdAndUserIdAndDeletedAtIsNull(Long artistId, Long userId);
 
-    // 아티스트 리뷰 탭. 별점만 남긴 리뷰는 빈 카드가 되므로 본문이 있는 리뷰만
+    // 아티스트 리뷰 탭. 별점만 남긴 평가는 빈 카드가 되므로 글 있는 리뷰만
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    @Query(value = """
-            select review from Review review
-            where review.artist.id = :artistId and review.deletedAt is null
-              and review.comment is not null and trim(review.comment) <> ''
-            """,
-            countQuery = """
-            select count(review) from Review review
-            where review.artist.id = :artistId and review.deletedAt is null
-              and review.comment is not null and trim(review.comment) <> ''
-            """)
-    Page<Review> findCommentedByArtistId(@Param("artistId") Long artistId, Pageable pageable);
+    @Query("select review from Review review where review.artist.id = :artistId and review.deletedAt is null and "
+            + HAS_TEXT)
+    Page<Review> findWrittenByArtistId(@Param("artistId") Long artistId, Pageable pageable);
+
+    @Query("select count(review) from Review review where review.artist.id = :artistId and review.deletedAt is null"
+            + " and " + HAS_TEXT)
+    long countWrittenByArtistId(@Param("artistId") Long artistId);
 
     // 최근에 평가된 대상부터. 같은 대상은 가장 최근 평가로 한 번만 세고, 곡·앨범은 스토어에 있는 것만
     @Query("""
@@ -219,23 +273,17 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     List<RatingCount> countRatingsByArtistId(@Param("artistId") Long artistId);
 
-    // 다이어리 한 페이지의 곡·앨범에 대한 사용자의 현재 리뷰. 본문은 읽지 않고 있는지만 확인
-    @Query("""
-            select new io.github.haengguk.wavespace.repositories.ListenedReview(
-                review.song.id, review.id, review.ratingHalf,
-                case when review.comment is not null and trim(review.comment) <> '' then true else false end)
-            from Review review
-            where review.user.id = :userId and review.song.id in :songIds and review.deletedAt is null
-            """)
+    // 다이어리 한 페이지의 곡·앨범에 대한 사용자의 현재 리뷰. 제목·본문은 읽지 않고 글 있음 여부만 확인
+    @Query("select new io.github.haengguk.wavespace.repositories.ListenedReview("
+            + "review.song.id, review.id, review.ratingHalf, case when " + HAS_TEXT + " then true else false end)"
+            + " from Review review"
+            + " where review.user.id = :userId and review.song.id in :songIds and review.deletedAt is null")
     List<ListenedReview> findListenedBySongIds(@Param("userId") Long userId, @Param("songIds") Collection<Long> songIds);
 
-    @Query("""
-            select new io.github.haengguk.wavespace.repositories.ListenedReview(
-                review.album.id, review.id, review.ratingHalf,
-                case when review.comment is not null and trim(review.comment) <> '' then true else false end)
-            from Review review
-            where review.user.id = :userId and review.album.id in :albumIds and review.deletedAt is null
-            """)
+    @Query("select new io.github.haengguk.wavespace.repositories.ListenedReview("
+            + "review.album.id, review.id, review.ratingHalf, case when " + HAS_TEXT + " then true else false end)"
+            + " from Review review"
+            + " where review.user.id = :userId and review.album.id in :albumIds and review.deletedAt is null")
     List<ListenedReview> findListenedByAlbumIds(@Param("userId") Long userId, @Param("albumIds") Collection<Long> albumIds);
 
     // 프로필 리뷰 수·리뷰 탭 목록과 같은 기준이 되도록 곡·앨범·아티스트 리뷰 모두 집계

@@ -103,7 +103,7 @@ class DigFeedbackApiIntegrationTests {
 
         judge(me, trackIdOf(song), "{\"action\":\"RATE\"}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("리뷰를 남긴 곡만 평가로 기록할 수 있습니다."));
+                .andExpect(jsonPath("$.message").value("별점을 남긴 곡만 평가로 기록할 수 있습니다."));
         review(me, song, 7);
 
         judge(me, trackIdOf(song), "{\"action\":\"RATE\"}").andExpect(status().isOk());
@@ -269,7 +269,7 @@ class DigFeedbackApiIntegrationTests {
         undo(me, trackIdOf(skipped)).andExpect(status().isNoContent());
         undo(me, trackIdOf(rated))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("평가한 곡은 되돌릴 수 없습니다. 리뷰 화면에서 삭제해 주세요."));
+                .andExpect(jsonPath("$.message").value("평가한 곡은 되돌릴 수 없습니다. 곡 화면에서 내 평가를 삭제해 주세요."));
         undo(me, trackIdOf(saved)).andExpect(status().isNoContent());
         undo(me, IDS.incrementAndGet()).andExpect(status().isNoContent());
 
