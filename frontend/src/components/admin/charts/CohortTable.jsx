@@ -1,4 +1,5 @@
 import { INTENSITY_STEPS, formatMonthDay, intensityColor, intensityStep } from '../../../utils/adminStats'
+import { CELL_EDGE } from './vizColors'
 
 const WEEKS = [1, 2, 3, 4, 5, 6, 7]
 const LEGEND = ['0%', '15% 미만', '30% 미만', '50% 미만', '50% 이상']
@@ -42,7 +43,7 @@ export default function CohortTable({ cohorts }) {
                                         return (
                                             <td
                                                 key={k}
-                                                className={`h-11 rounded-sm text-center ${step === INTENSITY_STEPS.length - 1 ? 'text-white' : 'text-mb-text'}`}
+                                                className={`h-11 rounded-sm text-center ${CELL_EDGE} ${step === INTENSITY_STEPS.length - 1 ? 'text-white' : 'text-mb-text'}`}
                                                 style={{ background: intensityColor(step) }}
                                             >
                                                 {cell.ratio == null ? `${cell.returned}/${cohort.size}` : `${Math.round(cell.ratio * 100)}%`}
@@ -58,7 +59,7 @@ export default function CohortTable({ cohorts }) {
             <div aria-hidden="true" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mb-text-2">
                 {INTENSITY_STEPS.map((_, step) => (
                     <span key={step} className="inline-flex items-center gap-1.5">
-                        <span className="h-3.5 w-3.5 rounded-sm border border-mb-border" style={{ background: intensityColor(step) }} />
+                        <span className={`h-3.5 w-3.5 rounded-sm ${CELL_EDGE}`} style={{ background: intensityColor(step) }} />
                         {LEGEND[step]}
                     </span>
                 ))}

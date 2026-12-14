@@ -30,3 +30,5 @@ export const MUTED_FILL = 'var(--mb-viz-muted)'
 // 범주 중 "없음·기타"처럼 값이 아닌 나머지. 범주 색과 섞이지 않는 회색
 export const MUTED_TONE = { fill: MUTED_FILL, ink: 'var(--mb-ink)' }
 export const ACCENT_FILL = 'var(--mb-accent)'
+// 농도 칸(히트맵·재방문 표)의 안쪽 얇은 경계. 0건·옅은 칸이 회색 타일에 묻히지 않게 하고 진한 칸에서는 드러나지 않음
+export const CELL_EDGE = 'ring-1 ring-inset ring-black/[0.06]'

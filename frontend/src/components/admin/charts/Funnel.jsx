@@ -41,7 +41,7 @@ export default function Funnel({ title, steps, noun = '', countLabel = '인원',
                     return (
                         <div key={row.key} aria-hidden="true" className="contents">
                             <span className="whitespace-nowrap text-mb-text">{row.label}</span>
-                            <span className="relative h-4 overflow-hidden rounded bg-mb-surface-2">
+                            <span className="relative h-4 overflow-hidden rounded bg-[var(--mb-viz-track)]">
                                 {row.value > 0 && (
                                     <span className="absolute inset-y-0 left-0 rounded-r bg-mb-accent" style={{ width: `max(${ratio * 100}%, 2px)` }} />
                                 )}

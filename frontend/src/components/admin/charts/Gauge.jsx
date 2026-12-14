@@ -52,7 +52,7 @@ export default function Gauge({ label, value, max, unit = '', warnText = '한도
                 className="relative mx-auto mt-2 w-full max-w-[15rem]"
             >
                 <svg viewBox={`0 0 ${WIDTH} ${CY + 4}`} aria-hidden="true" className="block w-full overflow-visible">
-                    <path d={arc(0, 1)} fill="none" stroke="var(--mb-surface-2)" strokeWidth={STROKE} />
+                    <path d={arc(0, 1)} fill="none" stroke="var(--mb-viz-track)" strokeWidth={STROKE} />
                     {ratio > 0 && (
                         <path d={arc(0, Math.max(ratio, 0.01))} fill="none" stroke={FILL[status]} strokeWidth={STROKE} />
                     )}

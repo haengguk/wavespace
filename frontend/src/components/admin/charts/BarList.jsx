@@ -19,7 +19,7 @@ export default function BarList({ items, noun = '', ofNoun = '명', emptyText, c
                 return (
                     <li key={item.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
                         <span className="truncate text-mb-text" title={item.label}>{item.label}</span>
-                        <span aria-hidden="true" className="relative h-2 overflow-hidden rounded-sm bg-mb-surface-2">
+                        <span aria-hidden="true" className="relative h-2 overflow-hidden rounded-sm bg-[var(--mb-viz-track)]">
                             {fill > 0 && (
                                 <span className="absolute inset-y-0 left-0 rounded-sm bg-mb-accent" style={{ width: `${Math.max(fill * 100, 2)}%` }} />
                             )}

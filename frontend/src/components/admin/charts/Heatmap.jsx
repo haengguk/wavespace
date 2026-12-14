@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatCount, intensityColor } from '../../../utils/adminStats'
 import { ChartTable } from './ChartCard'
 import ChartTooltip from './ChartTooltip'
+import { CELL_EDGE } from './vizColors'
 import useElementWidth from './useElementWidth'
 
 const ROW = 24
@@ -169,7 +170,7 @@ export default function Heatmap({
                                         data-cell=""
                                         data-row={row}
                                         data-column={column}
-                                        className={`rounded-sm ${on ? 'outline outline-2 outline-offset-1 outline-mb-text' : ''}`}
+                                        className={`rounded-sm ${CELL_EDGE} ${on ? 'outline outline-2 outline-offset-1 outline-mb-text' : ''}`}
                                         style={{ height: ROW, background: intensityColor(STEPS[levelOf(value, max)]) }}
                                     />
                                 )
@@ -201,7 +202,7 @@ export default function Heatmap({
             <div aria-hidden="true" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mb-text-2">
                 {legend.map((item) => (
                     <span key={item.level} className="inline-flex items-center gap-1.5">
-                        <span className="h-3.5 w-3.5 rounded-sm" style={{ background: intensityColor(STEPS[item.level]) }} />
+                        <span className={`h-3.5 w-3.5 rounded-sm ${CELL_EDGE}`} style={{ background: intensityColor(STEPS[item.level]) }} />
                         {item.text}
                     </span>
                 ))}

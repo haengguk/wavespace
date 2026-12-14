@@ -3,7 +3,7 @@ import { percentText } from './chartFormat'
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
-// 채움은 상태를 따름(보통 검정 → 경고 → 위험). 트랙은 같은 회색 계열 한 단계 진한 칸(타일 안 surface-2)
+// 채움은 상태를 따름(보통 검정 → 경고 → 위험). 트랙은 같은 회색 계열 한 단계 진한 칸(--mb-viz-track)
 const STATUS = {
     ok: { fill: 'var(--mb-accent)', Icon: null },
     warn: { fill: 'var(--mb-viz-warn)', Icon: TriangleAlert },
@@ -40,7 +40,7 @@ function TargetMark({ position }) {
 function Track({ ratio, status, target }) {
     return (
         <span className="relative block h-2">
-            <span className="absolute inset-0 overflow-hidden rounded-full bg-mb-surface-2">
+            <span className="absolute inset-0 overflow-hidden rounded-full bg-[var(--mb-viz-track)]">
                 {ratio > 0 && (
                     <span
                         className="absolute inset-y-0 left-0 rounded-full"
