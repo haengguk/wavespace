@@ -244,10 +244,10 @@ class QueryCountIntegrationTests {
     @Test
     void 관리자_회원_목록은_방문_평가_글_신고_수를_종류별로_한_번씩_조회한다() {
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", viewer.getId());
-        // 관리자 확인 + 목록 + count + 마지막 방문 + 평가 수 + 글 수 + 받은 신고 수
-        assertQueryCount(7, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ALL,
+        // 관리자 확인 + 목록 + count + 방문 기록 시작일 + 마지막 방문 + 최근 30일 방문한 날 + 평가 수 + 글 수 + 받은 신고 수
+        assertQueryCount(9, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ALL,
                 AdminUserSort.REPORTS, 0, 2));
-        assertQueryCount(7, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ACTIVE,
+        assertQueryCount(9, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ACTIVE,
                 AdminUserSort.LAST_VISIT, 0, 4));
     }
 

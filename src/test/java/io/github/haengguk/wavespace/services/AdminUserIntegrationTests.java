@@ -27,9 +27,12 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -147,7 +150,7 @@ class AdminUserIntegrationTests {
         jdbc.update("DELETE FROM reports");
         String ids = createdUsers.stream().map(String::valueOf).collect(Collectors.joining(","));
         for (String table : List.of("refresh_tokens", "user_daily_visits", "user_identities", "email_tokens",
-                "list_comments", "review_comments", "post_comments", "listens")) {
+                "list_comments", "review_comments", "post_comments", "listens", "dig_feedback")) {
             jdbc.update("DELETE FROM " + table + " WHERE user_id IN (" + ids + ")");
         }
         jdbc.update("DELETE FROM lists WHERE user_id IN (" + ids + ")");
@@ -177,7 +180,14 @@ class AdminUserIntegrationTests {
                 .andExpect(jsonPath("$.items[2].lastVisitDate").value(today.minusDays(3).toString()))
                 .andExpect(jsonPath("$.items[2].suspendedUntil").value(nullValue()))
                 .andExpect(jsonPath("$.items[0].lastVisitDate").value(nullValue()))
-                .andExpect(jsonPath("$.items[0].reportsReceived").value(0));
+                .andExpect(jsonPath("$.items[0].reportsReceived").value(0))
+                // 행마다 최근 30일 방문한 날. 40일 전 방문은 칸 밖
+                .andExpect(jsonPath("$.visits.from").value(today.minusDays(29).toString()))
+                .andExpect(jsonPath("$.visits.to").value(today.toString()))
+                .andExpect(jsonPath("$.visits.since").isNotEmpty())
+                .andExpect(jsonPath("$.items[2].recentVisits.length()").value(1))
+                .andExpect(jsonPath("$.items[2].recentVisits[0]").value(today.minusDays(3).toString()))
+                .andExpect(jsonPath("$.items[0].recentVisits.length()").value(0));
 
         // %·_는 글자 그대로
         adminGet("/api/admin/users?q=" + p.substring(0, 2) + "%25")
@@ -305,8 +315,15 @@ class AdminUserIntegrationTests {
         follow(reporter1, target);
         follow(gone, target);
         follow(target, reporter2);
+        // 곡마다 마지막 판단만 남음
+        long thirdSong = fixture.song("디깅 곡", "관리 가수", 2020, "Pop", CatalogStatus.ACTIVE).getId();
+        digFeedback(target, song.getId(), "SAVE");
+        digFeedback(target, otherSong.getId(), "SAVE");
+        digFeedback(target, thirdSong, "SKIP");
+        LocalDate thisWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
 
-        adminGet("/api/admin/users/" + target)
+        ResultActions detail = adminGet("/api/admin/users/" + target);
+        detail
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("a" + p))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -318,10 +335,19 @@ class AdminUserIntegrationTests {
                 .andExpect(jsonPath("$.account.identities[0].lastLoginAt").value(now.minusHours(1).toString()))
                 .andExpect(jsonPath("$.account.activeSessions").value(2))
                 .andExpect(jsonPath("$.visits.lastVisitDate").value(today.minusDays(3).toString()))
-                .andExpect(jsonPath("$.visits.from").value(today.minusDays(29).toString()))
+                // 이번 주를 포함한 26주
+                .andExpect(jsonPath("$.visits.from").value(thisWeek.minusWeeks(25).toString()))
                 .andExpect(jsonPath("$.visits.to").value(today.toString()))
-                .andExpect(jsonPath("$.visits.dates.length()").value(1))
-                .andExpect(jsonPath("$.visits.dates[0]").value(today.minusDays(3).toString()))
+                .andExpect(jsonPath("$.visits.dates.length()").value(2))
+                .andExpect(jsonPath("$.visits.dates[0]").value(today.minusDays(40).toString()))
+                .andExpect(jsonPath("$.visits.dates[1]").value(today.minusDays(3).toString()))
+                // 12주, 오래된 주부터. 주별 합은 활동 합계와 같은 기준
+                .andExpect(jsonPath("$.weeklyActivity.length()").value(12))
+                .andExpect(jsonPath("$.weeklyActivity[0].weekStart").value(thisWeek.minusWeeks(11).toString()))
+                .andExpect(jsonPath("$.weeklyActivity[11].weekStart").value(thisWeek.toString()))
+                .andExpect(jsonPath("$.digActions.save").value(2))
+                .andExpect(jsonPath("$.digActions.skip").value(1))
+                .andExpect(jsonPath("$.digActions.rate").value(0))
                 .andExpect(jsonPath("$.activity.reviews").value(1))
                 .andExpect(jsonPath("$.activity.posts").value(1))
                 .andExpect(jsonPath("$.activity.comments").value(2))
@@ -363,6 +389,14 @@ class AdminUserIntegrationTests {
                 .andExpect(jsonPath("$.reports.recent[2].status").value("HIDDEN"))
                 .andExpect(jsonPath("$.reports.recent[2].deleted").value(true))
                 .andExpect(jsonPath("$.auditLogs.length()").value(0));
+        // 주별로 나눠도 합은 활동 합계와 같음(지운 평가·글·댓글, 탈퇴한 팔로워 빠짐)
+        JsonNode weeks = objectMapper.readTree(detail.andReturn().getResponse().getContentAsString())
+                .get("weeklyActivity");
+        Map<String, Integer> sums = new HashMap<>();
+        weeks.forEach(week -> List.of("reviews", "posts", "comments", "lists", "listens", "followers")
+                .forEach(key -> sums.merge(key, week.get(key).asInt(), Integer::sum)));
+        assertThat(sums).containsExactlyInAnyOrderEntriesOf(
+                Map.of("reviews", 1, "posts", 1, "comments", 2, "lists", 1, "listens", 1, "followers", 1));
 
         adminGet("/api/admin/users/" + Long.MAX_VALUE).andExpect(status().isNotFound());
     }
@@ -562,6 +596,11 @@ class AdminUserIntegrationTests {
 
     private void visit(long userId, LocalDate date) {
         jdbc.update("INSERT INTO user_daily_visits (visit_date, user_id) VALUES (?, ?)", date, userId);
+    }
+
+    private void digFeedback(long userId, long songId, String action) {
+        jdbc.update("INSERT INTO dig_feedback (user_id, song_id, action, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                userId, songId, action, now, now);
     }
 
     private void follow(long follower, long followee) {

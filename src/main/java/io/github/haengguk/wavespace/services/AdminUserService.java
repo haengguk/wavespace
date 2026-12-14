@@ -3,14 +3,17 @@ package io.github.haengguk.wavespace.services;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.Account;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.Activity;
+import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.DigActions;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.Identity;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.ReceivedReports;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.ReportedTarget;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.ReportedTargetStatus;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.Visits;
+import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.WeekActivity;
 import io.github.haengguk.wavespace.dto.AdminUserDetailResponseDto.Writing;
 import io.github.haengguk.wavespace.dto.AdminUserFilter;
 import io.github.haengguk.wavespace.dto.AdminUserPageResponseDto;
+import io.github.haengguk.wavespace.dto.AdminUserPageResponseDto.VisitWindow;
 import io.github.haengguk.wavespace.dto.AdminUserSort;
 import io.github.haengguk.wavespace.dto.AdminUserStatus;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
@@ -25,12 +28,14 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.models.UserRole;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.ActivityCounts;
+import io.github.haengguk.wavespace.repositories.AdminUserRepository.DigActionCounts;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.ReportCounts;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.ReportedTargetRow;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.Search;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.SearchKind;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.TargetRow;
 import io.github.haengguk.wavespace.repositories.AdminUserRepository.UserRow;
+import io.github.haengguk.wavespace.repositories.AdminUserRepository.WeekActivityRow;
 import io.github.haengguk.wavespace.repositories.RefreshTokenRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.ReportTargetLoader.TargetKey;
@@ -58,7 +63,10 @@ public class AdminUserService {
 
     static final int DEFAULT_PAGE_SIZE = 20;
     static final int MAX_PAGE_SIZE = 50;
-    static final int VISIT_DAYS = 30;
+    // 목록 행의 최근 방문 칸 수와 상세 방문 달력·주별 활동의 주 수(이번 주 포함)
+    static final int LIST_VISIT_DAYS = 30;
+    static final int VISIT_WEEKS = 26;
+    static final int ACTIVITY_WEEKS = 12;
     static final int RECENT_WRITINGS = 10;
     static final int RECENT_REPORTED_TARGETS = 5;
     static final int RECENT_AUDIT_LOGS = 20;
@@ -101,11 +109,16 @@ public class AdminUserService {
         Page<UserRow> rows = adminUserRepository.browse(parseSearch(q), filter, sort, now,
                 PageRequest.of(pageNumber, pageSize));
         List<Long> ids = rows.getContent().stream().map(UserRow::id).toList();
+        LocalDate today = now.toLocalDate();
+        VisitWindow window = new VisitWindow(today.minusDays(LIST_VISIT_DAYS - 1), today,
+                adminUserRepository.visitsSince());
         if (ids.isEmpty()) {
             return new AdminUserPageResponseDto(List.of(), rows.getNumber(), rows.getSize(), rows.getTotalElements(),
-                    rows.getTotalPages());
+                    rows.getTotalPages(), window);
         }
         Map<Long, LocalDate> lastVisits = adminUserRepository.lastVisits(ids);
+        Map<Long, List<LocalDate>> recentVisits = adminUserRepository.visitDatesByUser(ids, window.from(),
+                window.to());
         Map<Long, Long> reviewCounts = adminUserRepository.liveReviewCounts(ids);
         Map<Long, Long> postCounts = adminUserRepository.livePostCounts(ids);
         Map<Long, Long> reportCounts = adminUserRepository.receivedReportCounts(ids);
@@ -124,11 +137,12 @@ public class AdminUserService {
                             reviewCounts.getOrDefault(row.id(), 0L),
                             postCounts.getOrDefault(row.id(), 0L),
                             reportCounts.getOrDefault(row.id(), 0L),
-                            status == AdminUserStatus.SUSPENDED ? row.suspendedUntil() : null);
+                            status == AdminUserStatus.SUSPENDED ? row.suspendedUntil() : null,
+                            recentVisits.getOrDefault(row.id(), List.of()));
                 })
                 .toList();
         return new AdminUserPageResponseDto(items, rows.getNumber(), rows.getSize(), rows.getTotalElements(),
-                rows.getTotalPages());
+                rows.getTotalPages(), window);
     }
 
     // 탈퇴 회원도 기록은 볼 수 있음
@@ -163,6 +177,8 @@ public class AdminUserService {
                 account(user, now),
                 visits(userId, now.toLocalDate()),
                 activity(userId),
+                weeklyActivity(userId, now.toLocalDate()),
+                digActions(userId),
                 writings(userId, writings, targets),
                 receivedReports(userId, reported, targets),
                 auditService.recentForSubject(userId, RECENT_AUDIT_LOGS));
@@ -268,13 +284,34 @@ public class AdminUserService {
     }
 
     private Visits visits(Long userId, LocalDate today) {
-        LocalDate from = today.minusDays(VISIT_DAYS - 1);
+        LocalDate from = AdminStatsPeriod.weekStart(today).minusWeeks(VISIT_WEEKS - 1L);
         return new Visits(
                 adminUserRepository.lastVisits(List.of(userId)).get(userId),
                 from,
                 today,
                 adminUserRepository.visitDates(userId, from, today),
                 adminUserRepository.visitsSince());
+    }
+
+    // 빈 주는 0으로 채워 늘 12주
+    private List<WeekActivity> weeklyActivity(Long userId, LocalDate today) {
+        LocalDate thisWeek = AdminStatsPeriod.weekStart(today);
+        LocalDate fromWeek = thisWeek.minusWeeks(ACTIVITY_WEEKS - 1L);
+        Map<LocalDate, WeekActivityRow> rows = adminUserRepository.weeklyActivity(userId, fromWeek).stream()
+                .collect(Collectors.toMap(WeekActivityRow::weekStart, row -> row));
+        List<WeekActivity> weeks = new ArrayList<>();
+        for (LocalDate week = fromWeek; !week.isAfter(thisWeek); week = week.plusWeeks(1)) {
+            WeekActivityRow row = rows.get(week);
+            weeks.add(row == null ? new WeekActivity(week, 0, 0, 0, 0, 0, 0)
+                    : new WeekActivity(week, row.reviews(), row.posts(), row.comments(), row.lists(), row.listens(),
+                            row.followers()));
+        }
+        return weeks;
+    }
+
+    private DigActions digActions(Long userId) {
+        DigActionCounts counts = adminUserRepository.digActions(userId);
+        return new DigActions(counts.save(), counts.skip(), counts.rate());
     }
 
     private Activity activity(Long userId) {
