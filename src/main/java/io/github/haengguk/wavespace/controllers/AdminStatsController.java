@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
@@ -42,6 +43,13 @@ public class AdminStatsController {
             @RequestParam(defaultValue = "30") int range,
             @AuthenticationPrincipal AuthUser authUser) {
         return ResponseEntity.ok(adminStatsService.engagement(authUser.id(), range));
+    }
+
+    @GetMapping("/activity-hours")
+    public ResponseEntity<AdminStatsActivityHoursResponseDto> activityHours(
+            @RequestParam(defaultValue = "30") int range,
+            @AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminStatsService.activityHours(authUser.id(), range));
     }
 
     @GetMapping("/retention")

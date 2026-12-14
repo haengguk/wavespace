@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
@@ -39,6 +40,12 @@ public class AdminStatsService {
         adminGuard.requireAdmin(adminId);
         AdminStatsPeriod.validate(days);
         return calculator.engagement(days);
+    }
+
+    public AdminStatsActivityHoursResponseDto activityHours(Long adminId, int days) {
+        adminGuard.requireAdmin(adminId);
+        AdminStatsPeriod.validate(days);
+        return calculator.activityHours(days);
     }
 
     public AdminStatsRetentionResponseDto retention(Long adminId, int weeks) {

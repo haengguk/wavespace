@@ -1,9 +1,10 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.CacheConfig;
+import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.ActiveMember;
-import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.FirstActions;
+import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.Funnel;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.KeyCount;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.RatingCount;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.RecentSignup;
@@ -30,6 +31,7 @@ import io.github.haengguk.wavespace.models.SignupMethod;
 import io.github.haengguk.wavespace.repositories.AdminStatsRepository;
 import io.github.haengguk.wavespace.repositories.AdminStatsRepository.CohortReturn;
 import io.github.haengguk.wavespace.repositories.AdminStatsRepository.HandlingTime;
+import io.github.haengguk.wavespace.repositories.AdminStatsRepository.HourCount;
 import io.github.haengguk.wavespace.repositories.AdminStatsRepository.MemberCounts;
 import io.github.haengguk.wavespace.repositories.AdminStatsRepository.Source;
 import io.github.haengguk.wavespace.repositories.ReportRepository;
@@ -56,6 +58,8 @@ public class AdminStatsCalculator {
     static final int TOP_GENRES = 8;
     static final int PEOPLE = 5;
     static final int RETURN_WEEKS = 7;
+    static final int DAYS_OF_WEEK = 7;
+    static final int HOURS_OF_DAY = 24;
     private static final List<String> REVIEW_TARGETS = List.of("SONG", "ALBUM", "ARTIST");
 
     private final AdminStatsRepository statsRepository;
@@ -84,6 +88,11 @@ public class AdminStatsCalculator {
     @Cacheable(cacheNames = CacheConfig.ADMIN_STATS, key = "'engagement:' + #days")
     public AdminStatsEngagementResponseDto engagement(int days) {
         return engagementAt(days, LocalDateTime.now(clock));
+    }
+
+    @Cacheable(cacheNames = CacheConfig.ADMIN_STATS, key = "'activity-hours:' + #days")
+    public AdminStatsActivityHoursResponseDto activityHours(int days) {
+        return activityHoursAt(days, LocalDateTime.now(clock));
     }
 
     @Cacheable(cacheNames = CacheConfig.ADMIN_STATS, key = "'retention:' + #weeks")
@@ -175,13 +184,10 @@ public class AdminStatsCalculator {
                 .map(entry -> new KeyCount(entry.getKey(), entry.getValue()))
                 .toList();
 
-        AdminStatsRepository.FirstActions first = statsRepository.firstActions(period.start(), period.end(),
-                period.to(), visitsSince);
-        FirstActions firstActions = new FirstActions(first.signups(),
-                AdminStatsShareDto.of(first.onboarded(), first.signups()),
-                AdminStatsShareDto.of(first.rated(), first.signups()),
-                AdminStatsShareDto.of(first.followed(), first.signups()),
-                AdminStatsShareDto.of(first.returned(), first.returnEligible()));
+        AdminStatsRepository.Funnel counted = statsRepository.funnel(period.start(), period.end(), period.to(),
+                visitsSince);
+        Funnel funnel = new Funnel(counted.signups(), counted.verified(), counted.onboarded(), counted.rated(),
+                counted.followed(), counted.returnEligible(), counted.returned());
 
         List<ActiveMember> active = statsRepository.mostActiveMembers(period.start(), period.end(), PEOPLE).stream()
                 .map(member -> new ActiveMember(member.id(), member.username(), member.activityCount()))
@@ -192,7 +198,21 @@ public class AdminStatsCalculator {
                 .toList();
 
         return new AdminStatsEngagementResponseDto(generatedAt(now), range(period), reviewTargets, ratings,
-                signupMethods, genres, firstActions, active, recent);
+                signupMethods, genres, funnel, active, recent);
+    }
+
+    AdminStatsActivityHoursResponseDto activityHoursAt(int days, LocalDateTime now) {
+        AdminStatsPeriod period = AdminStatsPeriod.endingOn(now.toLocalDate(), days);
+        long[][] grid = new long[DAYS_OF_WEEK][HOURS_OF_DAY];
+        long total = 0;
+        for (HourCount row : statsRepository.countActivityByWeekdayHour(period.start(), period.end())) {
+            grid[row.isoDayOfWeek() - 1][row.hour()] = row.count();
+            total += row.count();
+        }
+        List<List<Long>> cells = Arrays.stream(grid)
+                .map(hours -> Arrays.stream(hours).boxed().toList())
+                .toList();
+        return new AdminStatsActivityHoursResponseDto(generatedAt(now), range(period), cells, total);
     }
 
     AdminStatsRetentionResponseDto retentionAt(int weeks, LocalDateTime now) {
