@@ -153,7 +153,7 @@ describe('BrandLandingPage', () => {
         await events.click(features.getByRole('tab', { name: '공연' }))
         expect(panel().getByRole('link', { name: /겨울 밤 공연/ })).toHaveAttribute('href', '/concerts/PF1')
         expect(await panel().findByText('Rain Down')).toBeInTheDocument()
-        expect(panel().getByRole('link', { name: '세트리스트 전체 보기' })).toHaveAttribute('href', '/setlists/dc2')
+        expect(panel().getByRole('link', { name: '세트리스트 모두 보기' })).toHaveAttribute('href', '/setlists/dc2')
         expect(panel().getByRole('link', { name: 'Daniel Caesar setlist on setlist.fm' })).toHaveAttribute('href', SETLIST.url)
 
         // 이전·다음 단추와 방향키도 네 탭을 돎

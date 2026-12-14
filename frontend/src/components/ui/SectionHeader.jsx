@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
-// 24px 제목 왼쪽, 회색 '더 보기 ›' 오른쪽. 보이는 높이는 글자 높이 그대로 두고 가상 요소로 눌림 영역만 44px
-export default function SectionHeader({ title, to, state, onMore, moreLabel = '더 보기', action, className = '' }) {
+// 24px 제목 왼쪽, 회색 '모두 보기 ›' 오른쪽. 보이는 높이는 글자 높이 그대로 두고 가상 요소로 눌림 영역만 44px
+export default function SectionHeader({ title, to, state, onMore, moreLabel = '모두 보기', action, className = '' }) {
     const label = `${title} ${moreLabel}`
     const moreClass = "mb-more relative inline-flex shrink-0 items-center gap-0.5 text-title font-medium text-mb-text-2 transition-colors hover:text-mb-text before:absolute before:-inset-y-3 before:inset-x-0 before:content-['']"
     const more = (

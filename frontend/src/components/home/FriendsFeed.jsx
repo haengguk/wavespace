@@ -46,7 +46,7 @@ export default function FriendsFeed({ followingCount, refreshKey = 0 }) {
                     <Button variant="secondary" className="mt-4" onClick={list.retry}>피드 새로 불러오기</Button>
                 )}
                 <FollowSuggestions className="mt-4" onFollowChange={handleSuggestionFollow} />
-                <Link to="/members" className="-ml-3 mt-2 inline-flex h-11 items-center rounded-lg px-3 text-title font-semibold text-mb-accent-text hover:bg-mb-surface-2">회원 더 보기</Link>
+                <Link to="/members" className="-ml-3 mt-2 inline-flex h-11 items-center rounded-lg px-3 text-title font-semibold text-mb-accent-text hover:bg-mb-surface-2">회원 모두 보기</Link>
             </section>
         )
     }

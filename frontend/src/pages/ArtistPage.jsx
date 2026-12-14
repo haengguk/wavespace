@@ -25,6 +25,7 @@ import { useAuth } from '../context/authState'
 import useArtistPreview from '../components/artist/useArtistPreview'
 import useArtistMedia from '../components/artist/useArtistMedia'
 import { useArtistReviews } from '../components/artist/useArtistReviews'
+import { genreLabel } from '../utils/genreLabel'
 
 const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
 const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6'
@@ -260,7 +261,7 @@ function ArtistContent({ artistName, artistId }) {
     const info = useMemo(() => {
         const years = albums.map(albumYear).filter(Boolean)
         return [
-            { label: '장르', value: mostCommon(topTracks.map((track) => track.genre)) },
+            { label: '장르', value: genreLabel(mostCommon(topTracks.map((track) => track.genre))) },
             // iTunes 앨범 중 가장 이른 발매 연도라 실제 데뷔와 다를 수 있음
             { label: '첫 발매', value: years.length > 0 ? `${Math.min(...years)}년` : null },
             { label: '앨범', value: discography.full.length > 0 ? `${discography.full.length}장` : null },
@@ -319,7 +320,7 @@ function ArtistContent({ artistName, artistId }) {
                 media={media}
                 pending={!profileSettled}
                 toneSource={headTone}
-                top={<BackButton onClick={goBack} />}
+                top={<BackButton onClick={goBack} label={location.key === 'default' ? '음악' : '뒤로'} />}
                 // 정보가 늦게 와도 버튼 줄이 밀리지 않도록 불러오는 동안 한 줄 자리 유지
                 meta={metaLine || (state === 'loading' ? '\u00a0' : '')}
                 score={!ratingUnavailable && (
@@ -377,7 +378,7 @@ function ArtistContent({ artistName, artistId }) {
                                                 title="인기 곡"
                                                 to={moreTracks ? `/artists/${albumArtistId}/songs` : undefined}
                                                 state={{ artistName }}
-                                                moreLabel="전체 보기"
+                                                moreLabel="모두 보기"
                                             />
                                             {topTracks.length === 0 && albums.length > 0 ? (
                                                 // 바로 아래에 앨범이 있으니 큰 빈 타일 대신 낮은 한 줄로 앨범 탭을 권함
@@ -470,14 +471,14 @@ function ArtistContent({ artistName, artistId }) {
                                 <div className="grid min-w-0 grid-cols-1 gap-12 lg:col-start-1 lg:row-start-2 lg:content-start">
                                     {previewReviews.length > 0 && (
                                         <section>
-                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews')} moreLabel="리뷰 탭에서 더 보기" />
+                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews')} moreLabel="모두 보기" />
                                             <div className="grid grid-cols-1 gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
                                         </section>
                                     )}
 
                                     {showConcerts && (
                                         <section>
-                                            <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts')} moreLabel="공연 탭에서 더 보기" />
+                                            <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts')} moreLabel="모두 보기" />
                                             <ul className="divide-y divide-mb-border border-y border-mb-border">
                                                 {concerts.items.slice(0, HOME_CONCERT_COUNT).map((concert) => (
                                                     <ConcertRow key={concert.kopisId} concert={concert} />
@@ -488,7 +489,7 @@ function ArtistContent({ artistName, artistId }) {
 
                                     {albumGroups.map((group) => (
                                         <section key={group.key}>
-                                            <SectionHeader title={group.title} onMore={() => openTab('albums', group.key)} moreLabel="전체 보기" />
+                                            <SectionHeader title={group.title} onMore={() => openTab('albums', group.key)} moreLabel="모두 보기" />
                                             <Shelf label={group.title} columns="md:grid-cols-4" itemClassName="w-[42%] sm:w-[30%]">
                                                 {group.items.slice(0, HOME_ALBUM_COUNT).map(albumCard)}
                                             </Shelf>

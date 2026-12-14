@@ -6,6 +6,7 @@ import { formatAverage } from '../../utils/rating'
 import { ArtistLink, CoverArt, ErrorNotice, PlayButton, PreviewCredit, UserLink } from '../ui'
 import StarIcon from '../ui/StarIcon'
 import { digReasonParts } from './digReason'
+import { genreLabel } from '../../utils/genreLabel'
 
 const PREVIEW_S = 30
 const KEY_SEEK_S = 5
@@ -81,7 +82,7 @@ function DigCardPlayback({ card }) {
 export default function DigCard({ card, front = false, progress = '', picked = false, weekly = false }) {
     const { song } = card
     const reason = digReasonParts(card, { picked, weekly })
-    const meta = [song.releaseYear || null, song.genre || null].filter(Boolean).join(' · ')
+    const meta = [song.releaseYear || null, genreLabel(song.genre) || null].filter(Boolean).join(' · ')
 
     return (
         <article

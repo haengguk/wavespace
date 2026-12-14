@@ -20,7 +20,7 @@ function SuggestionRow({ person, followed, onFollowChange }) {
                 </UserLink>
                 <p className="truncate text-sm text-mb-text-2">{suggestionReason(person)}</p>
             </div>
-            <ul className="hidden gap-1.5 sm:flex" aria-label={songs.length > 0 ? `${person.username} 님이 최근 평가한 곡` : undefined}>
+            <ul className="hidden gap-1.5 sm:flex" aria-label={songs.length > 0 ? `${person.username}님이 최근 평가한 곡` : undefined}>
                 {songs.map((song) => (
                     <li key={song.songId} title={song.title}>
                         <CoverArt src={song.imageUrl?.replace('100x100', '200x200')} alt={song.title} size={44} />

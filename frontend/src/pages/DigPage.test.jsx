@@ -295,7 +295,7 @@ describe('DigPage', () => {
         expect(await screen.findByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
     })
 
-    it('판단 저장에 실패하면 직전 카드로 돌아가 다시 재생하고 안내함', async () => {
+    it('담기 저장에 실패하면 직전 카드로 돌아가 다시 재생하고 안내함', async () => {
         mockSession(READY)
         api.put.mockRejectedValueOnce(new Error('network'))
         const { events, player } = renderDig()
@@ -303,7 +303,7 @@ describe('DigPage', () => {
 
         await events.click(screen.getByRole('button', { name: '담기' }))
 
-        expect(await screen.findByText('판단을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(await screen.findByText('곡을 담지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
         expect(screen.getAllByText('1 / 2')).toHaveLength(2)
         expect(playedIds(player).at(-1)).toEqual(['101', true])
         expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()

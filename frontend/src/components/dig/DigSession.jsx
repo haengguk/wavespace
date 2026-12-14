@@ -22,7 +22,8 @@ const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 const PREPARING_RETRY_MS = 2500
 // 수집 사슬(MBID 확인·비슷한 아티스트·대표곡)이 보통 몇 초 안에 끝나므로 약 15초까지만 기다림
 const PREPARING_RETRIES = 6
-const SAVE_FAILED = '판단을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+// 실패하면 카드가 제자리로 돌아오므로 어느 동작이 안 됐는지만 알림
+const saveFailedMessage = (action) => `곡을 ${action === 'SAVE' ? '담지' : '넘기지'} 못했습니다. 잠시 후 다시 시도해 주세요.`
 
 const isEditableTarget = (target) => {
     if (!target || target.nodeType !== 1) return false
@@ -242,7 +243,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 setCanUndo(previousCanUndo)
                 setLeaving(null)
                 playCard(card)
-                toast(SAVE_FAILED, { tone: 'error' })
+                toast(saveFailedMessage(action), { tone: 'error' })
             })
             .finally(() => {
                 busyRef.current = false

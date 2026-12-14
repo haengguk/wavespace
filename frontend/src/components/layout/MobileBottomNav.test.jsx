@@ -15,7 +15,7 @@ describe('MobileBottomNav', () => {
             })
 
             expect(screen.getByRole('navigation', { name: '하단 메뉴' })).toBeInTheDocument()
-            expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
+            expect(screen.getByRole('link', { name: '음악' })).toHaveAttribute('aria-current', 'page')
             expect(document.documentElement.dataset.bottomNav).toBe('1')
 
             await events.click(screen.getByRole('button', { name: '곡·앨범 평가하기' }))
@@ -27,16 +27,16 @@ describe('MobileBottomNav', () => {
 
     it('디깅 화면과 담은 곡 탭에서도 찾기 탭을 현재 위치로 표시', () => {
         const { unmount } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/dig' })
-        expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
+        expect(screen.getByRole('link', { name: '음악' })).toHaveAttribute('aria-current', 'page')
         unmount()
 
         renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/dig/saved' })
-        expect(screen.getByRole('link', { name: '찾기' })).toHaveAttribute('aria-current', 'page')
+        expect(screen.getByRole('link', { name: '음악' })).toHaveAttribute('aria-current', 'page')
     })
 
     it('찾기 탭은 상단 검색 팔레트의 돋보기와 구분되는 나침반 아이콘', () => {
         renderWithProviders(<MobileBottomNav />, { route: '/songs' })
-        const discover = screen.getByRole('link', { name: '찾기' })
+        const discover = screen.getByRole('link', { name: '음악' })
         expect(discover).toHaveAttribute('href', '/songs')
         expect(discover.querySelector('svg.lucide-compass')).not.toBeNull()
         expect(discover.querySelector('svg.lucide-search')).toBeNull()

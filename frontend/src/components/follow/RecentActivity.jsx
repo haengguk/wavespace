@@ -6,7 +6,7 @@ import { formatRating } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { PROFILE_ACTIVITY_LIST } from '../profile/profileLayout'
 
-// 휴대폰 캐러셀은 최대 10개(+ 끝 '더 보기' 카드), 격자는 칸 수(PROFILE_ACTIVITY_LIST)만큼 한 줄. 전체 목록은 평가 기록 화면에서
+// 휴대폰 캐러셀은 최대 10개(+ 끝 '모두 보기' 카드), 격자는 칸 수(PROFILE_ACTIVITY_LIST)만큼 한 줄. 전체 목록은 평가 기록 화면에서
 const MOBILE_LIMIT = 10
 const LIST_LAYOUT = PROFILE_ACTIVITY_LIST
 const TILE_ITEM_CLASS = 'w-[132px] shrink-0 snap-start sm:w-auto sm:min-w-0 sm:shrink'
@@ -59,13 +59,13 @@ function MoreTile({ to }) {
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mb-surface-2 text-mb-text">
                     <ChevronRight className="mb-more-arrow h-5 w-5" aria-hidden="true" />
                 </span>
-                <span>더 보기</span>
+                <span>모두 보기</span>
             </Link>
         </li>
     )
 }
 
-// 프로필의 최근 평가. 휴대폰은 최대 10개 가로 캐러셀 + 끝 '더 보기', sm부터 한 줄 격자.
+// 프로필의 최근 평가. 휴대폰은 최대 10개 가로 캐러셀 + 끝 '모두 보기', sm부터 한 줄 격자.
 // 제목 옆 화살표는 평가 기록 화면으로
 export default function RecentActivity({ userId }) {
     const list = useCursorList(`/api/users/${userId}/activities`, MOBILE_LIMIT)
@@ -74,7 +74,7 @@ export default function RecentActivity({ userId }) {
 
     return (
         <section aria-label="최근 활동" aria-busy={list.state === 'loading'}>
-            <SectionHeader title="최근 활동" to={hasItems ? historyTo : undefined} moreLabel="평가 기록 전체 보기" />
+            <SectionHeader title="최근 활동" to={hasItems ? historyTo : undefined} moreLabel="평가 기록 모두 보기" />
             {list.state === 'loading' && (
                 <div className={LIST_LAYOUT}>
                     {Array.from({ length: ALWAYS_SHOWN }, (_, i) => (

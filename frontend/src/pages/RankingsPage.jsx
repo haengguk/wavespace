@@ -35,6 +35,13 @@ const SORTS = [
 
 const SORT_OPTIONS = SORTS.map((item) => ({ value: item.key, label: item.label }))
 
+// 목록 아래 정렬 기준 한 줄. 결과가 적을 때 순위가 비어 보이는 이유를 같은 자리에서 설명(새로 나온 앨범과 같은 자리)
+const HELP = {
+    rating: (noun, minRatings) => `평가가 ${minRatings}개 이상인 ${noun}만 오릅니다. 평가가 적을수록 전체 평균 쪽으로 보정한 평점으로 줄을 세워, 한두 명의 별점으로 순위가 크게 바뀌지 않습니다.`,
+    popular: () => '전체 기간 동안 남은 평가가 많은 순서입니다.',
+    week: () => '최근 7일 동안 들어온 평가가 많은 순서입니다.',
+}
+
 // 아티스트에는 발매 연도·장르가 없어 서버도 무시하므로 조건을 비우고 칸도 숨김
 const withoutCatalogFilters = (filters) => (hasCatalogFilters(filters.type) ? filters : { ...filters, period: '', genre: '' })
 
@@ -157,6 +164,7 @@ export default function RankingsPage() {
             {data && !rankings.error && items.length > 0 && (
                 <div className="mb-results" aria-busy={rankings.busy}>
                     <RankingList key={rankings.url} items={items} className={enter} />
+                    <p className="mt-6 max-w-[68ch] text-sm text-mb-text-2">{HELP[filters.sort]?.(type.noun, minRatings)}</p>
                 </div>
             )}
         </BrowseLayout>

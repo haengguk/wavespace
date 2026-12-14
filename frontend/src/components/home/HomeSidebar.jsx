@@ -20,8 +20,8 @@ function Panel({ title, to, state, empty, children }) {
             <div className="mb-3 flex min-h-10 items-center justify-between gap-2">
                 <h2 className="text-section font-bold tracking-[-0.02em] text-mb-text">{title}</h2>
                 {to && (
-                    <Link to={to} aria-label={`${title} 더 보기`} className="mb-more relative inline-flex min-h-9 items-center gap-0.5 rounded text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-mb-text">
-                        더 보기
+                    <Link to={to} aria-label={`${title} 모두 보기`} className="mb-more relative inline-flex min-h-9 items-center gap-0.5 rounded text-sm font-medium text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-mb-text">
+                        모두 보기
                         <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
                     </Link>
                 )}

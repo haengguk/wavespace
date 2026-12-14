@@ -68,7 +68,7 @@ export default function MobileBottomNav() {
                 <Link to="/songs" aria-current={discoverActive ? 'page' : undefined} className={TAB_CLASS(discoverActive)}>
                     {/* 돋보기는 상단 검색 팔레트 몫이라 둘러보기 화면은 나침반 */}
                     <Compass className="mb-nav-icon h-5 w-5" aria-hidden="true" />
-                    <span>찾기</span>
+                    <span>음악</span>
                 </Link>
                 <button
                     type="button"

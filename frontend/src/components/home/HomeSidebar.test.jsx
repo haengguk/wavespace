@@ -32,7 +32,7 @@ describe('HomeSidebar', () => {
         const post = await screen.findByRole('link', { name: /요즘 듣는 국내 밴드/ })
         expect(post).toHaveAttribute('href', '/board/5')
         expect(within(post).getByText('개 댓글', { exact: false })).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: '인기 리스트 더 보기' })).toHaveAttribute('href', '/lists')
+        expect(screen.getByRole('link', { name: '인기 리스트 모두 보기' })).toHaveAttribute('href', '/lists')
     })
 
     it('비어 있는 묶음은 숨기고 실패한 묶음은 한 줄로 알림', async () => {

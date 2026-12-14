@@ -78,7 +78,7 @@ export default function ReviewSideLists({ review, className = '' }) {
                 // 곡·앨범은 리뷰 탭이 있음. 아티스트 화면에는 리뷰 탭이 없어 링크 생략
                 moreTo={target.type === 'ARTIST' ? undefined : `${reviewTargetPath(target)}?tab=reviews`}
             />
-            <Block title={`${author?.username ?? '작성자'}의 최근 리뷰`} reviews={recent} withCover />
+            <Block title={`${author?.username ? `${author.username}님` : '작성자'}의 최근 리뷰`} reviews={recent} withCover />
         </div>
     )
 }

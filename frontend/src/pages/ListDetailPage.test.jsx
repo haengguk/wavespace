@@ -152,7 +152,7 @@ describe('ListDetailPage 더 보기 메뉴와 아래쪽 구성', () => {
         }))
         open(OTHER)
 
-        const others = await screen.findByRole('region', { name: 'me의 다른 리스트' })
+        const others = await screen.findByRole('region', { name: 'me님의 다른 리스트' })
         const link = await within(others).findByRole('link', { name: '나의 list' })
         expect(link).toHaveAttribute('href', '/lists/3')
         expect(within(others).getAllByRole('listitem')).toHaveLength(1)

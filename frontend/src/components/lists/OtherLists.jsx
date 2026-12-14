@@ -14,12 +14,12 @@ export default function OtherLists({ ownerId, ownerName, currentId, mine = false
     if (state === 'ready' && items.length === 0) return null
 
     return (
-        <section aria-label={`${ownerName}의 다른 리스트`} className={className}>
+        <section aria-label={`${ownerName}님의 다른 리스트`} className={className}>
             <SectionHeader
-                title={`${ownerName}의 다른 리스트`}
+                title={`${ownerName}님의 다른 리스트`}
                 to={mine ? '/profile' : `/users/${ownerId}`}
                 state={{ tab: 'lists' }}
-                moreLabel="전체 보기"
+                moreLabel="모두 보기"
             />
             {state === 'loading' && <ListRowsSkeleton count={1} />}
             {state === 'error' && (

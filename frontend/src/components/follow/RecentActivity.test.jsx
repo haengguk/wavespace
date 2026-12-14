@@ -26,8 +26,8 @@ describe('RecentActivity', () => {
         expect(links).toHaveLength(10)
         expect(links[3].closest('li')).not.toHaveClass('sm:hidden')
         expect(links[4].closest('li')).toHaveClass('sm:hidden')
-        expect(screen.getByRole('link', { name: '최근 활동 평가 기록 전체 보기' })).toHaveAttribute('href', '/users/7/history')
-        expect(screen.getByRole('link', { name: '더 보기' })).toHaveAttribute('href', '/users/7/history')
+        expect(screen.getByRole('link', { name: '최근 활동 평가 기록 모두 보기' })).toHaveAttribute('href', '/users/7/history')
+        expect(screen.getByRole('link', { name: '모두 보기' })).toHaveAttribute('href', '/users/7/history')
         expect(api.get).toHaveBeenCalledWith('/api/users/7/activities', expect.objectContaining({ params: { size: 10 } }))
     })
 
@@ -36,7 +36,7 @@ describe('RecentActivity', () => {
         renderWithProviders(<RecentActivity userId={9} />)
 
         expect(await screen.findAllByRole('link', { name: /점 평가/ })).toHaveLength(3)
-        expect(screen.queryByRole('link', { name: '더 보기' })).toBeNull()
+        expect(screen.queryByRole('link', { name: '모두 보기' })).toBeNull()
     })
 
     it('평가가 없으면 화살표 없이 빈 상태', async () => {
@@ -45,6 +45,6 @@ describe('RecentActivity', () => {
         renderWithProviders(<RecentActivity userId={8} />)
 
         expect(await screen.findByText('아직 평가가 없습니다')).toBeInTheDocument()
-        expect(screen.queryByRole('link', { name: /평가 기록 전체 보기/ })).toBeNull()
+        expect(screen.queryByRole('link', { name: /평가 기록 모두 보기/ })).toBeNull()
     })
 })

@@ -163,7 +163,7 @@ function UserProfileView({ userId }) {
                 )}
             >
                 <div ref={tabsRef} className="scroll-mt-20">
-                    <Tabs label={`${profile.username}의 활동`} idBase="user-activity" value={activeTab} onChange={changeTab} items={TAB_ITEMS.map((item) => ({ ...item, count: tabCounts[item.key] }))} />
+                    <Tabs label={`${profile.username}님의 활동`} idBase="user-activity" value={activeTab} onChange={changeTab} items={TAB_ITEMS.map((item) => ({ ...item, count: tabCounts[item.key] }))} />
                 </div>
 
                 <div key={activeTab} {...tabPanelProps('user-activity', activeTab)} className="mb-tab-panel mt-6">

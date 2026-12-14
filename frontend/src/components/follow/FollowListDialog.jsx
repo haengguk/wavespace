@@ -101,7 +101,7 @@ export default function FollowListDialog({ userId, username, initialTab = 'follo
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
-                <Tabs label={`${username}의 팔로우`} idBase={ID_BASE} value={tab} onChange={setTab} items={TAB_ITEMS} className="px-1" />
+                <Tabs label={`${username}님의 팔로우`} idBase={ID_BASE} value={tab} onChange={setTab} items={TAB_ITEMS} className="px-1" />
                 <div {...tabPanelProps(ID_BASE, tab)} className="min-h-[160px] overflow-y-auto">
                     <FollowRows key={tab} userId={userId} tab={tab} mine={mine} onMyFollowingChange={onMyFollowingChange} />
                 </div>

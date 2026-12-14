@@ -48,6 +48,7 @@ import { undoQuickRating } from '../utils/quickRatingUndo'
 import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
 import { hasReviewText } from '../utils/reviewText'
+import { genreLabel } from '../utils/genreLabel'
 
 const SORT_ITEMS = [
     { key: 'createdAt', label: '최신순' },
@@ -388,7 +389,7 @@ export default function AlbumDetailPage() {
     const releaseName = splitReleaseName(data.title)
     const releaseKind = recordTypeLabel(data.recordType) ?? releaseName.kind
     const year = releaseYear(data.releaseDate) ?? data.releaseYear
-    const metaLine = [releaseKind, year, data.trackCount ? `${data.trackCount}곡` : null, totalLength, data.genre].filter(Boolean).join(' · ')
+    const metaLine = [releaseKind, year, data.trackCount ? `${data.trackCount}곡` : null, totalLength, genreLabel(data.genre)].filter(Boolean).join(' · ')
 
     const openListDialog = () => {
         if (!user) {
@@ -662,7 +663,7 @@ export default function AlbumDetailPage() {
                                             ? { label: '발매일', value: formatReleaseDate(data.releaseDate) }
                                             : { label: '발매 연도', value: data.releaseYear },
                                         { label: '발매 형태', value: releaseKind },
-                                        { label: '장르', value: data.genre },
+                                        { label: '장르', value: genreLabel(data.genre) },
                                         { label: '수록곡', value: data.trackCount ? `${data.trackCount}곡` : null },
                                         { label: '총 재생 시간', value: totalLength },
                                         { label: '출처', value: 'iTunes' },

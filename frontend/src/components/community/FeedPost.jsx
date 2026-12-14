@@ -181,7 +181,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
                 </UserLink>
                 <div className="min-w-0 flex-1">
                     <div className="flex min-h-6 items-center gap-2">
-                        <p className="flex min-w-0 flex-1 items-baseline gap-x-1.5 text-[13px] text-mb-text-2">
+                        <p className="flex min-w-0 flex-1 items-baseline gap-x-1.5 text-sm text-mb-text-2">
                             <UserLink userId={post.userId} username={post.username} className="truncate text-sm font-semibold text-mb-text hover:underline">
                                 {author}
                             </UserLink>

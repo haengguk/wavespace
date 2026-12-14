@@ -98,7 +98,7 @@ function Setlist({ tracks, lead }) {
                     to={`/setlists/${setlist.id}`}
                     className="inline-flex h-11 items-center gap-1 rounded-full text-body font-bold text-mb-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
                 >
-                    세트리스트 전체 보기
+                    세트리스트 모두 보기
                     <ArrowUpRight aria-hidden="true" className="size-4" />
                 </Link>
                 {setlist.url && <SetlistFmCredit url={setlist.url} artistName={artistName} />}

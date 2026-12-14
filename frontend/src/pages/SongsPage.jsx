@@ -275,7 +275,7 @@ export default function SongsPage() {
                 {type !== 'genre' && !hasQuery && recents.length > 0 && (
                     <RecentSearches terms={recents} onPick={handlePickRecent} onRemove={handleRemoveRecent} />
                 )}
-                {/* 모바일은 상단 음악 메뉴가 없어 찾기 탭이 디깅의 입구 */}
+                {/* 모바일은 상단 음악 메뉴가 없어 음악 탭이 디깅의 입구 */}
                 {!hasQuery && (
                     <Link
                         to="/dig"

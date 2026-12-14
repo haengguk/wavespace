@@ -42,7 +42,7 @@ export default function SplitToggle({ items, value, onChange, label, idBase }) {
                             tabIndex={active ? 0 : -1}
                             onClick={() => onChange(item.key)}
                             onKeyDown={(event) => handleKeyDown(event, index)}
-                            className={`mb-split-tab block bg-mb-surface px-6 py-1.5 text-[13px] font-semibold tracking-tight transition-colors ${round}`}
+                            className={`mb-split-tab block bg-mb-surface px-6 py-1.5 text-sm font-semibold tracking-tight transition-colors ${round}`}
                         >
                             {item.label}
                         </button>

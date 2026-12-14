@@ -16,7 +16,7 @@ function Section({ title, to, state, empty, children }) {
         <section className="py-6 first:pt-5">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-title font-bold tracking-[-0.01em] text-mb-text">{title}</h2>
-                {to && <Link to={to} className="rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline">더 보기</Link>}
+                {to && <Link to={to} className="rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline">모두 보기</Link>}
             </div>
             {state === 'loading'
                 ? <Skeleton count={3} height={40} containerClassName="flex flex-col gap-2" borderRadius={8} />
@@ -41,7 +41,7 @@ function PopularSongs() {
                         </span>
                         <span className="min-w-0 flex-1">
                             <Link to={`/songs/${song.itunesTrackId || song.id}`} className={ROW_TITLE}>{song.title}</Link>
-                            <span className="block truncate text-[13px] text-mb-text-2">{song.artist}</span>
+                            <span className="block truncate text-sm text-mb-text-2">{song.artist}</span>
                         </span>
                     </li>
                 ))}
@@ -68,7 +68,7 @@ function PopularLists() {
                         </span>
                         <span className="min-w-0 flex-1">
                             <Link to={`/lists/${list.id}`} className={ROW_TITLE}>{list.title}</Link>
-                            <span className="block truncate text-[13px] text-mb-text-2">
+                            <span className="block truncate text-sm text-mb-text-2">
                                 {[list.owner?.username, `${list.itemCount ?? 0}개`].filter(Boolean).join(' · ')}
                             </span>
                         </span>

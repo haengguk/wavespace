@@ -182,7 +182,7 @@ describe('ArtistPage 머리와 사이드', () => {
         await waitFor(() => expect(container.querySelector('img[srcset]')).not.toBeNull())
         const head = container.querySelector('.mb-cover-head')
         expect(head).toContainElement(container.querySelector('img[srcset]'))
-        expect(head).toContainElement(screen.getByRole('button', { name: '뒤로' }))
+        expect(head).toContainElement(screen.getByRole('button', { name: '음악' }))
     })
 
     it('비로그인으로 내 평점 별을 누르면 로그인 화면으로 이동', async () => {
@@ -468,10 +468,10 @@ describe('ArtistPage 앨범', () => {
         mockApi({ '/albums': { data: discography } })
         const { events } = renderArtist('가수 앨범 다섯')
 
-        await screen.findByRole('button', { name: '싱글 및 EP 전체 보기' })
+        await screen.findByRole('button', { name: '싱글 및 EP 모두 보기' })
         expect(sectionItems('앨범')).toHaveLength(2)
         expect(sectionItems('싱글 및 EP')).toHaveLength(4)
-        await events.click(screen.getByRole('button', { name: '싱글 및 EP 전체 보기' }))
+        await events.click(screen.getByRole('button', { name: '싱글 및 EP 모두 보기' }))
         expect(await screen.findByRole('tab', { name: '앨범', selected: true })).toBeInTheDocument()
         expect(sectionItems('싱글 및 EP')).toHaveLength(7)
     })
@@ -485,13 +485,13 @@ describe('ArtistPage 앨범', () => {
             mockApi({ '/albums': { data: discography } })
             const { events } = renderArtist('가수 앨범 일곱')
 
-            await events.click(await screen.findByRole('button', { name: '싱글 및 EP 전체 보기' }))
+            await events.click(await screen.findByRole('button', { name: '싱글 및 EP 모두 보기' }))
             await waitFor(() => expect(scrolled).toHaveLength(1))
             expect(scrolled[0].element).toBe(screen.getByRole('heading', { name: '싱글 및 EP' }).closest('section'))
             expect(scrolled[0].options).toEqual({ block: 'start', behavior: 'smooth' })
 
             await events.click(screen.getByRole('tab', { name: '홈' }))
-            await events.click(await screen.findByRole('button', { name: '앨범 전체 보기' }))
+            await events.click(await screen.findByRole('button', { name: '앨범 모두 보기' }))
             await waitFor(() => expect(scrolled).toHaveLength(2))
             expect(scrolled[1].element.nextElementSibling).toBe(screen.getByRole('tablist', { name: '아티스트 탭' }))
 
@@ -517,12 +517,12 @@ describe('ArtistPage 앨범', () => {
             const { events } = renderArtist('가수 앨범 여덟')
             const tabsTop = () => screen.getByRole('tablist', { name: '아티스트 탭' }).previousElementSibling
 
-            await events.click(await screen.findByRole('button', { name: '다가오는 공연 공연 탭에서 더 보기' }))
+            await events.click(await screen.findByRole('button', { name: '다가오는 공연 모두 보기' }))
             await waitFor(() => expect(scrolled).toEqual([tabsTop()]))
             expect(screen.getByRole('tab', { name: '공연', selected: true })).toBeInTheDocument()
 
             await events.click(screen.getByRole('tab', { name: '홈' }))
-            await events.click(await screen.findByRole('button', { name: '인기 리뷰 리뷰 탭에서 더 보기' }))
+            await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
             await waitFor(() => expect(scrolled).toHaveLength(2))
             expect(scrolled[1]).toBe(tabsTop())
         } finally {
@@ -540,7 +540,7 @@ describe('ArtistPage 앨범', () => {
 
         expect(await screen.findByText('인기 5')).toBeInTheDocument()
         expect(screen.queryByText('인기 6')).toBeNull()
-        expect(screen.getByRole('link', { name: '인기 곡 전체 보기' })).toHaveAttribute('href', '/artists/123/songs')
+        expect(screen.getByRole('link', { name: '인기 곡 모두 보기' })).toHaveAttribute('href', '/artists/123/songs')
     })
 
     it('인기 곡이 다섯 곡 이하면 전체 보기를 두지 않음', async () => {
@@ -548,7 +548,7 @@ describe('ArtistPage 앨범', () => {
         renderArtist('가수 인기 둘')
 
         expect(await screen.findByText('인기 5')).toBeInTheDocument()
-        expect(screen.queryByRole('link', { name: '인기 곡 전체 보기' })).toBeNull()
+        expect(screen.queryByRole('link', { name: '인기 곡 모두 보기' })).toBeNull()
     })
 
     it('아티스트 ID를 모르면 이름으로 저장된 곡만 보이고 전체 보기는 없음', async () => {
@@ -559,7 +559,7 @@ describe('ArtistPage 앨범', () => {
         renderArtist('가수 인기 셋')
 
         expect(await screen.findByText('인기 5')).toBeInTheDocument()
-        expect(screen.queryByRole('link', { name: '인기 곡 전체 보기' })).toBeNull()
+        expect(screen.queryByRole('link', { name: '인기 곡 모두 보기' })).toBeNull()
     })
 
     it('미리듣기 주소가 없는 인기 곡은 누르면 그 곡의 미리듣기를 조회', async () => {

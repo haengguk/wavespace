@@ -49,6 +49,7 @@ import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
+import { genreLabel } from '../utils/genreLabel'
 const YouTube = lazy(() => import('react-youtube'))
 
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
@@ -775,7 +776,7 @@ export default function SongDetailPage() {
         const index = previewQueue.findIndex((item) => item.id === ownTrackId)
         if (index >= 0) player.play(previewQueue, index)
     }
-    const subline = [formatYear(songInfo.releaseDate), formatDuration(songInfo.durationMs), songInfo.primaryGenreName].filter(Boolean).join(' · ')
+    const subline = [formatYear(songInfo.releaseDate), formatDuration(songInfo.durationMs), genreLabel(songInfo.primaryGenreName)].filter(Boolean).join(' · ')
 
     const goBack = () => {
         // 외부에서 바로 들어온 경우에는 되돌아갈 기록이 없으므로 곡 목록으로 보낸다.
@@ -1050,7 +1051,7 @@ export default function SongDetailPage() {
                                         { label: '트랙', value: currentTrack?.trackNumber ? `${currentTrack.trackNumber}번` : null },
                                         { label: '아티스트', value: songInfo.artistName },
                                         { label: '발매 연도', value: formatYear(songInfo.releaseDate) },
-                                        { label: '장르', value: songInfo.primaryGenreName },
+                                        { label: '장르', value: genreLabel(songInfo.primaryGenreName) },
                                         { label: '재생 시간', value: formatDuration(songInfo.durationMs) },
                                         { label: '출처', value: 'iTunes' },
                                     ]}
