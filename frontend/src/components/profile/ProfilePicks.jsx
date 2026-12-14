@@ -80,33 +80,35 @@ function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove, o
             </li>
         )
     }
+    // 제목이 두 줄인 칸이 있어도 같은 줄 칸끼리 편집 단추 줄 높이가 맞도록 칸 맨 아래에 붙임.
+    // 단추는 왼쪽에 모아 단추 사이가 칸 사이(16px)보다 좁게. 양 끝 정렬이면 '빼기'가 옆 칸의 '‹'와 한 묶음처럼 보임
     return (
-        <li className="min-w-0" data-slot={index}>
+        <li className="flex min-w-0 flex-col" data-slot={index}>
             <PickCover pick={pick} slot={slot} onMobileEdit={editing ? () => onMobileAction(index) : undefined} />
             {editing && (
-                <div className="mb-fade-in mt-1.5 hidden flex-wrap items-center justify-between sm:flex">
-                    <span className="-ml-1.5 inline-flex">
+                <div className="mb-fade-in -ml-1 mt-auto hidden flex-wrap items-center gap-x-2 pt-1.5 sm:flex">
+                    <span className="inline-flex">
                         <Button
                             variant="ghost"
                             size="sm"
                             data-act="back"
-                            className="!px-1.5"
+                            className="!px-1"
                             disabled={saving || index === 0}
                             onClick={() => onMove(index, -1)}
                             aria-label={`${pick.title} 앞으로 옮기기`}
                         >
-                            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <Button
                             variant="ghost"
                             size="sm"
                             data-act="forward"
-                            className="!px-1.5"
+                            className="!px-1"
                             disabled={saving || index === SLOT_COUNT - 1}
                             onClick={() => onMove(index, 1)}
                             aria-label={`${pick.title} 뒤로 옮기기`}
                         >
-                            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </Button>
                     </span>
                     <span className="inline-flex">
@@ -114,7 +116,7 @@ function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove, o
                             variant="ghost"
                             size="sm"
                             data-act="replace"
-                            className="!px-1.5"
+                            className="!px-1 !text-sm"
                             disabled={saving}
                             onClick={() => onAdd(index)}
                             aria-label={`${pick.title} 바꾸기`}
@@ -125,7 +127,7 @@ function EditableSlot({ pick, index, editing, saving, onAdd, onMove, onRemove, o
                             variant="ghost"
                             size="sm"
                             data-act="remove"
-                            className="!px-1.5"
+                            className="!px-1 !text-sm"
                             disabled={saving}
                             onClick={() => onRemove(index)}
                             aria-label={`${pick.title} 빼기`}
