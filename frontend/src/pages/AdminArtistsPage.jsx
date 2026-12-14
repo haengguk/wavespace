@@ -5,6 +5,7 @@ import { Button, EmptyState, ErrorNotice, Pagination, SearchInput, Skeleton } fr
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { photoStateLabel } from '../components/admin/artistMediaLabels'
+import ArtistsSummary from '../components/admin/artists/ArtistsSummary'
 import { formatCount } from '../utils/adminStats'
 import NotFoundPage from './NotFoundPage'
 
@@ -75,7 +76,9 @@ export default function AdminArtistsPage() {
             </div>
             <p className="mt-2 text-body text-mb-text-2">자동으로 고른 사진이 어색하면 위키미디어 공용 파일을 직접 지정합니다.</p>
 
-            <div className="mt-6">
+            <ArtistsSummary className="mt-6" />
+
+            <div className="mt-8">
                 <ArtistSearch value={q} onChange={(next) => update({ q: next, page: 1 })} />
             </div>
 

@@ -27,4 +27,6 @@ export const categoryTone = (index) => {
 export const ordinalTone = (index) => ORDINAL[Math.min(Math.max(index, 0), ORDINAL.length - 1)]
 
 export const MUTED_FILL = 'var(--mb-viz-muted)'
+// 범주 중 "없음·기타"처럼 값이 아닌 나머지. 범주 색과 섞이지 않는 회색
+export const MUTED_TONE = { fill: MUTED_FILL, ink: 'var(--mb-ink)' }
 export const ACCENT_FILL = 'var(--mb-accent)'

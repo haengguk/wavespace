@@ -21,6 +21,7 @@ export const adminUsersUrl = (params) => `/api/admin/users?${new URLSearchParams
 export const adminUserUrl = (userId) => `/api/admin/users/${userId}`
 export const adminArtistsUrl = (params) => `/api/admin/artists?${new URLSearchParams(params)}`
 export const adminArtistUrl = (artistId) => `/api/admin/artists/${artistId}`
+export const ADMIN_ARTIST_COVERAGE_URL = '/api/admin/artists/coverage'
 // 변경 요청은 모두 바뀐 상세를 돌려줌. kind는 'photo' 또는 'banner'
 export const assignArtistMedia = (artistId, kind, payload) => api
     .put(`/api/admin/artists/${artistId}/${kind}`, payload).then((response) => response.data)
