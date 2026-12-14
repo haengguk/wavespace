@@ -8,7 +8,7 @@ import ChartCard from '../charts/ChartCard'
 import Heatmap from '../charts/Heatmap'
 import KpiCard, { KpiGrid } from '../charts/KpiCard'
 import { bucketLabel } from '../charts/timeSeries'
-import { Kept, SectionError } from '../overview/OverviewSections'
+import { Kept, SectionError } from '../AdminSection'
 import { auditActionLabel } from '../auditLabels'
 
 const OPEN_KEY = 'wavespace_admin_audit_summary'

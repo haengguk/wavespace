@@ -1,3 +1,5 @@
+import { withObjectParticle } from '../../utils/korean'
+
 export const TARGET_TYPE_LABEL = {
     REVIEW: '리뷰',
     POST: '게시글',
@@ -44,8 +46,6 @@ export const summarizeReasons = (reasons = {}) => Object.entries(reasons)
 
 // 서버가 무기한 정지를 9999년 날짜로 표현
 export const isIndefinite = (value) => typeof value === 'string' && value.startsWith('9999')
-
-import { withObjectParticle } from '../../utils/korean'
 
 export { withObjectParticle }
 

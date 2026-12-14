@@ -1,29 +1,15 @@
-import { useSearchParams } from 'react-router-dom'
-import { SegmentedControl, Skeleton } from '../components/ui'
-import {
-    ActivityHoursCard,
-    AttentionList,
-    AttentionSkeleton,
-    ContentFlowCard,
-    FlowSkeleton,
-    Kept,
-    KpiSection,
-    KpiSkeleton,
-    MemberFlowCard,
-    PeopleGrid,
-    PreferredGenresCard,
-    ReviewsCard,
-    RetentionPanel,
-    SectionError,
-    SectionTitle,
-    SignupFunnelCard,
-    SignupMethodsCard,
-} from '../components/admin/overview/OverviewSections'
+import { Skeleton } from '../components/ui'
+import { FlowSkeleton, Kept, SectionError, SectionTitle } from '../components/admin/AdminSection'
+import AdminPageHead from '../components/admin/AdminPageHead'
+import { ActivityHoursCard, ContentFlowCard, ReviewsCard } from '../components/admin/overview/OverviewActivity'
+import { AttentionList, AttentionSkeleton, KpiSection, KpiSkeleton } from '../components/admin/overview/OverviewKpis'
+import { MemberFlowCard, PreferredGenresCard, SignupFunnelCard, SignupMethodsCard } from '../components/admin/overview/OverviewMembers'
+import { PeopleGrid, RetentionPanel } from '../components/admin/overview/OverviewPeople'
 import { adminStatsUrl } from '../api/admin'
 import { useApiData } from '../hooks/useApiData'
 import { useRetainedData } from '../hooks/useRetainedData'
+import useAdminRange from '../hooks/useAdminRange'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import { DEFAULT_RANGE, RANGE_OPTIONS, formatMonthDayTime, parseRange } from '../utils/adminStats'
 import NotFoundPage from './NotFoundPage'
 
 const RETENTION_WEEKS = 8
@@ -47,8 +33,7 @@ function Slot({ result, message, className = '', children }) {
 // API를 따로 불러 구역마다 로딩·오류를 따로 둠. 한 구역이 실패해도 나머지는 보임
 export default function AdminOverviewPage() {
     useDocumentTitle('관리 개요')
-    const [params, setParams] = useSearchParams()
-    const range = parseRange(params.get('range'))
+    const [range, changeRange] = useAdminRange()
     const overview = useRetainedData(adminStatsUrl('overview', { range }), 'Failed to fetch admin overview')
     const trends = useRetainedData(adminStatsUrl('trends', { range }), 'Failed to fetch admin trends')
     const engagement = useRetainedData(adminStatsUrl('engagement', { range }), 'Failed to fetch admin engagement')
@@ -58,13 +43,6 @@ export default function AdminOverviewPage() {
 
     // 보는 중에 관리자 권한이 사라지면 AdminRoute와 같은 404
     if ([overview, trends, engagement, activity, retention].some((result) => result.forbidden)) return <NotFoundPage />
-
-    const changeRange = (next) => {
-        const nextParams = new URLSearchParams(params)
-        if (next === DEFAULT_RANGE) nextParams.delete('range')
-        else nextParams.set('range', next)
-        setParams(nextParams)
-    }
 
     const genreLabels = Object.fromEntries((Array.isArray(genres.data) ? genres.data : []).map((genre) => [genre.code, genre.label]))
     const show = (result) => (result.data && !result.error ? result.data : null)
@@ -76,21 +54,7 @@ export default function AdminOverviewPage() {
 
     return (
         <div className="pt-6">
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                <div>
-                    <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display">개요</h1>
-                    <p className="mt-1 min-h-5 text-sm tabular-nums text-mb-text-2">
-                        {overviewData && `${formatMonthDayTime(overviewData.generatedAt)} 기준`}
-                    </p>
-                </div>
-                <SegmentedControl
-                    label="통계 기간"
-                    items={RANGE_OPTIONS}
-                    value={range}
-                    onChange={changeRange}
-                    className="w-full sm:mt-2 sm:w-auto"
-                />
-            </div>
+            <AdminPageHead title="개요" generatedAt={overviewData?.generatedAt} range={range} onRangeChange={changeRange} />
 
             <section aria-labelledby="admin-attention" className="mt-6">
                 <h2 id="admin-attention" className="sr-only">확인할 일과 이 기간 지표</h2>

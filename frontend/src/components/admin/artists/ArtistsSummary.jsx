@@ -8,7 +8,7 @@ import Donut from '../charts/Donut'
 import { MeterList } from '../charts/Meter'
 import { shareText } from '../charts/chartFormat'
 import { MUTED_TONE, categoryTone } from '../charts/vizColors'
-import { Kept, SectionError } from '../overview/OverviewSections'
+import { Kept, SectionError } from '../AdminSection'
 
 const OPEN_KEY = 'wavespace_admin_artists_summary'
 

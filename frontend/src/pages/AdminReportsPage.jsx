@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fetchReportGroups } from '../api/admin'
 import ReportGroupRow from '../components/admin/ReportGroupRow'
 import ReportsSummary from '../components/admin/reports/ReportsSummary'
-import { Button, EmptyState, ErrorNotice, RollingNumber, Skeleton, Tabs, tabPanelProps } from '../components/ui'
+import { Button, EmptyState, ErrorNotice, Pagination, RollingNumber, Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { announceReportsChanged } from '../hooks/useAdminPendingCount'
@@ -220,18 +219,11 @@ export default function AdminReportsPage() {
                     </ul>
                 )}
 
+                {/* 회원·아티스트 목록과 같은 쪽 번호 줄. 이 화면의 page는 0부터, Pagination은 1부터 */}
                 {ready && result.totalPages > 1 && (
-                    <nav aria-label="페이지" className="mt-4 flex items-center justify-center gap-3">
-                        <Button variant="secondary" disabled={page === 0} onClick={() => changePage(page - 1)}>
-                            <ChevronLeft className="h-4 w-4" aria-hidden="true" /> 이전
-                        </Button>
-                        <span className="text-body text-mb-text-2">
-                            <span className="font-semibold text-mb-text">{page + 1}</span> / {result.totalPages}
-                        </span>
-                        <Button variant="secondary" disabled={page + 1 >= result.totalPages} onClick={() => changePage(page + 1)}>
-                            다음 <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                    </nav>
+                    <div className="mt-6 flex justify-center">
+                        <Pagination page={page + 1} totalPages={result.totalPages} onChange={(next) => changePage(next - 1)} label="신고 목록 페이지" />
+                    </div>
                 )}
             </section>
         </div>

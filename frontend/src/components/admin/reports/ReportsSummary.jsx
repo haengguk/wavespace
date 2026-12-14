@@ -13,7 +13,7 @@ import Waterfall from '../charts/Waterfall'
 import { PERCENT_FROM, shareText } from '../charts/chartFormat'
 import { seriesStats } from '../charts/timeSeries'
 import { categoryTone } from '../charts/vizColors'
-import { Kept, SectionError } from '../overview/OverviewSections'
+import { Kept, SectionError } from '../AdminSection'
 import { REASON_LABEL, durationParts } from '../reportLabels'
 
 const OPEN_KEY = 'wavespace_admin_reports_summary'

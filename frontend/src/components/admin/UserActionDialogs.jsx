@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { liftSuspension, removeUserAvatar, revokeUserSessions, suspendUser } from '../../api/admin'
-import { FIELD_CLASS } from '../ui'
+import { ErrorNotice, FIELD_CLASS } from '../ui'
 import { logError } from '../../utils/logError'
 import AdminDialog from './AdminDialog'
 import SuspensionFields, { MAX_REASON } from './SuspensionFields'
@@ -181,7 +181,7 @@ export function RemoveAvatarDialog({ user, onDone, onCancel }) {
                 aria-describedby={reasonError ? `${reasonId}-error` : undefined}
                 className={`mt-2 ${FIELD_CLASS} py-2 leading-relaxed`}
             />
-            {reasonError && <p id={`${reasonId}-error`} className="mt-1 text-sm text-mb-danger">{reasonError}</p>}
+            <ErrorNotice id={`${reasonId}-error`} className="mt-1">{reasonError}</ErrorNotice>
         </AdminDialog>
     )
 }
