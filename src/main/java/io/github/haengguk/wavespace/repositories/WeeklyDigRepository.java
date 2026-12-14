@@ -71,6 +71,14 @@ public class WeeklyDigRepository {
         return ids.isEmpty() ? null : ids.get(0);
     }
 
+    // 처음 연 시각만 남김. 다시 열어도 그대로
+    public void markOpened(Long weeklyDigId, LocalDateTime openedAt) {
+        jdbc.update("UPDATE weekly_digs SET first_opened_at = :openedAt WHERE id = :id AND first_opened_at IS NULL",
+                new MapSqlParameterSource()
+                        .addValue("id", weeklyDigId)
+                        .addValue("openedAt", Timestamp.valueOf(openedAt)));
+    }
+
     public List<ItemStateRow> findItems(Long weeklyDigId) {
         return jdbc.query("""
                 SELECT item.position, item.song_id, item.source, item.seed_kind, item.rating_half, item.via_user_count,

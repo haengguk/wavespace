@@ -162,10 +162,10 @@ public class WeeklyDigService {
     }
 
     // 홈 머리용. 배치가 만들지 못한 회원(가입 직후·월요일 뒤 첫 방문)도 이번 주 탭을 열지 않고 다음 곡이 보이도록
-    // 묶음을 보장한 뒤 요약을 돌려줌. 미리듣기 확인이 없어 외부 호출 없음. 만든 주체는 탭 열기와 같은 OPEN
+    // 묶음을 보장한 뒤 요약을 돌려줌. 미리듣기 확인이 없어 외부 호출 없음
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public WeeklyDigSummaryDto prepareSummary(Long userId) {
-        ensureCurrent(userId, WeeklyDigCreatedBy.OPEN);
+        ensureCurrent(userId, WeeklyDigCreatedBy.HOME);
         return getSummary(userId);
     }
 
@@ -177,6 +177,8 @@ public class WeeklyDigService {
         if (dig.isEmpty()) {
             return WeeklyDigResponseDto.none();
         }
+        // 관리 화면 디깅 퍼널의 "열어 봄". 홈 요약 조회는 열어 본 것으로 치지 않음
+        repository.markOpened(dig.get().id(), LocalDateTime.now(clock));
 
         List<ItemStateRow> rows = repository.findItems(dig.get().id());
         Map<Long, WeeklyDigItemState> states = new HashMap<>();

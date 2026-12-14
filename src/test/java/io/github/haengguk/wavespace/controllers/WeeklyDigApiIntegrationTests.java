@@ -400,6 +400,29 @@ class WeeklyDigApiIntegrationTests {
     }
 
     @Test
+    void 이번_주_탭에서_처음_불러온_시각만_남기고_요약_조회는_열어_본_것으로_치지_않는다() throws Exception {
+        User me = user("weekly-opened");
+        for (int i = 0; i < 5; i++) {
+            chartSong("차트 곡 " + i);
+        }
+        // 배치가 만든 묶음. 탭 열기(POST)로 만들면 만들면서 바로 열어 본 것이 됨
+        weeklyDigService.ensureCurrent(me.getId(), WeeklyDigCreatedBy.BATCH);
+        summary(me);
+        assertThat(firstOpenedAt(me)).isNull();
+
+        current(me);
+        LocalDateTime opened = firstOpenedAt(me);
+        assertThat(opened).isNotNull();
+        current(me);
+        assertThat(firstOpenedAt(me)).isEqualTo(opened);
+    }
+
+    private LocalDateTime firstOpenedAt(User user) {
+        return jdbc.queryForObject("SELECT first_opened_at FROM weekly_digs WHERE user_id = ?", LocalDateTime.class,
+                user.getId());
+    }
+
+    @Test
     void 미리듣기가_없는_곡만_남으면_DONE이지만_요약은_남은_곡으로_센다() throws Exception {
         User me = user("weekly-unavailable");
         List<Long> songs = new ArrayList<>();
@@ -435,8 +458,11 @@ class WeeklyDigApiIntegrationTests {
         assertThat(first.get("songs")).isNotEmpty();
         assertThat(again.get("total").asInt()).isEqualTo(first.get("total").asInt());
         assertThat(summary(me).get("status").asText()).isEqualTo("READY");
+        // 홈 준비로 만든 묶음은 탭 열기와 나눠 셈. 요약 조회는 열어 본 것으로 치지 않음
         assertThat(jdbc.queryForList("SELECT created_by FROM weekly_digs WHERE user_id = ?", String.class,
-                me.getId())).containsExactly("OPEN");
+                me.getId())).containsExactly("HOME");
+        assertThat(jdbc.queryForObject("SELECT first_opened_at FROM weekly_digs WHERE user_id = ?",
+                LocalDateTime.class, me.getId())).isNull();
         verifyNoInteractions(itunesClient);
     }
 
