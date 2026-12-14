@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.AdminArtistCoverageResponseDto;
 import io.github.haengguk.wavespace.dto.AdminArtistDetailResponseDto;
 import io.github.haengguk.wavespace.dto.AdminArtistFocusRequestDto;
 import io.github.haengguk.wavespace.dto.AdminArtistMediaRequestDto;
@@ -38,6 +39,11 @@ public class AdminArtistController {
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal AuthUser authUser) {
         return ResponseEntity.ok(adminArtistService.list(authUser.id(), q, page, size));
+    }
+
+    @GetMapping("/coverage")
+    public ResponseEntity<AdminArtistCoverageResponseDto> coverage(@AuthenticationPrincipal AuthUser authUser) {
+        return ResponseEntity.ok(adminArtistService.coverage(authUser.id()));
     }
 
     @GetMapping("/{artistId}")
