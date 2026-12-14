@@ -41,4 +41,32 @@ describe('AdminLayout', () => {
         renderAt('/admin/users')
         expect(screen.getByText('회원 본문').parentElement).toHaveClass('max-w-[960px]')
     })
+
+    it('신고 배지처럼 늦게 들어온 칸에 밀려 지금 탭이 가려지면 다시 보이게 넘김', () => {
+        const callbacks = []
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback) { callbacks.push(callback) }
+            observe() {}
+            disconnect() {}
+        })
+        try {
+            renderAt('/admin/users')
+            const list = screen.getByRole('navigation', { name: '관리 메뉴' }).querySelector('ul')
+            // 180px 줄에 60px 탭 아홉 개. 처음 맞춘 뒤 칸이 밀려 '회원'(여섯째)이 오른쪽 밖으로 나간 상황
+            setGeometry(list, { clientWidth: 180, scrollWidth: 540, scrollLeft: 0 })
+            screen.getAllByRole('link').forEach((link, index) => setGeometry(link, { offsetLeft: index * 60, offsetWidth: 60 }))
+
+            callbacks.forEach((callback) => callback([]))
+
+            expect(list.scrollLeft).toBe(180)
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
 })
+
+const setGeometry = (element, props) => {
+    Object.entries(props).forEach(([key, value]) => {
+        Object.defineProperty(element, key, { configurable: true, writable: true, value })
+    })
+}

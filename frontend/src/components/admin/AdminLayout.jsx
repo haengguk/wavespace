@@ -20,6 +20,15 @@ const LINKS = [
 
 const activeIndexOf = (pathname) => LINKS.findIndex((link) => matchPath({ path: link.path, end: link.end ?? false }, pathname))
 
+// 탭 줄이 넘칠 때 지금 탭이 가려졌으면 가장 가까운 쪽 끝으로 넘김
+function revealLink(list, link) {
+    if (list.scrollWidth <= list.clientWidth) return
+    const linkLeft = link.offsetLeft
+    const linkRight = linkLeft + link.offsetWidth
+    if (linkLeft < list.scrollLeft) list.scrollLeft = linkLeft
+    else if (linkRight > list.scrollLeft + list.clientWidth) list.scrollLeft = linkRight - list.clientWidth
+}
+
 // 화면 이동이라 Tabs(role=tablist) 대신 링크 줄. 모양과 밑줄 스프링은 Tabs underline과 같게
 export default function AdminLayout() {
     useNoIndex()
@@ -50,16 +59,11 @@ export default function AdminLayout() {
         indicator.style.opacity = '1'
         indicator.style.left = `${link.offsetLeft}px`
         indicator.style.right = `${list.clientWidth - link.offsetLeft - link.offsetWidth}px`
-        if (list.scrollWidth > list.clientWidth) {
-            const linkLeft = link.offsetLeft
-            const linkRight = linkLeft + link.offsetWidth
-            if (linkLeft < list.scrollLeft) list.scrollLeft = linkLeft
-            else if (linkRight > list.scrollLeft + list.clientWidth) list.scrollLeft = linkRight - list.clientWidth
-        }
+        revealLink(list, link)
         previousIndexRef.current = activeIndex
     }, [activeIndex])
 
-    // 글꼴 로딩·창 크기·배지 등장으로 칸 폭이 바뀌면 전환 없이 다시 맞춤
+    // 글꼴 로딩·창 크기·배지 등장으로 칸 폭이 바뀌면 전환 없이 다시 맞춤. 밀려난 지금 탭도 다시 보이게 넘김
     useEffect(() => {
         const list = listRef.current
         if (!list) return undefined
@@ -70,6 +74,7 @@ export default function AdminLayout() {
             delete indicator.dataset.dir
             indicator.style.left = `${link.offsetLeft}px`
             indicator.style.right = `${list.clientWidth - link.offsetLeft - link.offsetWidth}px`
+            revealLink(list, link)
         })
         observer.observe(list)
         linkRefs.current.forEach((link) => link && observer.observe(link))
