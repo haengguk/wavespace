@@ -23,7 +23,7 @@ export default function LandingHeader() {
     return (
         <header
             data-scrolled={scrolled || undefined}
-            className={`sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 ${scrolled ? 'mb-glass border-mb-border' : 'border-transparent bg-white'}`}
+            className={`sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 ${scrolled ? 'mb-glass border-mb-border' : 'border-transparent bg-mb-bg'}`}
         >
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-5 md:px-10">
                 <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text">
@@ -49,7 +49,7 @@ export default function LandingHeader() {
                     </Link>
                     <Link
                         to="/signup"
-                        className="lv-press inline-flex h-11 items-center rounded-full bg-mb-accent px-5 text-body font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                        className="lv-press inline-flex h-11 items-center rounded-full bg-mb-accent px-5 text-body font-bold text-mb-accent-ink hover:bg-mb-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
                     >
                         무료로 시작하기
                     </Link>

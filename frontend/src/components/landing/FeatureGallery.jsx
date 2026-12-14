@@ -17,19 +17,14 @@ const reducedMotion = () => typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Panel({ panel, dir, picks, tracks, concert }) {
+function Panel({ panel, dir, picks, tracks, concert, status }) {
     return (
         <div data-dir={dir ?? undefined} className="lv-panel grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
             <div className="max-w-[34rem]">
                 <h3 className="break-keep text-display-md font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text [text-wrap:balance] lg:text-display-lg">{panel.title}</h3>
                 <p className="mt-5 break-keep text-lead leading-[1.65] text-mb-text-2">{panel.text}</p>
-                <div className="mt-8 flex flex-wrap gap-2">
-                    <Link
-                        to="/signup"
-                        className="lv-press inline-flex h-12 items-center rounded-full bg-mb-accent px-6 text-base font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
-                    >
-                        시작하기
-                    </Link>
+                {/* 가입 단추는 머리·히어로·마무리에 있으므로 패널에는 그 기능 둘러보기 하나만 */}
+                <div className="mt-8">
                     <Link
                         to={panel.more.to}
                         className="lv-press inline-flex h-12 items-center rounded-full bg-mb-surface-2 px-6 text-base font-bold text-mb-text hover:bg-mb-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
@@ -40,7 +35,7 @@ function Panel({ panel, dir, picks, tracks, concert }) {
             </div>
             <div className="min-w-0">
                 <Suspense fallback={<VisualSkeleton />}>
-                    <FeatureVisual panel={panel} picks={picks} tracks={tracks} concert={concert} />
+                    <FeatureVisual panel={panel} picks={picks} tracks={tracks} concert={concert} status={status} />
                 </Suspense>
             </div>
         </div>
@@ -48,7 +43,7 @@ function Panel({ panel, dir, picks, tracks, concert }) {
 }
 
 // 기능 넷을 같은 무게의 탭으로. 누를 때만 바뀌고(자동 넘김 없음), 고른 알약 색은 그림 맨 앞 곡 커버에서
-export default function FeatureGallery({ tracks, concert }) {
+export default function FeatureGallery({ tracks, concert, status = 'ready' }) {
     const [state, setState] = useState({ index: 0, dir: null })
     const [fadeRight, setFadeRight] = useState(false)
     const listRef = useRef(null)
@@ -134,7 +129,7 @@ export default function FeatureGallery({ tracks, concert }) {
                     </div>
                 </div>
                 <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(panel.key)} className="mt-10 md:mt-14">
-                    <Panel key={panel.key} panel={panel} dir={state.dir} picks={picks} tracks={tracks} concert={concert} />
+                    <Panel key={panel.key} panel={panel} dir={state.dir} picks={picks} tracks={tracks} concert={concert} status={status} />
                 </div>
                 <div className="mt-8 flex justify-end gap-2">
                     <RoundButton label={`이전 기능: ${labelAt(-1)}`} onClick={() => select(state.index - 1)} className="size-11">

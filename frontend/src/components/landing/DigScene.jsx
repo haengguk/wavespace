@@ -3,10 +3,9 @@ import { Link } from 'react-router-dom'
 import { Plus, RotateCcw, Undo2, X } from 'lucide-react'
 import useCoverTone from '../../hooks/useCoverTone'
 import LandingCover from './LandingCover'
-import { subjectLine } from './landingData'
 import DigDeck from './DigDeck'
 import useDigDeck from './useDigDeck'
-import { DIG_SIZE, digTracks } from './landingData'
+import { DIG_SIZE, digTracks, subjectLine } from './landingData'
 
 function Tray({ saved, size }) {
     return (
@@ -88,11 +87,37 @@ function DigPlay({ deck, hintId, total }) {
     )
 }
 
-export default function DigScene({ tracks }) {
+// 스크린리더용 한 줄. 방향키·끌기·단추 어느 쪽으로 판단해도 지금 덱 상태에서 바로 만듦
+function announcement({ cards, index, history, returning, front }) {
+    const total = cards.length
+    if (returning) return front ? `되돌렸습니다. ${subjectLine(front)}, ${index + 1} / ${total}` : ''
+    if (history.length === 0) return ''
+    const last = cards[index - 1]
+    const result = `${subjectLine(last)} ${history[history.length - 1] === 'right' ? '담음' : '넘김'}.`
+    return front ? `${result} 다음 곡 ${subjectLine(front)}, ${index + 1} / ${total}` : result
+}
+
+// 예시 카드를 아직 못 받았거나(loading) 받을 수 없을 때(empty)의 덱 자리
+function DeckFallback({ status }) {
+    if (status === 'loading') {
+        return <div aria-hidden="true" className="lv-fill mx-auto h-[440px] max-w-[280px] rounded-[22px] motion-safe:animate-pulse sm:max-w-[340px]" />
+    }
+    return (
+        <div className="mx-auto flex max-w-[360px] flex-col items-center text-center">
+            <p className="lv-ink-2 break-keep text-base leading-[1.6]">지금은 예시 카드를 불러올 수 없습니다.</p>
+            <Link to="/signup" className="lv-press lv-btn lv-focus mt-6 inline-flex h-12 items-center rounded-full px-6 text-base font-bold">
+                가입하고 디깅 시작하기
+            </Link>
+        </div>
+    )
+}
+
+export default function DigScene({ tracks, status = 'ready' }) {
     const cards = useMemo(() => digTracks(tracks), [tracks])
     const deck = useDigDeck(cards)
     const hintId = useId()
     const { saved, front } = deck
+    const hasCards = cards.length > 0
     // 다 넘긴 뒤에도 바탕은 마지막 카드 색을 유지해 결과가 같은 무대 위에 남음
     const toneTrack = front ?? cards[cards.length - 1] ?? null
     const { tone } = useCoverTone(toneTrack?.cover ?? null)
@@ -110,13 +135,18 @@ export default function DigScene({ tracks }) {
                     </p>
                 </div>
 
-                <div className="flex justify-center [grid-area:tray] md:block md:self-start">
-                    <Tray saved={saved} size={Math.min(DIG_SIZE, cards.length)} />
-                </div>
+                {hasCards && (
+                    <div className="flex justify-center [grid-area:tray] md:block md:self-start">
+                        <Tray saved={saved} size={Math.min(DIG_SIZE, cards.length)} />
+                    </div>
+                )}
 
                 <div className="[grid-area:deck] md:self-center">
-                    <DigPlay deck={deck} hintId={hintId} total={cards.length} />
+                    {hasCards
+                        ? <DigPlay deck={deck} hintId={hintId} total={cards.length} />
+                        : <DeckFallback status={status === 'loading' ? 'loading' : 'empty'} />}
                 </div>
+                <p className="sr-only" aria-live="polite">{announcement(deck)}</p>
             </div>
         </section>
     )

@@ -17,19 +17,19 @@ const TasteChapter = lazy(() => import('../components/landing/TasteChapter'))
 export default function BrandLandingPage() {
     useDocumentTitle('들은 음악을 기록하고, 취향이 닮은 사람과 나누세요')
     useNoIndex()
-    const { tracks, concert } = useLandingData()
+    const { tracks, concert, status } = useLandingData()
 
     return (
-        <div className="lv-root bg-white">
+        <div className="lv-root bg-mb-bg">
             <LandingHeader />
-            <HeroStage tracks={tracks} />
+            <HeroStage tracks={tracks} status={status} />
             <InkParagraph />
-            <FeatureGallery tracks={tracks} concert={concert} />
+            <FeatureGallery tracks={tracks} concert={concert} status={status} />
             <Suspense fallback={<div id="dig" aria-hidden="true" className="min-h-[760px]" />}>
-                <DigScene tracks={tracks} />
+                <DigScene tracks={tracks} status={status} />
             </Suspense>
             <Suspense fallback={<div id="taste" aria-hidden="true" className="min-h-[900px]" />}>
-                <TasteChapter tracks={tracks} />
+                <TasteChapter tracks={tracks} status={status} />
             </Suspense>
             <ClosingScene tracks={tracks} />
         </div>

@@ -3,7 +3,7 @@ import usePreviewToggle from './usePreviewToggle'
 import { subjectLine } from './landingData'
 
 const TONES = {
-    ink: 'bg-mb-accent text-white hover:bg-black',
+    ink: 'bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover',
     // 목록 줄마다 놓이는 단추. 검정 원이 줄줄이 서지 않도록 연회색 채움
     soft: 'bg-mb-surface-2 text-mb-text hover:bg-mb-surface-3',
 }

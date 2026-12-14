@@ -80,7 +80,7 @@ function Setlist({ tracks, lead }) {
                         <p className="min-w-0 flex-1 truncate text-body font-semibold text-mb-text">
                             {song.name}
                             {song.itunesTrackId && ranked.has(song.itunesTrackId) && (
-                                <span className="ml-2 rounded-full bg-mb-text px-2 py-0.5 align-middle text-sm font-bold text-white">인기 곡</span>
+                                <span className="ml-2 rounded-full bg-mb-accent px-2 py-0.5 align-middle text-sm font-bold text-mb-accent-ink">인기 곡</span>
                             )}
                         </p>
                         {song.previewUrl && (

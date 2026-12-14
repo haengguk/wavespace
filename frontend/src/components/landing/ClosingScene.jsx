@@ -15,8 +15,8 @@ function StripCover({ track, index, lift, onAim, hiddenOnPhone }) {
                 type="button"
                 onClick={toggle}
                 disabled={!available}
-                aria-pressed={playing}
-                aria-label={playing ? `${subjectLine(track)} 일시정지` : `${subjectLine(track)} 30초 미리듣기`}
+                aria-pressed={available ? playing : undefined}
+                aria-label={!available ? `${subjectLine(track)} (미리듣기 없음)` : playing ? `${subjectLine(track)} 일시정지` : `${subjectLine(track)} 30초 미리듣기`}
                 onPointerEnter={(event) => event.pointerType === 'mouse' && onAim(index)}
                 onFocus={() => onAim(index)}
                 onBlur={() => onAim(null)}
@@ -63,7 +63,7 @@ export default function ClosingScene({ tracks }) {
             </h2>
             <Link
                 to="/signup"
-                className="lv-press mt-10 inline-flex h-[58px] items-center rounded-full bg-mb-accent px-9 text-lg font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                className="lv-press mt-10 inline-flex h-[58px] items-center rounded-full bg-mb-accent px-9 text-lg font-bold text-mb-accent-ink hover:bg-mb-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
             >
                 지금 시작하기
             </Link>

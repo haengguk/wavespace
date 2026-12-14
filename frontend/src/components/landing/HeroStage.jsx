@@ -35,7 +35,7 @@ function StageCover({ track, offset, selected, playing, onPick }) {
                 {playable && (
                     <span
                         aria-hidden="true"
-                        className="lv-stage-play absolute bottom-3 right-3 inline-flex size-11 items-center justify-center rounded-full bg-white text-mb-text shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)]"
+                        className="lv-stage-play absolute bottom-3 right-3 inline-flex size-11 items-center justify-center rounded-full bg-mb-surface text-mb-text shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)]"
                     >
                         {selected && playing
                             ? <Pause className="size-[18px]" fill="currentColor" strokeWidth={0} />
@@ -69,7 +69,7 @@ function NowLine({ track, playing, onToggle }) {
                 type="button"
                 onClick={onToggle}
                 aria-label={playing ? `${subjectLine(track)} 일시정지` : `${subjectLine(track)} 다시 재생`}
-                className="lv-press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                className="lv-press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
             >
                 {playing
                     ? <Pause aria-hidden="true" className="size-[18px]" fill="currentColor" strokeWidth={0} />
@@ -81,7 +81,8 @@ function NowLine({ track, playing, onToggle }) {
 
 const TITLE = ['들은 음악을 기록하고,', '취향이 닮은 사람과 나누세요.']
 
-export default function HeroStage({ tracks }) {
+// status가 empty(순위 실패·빈 응답)면 커버 무대와 재생 안내를 빼고 제목과 가입 단추만
+export default function HeroStage({ tracks, status = 'ready' }) {
     const stageRef = useRef(null)
     useScrollProgress(stageRef)
     const player = usePlayer()
@@ -113,7 +114,7 @@ export default function HeroStage({ tracks }) {
                 <div className="mt-9 flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
                     <Link
                         to="/signup"
-                        className="lv-press inline-flex h-[52px] items-center rounded-full bg-mb-accent px-7 text-lead font-bold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
+                        className="lv-press inline-flex h-[52px] items-center rounded-full bg-mb-accent px-7 text-lead font-bold text-mb-accent-ink hover:bg-mb-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
                     >
                         무료로 시작하기
                     </Link>
@@ -127,29 +128,31 @@ export default function HeroStage({ tracks }) {
                 </div>
             </div>
 
-            <div className="relative mt-12 md:mt-16">
-                <div aria-hidden="true" className="lv-glow" data-on={picked ? '' : undefined} style={{ '--lv-glow': tone.vars['--mb-cover'] }} />
-                <div
-                    ref={stageRef}
-                    role="group"
-                    aria-label="지금 인기 곡 커버. 누르면 30초 미리듣기"
-                    className="lv-stage relative mx-auto h-[220px] max-w-[1440px] sm:h-[280px] lg:h-[330px]"
-                >
-                    {covers.map((track, index) => (
-                        <StageCover
-                            key={track.id}
-                            track={track}
-                            offset={offsets[index]}
-                            selected={track.id === pickedId}
-                            playing={playing}
-                            onPick={pick}
-                        />
-                    ))}
+            {status !== 'empty' && (
+                <div className="relative mt-12 md:mt-16">
+                    <div aria-hidden="true" className="lv-glow" data-on={picked ? '' : undefined} style={{ '--lv-glow': tone.vars['--mb-cover'] }} />
+                    <div
+                        ref={stageRef}
+                        role="group"
+                        aria-label="지금 인기 곡 커버. 누르면 30초 미리듣기"
+                        className="lv-stage relative mx-auto h-[220px] max-w-[1440px] sm:h-[280px] lg:h-[330px]"
+                    >
+                        {covers.map((track, index) => (
+                            <StageCover
+                                key={track.id}
+                                track={track}
+                                offset={offsets[index]}
+                                selected={track.id === pickedId}
+                                playing={playing}
+                                onPick={pick}
+                            />
+                        ))}
+                    </div>
+                    <div className="relative mt-2 flex min-h-11 justify-center px-5" aria-live="polite">
+                        {covers.length > 0 && <NowLine track={picked} playing={playing} onToggle={() => picked && pick(picked)} />}
+                    </div>
                 </div>
-                <div className="relative mt-2 flex justify-center px-5" aria-live="polite">
-                    <NowLine track={picked} playing={playing} onToggle={() => picked && pick(picked)} />
-                </div>
-            </div>
+            )}
         </section>
     )
 }

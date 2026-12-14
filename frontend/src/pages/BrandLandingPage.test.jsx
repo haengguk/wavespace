@@ -121,6 +121,9 @@ describe('BrandLandingPage', () => {
         expect(features.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['기록', '리스트', '커뮤니티', '공연'])
         expect(panel().getByRole('heading', { level: 3 })).toHaveTextContent('들은 날의 별점과 한 줄이 쌓입니다.')
         expect(features.queryByText(/글쓴이와 문구는 예시입니다/)).not.toBeInTheDocument()
+        // 가입 단추는 머리·히어로·마무리에만, 패널에는 기능 둘러보기 하나
+        expect(panel().queryByRole('link', { name: '시작하기' })).not.toBeInTheDocument()
+        expect(panel().getByRole('link', { name: '리뷰 둘러보기' })).toBeInTheDocument()
 
         expect(await panel().findByText('평균 4.3점, 평가 3개', {}, { timeout: 5000 })).toBeInTheDocument()
         await events.click(panel().getByRole('radio', { name: '3.5점' }))
@@ -162,12 +165,17 @@ describe('BrandLandingPage', () => {
         expect(await dig.findByRole('article', { name: 'John Mayer · Tom and Jerry' })).toBeInTheDocument()
         expect(dig.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
+        const live = document.querySelector('#dig [aria-live="polite"]')
+        expect(live).toHaveTextContent('')
+
         await events.click(dig.getByRole('button', { name: '담기' }))
         expect(dig.getByText('2 / 5')).toBeInTheDocument()
+        expect(live.textContent).toMatch(/^John Mayer · Tom and Jerry 담음\. 다음 곡 .+, 2 \/ 5$/)
         expect(within(dig.getByRole('list', { name: '담은 곡' })).getByText('John Mayer · Tom and Jerry')).toBeInTheDocument()
 
         await events.click(dig.getByRole('button', { name: '되돌리기' }))
         expect(dig.getByText('1 / 5')).toBeInTheDocument()
+        expect(live).toHaveTextContent('되돌렸습니다. John Mayer · Tom and Jerry, 1 / 5')
     })
 
     it('취향 찾기 장은 아티스트별 두 사람 별점과 차이를 보이고, 실제 계산식대로 일치율이 88%까지 오름', async () => {
@@ -185,5 +193,33 @@ describe('BrandLandingPage', () => {
         await waitFor(() => expect(taste.getByText('88%')).toBeInTheDocument(), { timeout: 4000 })
         expect(taste.getByText('이름과 별점은 예시입니다. 일치율은 실제 계산 방식으로 구했습니다.')).toBeInTheDocument()
         expect(taste.getByRole('link', { name: '회원 둘러보기' })).toHaveAttribute('href', '/members')
+    })
+
+    it('순위를 못 받으면 예시 부품 대신 조용한 안내로 마감하고 0팀·1 / 0 같은 깨진 값을 보이지 않음', async () => {
+        api.get.mockImplementation((url) => {
+            if (url.startsWith('/api/rankings')) return Promise.reject(new Error('순위 실패'))
+            if (url.startsWith('/api/concerts')) return Promise.resolve({ data: { items: [] } })
+            return Promise.resolve({ data: {} })
+        })
+        renderPage()
+
+        expect(await screen.findByText('지금은 예시 카드를 불러올 수 없습니다.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+        expect(screen.queryByRole('group', { name: '지금 인기 곡 커버. 누르면 30초 미리듣기' })).not.toBeInTheDocument()
+        expect(screen.queryByText(/커버를 누르면/)).not.toBeInTheDocument()
+
+        const panel = within(screen.getByRole('tabpanel'))
+        expect(await panel.findByText(/지금은 예시 곡을 불러올 수 없습니다\./)).toBeInTheDocument()
+
+        const dig = within(document.getElementById('dig'))
+        expect(dig.queryByText(/\/ 0/)).not.toBeInTheDocument()
+        expect(dig.queryByRole('button', { name: '담기' })).not.toBeInTheDocument()
+        expect(dig.getByRole('link', { name: '가입하고 디깅 시작하기' })).toHaveAttribute('href', '/signup')
+
+        const taste = within(await screen.findByRole('region', { name: /취향이 닮은 사람을/ }))
+        expect(taste.queryByRole('table')).not.toBeInTheDocument()
+        expect(taste.queryByText(/0%/)).not.toBeInTheDocument()
+        expect(taste.getByRole('link', { name: '회원 둘러보기' })).toHaveAttribute('href', '/members')
+        expect(screen.getByRole('link', { name: '지금 시작하기' })).toHaveAttribute('href', '/signup')
     })
 })

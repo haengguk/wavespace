@@ -9,8 +9,8 @@ const stackTransform = (depth) => (
 )
 
 const STAMPS = {
-    right: { label: '담기', className: 'left-4 bg-mb-text text-white', opacity: 'var(--drag-save, 0)' },
-    left: { label: '넘기기', className: 'right-4 bg-white text-mb-text ring-1 ring-inset ring-black/15', opacity: 'var(--drag-skip, 0)' },
+    right: { label: '담기', className: 'left-4 bg-mb-accent text-mb-accent-ink', opacity: 'var(--drag-save, 0)' },
+    left: { label: '넘기기', className: 'right-4 bg-mb-surface text-mb-text ring-1 ring-inset ring-black/15', opacity: 'var(--drag-skip, 0)' },
 }
 
 function Stamp({ dir, leaving = false }) {
@@ -31,7 +31,7 @@ function Card({ track, front }) {
     return (
         <article
             aria-label={front ? subjectLine(track) : undefined}
-            className={`flex h-full flex-col bg-white text-mb-text rounded-[22px] p-3 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.55)] ring-1 ring-black/[0.06] sm:p-4`}
+            className={`flex h-full flex-col bg-mb-surface text-mb-text rounded-[22px] p-3 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.55)] ring-1 ring-black/[0.06] sm:p-4`}
         >
             <LandingCover src={track.cover} px={600} eager={front} className="aspect-square w-full rounded-[14px]" />
             <div className="mt-3 flex items-center gap-3 px-1 pb-1">
