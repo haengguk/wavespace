@@ -1494,6 +1494,7 @@ class SecurityAccessPolicyTests {
         verify(adminStatsService).retention(9L, 8);
         verify(adminStatsService).activityHours(9L, 30);
         verify(adminStatsService).reports(9L, 30);
+        verify(adminStatsService).dig(9L, 30);
     }
 
     @Test
@@ -1609,7 +1610,7 @@ class SecurityAccessPolicyTests {
     private static final List<String> ADMIN_STATS_PATHS = List.of(
             "/api/admin/stats/overview", "/api/admin/stats/trends",
             "/api/admin/stats/engagement", "/api/admin/stats/retention", "/api/admin/stats/activity-hours",
-            "/api/admin/stats/reports");
+            "/api/admin/stats/reports", "/api/admin/stats/dig");
     private static final List<String> ADMIN_MEMBER_PATHS = List.of(
             "/api/admin/users", "/api/admin/users/3", "/api/admin/audit-logs");
     private static final String SESSION_REVOKE_PATH = "/api/admin/users/3/sessions/revoke";

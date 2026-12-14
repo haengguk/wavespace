@@ -310,7 +310,8 @@ public class AdminStatsCalculator {
         return new Visitors(value, previousValue, dailyAverage, stickiness);
     }
 
-    private static List<LocalDate> buckets(AdminStatsPeriod period) {
+    // 디깅 탭 계산기도 같은 버킷·기간 표기를 씀
+    static List<LocalDate> buckets(AdminStatsPeriod period) {
         List<LocalDate> buckets = new ArrayList<>();
         if (period.weekly()) {
             LocalDate last = AdminStatsPeriod.weekStart(period.to());
@@ -326,15 +327,15 @@ public class AdminStatsCalculator {
         return buckets;
     }
 
-    private static List<Point> fill(List<LocalDate> buckets, Map<LocalDate, Long> counts) {
+    static List<Point> fill(List<LocalDate> buckets, Map<LocalDate, Long> counts) {
         return buckets.stream().map(bucket -> new Point(bucket, counts.getOrDefault(bucket, 0L))).toList();
     }
 
-    private static AdminStatsRangeDto range(AdminStatsPeriod period) {
+    static AdminStatsRangeDto range(AdminStatsPeriod period) {
         return new AdminStatsRangeDto(period.days(), period.from(), period.to(), period.previous().from());
     }
 
-    private static LocalDateTime generatedAt(LocalDateTime now) {
+    static LocalDateTime generatedAt(LocalDateTime now) {
         return now.truncatedTo(ChronoUnit.SECONDS);
     }
 }
