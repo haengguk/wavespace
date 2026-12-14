@@ -15,9 +15,9 @@ const ROW_LINK = `${ROW} transition-colors hover:bg-mb-surface-2 focus-visible:o
 
 export function DetailSection({ id, title, children }) {
     return (
-        <section aria-labelledby={id} className="mt-10">
+        <section aria-labelledby={id} className="mt-10 flex flex-col">
             <h2 id={id} className="text-xl font-semibold text-mb-text">{title}</h2>
-            <div className="mt-3">{children}</div>
+            <div className="mt-3 flex-1">{children}</div>
         </section>
     )
 }
@@ -45,7 +45,7 @@ export function AccountCard({ user, today }) {
         ? `${account.emailMasked} · ${account.emailVerified ? '인증됨' : '인증 안 됨'}`
         : '없음'
     return (
-        <div className={`${CARD} px-4 pb-1 md:px-5`}>
+        <div className={`${CARD} h-full px-4 pb-1 md:px-5`}>
             <InfoGrid
                 items={[
                     // 좁은 화면에서 라벨이 두 줄로 갈라지지 않도록 단어 사이를 줄바꿈 없는 공백으로
@@ -64,7 +64,7 @@ export function AccountCard({ user, today }) {
 
 export function VisitCard({ visits }) {
     return (
-        <div className={`${CARD} p-4 md:p-5`}>
+        <div className={`${CARD} h-full p-4 md:p-5`}>
             <VisitCalendar visits={visits} />
         </div>
     )

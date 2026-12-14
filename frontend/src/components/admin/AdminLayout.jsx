@@ -5,12 +5,12 @@ import useNoIndex from '../../hooks/useNoIndex'
 import { CountBadge } from '../layout/NotificationBell'
 import { Skeleton } from '../ui'
 
-// wide: 차트가 주인 대시보드 탭은 본문 1200px, 표·목록 탭은 960px. 탭 줄은 늘 1200px이라 탭을 오가도 흔들리지 않음
+// 대시보드 탭이 앞, 표·목록 탭이 뒤. 본문은 모든 탭이 탭 줄과 같은 1200px이라 탭을 오가도 오른쪽 끝이 흔들리지 않음
 const LINKS = [
-    { name: '개요', path: '/admin', end: true, wide: true },
-    { name: '디깅', path: '/admin/dig', wide: true },
-    { name: '콘텐츠', path: '/admin/content', wide: true },
-    { name: '카탈로그', path: '/admin/catalog', wide: true },
+    { name: '개요', path: '/admin', end: true },
+    { name: '디깅', path: '/admin/dig' },
+    { name: '콘텐츠', path: '/admin/content' },
+    { name: '카탈로그', path: '/admin/catalog' },
     { name: '신고', path: '/admin/reports' },
     { name: '회원', path: '/admin/users' },
     { name: '아티스트', path: '/admin/artists' },
@@ -35,7 +35,6 @@ export default function AdminLayout() {
     const { pathname } = useLocation()
     const pending = useAdminPendingCount()
     const activeIndex = activeIndexOf(pathname)
-    const wide = LINKS[activeIndex]?.wide ?? false
     const listRef = useRef(null)
     const linkRefs = useRef([])
     const indicatorRef = useRef(null)
@@ -111,11 +110,9 @@ export default function AdminLayout() {
                 </ul>
             </nav>
             {/* 탭을 옮길 때 다음 화면 조각만 기다리고 탭 줄은 그대로 */}
-            <div className={wide ? '' : 'max-w-[960px]'}>
-                <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
-                    <Outlet />
-                </Suspense>
-            </div>
+            <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
+                <Outlet />
+            </Suspense>
         </div>
     )
 }

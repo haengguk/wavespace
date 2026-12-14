@@ -21,25 +21,16 @@ const renderAt = (route) => renderWithProviders(
 )
 
 describe('AdminLayout', () => {
-    it('대시보드 탭(개요·디깅·콘텐츠·카탈로그)은 본문을 탭 줄 폭 그대로, 표 탭은 960px로 좁힘', () => {
-        const { unmount } = renderAt('/admin')
-        expect(screen.getByText('개요 본문').parentElement).not.toHaveClass('max-w-[960px]')
-        unmount()
-
+    it('모든 탭 본문은 탭 줄과 같은 폭, 대시보드 탭이 앞에 모이고 표·목록 탭이 뒤', () => {
         const dig = renderAt('/admin/dig')
-        expect(screen.getByText('디깅 본문').parentElement).not.toHaveClass('max-w-[960px]')
         expect(screen.getByRole('link', { name: '디깅' })).toHaveAttribute('aria-current', 'page')
+        expect(screen.getByText('디깅 본문').parentElement).toHaveClass('max-w-[1200px]')
         dig.unmount()
 
-        const catalog = renderAt('/admin/catalog')
-        expect(screen.getByText('카탈로그 본문').parentElement).not.toHaveClass('max-w-[960px]')
-        expect(screen.getByRole('link', { name: '카탈로그' })).toHaveAttribute('aria-current', 'page')
-        // 대시보드 탭이 앞에 모이고 표·목록 탭이 뒤
-        expect(screen.getAllByRole('link').map((link) => link.textContent).slice(0, 5)).toEqual(['개요', '디깅', '콘텐츠', '카탈로그', '신고'])
-        catalog.unmount()
-
         renderAt('/admin/users')
-        expect(screen.getByText('회원 본문').parentElement).toHaveClass('max-w-[960px]')
+        expect(screen.getByRole('link', { name: '회원' })).toHaveAttribute('aria-current', 'page')
+        expect(screen.getByText('회원 본문').parentElement).toHaveClass('max-w-[1200px]')
+        expect(screen.getAllByRole('link').map((link) => link.textContent).slice(0, 5)).toEqual(['개요', '디깅', '콘텐츠', '카탈로그', '신고'])
     })
 
     it('신고 배지처럼 늦게 들어온 칸에 밀려 지금 탭이 가려지면 다시 보이게 넘김', () => {
