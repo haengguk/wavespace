@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
+import { isCanceled } from '../../hooks/useApiData'
 import useRememberedCover, { NO_COVER } from '../../hooks/useRememberedCover'
 import { logError } from '../../utils/logError'
 
@@ -24,18 +25,19 @@ export default function useProfilePicks(userId) {
 
     useEffect(() => {
         if (!userId) return undefined
-        let active = true
-        api.get(`/api/users/${userId}/picks`)
+        const controller = new AbortController()
+        api.get(`/api/users/${userId}/picks`, { signal: controller.signal })
             .then((response) => {
-                if (!active) return
+                if (controller.signal.aborted) return
                 setSlots(toSlots(response.data))
                 setState('ready')
             })
             .catch((error) => {
+                if (isCanceled(error, controller.signal)) return
                 logError('최애를 불러오지 못했습니다.', error)
-                if (active) setState('error')
+                setState('error')
             })
-        return () => { active = false }
+        return () => controller.abort()
     }, [userId, retryKey])
 
     const retry = () => {

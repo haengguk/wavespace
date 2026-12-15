@@ -106,19 +106,19 @@ const formatYear = (dateString) => {
     return new Date(dateString).getFullYear()
 }
 
-const resolveSongRecord = async (trackKey) => {
+const resolveSongRecord = async (trackKey, signal) => {
     if (!trackKey) return null
 
     // 404는 아직 저장되지 않은 곡이므로 null, 그 밖의 오류는 호출한 쪽에서 처리한다.
     try {
-        const response = await api.get(`/api/songs/itunes/${trackKey}`)
+        const response = await api.get(`/api/songs/itunes/${trackKey}`, { signal })
         return mapSongData(response.data)
     } catch (error) {
         if (error.response?.status !== 404) throw error
     }
 
     try {
-        const fallbackResponse = await api.get(`/api/songs/${trackKey}`)
+        const fallbackResponse = await api.get(`/api/songs/${trackKey}`, { signal })
         return mapSongData(fallbackResponse.data)
     } catch (fallbackError) {
         if (fallbackError.response?.status === 404) return null
@@ -126,8 +126,8 @@ const resolveSongRecord = async (trackKey) => {
     }
 }
 
-const fetchRatingSummary = async (songId) => {
-    const { data } = await api.get(`/api/songs/${songId}/ratings`)
+const fetchRatingSummary = async (songId, signal) => {
+    const { data } = await api.get(`/api/songs/${songId}/ratings`, { signal })
     return {
         reviewCount: data.reviewCount || 0,
         writtenReviewCount: data.writtenReviewCount || 0,
@@ -271,12 +271,11 @@ export default function SongDetailPage() {
     const statusPending = statusKey !== null && statusLoadedFor !== statusKey
 
     useEffect(() => {
-        let active = true
-
         if (!itunesTrackId) {
             navigate('/songs')
             return undefined
         }
+        const controller = new AbortController()
 
         const fetchSongDetails = async () => {
             setSongLoading(true)
@@ -285,17 +284,16 @@ export default function SongDetailPage() {
 
             let dbSong
             try {
-                dbSong = await resolveSongRecord(itunesTrackId)
+                dbSong = await resolveSongRecord(itunesTrackId, controller.signal)
             } catch (error) {
+                if (isCanceled(error, controller.signal)) return
                 logError('Failed to resolve song record', error)
-                if (active) {
-                    setSongLoadError(true)
-                    setSongLoading(false)
-                }
+                setSongLoadError(true)
+                setSongLoading(false)
                 return
             }
 
-            if (!active) return
+            if (controller.signal.aborted) return
             setSongLoadError(false)
 
             if (!dbSong) {
@@ -312,9 +310,7 @@ export default function SongDetailPage() {
 
         fetchSongDetails()
 
-        return () => {
-            active = false
-        }
+        return () => controller.abort()
     }, [itunesTrackId, navigate, retryKey])
 
     useEffect(() => {
@@ -337,48 +333,45 @@ export default function SongDetailPage() {
     useEffect(() => {
         if (!resolvedSongId) return undefined
 
-        let active = true
+        const controller = new AbortController()
 
         const loadSummary = async () => {
             try {
-                const summary = await fetchRatingSummary(resolvedSongId)
-                if (!active) return
+                const summary = await fetchRatingSummary(resolvedSongId, controller.signal)
+                if (controller.signal.aborted) return
                 setRatingSummary(summary)
                 setSummaryError(false)
             } catch (error) {
+                if (isCanceled(error, controller.signal)) return
                 logError('Failed to fetch rating summary', error)
-                if (active) setSummaryError(true)
+                setSummaryError(true)
             }
         }
 
         loadSummary()
 
-        return () => {
-            active = false
-        }
+        return () => controller.abort()
     }, [resolvedSongId])
 
     useEffect(() => {
         if (!ytArtist || !ytTrack) return undefined
-        let active = true
+        const controller = new AbortController()
 
         const fetchYoutubeVideo = async () => {
             try {
                 const queryTerm = `${ytArtist} ${ytTrack} official audio`
-                const res = await api.get(`/api/music/youtube-video?term=${encodeURIComponent(queryTerm)}`, { background: true })
-                if (active && res.data?.videoId) {
+                const res = await api.get(`/api/music/youtube-video?term=${encodeURIComponent(queryTerm)}`, { background: true, signal: controller.signal })
+                if (!controller.signal.aborted && res.data?.videoId) {
                     setVideoId(res.data.videoId)
                 }
             } catch (error) {
-                logError('Failed to fetch YouTube video ID', error)
+                if (!isCanceled(error, controller.signal)) logError('Failed to fetch YouTube video ID', error)
             }
         }
 
         fetchYoutubeVideo()
 
-        return () => {
-            active = false
-        }
+        return () => controller.abort()
     }, [ytArtist, ytTrack])
 
     const handleToggleLike = async () => {

@@ -448,7 +448,7 @@ describe('ArtistPage 앨범', () => {
         renderArtist('가수 앨범 하나')
 
         await waitFor(() => expect(albumCalls()).toHaveLength(1))
-        expect(albumCalls()[0][1]).toEqual({ params: { artistId: 123 } })
+        expect(albumCalls()[0][1].params).toEqual({ artistId: 123 })
         expect(await screen.findByText('첫 앨범')).toBeInTheDocument()
     })
 
@@ -457,7 +457,7 @@ describe('ArtistPage 앨범', () => {
         renderArtist('가수 앨범 둘', { route: `/artists/${encodeURIComponent('가수 앨범 둘')}?id=55` })
 
         await waitFor(() => expect(albumCalls()).toHaveLength(1))
-        expect(albumCalls()[0][1]).toEqual({ params: { artistId: '55' } })
+        expect(albumCalls()[0][1].params).toEqual({ artistId: '55' })
     })
 
     const discography = [
@@ -603,7 +603,7 @@ describe('ArtistPage 앨범', () => {
         renderArtist('가수 앨범 셋')
 
         await waitFor(() => expect(albumCalls()).toHaveLength(1))
-        expect(albumCalls()[0][1]).toEqual({ params: undefined })
+        expect(albumCalls()[0][1].params).toEqual(undefined)
     })
 })
 

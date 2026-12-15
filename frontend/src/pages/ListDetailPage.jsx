@@ -33,6 +33,7 @@ import { artistPhotoUrl } from '../utils/commons'
 import { formatDate } from '../utils/formatDate'
 import { logError } from '../utils/logError'
 import { mediaUrl } from '../utils/media'
+import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const SHELL = 'mx-auto max-w-[1200px] px-5 md:px-10'
@@ -112,13 +113,16 @@ function ListDetailView({ listId }) {
     useDocumentTitle(list?.title || '리스트')
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
 
-    const fetchList = useCallback(async () => {
+    // signal은 첫 조회에만 넘김. 좋아요·댓글 뒤의 갱신은 취소하지 않음
+    const fetchList = useCallback(async (signal) => {
         try {
-            const res = await api.get(`/api/lists/${listId}`)
+            const res = await api.get(`/api/lists/${listId}`, { signal })
+            if (signal?.aborted) return
             setList(res.data)
             hasListRef.current = true
             setLoadError('')
         } catch (error) {
+            if (isCanceled(error, signal)) return
             logError('리스트를 불러오지 못했습니다.', error)
             // 이미 보여 주는 중이면 갱신 실패로 화면을 바꾸지 않음
             if (!hasListRef.current) setLoadError(error.response?.status === 404 ? 'notfound' : 'failed')
@@ -126,7 +130,9 @@ function ListDetailView({ listId }) {
     }, [listId])
 
     useEffect(() => {
-        fetchList()
+        const controller = new AbortController()
+        fetchList(controller.signal)
+        return () => controller.abort()
     }, [fetchList])
 
     const items = useMemo(() => list?.items || [], [list])
@@ -462,7 +468,7 @@ function ListDetailView({ listId }) {
                     baseUrl={`/api/lists/${listId}`}
                     reportType="LIST_COMMENT"
                     count={list.commentCount}
-                    onChanged={fetchList}
+                    onChanged={() => fetchList()}
                     foldAt={COMMENTS_SHOWN}
                     className="mt-12 md:mt-14"
                 />

@@ -25,6 +25,7 @@ import { Button, EmptyState, ErrorNotice, Tabs, tabPanelProps } from '../compone
 import { logError } from '../utils/logError'
 import { patchCachedUserSummary } from '../utils/userSummary'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
+import { isCanceled } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
@@ -56,18 +57,19 @@ function UserProfileView({ userId }) {
     const tasteMatch = useTasteMatch(userId)
 
     useEffect(() => {
-        let active = true
-        api.get(`/api/users/${userId}`)
+        const controller = new AbortController()
+        api.get(`/api/users/${userId}`, { signal: controller.signal })
             .then((response) => {
-                if (!active) return
+                if (controller.signal.aborted) return
                 setProfile(response.data)
                 setStatus('ready')
             })
             .catch((error) => {
+                if (isCanceled(error, controller.signal)) return
                 logError('프로필을 불러오지 못했습니다.', error)
-                if (active) setStatus(error.response?.status === 404 ? 'notFound' : 'error')
+                setStatus(error.response?.status === 404 ? 'notFound' : 'error')
             })
-        return () => { active = false }
+        return () => controller.abort()
     }, [userId, retryKey])
 
     if (status === 'loading') {

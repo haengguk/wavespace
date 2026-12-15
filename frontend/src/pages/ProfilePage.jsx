@@ -26,6 +26,7 @@ import { Button, CoverAction, CoverCard, EmptyState, ErrorNotice, Tabs, tabPanel
 import { logError } from '../utils/logError'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { hasReviewText } from '../utils/reviewText'
+import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TAB_ITEMS = [
@@ -109,23 +110,29 @@ function MyProfile() {
     const [removingSongId, setRemovingSongId] = useState(null)
     const panelRef = useRef(null)
     const mountedRef = useRef(true)
+    // 화면을 떠날 때 진행 중인 조회를 취소하는 신호
+    const signalRef = useRef(null)
 
     const fetchFollowCounts = useCallback((id) => {
         if (!id) return
-        api.get(`/api/users/${id}`)
+        const signal = signalRef.current
+        api.get(`/api/users/${id}`, { signal })
             .then((profile) => {
-                if (mountedRef.current) setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount })
+                if (!signal?.aborted) setFollowCounts({ followerCount: profile.data.followerCount, followingCount: profile.data.followingCount })
             })
-            .catch((countError) => logError('팔로우 수를 불러오지 못했습니다.', countError))
+            .catch((countError) => {
+                if (!isCanceled(countError, signal)) logError('팔로우 수를 불러오지 못했습니다.', countError)
+            })
     }, [])
 
     const fetchUserInfo = useCallback(async () => {
+        const signal = signalRef.current
         setInfoError(false)
         // 세션의 user.id를 이미 알고 있으면 공개 프로필 팔로우 수를 /api/users/me와 병렬 조회
         if (user?.id) fetchFollowCounts(user.id)
         try {
-            const response = await api.get('/api/users/me')
-            if (!mountedRef.current) return
+            const response = await api.get('/api/users/me', { signal })
+            if (signal?.aborted) return
             setUserInfo({
                 id: response.data.id,
                 username: response.data.username,
@@ -143,23 +150,25 @@ function MyProfile() {
                 fetchFollowCounts(response.data.id)
             }
         } catch (error) {
+            if (isCanceled(error, signal)) return
             logError('내 정보를 불러오지 못했습니다.', error)
-            if (mountedRef.current) setInfoError(true)
+            setInfoError(true)
         } finally {
-            if (mountedRef.current) setLoading(false)
+            if (!signal?.aborted) setLoading(false)
         }
     }, [user?.id, fetchFollowCounts])
 
     const fetchMyActivity = async () => {
+        const signal = signalRef.current
         setActivityLoading(true)
         setTabErrors({ reviews: '', posts: '', liked: '' })
         // 세 묶음을 독립 처리해 한 API 실패가 다른 활동 탭 통계·목록을 가리지 않음
         const [reviewsResult, postsResult, likedResult] = await Promise.allSettled([
-            api.get('/api/users/me/reviews'),
-            api.get('/api/users/me/posts'),
-            api.get('/api/users/me/liked-songs'),
+            api.get('/api/users/me/reviews', { signal }),
+            api.get('/api/users/me/posts', { signal }),
+            api.get('/api/users/me/liked-songs', { signal }),
         ])
-        if (!mountedRef.current) return
+        if (signal?.aborted) return
         const nextErrors = { reviews: '', posts: '', liked: '' }
         if (reviewsResult.status === 'fulfilled') setMyReviews(reviewsResult.value.data)
         else { logError('내 리뷰를 불러오지 못했습니다.', reviewsResult.reason); nextErrors.reviews = '리뷰를 불러오지 못했습니다.' }
@@ -172,10 +181,15 @@ function MyProfile() {
     }
 
     useEffect(() => {
+        const controller = new AbortController()
+        signalRef.current = controller.signal
         mountedRef.current = true
         fetchUserInfo()
         fetchMyActivity()
-        return () => { mountedRef.current = false }
+        return () => {
+            mountedRef.current = false
+            controller.abort()
+        }
     }, [fetchUserInfo])
 
     const handleRemoveLiked = async (song) => {

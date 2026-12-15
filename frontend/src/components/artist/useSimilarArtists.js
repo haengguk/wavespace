@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
+import { isCanceled } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
 
 const RETRY_MS = 2500
@@ -14,7 +15,8 @@ export default function useSimilarArtists(artistName, artistId, enabled) {
 
     useEffect(() => {
         if (!enabled || !artistId) return undefined
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
         let retryTimer = null
 
         const fetchSimilar = async (retry) => {
@@ -22,8 +24,9 @@ export default function useSimilarArtists(artistName, artistId, enabled) {
                 const { data } = await api.get(`/api/artists/${encodeURIComponent(artistName)}/similar`, {
                     params: { artistId },
                     background: true,
+                    signal,
                 })
-                if (!active) return
+                if (signal.aborted) return
                 const items = Array.isArray(data?.items) ? data.items : []
                 if (items.length > 0) {
                     setResult({ key, state: 'ready', items })
@@ -33,14 +36,15 @@ export default function useSimilarArtists(artistName, artistId, enabled) {
                     setResult({ key, ...HIDDEN })
                 }
             } catch (error) {
+                if (isCanceled(error, signal)) return
                 logError('Failed to fetch similar artists', error)
-                if (active) setResult({ key, ...HIDDEN })
+                setResult({ key, ...HIDDEN })
             }
         }
 
         fetchSimilar(true)
         return () => {
-            active = false
+            controller.abort()
             clearTimeout(retryTimer)
         }
     }, [key, artistName, artistId, enabled])

@@ -9,6 +9,7 @@ import { formatAverage } from '../utils/rating'
 import { releaseTitle, splitReleaseName } from '../utils/release'
 import { toneSourceUrl } from '../utils/coverTone'
 import ReviewPrompt from '../components/song/ReviewPrompt'
+import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import ArtistConcerts from '../components/concert/ArtistConcerts'
 import ConcertRow from '../components/concert/ConcertRow'
@@ -129,7 +130,8 @@ function ArtistContent({ artistName, artistId }) {
     }, [tab])
 
     useEffect(() => {
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
         let retryTimer = null
         const encoded = encodeURIComponent(artistName)
 
@@ -140,24 +142,25 @@ function ArtistContent({ artistName, artistId }) {
             try {
                 const response = await api.get(`/api/artists/${encoded}/profile`, {
                     params: artistId ? { artistId } : undefined,
+                    signal,
                     ...(attempt > 0 ? { background: true } : {}),
                 })
-                if (!active) return
+                if (signal.aborted) return
                 setProfile(response.data)
                 const pending = response.data?.imageStatus === 'PENDING' || response.data?.infoStatus === 'PENDING'
                 if (pending && attempt < PROFILE_POLL_MAX) {
                     retryTimer = setTimeout(() => fetchProfile(attempt + 1), PROFILE_POLL_MS)
                 }
             } catch (error) {
-                logError('Failed to fetch artist profile', error)
+                if (!isCanceled(error, signal)) logError('Failed to fetch artist profile', error)
             } finally {
-                if (active) setProfileSettled(true)
+                if (!signal.aborted) setProfileSettled(true)
             }
         }
 
         if (artistName) fetchProfile(0)
         return () => {
-            active = false
+            controller.abort()
             clearTimeout(retryTimer)
         }
     }, [artistName, artistId])
@@ -171,39 +174,44 @@ function ArtistContent({ artistName, artistId }) {
     // 다시 시도 때 프로필 수집 대기를 처음부터 되풀이하지 않도록 프로필과 따로 조회
     useEffect(() => {
         if (!artistName || !albumIdSettled) return undefined
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
         const load = albumArtistId
-            ? api.get(`/api/artists/${albumArtistId}/songs`).then((response) => response.data.songs)
-            : api.get(`/api/artists/${encodeURIComponent(artistName)}/top-tracks`).then((response) => response.data)
+            ? api.get(`/api/artists/${albumArtistId}/songs`, { signal }).then((response) => response.data.songs)
+            : api.get(`/api/artists/${encodeURIComponent(artistName)}/top-tracks`, { signal }).then((response) => response.data)
         load
             .then((tracks) => {
-                if (!active) return
+                if (signal.aborted) return
                 setTopTracks(tracks)
                 setTracksState('ready')
             })
             .catch((error) => {
+                if (isCanceled(error, signal)) return
                 logError('Failed to fetch artist data', error)
-                if (active) setTracksState('error')
+                setTracksState('error')
             })
-        return () => { active = false }
+        return () => controller.abort()
     }, [artistName, albumArtistId, albumIdSettled, tracksKey])
 
     useEffect(() => {
         if (!artistName || !albumIdSettled) return undefined
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
         api.get(`/api/artists/${encodeURIComponent(artistName)}/albums`, {
             params: albumArtistId ? { artistId: albumArtistId } : undefined,
+            signal,
         })
             .then((response) => {
-                if (!active) return
+                if (signal.aborted) return
                 setAlbums(response.data)
                 setAlbumsState('ready')
             })
             .catch((error) => {
+                if (isCanceled(error, signal)) return
                 logError('Failed to fetch artist albums', error)
-                if (active) setAlbumsState('error')
+                setAlbumsState('error')
             })
-        return () => { active = false }
+        return () => controller.abort()
     }, [artistName, albumArtistId, albumIdSettled, albumsKey])
 
     const state = tracksState === 'error' || albumsState === 'error'
@@ -223,16 +231,18 @@ function ArtistContent({ artistName, artistId }) {
 
     // 공연은 홈 미리보기와 공연 탭이 함께 쓰므로 한 번만 불러옴. 실패해도 나머지 화면은 그대로
     useEffect(() => {
-        let active = true
-        api.get(`/api/artists/${encodeURIComponent(artistName)}/concerts`, { params: artistId ? { artistId } : undefined })
+        const controller = new AbortController()
+        const { signal } = controller
+        api.get(`/api/artists/${encodeURIComponent(artistName)}/concerts`, { params: artistId ? { artistId } : undefined, signal })
             .then((response) => {
-                if (active) setConcerts({ state: 'ready', items: response.data })
+                if (!signal.aborted) setConcerts({ state: 'ready', items: response.data })
             })
             .catch((error) => {
+                if (isCanceled(error, signal)) return
                 logError('Failed to fetch artist concerts', error)
-                if (active) setConcerts({ state: 'error', items: [] })
+                setConcerts({ state: 'error', items: [] })
             })
-        return () => { active = false }
+        return () => controller.abort()
     }, [artistName, artistId, concertsKey])
 
     const concertData = {

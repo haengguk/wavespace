@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
+import { isCanceled } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
 import Avatar from './Avatar'
@@ -28,18 +29,20 @@ export default function AvatarStack({ reviewsUrl, refreshKey, className = '' }) 
 
     useEffect(() => {
         if (!reviewsUrl) return undefined
-        let active = true
-        api.get(`${reviewsUrl}?size=${SIZE}`)
+        const controller = new AbortController()
+        api.get(`${reviewsUrl}?size=${SIZE}`, { signal: controller.signal })
             .then((response) => {
-                if (!active) return
+                if (controller.signal.aborted) return
                 setData({
                     reviewsUrl,
                     people: uniqueReviewers(response.data.content || []),
                     total: response.data.totalElements ?? 0,
                 })
             })
-            .catch((error) => logError('평가한 사람 목록을 불러오지 못했습니다.', error))
-        return () => { active = false }
+            .catch((error) => {
+                if (!isCanceled(error, controller.signal)) logError('평가한 사람 목록을 불러오지 못했습니다.', error)
+            })
+        return () => controller.abort()
     }, [reviewsUrl, refreshKey])
 
     if (data.reviewsUrl !== reviewsUrl || data.people.length === 0) return null

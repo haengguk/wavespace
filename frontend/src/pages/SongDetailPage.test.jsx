@@ -86,7 +86,7 @@ describe('SongDetailPage', () => {
         })
 
         expect(await screen.findByRole('heading', { name: 'Yellow' })).toBeInTheDocument()
-        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings'))
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings', expect.anything()))
 
         const ytCalls = api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/youtube-video'))
         expect(ytCalls).toHaveLength(1)
@@ -529,7 +529,7 @@ describe('SongDetailPage 상태 조회 분리', () => {
 
         const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
         expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled()
-        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings'))
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings', expect.anything()))
         expect(api.get.mock.calls.some(([url]) => url.endsWith('/status'))).toBe(false)
     })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
+import { isCanceled } from '../../hooks/useApiData'
 import { Button, Card, ErrorNotice, Skeleton } from '../ui'
 import { formatDate } from '../../utils/formatDate'
 import { logError } from '../../utils/logError'
@@ -15,18 +16,17 @@ export default function SongPostsCard({ songId, song, className = '' }) {
 
     useEffect(() => {
         if (!songId) return undefined
-        let active = true
-        api.get(`/api/songs/${songId}/posts`, { params: { size: LIMIT } })
+        const controller = new AbortController()
+        api.get(`/api/songs/${songId}/posts`, { params: { size: LIMIT }, signal: controller.signal })
             .then((response) => {
-                if (active) setState({ status: 'ready', posts: response.data })
+                if (!controller.signal.aborted) setState({ status: 'ready', posts: response.data })
             })
             .catch((error) => {
+                if (isCanceled(error, controller.signal)) return
                 logError('이 곡 이야기를 불러오지 못했습니다.', error)
-                if (active) setState({ status: 'error', posts: [] })
+                setState({ status: 'error', posts: [] })
             })
-        return () => {
-            active = false
-        }
+        return () => controller.abort()
     }, [songId, retryKey])
 
     // 아직 저장되지 않은 곡은 첨부한 글도 없음
