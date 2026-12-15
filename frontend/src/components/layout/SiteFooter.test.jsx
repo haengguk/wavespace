@@ -12,11 +12,11 @@ const INDEX_CSS = readFileSync(resolve(import.meta.dirname, '../../index.css'), 
 describe('SiteFooter', () => {
     afterEach(() => vi.restoreAllMocks())
 
-    it('머리·하단 탭과 겹치는 바로가기 없이 저작권·출처·권리 신고 고지와 약관 링크만 12px로 둠', () => {
+    it('머리·하단 탭과 겹치는 바로가기 없이 저작권·출처·권리 신고 고지와 약관 링크만 작은 글자로 둠', () => {
         renderWithProviders(<SiteFooter />)
         const footer = screen.getByRole('contentinfo')
 
-        expect(footer.firstElementChild).toHaveClass('text-xs')
+        expect(footer.firstElementChild).toHaveClass('text-[11px]', 'md:text-xs')
         expect(footer).toHaveTextContent('© 2026 Wavespace')
         expect(footer).toHaveTextContent('곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.')
         expect(footer).toHaveTextContent('출처: (재)예술경영지원센터 공연예술통합전산망(www.kopis.or.kr)')

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { SITE_NAME } from '../../brand'
 import { OPERATOR, operatorValue } from '../../legal/operator'
@@ -11,32 +12,42 @@ const LEGAL_LINKS = [
 // 보이는 글자는 12px, 눌림 영역은 가상 요소로 위아래 10px씩 넓혀 40px
 const LINK_CLASS = "relative inline-flex items-center text-mb-text underline-offset-2 hover:underline before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-['']"
 
-function Divider() {
-    return <span aria-hidden="true" className="mx-3 h-3 w-px shrink-0 bg-mb-border" />
+// 저작권·출처·권리 신고 문장은 고지라 문구 그대로
+const NOTICES = [
+    '곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.',
+    `공연 정보 ${KOPIS_ATTRIBUTION}`,
+    '세트리스트는 setlist.fm에서 제공합니다.',
+    `권리 침해 신고: ${operatorValue(OPERATOR.rightsContactEmail, '연락처')}`,
+]
+
+function Divider({ className = '' }) {
+    return <span aria-hidden="true" className={`mx-2.5 h-3 w-px shrink-0 bg-mb-border md:mx-3 ${className}`} />
 }
 
-// 작은 글자 세 줄. 저작권·출처·권리 신고 문장은 고지라 문구 그대로, 음악·공연 같은 바로가기는 머리·하단 탭과 겹쳐 두지 않음.
-// 메타 글자 14px 하한에서 푸터만 예외
+// 작은 글자 고지. 음악·공연 같은 바로가기는 머리·하단 탭과 겹쳐 두지 않음. 메타 글자 14px 하한에서 푸터만 예외.
+// 768px 미만은 저작권과 약관 링크를 첫 줄에 모으고 고지를 한 문단으로 이어 높이를 줄이며, 그 이상은 저작권 · 고지 · 링크 세 줄
 export default function SiteFooter() {
     const { pathname } = useLocation()
     if (pathname.startsWith('/welcome')) return null
 
     return (
         <footer className="border-t border-mb-border">
-            {/* 1024px 미만은 하단 탭 막대가 바로 밑에 붙으므로 마지막 줄(약관 링크)과의 사이 여유 확보 */}
-            <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-5 text-xs leading-5 text-mb-text-2 md:px-6 lg:pb-6">
+            {/* 1024px 미만은 하단 탭 막대가 바로 밑에 붙으므로 마지막 줄과의 사이 여유 확보 */}
+            <div className="mx-auto grid max-w-[1200px] grid-cols-[auto_minmax(0,1fr)] gap-y-1.5 px-4 pb-14 pt-4 text-[11px] leading-4 text-mb-text-2 md:block md:px-6 md:pt-5 md:text-xs md:leading-5 lg:pb-6">
                 <p>&copy; 2026 <span className="font-semibold text-mb-text">{SITE_NAME}</span></p>
-                {/* 넓은 화면은 한두 줄로 이어지고 좁은 화면은 문장 덩어리째 줄바꿈 */}
-                <p className="mt-1 flex flex-wrap gap-x-3 break-keep">
-                    <span>곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.</span>
-                    <span>공연 정보 {KOPIS_ATTRIBUTION}</span>
-                    <span>세트리스트는 setlist.fm에서 제공합니다.</span>
-                    <span>권리 침해 신고: {operatorValue(OPERATOR.rightsContactEmail, '연락처')}</span>
+                <p className="col-span-2 row-start-2 md:mt-1 md:flex md:flex-wrap md:gap-x-3 md:break-keep">
+                    {NOTICES.map((notice, index) => (
+                        <Fragment key={notice}>
+                            {/* 한 문단으로 이을 때 마침표 없이 끝난 문장 뒤에만 가운뎃점 */}
+                            {index > 0 && <span aria-hidden="true" className="md:hidden">{NOTICES[index - 1].endsWith('.') ? ' ' : ' · '}</span>}
+                            <span>{notice}</span>
+                        </Fragment>
+                    ))}
                 </p>
-                <ul className="mt-2.5 flex flex-wrap items-center gap-y-2">
+                <ul className="col-start-2 row-start-1 flex flex-wrap items-center md:mt-2.5">
                     {LEGAL_LINKS.map((link, index) => (
                         <li key={link.to} className="flex items-center">
-                            {index > 0 && <Divider />}
+                            <Divider className={index === 0 ? 'md:hidden' : ''} />
                             <Link to={link.to} className={LINK_CLASS}>{link.name}</Link>
                         </li>
                     ))}
