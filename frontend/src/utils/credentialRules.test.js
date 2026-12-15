@@ -32,6 +32,11 @@ describe('validateUsername', () => {
     it('빈 값은 입력 안내', () => {
         expect(validateUsername('')).toBe('사용자 이름을 입력해 주세요.')
     })
+
+    it('형식 오류는 서버 문구와 같은 표기', () => {
+        expect(validateUsername('a')).toBe('사용자 이름은 2~20자의 한글, 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.')
+        expect(validateLoginId('a')).toBe('아이디는 4~30자의 영문 소문자, 숫자, 밑줄(_)만 사용할 수 있습니다.')
+    })
 })
 
 describe('validatePassword', () => {

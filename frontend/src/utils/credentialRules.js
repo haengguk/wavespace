@@ -1,6 +1,6 @@
 // 서버(@LoginIdFormat, @UsernameFormat, @PasswordFormat)와 같은 규칙. 새로 정할 때만 검사하고 기존 값은 그대로 인정
-export const LOGIN_ID_HINT = '4~30자, 영문 소문자·숫자·밑줄(_)만 사용할 수 있습니다.'
-export const USERNAME_HINT = '2~20자, 한글·영문·숫자·밑줄(_)만 사용할 수 있습니다.'
+export const LOGIN_ID_HINT = '4~30자의 영문 소문자, 숫자, 밑줄(_)만 사용할 수 있습니다.'
+export const USERNAME_HINT = '2~20자의 한글, 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.'
 export const PASSWORD_HINT = '8~72자로 입력해 주세요.'
 
 const LOGIN_ID_PATTERN = /^[a-z0-9_]{4,30}$/

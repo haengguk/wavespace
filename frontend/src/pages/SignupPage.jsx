@@ -161,7 +161,7 @@ export default function SignupPage() {
                 />
                 {shown.loginId
                     ? <ErrorNotice id="signup-loginId-note" className="mt-1">{shown.loginId}</ErrorNotice>
-                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. {LOGIN_ID_HINT}</p>}
+                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. <span className="min-[360px]:block">{LOGIN_ID_HINT}</span></p>}
 
                 <label htmlFor="signup-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <PasswordInput
@@ -188,7 +188,7 @@ export default function SignupPage() {
                     onBlur={() => touch('username')}
                     error={touched.username ? validateUsername(formData.username) || serverErrors.username || '' : ''}
                     availability={availability}
-                    hint={`리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. ${USERNAME_HINT}`}
+                    hint={<>리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. <span className="min-[360px]:block">{USERNAME_HINT}</span></>}
                 />
 
                 <label htmlFor="signup-email" className="mt-4 block text-title font-semibold">이메일</label>

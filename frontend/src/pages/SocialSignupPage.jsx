@@ -175,7 +175,7 @@ export default function SocialSignupPage() {
                     onBlur={() => setUsernameTouched(true)}
                     error={usernameTouched ? formatError : ''}
                     availability={availability}
-                    hint={`리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. ${USERNAME_HINT}`}
+                    hint={<>리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. <span className="min-[360px]:block">{USERNAME_HINT}</span></>}
                 />
 
                 <SignupAgreements
