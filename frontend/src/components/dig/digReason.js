@@ -81,15 +81,20 @@ function reasonText(card, picked) {
         case 'GENRE_CATALOG':
             if (!name) return ''
             return reason.seedArtist
-                ? `${withAndParticle(reason.seedArtist.name)} 같은 장르(${name})`
+                ? `${withAndParticle(seedPhrase(reason))} 같은 장르(${name})`
                 : `${name} 장르 곡`
+        // 하위 장르 이름은 서버가 준 그대로. genreLabel을 거치면 "하드 록"이 묶음 이름 "록"이 됨
+        case 'SUBGENRE_ARTIST':
+            return reason.seedArtist && reason.genreLabel
+                ? `${withAndParticle(seedPhrase(reason))} 같은 하위 장르(${reason.genreLabel})`
+                : ''
         case 'CHART':
             return '지금 차트에 있는 곡'
         case 'LABEL_MATE': {
             const { seedArtist, label } = reason
             if (!seedArtist || !label?.name) return ''
             const kind = label.kind === 'DISTRIBUTOR' ? '유통사' : '레이블'
-            return `${withAndParticle(seedArtist.name)} 같은 ${kind}(${label.name})`
+            return `${withAndParticle(seedPhrase(reason))} 같은 ${kind}(${label.name})`
         }
         case 'FAN_RATING': {
             if (!reason.seedArtist) return ''
