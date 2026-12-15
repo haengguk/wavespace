@@ -9,6 +9,8 @@ import { clearUserSummaryCache } from '../utils/userSummary'
 import { clearRecentSearches } from '../utils/recentSearches'
 import { clearScrollPositions } from '../utils/scrollPositions'
 import { clearReauthSection } from '../utils/reauth'
+import { clearEmailBannerHide } from '../utils/emailBannerStore'
+import { expectsSession } from '../utils/sessionHint'
 import { clearBoardFilters } from '../components/board/boardFilters'
 import { clearMailWait } from '../components/auth/mailWaitStorage'
 import { AuthContext } from './authState'
@@ -18,6 +20,9 @@ const toUser = (data) => data?.user ?? null
 const RESTORE_RETRY_MS = [3000, 10000, 30000]
 // 응답이 없거나(연결 끊김·시간 초과) 서버 오류면 세션 유무를 알 수 없는 상태. 401·403 같은 거절만 비로그인 확정
 const isUnreachable = (error) => !error?.response || error.response.status >= 500
+
+// 서버가 세션을 끝낸 거절(만료·폐기·이용 정지). 요청 횟수 제한이나 출처 거절은 세션이 남아 있을 수 있어 제외
+const isSessionEnded = ({ response }) => response.status === 401 || response.data?.code === 'ACCOUNT_SUSPENDED'
 
 const clearSessionCaches = () => {
     clearUserSummaryCache()
@@ -45,6 +50,7 @@ const clearDeviceTraces = () => {
     clearReauthSection()
     forgetHomeTab()
     clearMailWait()
+    clearEmailBannerHide()
 }
 
 export const AuthProvider = ({ children }) => {
@@ -86,6 +92,8 @@ export const AuthProvider = ({ children }) => {
                     if (!active || settledRef.current) return
                     if (!isUnreachable(error)) {
                         settledRef.current = true
+                        // 닫아 둔 사이 세션이 끝난 기기. 로그인한 적 없는 기기의 기록은 유지
+                        if (isSessionEnded(error) && expectsSession()) clearDeviceTraces()
                         setState({ status: 'anonymous', user: null, notice: null })
                         return
                     }

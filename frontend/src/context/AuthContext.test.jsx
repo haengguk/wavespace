@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api, { bootstrapSession, refreshSession } from '../api/axios'
 import { AUTH_EXPIRED_EVENT } from '../utils/authChannel'
+import { expectsSession } from '../utils/sessionHint'
 import { clearAccessToken, clearLegacyStorage, setAccessToken } from '../utils/tokenStore'
 import { AuthProvider } from './AuthContext'
 import { useAuth } from './authState'
@@ -20,7 +21,17 @@ vi.mock('../utils/tokenStore', () => ({
     setAccessToken: vi.fn(),
 }))
 
-const rejected = (status) => Object.assign(new Error(String(status)), { response: { status } })
+vi.mock('../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
+
+const rejected = (status, code) => Object.assign(new Error(String(status)), { response: { status, data: { code } } })
+
+const leaveTraces = () => {
+    localStorage.setItem('wavespace.recentSearches', JSON.stringify(['아이유']))
+    localStorage.setItem('wavespace_home_tab', 'friends')
+    localStorage.setItem('wavespace_email_banner_hidden_until', String(Date.now() + 60000))
+}
+const traces = () => ['wavespace.recentSearches', 'wavespace_home_tab', 'wavespace_email_banner_hidden_until']
+    .filter((key) => localStorage.getItem(key) !== null)
 
 function AuthHarness() {
     const auth = useAuth()
@@ -77,6 +88,7 @@ describe('AuthContext', () => {
         clearAccessToken.mockReset()
         clearLegacyStorage.mockReset()
         setAccessToken.mockReset()
+        expectsSession.mockReset().mockReturnValue(false)
     })
 
     it('시작할 때 레거시 저장소를 비우고 쿠키 세션 복구 성공 시 인증 상태가 됨', async () => {
@@ -96,6 +108,46 @@ describe('AuthContext', () => {
 
         await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
         expect(screen.getByTestId('user')).toHaveTextContent('none')
+    })
+
+    it.each([
+        ['만료', rejected(401)],
+        ['이용 정지', rejected(403, 'ACCOUNT_SUSPENDED')],
+    ])('닫아 둔 사이 세션이 끝났으면(%s) 앞 사람의 최근 검색·홈 탭·이메일 안내 숨김을 지움', async (_, error) => {
+        leaveTraces()
+        expectsSession.mockReturnValue(true)
+        bootstrapSession.mockRejectedValueOnce(error)
+
+        renderAuth()
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
+        expect(traces()).toEqual([])
+    })
+
+    it('로그인한 적 없는 기기는 복구가 거절돼도 최근 검색을 지우지 않음', async () => {
+        localStorage.setItem('wavespace.recentSearches', JSON.stringify(['아이유']))
+        bootstrapSession.mockRejectedValueOnce(rejected(401))
+
+        renderAuth()
+
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
+        expect(traces()).toEqual(['wavespace.recentSearches'])
+    })
+
+    it('서버에 닿지 못했거나 세션이 남아 있을 수 있는 거절(요청 횟수 제한)이면 기록을 지우지 않음', async () => {
+        leaveTraces()
+        expectsSession.mockReturnValue(true)
+        bootstrapSession.mockRejectedValueOnce(rejected(503))
+
+        const offline = renderAuth()
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('offline'))
+        expect(traces()).toHaveLength(3)
+        offline.unmount()
+
+        bootstrapSession.mockRejectedValueOnce(rejected(429))
+        renderAuth()
+        await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'))
+        expect(traces()).toHaveLength(3)
     })
 
     it('서버에 닿지 못하면 비로그인으로 확정하지 않고 다시 시도해 세션을 복구', async () => {
@@ -128,12 +180,13 @@ describe('AuthContext', () => {
         await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
     })
 
-    it('로그아웃하면 이 기기에 남은 최근 검색·게시판 정렬·스크롤 위치·재인증 기록·홈 탭·인증 메일 대기를 지우고 세션 정리 알림을 보냄', async () => {
+    it('로그아웃하면 이 기기에 남은 최근 검색·게시판 정렬·스크롤 위치·재인증 기록·홈 탭·인증 메일 대기·이메일 안내 숨김을 지우고 세션 정리 알림을 보냄', async () => {
         bootstrapSession.mockResolvedValueOnce({ user: { id: 1, username: 'wave' } })
         api.post.mockResolvedValueOnce({})
         localStorage.setItem('wavespace.recentSearches', JSON.stringify(['아이유']))
         localStorage.setItem('mb-player-volume', '0.4')
         localStorage.setItem('wavespace_home_tab', 'friends')
+        localStorage.setItem('wavespace_email_banner_hidden_until', String(Date.now() + 60000))
         sessionStorage.setItem('board_sort', 'popular')
         sessionStorage.setItem('mb-scroll-positions', JSON.stringify({ a: 120 }))
         sessionStorage.setItem('wavespace.reauthSection', 'password')
@@ -151,6 +204,7 @@ describe('AuthContext', () => {
         expect(sessionStorage.getItem('wavespace.reauthSection')).toBeNull()
         expect(localStorage.getItem('wavespace_home_tab')).toBeNull()
         expect(sessionStorage.getItem('wavespace_verify_mail_wait_until')).toBeNull()
+        expect(localStorage.getItem('wavespace_email_banner_hidden_until')).toBeNull()
         expect(localStorage.getItem('mb-player-volume')).toBe('0.4')
         expect(cleared).toHaveBeenCalledTimes(1)
         window.removeEventListener('auth:session-cleared', cleared)
