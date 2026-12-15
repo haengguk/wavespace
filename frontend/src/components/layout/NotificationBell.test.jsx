@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { setMediaMatches } from '../../test/browserMocks'
@@ -13,6 +14,16 @@ const ITEM = {
     read: false,
     actor: { id: 7, username: 'wave_fan', avatarPath: null },
     createdAt: '2026-12-10T09:00:00',
+}
+
+function CountHarness() {
+    const [count, setCount] = useState(1)
+    return (
+        <>
+            <NotificationBell count={count} />
+            <button type="button" onClick={() => setCount(2)}>새 알림</button>
+        </>
+    )
 }
 
 // 알림 종 뒤에 본문 영역(main)이 있는 화면
@@ -46,6 +57,18 @@ describe('NotificationBell', () => {
         const badge = bell.querySelector('[aria-hidden="true"].rounded-full')
         expect(badge).toHaveTextContent('9+')
         expect(badge).toHaveClass('h-[18px]', 'text-xs')
+    })
+
+    it('새 알림이 와도 종은 움직이지 않고 배지 숫자만 바뀜', () => {
+        const view = renderWithProviders(<CountHarness />)
+        const icon = screen.getByRole('button', { name: '알림, 안 읽음 1개' }).querySelector('svg')
+        const classes = icon.getAttribute('class')
+
+        fireEvent.click(view.getByRole('button', { name: '새 알림' }))
+
+        const bell = screen.getByRole('button', { name: '알림, 안 읽음 2개' })
+        expect(bell.querySelector('svg')).toBe(icon)
+        expect(icon).toHaveAttribute('class', classes)
     })
 
     it('모바일 시트는 모달 대화상자로 열려 배경을 막고 초점을 안에 가둠', async () => {

@@ -841,18 +841,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 }
 
-/* 새 알림 도착 시 종 아이콘 한 번만 짧게 울림 */
-@keyframes mb-bell-ring {
-  0%, 100% { transform: rotate(0deg); }
-  20% { transform: rotate(12deg); }
-  45% { transform: rotate(-10deg); }
-  70% { transform: rotate(6deg); }
-}
-.mb-bell-ring {
-  transform-origin: top center;
-  animation: mb-bell-ring 340ms var(--mb-ease-standard);
-}
-
 /* 리뷰 본문 입력: 테두리 선 대신 고리와 채운 배경으로 넓어 보이게. 고리는 입력칸 3:1 기준인 input-border,
    포커스는 전역 outline 대신 바깥 고리 */
 /* 일반 입력칸(FIELD_CLASS·날짜 칸)과 같은 흰 바탕 + 1px 필드 테두리 + 12px 라운드 */
@@ -1065,7 +1053,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-anchor { transition: background-color var(--mb-dur-2) linear; }
   dialog.mb-dialog, dialog.mb-dialog[open], dialog.mb-dialog[open].mb-dialog-closing { transform: none; }
   dialog.mb-sheet, dialog.mb-sheet[open], dialog.mb-sheet[open].mb-dialog-closing { transform: none; }
-  .mb-bell-ring, .mb-play-swap, .mb-drawer-in, .mb-backdrop-in { animation: none; }
+  .mb-play-swap, .mb-drawer-in, .mb-backdrop-in { animation: none; }
   .mb-drawer-out, .mb-backdrop-out { animation: mb-step-fade-out var(--mb-dur-1) linear both; }
   .mb-page-in, .mb-tab-panel { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-play-btn, .mb-play-btn:hover, .mb-play-btn:active { transition: none; transform: none; }

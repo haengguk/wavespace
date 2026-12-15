@@ -34,17 +34,11 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
     const [prevNavKey, setPrevNavKey] = useState(navKey)
     const [open, setOpen] = useState(false)
     const [closing, setClosing] = useState(false)
-    const [prevCount, setPrevCount] = useState(count)
     const [prevCloseSignal, setPrevCloseSignal] = useState(closeSignal)
-    const [ringTick, setRingTick] = useState(0)
     if (navKey !== prevNavKey) {
         setPrevNavKey(navKey)
         if (open) setOpen(false)
         if (closing) setClosing(false)
-    }
-    if (count !== prevCount) {
-        setPrevCount(count)
-        if (count > prevCount) setRingTick((tick) => tick + 1)
     }
     if (closeSignal !== prevCloseSignal) {
         setPrevCloseSignal(closeSignal)
@@ -131,7 +125,7 @@ export default function NotificationBell({ count, onBeforeOpen, closeSignal = 0 
                 aria-label={count > 0 ? `알림, 안 읽음 ${count}개` : '알림'}
                 className={`mb-tap relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${open ? 'bg-mb-surface-2 text-mb-accent-text' : 'text-mb-text'}`}
             >
-                <Bell key={ringTick} className={`h-5 w-5 ${ringTick > 0 ? 'mb-bell-ring' : ''}`} aria-hidden="true" />
+                <Bell className="h-5 w-5" aria-hidden="true" />
                 <CountBadge count={count} className="absolute right-0.5 top-0.5" />
             </button>
             {/* 모바일은 화면 폭 전체로 펼쳐 아래 본문과 구분되도록 어둡힘 */}
