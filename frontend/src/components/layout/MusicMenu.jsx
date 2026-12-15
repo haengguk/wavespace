@@ -13,7 +13,7 @@ const isRanking = (sort) => (location) => {
     return (new URLSearchParams(location.search).get('sort') ?? 'rating') === sort
 }
 
-// '음악' 자체가 메뉴 단추라 곡 찾기·신보도 메뉴 항목으로. 디깅은 모르는 곡을 듣는 기본 진입이라 맨 앞
+// '음악' 자체가 메뉴 단추라 음악 찾기·새로 나온 앨범도 메뉴 항목으로. 디깅은 모르는 곡을 듣는 기본 진입이라 맨 앞
 const BROWSE_LINKS = [
     {
         key: 'dig',
@@ -85,7 +85,7 @@ function MenuLinks({ location, linkClassName, dividerClassName = '', excludeBrow
     return (
         <>
             <ul>{browseLinks.map(renderLink)}</ul>
-            {/* 찾기와 순위 바로가기의 경계 */}
+            {/* 디깅·음악 찾기·새로 나온 앨범과 순위 바로가기의 경계 */}
             <ul aria-label="순위" className={`relative mt-1.5 pt-1.5 before:absolute before:inset-x-0 before:top-0 before:border-t before:border-mb-border before:content-[''] ${dividerClassName}`}>
                 {RANKING_LINKS.map(renderLink)}
             </ul>
@@ -93,7 +93,7 @@ function MenuLinks({ location, linkClassName, dividerClassName = '', excludeBrow
     )
 }
 
-// '음악' 단추가 곡 찾기·순위 바로가기 묶음을 여닫음(APG 내비게이션 공개 패턴, menu 역할 아님).
+// '음악' 단추가 음악 찾기·순위 바로가기 묶음을 여닫음(APG 내비게이션 공개 패턴, menu 역할 아님).
 // 마우스는 올리고 잠시 머물면 열리고, 눌러 연 메뉴는 Esc·바깥 클릭·포커스 이탈·이동으로만 닫힘
 export function MusicMenu({ linkClassName }) {
     const location = useLocation()
