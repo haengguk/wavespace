@@ -9,7 +9,7 @@ related_targets: ["frontend/src/components/home"]
 
 Mode: Operate. 방문자: 로그인한 리스너. 자주 여는 첫 화면이라 "기록 시작"과 "이어서 듣기"가 가장 가까워야 함.
 
-- 할 일: 곡·앨범 찾아 바로 평가 → 이번 주 디깅 이어 듣기 → 지금 인기 곡 훑기 → 팔로잉·전체 타임라인 읽기. 오른쪽은 인기 리스트·추천 사용자·커뮤니티 최근 글.
+- 할 일: 곡·앨범 찾아 바로 평가 → 이번 주 디깅 이어 듣기 → 지금 인기 곡 훑기 → 팔로잉·전체 타임라인 읽기. 오른쪽은 인기 리스트·추천 회원·커뮤니티 최근 글.
 - 데이터: `/api/dig/weekly/summary`(남은 수, 다음 곡 최대 3곡), `/api/songs/popular?size=6`, `/api/feed`·`/api/feed/all`, 오른쪽 줄 목록 셋.
 - 상태: 디깅 진행 중·처음·다 들음·묶음 없음/오류, 인기 곡 없음, 이메일 미인증 안내(머리 바로 아래).
 - 기준 시안: `.impeccable/mocks/song-detail/home-mix.html`. 상세 설계: `docs/plan/30-fe-redesign-cover-head.md`(로컬, Git 제외).
