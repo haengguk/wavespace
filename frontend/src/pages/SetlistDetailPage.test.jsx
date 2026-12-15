@@ -49,6 +49,24 @@ describe('SetlistDetailPage', () => {
         expect(api.get).toHaveBeenCalledTimes(1)
     })
 
+    it('투어 이름 앞에 무엇인지 보이고, 곡이 없으면 곡 수 줄 없이 안내만, 녹음만 있으면 녹음 수만', async () => {
+        const options = { route: '/setlists/34cc517', path: '/setlists/:setlistId' }
+        const full = renderWithProviders(<SetlistDetailPage />, options)
+        expect((await screen.findByText('투어')).closest('li')).toHaveTextContent(/^투어 European Tour 2025$/)
+        expect(screen.getByText(/녹음 재생/)).toHaveTextContent(/^곡 3개 · 녹음 재생 1개$/)
+        full.unmount()
+
+        api.get.mockResolvedValue({ data: { ...SETLIST, sets: [] } })
+        const empty = renderWithProviders(<SetlistDetailPage />, options)
+        expect(await screen.findByText('setlist.fm에 이 공연의 곡 목록이 아직 없습니다.')).toBeInTheDocument()
+        expect(screen.queryByText(/0/, { selector: 'p, p *' })).toBeNull()
+        empty.unmount()
+
+        api.get.mockResolvedValue({ data: { ...SETLIST, sets: [{ name: null, encore: null, songs: [{ name: 'Intro', tape: true }] }] } })
+        renderWithProviders(<SetlistDetailPage />, options)
+        expect(await screen.findByText(/녹음 재생/)).toHaveTextContent(/^녹음 재생 1개$/)
+    })
+
     it('뒤로 줄 없이 제목의 아티스트 이름이 그 아티스트의 공연 탭으로 이어짐', async () => {
         renderWithProviders(<SetlistDetailPage />, { route: '/setlists/34cc517', path: '/setlists/:setlistId' })
 

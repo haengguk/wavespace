@@ -194,14 +194,17 @@ export default function SetlistDetailPage() {
                             {data.tourName && (
                                 <li className="flex items-start gap-2 text-mb-text">
                                     <Route className="mt-0.5 h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
-                                    <span className="min-w-0"><span className="sr-only">투어 </span>{data.tourName}</span>
+                                    <span className="min-w-0"><span className="text-mb-text-2">투어</span> {data.tourName}</span>
                                 </li>
                             )}
                         </ul>
-                        <p className="mt-3 text-sm text-mb-text-2">
-                            곡 <span className="font-semibold text-mb-text">{songs.length}</span>개
-                            {tapeCount > 0 && <> · 녹음 재생 {tapeCount}개</>}
-                        </p>
+                        {allSongs.length > 0 && (
+                            <p className="mt-3 text-sm text-mb-text-2">
+                                {songs.length > 0 && <>곡 <span className="font-semibold text-mb-text">{songs.length}</span>개</>}
+                                {songs.length > 0 && tapeCount > 0 && ' · '}
+                                {tapeCount > 0 && `녹음 재생 ${tapeCount}개`}
+                            </p>
+                        )}
                         {data.info && (
                             <p className="mt-4 max-w-[68ch] whitespace-pre-line text-body text-mb-text-2">{data.info}</p>
                         )}
