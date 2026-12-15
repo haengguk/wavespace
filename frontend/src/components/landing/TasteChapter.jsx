@@ -141,10 +141,10 @@ export default function TasteChapter({ tracks, status = 'ready' }) {
         <section id="taste" aria-labelledby="lv-taste-title" className="scroll-mt-16 px-5 py-24 md:px-10 md:py-36">
             <StaggerGroup className="mx-auto max-w-[720px] text-center">
                 <h2 id="lv-taste-title" style={{ '--i': 0 }} className="lv-st break-keep text-display-sm font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-display-xl">
-                    취향이 닮은 사람을,<br />별점이 찾아 줍니다.
+                    취향이 닮은 사람을<br />별점으로 찾아 줍니다.
                 </h2>
                 <p style={{ '--i': 1 }} className="lv-st mx-auto mt-5 max-w-[34rem] break-keep text-lead leading-[1.65] text-mb-text-2">
-                    같이 평가한 아티스트가 다섯 팀 이상인 사람과 별점 차이를 견줘 취향 일치도를 계산합니다. 차이가 작을수록 일치율이 높아지고, 닮은 사람의 기록이 나의 다음 곡이 됩니다.
+                    같이 평가한 아티스트가 다섯 팀 이상인 사람과 별점 차이를 비교해 취향 일치도를 계산합니다. 차이가 작을수록 일치율이 높아지고, 닮은 사람의 기록이 나의 다음 곡이 됩니다.
                 </p>
                 <div data-media style={{ '--i': 2 }} className="lv-st mt-10 text-left md:mt-14">
                     {/* 관찰 대상은 표가 늦게 붙어도 처음부터 있어야 하므로 자리 칸에 둠 */}
