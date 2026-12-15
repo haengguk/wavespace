@@ -4,7 +4,7 @@ import { formatRating } from '../../utils/rating'
 import { CoverArt, ErrorNotice, RatingInput } from '../ui'
 
 // item: { trackId, title, artist, imageUrl }, entry: { reviewId, rating } | undefined
-export default function OnboardingRateCard({ item, entry, busy, error, onRate, onClear, onOpenReview }) {
+export default function OnboardingRateCard({ item, entry, starSize = 28, busy, error, onRate, onClear, onOpenReview }) {
     const rating = entry?.rating || 0
     const cover = item.imageUrl?.replace('100x100', '300x300')
     const coverButtonRef = useRef(null)
@@ -51,7 +51,7 @@ export default function OnboardingRateCard({ item, entry, busy, error, onRate, o
             <p className="truncate text-sm text-mb-text-2">{item.artist}</p>
             <RatingInput
                 value={rating}
-                size={28}
+                size={starSize}
                 half={false}
                 disabled={busy}
                 label={`${item.title} 별점`}

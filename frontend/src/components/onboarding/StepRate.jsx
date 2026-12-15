@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import api from '../../api/axios'
 import { loadCoverTone } from '../../hooks/useCoverTone'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import { FALLBACK_LIGHT } from '../../utils/coverTone'
 import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
@@ -11,8 +12,12 @@ import { StepFrame } from './OnboardingLayout'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
-// 카드 폭이 별 5칸(28px씩, 140px)보다 좁아지지 않도록 모바일은 2열, 1024px 이상(오른쪽 2/3 칸)은 4열까지
+// 카드가 별 다섯 칸보다 좁아지지 않도록 휴대폰은 2열, 넓은 화면도 4열까지
 const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4'
+const STAR_SIZE = 28
+const SMALL_STAR_SIZE = 23
+// 큰 별 다섯 칸(별마다 +4px, 160px)이 카드를 넘어 옆 카드나 화면 밖에 닿는 폭. 1024px부터는 왼쪽 제목 칸이 생겨 다시 좁아짐
+const SMALL_STAR_QUERY = '(max-width: 359px), (min-width: 1024px) and (max-width: 1167px)'
 const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 const GOAL = 3
 
@@ -91,6 +96,7 @@ export default function StepRate({ me, onGlow }) {
     const [errors, setErrors] = useState({})
     const [dialogItem, setDialogItem] = useState(null)
     const term = query.trim()
+    const starSize = useMediaQuery(SMALL_STAR_QUERY) ? SMALL_STAR_SIZE : STAR_SIZE
 
     useEffect(() => {
         let active = true
@@ -302,6 +308,7 @@ export default function StepRate({ me, onGlow }) {
                                 key={item.trackId}
                                 item={item}
                                 entry={entries[item.trackId]}
+                                starSize={starSize}
                                 busy={Boolean(busy[item.trackId])}
                                 error={errors[item.trackId]}
                                 onRate={(rating) => handleRate(item, rating)}
