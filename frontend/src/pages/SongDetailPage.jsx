@@ -702,7 +702,7 @@ export default function SongDetailPage() {
     }
 
     const goBack = () => {
-        // 외부에서 바로 들어온 경우에는 되돌아갈 기록이 없으므로 곡 목록으로 보낸다.
+        // 외부에서 바로 들어온 경우에는 되돌아갈 기록이 없어 곡 목록으로 이동
         if (location.key === 'default') {
             navigate('/songs')
         } else {
