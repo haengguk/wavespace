@@ -53,6 +53,13 @@ describe('Cloudflare Pages 보안 헤더', () => {
         expect(hosts).toEqual(expect.arrayContaining(['https://commons.wikimedia.org', 'https://thumb.wikimedia.org', 'https://upload.wikimedia.org']))
     })
 
+    it('곡 영상 썸네일 호스트가 img-src에, 플레이어 호스트가 frame-src에 있음', () => {
+        const policy = policyOf('Content-Security-Policy-Report-Only')
+
+        expect(policy['img-src'].split(' ')).toContain('https://i.ytimg.com')
+        expect(policy['frame-src']).toBe('https://www.youtube.com')
+    })
+
     it('Pages 한 줄 길이 제한(2,000자) 안', () => {
         for (const line of HEADERS.split('\n')) {
             expect(line.length).toBeLessThanOrEqual(2000)

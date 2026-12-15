@@ -2,6 +2,7 @@
 # 이미지·음원·요청 주소는 외부 호스트가 예고 없이 바뀌므로 위반만 보고. 운영 콘솔에서 위반이 없음을 확인한 뒤 Report-Only 줄로 강제 줄을 대체.
 # 위키미디어 사진은 commons → thumb(크기 변환본) 또는 upload(원본)로 이동하므로 세 호스트 모두 필요
 # KOPIS 포스터는 백엔드(KopisXmlParser)가 http·www 주소를 https://kopis.or.kr/로 바꿔 저장하므로 img-src에 그 호스트만 있음
+# 곡 상세의 연결된 영상은 누르기 전까지 썸네일(i.ytimg.com)만 받음
 # sha256 값은 index.html 인라인 스크립트의 해시이며, 스크립트를 고치면 securityHeaders.test.js가 실패
 /*
   X-Content-Type-Options: nosniff
@@ -10,7 +11,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: script-src 'self' 'sha256-K2Dznm21MUeemISOdI3ymzYKxqxcBV8DuiYv5yArDFw=' https://www.youtube.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-K2Dznm21MUeemISOdI3ymzYKxqxcBV8DuiYv5yArDFw=' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://media.wavespace.site https://*.mzstatic.com https://commons.wikimedia.org https://thumb.wikimedia.org https://upload.wikimedia.org https://assets.fanart.tv https://kopis.or.kr; media-src 'self' https://*.itunes.apple.com https://*.mzstatic.com; font-src 'self'; connect-src 'self' https://api.wavespace.site; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-K2Dznm21MUeemISOdI3ymzYKxqxcBV8DuiYv5yArDFw=' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://media.wavespace.site https://*.mzstatic.com https://commons.wikimedia.org https://thumb.wikimedia.org https://upload.wikimedia.org https://assets.fanart.tv https://kopis.or.kr https://i.ytimg.com; media-src 'self' https://*.itunes.apple.com https://*.mzstatic.com; font-src 'self'; connect-src 'self' https://api.wavespace.site; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 # 1년 immutable은 주소에 내용 해시가 있는 파일에만. 글꼴 조각은 /fonts/pretendard-<해시>/ 폴더, 빌드 결과물은 파일명 해시
 /fonts/*

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star, X } from 'lucide-react'
 import api from '../api/axios'
@@ -15,6 +15,7 @@ import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../co
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import SongPostsCard from '../components/song/SongPostsCard'
+import SongVideo from '../components/song/SongVideo'
 import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
@@ -54,8 +55,6 @@ import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { genreLabel } from '../utils/genreLabel'
-
-const YouTube = lazy(() => import('react-youtube'))
 
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
 const SORT_ITEMS = [
@@ -1084,20 +1083,7 @@ export default function SongDetailPage() {
                         {videoId && (
                             <section className="mt-12 md:mt-14">
                                 <SectionHeader title="연결된 영상" />
-                                <div className="mb-tile aspect-video overflow-hidden">
-                                    <Suspense fallback={<Skeleton height="100%" borderRadius={0} />}>
-                                        <YouTube
-                                            videoId={videoId}
-                                            className="h-full w-full"
-                                            iframeClassName="h-full w-full"
-                                            opts={{
-                                                width: '100%',
-                                                height: '100%',
-                                                playerVars: { autoplay: 0, modestbranding: 1, rel: 0 },
-                                            }}
-                                        />
-                                    </Suspense>
-                                </div>
+                                <SongVideo key={videoId} videoId={videoId} title={songInfo.trackName} />
                             </section>
                         )}
 
