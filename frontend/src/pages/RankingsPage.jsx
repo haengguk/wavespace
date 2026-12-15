@@ -28,8 +28,8 @@ const TYPES = [
 const hasCatalogFilters = (type) => TYPES.find((item) => item.key === type)?.catalog ?? true
 
 const SORTS = [
-    { key: 'rating', label: '평점 높은순', heading: (noun) => `평점 높은 ${noun}` },
-    { key: 'popular', label: '평가 많은순', heading: (noun) => `많이 평가된 ${noun}` },
+    { key: 'rating', label: '평점 높은 순', heading: (noun) => `평점 높은 ${noun}` },
+    { key: 'popular', label: '평가 많은 순', heading: (noun) => `많이 평가된 ${noun}` },
     { key: 'week', label: '이번 주 인기순', heading: (noun) => `이번 주 인기 ${noun}` },
 ]
 
@@ -120,8 +120,8 @@ export default function RankingsPage() {
             },
             week: {
                 title: '최근 7일 동안 들어온 평가가 없습니다',
-                description: '전체 기간 순위는 평가 많은순에서 볼 수 있습니다.',
-                actionLabel: '평가 많은순으로 보기',
+                description: '전체 기간 순위는 평가 많은 순에서 볼 수 있습니다.',
+                actionLabel: '평가 많은 순으로 보기',
                 onAction: () => update({ sort: 'popular' }),
             },
         }[filters.sort]

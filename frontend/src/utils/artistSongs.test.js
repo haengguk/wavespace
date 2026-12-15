@@ -15,7 +15,7 @@ describe('sortSongs', () => {
         expect(titles(sortSongs(songs, 'popular'))).toEqual(['A', 'B', 'C', 'D', 'E'])
     })
 
-    it('평점 높은순은 평균, 평가 수 순이고 평가 없는 곡은 인기순 그대로 맨 뒤이며 원본은 그대로', () => {
+    it('평점 높은 순은 평균, 평가 수 순이고 평가 없는 곡은 인기순 그대로 맨 뒤이며 원본은 그대로', () => {
         expect(titles(sortSongs(songs, 'rating'))).toEqual(['E', 'C', 'B', 'A', 'D'])
         expect(titles(songs)).toEqual(['A', 'B', 'C', 'D', 'E'])
     })

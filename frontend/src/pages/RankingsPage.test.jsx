@@ -52,12 +52,12 @@ describe('RankingsPage 주소와 조건', () => {
     it('정렬을 바꾸면 주소에 남기고, 기본값으로 돌아오면 주소에서 뺌', async () => {
         const { events, getLocation } = renderWithProviders(<RankingsPage />, { route: '/rankings?genre=ROCK' })
 
-        await events.click(await screen.findByRole('combobox', { name: '정렬 평점 높은순' }))
-        await events.click(screen.getByRole('option', { name: '평가 많은순' }))
+        await events.click(await screen.findByRole('combobox', { name: '정렬 평점 높은 순' }))
+        await events.click(screen.getByRole('option', { name: '평가 많은 순' }))
         expect(getLocation().search).toBe('?sort=popular&genre=ROCK')
 
-        await events.click(screen.getByRole('combobox', { name: '정렬 평가 많은순' }))
-        await events.click(screen.getByRole('option', { name: '평점 높은순' }))
+        await events.click(screen.getByRole('combobox', { name: '정렬 평가 많은 순' }))
+        await events.click(screen.getByRole('option', { name: '평점 높은 순' }))
         expect(getLocation().search).toBe('?genre=ROCK')
     })
 

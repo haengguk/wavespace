@@ -32,7 +32,7 @@ function respond(reviews) {
 
 const requestedReviewUrls = () => api.get.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/reviews'))
 
-describe('ReviewsPage 요즘 뜨는순', () => {
+describe('ReviewsPage 요즘 뜨는 순', () => {
     beforeEach(() => {
         api.get.mockReset()
     })
@@ -58,11 +58,11 @@ describe('ReviewsPage 요즘 뜨는순', () => {
         await events.click(screen.getByRole('combobox', { name: '정렬 인기순' }))
         const labels = screen.getAllByRole('option').map((option) => option.textContent)
         expect(labels).toEqual([
-            '요즘 뜨는순 (최근 7일 반응)',
+            '요즘 뜨는 순 (최근 7일 반응)',
             '인기순 (전체 기간)',
             '최신순',
-            '별점 높은순',
-            '별점 낮은순',
+            '별점 높은 순',
+            '별점 낮은 순',
         ])
     })
 

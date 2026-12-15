@@ -69,7 +69,7 @@ describe('RatingHistoryPage', () => {
 
         expect(await screen.findByText('조건에 맞는 평가가 없습니다')).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/users/8/reviews?sort=ratingHalf%2Cdesc&type=ALBUM', expect.anything())
-        expect(screen.getByRole('combobox', { name: '정렬 별점 높은순' })).toBeInTheDocument()
+        expect(screen.getByRole('combobox', { name: '정렬 별점 높은 순' })).toBeInTheDocument()
         expect(screen.getByRole('radio', { name: '앨범' })).toBeChecked()
     })
 

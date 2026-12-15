@@ -15,8 +15,8 @@ const SKELETON_ROWS = 6
 // 값 ''은 기본값(최근 평가순·전체). 주소에는 기본이 아닌 값만 남김
 const SORT_OPTIONS = [
     { value: '', label: '최근 평가순' },
-    { value: 'high', label: '별점 높은순' },
-    { value: 'low', label: '별점 낮은순' },
+    { value: 'high', label: '별점 높은 순' },
+    { value: 'low', label: '별점 낮은 순' },
 ]
 const SORT_PARAMS = { '': 'createdAt,desc', high: 'ratingHalf,desc', low: 'ratingHalf,asc' }
 const TYPES = [

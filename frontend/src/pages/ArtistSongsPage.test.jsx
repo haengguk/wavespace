@@ -67,18 +67,18 @@ describe('ArtistSongsPage', () => {
         expect(screen.getByRole('heading', { level: 1, name: '가수의 인기 곡' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '가수' })).toHaveAttribute('href', `/artists/${encodeURIComponent('가수')}?id=123`)
 
-        await events.click(screen.getByRole('radio', { name: '평점 높은순' }))
+        await events.click(screen.getByRole('radio', { name: '평점 높은 순' }))
         expect(getLocation().state).toEqual({ artistName: '가수' })
         expect(screen.getByRole('heading', { level: 1, name: '가수의 인기 곡' })).toBeInTheDocument()
     })
 
-    it('평점 높은순으로 바꾸면 목록과 주소가 함께 바뀌고 인기순은 주소에서 빠짐', async () => {
+    it('평점 높은 순으로 바꾸면 목록과 주소가 함께 바뀌고 인기순은 주소에서 빠짐', async () => {
         mockSongs(SONGS)
         const { events, getLocation } = renderPage()
         await list()
-        expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['인기순', '평점 높은순'])
+        expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['인기순', '평점 높은 순'])
 
-        await events.click(screen.getByRole('radio', { name: '평점 높은순' }))
+        await events.click(screen.getByRole('radio', { name: '평점 높은 순' }))
         expect(await rowTitles()).toEqual(['평가된 곡', '곡 1', '곡 3'])
         expect(getLocation().search).toBe('?sort=rating')
 

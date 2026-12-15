@@ -21,11 +21,11 @@ const PAGE_SIZE = 20
 
 // option은 펼친 목록의 줄, short는 닫힌 선택 상자에 보이는 현재 값
 const ORDERS = [
-    { key: 'trending', option: '요즘 뜨는순 (최근 7일 반응)', short: '요즘 뜨는순', heading: '요즘 뜨는 리뷰' },
+    { key: 'trending', option: '요즘 뜨는 순 (최근 7일 반응)', short: '요즘 뜨는 순', heading: '요즘 뜨는 리뷰' },
     { key: 'popular', option: '인기순 (전체 기간)', short: '인기순', heading: '인기 리뷰' },
     { key: 'latest', option: '최신순', short: '최신순', heading: '최신 리뷰' },
-    { key: 'highest', option: '별점 높은순', short: '별점 높은순', heading: '별점 높은 리뷰' },
-    { key: 'lowest', option: '별점 낮은순', short: '별점 낮은순', heading: '별점 낮은 리뷰' },
+    { key: 'highest', option: '별점 높은 순', short: '별점 높은 순', heading: '별점 높은 리뷰' },
+    { key: 'lowest', option: '별점 낮은 순', short: '별점 낮은 순', heading: '별점 낮은 리뷰' },
 ]
 
 const TYPE_OPTIONS = [
