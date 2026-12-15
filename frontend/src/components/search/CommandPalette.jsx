@@ -5,10 +5,10 @@ import { useAuth } from '../../context/authState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import PaletteCloseButton from './PaletteCloseButton'
 import {
     PALETTE_ALL_PLACEHOLDER,
     PALETTE_BODY_CLASS,
-    PALETTE_CLOSE_CLASS,
     PALETTE_DIALOG,
     PALETTE_INPUT_CLASS,
     PALETTE_INPUT_ROW_CLASS,
@@ -361,12 +361,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                             </span>
                         </button>
                     )}
-                    {/* 음성 제어로 부를 수 있도록 이름은 보이는 글자 기준. 좁은 화면은 '취소', 아이콘만 보이는 넓은 화면은 숨은 글자 */}
-                    <button type="button" onClick={requestClose} className={PALETTE_CLOSE_CLASS}>
-                        <span className="md:hidden">취소</span>
-                        <span className="sr-only max-md:hidden">검색 닫기</span>
-                        <X className="hidden h-5 w-5 md:block" aria-hidden="true" />
-                    </button>
+                    <PaletteCloseButton onClick={requestClose} />
                 </div>
                 <Tabs label="검색 범위" idBase={SCOPE_ID} value={scope.key} onChange={changeScope} items={scopeItems} fill className="shrink-0" />
 

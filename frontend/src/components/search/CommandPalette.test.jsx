@@ -28,7 +28,7 @@ const activeOption = () => document.getElementById(input().getAttribute('aria-ac
 // jsdom은 미디어 쿼리를 계산하지 않아 그 폭에서 숨는 규칙만 직접 넣어 접근 이름 확인
 const atWidth = (narrow) => {
     const style = document.createElement('style')
-    style.textContent = narrow ? '.max-md\\:hidden { display: none; }' : '.md\\:hidden { display: none; }'
+    style.textContent = `.${CSS.escape(narrow ? 'hidden' : 'md:[@media(hover:hover)]:hidden')} { display: none; }`
     document.head.appendChild(style)
     return () => style.remove()
 }
@@ -119,19 +119,22 @@ describe('CommandPalette', () => {
         expect(readRecentSearches()).toEqual(['iu'])
     })
 
-    it('닫기 단추 이름은 좁은 화면에서 보이는 글자 "취소", 아이콘만 보이는 넓은 화면에서 "검색 닫기"이고 가로 44px 이상', () => {
-        renderWithProviders(<CommandPalette onClose={() => {}} />)
+    it('닫기 단추는 지우기(X)와 달리 글자로 보이고, 이름은 좁은 화면 "취소"·넓은 화면 "Esc 검색 닫기"이며 가로 44px 이상', async () => {
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'iu')
 
         const close = screen.getByRole('button', { name: /검색 닫기/ })
         expect(close).not.toHaveAttribute('aria-label')
         expect(close).toHaveClass('h-11', 'min-w-11')
+        expect(close.querySelector('svg')).toBeNull()
+        expect(screen.getByRole('button', { name: '입력 지우기' }).querySelector('svg')).not.toBeNull()
 
         const restoreNarrow = atWidth(true)
         expect(screen.getByRole('button', { name: '취소' })).toBe(close)
         restoreNarrow()
 
         const restoreWide = atWidth(false)
-        expect(screen.getByRole('button', { name: '검색 닫기' })).toBe(close)
+        expect(screen.getByRole('button', { name: 'Esc 검색 닫기' })).toBe(close)
         restoreWide()
     })
 

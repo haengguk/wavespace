@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Search, X } from 'lucide-react'
+import { Search } from 'lucide-react'
 import DialogShell from '../ui/DialogShell'
+import PaletteCloseButton from './PaletteCloseButton'
 import { loadCommandPalette, loadedCommandPalette } from './paletteLoader'
 import {
     PALETTE_ALL_PLACEHOLDER,
     PALETTE_BODY_CLASS,
-    PALETTE_CLOSE_CLASS,
     PALETTE_DIALOG,
     PALETTE_INPUT_CLASS,
     PALETTE_INPUT_ROW_CLASS,
@@ -89,12 +89,7 @@ export function PaletteDraft({ ready, onHandoff, onClose }) {
                         spellCheck={false}
                         className={PALETTE_INPUT_CLASS}
                     />
-                    {/* 팔레트와 같은 이름 규칙. 좁은 화면은 보이는 '취소', 넓은 화면은 숨은 글자 */}
-                    <button type="button" onClick={requestClose} className={PALETTE_CLOSE_CLASS}>
-                        <span className="md:hidden">취소</span>
-                        <span className="sr-only max-md:hidden">검색 닫기</span>
-                        <X className="hidden h-5 w-5 md:block" aria-hidden="true" />
-                    </button>
+                    <PaletteCloseButton onClick={requestClose} />
                 </div>
                 <p id={DRAFT_STATUS_ID} className="border-t border-mb-border px-4 py-8 text-center text-mb-text-2">
                     검색을 준비하고 있습니다.

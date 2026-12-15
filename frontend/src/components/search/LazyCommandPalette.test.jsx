@@ -128,7 +128,7 @@ describe('PaletteDraft', () => {
         expect(onHandoff).not.toHaveBeenCalled()
     })
 
-    it('닫기 단추는 팔레트와 같이 좁은 화면에서 보이는 "취소", 넓은 화면에서 "검색 닫기"가 이름이고 입력 행에 포커스 고리', () => {
+    it('닫기 단추는 팔레트와 같이 좁은 화면에서 보이는 "취소", 넓은 화면에서 "Esc 검색 닫기"가 이름이고 입력 행에 포커스 고리', () => {
         const { input } = renderDraft()
         const close = screen.getByRole('button', { name: /검색 닫기/ })
         expect(close).not.toHaveAttribute('aria-label')
@@ -136,10 +136,10 @@ describe('PaletteDraft', () => {
         // jsdom은 미디어 쿼리를 계산하지 않아 그 폭에서 숨는 규칙만 직접 적용
         const style = document.createElement('style')
         document.head.appendChild(style)
-        style.textContent = '.max-md\\:hidden { display: none; }'
+        style.textContent = `.${CSS.escape('hidden')} { display: none; }`
         expect(screen.getByRole('button', { name: '취소' })).toBe(close)
-        style.textContent = '.md\\:hidden { display: none; }'
-        expect(screen.getByRole('button', { name: '검색 닫기' })).toBe(close)
+        style.textContent = `.${CSS.escape('md:[@media(hover:hover)]:hidden')} { display: none; }`
+        expect(screen.getByRole('button', { name: 'Esc 검색 닫기' })).toBe(close)
         style.remove()
 
         expect(input.parentElement).toHaveClass('has-[input:focus-visible]:outline-mb-accent', 'has-[input:focus-visible]:outline-offset-[-2px]')
