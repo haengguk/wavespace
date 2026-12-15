@@ -1233,7 +1233,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     background-color: color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink));
   }
 
-  /* 상단 막대·플레이어·모바일 하단 막대 전용. 95%는 어두운 커버가 지나갈 때 보조 글자 4.5:1 유지 값 */
+  /* 상단 막대·플레이어·모바일 하단 막대와, 상단 막대에 붙는 커뮤니티 정렬 막대 전용. 95%는 어두운 커버가 지나갈 때 보조 글자 4.5:1 유지 값 */
   .mb-glass {
     background-color: rgba(255, 255, 255, 0.95);
     -webkit-backdrop-filter: saturate(180%) blur(20px);

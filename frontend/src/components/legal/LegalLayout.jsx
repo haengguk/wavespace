@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 // 약관류 화면의 공통 틀. 제목과 시행일 아래에 조항을 순서대로 놓는다.
 export default function LegalLayout({ title, effectiveDate, children }) {
     return (
-        <div className="mx-auto max-w-[760px] px-4 pb-16 pt-8 md:px-6">
+        <div className="mx-auto max-w-[760px] px-5 pb-16 pt-8 md:px-6">
             <h1 className="text-3xl font-extrabold text-mb-text">{title}</h1>
             <p className="mt-2 text-sm text-mb-text-2">시행일: {effectiveDate}</p>
             <div className="mt-8 grid gap-8 text-body leading-relaxed text-mb-text">{children}</div>
