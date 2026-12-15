@@ -20,7 +20,7 @@ function StatusMark({ status }) {
     )
 }
 
-// 공개 사용자 이름 입력칸. @ 접두와 확인 표시는 칸 테두리 안에 두고,
+// 공개 사용자 이름 입력칸. 확인 표시는 칸 안에 두고,
 // 안내·오류·확인 결과는 칸 아래 한 자리에서 하나만 보여 줌
 export default function UsernameField({
     id,
@@ -39,7 +39,7 @@ export default function UsernameField({
     const available = !shownError && availability.status === 'available'
     const note = shownError || (available ? AVAILABLE_TEXT : hint)
 
-    // 접두·여백을 눌러도 입력칸으로 커서를 옮김
+    // 확인 표시·여백을 눌러도 입력칸으로 커서를 옮김
     const focusInput = (event) => {
         if (event.target.tagName === 'INPUT') return
         event.preventDefault()
@@ -49,12 +49,11 @@ export default function UsernameField({
     return (
         <div className={className}>
             <label htmlFor={id} className="block text-title font-semibold">{label}</label>
-            {/* SOFT_FIELD_CLASS와 같은 회색 면. 접두·확인 표시를 칸 안에 두려고 겉 칸이 고리를 맡음 */}
+            {/* SOFT_FIELD_CLASS와 같은 회색 면. 확인 표시를 칸 안에 두려고 겉 칸이 고리를 맡음 */}
             <div
                 onMouseDown={focusInput}
                 className={`mt-2 flex h-11 cursor-text items-center rounded-[12px] bg-mb-surface-2 ring-1 transition-shadow ${shownError ? 'ring-mb-danger' : 'ring-transparent focus-within:ring-black/15'}`}
             >
-                <span aria-hidden="true" className="select-none pl-3 text-base text-mb-text-2 md:text-body">@</span>
                 <input
                     id={id}
                     type="text"
@@ -67,7 +66,7 @@ export default function UsernameField({
                     spellCheck={false}
                     aria-invalid={Boolean(shownError)}
                     aria-describedby={noteId}
-                    className="h-full min-w-0 flex-1 bg-transparent pl-0.5 pr-2 text-base text-mb-text outline-none placeholder:text-mb-text-2 focus-visible:outline-none md:text-body"
+                    className="h-full min-w-0 flex-1 rounded-[12px] bg-transparent pl-3.5 pr-2 text-base text-mb-text outline-none placeholder:text-mb-text-2 focus-visible:outline-none md:text-body"
                 />
                 <StatusMark status={shownError ? 'idle' : availability.status} />
             </div>
