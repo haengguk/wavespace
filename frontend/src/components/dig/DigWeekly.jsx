@@ -20,30 +20,15 @@ function previousLine({ total, saved, rated }) {
     return `지난주에는 ${weeklyCountLine(total, saved, rated)}`
 }
 
-// 이번 주 묶음의 준비 화면. 판단한 곡이 있으면 남은 곡 수와 [이어서 듣기]
-export function WeeklyReady({ session, cards, onStart }) {
-    const { total, saved = 0, rated = 0, skipped = 0, previous } = session
-    const judged = saved + rated + skipped
+// 이번 주 시작 단추 아래 안내. 미리듣기가 없는 곡 수와 지난주 결과
+export function WeeklyReadyNotes({ session }) {
     const { unavailable } = countWeekly(session.items ?? [])
-    const resume = judged > 0
+    const { previous } = session
+    if (unavailable === 0 && !previous) return null
     return (
         <>
-            <div className="flex -space-x-3" aria-hidden="true">
-                {cards.slice(0, 3).map((card) => (
-                    <CoverArt key={card.song.itunesTrackId} src={card.song.imageUrl} alt="" size={56} className="ring-2 ring-mb-surface" />
-                ))}
-            </div>
-            <h2 className="mt-4 text-section font-bold text-mb-text">
-                {resume ? `이번 주 디깅 ${total}곡 중 ${total - judged}곡이 남았습니다.` : `이번 주 디깅 ${total}곡을 준비했습니다.`}
-            </h2>
-            <p className="mt-1 text-body text-mb-text-2">한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.</p>
-            {(unavailable > 0 || previous) && (
-                <div className="mt-3 space-y-1 text-sm text-mb-text-2">
-                    {unavailable > 0 && <p>그중 {unavailable}곡은 지금 미리듣기가 없어 들을 수 없습니다.</p>}
-                    {previous && <p>{previousLine(previous)}</p>}
-                </div>
-            )}
-            <Button onClick={onStart} className="mt-5 w-full">{resume ? '이어서 듣기' : '디깅 시작'}</Button>
+            {unavailable > 0 && <p>그중 {unavailable}곡은 지금 미리듣기가 없어 들을 수 없습니다.</p>}
+            {previous && <p>{previousLine(previous)}</p>}
         </>
     )
 }

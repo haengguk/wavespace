@@ -11,12 +11,13 @@ import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
-import { Button, CoverArt, ErrorNotice, Skeleton } from '../ui'
-import DigActions from './DigActions'
+import { Button, ErrorNotice } from '../ui'
+import DigActions, { DigKeyHints } from './DigActions'
 import DigDeck from './DigDeck'
+import DigReady from './DigReady'
 import DigSummary from './DigSummary'
-import { WeeklyReady, WeeklySummary } from './DigWeekly'
-import { weeklyItems } from './weeklyDig'
+import { WeeklyReadyNotes, WeeklySummary } from './DigWeekly'
+import { weeklyItems, weeklyReadyLine, weeklyResumed } from './weeklyDig'
 import { focusOnMount } from './focusOnMount'
 
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
@@ -24,6 +25,13 @@ const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 const PREPARING_RETRY_MS = 2500
 // 수집 사슬(MBID 확인·비슷한 아티스트·대표곡)이 보통 몇 초 안에 끝나므로 약 15초까지만 기다림
 const PREPARING_RETRIES = 6
+// 새 묶음의 첫 곡 커버 색을 기다리는 상한. 보통 수십 ms 안에 오고, 넘으면 부채꼴을 먼저 바꾸고 바탕색은 색이 오는 대로 따라감
+const TONE_WAIT_MS = 120
+const waitForTone = (url) => {
+    let timer
+    const limit = new Promise((resolve) => { timer = window.setTimeout(resolve, TONE_WAIT_MS) })
+    return Promise.race([loadCoverTone(url), limit]).finally(() => window.clearTimeout(timer))
+}
 // 실패하면 카드가 제자리로 돌아오므로 어느 동작이 안 됐는지만 알림
 const saveFailedMessage = (action) => `곡을 ${action === 'SAVE' ? '담지' : '넘기지'} 못했습니다. 잠시 후 다시 시도해 주세요.`
 
@@ -45,13 +53,14 @@ function Panel({ children, className = '' }) {
 }
 
 // 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림.
-// 화면이 바탕색을 맞추고 선택 도구를 숨기도록 지금 카드를 onCardChange로 알림(카드가 없으면 null).
-// weekly면 세션 대신 이번 주 묶음을 받아 남은 곡만 넘기고, 준비·요약 문구만 주간용. 카드·판단·재생은 같음
-export default function DigSession({ genres = null, onCardChange, weekly = false }) {
+// 화면이 바탕색을 맞추도록 보이는 카드와 재생 중인지를 onCardChange(card, live)로 알림(카드가 없으면 null). 시작 전은 부채꼴 맨 앞 첫 곡.
+// weekly면 세션 대신 이번 주 묶음을 받아 남은 곡만 넘기고, 준비·요약 문구만 주간용. 카드·판단·재생은 같음.
+// picker는 화면이 만든 내 취향·직접 고르기 조건 도구. 시작 전 틀 안에 두고, 조건이 바뀌어도 이 컴포넌트를 새로 만들지 않고
+// 같은 자리에서 새 묶음을 받아 고른 칩의 초점이 남음
+export default function DigSession({ genres = null, onCardChange, weekly = false, picker = null }) {
     const [searchParams] = useSearchParams()
     const seed = weekly ? null : searchParams.get('seed')
     const { genre: pickGenre, familiarity: pickFamiliarity } = weekly ? NO_PICK : readDigPick(searchParams)
-    const picked = !seed && Boolean(pickFamiliarity)
     const player = usePlayer()
     const { play, stopHidden } = player
     const toast = useToast()
@@ -89,13 +98,20 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const finished = phase === 'playing' && total > 0 && index >= total
     const inDeck = phase === 'playing' && !finished
 
-    const currentCard = inDeck ? cards[index] : null
+    // 문구·카드 근거는 받아 둔 묶음을 고른 조건 기준. 조건을 바꾼 직후 새 묶음이 오기 전까지는 주소의 조건과 다름
+    const shownPick = weekly || seed ? NO_PICK : (session?.requested ?? { genre: pickGenre, familiarity: pickFamiliarity })
+    const picked = Boolean(shownPick.familiarity)
+    const switching = !weekly && !seed && Boolean(session?.requested)
+        && (session.requested.genre !== pickGenre || session.requested.familiarity !== pickFamiliarity)
+
+    const preview = phase === 'ready' && total > 0
+    const shownCard = inDeck ? cards[index] : preview ? cards[0] : null
     const upcomingCover = cards[inDeck ? index + 1 : 0]?.song.imageUrl
 
     useEffect(() => {
-        onCardChange?.(currentCard)
-    }, [currentCard, onCardChange])
-    useEffect(() => () => onCardChange?.(null), [onCardChange])
+        onCardChange?.(shownCard, inDeck)
+    }, [shownCard, inDeck, onCardChange])
+    useEffect(() => () => onCardChange?.(null, false), [onCardChange])
 
     // 넘기는 순간 바탕색이 바로 바뀌도록 다음 카드(시작 전이면 첫 카드) 색을 미리 계산
     useEffect(() => {
@@ -152,10 +168,18 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 .catch(fail)
             return () => { active = false }
         }
+        // 조건만 바뀌면 이 컴포넌트를 새로 만들지 않으므로, 넘기던 판이 있었으면 새 묶음을 받을 때 정리
         const ask = (attempt) => fetchDigSession(params, { background: attempt > 0 })
+            // 부채꼴이 바뀐 뒤 바탕색만 뒤늦게 따라오지 않도록 첫 곡 커버 색까지 계산하고 함께 보여 줌
+            .then((data) => waitForTone(data.cards?.[0]?.song.imageUrl).then(() => data))
             .then((data) => {
                 if (!active || startedRef.current) return
-                setSession(data)
+                setSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } })
+                setIndex(0)
+                setJudgments([])
+                setCanUndo(false)
+                setLeaving(null)
+                stopHidden()
                 const hasCards = Boolean(data.cards?.length)
                 if (data.status === 'PREPARING' && attempt < PREPARING_RETRIES) {
                     setPhase('preparing')
@@ -172,7 +196,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             active = false
             window.clearTimeout(timer)
         }
-    }, [weekly, seed, pickGenre, pickFamiliarity, loadKey])
+    }, [weekly, seed, pickGenre, pickFamiliarity, loadKey, stopHidden])
 
     const load = () => {
         setPhase('loading')
@@ -188,7 +212,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         if (!finished || weekly) return undefined
         let alive = true
         fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }), { background: true })
-            .then((data) => { if (alive) setNextSession(data) })
+            .then((data) => { if (alive) setNextSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } }) })
             .catch(() => {})
         return () => { alive = false }
     }, [finished, weekly, seed, pickGenre, pickFamiliarity])
@@ -219,6 +243,23 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         }
         setNextSession(null)
         load()
+    }
+
+    // 요약에서 조건 선택 화면으로. 미리 받아 둔 다음 판이 있으면 그 묶음으로 바로 준비
+    const backToPick = () => {
+        window.scrollTo({ top: 0 })
+        const fresh = nextSession?.status !== 'EMPTY' && nextSession?.cards?.length ? nextSession : null
+        setNextSession(null)
+        if (!fresh) {
+            load()
+            return
+        }
+        setSession(fresh)
+        setIndex(0)
+        setJudgments([])
+        setCanUndo(false)
+        setPhase('ready')
+        setAnnounce('조건 선택 화면으로 돌아왔습니다.')
     }
 
     // 스와이프로 넘기면 from에 놓은 위치·회전이 담겨 떠나는 카드가 그 자리에서 이어 나감. 받아들였으면 true
@@ -387,34 +428,65 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
 
     const seedTitle = seedName(session)
     const fallback = hasFallbackCards(session)
-    const genreLabel = (Array.isArray(genres) ? genres : []).find((item) => item.code === pickGenre)?.label || ''
-    const familiarityLabel = DIG_FAMILIARITY_ITEMS.find((item) => item.key === pickFamiliarity)?.label || ''
+    const genreLabel = (Array.isArray(genres) ? genres : []).find((item) => item.code === shownPick.genre)?.label || ''
+    const familiarityLabel = DIG_FAMILIARITY_ITEMS.find((item) => item.key === shownPick.familiarity)?.label || ''
     // 이번 주 묶음은 지난번에 판단한 곡 수부터 이어 셈. 미리듣기가 없는 곡은 카드가 없어 마지막 번호가 전체보다 작을 수 있음
     const judgedBefore = weekly && session ? (session.saved ?? 0) + (session.rated ?? 0) + (session.skipped ?? 0) : 0
     const progressTotal = weekly && session?.total ? session.total : total
     const progress = `${judgedBefore + index + 1} / ${progressTotal}`
     const modeLabel = weekly ? '이번 주 디깅'
-        : picked ? [pickGenre ? genreLabel : '전체 장르', familiarityLabel].filter(Boolean).join(' · ')
+        : picked ? [shownPick.genre ? genreLabel : '전체 장르', familiarityLabel].filter(Boolean).join(' · ')
         : !seedTitle ? '내 취향'
         : fallback ? `${seedTitle}에서 시작한 디깅`
         : `${withAndParticle(seedTitle)} 비슷한 아티스트`
 
+    const pickScope = !shownPick.genre ? '모든 장르에서 ' : genreLabel ? `${genreLabel} 장르에서 ` : ''
+    // "새로운 곡"이 두 줄로 갈라지지 않도록 친숙도 이름은 한 덩어리로
+    const readyLine = weekly ? (session ? weeklyReadyLine(session) : '')
+        : picked ? <>{pickScope}<span className="whitespace-nowrap">{familiarityLabel}</span> {total}곡을 준비했습니다.</>
+        : !seedTitle ? `오늘 준비된 곡이 ${total}곡 있습니다.`
+        : fallback ? `${seedTitle}에서 이어 들을 곡 ${total}곡을 준비했습니다.`
+        : `${withAndParticle(seedTitle)} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
+    const changePick = !weekly && !seed
+    const pickerSlot = changePick ? picker : null
+    const topButtonClass = "mb-tap relative inline-flex h-8 items-center rounded-md px-2 text-sm font-medium text-mb-text-2 transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+
+    // 카드를 넘기는 중. 위 줄은 조건과 순번, 아래는 판단 단추. 부채꼴에서 넘어올 때 한 번 흐려졌다 나타남
+    const deckView = (
+        <div ref={attachGroup} tabIndex={-1} role="group" aria-label="디깅 카드" className="mb-fade-in focus:outline-none">
+            <div data-dig-shortcuts="off" className="mb-2 flex min-h-8 items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
+                <span className="min-w-0 truncate">{modeLabel}</span>
+                <div className="flex shrink-0 items-center gap-2">
+                    {/* 모바일은 카드 아래(DigCard)에만 순번 표시 */}
+                    <span className="hidden font-semibold tabular-nums text-mb-text md:inline">{progress}</span>
+                    <button type="button" onClick={stopPlaying} className={topButtonClass}>
+                        {weekly || seed ? '그만 듣기' : '조건 바꾸기'}
+                    </button>
+                </div>
+            </div>
+            <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={progress} picked={picked} weekly={weekly} />
+            <DigActions
+                canUndo={canUndo}
+                saving={saving}
+                onSkip={() => judge('SKIP')}
+                onRate={openRate}
+                onSave={() => judge('SAVE')}
+                onUndo={undo}
+            />
+        </div>
+    )
+
+    // 누를 수 없는 주 단추 대신 상태 문구. 받으면 같은 자리(48px)에 시작 단추가 들어와 줄이 밀리지 않음
+    const loadingStatus = (
+        <p role="status" className="flex h-12 items-center justify-center gap-2 text-body text-mb-text-2">
+            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+            곡을 불러오고 있습니다.
+        </p>
+    )
+
     let body
     if (phase === 'loading') {
-        body = (
-            <Panel>
-                <div aria-hidden="true">
-                    <Skeleton height={56} width={152} borderRadius={4} />
-                    <Skeleton height={24} width="70%" className="mt-4" />
-                    <Skeleton height={18} width="55%" className="mt-2" />
-                </div>
-                {/* 누를 수 없는 주 단추 대신 상태 문구. 준비되면 같은 자리(44px)에 시작 단추가 들어와 줄이 밀리지 않음 */}
-                <p role="status" className="mt-5 flex h-11 items-center justify-center gap-2 text-body text-mb-text-2">
-                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    곡을 불러오고 있습니다.
-                </p>
-            </Panel>
-        )
+        body = <DigReady loading picker={pickerSlot} action={loadingStatus} />
     } else if (phase === 'creating') {
         body = (
             <Panel>
@@ -425,8 +497,6 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 <LoaderCircle className="mt-5 h-5 w-5 animate-spin text-mb-text-2" aria-hidden="true" />
             </Panel>
         )
-    } else if (phase === 'ready' && weekly) {
-        body = <Panel><WeeklyReady session={session} cards={cards} onStart={() => start(cards)} /></Panel>
     } else if (phase === 'not-enough') {
         body = (
             <Panel>
@@ -437,30 +507,28 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         )
     } else if (weekly && (phase === 'done' || finished)) {
         body = <WeeklySummary total={session.total} items={weeklyItems(session, judgments)} focus={finished} />
-    } else if (phase === 'ready') {
-        const pickScope = !pickGenre ? '모든 장르에서 ' : genreLabel ? `${genreLabel} 장르에서 ` : ''
-        // "새로운 곡"이 두 줄로 갈라지지 않도록 친숙도 이름은 한 덩어리로
-        const readyLine = picked
-            ? <>{pickScope}<span className="whitespace-nowrap">{familiarityLabel}</span> {total}곡을 준비했습니다.</>
-            : !seedTitle ? `오늘 준비된 곡이 ${total}곡 있습니다.`
-            : fallback ? `${seedTitle}에서 이어 들을 곡 ${total}곡을 준비했습니다.`
-            : `${withAndParticle(seedTitle)} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
+    } else if (preview) {
         body = (
-            <Panel>
-                <div className="flex -space-x-3" aria-hidden="true">
-                    {cards.slice(0, 3).map((card) => (
-                        <CoverArt key={card.song.itunesTrackId} src={card.song.imageUrl} alt="" size={56} className="ring-2 ring-mb-surface" />
-                    ))}
-                </div>
-                <h2 className="mt-4 text-section font-bold text-mb-text">{readyLine}</h2>
-                <p className="mt-1 text-body text-mb-text-2">한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.</p>
-                {fallback && (
-                    <p className="mt-3 text-sm text-mb-text-2">
-                        비슷한 아티스트 외에 다른 근거로 고른 곡도 함께 담았습니다. 곡마다 고른 이유가 적혀 있습니다.
-                    </p>
+            <DigReady
+                songs={cards.map((card) => card.song)}
+                busy={switching}
+                title={readyLine}
+                picker={pickerSlot}
+                action={switching ? loadingStatus : (
+                    <Button size="lg" onClick={() => start(cards)} className="w-full">
+                        {weekly && weeklyResumed(session) ? '이어서 듣기' : '디깅 시작'}
+                    </Button>
                 )}
-                <Button onClick={() => start(cards)} className="mt-5 w-full">디깅 시작</Button>
-            </Panel>
+                notes={(
+                    <>
+                        {/* 조건 도구가 펼쳐져도 시작 단추가 한 화면에 들도록 설명은 단추 아래 */}
+                        <p>한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.</p>
+                        {fallback && <p>비슷한 아티스트 외에 다른 근거로 고른 곡도 함께 담았습니다. 곡마다 고른 이유가 적혀 있습니다.</p>}
+                        {weekly && <WeeklyReadyNotes session={session} />}
+                        <DigKeyHints className="!mt-3 !justify-start" />
+                    </>
+                )}
+            />
         )
     } else if (phase === 'preparing' || phase === 'preparing-stalled') {
         body = (
@@ -490,12 +558,14 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             </Panel>
         )
     } else if (phase === 'empty' && picked) {
-        // 선택 도구가 바로 위에 있어 다른 조건으로 옮겨 가는 버튼은 두지 않음
+        // 선택 도구가 바로 아래에 있어 다른 조건으로 옮겨 가는 버튼은 두지 않음
         body = (
-            <Panel>
-                <h2 className="text-section font-bold text-mb-text">이 조건으로 고를 곡이 아직 없습니다.</h2>
-                <p className="mt-1 text-body text-mb-text-2">다른 장르나 친숙도를 골라 보세요.</p>
-            </Panel>
+            <DigReady
+                busy={switching}
+                title="이 조건으로 고를 곡이 아직 없습니다."
+                description="다른 장르나 친숙도를 골라 보세요."
+                picker={pickerSlot}
+            />
         )
     } else if (phase === 'missing') {
         body = (
@@ -505,15 +575,20 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             </Panel>
         )
     } else if (phase === 'empty') {
+        // 직접 고르기로 옮겨 갈 수 있도록 조건 도구는 그대로 둠
         body = (
-            <Panel>
-                <h2 className="text-section font-bold text-mb-text">지금은 새로 추천할 곡이 없습니다.</h2>
-                <p className="mt-1 text-body text-mb-text-2">곡을 평가하거나 선호 장르를 고르면 추천할 곡이 늘어납니다.</p>
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                    <Button to="/songs" className="sm:flex-1">음악 찾기</Button>
-                    <Button variant="secondary" to="/welcome/3" state={{ returnTo: '/dig' }} className="sm:flex-1">선호 장르 설정</Button>
-                </div>
-            </Panel>
+            <DigReady
+                busy={switching}
+                title="지금은 새로 추천할 곡이 없습니다."
+                description="곡을 평가하거나 선호 장르를 고르면 추천할 곡이 늘어납니다."
+                picker={pickerSlot}
+                action={(
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        <Button to="/songs" className="sm:flex-1">음악 찾기</Button>
+                        <Button variant="secondary" to="/welcome/3" state={{ returnTo: '/dig' }} className="sm:flex-1">선호 장르 설정</Button>
+                    </div>
+                )}
+            />
         )
     } else if (phase === 'unverified') {
         body = (
@@ -526,41 +601,16 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         )
     } else if (phase === 'error') {
         body = (
-            <Panel>
-                <ErrorNotice>{error}</ErrorNotice>
-                <Button variant="secondary" onClick={load} className="mt-4">다시 시도</Button>
-            </Panel>
+            <DigReady
+                description={<ErrorNotice>{error}</ErrorNotice>}
+                picker={pickerSlot}
+                action={<Button variant="secondary" onClick={load}>다시 시도</Button>}
+            />
         )
     } else if (finished) {
-        body = <DigSummary total={total} judgments={judgments} onAgain={again} />
+        body = <DigSummary total={total} judgments={judgments} onAgain={again} onChangePick={changePick ? backToPick : null} />
     } else {
-        body = (
-            <div ref={attachGroup} tabIndex={-1} role="group" aria-label="디깅 카드" className="focus:outline-none">
-                <div data-dig-shortcuts="off" className="mb-2 flex items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
-                    <span className="min-w-0 truncate">{modeLabel}</span>
-                    <div className="flex shrink-0 items-center gap-2">
-                        {/* 모바일은 카드 아래(DigCard)에만 순번 표시 */}
-                        <span className="hidden font-semibold tabular-nums text-mb-text md:inline">{progress}</span>
-                        <button
-                            type="button"
-                            onClick={stopPlaying}
-                            className="mb-tap relative inline-flex h-8 items-center rounded-md px-2 text-sm font-medium text-mb-text-2 transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
-                        >
-                            {weekly || seed ? '그만 듣기' : '조건 바꾸기'}
-                        </button>
-                    </div>
-                </div>
-                <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={progress} picked={picked} weekly={weekly} />
-                <DigActions
-                    canUndo={canUndo}
-                    saving={saving}
-                    onSkip={() => judge('SKIP')}
-                    onRate={openRate}
-                    onSave={() => judge('SAVE')}
-                    onUndo={undo}
-                />
-            </div>
-        )
+        body = deckView
     }
 
     return (

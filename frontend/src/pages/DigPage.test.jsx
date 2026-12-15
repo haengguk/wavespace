@@ -148,13 +148,89 @@ describe('DigPage', () => {
         vi.useRealTimers()
     })
 
-    it('로그인하지 않으면 소개와 로그인 버튼만 보여 주고 세션을 조회하지 않음', async () => {
-        renderDig({ user: null })
+    it('로그인하지 않으면 인기 곡 커버 부채꼴과 로그인 버튼을 보여 주고 디깅 세션은 조회하지 않음', async () => {
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/songs/popular?size=10' ? { content: [card(901, '예시 곡').song, card(902, '둘째 예시').song] } : {},
+        }))
+        const { container } = renderDig({ user: null })
 
         expect(await screen.findByRole('heading', { name: '모르는 곡을 30초씩 들어 보세요' })).toBeInTheDocument()
+        expect(await screen.findByText('위 커버는 지금 인기 곡입니다.')).toBeInTheDocument()
+        expect(container.querySelectorAll('.mb-dig-fan img')).toHaveLength(2)
         expect(screen.getByRole('link', { name: '로그인하고 시작하기' })).toHaveAttribute('href', '/login')
+        expect(screen.queryByRole('article')).toBeNull()
         expect(screen.queryByRole('tab', { name: '담은 곡' })).toBeNull()
-        expect(api.get).not.toHaveBeenCalled()
+        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/dig'))).toBe(false)
+    })
+
+    it('로그인하지 않았는데 인기 곡을 못 받으면 부채꼴 없이 문장과 로그인 버튼만', async () => {
+        api.get.mockRejectedValue(new Error('network'))
+        const { container } = renderDig({ user: null })
+
+        expect(await screen.findByRole('link', { name: '로그인하고 시작하기' })).toHaveAttribute('href', '/login')
+        await waitFor(() => expect(container.querySelector('.mb-dig-fan')).toBeNull())
+        expect(screen.getByRole('heading', { name: '모르는 곡을 30초씩 들어 보세요' })).toBeInTheDocument()
+        expect(screen.queryByText('위 커버는 지금 인기 곡입니다.')).toBeNull()
+    })
+
+    it('시작 전에는 고른 곡 커버를 첫 곡이 맨 앞인 부채꼴로 펼치고 조건 도구를 바로 두며, 시작하면 첫 곡 카드부터 넘김', async () => {
+        mockSession(READY)
+        const { events, container } = renderDig()
+
+        expect(await screen.findByRole('tab', { name: '오늘' })).toHaveAttribute('aria-selected', 'true')
+        const start = await screen.findByRole('button', { name: '디깅 시작' })
+        // 맨 앞 커버는 카드와 같은 크기 주소라 시작하면 카드 커버가 바로 뜸
+        expect([...container.querySelectorAll('.mb-dig-fan img')].map((img) => img.getAttribute('src')))
+            .toEqual(['https://example.test/101/600x600bb.jpg', 'https://example.test/102/300x300bb.jpg'])
+        expect(screen.getByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
+        expect(screen.queryByRole('article')).toBeNull()
+
+        await events.click(start)
+
+        expect(within(screen.getByRole('article', { name: /첫 번째 곡/ })).getByRole('slider', { name: '재생 위치' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '담기' })).toBeInTheDocument()
+        expect(container.querySelector('.mb-dig-fan')).toBeNull()
+        expect(screen.queryByRole('radiogroup', { name: '디깅 방식' })).toBeNull()
+    })
+
+    it('조건을 바꿔 새 묶음을 받는 동안에는 이전 부채꼴과 문장을 흐리게 두고 시작 단추 대신 상태 문구를 보여 줌', async () => {
+        let resolvePicked
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/genres/preferred') return Promise.resolve({ data: GENRES })
+            if (config?.params?.familiarity) return new Promise((resolve) => { resolvePicked = resolve })
+            return Promise.resolve({ data: READY })
+        })
+        const { events } = renderDig()
+
+        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
+
+        expect(screen.getByRole('region', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toHaveAttribute('aria-busy', 'true')
+        expect(screen.queryByRole('button', { name: '디깅 시작' })).toBeNull()
+        expect(screen.getByText('곡을 불러오고 있습니다.')).toHaveAttribute('role', 'status')
+
+        await act(async () => {
+            resolvePicked({ data: { status: 'READY', seedArtist: null, genre: null, familiarity: 'NEW', cards: [CHART] } })
+        })
+
+        expect(screen.getByRole('region', { name: '모든 장르에서 새로운 곡 1곡을 준비했습니다.' })).not.toHaveAttribute('aria-busy')
+        expect(screen.getByRole('button', { name: '디깅 시작' })).toBeEnabled()
+    })
+
+    it('요약에서 조건 바꾸기를 누르면 미리 받아 둔 다음 판으로 조건 선택 화면에 돌아감', async () => {
+        mockSession(READY, { ...READY, cards: [FRIEND] })
+        const { events } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+        await events.click(screen.getByRole('button', { name: '넘기기' }))
+        await events.click(await screen.findByRole('button', { name: '넘기기' }))
+
+        const summary = await screen.findByRole('region', { name: '2곡을 모두 넘겼습니다.' })
+        await waitFor(() => expect(sessionCalls()).toHaveLength(2))
+        await events.click(within(summary).getByRole('button', { name: '조건 바꾸기' }))
+
+        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 1곡 있습니다.' })).toBeInTheDocument()
+        expect(screen.getByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
+        expect(sessionCalls()).toHaveLength(2)
     })
 
     it('시작하면 하단 바 없이 첫 곡을 재생하고, 버튼으로 담기·넘기기를 저장한 뒤 요약을 보여 줌', async () => {
@@ -186,24 +262,30 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '담은 곡 보기' })).toHaveAttribute('href', '/dig/saved')
     })
 
-    it('카드를 넘기는 동안만 화면 바탕과 상단 막대를 카드 커버 색으로 칠함', async () => {
+    it('시작 전 부채꼴 맨 앞 첫 곡부터 넘기는 동안까지 화면 바탕과 상단 막대를 카드 커버 색으로 칠하고, 카드가 없으면 흰 바탕', async () => {
         mockSession(READY)
         const bar = renderHook(() => useCoverHeadState())
         const { events, container } = renderDig()
         const backdrop = () => container.querySelector('.mb-dig-backdrop')
 
-        const startButton = await screen.findByRole('button', { name: '디깅 시작' })
-        expect(backdrop()).not.toHaveAttribute('data-tone')
-        expect(bar.result.current.tone).toBeNull()
-
         // 예시 주소는 색을 읽을 수 없는 호스트라 연회색
+        const startButton = await screen.findByRole('button', { name: '디깅 시작' })
+        await waitFor(() => expect(backdrop()).toHaveAttribute('data-tone', 'light'))
+        expect(backdrop().style.getPropertyValue('--mb-cover')).toBe('#f3f4f6')
+        // 조건을 고르는 동안은 빠르게, 카드를 넘기는 동안과 요약으로 넘어갈 때는 천천히 전환
+        expect(backdrop()).toHaveAttribute('data-quick')
+        expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, overHead: true, slow: false })
+
         await events.click(startButton)
         expect(backdrop()).toHaveAttribute('data-tone', 'light')
-        expect(backdrop().style.getPropertyValue('--mb-cover')).toBe('#f3f4f6')
-        expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, overHead: true, slow: true })
+        expect(backdrop()).not.toHaveAttribute('data-quick')
+        expect(bar.result.current).toMatchObject({ slow: true })
 
-        await events.click(screen.getByRole('button', { name: '조건 바꾸기' }))
+        await events.click(screen.getByRole('button', { name: '담기' }))
+        await events.click(await screen.findByRole('button', { name: '넘기기' }))
+        await screen.findByRole('region', { name: '2곡 중 1곡을 담았습니다.' })
         expect(backdrop()).not.toHaveAttribute('data-tone')
+        expect(backdrop()).not.toHaveAttribute('data-quick')
         expect(bar.result.current).toMatchObject({ tone: null, overHead: false })
     })
 
@@ -338,6 +420,8 @@ describe('DigPage', () => {
 
         expect(await screen.findByRole('heading', { name: '지금은 새로 추천할 곡이 없습니다.' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/3')
+        // 직접 고르기로 옮겨 갈 수 있도록 조건 도구는 그대로 둠
+        expect(await screen.findByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
     })
 
     it('직접 고르기는 장르와 친숙도를 주소에 담아 세션을 다시 받고, 진행 중에는 선택 도구 대신 모드 라벨을 보여 줌', async () => {

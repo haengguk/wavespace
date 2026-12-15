@@ -1105,7 +1105,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 }
 
-/* 디깅 화면 바탕. 카드를 넘기는 동안 지금 카드의 커버 색이고, 준비·결과 화면은 흰색 */
+/* 디깅 화면 바탕. 준비 화면은 첫 곡, 카드를 넘기는 동안은 지금 카드의 커버 색이고, 결과 화면은 흰색 */
 .mb-dig-backdrop {
   background-color: var(--mb-bg);
   transition: background-color 450ms var(--mb-ease-enter);
@@ -1114,6 +1114,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   background-color: var(--mb-cover);
   color: var(--mb-on-cover);
 }
+/* 시작 전 조건을 고르는 동안은 상단 막대 기본 속도와 같게 */
+.mb-dig-backdrop[data-quick] { transition-duration: 200ms; }
 
 /* 디깅 카드 더미. 뒤 카드는 아래쪽 가장자리만 비치도록 바닥 기준으로 줄이고, 앞으로 올라올 때 스프링으로 이동 */
 .mb-dig-card {
@@ -1158,11 +1160,44 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 @keyframes mb-dig-leave-up {
   to { transform: translateY(-24%); opacity: 0; }
 }
+/* 시작 전 커버 부채꼴. 가운데 맨 앞이 첫 곡이고 바깥 칸일수록 낮게 처지며 기욺. 회전 중심을 커버 아래에 두어 펼친 패처럼.
+   맨 바깥 커버의 아래 모서리(처짐 2칸 + 14도 회전으로 커버 크기의 13%)가 상자 바닥에 닿도록 띄워 아래 제목과 겹치지 않음.
+   좁거나 낮은 휴대폰은 직접 고르기에서도 시작 단추가 한 화면에 들도록 한 단계 작게 */
+.mb-dig-fan {
+  --fan-size: 108px;
+  --fan-spread: 46px;
+  --fan-drop: 8px;
+  --fan-turn: 7deg;
+  position: relative;
+  height: calc(var(--fan-drop) * 2 + var(--fan-size) * 1.13 + 0.5rem);
+}
+@media (max-width: 374px), (max-width: 767px) and (max-height: 760px) {
+  .mb-dig-fan { --fan-size: 96px; --fan-spread: 42px; --fan-drop: 7px; }
+}
+@media (min-width: 768px) {
+  .mb-dig-fan { --fan-size: 132px; --fan-spread: 58px; --fan-drop: 10px; }
+}
+.mb-dig-fan-cover {
+  position: absolute;
+  bottom: calc(var(--fan-drop) * 2 + var(--fan-size) * 0.13);
+  left: 50%;
+  width: var(--fan-size);
+  margin-left: calc(var(--fan-size) / -2);
+  transform-origin: 50% 130%;
+  transform: translateX(calc(var(--k) * var(--fan-spread))) translateY(calc(var(--ak) * var(--fan-drop))) rotate(calc(var(--k) * var(--fan-turn)));
+}
+/* 조건을 바꿔 묶음이 바뀌면 새 부채꼴이 살짝 올라오며 나타남 */
+.mb-dig-fan[data-swapped] { animation: mb-dig-fan-in 360ms var(--mb-ease-enter) both; }
+@keyframes mb-dig-fan-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .mb-dig-backdrop,
   .mb-dig-card,
   .mb-dig-deck[data-settling] .mb-dig-card[data-front] { transition: none; }
   .mb-dig-leave { display: none; }
+  .mb-dig-fan[data-swapped] { animation: none; }
 }
 
 @layer components {

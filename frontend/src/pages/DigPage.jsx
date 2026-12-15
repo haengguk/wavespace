@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { digPickParams, readDigPick } from '../api/dig'
 import DigIntro from '../components/dig/DigIntro'
@@ -14,14 +14,15 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TAB_PATHS = { dig: '/dig', weekly: '/dig/weekly', saved: '/dig/saved' }
 const TAB_ITEMS = [
-    { key: 'dig', label: '디깅' },
+    { key: 'dig', label: '오늘' },
     { key: 'weekly', label: '이번 주' },
     { key: 'saved', label: '담은 곡' },
 ]
 const TAB_TITLES = { dig: '디깅', weekly: '이번 주 디깅', saved: '디깅에서 담은 곡' }
 
-// 카드를 넘기는 동안 화면과 상단 막대를 지금 카드의 커버 색으로. 아직 색을 모르는 카드는 앞 카드 색을 유지하고, 카드가 없으면 흰 바탕
-function useCardBackdrop(card) {
+// 시작 전 부채꼴 맨 앞의 첫 곡부터 넘기는 동안까지 화면과 상단 막대를 그 카드의 커버 색으로. 아직 색을 모르는 카드는 앞 카드 색을 유지하고, 카드가 없으면 흰 바탕
+// quick은 시작 전 조건을 고르는 중. 고른 결과가 바로 보이도록 카드를 넘길 때(450ms)보다 빠르게 전환
+function useCardBackdrop(card, quick) {
     const owner = useId()
     const { tone, ready } = useCoverTone(card?.song.imageUrl)
     const [kept, setKept] = useState(null)
@@ -29,8 +30,8 @@ function useCardBackdrop(card) {
     if (backdrop !== kept) setKept(backdrop)
 
     useEffect(() => {
-        setCoverHead(owner, { tone: backdrop, overHead: Boolean(backdrop), slow: true })
-    }, [owner, backdrop])
+        setCoverHead(owner, { tone: backdrop, overHead: Boolean(backdrop), slow: !quick })
+    }, [owner, backdrop, quick])
     useEffect(() => () => clearCoverHead(owner), [owner])
 
     return backdrop
@@ -42,9 +43,13 @@ export default function DigPage() {
     const location = useLocation()
     const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
-    const [card, setCard] = useState(null)
-    const playing = Boolean(card)
-    const backdrop = useCardBackdrop(card)
+    // card는 화면 바탕색을 정하는 카드(시작 전은 첫 곡, 넘기는 동안은 앞 카드), live는 실제로 넘기는 중인지
+    const [view, setView] = useState({ card: null, live: false })
+    const handleCardChange = useCallback((card, live = false) => {
+        setView((previous) => (previous.card === card && previous.live === live ? previous : { card, live }))
+    }, [])
+    const quick = Boolean(view.card) && !view.live
+    const backdrop = useCardBackdrop(view.card, quick)
     const tab = Object.keys(TAB_PATHS).find((key) => TAB_PATHS[key] === location.pathname) || 'dig'
     const seed = searchParams.get('seed')
     // 아티스트 시드 세션은 선택 도구를 그리지 않으므로 장르 목록도 받지 않음
@@ -54,14 +59,17 @@ export default function DigPage() {
 
     let content
     if (loading) content = <Skeleton height={320} borderRadius={8} />
-    else if (!user) content = <DigIntro />
+    else if (!user) content = <DigIntro onCardChange={handleCardChange} />
     else if (tab === 'saved') content = <DigSavedList />
-    else if (tab === 'weekly') content = <DigSession key="weekly" weekly onCardChange={setCard} />
+    else if (tab === 'weekly') content = <DigSession key="weekly" weekly onCardChange={handleCardChange} />
     else {
-        // 선택 도구는 세션 밖에 두어, 값을 바꿔 세션을 새로 받는 동안에도 고른 칩에 포커스가 남음
+        // 조건 도구는 시작 전 화면 안에 들어감. 조건만 바뀔 때는 세션을 새로 만들지 않아 고른 칩에 포커스가 남고, 시드가 바뀌면 새 세션
         content = (
-            <>
-                {!seed && !playing && (
+            <DigSession
+                key={seed ? `seed:${seed}` : 'today'}
+                genres={genres.data}
+                onCardChange={handleCardChange}
+                picker={seed ? null : (
                     <DigPicker
                         genre={pick.genre}
                         familiarity={pick.familiarity}
@@ -69,10 +77,7 @@ export default function DigPage() {
                         onChange={(next) => setSearchParams(digPickParams(next), { replace: true })}
                     />
                 )}
-                <div className={!seed && !playing ? 'mt-5' : ''}>
-                    <DigSession key={location.search} genres={genres.data} onCardChange={setCard} />
-                </div>
-            </>
+            />
         )
     }
 
@@ -82,6 +87,7 @@ export default function DigPage() {
             className="mb-dig-backdrop min-h-dvh overflow-x-clip"
             style={backdrop ? coverScopeStyle(backdrop) : undefined}
             data-tone={backdrop?.tone}
+            data-quick={quick || undefined}
         >
             {/* 탭·카드·목록이 같은 400px 한 열 */}
             <div className="mx-auto box-content max-w-[400px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">

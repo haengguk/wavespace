@@ -49,8 +49,9 @@ function DigSummaryRow({ entry }) {
     )
 }
 
-// 한 판이 끝난 뒤 결과. 담은 곡과 평가한 곡만 다시 들어 볼 수 있게 모음
-export default function DigSummary({ total, judgments, onAgain }) {
+// 한 판이 끝난 뒤 결과. 담은 곡과 평가한 곡만 다시 들어 볼 수 있게 모음.
+// onChangePick이 있으면 같은 조건으로 한 번 더 듣는 대신 조건 선택 화면으로 돌아가는 길
+export default function DigSummary({ total, judgments, onAgain, onChangePick = null }) {
     const kept = judgments.filter((entry) => entry.action !== 'SKIP')
     const saved = kept.filter((entry) => entry.action === 'SAVE').length
     const rated = kept.length - saved
@@ -72,6 +73,7 @@ export default function DigSummary({ total, judgments, onAgain }) {
                 <Button onClick={onAgain} className="sm:flex-1">한 번 더</Button>
                 <Button variant="secondary" to="/dig/saved" className="sm:flex-1">담은 곡 보기</Button>
             </div>
+            {onChangePick && <Button variant="ghost" onClick={onChangePick} className="mt-2 w-full">조건 바꾸기</Button>}
         </section>
     )
 }

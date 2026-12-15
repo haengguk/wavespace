@@ -25,3 +25,14 @@ export function weeklyCountLine(total, saved, rated) {
     if (rated > 0) return `${total}곡 중 ${rated}곡을 평가했습니다.`
     return `${total}곡 중 담거나 평가한 곡은 없습니다.`
 }
+
+// 이번 주 묶음을 이미 듣다 만 상태인지. 판단한 곡이 있으면 남은 곡 수와 [이어서 듣기]
+export const weeklyResumed = (session) => (session.saved ?? 0) + (session.rated ?? 0) + (session.skipped ?? 0) > 0
+
+// 이번 주 시작 전 제목 문장
+export function weeklyReadyLine(session) {
+    const judged = (session.saved ?? 0) + (session.rated ?? 0) + (session.skipped ?? 0)
+    return judged > 0
+        ? `이번 주 디깅 ${session.total}곡 중 ${session.total - judged}곡이 남았습니다.`
+        : `이번 주 디깅 ${session.total}곡을 준비했습니다.`
+}

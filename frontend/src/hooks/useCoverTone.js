@@ -98,18 +98,21 @@ export function loadCoverTone(url) {
 // 커버 주소 → 머리 색. ready가 false인 동안은 연회색이고, 색이 오면 머리가 240ms로 전환
 export default function useCoverTone(url) {
     const [loaded, setLoaded] = useState({ url: null, tone: null })
+    const tone = (loaded.url === url ? loaded.tone : null) ?? cachedCoverTone(url)
+    const known = Boolean(tone)
 
+    // 그린 시점에 몰랐으면 효과에서 캐시를 다시 보지 않고 받아 옴. 그 사이 다른 곳(디깅 첫 카드 미리 계산 등)이
+    // 계산을 끝냈어도 캐시된 값으로 바로 풀려 다시 그림(그대로 두면 다음 렌더까지 연회색에 머묾)
     useEffect(() => {
-        if (cachedCoverTone(url)) return undefined
+        if (known) return undefined
         let active = true
-        loadCoverTone(url).then((tone) => {
-            if (active) setLoaded({ url, tone })
+        loadCoverTone(url).then((next) => {
+            if (active) setLoaded({ url, tone: next })
         })
         return () => {
             active = false
         }
-    }, [url])
+    }, [url, known])
 
-    const tone = (loaded.url === url ? loaded.tone : null) ?? cachedCoverTone(url)
-    return { tone: tone ?? FALLBACK_LIGHT, ready: Boolean(tone) }
+    return { tone: tone ?? FALLBACK_LIGHT, ready: known }
 }

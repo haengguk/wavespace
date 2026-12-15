@@ -147,7 +147,7 @@ export default function DigPicker({ genre, familiarity, genres, onChange }) {
                 className="w-full"
             />
             {picking && (
-                <div className="mt-5 space-y-5">
+                <div className="mt-4 space-y-4">
                     <div>
                         <p className="mb-1 text-sm font-semibold text-mb-text sm:mb-2">장르</p>
                         {genres.state === 'ready'

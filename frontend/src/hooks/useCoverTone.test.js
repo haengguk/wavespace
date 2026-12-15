@@ -1,4 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, render, renderHook, waitFor } from '@testing-library/react'
+import { createElement, Fragment, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FALLBACK_LIGHT, parseHex } from '../utils/coverTone'
 import useCoverTone, { loadCoverTone } from './useCoverTone'
@@ -77,6 +78,26 @@ describe('useCoverTone', () => {
         act(() => images[0].onerror())
         await waitFor(() => expect(result.current.ready).toBe(true))
         expect(result.current.tone).toBe(FALLBACK_LIGHT)
+    })
+
+    it('그린 뒤 효과가 돌기 전에 다른 곳에서 같은 색 계산이 끝나도 그 색으로 다시 그림', async () => {
+        // 앞 형제의 효과가 먼저 돌며 계산을 끝내 캐시를 채움(디깅 세션의 첫 카드 색 미리 계산과 같은 순서)
+        function Preload({ url }) {
+            useEffect(() => {
+                loadCoverTone(url)
+                images[images.length - 1].onload()
+            }, [url])
+            return null
+        }
+        function Probe({ url }) {
+            const { tone, ready } = useCoverTone(url)
+            return createElement('output', { 'data-ready': String(ready) }, tone.cover)
+        }
+        const url = cover('raced')
+        const { container } = render(createElement(Fragment, null, createElement(Preload, { url }), createElement(Probe, { url })))
+
+        await waitFor(() => expect(container.querySelector('output')).toHaveAttribute('data-ready', 'true'))
+        expect(container.querySelector('output')).toHaveTextContent('#bc9a39')
     })
 
     it('2초가 지나도 오지 않으면 연회색으로 정하고, 늦게 온 색은 다음 표시에 씀', async () => {
