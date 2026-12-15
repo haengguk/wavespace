@@ -54,6 +54,28 @@ describe('Navbar', () => {
         expectsSession.mockReturnValue(false)
     })
 
+    it('로그인 단서가 있는데 서버에 닿지 못하면 로그인·가입 단추 대신 연결 확인 중 상태를 보임', async () => {
+        expectsSession.mockReturnValue(true)
+        const { events } = renderWithProviders(<Navbar />, { route: '/', auth: { status: 'offline' } })
+
+        expect(screen.getByRole('banner')).toBeInTheDocument()
+        expect(screen.getByText('연결 확인 중')).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: '연결 확인 중' })).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '메뉴 열기' }))
+        expect(within(screen.getByRole('dialog', { name: '메뉴' })).getByText('연결 확인 중')).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: '로그인' })).toBeNull()
+        expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull()
+        expectsSession.mockReturnValue(false)
+    })
+
+    it('로그인 단서가 없으면 서버에 닿지 못해도 로그인·가입 단추 유지', () => {
+        renderWithProviders(<Navbar />, { route: '/songs', auth: { status: 'offline' } })
+
+        expect(screen.getByRole('link', { name: '로그인' })).toBeInTheDocument()
+        expect(screen.queryByText('연결 확인 중')).toBeNull()
+    })
+
     it('모바일 메뉴는 하단 탭바 중복 항목을 빼고, 이동 뒤 로고로 돌아와도 다시 열리지 않음', async () => {
         const { events, getLocation } = renderWithProviders(<Navbar />, {
             user: { id: 1, username: 'tester' },

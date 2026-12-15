@@ -16,6 +16,7 @@ const ALICE = { id: 1, username: 'alice' }
 const AUTH = {
     loading: { status: 'loading', loading: true, user: null },
     anonymous: { status: 'anonymous', loading: false, user: null },
+    offline: { status: 'offline', loading: false, user: null, retrySession: vi.fn() },
     authenticated: { status: 'authenticated', loading: false, user: ALICE },
 }
 
@@ -67,6 +68,24 @@ describe('첫 화면과 시작 화면 해제', () => {
 
         expect(await screen.findByRole('heading', { name: '랜딩' })).toBeInTheDocument()
         expect(hideBootSplash).toHaveBeenCalled()
+    })
+
+    it('단서가 있는데 서버에 닿지 못하면 랜딩 대신 연결 안내를 보이고, 다시 연결되면 대시보드', async () => {
+        expectsSession.mockReturnValue(true)
+        const { rerender } = render(tree(AUTH.offline, <HomeRoute />))
+
+        expect(await screen.findByRole('heading', { name: '로그인 상태를 확인하지 못했습니다' })).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '랜딩' })).toBeNull()
+        expect(hideBootSplash).toHaveBeenCalled()
+
+        rerender(tree(AUTH.authenticated, <HomeRoute />))
+        expect(await screen.findByRole('heading', { name: '대시보드' })).toBeInTheDocument()
+    })
+
+    it('단서가 없으면 서버에 닿지 못해도 랜딩', async () => {
+        render(tree(AUTH.offline, <HomeRoute />))
+
+        expect(await screen.findByRole('heading', { name: '랜딩' })).toBeInTheDocument()
     })
 
     it('공개 화면은 단서가 없으면 세션 복구 중에도 바로 시작 화면을 걷음', () => {

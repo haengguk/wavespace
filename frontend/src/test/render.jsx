@@ -36,6 +36,7 @@ export function renderWithProviders(ui, {
         logoutEverywhere: vi.fn(),
         updateUser: vi.fn(),
         reloadUser: vi.fn(),
+        retrySession: vi.fn(),
         ...authOverrides,
     }
 

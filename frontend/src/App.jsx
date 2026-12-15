@@ -18,6 +18,7 @@ import 'react-loading-skeleton/dist/skeleton.css'
 import { hideBootSplash, scheduleBootSplashFallback } from './utils/bootSplash'
 import { expectsSession, rememberSessionStatus } from './utils/sessionHint'
 import { startActivity } from './utils/pageActivity'
+import { isSessionUnsettled } from './utils/unsettledSession'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
 
@@ -83,7 +84,7 @@ function RouteFallback() {
   )
 }
 
-// 세션 복구 요청이 서버에 닿지 못한 동안 로그인이 필요한 화면. 로그인 화면으로 보내지 않고 연결을 기다림
+// 세션 복구 요청이 서버에 닿지 못한 동안 로그인이 필요한 화면과 회원의 홈. 로그인 화면·랜딩으로 보내지 않고 연결을 기다림
 function SessionOffline() {
   const { retrySession } = useAuth()
   return (
@@ -123,10 +124,10 @@ function RouteErrorBoundary({ children }) {
 
 // 로그인 상태에 따른 첫 화면 분기
 export const HomeRoute = () => {
-  const { user, loading } = useAuth()
+  const { user, loading, status } = useAuth()
 
-  // 로그인 단서가 있는 기기는 랜딩이 번쩍이지 않도록 세션 복구까지 자리표시자. 단서가 없으면 비로그인으로 보고 랜딩부터
-  if (loading && expectsSession()) return <RouteFallback />
+  // 로그인 단서가 있는 기기는 세션이 확인될 때까지 랜딩 대신 자리표시자, 서버에 닿지 못했으면 연결 안내. 단서가 없으면 비로그인으로 보고 랜딩부터
+  if (isSessionUnsettled({ loading, status })) return loading ? <RouteFallback /> : <SessionOffline />
   return user ? <Dashboard /> : <BrandLandingPage />
 }
 

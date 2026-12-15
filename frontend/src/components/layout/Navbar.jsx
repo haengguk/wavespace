@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ListMusic, LogOut, Menu, MessageSquareText, Search, Settings, ShieldCheck, Ticket, User, Users, X } from 'lucide-react'
+import { CloudOff, ListMusic, LogOut, Menu, MessageSquareText, Search, Settings, ShieldCheck, Ticket, User, Users, X } from 'lucide-react'
 import { SITE_NAME } from '../../brand'
 import { useAuth } from '../../context/authState'
 import useUnreadCount from '../../hooks/useUnreadCount'
@@ -18,7 +18,7 @@ import { isAuthPath } from '../../utils/authRedirect'
 import { isMac } from '../../utils/platform'
 import { OPEN_SEARCH_EVENT } from '../../utils/searchPalette'
 import { showsBrandLanding } from '../../utils/brandLanding'
-import { expectsSession } from '../../utils/sessionHint'
+import { isSessionUnsettled } from '../../utils/unsettledSession'
 import LazyCommandPalette from '../search/LazyCommandPalette'
 import { preloadCommandPalette } from '../search/paletteLoader'
 
@@ -48,6 +48,8 @@ const desktopNavLinkClass = (active) =>
     `mb-tap inline-flex h-11 items-center rounded-lg px-2 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
 const mobileSheetLinkClass = ({ isActive }) =>
     `group flex h-11 items-center gap-3 rounded-md px-3 text-body transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] ${isActive ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`
+
+const CHECKING_LABEL = '연결 확인 중'
 
 const DRAWER_EXIT_FALLBACK = 180
 const MENU_EXIT_FALLBACK = 140
@@ -90,8 +92,18 @@ function SearchTrigger({ onOpen }) {
     )
 }
 
+// 서버에 닿지 못해 로그인 여부를 모르는 동안의 회원 자리. 로그인 단추나 이름·아바타 없이 상태만
+function SessionChecking({ className = 'gap-2' }) {
+    return (
+        <span className={`inline-flex items-center whitespace-nowrap text-body text-mb-text-2 ${className}`}>
+            <CloudOff className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            {CHECKING_LABEL}
+        </span>
+    )
+}
+
 export default function Navbar() {
-    const { user, logout, loading } = useAuth()
+    const { user, logout, loading, status } = useAuth()
     const unreadCount = useUnreadCount()
     const pendingReports = useAdminPendingCount()
     const pageBusy = usePageBusy()
@@ -101,8 +113,9 @@ export default function Navbar() {
     const isAdmin = user?.role === 'ADMIN'
     const adminLabel = pendingReports > 0 ? `${ADMIN_LINK.name}, 처리 대기 ${pendingReports}건` : ADMIN_LINK.name
     const location = useLocation()
-    // 로그인 단서가 없는 기기는 첫 화면처럼 비로그인으로 보고 그림. 단서가 있을 때만 세션 복구까지 자리 유지
-    const authPending = loading && expectsSession()
+    // 로그인 단서가 없는 기기는 첫 화면처럼 비로그인으로 보고 그림. 단서가 있을 때만 세션이 확인될 때까지 회원 자리 유지
+    const authPending = isSessionUnsettled({ loading, status })
+    const authOffline = authPending && !loading
     const onLanding = !user && !authPending && location.pathname === '/'
     // 경로·쿼리가 바뀌면 열린 메뉴를 즉시 false로 초기화해 원래 경로로 돌아와도 다시 열리지 않게 함
     const navKey = `${location.pathname}${location.search}`
@@ -207,7 +220,7 @@ export default function Navbar() {
     // 온보딩은 자기 머리(로고 · 나중에 하기)를 씀. 검색·메뉴로 흐름을 벗어나지 않도록 전역 머리 숨김
     if (location.pathname.startsWith('/welcome')) return null
     // 비로그인 첫 화면(브랜드 랜딩)은 앵커 링크와 가입 단추만 있는 자기 머리를 씀
-    if (showsBrandLanding(location.pathname, { user, loading })) return null
+    if (showsBrandLanding(location.pathname, { user, loading, status })) return null
 
     // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김.
     // 로그인·가입 흐름도 같은 머리에 로고만(검색·메뉴·중복 로그인 단추 없음)
@@ -260,8 +273,10 @@ export default function Navbar() {
 
                 <div className="ml-auto hidden items-center gap-2 lg:flex">
                     {authPending ? (
-                        // 세션 복구 중에는 로그인·가입 단추가 번쩍이지 않도록 같은 크기의 빈 자리 유지
-                        <div className="h-11 w-[164px]" aria-hidden="true" />
+                        // 세션 복구 중에는 로그인·가입 단추가 번쩍이지 않도록 같은 크기의 빈 자리 유지. 서버에 닿지 못하면 그 자리에 상태만
+                        <div className="flex h-11 w-[164px] items-center justify-end">
+                            {authOffline && <SessionChecking />}
+                        </div>
                     ) : user ? (
                         <>
                         <QuickReviewButton open={reviewOpen} onOpen={() => setReviewOpen(true)} className="flex" />
@@ -343,6 +358,12 @@ export default function Navbar() {
                         />
                     )}
                     {user && <NotificationBell count={unreadCount} closeSignal={bellCloseSignal} onBeforeOpen={closeSheetImmediate} />}
+                    {/* 다시 연결되면 들어올 알림 단추의 자리. 검색 단추가 옆으로 밀리지 않게 미리 확보 */}
+                    {authPending && (
+                        <span className="flex h-11 w-11 items-center justify-center text-mb-text-2">
+                            {authOffline && <CloudOff role="img" aria-label={CHECKING_LABEL} className="h-5 w-5" />}
+                        </span>
+                    )}
                     <button
                         ref={sheetButtonRef}
                         type="button"
@@ -438,7 +459,9 @@ export default function Navbar() {
                             </div>
                             <div className="mt-2 border-t border-mb-border/80 pt-3">
                                 {authPending ? (
-                                    <div className="h-11" aria-hidden="true" />
+                                    <div className="flex h-11 items-center px-3">
+                                        {authOffline && <SessionChecking className="gap-3" />}
+                                    </div>
                                 ) : user ? (
                                     <>
                                         <Link to="/profile" className="flex items-center gap-3 rounded-2xl bg-mb-surface-2 p-3 transition-colors hover:bg-mb-surface-3 focus-visible:outline-offset-[-2px]">

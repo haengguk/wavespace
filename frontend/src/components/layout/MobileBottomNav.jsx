@@ -2,9 +2,11 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Compass, Home, MessageSquare, Plus, User } from 'lucide-react'
 import { useAuth } from '../../context/authState'
+import { useToast } from '../../context/toastState'
 import { isAuthPath } from '../../utils/authRedirect'
 import { showsBrandLanding } from '../../utils/brandLanding'
 import { openQuickReview, preloadQuickReview } from '../../utils/quickReview'
+import { isSessionUnsettled } from '../../utils/unsettledSession'
 
 // 탭마다 목적지와 같은 범위에서만 활성. 커뮤니티는 데스크톱 '커뮤니티'처럼 게시판만이고,
 // 리뷰·리스트·공연·회원은 햄버거 메뉴 항목이라 하단 탭 활성 없음
@@ -18,7 +20,8 @@ const TAB_CLASS = (active) =>
 
 // 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
 export default function MobileBottomNav() {
-    const { user, loading } = useAuth()
+    const { user, loading, status, retrySession } = useAuth()
+    const toast = useToast()
     const location = useLocation()
     const { pathname } = location
 
@@ -26,7 +29,7 @@ export default function MobileBottomNav() {
         user?.emailVerificationPending
         || isAuthPath(pathname)
         || pathname.startsWith('/welcome')
-        || showsBrandLanding(pathname, { user, loading })
+        || showsBrandLanding(pathname, { user, loading, status })
         || pathname === '/board/write'
         || pathname === '/lists/new'
         || /^\/lists\/\d+\/edit$/.test(pathname),
@@ -42,6 +45,14 @@ export default function MobileBottomNav() {
     }, [hidden])
 
     if (hidden) return null
+
+    // 로그인해 있던 기기에서 세션을 아직 모르는 동안은 회원 탭 이름과 목적지 유지. '나'는 연결 안내 화면으로 이어짐
+    const unsettled = isSessionUnsettled({ loading, status })
+    const member = Boolean(user) || unsettled
+    const retryFirst = () => {
+        retrySession()
+        toast('로그인 상태를 확인하고 있습니다. 잠시 후 다시 눌러 주세요.')
+    }
 
     const homeActive = pathname === '/'
     const discoverActive = matchesPrefix(pathname, DISCOVER_PREFIXES)
@@ -76,14 +87,14 @@ export default function MobileBottomNav() {
                     <span>음악</span>
                 </Link>
                 {/* 로그인 전에는 창이 아니라 로그인 화면으로 가므로 단추 대신 링크. 로그인하면 보던 화면으로 돌아옴 */}
-                {user ? (
+                {member ? (
                     <button
                         type="button"
-                        onClick={openQuickReview}
+                        onClick={user ? openQuickReview : retryFirst}
                         onPointerEnter={preloadQuickReview}
                         onFocus={preloadQuickReview}
                         aria-label="곡·앨범 평가하기"
-                        aria-haspopup="dialog"
+                        aria-haspopup={user ? 'dialog' : undefined}
                         className={rateClass}
                     >
                         {rateLabel}
@@ -98,12 +109,12 @@ export default function MobileBottomNav() {
                     <span>커뮤니티</span>
                 </Link>
                 <Link
-                    to={user ? '/profile' : '/login'}
+                    to={member ? '/profile' : '/login'}
                     aria-current={meActive ? 'page' : undefined}
                     className={TAB_CLASS(meActive)}
                 >
                     <User className="mb-nav-icon h-5 w-5" aria-hidden="true" />
-                    <span>{user ? '나' : '로그인'}</span>
+                    <span>{member ? '나' : '로그인'}</span>
                 </Link>
             </div>
         </nav>

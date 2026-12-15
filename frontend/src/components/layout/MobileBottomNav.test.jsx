@@ -3,7 +3,10 @@ import { useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import { OPEN_QUICK_REVIEW_EVENT } from '../../utils/quickReview'
+import { expectsSession } from '../../utils/sessionHint'
 import MobileBottomNav from './MobileBottomNav'
+
+vi.mock('../../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
 
 describe('MobileBottomNav', () => {
     it('5개 하단 슬롯을 표시하고 로그인 상태에서 중앙 + 버튼이 빠른 평가 이벤트를 보냄', async () => {
@@ -38,6 +41,23 @@ describe('MobileBottomNav', () => {
         expect(rate).toHaveAttribute('href', '/login')
         await events.click(rate)
         expect(screen.getByText('/login ← /songs?tab=albums')).toBeInTheDocument()
+    })
+
+    it('로그인 단서가 있는데 서버에 닿지 못하면 회원 탭을 유지하고, 평가는 이유를 알리며 다시 확인', async () => {
+        expectsSession.mockReturnValue(true)
+        const onQuickReview = vi.fn()
+        window.addEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReview)
+        const { auth, events } = renderWithProviders(<MobileBottomNav />, { route: '/', auth: { status: 'offline' } })
+
+        expect(screen.getByRole('link', { name: '나' })).toHaveAttribute('href', '/profile')
+        expect(screen.queryByRole('link', { name: '로그인' })).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '곡·앨범 평가하기' }))
+        expect(auth.retrySession).toHaveBeenCalledTimes(1)
+        expect(screen.getByText('로그인 상태를 확인하고 있습니다. 잠시 후 다시 눌러 주세요.')).toBeInTheDocument()
+        expect(onQuickReview).not.toHaveBeenCalled()
+        window.removeEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReview)
+        expectsSession.mockReturnValue(false)
     })
 
     it('디깅 화면과 담은 곡 탭에서도 찾기 탭을 현재 위치로 표시', () => {
