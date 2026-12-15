@@ -451,12 +451,12 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         : `${withAndParticle(seedTitle)} 비슷한 아티스트`
 
     const pickScope = !shownPick.genre ? '모든 장르에서 ' : genreLabel ? `${genreLabel} 장르에서 ` : ''
-    // "새로운 곡"이 두 줄로 갈라지지 않도록 친숙도 이름은 한 덩어리로
+    // "새로운 곡 12곡"처럼 겹치지 않게 친숙도 이름의 "곡"은 빼고, 곡 수와 두 줄로 갈라지지 않도록 한 덩어리로
     const readyLine = weekly ? (session ? weeklyReadyLine(session) : '')
-        : picked ? <>{pickScope}<span className="whitespace-nowrap">{familiarityLabel}</span> {total}곡을 준비했습니다.</>
-        : !seedTitle ? `오늘 준비된 곡이 ${total}곡 있습니다.`
-        : fallback ? `${seedTitle}에서 이어 들을 곡 ${total}곡을 준비했습니다.`
-        : `${withAndParticle(seedTitle)} 비슷한 아티스트의 곡 ${total}곡을 준비했습니다.`
+        : picked ? <>{pickScope}<span className="whitespace-nowrap">{familiarityLabel.replace(/ 곡$/, '')} {total}곡을</span> 준비했습니다.</>
+        : !seedTitle ? `오늘 디깅 ${total}곡을 준비했습니다.`
+        : fallback ? `${seedTitle}에서 이어 들을 ${total}곡을 준비했습니다.`
+        : `${withAndParticle(seedTitle)} 비슷한 아티스트의 ${total}곡을 준비했습니다.`
     const changePick = !weekly && !seed
     const pickerSlot = changePick ? picker : null
     const topButtonClass = "mb-tap relative inline-flex h-8 items-center rounded-md px-2 text-sm font-medium text-mb-text-2 transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
@@ -501,7 +501,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         body = (
             <Panel>
                 <div role="status">
-                    <h2 className="text-section font-bold text-mb-text">이번 주 디깅을 고르고 있습니다.</h2>
+                    <h2 className="text-section font-bold text-mb-text">이번 주 디깅을 고르고 있습니다</h2>
                     <p className="mt-1 text-body text-mb-text-2">잠시만 기다려 주세요.</p>
                 </div>
                 <LoaderCircle className="mt-5 h-5 w-5 animate-spin text-mb-text-2" aria-hidden="true" />
@@ -510,7 +510,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     } else if (phase === 'not-enough') {
         body = (
             <Panel>
-                <h2 className="text-section font-bold text-mb-text">이번 주 디깅을 만들 곡이 아직 부족합니다.</h2>
+                <h2 className="text-section font-bold text-mb-text">이번 주 디깅을 만들 곡이 아직 부족합니다</h2>
                 <p className="mt-1 text-body text-mb-text-2">곡을 평가하거나 선호 장르를 고르면 고를 곡이 늘어납니다.</p>
                 <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>
             </Panel>
@@ -543,7 +543,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     } else if (phase === 'preparing' || phase === 'preparing-stalled') {
         body = (
             <Panel>
-                <h2 className="text-section font-bold text-mb-text">비슷한 아티스트의 곡을 모으고 있습니다.</h2>
+                <h2 className="text-section font-bold text-mb-text">비슷한 아티스트의 곡을 모으고 있습니다</h2>
                 <p className="mt-1 text-body text-mb-text-2">
                     {phase === 'preparing'
                         ? '잠시만 기다려 주세요.'
@@ -562,7 +562,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     } else if (phase === 'empty' && seedTitle) {
         body = (
             <Panel>
-                <h2 className="text-section font-bold text-mb-text">{seedTitle}에서 이어 들을 곡을 아직 찾지 못했습니다.</h2>
+                <h2 className="text-section font-bold text-mb-text">{seedTitle}에서 이어 들을 곡을 아직 찾지 못했습니다</h2>
                 <p className="mt-1 text-body text-mb-text-2">비슷한 아티스트·같은 레이블·같은 장르에서 고를 곡이 아직 없습니다.</p>
                 <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>
             </Panel>
@@ -572,7 +572,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         body = (
             <DigReady
                 busy={switching}
-                title="이 조건으로 고를 곡이 아직 없습니다."
+                title="이 조건으로 고를 곡이 아직 없습니다"
                 description="다른 장르나 친숙도를 골라 보세요."
                 picker={pickerSlot}
             />
@@ -580,7 +580,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     } else if (phase === 'missing') {
         body = (
             <Panel>
-                <h2 className="text-section font-bold text-mb-text">이 아티스트를 찾지 못했습니다.</h2>
+                <h2 className="text-section font-bold text-mb-text">이 아티스트를 찾지 못했습니다</h2>
                 <Button to="/dig" className="mt-5 w-full">내 취향으로 디깅하기</Button>
             </Panel>
         )
@@ -589,7 +589,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         body = (
             <DigReady
                 busy={switching}
-                title="지금은 새로 추천할 곡이 없습니다."
+                title="지금은 새로 추천할 곡이 없습니다"
                 description="곡을 평가하거나 선호 장르를 고르면 추천할 곡이 늘어납니다."
                 picker={pickerSlot}
                 action={(
@@ -604,7 +604,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         body = (
             <Panel>
                 <h2 className="text-section font-bold text-mb-text">
-                    {weekly ? '이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다.' : '이메일 인증을 마치면 디깅을 이용할 수 있습니다.'}
+                    {weekly ? '이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다' : '이메일 인증을 마치면 디깅을 이용할 수 있습니다'}
                 </h2>
                 <Button to="/profile/edit" state={{ focus: 'email' }} className="mt-5 w-full">이메일 인증하러 가기</Button>
             </Panel>

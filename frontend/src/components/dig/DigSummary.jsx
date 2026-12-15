@@ -61,7 +61,7 @@ export default function DigSummary({ total, judgments, onAgain, onChangePick = n
             <div className="pb-5 pt-2">
                 <h2 id="dig-summary-title" ref={focusOnMount} tabIndex={-1} className="text-section font-bold text-mb-text focus:outline-none">{summaryLine(total, saved, rated)}</h2>
                 {kept.length === 0 && (
-                    <p className="mt-1 text-body text-mb-text-2">다음 판에는 지금 넘긴 곡과 다른 곡이 나옵니다.</p>
+                    <p className="mt-1 text-body text-mb-text-2">다시 시작하면 지금 넘긴 곡을 빼고 새로 추천합니다.</p>
                 )}
             </div>
             {kept.length > 0 && (

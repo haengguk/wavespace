@@ -155,8 +155,8 @@ describe('DigPage', () => {
         const { container } = renderDig({ user: null })
 
         expect(await screen.findByRole('heading', { name: '모르는 곡을 30초씩 들어 보세요' })).toBeInTheDocument()
-        expect(await screen.findByText('위 커버는 지금 인기 곡입니다.')).toBeInTheDocument()
-        expect(container.querySelectorAll('.mb-dig-fan img')).toHaveLength(2)
+        await waitFor(() => expect(container.querySelectorAll('.mb-dig-fan img')).toHaveLength(2))
+        expect(container.querySelector('.mb-dig-fan')).toHaveAttribute('aria-hidden', 'true')
         expect(screen.getByRole('link', { name: '로그인하고 시작하기' })).toHaveAttribute('href', '/login')
         expect(screen.queryByRole('article')).toBeNull()
         expect(screen.queryByRole('tab', { name: '담은 곡' })).toBeNull()
@@ -170,7 +170,6 @@ describe('DigPage', () => {
         expect(await screen.findByRole('link', { name: '로그인하고 시작하기' })).toHaveAttribute('href', '/login')
         await waitFor(() => expect(container.querySelector('.mb-dig-fan')).toBeNull())
         expect(screen.getByRole('heading', { name: '모르는 곡을 30초씩 들어 보세요' })).toBeInTheDocument()
-        expect(screen.queryByText('위 커버는 지금 인기 곡입니다.')).toBeNull()
     })
 
     it('시작 전에는 고른 곡 커버를 첫 곡이 맨 앞인 부채꼴로 펼치고 조건 도구를 바로 두며, 시작하면 첫 곡 카드부터 넘김', async () => {
@@ -202,10 +201,10 @@ describe('DigPage', () => {
         })
         const { events } = renderDig()
 
-        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
         await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
 
-        expect(screen.getByRole('region', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toHaveAttribute('aria-busy', 'true')
+        expect(screen.getByRole('region', { name: '오늘 디깅 2곡을 준비했습니다.' })).toHaveAttribute('aria-busy', 'true')
         expect(screen.queryByRole('button', { name: '디깅 시작' })).toBeNull()
         expect(screen.getByText('곡을 불러오고 있습니다.')).toHaveAttribute('role', 'status')
 
@@ -213,7 +212,7 @@ describe('DigPage', () => {
             resolvePicked({ data: { status: 'READY', seedArtist: null, genre: null, familiarity: 'NEW', cards: [CHART] } })
         })
 
-        expect(screen.getByRole('region', { name: '모든 장르에서 새로운 곡 1곡을 준비했습니다.' })).not.toHaveAttribute('aria-busy')
+        expect(screen.getByRole('region', { name: '모든 장르에서 새로운 1곡을 준비했습니다.' })).not.toHaveAttribute('aria-busy')
         expect(screen.getByRole('button', { name: '디깅 시작' })).toBeEnabled()
     })
 
@@ -225,10 +224,11 @@ describe('DigPage', () => {
         await events.click(await screen.findByRole('button', { name: '넘기기' }))
 
         const summary = await screen.findByRole('region', { name: '2곡을 모두 넘겼습니다.' })
+        expect(within(summary).getByText('다시 시작하면 지금 넘긴 곡을 빼고 새로 추천합니다.')).toBeInTheDocument()
         await waitFor(() => expect(sessionCalls()).toHaveLength(2))
         await events.click(within(summary).getByRole('button', { name: '조건 바꾸기' }))
 
-        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 1곡 있습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '오늘 디깅 1곡을 준비했습니다.' })).toBeInTheDocument()
         expect(screen.getByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
         expect(sessionCalls()).toHaveLength(2)
     })
@@ -237,7 +237,7 @@ describe('DigPage', () => {
         mockSession(READY)
         const { events, player } = renderDig()
 
-        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '디깅 시작' }))
 
         expect(playedIds(player)).toEqual([['101', true]])
@@ -418,7 +418,7 @@ describe('DigPage', () => {
         mockSession({ status: 'EMPTY', seedArtist: null, genre: null, familiarity: null, cards: [] })
         renderDig()
 
-        expect(await screen.findByRole('heading', { name: '지금은 새로 추천할 곡이 없습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '지금은 새로 추천할 곡이 없습니다' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/3')
         // 직접 고르기로 옮겨 갈 수 있도록 조건 도구는 그대로 둠
         expect(await screen.findByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
@@ -438,12 +438,12 @@ describe('DigPage', () => {
         })
         const { events } = renderDig()
 
-        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
         expect(screen.queryByRole('radiogroup', { name: '장르' })).toBeNull()
 
         await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
 
-        expect(await screen.findByRole('heading', { name: '모든 장르에서 새로운 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '모든 장르에서 새로운 1곡을 준비했습니다.' })).toBeInTheDocument()
         expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { familiarity: 'NEW' } })
         expect(screen.getByRole('radio', { name: '새로운 곡' })).toHaveAttribute('aria-checked', 'true')
         expect(screen.getByText('평가하거나 담은 적 없는 아티스트의 곡만 고릅니다.')).toBeInTheDocument()
@@ -451,13 +451,13 @@ describe('DigPage', () => {
         const genreChip = screen.getByRole('radio', { name: '재즈' })
         await events.click(genreChip)
 
-        expect(await screen.findByRole('heading', { name: '재즈 장르에서 새로운 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '재즈 장르에서 새로운 1곡을 준비했습니다.' })).toBeInTheDocument()
         expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'JAZZ', familiarity: 'NEW' } })
         expect(screen.getByRole('radio', { name: '재즈' })).toHaveFocus()
 
         await events.click(screen.getByRole('radio', { name: '친숙한 곡' }))
 
-        expect(await screen.findByRole('heading', { name: '재즈 장르에서 친숙한 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '재즈 장르에서 친숙한 1곡을 준비했습니다.' })).toBeInTheDocument()
         expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'JAZZ', familiarity: 'FAMILIAR' } })
 
         await events.click(screen.getByRole('button', { name: '디깅 시작' }))
@@ -524,18 +524,18 @@ describe('DigPage', () => {
         })
         const { events } = renderDig({ route: '/dig?genre=CLASSICAL&familiarity=familiar' })
 
-        expect(await screen.findByRole('heading', { name: '이 조건으로 고를 곡이 아직 없습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '이 조건으로 고를 곡이 아직 없습니다' })).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/dig/session', { params: { genre: 'CLASSICAL', familiarity: 'FAMILIAR' } })
         expect(await screen.findByRole('radio', { name: '클래식' })).toHaveAttribute('aria-checked', 'true')
 
         await events.click(screen.getByRole('radio', { name: '내 취향' }))
 
-        expect(await screen.findByRole('heading', { name: '오늘 준비된 곡이 2곡 있습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
         expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: {} })
 
         await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
 
-        expect(await screen.findByRole('heading', { name: '이 조건으로 고를 곡이 아직 없습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '이 조건으로 고를 곡이 아직 없습니다' })).toBeInTheDocument()
         expect(api.get).toHaveBeenLastCalledWith('/api/dig/session', { params: { genre: 'CLASSICAL', familiarity: 'FAMILIAR' } })
     })
 
@@ -567,7 +567,7 @@ describe('DigPage', () => {
         expect(await screen.findByText('잠시만 기다려 주세요.')).toBeInTheDocument()
         await act(async () => { vi.advanceTimersByTime(2600) })
 
-        expect(await screen.findByRole('heading', { name: '혁오와 비슷한 아티스트의 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '혁오와 비슷한 아티스트의 1곡을 준비했습니다.' })).toBeInTheDocument()
         expect(screen.queryByText(/다른 근거로 고른 곡/)).toBeNull()
         expect(api.get).toHaveBeenCalledTimes(2)
     })
@@ -605,7 +605,7 @@ describe('DigPage', () => {
             await act(async () => { vi.advanceTimersByTime(2600) })
         }
 
-        expect(await screen.findByRole('heading', { name: '소음발광에서 이어 들을 곡 1곡을 준비했습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '소음발광에서 이어 들을 1곡을 준비했습니다.' })).toBeInTheDocument()
         expect(screen.getByText('비슷한 아티스트 외에 다른 근거로 고른 곡도 함께 담았습니다. 곡마다 고른 이유가 적혀 있습니다.'))
             .toBeInTheDocument()
     })
@@ -614,7 +614,7 @@ describe('DigPage', () => {
         mockSession({ status: 'EMPTY', seedArtist: { name: '세이수미', itunesArtistId: 9 }, genre: null, familiarity: null, cards: [] })
         renderDig({ route: '/dig?seed=artist:9' })
 
-        expect(await screen.findByRole('heading', { name: '세이수미에서 이어 들을 곡을 아직 찾지 못했습니다.' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: '세이수미에서 이어 들을 곡을 아직 찾지 못했습니다' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
         expect(screen.queryByRole('link', { name: '선호 장르 설정' })).toBeNull()
     })
@@ -746,7 +746,7 @@ describe('DigPage', () => {
             mockWeekly({ current: { status: 'NONE' }, created: { status: 'NONE', reason: 'NOT_ENOUGH' } })
             renderDig({ route: '/dig/weekly' })
 
-            expect(await screen.findByRole('heading', { name: '이번 주 디깅을 만들 곡이 아직 부족합니다.' })).toBeInTheDocument()
+            expect(await screen.findByRole('heading', { name: '이번 주 디깅을 만들 곡이 아직 부족합니다' })).toBeInTheDocument()
             expect(screen.getByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
         })
 
@@ -755,7 +755,7 @@ describe('DigPage', () => {
             mockWeekly({ current: { status: 'NONE' }, created: forbidden })
             renderDig({ route: '/dig/weekly' })
 
-            expect(await screen.findByRole('heading', { name: '이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다.' })).toBeInTheDocument()
+            expect(await screen.findByRole('heading', { name: '이메일 인증을 마치면 이번 주 디깅을 받을 수 있습니다' })).toBeInTheDocument()
             expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull()
         })
 

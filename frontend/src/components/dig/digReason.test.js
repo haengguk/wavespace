@@ -62,7 +62,7 @@ describe('digReasonText', () => {
         expect(digReasonText({ source: 'FAN_RATING', reason: reason({ seedArtist, totalUserCount: 3 }) }))
             .toBe('불고기디스코를 좋아한 3명이 높게 평가한 곡')
         expect(digReasonText({ source: 'FAN_RATING', reason: reason({ seedArtist: { name: '까데호' }, totalUserCount: 1 }) }))
-            .toBe('까데호를 좋아한 다른 리스너가 높게 평가한 곡')
+            .toBe('까데호를 좋아한 다른 회원이 높게 평가한 곡')
         expect(digReasonText({ source: 'GENRE_CATALOG', reason: reason({ seedArtist: { name: '소음발광' }, genreLabel: 'Korean Indie' }) }))
             .toBe('소음발광과 같은 장르(Korean Indie)')
         expect(digReasonText({ source: 'GENRE_CATALOG', reason: reason({ genreLabel: '재즈' }) })).toBe('재즈 장르 곡')

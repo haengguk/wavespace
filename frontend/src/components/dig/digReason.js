@@ -92,7 +92,7 @@ function reasonText(card, picked) {
         case 'FAN_RATING': {
             if (!reason.seedArtist) return ''
             const fans = reason.totalUserCount || 0
-            const who = fans > 1 ? `${fans}명이` : '다른 리스너가'
+            const who = fans > 1 ? `${fans}명이` : '다른 회원이'
             return `${withObjectParticle(reason.seedArtist.name)} 좋아한 ${who} 높게 평가한 곡`
         }
         default:
