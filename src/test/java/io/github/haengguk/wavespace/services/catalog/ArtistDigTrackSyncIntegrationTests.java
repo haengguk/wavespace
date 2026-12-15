@@ -49,6 +49,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -307,7 +308,7 @@ class ArtistDigTrackSyncIntegrationTests {
         assertThat(digTrackIds(linked)).hasSize(1);
         verify(itunesClient, never()).lookupRecentAlbums(anyList(), any());
         assertThat(artistRepository.findByItunesArtistId(seed).orElseThrow().getLabelsCheckedAt()).isNull();
-        verify(itunesCaller, times(2)).call(any(), eq(BACKGROUND_INTERVAL));
+        assertThat(intervalsGivenToItunes()).hasSize(2).containsOnly(BACKGROUND_INTERVAL);
         // 새 아티스트 등록이 있는 비슷한 아티스트 연결에도 같은 간격을 넘김
         assertThat(intervalGivenToSimilarSync(seed).get()).isEqualTo(BACKGROUND_INTERVAL);
 
@@ -331,7 +332,7 @@ class ArtistDigTrackSyncIntegrationTests {
         // 연결 앞에서 멈춤. 앞줄이 기다리는 동안의 호출은 기본 간격
         assertThat(syncService.collectInBackground(seed, "비켜 줄 가수", () -> true)).isTrue();
         assertThat(digTrackIds(seed)).hasSize(1);
-        verify(itunesCaller).call(any(), eq(Duration.ZERO));
+        assertThat(intervalsGivenToItunes()).containsExactly(Duration.ZERO);
         verify(similarSync, never()).syncArtist(eq(seedId), any());
 
         // 연결하는 사이 앞줄이 와서 연결 뒤에서 멈춤
@@ -381,6 +382,13 @@ class ArtistDigTrackSyncIntegrationTests {
 
         verify(digOnDemand).requestForRating(eq(777L), eq("Test Artist"),
                 argThat(rating -> rating.compareTo(new BigDecimal("4.5")) == 0));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Duration> intervalsGivenToItunes() {
+        ArgumentCaptor<Supplier<Duration>> intervals = ArgumentCaptor.forClass(Supplier.class);
+        verify(itunesCaller, atLeastOnce()).call(any(), intervals.capture());
+        return intervals.getAllValues().stream().map(Supplier::get).toList();
     }
 
     @SuppressWarnings("unchecked")

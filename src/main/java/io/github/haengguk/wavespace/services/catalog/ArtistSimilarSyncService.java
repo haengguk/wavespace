@@ -92,7 +92,7 @@ public class ArtistSimilarSyncService {
         return syncArtist(artistId, () -> Duration.ZERO);
     }
 
-    // itunesInterval은 새 아티스트를 등록할 때의 iTunes 호출 간격. 도중에 바뀔 수 있어 호출할 때마다 물음
+    // itunesInterval은 새 아티스트를 등록할 때의 iTunes 호출 간격. 도중에 바뀔 수 있어 값 대신 묻는 함수로 받음
     @Transactional(propagation = Propagation.NEVER)
     public boolean syncArtist(Long artistId, Supplier<Duration> itunesInterval) {
         if (!canCollect()) {
@@ -187,7 +187,7 @@ public class ArtistSimilarSyncService {
         }
         try {
             Optional<Resolved> resolved = itunesCaller.call(
-                    () -> artistResolver.registerFromItunes(name, itunesArtistId), itunesInterval.get());
+                    () -> artistResolver.registerFromItunes(name, itunesArtistId), itunesInterval);
             return resolved.flatMap(found -> artistRepository.findByItunesArtistId(found.itunesArtistId()))
                     .map(Artist::getId)
                     .orElse(null);

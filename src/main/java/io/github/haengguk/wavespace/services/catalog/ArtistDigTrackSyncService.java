@@ -67,7 +67,7 @@ public class ArtistDigTrackSyncService {
         private int labelsChecked;
     }
 
-    // 수집 한 번의 진행 방식. itunesInterval은 도중에 바뀔 수 있어 호출할 때마다 물음
+    // 수집 한 번의 진행 방식. itunesInterval은 도중에 바뀔 수 있어 값 대신 묻는 함수로 전달
     private record Pace(boolean labels, Supplier<Duration> itunesInterval) {
 
         static final Pace FULL = new Pace(true, () -> Duration.ZERO);
@@ -294,7 +294,7 @@ public class ArtistDigTrackSyncService {
     }
 
     private <T> T itunes(Supplier<T> request, Pace pace) {
-        return itunesCaller.call(request, pace.itunesInterval().get());
+        return itunesCaller.call(request, pace.itunesInterval());
     }
 
     // 최근 앨범의 저작권 표기에서 레이블·유통사를 읽음. 기본 스토어에 앨범이 없는 아티스트만 KR 스토어로 보완.

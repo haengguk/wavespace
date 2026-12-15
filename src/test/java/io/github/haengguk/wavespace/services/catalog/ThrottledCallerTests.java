@@ -14,7 +14,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,6 +36,10 @@ class ThrottledCallerTests {
                     sleeps.add(duration);
                     nowNanos += duration.toNanos();
                 }, () -> nowNanos);
+    }
+
+    private Duration slept() {
+        return sleeps.stream().reduce(Duration.ZERO, Duration::plus);
     }
 
     private HttpClientErrorException tooManyRequests(String retryAfter) {
@@ -68,10 +78,12 @@ class ThrottledCallerTests {
         ThrottledCaller caller = caller(Duration.ofSeconds(3), 3);
 
         caller.call(() -> "batch");
-        caller.call(() -> "background", Duration.ofSeconds(6));
-        caller.call(() -> "batch");
+        caller.call(() -> "background", () -> Duration.ofSeconds(6));
+        assertThat(slept()).isEqualTo(Duration.ofSeconds(6));
 
-        assertThat(sleeps).containsExactly(Duration.ofSeconds(6), Duration.ofSeconds(3));
+        sleeps.clear();
+        caller.call(() -> "batch");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(3));
     }
 
     @Test
@@ -79,7 +91,7 @@ class ThrottledCallerTests {
         ThrottledCaller caller = caller(Duration.ofSeconds(3), 3);
 
         caller.call(() -> "first");
-        caller.call(() -> "second", Duration.ZERO);
+        caller.call(() -> "second", () -> Duration.ZERO);
 
         assertThat(sleeps).containsExactly(Duration.ofSeconds(3));
     }
@@ -94,9 +106,48 @@ class ThrottledCallerTests {
                 throw tooManyRequests("1");
             }
             return "ok";
-        }, Duration.ofSeconds(6));
+        }, () -> Duration.ofSeconds(6));
 
-        assertThat(sleeps).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(5));
+        // 재시도 대기 1초도 6초 안에 포함
+        assertThat(sleeps).startsWith(Duration.ofSeconds(1));
+        assertThat(slept()).isEqualTo(Duration.ofSeconds(6));
+    }
+
+    @Test
+    void 기다리는_도중에_급해지면_남은_대기를_기본_간격까지_줄인다() {
+        ThrottledCaller caller = caller(Duration.ofSeconds(3), 3);
+        caller.call(() -> "batch");
+        long startedAt = nowNanos;
+
+        caller.call(() -> "background", () -> nowNanos - startedAt < Duration.ofSeconds(1).toNanos()
+                ? Duration.ofSeconds(6) : Duration.ZERO);
+
+        assertThat(slept()).isEqualTo(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void 넓힌_간격을_기다리는_동안_기본_간격_호출은_막히지_않고_먼저_지나간다() throws Exception {
+        CountDownLatch waiting = new CountDownLatch(1);
+        AtomicReference<Duration> interval = new AtomicReference<>(Duration.ofMinutes(1));
+        ThrottledCaller caller = new ThrottledCaller("테스트", Duration.ZERO, Duration.ofSeconds(5), 0,
+                Duration.ofSeconds(60), duration -> {
+                    waiting.countDown();
+                    Thread.sleep(5);
+                }, System::nanoTime);
+        caller.call(() -> "first");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> background = pool.submit(() -> caller.call(() -> "background", interval::get));
+            assertThat(waiting.await(2, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(pool.submit(() -> caller.call(() -> "batch")).get(2, TimeUnit.SECONDS)).isEqualTo("batch");
+            assertThat(background).isNotDone();
+
+            interval.set(Duration.ZERO);
+            assertThat(background.get(2, TimeUnit.SECONDS)).isEqualTo("background");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

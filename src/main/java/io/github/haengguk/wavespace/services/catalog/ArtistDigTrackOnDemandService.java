@@ -42,6 +42,7 @@ public class ArtistDigTrackOnDemandService {
     // 맨 뒤가 가장 최근. 맨 뒤부터 처리하고 넘치면 맨 앞을 버림
     private final Deque<Task> background = new ArrayDeque<>();
     private Long running;
+    private boolean runningFront;
     // 뒷줄은 레이블을 건너뛰어 앞줄이 할 일이 남으므로 요청 시각을 따로 기록
     private final Map<Long, Instant> frontRequested = new HashMap<>();
     private final Map<Long, Instant> backgroundRequested = new HashMap<>();
@@ -109,20 +110,22 @@ public class ArtistDigTrackOnDemandService {
         }
         Instant now = Instant.now();
         synchronized (lock) {
-            // 뒷줄 작업이 처리하는 중이면 기록을 남기지 않음. 끝난 뒤의 다음 요청이 레이블까지 마저 모으게 함
-            if (itunesArtistId.equals(running) || find(front, itunesArtistId).isPresent()) {
+            boolean collecting = itunesArtistId.equals(running);
+            if ((collecting && runningFront) || find(front, itunesArtistId).isPresent()) {
                 return true;
             }
+            // 뒷줄이 같은 아티스트를 처리하는 중이어도 앞줄에 넣음. 하던 작업이 기본 간격으로 서두르다 비켜 주고,
+            // 앞줄이 남은 단계와 뒷줄이 건너뛴 레이블을 이어서 모음
             Optional<Task> queued = find(background, itunesArtistId);
             if (queued.isPresent()) {
                 background.remove(queued.get());
             } else {
                 if (coolingDown(frontRequested, itunesArtistId, now)) {
-                    return false;
+                    return collecting;
                 }
                 if (front.size() >= Math.max(1, properties.onDemandQueueCapacity()) || !addTurn()) {
                     log.debug("디깅 대표곡 즉시 수집 큐가 가득 차 새벽 배치로 넘깁니다.");
-                    return false;
+                    return collecting;
                 }
             }
             front.addLast(new Task(itunesArtistId, artistName, List.copyOf(neighborArtistIds)));
@@ -157,6 +160,7 @@ public class ArtistDigTrackOnDemandService {
             fromFront = !front.isEmpty();
             task = fromFront ? front.pollFirst() : background.pollLast();
             running = task.itunesArtistId();
+            runningFront = fromFront;
         }
         boolean yielded = false;
         try {
@@ -171,8 +175,8 @@ public class ArtistDigTrackOnDemandService {
         } finally {
             synchronized (lock) {
                 running = null;
-                // 비켜 준 작업은 쿨다운과 관계없이 앞줄이 빈 뒤 가장 먼저 이어 감
-                if (yielded && addTurn()) {
+                // 비켜 준 작업은 쿨다운과 관계없이 앞줄이 빈 뒤 가장 먼저 이어 감. 같은 아티스트를 앞줄이 맡았으면 다시 넣지 않음
+                if (yielded && find(front, task.itunesArtistId()).isEmpty() && addTurn()) {
                     background.addLast(task);
                 }
             }

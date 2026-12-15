@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -169,16 +171,30 @@ class ArtistDigTrackOnDemandServiceTests {
     }
 
     @Test
-    void 뒷줄이_처리하는_중에_온_앞줄_요청은_기록을_남기지_않아_끝난_뒤_다시_받아들인다() throws Exception {
-        blockWorker(20);
+    void 뒷줄이_처리하는_중인_아티스트를_화면에서_열면_서두르게_하고_앞줄이_한_번만_이어서_모은다() throws Exception {
+        onDemand = new ArtistDigTrackOnDemandService(syncService, properties(true, 20));
+        AtomicBoolean hurried = new AtomicBoolean();
+        when(syncService.collectInBackground(eq(BLOCKER), anyString(), any())).thenAnswer(invocation -> {
+            BooleanSupplier frontWaiting = invocation.getArgument(2);
+            blockerStarted.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            hurried.set(frontWaiting.getAsBoolean());
+            return frontWaiting.getAsBoolean();
+        });
+        onDemand.requestInBackground(BLOCKER, "처리 중인 가수");
+        assertThat(blockerStarted.await(2, TimeUnit.SECONDS)).isTrue();
 
-        assertThat(onDemand.request(BLOCKER, "처리 중인 가수")).isTrue();
+        assertThat(onDemand.request(BLOCKER, "처리 중인 가수", List.of(10L))).isTrue();
+        // 화면이 되물어도 한 번만 들어감
+        assertThat(onDemand.request(BLOCKER, "처리 중인 가수", List.of(10L))).isTrue();
         release.countDown();
-        awaitIdle();
-        verify(syncService, never()).collectForSeed(BLOCKER, "처리 중인 가수");
 
-        assertThat(onDemand.request(BLOCKER, "처리 중인 가수")).isTrue();
-        verify(syncService, timeout(WAIT)).collectForSeed(BLOCKER, "처리 중인 가수");
+        verify(syncService, timeout(WAIT)).collectForSeed(BLOCKER, "처리 중인 가수", List.of(10L));
+        awaitIdle();
+        assertThat(hurried).isTrue();
+        // 비켜 준 뒷줄 작업은 앞줄이 대신하므로 다시 돌지 않음
+        verify(syncService, times(1)).collectInBackground(eq(BLOCKER), anyString(), any());
+        verify(syncService, times(1)).collectForSeed(BLOCKER, "처리 중인 가수", List.of(10L));
     }
 
     @Test
