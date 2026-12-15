@@ -642,10 +642,10 @@ export default function AlbumDetailPage() {
                                         />
                                     )}
                                     {popularReviews.length > 0 && !popular.error && (
-                                        // 모바일은 가로로 넘기는 줄(다음 타일이 살짝 보이게), md부터 격자
-                                        <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 mb-scrollbar-none md:mx-0 md:grid md:scroll-px-0 md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-3">
+                                        // 좁은 폭은 가로로 넘기는 줄(다음 타일이 살짝 보이게), 세 칸이 되는 lg부터 격자. 둘뿐이면 태블릿에서 폭을 나눠 채움
+                                        <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 mb-scrollbar-none md:-mx-10 md:scroll-px-10 md:gap-4 md:px-10 lg:mx-0 lg:grid lg:scroll-px-0 lg:grid-cols-3 lg:overflow-visible lg:px-0">
                                             {popularReviews.map((review) => (
-                                                <div key={review.id} className="flex w-[84%] shrink-0 snap-start [&>article]:min-w-0 [&>article]:flex-1 md:w-auto">
+                                                <div key={review.id} className="flex w-[84%] shrink-0 snap-start md:w-[46%] md:grow lg:w-auto [&>article]:min-w-0 [&>article]:flex-1">
                                                     {renderReview(review)}
                                                 </div>
                                             ))}

@@ -47,31 +47,34 @@ export default function AvatarStack({ reviewsUrl, refreshKey, className = '' }) 
     const rest = Math.max(0, data.total - data.people.length)
 
     return (
-        <div className={`flex items-center gap-3 ${className}`}>
+        // 칸이 좁으면 이름표와 얼굴 사이에서만 줄을 바꾸고, 얼굴과 '외 N명'은 한 묶음으로 유지
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
             <span className="shrink-0 text-sm text-mb-text-2">평가한 사람</span>
-            <ul className="flex items-center">
-                {data.people.map((person, index) => {
-                    const linked = person.userId && person.username !== WITHDRAWN_NAME
-                    const to = user?.username === person.username ? '/profile' : `/users/${person.userId}`
-                    const face = <Avatar name={person.username} path={person.avatarPath} size={28} className="ring-2 ring-mb-bg" />
-                    return (
-                        <li key={person.userId ?? `${person.username}-${index}`} className={`mb-stack-item relative ${index > 0 ? '-ml-2 [@media(pointer:coarse)]:-ml-1' : ''}`}>
-                            {linked ? (
-                                <Link to={to} aria-label={`${person.username} 프로필`} className="block rounded-full">{face}</Link>
-                            ) : (
-                                <span role="img" aria-label={person.username} className="block">{face}</span>
-                            )}
-                            <span
-                                aria-hidden="true"
-                                className="mb-stack-tip pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 h-6 -translate-x-1/2 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 text-white"
-                            >
-                                {person.username}
-                            </span>
-                        </li>
-                    )
-                })}
-            </ul>
-            {rest > 0 && <span className="text-sm text-mb-text-2">외 {rest}명</span>}
+            <div className="flex items-center gap-3">
+                <ul className="flex items-center">
+                    {data.people.map((person, index) => {
+                        const linked = person.userId && person.username !== WITHDRAWN_NAME
+                        const to = user?.username === person.username ? '/profile' : `/users/${person.userId}`
+                        const face = <Avatar name={person.username} path={person.avatarPath} size={28} className="ring-2 ring-mb-bg" />
+                        return (
+                            <li key={person.userId ?? `${person.username}-${index}`} className={`mb-stack-item relative ${index > 0 ? '-ml-2 [@media(pointer:coarse)]:-ml-1' : ''}`}>
+                                {linked ? (
+                                    <Link to={to} aria-label={`${person.username} 프로필`} className="block rounded-full">{face}</Link>
+                                ) : (
+                                    <span role="img" aria-label={person.username} className="block">{face}</span>
+                                )}
+                                <span
+                                    aria-hidden="true"
+                                    className="mb-stack-tip pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 h-6 -translate-x-1/2 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 text-white"
+                                >
+                                    {person.username}
+                                </span>
+                            </li>
+                        )
+                    })}
+                </ul>
+                {rest > 0 && <span className="whitespace-nowrap text-sm text-mb-text-2">외 {rest}명</span>}
+            </div>
         </div>
     )
 }
