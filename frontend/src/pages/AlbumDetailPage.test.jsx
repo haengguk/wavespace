@@ -56,7 +56,7 @@ describe('AlbumDetailPage', () => {
         api.delete.mockReset()
     })
 
-    it('홈 탭에서는 전체 리뷰 목록을 불러오지 않고, 리뷰 탭으로 전환할 때 조회', async () => {
+    it('첫 화면에서는 전체 리뷰 목록을 불러오지 않고, 분포를 눌러 리뷰 화면을 열 때 조회', async () => {
         mockAlbumApi()
         const { events } = renderAlbum()
 
@@ -64,7 +64,7 @@ describe('AlbumDetailPage', () => {
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=likeCount'), expect.anything()))
         expect(api.get.mock.calls.some(([url]) => url.includes('sort=createdAt'))).toBe(false)
 
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=createdAt'), expect.anything()))
     })
 
@@ -86,7 +86,9 @@ describe('AlbumDetailPage', () => {
         const more = screen.getByRole('button', { name: '인기 리뷰 모두 보기' })
         expect(more.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         await events.click(more)
-        expect(screen.getByRole('tab', { name: /리뷰/ })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.queryByRole('tab')).toBeNull()
+        await events.click(await screen.findByRole('button', { name: /앨범 정보 보기/ }))
+        expect(await screen.findByRole('heading', { name: '인기 리뷰' })).toBeInTheDocument()
     })
 
     it('로그인 사용자는 히어로 별 1탭으로 즉시 평점을 기록하고 되돌리기로 취소', async () => {
@@ -283,7 +285,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         createdAt: '2026-12-01T10:00:00',
     })
 
-    // 리뷰 탭 목록(정렬이 최신순인 요청)만 별점별로 응답. 인기 리뷰(likeCount)는 기본 응답
+    // 리뷰 화면 목록(정렬이 최신순인 요청)만 별점별로 응답. 인기 리뷰(likeCount)는 기본 응답
     const mockFilteredReviews = (handler) => {
         mockAlbumApi({
             '/api/albums/2001/ratings': {
@@ -314,10 +316,9 @@ describe('AlbumDetailPage 별점 필터', () => {
             if (rating === '3.5') return { content: [], last: true }
             return { content: [albumReview(60, '전체 리뷰', 3.5)], last: true }
         })
-        const { events } = renderAlbum()
+        const { events } = renderAlbum({ route: '/albums/2001?tab=reviews' })
 
         await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
         expect(await screen.findByText('전체 리뷰')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '4.5점 2명' }))

@@ -36,7 +36,6 @@ export default function DetailSkeleton({ label, top, metaLines = 1, tools = 3 })
                 </div>
             </DetailCoverHead>
             <div className="mx-auto max-w-[1200px] px-5 md:px-10" aria-hidden="true">
-                <div className={`mt-8 h-[42px] rounded-[10px] md:mt-10 md:w-[148px] ${FILL}`} />
                 <div className="mt-8 flex h-9 items-center md:mt-10"><span className={`h-6 w-36 rounded-md ${FILL}`} /></div>
                 <div className={`mt-4 h-[150px] rounded-[18px] ${FILL}`} />
             </div>

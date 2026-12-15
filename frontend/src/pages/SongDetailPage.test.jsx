@@ -147,12 +147,12 @@ describe('SongDetailPage', () => {
         expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeChecked()
     })
 
-    it('리뷰 탭에서 인기순으로 바꾸면 sort=likes로 리뷰를 다시 조회', async () => {
+    it('리뷰 화면에서 인기순으로 바꾸면 sort=likes로 리뷰를 다시 조회', async () => {
         mockSongApi()
         const { events } = renderSong()
 
         await screen.findByRole('heading', { name: 'Yellow' })
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
         // 정렬은 화면 전환이 아니라 다른 정렬 화면과 같은 radiogroup
         expect(screen.queryByRole('tablist', { name: '리뷰 정렬' })).toBeNull()
         await events.click(within(screen.getByRole('radiogroup', { name: '리뷰 정렬' })).getByRole('radio', { name: '인기순' }))
@@ -246,7 +246,7 @@ const deferred = () => {
     return { promise, resolve, reject }
 }
 
-// 리뷰 탭 목록 요청(page·size를 params로 보내는 요청)만 가로채고 나머지는 기본 응답
+// 리뷰 화면 목록 요청(page·size를 params로 보내는 요청)만 가로채고 나머지는 기본 응답
 const mockReviewPages = (handler, overrides) => {
     mockSongApi(overrides)
     const fallback = api.get.getMockImplementation()
@@ -274,7 +274,7 @@ const SPLIT_RATINGS = {
     },
 }
 
-describe('SongDetailPage 리뷰 탭 페이지', () => {
+describe('SongDetailPage 리뷰 화면', () => {
     beforeEach(() => {
         api.get.mockReset()
         api.post.mockReset()
@@ -282,39 +282,39 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         clearListSnapshots()
     })
 
-    const openReviewsTab = async (events) => {
+    const openReviews = async (events) => {
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
     }
 
-    it('머리는 별점만 남긴 것까지 센 평가 수, 리뷰 탭은 글 있는 리뷰 수이고 목록은 hasText로 받음', async () => {
+    it('머리는 별점만 남긴 것까지 센 평가 수, 리뷰 화면 제목은 글 있는 리뷰 수이고 목록은 hasText로 받음', async () => {
         mockReviewPages(() => page([pageReview(31, '글이 있는 리뷰')], true), {
             '/api/songs/42/ratings': { data: { reviewCount: 25, writtenReviewCount: 4, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] } },
         })
         const { events } = renderSong()
 
         expect(await screen.findByText(/평가 25개/)).toBeInTheDocument()
-        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toContain('리뷰 4')
-        await openReviewsTab(events)
+        await openReviews(events)
+        expect(screen.getByRole('heading', { level: 2, name: '리뷰 4' })).toBeInTheDocument()
         expect(await screen.findByText('글이 있는 리뷰')).toBeInTheDocument()
         expect(listCalls('latest')[0]).toEqual({ page: 0, size: 20 })
     })
 
-    it('홈 탭에서는 리뷰 탭 목록을 받지 않고 탭을 열 때 받음', async () => {
+    it('첫 화면에서는 리뷰 화면 목록을 받지 않고 모두 보기로 열 때 받음', async () => {
         mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
         const { events } = renderSong()
 
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
         expect(await screen.findByText('명곡')).toBeInTheDocument()
         expect(listCalls('latest')).toEqual([])
-        await openReviewsTab(events)
+        await openReviews(events)
         expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
         expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }])
     })
 
-    it("'모두 보기'는 인기 리뷰 카드 바로 위에 있고 리뷰 탭을 엶", async () => {
+    it("탭 없이 '모두 보기'가 인기 리뷰 카드 바로 위에서 리뷰 화면을 열고, '곡 정보 보기'로 돌아옴", async () => {
         mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
-        const { events } = renderSong()
+        const { events, getLocation } = renderSong()
 
         const card = await screen.findByText('명곡')
         const more = screen.getByRole('button', { name: '인기 리뷰 모두 보기' })
@@ -324,16 +324,37 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         expect(more.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(screen.queryByRole('button', { name: '평가 및 리뷰 모두 보기' })).toBeNull()
 
+        expect(screen.queryByRole('tab')).toBeNull()
+
         await events.click(more)
-        expect(screen.getByRole('tab', { name: /리뷰/ })).toHaveAttribute('aria-selected', 'true')
         expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews')
+
+        await events.click(screen.getByRole('button', { name: /곡 정보 보기/ }))
+        expect(await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })).toBeInTheDocument()
+        expect(getLocation().search).toBe('')
     })
 
-    it('리뷰 탭 주소로 바로 들어오면 목록을 받음', async () => {
+    it('리뷰 화면에서 로그인하러 가면 첫 화면에서 열었다는 표시는 넘기지 않음', async () => {
         mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
-        renderSong({ route: '/songs/1001?tab=reviews' })
+        const { events, getLocation } = renderSong()
+        await openReviews(events)
+        await screen.findByText('첫 페이지 리뷰')
+
+        const ratingGroup = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        await events.click(within(ratingGroup).getByRole('radio', { name: '3.5점' }))
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from).toMatchObject({ pathname: '/songs/1001', search: '?tab=reviews', state: null })
+    })
+
+    it('?tab=reviews 주소로 바로 들어오면 목록을 받고, 돌아갈 기록이 없어도 곡 정보로 나갈 수 있음', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events, getLocation } = renderSong({ route: '/songs/1001?tab=reviews' })
 
         expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: /곡 정보 보기/ }))
+        expect(await screen.findByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
+        expect(getLocation().search).toBe('')
     })
 
     it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
@@ -343,7 +364,7 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
             : second.promise))
         const { events } = renderSong()
 
-        await openReviewsTab(events)
+        await openReviews(events)
         expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
 
@@ -365,7 +386,7 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         })
         const { events } = renderSong()
 
-        await openReviewsTab(events)
+        await openReviews(events)
         await events.click(await screen.findByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('최신순 둘째 리뷰')).toBeInTheDocument()
 
@@ -389,7 +410,7 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         })
         const { events } = renderSong()
 
-        await openReviewsTab(events)
+        await openReviews(events)
         await events.click(await screen.findByRole('button', { name: '더 보기' }))
 
         expect(await screen.findByText('리뷰를 더 불러오지 못했습니다.')).toBeInTheDocument()
@@ -407,11 +428,11 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview, listenCount: 0 } },
     })
 
-    it('별점만 남긴 평가는 리뷰 탭에 카드로 세우지 않고 감상을 더하라고 안내', async () => {
+    it('별점만 남긴 평가는 리뷰 화면에 카드로 세우지 않고 감상을 더하라고 안내', async () => {
         mockReviewPages(() => page([], true), withMine({ id: 9, rating: 4, headline: '', comment: '', username: 'me' }))
         const { events } = renderSong({ user: { id: 1, username: 'me' } })
 
-        await openReviewsTab(events)
+        await openReviews(events)
         expect(await screen.findByText('남긴 별점에 감상을 더하면 첫 리뷰가 됩니다.')).toBeInTheDocument()
         expect(screen.queryByRole('article')).toBeNull()
         expect(screen.queryByText('내 리뷰')).toBeNull()
@@ -423,7 +444,7 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         mockReviewPages(() => page([pageReview(31, '남이 쓴 리뷰'), mine], true), withMine(mine))
         const { events } = renderSong({ user: { id: 1, username: 'me' } })
 
-        await openReviewsTab(events)
+        await openReviews(events)
         await screen.findByText('남이 쓴 리뷰')
         const cards = screen.getAllByRole('article')
         expect(cards).toHaveLength(2)
@@ -453,7 +474,7 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         })
         const { events } = renderSong({ user: { id: 1, username: 'me' } })
 
-        await openReviewsTab(events)
+        await openReviews(events)
         expect(await screen.findByText('리뷰 셋')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('리뷰 하나')).toBeInTheDocument()
@@ -482,7 +503,7 @@ describe('SongDetailPage 별점 필터', () => {
         clearListSnapshots()
     })
 
-    it('홈 분포에서 별점을 누르면 그 별점만 서버에서 첫 페이지부터 받고 더 보기도 그 안에서 이어 받으며, 해제하면 전체로 돌아감', async () => {
+    it('첫 화면 분포에서 별점을 누르면 그 별점만 서버에서 첫 페이지부터 받고 더 보기도 그 안에서 이어 받으며, 해제하면 전체로 돌아감', async () => {
         mockReviewPages((sort, pageNumber, rating) => {
             if (rating === '4') {
                 return pageNumber === 0
@@ -497,7 +518,7 @@ describe('SongDetailPage 별점 필터', () => {
         await events.click(await screen.findByRole('button', { name: '4점 10명' }))
 
         expect(await screen.findByText('4점 첫 리뷰')).toBeInTheDocument()
-        expect(screen.getByRole('tab', { name: /리뷰/, selected: true })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /곡 정보 보기/ })).toBeInTheDocument()
         expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('4점 둘째 리뷰')).toBeInTheDocument()
@@ -507,7 +528,7 @@ describe('SongDetailPage 별점 필터', () => {
         expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
         expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
         expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
-        // 홈의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
+        // 첫 화면의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
         expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&hasText=true&sort=likes&size=20')).toHaveLength(1)
     })
 
@@ -518,7 +539,7 @@ describe('SongDetailPage 별점 필터', () => {
         const { events } = renderSong()
 
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
         await events.click(await screen.findByRole('button', { name: '3점 15명' }))
 
         expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
@@ -544,7 +565,7 @@ describe('SongDetailPage 별점 필터', () => {
         const { events } = renderSong()
 
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
         await events.click(await screen.findByRole('button', { name: '4점 10명' }))
         await events.click(screen.getByRole('button', { name: '3점 15명' }))
         expect(await screen.findByText('3점 리뷰')).toBeInTheDocument()
