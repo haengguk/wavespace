@@ -8,7 +8,7 @@ import UnsavedDialog from '../components/content/UnsavedDialog'
 import ListBannerPicker from '../components/lists/ListBannerPicker'
 import ListMusicPicker from '../components/lists/ListMusicPicker'
 import { itemKey, TYPE_LABEL } from '../components/lists/listItemUtils'
-import { BackButton, EmptyState, ErrorNotice, Skeleton, SOFT_FIELD_CLASS, SubjectArt, SubmitButton, Tabs, tabPanelProps } from '../components/ui'
+import { BackButton, EmptyState, ErrorNotice, Skeleton, SOFT_FIELD_CLASS, SubjectArt, SubmitButton, Switch, Tabs, tabPanelProps } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { prepareBannerBlob } from '../utils/bannerImage'
@@ -156,22 +156,7 @@ function SwitchOption({ id, label, checked, onChange, help, helpId }) {
         <div className="relative flex min-h-12 items-center">
             <label htmlFor={id} className="min-w-0 cursor-pointer text-body text-mb-text">{label}</label>
             {help && <HelpTip id={helpId} label={label} text={help} />}
-            {/* 투명한 실제 체크박스를 스위치 위에 겹쳐 44px 눌림 영역과 키보드 조작을 그대로 씀 */}
-            <span className="relative ml-auto flex h-11 w-14 shrink-0 items-center justify-end">
-                <input
-                    id={id}
-                    type="checkbox"
-                    role="switch"
-                    checked={checked}
-                    onChange={(event) => onChange(event.target.checked)}
-                    aria-describedby={help ? helpId : undefined}
-                    className="peer absolute inset-0 z-[1] m-0 h-full w-full cursor-pointer appearance-none opacity-0"
-                />
-                <span
-                    aria-hidden="true"
-                    className="relative h-7 w-[46px] rounded-full bg-[var(--mb-fill-deep)] transition-colors duration-200 after:absolute after:left-0.5 after:top-0.5 after:h-6 after:w-6 after:rounded-full after:bg-white after:transition-transform after:duration-[var(--mb-spring-lead-time)] after:ease-[var(--mb-spring-lead)] after:content-[''] peer-checked:bg-mb-accent peer-checked:after:translate-x-[18px] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-mb-accent"
-                />
-            </span>
+            <Switch id={id} checked={checked} onChange={onChange} aria-describedby={help ? helpId : undefined} className="ml-auto" />
         </div>
     )
 }
