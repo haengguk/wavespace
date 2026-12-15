@@ -1,20 +1,13 @@
 import { LayoutGrid, List } from 'lucide-react'
 import { FilterBar, Select } from '../ui'
-import { ITEM_SORTS, ITEM_TYPES, genreValueOf } from './listItemUtils'
+import { ITEM_SORTS, ITEM_TYPES, genreValueOf, yearLabel } from './listItemUtils'
 
 const toOptions = (items) => items.map((item) => ({ value: item.key, label: item.label }))
 
 const SORT_OPTIONS = toOptions(ITEM_SORTS)
 const TYPE_OPTIONS = toOptions(ITEM_TYPES)
 
-// 연대마다 '연대 전체' 다음에 그 안의 연도를 최근 순으로 이어 붙인 한 줄 목록
-const yearOptionsOf = (years) => [
-    { value: '', label: '전체' },
-    ...years.flatMap(({ decade, years: decadeYears }) => [
-        { value: `${decade}s`, label: `${decade}년대 전체` },
-        ...decadeYears.map((year) => ({ value: String(year), label: `${year}년` })),
-    ]),
-]
+const withAll = (options) => [{ value: '', label: '전체' }, ...options]
 
 const VIEWS = [
     { key: 'grid', label: '격자로 보기', icon: <LayoutGrid className="h-5 w-5" aria-hidden="true" /> },
@@ -32,7 +25,7 @@ export default function ListToolbar({ filters, genres, years, onChange, onReset,
                     variant="filter"
                     label="장르"
                     value={genreValueOf(genres, filters.genre)}
-                    options={[{ value: '', label: '전체' }, ...genres]}
+                    options={withAll(genres)}
                     onChange={(value) => onChange('genre', value)}
                     disabled={genres.length === 0}
                 />
@@ -40,8 +33,9 @@ export default function ListToolbar({ filters, genres, years, onChange, onReset,
                     variant="filter"
                     label="발매 연도"
                     value={filters.year}
-                    display={filters.year.endsWith('s') ? `${filters.year.slice(0, -1)}년대` : undefined}
-                    options={yearOptionsOf(years)}
+                    // 예전 주소의 '2018'처럼 목록에 없는 값도 글자로 보임
+                    display={filters.year ? yearLabel(filters.year) : undefined}
+                    options={withAll(years)}
                     onChange={(value) => onChange('year', value)}
                     disabled={years.length === 0}
                 />

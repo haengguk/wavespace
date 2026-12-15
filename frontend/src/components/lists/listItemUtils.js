@@ -1,3 +1,4 @@
+import { NEWEST_SINGLE_YEAR_FLOOR } from '../../utils/filterOptions'
 import { genreLabel } from '../../utils/genreLabel'
 
 export const TYPE_LABEL = { SONG: '곡', ALBUM: '앨범', ARTIST: '아티스트' }
@@ -103,16 +104,12 @@ export function genreOptions(items) {
 // 주소의 장르가 합쳐진 줄의 다른 이름이어도 그 줄이 골라진 것으로 보이게
 export const genreValueOf = (options, genre) => options.find((option) => option.label === genreLabel(genre))?.value ?? genre
 
-// 이 리스트에 있는 연대와 그 안의 연도, 최근 순
+// '2024' → '2024년', '2010s' → '2010년대'
+export const yearLabel = (year) => (year.endsWith('s') ? `${year.slice(0, -1)}년대` : `${year}년`)
+
+// 이 리스트에 있는 발매 시기만 최근 순. 순위·리뷰의 발매 연도와 같이 최근은 한 해씩, 그 앞은 연대로 묶음
 export function yearOptions(items) {
-    const decades = new Map()
-    items.forEach((item) => {
-        if (!item.releaseYear) return
-        const decade = Math.floor(item.releaseYear / 10) * 10
-        if (!decades.has(decade)) decades.set(decade, new Set())
-        decades.get(decade).add(item.releaseYear)
-    })
-    return [...decades.entries()]
-        .sort((a, b) => b[0] - a[0])
-        .map(([decade, years]) => ({ decade, years: [...years].sort((a, b) => b - a) }))
+    const years = [...new Set(items.map((item) => item.releaseYear).filter(Boolean))].sort((a, b) => b - a)
+    const values = years.map((year) => (year >= NEWEST_SINGLE_YEAR_FLOOR ? String(year) : `${Math.floor(year / 10) * 10}s`))
+    return [...new Set(values)].map((value) => ({ value, label: yearLabel(value) }))
 }

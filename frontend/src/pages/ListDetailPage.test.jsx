@@ -223,7 +223,7 @@ describe('ListDetailPage 정렬과 필터', () => {
         const { events, getLocation } = open('?sort=title')
 
         await events.click(await screen.findByRole('combobox', { name: '발매 연도 전체' }))
-        await events.click(screen.getByRole('option', { name: '2010년대 전체' }))
+        await events.click(screen.getByRole('option', { name: '2010년대' }))
         expect(getLocation().search).toBe('?sort=title&year=2010s')
         expect(screen.getByRole('combobox', { name: '발매 연도 2010년대' })).toHaveClass('bg-mb-accent')
         expect(screen.getByText('3개 중 2개')).toHaveAttribute('role', 'status')

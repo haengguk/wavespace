@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { targetPath, targetTypeLabel } from '../../utils/listenTarget'
-import { arrangeItems, genreOptions, genreValueOf, itemPath, itemSub } from './listItemUtils'
+import { arrangeItems, genreOptions, genreValueOf, itemPath, itemSub, yearLabel, yearOptions } from './listItemUtils'
 
 const artist = { type: 'ARTIST', itunesId: 123, title: 'Sigur Rós', artist: null, position: 2, releaseYear: null, genre: null }
 const song = { type: 'SONG', itunesId: 9, title: '곡', artist: '가수', position: 1, releaseYear: 2020, genre: 'Pop' }
@@ -37,5 +37,27 @@ describe('리스트 장르 필터', () => {
         expect(pick('Blues')).toEqual([2, 5, 6])
         expect(genreValueOf(genreOptions(items), 'Alternative')).toBe('Indie Rock')
         expect(genreValueOf(genreOptions(items), '')).toBe('')
+    })
+})
+
+describe('리스트 발매 연도 필터', () => {
+    const items = [2000, 2018, 2024, null, 2014, 2002, 2020, 2018].map((releaseYear, index) => ({ ...song, itunesId: index, position: index, releaseYear }))
+    const pick = (year) => arrangeItems(items, { sort: 'order', type: '', genre: '', year }).map(({ releaseYear }) => releaseYear)
+
+    it('순위·리뷰처럼 2020년부터는 한 해씩, 그 앞은 연대로만 최근 순', () => {
+        expect(yearOptions(items)).toEqual([
+            { value: '2024', label: '2024년' },
+            { value: '2020', label: '2020년' },
+            { value: '2010s', label: '2010년대' },
+            { value: '2000s', label: '2000년대' },
+        ])
+        expect(yearOptions([{ ...song, releaseYear: null }])).toEqual([])
+    })
+
+    it('연대와 한 해로 거르고, 목록에 없는 예전 주소의 연도도 그대로 거름', () => {
+        expect(pick('2010s')).toEqual([2018, 2014, 2018])
+        expect(pick('2024')).toEqual([2024])
+        expect(pick('2018')).toEqual([2018, 2018])
+        expect(yearLabel('2018')).toBe('2018년')
     })
 })

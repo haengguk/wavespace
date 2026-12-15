@@ -1,5 +1,5 @@
 const FIRST_DECADE = 1960
-const NEWEST_SINGLE_YEAR_FLOOR = 2020
+export const NEWEST_SINGLE_YEAR_FLOOR = 2020
 
 // 최근 몇 해는 한 해씩, 그 앞은 연대로 묶음. 값은 'y2024' · 'd1990' 꼴
 function yearOptions() {
