@@ -181,7 +181,7 @@ public class DigFeedbackService {
             case FRIEND_RATING -> friendRating(userId, song, request.viaUserId());
             case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
             case LABEL_MATE -> labelMate(song, request.seedArtistId()).withSeedKind(request.seedKind());
-            case FAN_RATING -> fanRating(userId, song, request.seedArtistId());
+            case FAN_RATING -> fanRating(userId, song, request.seedArtistId()).withSeedKind(request.seedKind());
             case TASTE_NEIGHBOR -> tasteNeighbor(userId, song, request.viaUserId());
             case GENRE_CATALOG -> genreCatalog(song, request.seedArtistId()).withSeedKind(request.seedKind());
             case GENRE_TOP, GENRE_CHART, CHART -> Origin.sourceOnly(source);

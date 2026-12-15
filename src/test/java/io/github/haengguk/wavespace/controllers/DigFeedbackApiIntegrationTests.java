@@ -313,6 +313,8 @@ class DigFeedbackApiIntegrationTests {
         assertOrigin(me, fanSong, "FAN_RATING", "\"seedArtistId\":" + seedItunes, "FAN_RATING", seedArtist, null,
                 null);
         assertOrigin(me, myOwnSong, "FAN_RATING", "\"seedArtistId\":" + seedItunes, null, null, null, null);
+        assertSeed(me, fanSong, "FAN_RATING", seedItunes, "SEED", seedArtist, "SEED");
+        assertSeed(me, myOwnSong, "FAN_RATING", seedItunes, "SEED", null, null);
     }
 
     @Test
