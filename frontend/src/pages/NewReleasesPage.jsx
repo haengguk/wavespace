@@ -129,10 +129,10 @@ function weekGroups(items, today) {
 function ReleaseGrid({ items, sort, today }) {
     if (sort !== 'latest') return <ReleaseCards items={items} />
     return (
-        <div className="space-y-11 md:space-y-14">
+        <div className="space-y-11 pt-2 md:space-y-14 md:pt-3">
             {weekGroups(items, today).map((group) => (
                 <section key={group.weeks} aria-label={weekLabel(group.weeks)}>
-                    <SectionHeader title={weekLabel(group.weeks)} />
+                    <SectionHeader small title={weekLabel(group.weeks)} />
                     <ReleaseCards items={group.items} />
                 </section>
             ))}
