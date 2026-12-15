@@ -70,12 +70,15 @@ function AmbientGlow({ glow }) {
     )
 }
 
+// 광원이 가장 짙을 때(평가한 표지가 무채색 차콜, 22%)도 위를 지나는 보조 글자가 4.5:1을 지키도록 온보딩 안에서만 한 단계 진한 회색
+const GLOW_TEXT_2 = '[--mb-text-2:color-mix(in_srgb,var(--mb-ink)_30%,var(--mb-ink-2))]'
+
 // 저장 실패는 긴 본문 끝이 아니라 하단 고정 막대 안, '다음' 단추 바로 위에 표시.
 // 막대가 오류 두 줄만큼 높아지므로 본문 아래 여백도 그만큼 늘려 마지막 내용이 막대에 가리지 않도록 방지
 export default function OnboardingLayout({ step, singleStep = false, onPrev, onNext, nextLabel, busy, error, laterLabel = '나중에 하기', onLater, glow = ['#e8e8ed', '#e8e8ed'], children }) {
     return (
         <div
-            className={`relative ${error
+            className={`relative ${GLOW_TEXT_2} ${error
                 ? 'pb-[calc(144px+env(safe-area-inset-bottom))] sm:pb-[calc(160px+env(safe-area-inset-bottom))]'
                 : 'pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))]'}`}
         >
