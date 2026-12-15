@@ -27,8 +27,8 @@ import { preloadCommandPalette } from '../search/paletteLoader'
 const NAV_LINKS = [
     { name: '리뷰', path: '/reviews' },
     { name: '리스트', path: '/lists' },
-    { name: '공연', path: '/concerts' },
     { name: '커뮤니티', path: '/community', also: '/board/' },
+    { name: '공연', path: '/concerts' },
 ]
 // 회원 목록과 관리 화면은 상단 메뉴 줄 대신 프로필 메뉴(데스크톱)와 메뉴 시트(모바일)
 const MEMBERS_LINK = { name: '회원', path: '/members' }

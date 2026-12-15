@@ -195,7 +195,7 @@ describe('Navbar', () => {
 
         const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
         const items = within(nav).getAllByRole('link')
-        expect(items.map((item) => item.textContent)).toEqual(['리뷰', '리스트', '공연', '커뮤니티'])
+        expect(items.map((item) => item.textContent)).toEqual(['리뷰', '리스트', '커뮤니티', '공연'])
         items.forEach((item) => expect(item).toHaveClass('h-11'))
         expect(within(nav).getByRole('button', { name: '음악' })).toHaveClass('h-11')
         const trigger = screen.getAllByRole('button').find((button) => button.textContent.includes('음악, 회원, 리스트 검색'))
