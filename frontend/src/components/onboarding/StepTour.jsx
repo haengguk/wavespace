@@ -74,7 +74,7 @@ function ReviewShowcase({ cover }) {
             <div className="flex min-w-0 flex-1 items-start gap-4">
                 {cover && <img src={big(cover)} alt="" className="h-24 w-24 shrink-0 -rotate-3 rounded-xl object-cover shadow-lg md:h-28 md:w-28" />}
                 <div className="min-w-0 flex-1">
-                    <p className="text-[32px] font-bold leading-none tabular-nums text-mb-text">4.3</p>
+                    <p className="text-display-sm font-bold leading-none tabular-nums text-mb-text">4.3</p>
                     <RatingStars value={4.3} size="sm" className="mt-1.5" />
                     <SampleHistogram />
                 </div>
@@ -99,7 +99,7 @@ function PostShowcase({ song }) {
                     <img src={big(song.imageUrl)} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-mb-text">{song.title}</p>
-                        <p className="truncate text-xs text-mb-text-2">{song.artist} · 곡</p>
+                        <p className="truncate text-sm text-mb-text-2">{song.artist} · 곡</p>
                     </div>
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mb-text text-white">
                         <Play className="h-3.5 w-3.5 translate-x-px fill-current" />
