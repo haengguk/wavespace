@@ -12,7 +12,7 @@ import { formatRating } from '../utils/rating'
 import { returnPath, returnState } from '../utils/resumeRating'
 import { oauthErrorMessage } from '../utils/socialLogin'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import { OPERATOR, operatorValue } from '../legal/operator'
+import { CONTACT_EMAIL, operatorValue } from '../legal/contact'
 
 const NOTICE_TEXT = {
     passwordChanged: '비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.',
@@ -22,7 +22,7 @@ const NOTICE_TEXT = {
 const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 
 // 정지 안내 뒤에 붙이는 문의 경로. 운영자 연락처는 개인정보처리방침·푸터와 같은 값
-const SUSPENSION_CONTACT = `문의: ${operatorValue(OPERATOR.contactEmail, '연락처')}`
+const SUSPENSION_CONTACT = `문의: ${operatorValue(CONTACT_EMAIL, '연락처')}`
 
 export default function LoginPage() {
     useDocumentTitle('로그인')

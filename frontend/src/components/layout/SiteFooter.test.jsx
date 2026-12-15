@@ -7,7 +7,8 @@ import { OPEN_SHORTCUTS_EVENT } from '../../utils/shortcuts'
 import SiteFooter from './SiteFooter'
 
 // 테스트 설정(css: false)이 CSS 가져오기(?raw 포함)를 비우므로 원문을 직접 읽음
-const INDEX_CSS = readFileSync(resolve(import.meta.dirname, '../../index.css'), 'utf8')
+const source = (path) => readFileSync(resolve(import.meta.dirname, path), 'utf8')
+const INDEX_CSS = source('../../index.css')
 
 describe('SiteFooter', () => {
     afterEach(() => vi.restoreAllMocks())
@@ -39,6 +40,13 @@ describe('SiteFooter', () => {
         await events.click(shortcuts)
         expect(opened).toHaveBeenCalledTimes(1)
         window.removeEventListener(OPEN_SHORTCUTS_EVENT, opened)
+    })
+
+    // 푸터는 모든 화면의 첫 JS에 들어감
+    it('운영자 정보(전화번호 포함)를 통째로 불러오지 않고 공개 연락처만 씀', () => {
+        expect(source('./SiteFooter.jsx')).not.toContain('legal/operator')
+        expect(source('../../legal/contact.js')).not.toMatch(/\d{2,3}-\d{3,4}-\d{4}/)
+        expect(source('../../legal/contact.js')).not.toContain("from './operator'")
     })
 
     it('온보딩 화면에서는 그리지 않음', () => {

@@ -1,9 +1,11 @@
+import { CONTACT_EMAIL, RIGHTS_CONTACT_EMAIL } from './contact'
+
 // 약관·개인정보처리방침에 들어가는 운영자 정보. 비어 있으면 화면에 "[입력 필요]"로 표시
 export const OPERATOR = {
     name: '송형욱',
-    contactEmail: 'guddnrb14@naver.com',
+    contactEmail: CONTACT_EMAIL,
     privacyOfficer: '송형욱 (연락처 010-7334-6899)',
-    rightsContactEmail: 'guddnrb14@naver.com',
+    rightsContactEmail: RIGHTS_CONTACT_EMAIL,
     effectiveDate: '2026년 12월 9일',
     retentionAfterWithdrawal: '탈퇴 후 법령에 따라 별도로 보존하는 개인정보는 없습니다.',
     // Oracle Cloud 계정의 계약 법인명과 그 개인정보 문의처
@@ -17,6 +19,4 @@ export const OPERATOR = {
     googleProfileNote: '구글 로그인 시 함께 전달되는 이름과 프로필 사진은 저장하지 않으며, 계정 고유 식별자(sub)와 이메일 주소만 사용합니다.',
 }
 
-export const PLACEHOLDER = '[입력 필요]'
-
-export const operatorValue = (value, label) => (value ? value : `${PLACEHOLDER} ${label}`)
+export { PLACEHOLDER, operatorValue } from './contact'

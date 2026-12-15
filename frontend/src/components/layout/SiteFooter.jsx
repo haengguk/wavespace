@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { SITE_NAME } from '../../brand'
-import { OPERATOR, operatorValue } from '../../legal/operator'
+import { RIGHTS_CONTACT_EMAIL, operatorValue } from '../../legal/contact'
 import { openShortcutsDialog } from '../../utils/shortcuts'
 import { KOPIS_ATTRIBUTION } from '../../utils/concert'
 
@@ -17,7 +17,7 @@ const NOTICES = [
     '곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.',
     `공연 정보 ${KOPIS_ATTRIBUTION}`,
     '세트리스트는 setlist.fm에서 제공합니다.',
-    `권리 침해 신고: ${operatorValue(OPERATOR.rightsContactEmail, '연락처')}`,
+    `권리 침해 신고: ${operatorValue(RIGHTS_CONTACT_EMAIL, '연락처')}`,
 ]
 
 // 기관 이름은 '(재)' 뒤나 글자 사이에서 갈라지지 않고 통째로 다음 줄로
