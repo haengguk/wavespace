@@ -463,6 +463,115 @@ class DigSessionApiIntegrationTests {
     }
 
     @Test
+    void 두_곡을_넘긴_아티스트는_친구_평가로도_나오지_않고_한_곡만_넘겼거나_담은_목록에서_뺀_것이면_나온다() throws Exception {
+        User me = user("dig-rest");
+        User friend = user("dig-rest-friend");
+        follow(me, friend);
+        charts(12);
+        long resting = friendSong(friend, "두 곡 넘긴 가수의 곡");
+        skips(me, resting, 20, 5);
+        long skippedOnce = friendSong(friend, "한 곡 넘긴 가수의 곡");
+        skips(me, skippedOnce, 5);
+        long removedFromSaved = friendSong(friend, "담은 목록에서 뺀 가수의 곡");
+        long itunesArtistId = itunesArtistOf(removedFromSaved);
+        // 담은 곡 목록의 [빼기]는 출처 없이 저장됨
+        feedback(me, song(itunesArtistId, "뺀 곡 1"), "SKIP", LocalDateTime.now().minusDays(5));
+        feedback(me, song(itunesArtistId, "뺀 곡 2"), "SKIP", LocalDateTime.now().minusDays(4));
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards).hasSize(12).containsKeys(trackIdOf(skippedOnce), trackIdOf(removedFromSaved))
+                .doesNotContainKey(trackIdOf(resting));
+    }
+
+    @Test
+    void 마지막으로_넘긴_지_30일이_지났거나_90일_안에_넘긴_곡이_하나뿐이면_다시_나온다() throws Exception {
+        User me = user("dig-rest-over");
+        User friend = user("dig-rest-over-friend");
+        follow(me, friend);
+        charts(12);
+        long rested = friendSong(friend, "다 쉰 가수의 곡");
+        skips(me, rested, 45, 31);
+        long stillResting = friendSong(friend, "아직 쉬는 가수의 곡");
+        skips(me, stillResting, 45, 29);
+        long oldSkip = friendSong(friend, "오래전에 넘긴 가수의 곡");
+        skips(me, oldSkip, 91, 5);
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards).hasSize(12).containsKeys(trackIdOf(rested), trackIdOf(oldSkip))
+                .doesNotContainKey(trackIdOf(stillResting));
+    }
+
+    @Test
+    void 담기_높은_평가_최애_나중에_듣기_중_하나라도_있으면_거듭_넘겨도_쉬지_않는다() throws Exception {
+        User me = user("dig-rest-liked");
+        User friend = user("dig-rest-liked-friend");
+        follow(me, friend);
+        charts(12);
+        long saved = friendSong(friend, "담은 가수의 곡");
+        feedback(me, song(itunesArtistOf(saved), "담은 곡"), "SAVE", LocalDateTime.now().minusDays(200));
+        long rated = friendSong(friend, "높게 평가한 가수의 곡");
+        review(me, song(itunesArtistOf(rated), "4점을 준 곡"), 8, LocalDateTime.now().minusDays(200));
+        long picked = friendSong(friend, "최애 가수의 곡");
+        jdbc.update("INSERT INTO profile_picks (user_id, position, song_id, created_at) VALUES (?, 1, ?, LOCALTIMESTAMP)",
+                me.getId(), song(itunesArtistOf(picked), "최애 곡"));
+        long later = friendSong(friend, "나중에 들을 가수의 곡");
+        listenLater(me, song(itunesArtistOf(later), "나중에 들을 곡"), LocalDateTime.now().minusDays(200));
+        long lukewarm = friendSong(friend, "3.5점을 준 가수의 곡");
+        review(me, song(itunesArtistOf(lukewarm), "3.5점을 준 곡"), 7, LocalDateTime.now().minusDays(200));
+        for (long songId : List.of(saved, rated, picked, later, lukewarm)) {
+            skips(me, songId, 10, 5);
+        }
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards).hasSize(12)
+                .containsKeys(trackIdOf(saved), trackIdOf(rated), trackIdOf(picked), trackIdOf(later))
+                .doesNotContainKey(trackIdOf(lukewarm));
+        jdbc.update("DELETE FROM profile_picks WHERE user_id = ?", me.getId());
+    }
+
+    @Test
+    void 쉬는_아티스트뿐이면_판을_비우지_않고_여러_출처에_겹쳐도_한_아티스트는_한_곡만_낸다() throws Exception {
+        User me = user("dig-rest-only");
+        User friend = user("dig-rest-only-friend");
+        follow(me, friend);
+        List<Long> artists = new ArrayList<>();
+        for (int index = 1; index <= 3; index++) {
+            long byFriend = friendSong(friend, "친구가 평가한 곡 " + index);
+            chart(song(itunesArtistOf(byFriend), "차트에도 있는 곡 " + index));
+            skips(me, byFriend, 10, 5);
+            artists.add(itunesArtistOf(byFriend));
+        }
+
+        JsonNode body = session(me, "");
+
+        assertThat(body.get("status").asText()).isEqualTo("READY");
+        assertThat(body.get("cards")).extracting(card -> card.at("/song/itunesArtistId").asLong())
+                .containsExactlyInAnyOrderElementsOf(artists);
+    }
+
+    @Test
+    void 아티스트_시드_세션에서는_거듭_넘긴_아티스트도_쉬지_않는다() throws Exception {
+        User me = user("dig-rest-seed-session");
+        long seedItunes = IDS.incrementAndGet();
+        long seed = settledSeed(seedItunes, "고른 가수");
+        // 12장보다 많아야 쉬는 아티스트가 맨 뒤로 밀리는지 구분됨. 이어진 10명에 같은 장르 곡을 더함
+        List<Long> tracks = similarTracks(seed, 10, 1);
+        String genre = "Rest Genre " + seedItunes;
+        songWithGenre(seedItunes, "시드 곡", genre);
+        for (int index = 0; index < 12; index++) {
+            songWithGenre(IDS.incrementAndGet(), "같은 장르 곡 " + index, genre);
+        }
+        long skipped = jdbc.queryForObject("SELECT id FROM songs WHERE itunes_track_id = ?", Long.class,
+                tracks.get(0));
+        skips(me, skipped, 10, 5);
+
+        assertThat(cardsByTrackId(session(me, "?seed=artist:" + seedItunes))).containsKey(tracks.get(0));
+    }
+
+    @Test
     void 이미_판단한_곡과_그_다른_판본_최근에_넘긴_곡_내린_곡은_빠지고_한_아티스트는_한_곡만_나온다() throws Exception {
         User me = user("dig-exclude");
         User other = user("dig-other");
@@ -1011,6 +1120,33 @@ class DigSessionApiIntegrationTests {
             digTrack(similar, songId, 1);
             return trackIdOf(songId);
         }).toList();
+    }
+
+    private void charts(int count) {
+        for (int index = 1; index <= count; index++) {
+            chartSong("차트 곡 " + index);
+        }
+    }
+
+    // 팔로우한 사람이 최근에 높게 평가한, 처음 보는 아티스트의 곡
+    private long friendSong(User friend, String title) {
+        long songId = song(IDS.incrementAndGet(), title);
+        review(friend, songId, 9, LocalDateTime.now().minusDays(3));
+        return songId;
+    }
+
+    // 그 곡의 아티스트가 낸 다른 곡들을 daysAgo일 전에 하나씩 넘긴 기록
+    private void skips(User user, long songId, int... daysAgo) {
+        for (int days : daysAgo) {
+            long skipped = song(itunesArtistOf(songId), "넘긴 곡 " + days);
+            feedback(user, skipped, "SKIP", LocalDateTime.now().minusDays(days));
+            jdbc.update("UPDATE dig_feedback SET source = 'SIMILAR_ARTIST' WHERE user_id = ? AND song_id = ?",
+                    user.getId(), skipped);
+        }
+    }
+
+    private long itunesArtistOf(long songId) {
+        return jdbc.queryForObject("SELECT itunes_artist_id FROM songs WHERE id = ?", Long.class, songId);
     }
 
     private void listenLater(User user, long songId, LocalDateTime createdAt) {

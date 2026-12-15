@@ -195,6 +195,16 @@ public class DigCandidateFinder {
                 .collect(Collectors.toSet());
     }
 
+    // 거듭 넘겨 잠시 쉬는 아티스트(iTunes ID). 횟수나 쉬는 기간이 0이면 아무도 쉬지 않음
+    public Set<Long> restingArtistIds(DigContext context) {
+        if (preferences.skipRestCount() == 0 || preferences.restDays() == 0) {
+            return Set.of();
+        }
+        return repository.findRestingItunesArtistIds(context.userId(), HIGH_RATING_HALF, preferences.skipRestCount(),
+                context.now().minusDays(preferences.skipWindowDays()),
+                context.now().minusDays(preferences.restDays()));
+    }
+
     // 시드와 연결된 비슷한 아티스트 가운데 내가 모르는 아티스트. 여러 시드에 걸치면 앞선 시드를 근거로 씀
     public List<Candidate> similarArtists(DigContext context, List<Seed> seeds, double featuredRatio) {
         if (seeds.isEmpty()) {

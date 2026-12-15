@@ -74,6 +74,49 @@ public class DigCandidateRepository {
                             AND judged.song_id = song.id
                             AND (judged.action <> 'SKIP' OR judged.updated_at >= :skipSince))
             """;
+    // 내가 좋아한다고 남긴 아티스트: 높은 평가, 대표 픽, 나중에 듣기, 디깅 담기. 시드 고르기와 쉬는 아티스트 거르기가 함께 써서
+    // 한쪽만 바뀌지 않게 함. priority는 시드로 고르는 순서
+    private static final String LIKED_ARTISTS = """
+            SELECT song.itunes_artist_id, 'RATING' AS kind, 1 AS priority, review.rating_half,
+                   review.created_at AS marked_at
+            FROM reviews review JOIN songs song ON song.id = review.song_id
+            WHERE review.user_id = :userId AND review.deleted_at IS NULL
+              AND review.rating_half >= :minRatingHalf
+            UNION ALL
+            SELECT album.itunes_artist_id, 'RATING', 1, review.rating_half, review.created_at
+            FROM reviews review JOIN albums album ON album.id = review.album_id
+            WHERE review.user_id = :userId AND review.deleted_at IS NULL
+              AND review.rating_half >= :minRatingHalf
+            UNION ALL
+            SELECT reviewed.itunes_artist_id, 'RATING', 1, review.rating_half, review.created_at
+            FROM reviews review JOIN artists reviewed ON reviewed.id = review.artist_id
+            WHERE review.user_id = :userId AND review.deleted_at IS NULL
+              AND review.rating_half >= :minRatingHalf
+            UNION ALL
+            SELECT song.itunes_artist_id, 'PICK', 2, NULL, pick.created_at
+            FROM profile_picks pick JOIN songs song ON song.id = pick.song_id
+            WHERE pick.user_id = :userId
+            UNION ALL
+            SELECT album.itunes_artist_id, 'PICK', 2, NULL, pick.created_at
+            FROM profile_picks pick JOIN albums album ON album.id = pick.album_id
+            WHERE pick.user_id = :userId
+            UNION ALL
+            SELECT song.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
+            FROM listen_later saved JOIN songs song ON song.id = saved.song_id
+            WHERE saved.user_id = :userId
+            UNION ALL
+            SELECT album.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
+            FROM listen_later saved JOIN albums album ON album.id = saved.album_id
+            WHERE saved.user_id = :userId
+            UNION ALL
+            SELECT saved_artist.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
+            FROM listen_later saved JOIN artists saved_artist ON saved_artist.id = saved.artist_id
+            WHERE saved.user_id = :userId
+            UNION ALL
+            SELECT song.itunes_artist_id, 'DIG_SAVE', 3, NULL, judged.updated_at
+            FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
+            WHERE judged.user_id = :userId AND judged.action = 'SAVE'
+            """;
     private static final String SONG_COLUMNS = "song.id AS song_id, song.title, song.artist, song.itunes_artist_id";
     // 국내 레이블: 한글 표기이거나 국내 아티스트로 보는 레이블·유통사(정규화 이름)
     private static final String DOMESTIC_LABEL =
@@ -105,45 +148,7 @@ public class DigCandidateRepository {
                     SELECT DISTINCT ON (artist.id) artist.id AS artist_id, artist.itunes_artist_id, artist.name,
                            seed.kind, seed.priority, seed.rating_half, seed.marked_at
                     FROM (
-                        SELECT song.itunes_artist_id, 'RATING' AS kind, 1 AS priority, review.rating_half,
-                               review.created_at AS marked_at
-                        FROM reviews review JOIN songs song ON song.id = review.song_id
-                        WHERE review.user_id = :userId AND review.deleted_at IS NULL
-                          AND review.rating_half >= :minRatingHalf
-                        UNION ALL
-                        SELECT album.itunes_artist_id, 'RATING', 1, review.rating_half, review.created_at
-                        FROM reviews review JOIN albums album ON album.id = review.album_id
-                        WHERE review.user_id = :userId AND review.deleted_at IS NULL
-                          AND review.rating_half >= :minRatingHalf
-                        UNION ALL
-                        SELECT reviewed.itunes_artist_id, 'RATING', 1, review.rating_half, review.created_at
-                        FROM reviews review JOIN artists reviewed ON reviewed.id = review.artist_id
-                        WHERE review.user_id = :userId AND review.deleted_at IS NULL
-                          AND review.rating_half >= :minRatingHalf
-                        UNION ALL
-                        SELECT song.itunes_artist_id, 'PICK', 2, NULL, pick.created_at
-                        FROM profile_picks pick JOIN songs song ON song.id = pick.song_id
-                        WHERE pick.user_id = :userId
-                        UNION ALL
-                        SELECT album.itunes_artist_id, 'PICK', 2, NULL, pick.created_at
-                        FROM profile_picks pick JOIN albums album ON album.id = pick.album_id
-                        WHERE pick.user_id = :userId
-                        UNION ALL
-                        SELECT song.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
-                        FROM listen_later saved JOIN songs song ON song.id = saved.song_id
-                        WHERE saved.user_id = :userId
-                        UNION ALL
-                        SELECT album.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
-                        FROM listen_later saved JOIN albums album ON album.id = saved.album_id
-                        WHERE saved.user_id = :userId
-                        UNION ALL
-                        SELECT saved_artist.itunes_artist_id, 'LISTEN_LATER', 3, NULL, saved.created_at
-                        FROM listen_later saved JOIN artists saved_artist ON saved_artist.id = saved.artist_id
-                        WHERE saved.user_id = :userId
-                        UNION ALL
-                        SELECT song.itunes_artist_id, 'DIG_SAVE', 3, NULL, judged.updated_at
-                        FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
-                        WHERE judged.user_id = :userId AND judged.action = 'SAVE'
+                """ + LIKED_ARTISTS + """
                     ) seed
                     JOIN artists artist ON artist.itunes_artist_id = seed.itunes_artist_id
                     WHERE :includeSaved OR seed.kind <> 'DIG_SAVE'
@@ -192,6 +197,37 @@ public class DigCandidateRepository {
                 """, params, (rs, row) -> new SavedSeedRow(rs.getLong("artist_id"), rs.getLong("itunes_artist_id"),
                 rs.getString("name"), rs.getInt("recent_songs"), rs.getBoolean("has_own_tracks"),
                 rs.getBoolean("has_similar_tracks")));
+    }
+
+    // 거듭 넘겨 잠시 쉬게 할 아티스트. windowSince 이후 서로 다른 곡을 minSkips곡 이상 넘겼고 마지막으로 넘긴 때가 restSince 이후.
+    // 좋아한다고 남긴 아티스트는 제외. 담은 곡 목록에서 뺀 곡은 출처가 비어 있어 넘긴 곡으로 세지 않음
+    public Set<Long> findRestingItunesArtistIds(Long userId, int minRatingHalf, int minSkips,
+            LocalDateTime windowSince, LocalDateTime restSince) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("minRatingHalf", minRatingHalf)
+                .addValue("minSkips", minSkips)
+                .addValue("windowSince", Timestamp.valueOf(windowSince))
+                .addValue("restSince", Timestamp.valueOf(restSince));
+        return new HashSet<>(jdbc.queryForList("""
+                SELECT skipped.itunes_artist_id
+                FROM (
+                    SELECT song.itunes_artist_id
+                    FROM dig_feedback judged
+                    JOIN songs song ON song.id = judged.song_id
+                    WHERE judged.user_id = :userId AND judged.action = 'SKIP' AND judged.source IS NOT NULL
+                      AND judged.updated_at >= :windowSince AND song.itunes_artist_id IS NOT NULL
+                    GROUP BY song.itunes_artist_id
+                    HAVING COUNT(*) >= :minSkips AND MAX(judged.updated_at) >= :restSince
+                ) skipped
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM (
+                """ + LIKED_ARTISTS + """
+                    ) liked
+                    WHERE liked.itunes_artist_id = skipped.itunes_artist_id
+                )
+                """, params, Long.class));
     }
 
     // 내가 아는 아티스트: 곡·앨범·아티스트 리뷰, 들은 기록, 나중에 듣기, 디깅 담기, 프로필 픽 중 하나라도 남긴 아티스트

@@ -580,6 +580,33 @@ class WeeklyDigApiIntegrationTests {
     }
 
     @Test
+    void 거듭_넘긴_아티스트는_이번_주_친구_평가여도_빠지고_묶음이_모자랄_때만_들어간다() throws Exception {
+        User me = user("weekly-rest");
+        User friend = user("weekly-rest-friend");
+        follow(me, friend);
+        long restingItunes = IDS.incrementAndGet();
+        long resting = song(restingItunes, "거듭 넘긴 가수의 곡");
+        review(friend, resting, 10, now().minusHours(1));
+        for (int days : List.of(12, 6)) {
+            long skipped = song(restingItunes, "넘긴 곡 " + days);
+            feedback(me, skipped, "SKIP", now().minusDays(days));
+            jdbc.update("UPDATE dig_feedback SET source = 'FRIEND_RATING' WHERE user_id = ? AND song_id = ?",
+                    me.getId(), skipped);
+        }
+        for (int i = 0; i < 14; i++) {
+            chartSong("차트 곡 " + i);
+        }
+
+        create(me);
+        assertThat(itemsBySong(me)).hasSize(15).containsKey(resting);
+
+        jdbc.update("DELETE FROM weekly_digs WHERE user_id = ?", me.getId());
+        chartSong("자리를 채우는 차트 곡");
+        create(me);
+        assertThat(itemsBySong(me)).hasSize(15).doesNotContainKey(resting);
+    }
+
+    @Test
     void 카드_근거는_지금_이름으로_복원하고_탈퇴한_사람과_비공개가_된_리스트는_비운다() throws Exception {
         User me = user("weekly-reason");
         Fixture fixture = tasteFixture(me);

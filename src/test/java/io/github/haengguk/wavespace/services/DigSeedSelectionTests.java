@@ -28,9 +28,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-// 평가 쪽과 담은 쪽 시드의 자리 나누기. 평가 쪽 아티스트는 1번대, 담은 쪽은 100번대 번호이고 목록은 최근 순
+// 평가 쪽과 담은 쪽 시드의 자리 나누기와 쉬기 설정. 평가 쪽 아티스트는 1번대, 담은 쪽은 100번대 번호이고 목록은 최근 순
 class DigSeedSelectionTests {
 
     private static final long USER_ID = 1L;
@@ -137,6 +138,16 @@ class DigSeedSelectionTests {
 
         assertThat(ids(seeds(2, 0).forSimilar())).containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 104L, 103L);
         assertThat(ids(seeds(1, 2).forSimilar())).containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 101L);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,30", "2,0"})
+    void 넘긴_횟수나_쉬는_기간이_0이면_쉬는_아티스트를_찾지_않는다(int skipRestCount, int restDays) {
+        DigCandidateFinder finder = new DigCandidateFinder(repository, mock(TasteProperties.class),
+                new DigPreferenceProperties(4, 2, 90, 2, skipRestCount, 90, restDays, true));
+
+        assertThat(finder.restingArtistIds(new DigContext(USER_ID, NOW))).isEmpty();
+        verifyNoInteractions(repository);
     }
 
     @ParameterizedTest

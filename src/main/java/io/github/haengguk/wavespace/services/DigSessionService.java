@@ -49,6 +49,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 // 디깅 세션 조립. 소스별 몫을 먼저 채우고, 모자라면 구성 순서대로 여유 있는 소스가, 그래도 모자라면 폴백이 채움.
+// 거듭 넘긴 아티스트는 어느 소스에서 나와도 미뤄 두었다가 폴백으로도 모자랄 때만 맨 뒤에 넣음.
 // 미리듣기가 없는 곡을 갈음할 예비 카드까지 고른 뒤 미리듣기 주소를 한 번에 확인
 @Service
 public class DigSessionService {
@@ -208,7 +209,7 @@ public class DigSessionService {
     // 몫을 먼저 채우고, 모자라면 구성 순서대로 여유 있는 소스가, 그래도 모자라면 폴백이 채움
     private List<DigCardDto> assemble(DigContext context, Map<DigSource, Supplier<List<Candidate>>> sources,
             List<Slot> slots, List<DigSource> fallbacks, int size) {
-        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
+        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), finder.restingArtistIds(context), sources);
         for (Slot slot : slots) {
             fillQuota(deck, slot, scaled(slot.quota(), size), scaled(savedMinCards(), size));
         }
@@ -218,6 +219,7 @@ public class DigSessionService {
         for (DigSource fallback : fallbacks) {
             deck.fill(fallback, Integer.MAX_VALUE);
         }
+        deck.fillResting();
         return deal(context, deck, size);
     }
 
@@ -242,7 +244,7 @@ public class DigSessionService {
 
         Set<String> blocked = new HashSet<>(finder.judgedKeys(context));
         blocked.addAll(excludedKeys);
-        Deck deck = new Deck(size, blocked, sources);
+        Deck deck = new Deck(size, blocked, finder.restingArtistIds(context), sources);
         deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, WEEKLY_FRIEND_QUOTA);
         for (Slot slot : WEEKLY_SLOTS) {
             fillQuota(deck, slot, slot.quota(), savedMinCards());
@@ -254,6 +256,7 @@ public class DigSessionService {
         for (DigSource fallback : WEEKLY_FALLBACKS) {
             deck.fill(fallback, Integer.MAX_VALUE);
         }
+        deck.fillResting();
         // 소스 순서대로 몰리지 않도록 저장 순서도 섞음
         List<Pick> picks = new ArrayList<>(deck.picked);
         Collections.shuffle(picks, context.random("weekly"));
@@ -322,7 +325,8 @@ public class DigSessionService {
             return pool;
         };
 
-        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
+        // 고른 아티스트가 기준인 화면이라 거듭 넘긴 아티스트도 쉬게 하지 않음
+        Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), Set.of(), sources);
         if (domestic) {
             deck.fill(DOMESTIC_POOL, domesticPool, scaled(DOMESTIC_QUOTA, size));
         }
@@ -403,16 +407,20 @@ public class DigSessionService {
 
         private final int target;
         private final Set<String> blockedKeys;
+        private final Set<Long> restingArtistIds;
         private final Map<DigSource, Supplier<List<Candidate>>> sources;
         private final Map<DigSource, List<Candidate>> candidates = new EnumMap<>(DigSource.class);
         private final Map<String, Iterator<Candidate>> cursors = new HashMap<>();
         private final Set<Long> songIds = new HashSet<>();
         private final Set<String> artists = new HashSet<>();
         private final List<Pick> picked = new ArrayList<>();
+        private final List<Candidate> resting = new ArrayList<>();
 
-        private Deck(int target, Set<String> judgedKeys, Map<DigSource, Supplier<List<Candidate>>> sources) {
+        private Deck(int target, Set<String> judgedKeys, Set<Long> restingArtistIds,
+                Map<DigSource, Supplier<List<Candidate>>> sources) {
             this.target = target;
             this.blockedKeys = new HashSet<>(judgedKeys);
+            this.restingArtistIds = restingArtistIds;
             this.sources = sources;
         }
 
@@ -430,11 +438,32 @@ public class DigSessionService {
             Iterator<Candidate> cursor = cursors.computeIfAbsent(name, key -> pool.get().iterator());
             int taken = 0;
             while (taken < limit && picked.size() < target && cursor.hasNext()) {
-                if (take(cursor.next())) {
+                Candidate candidate = cursor.next();
+                if (isResting(candidate)) {
+                    resting.add(candidate);
+                } else if (take(candidate)) {
                     taken++;
                 }
             }
             return taken;
+        }
+
+        // 미뤄 둔 쉬는 아티스트를 만난 순서대로. 여러 소스에서 겹쳐 모였을 수 있어 겹침 판정은 그대로 거침.
+        // 미리듣기가 있는 카드가 앞에서 다 차면 쓰이지 않도록 반드시 마지막에 호출
+        private void fillResting() {
+            for (Candidate candidate : resting) {
+                if (picked.size() >= target) {
+                    return;
+                }
+                take(candidate);
+            }
+        }
+
+        // 후보 하나의 곡은 모두 같은 아티스트. iTunes 아티스트 ID가 없는 예전 곡은 쉬기 대상이 아님
+        private boolean isResting(Candidate candidate) {
+            return candidate.songs().stream()
+                    .map(SongRef::itunesArtistId)
+                    .anyMatch(artistId -> artistId != null && restingArtistIds.contains(artistId));
         }
 
         private long count(DigSource source) {
