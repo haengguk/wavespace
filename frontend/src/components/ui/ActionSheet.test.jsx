@@ -24,7 +24,7 @@ function Harness({ onListen, onCopy }) {
                     items={[
                         { key: 'dig', label: '디깅', to: '/dig' },
                         { key: 'listen', label: '들은 날 기록', onClick: onListen },
-                        { key: 'copy', label: '링크 복사', onClick: onCopy, keepOpen: true },
+                        { key: 'copy', label: '링크 복사', onClick: onCopy },
                     ]}
                     footer={<a href="https://example.test">바깥 링크</a>}
                     onClose={() => setAnchor(null)}
@@ -84,15 +84,11 @@ describe('ActionSheet 넓은 화면', () => {
         expect(trigger()).toHaveAttribute('aria-expanded', 'false')
     })
 
-    it('항목을 고르면 초점을 단추로 되돌린 뒤 실행하고, keepOpen 항목은 열어 둠', async () => {
-        const { events, onListen, onCopy } = renderMenu()
+    it('항목을 고르면 닫고 초점을 단추로 되돌린 뒤 실행', async () => {
+        const { events, onListen } = renderMenu()
         onListen.mockImplementation(() => expect(trigger()).toHaveFocus())
 
         await events.click(trigger())
-        await events.click(screen.getByRole('button', { name: '링크 복사' }))
-        expect(onCopy).toHaveBeenCalledTimes(1)
-        expect(trigger()).toHaveAttribute('aria-expanded', 'true')
-
         await events.click(screen.getByRole('button', { name: '들은 날 기록' }))
         expect(onListen).toHaveBeenCalledTimes(1)
         expect(panel()).toBeNull()

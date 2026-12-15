@@ -230,8 +230,8 @@ describe('AlbumDetailPage', () => {
         expect(within(sheet).getByRole('button', { name: /들은 날 기록/ })).toBeInTheDocument()
     })
 
-    it('넓은 화면에서 링크를 복사하면 메뉴를 연 채 복사됨을 보임', async () => {
-        setMediaMatches('(min-width: 768px)', true)
+    it.each([['휴대폰 시트', false], ['넓은 화면 메뉴', true]])('%s에서 링크를 복사하면 닫히고 토스트로 알림', async (_, wide) => {
+        setMediaMatches('(min-width: 768px)', wide)
         mockAlbumApi()
         const { events } = renderAlbum()
 
@@ -239,7 +239,8 @@ describe('AlbumDetailPage', () => {
         const menu = within(screen.getByRole('dialog', { name: 'Parachutes' }))
         await events.click(menu.getByRole('button', { name: '링크 복사' }))
 
-        expect(await menu.findByRole('button', { name: '복사됨' })).toBeInTheDocument()
+        expect(await screen.findByText('링크를 복사했습니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
         expect(await navigator.clipboard.readText()).toBe(window.location.href)
     })
 })

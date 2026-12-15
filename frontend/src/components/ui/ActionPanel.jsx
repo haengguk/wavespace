@@ -120,11 +120,9 @@ export default function ActionPanel({ anchor, align, title, items, footer, onClo
     }
 
     const run = (item) => {
-        if (!item.keepOpen) {
-            // 이어 열린 대화상자가 닫힐 때 초점이 단추로 돌아오도록 먼저 단추로 되돌림
-            anchor.focus({ preventScroll: true })
-            onClose()
-        }
+        // 이어 열린 대화상자가 닫힐 때 초점이 단추로 돌아오도록 먼저 단추로 되돌림
+        anchor.focus({ preventScroll: true })
+        onClose()
         item.onClick()
     }
 

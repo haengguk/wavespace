@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star, X } from 'lucide-react'
+import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star, X } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
@@ -31,7 +31,6 @@ import {
     CoverArt,
     EmptyState,
     ErrorNotice,
-    IconSwap,
     InfoGrid,
     NowPlayingBars,
     RatingStars,
@@ -43,7 +42,6 @@ import {
     SectionHeader,
     SegmentedControl,
     Skeleton,
-    SwapText,
     Tabs,
     LikeIcon,
     tabPanelProps,
@@ -183,7 +181,6 @@ export default function SongDetailPage() {
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
     // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
     const [menuAnchor, setMenuAnchor] = useState(null)
-    const [copied, setCopied] = useState(false)
     const toast = useToast()
     const player = usePlayer()
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
@@ -191,8 +188,6 @@ export default function SongDetailPage() {
     const [reviewActionLoadingId, setReviewActionLoadingId] = useState(null)
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
-    const copiedTimerRef = useRef(null)
-    useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
     const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
     const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
@@ -690,15 +685,14 @@ export default function SongDetailPage() {
         }
     }
 
+    // 누르면 메뉴가 닫히므로 결과는 토스트로
     const copyLink = async () => {
         try {
             await navigator.clipboard.writeText(window.location.href)
-            setCopied(true)
-            window.clearTimeout(copiedTimerRef.current)
-            copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000)
+            toast('링크를 복사했습니다.')
         } catch (error) {
             logError('Copy failed', error)
-            setActionError({ key: 'panel', message: '링크를 복사하지 못했습니다.' })
+            toast('링크를 복사하지 못했습니다. 주소창의 링크를 직접 복사해 주세요.', { tone: 'error' })
         }
     }
 
@@ -822,7 +816,7 @@ export default function SongDetailPage() {
             onClick: openListenDialog,
             disabled: songLoadError || statusPending,
         },
-        { key: 'copy', label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>, leading: <IconSwap from={Link2} to={Check} done={copied} />, onClick: copyLink, keepOpen: true },
+        { key: 'copy', label: '링크 복사', leading: <Link2 className="h-4 w-4" aria-hidden="true" />, onClick: copyLink },
     ]
 
     const reviewsError = (onRetry, message = '리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', className = '') => (
@@ -991,7 +985,6 @@ export default function SongDetailPage() {
                         이 곡은 현재 Apple Music에서 제공되지 않아 커버와 스토어 링크를 보여 주지 않습니다. 남겨 둔 리뷰는 그대로 볼 수 있습니다.
                     </p>
                 )}
-                <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
                 <Tabs
                     variant="segment"
                     size="lg"

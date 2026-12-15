@@ -7,7 +7,7 @@ import CoverArt from './CoverArt'
 import DialogShell from './DialogShell'
 
 // '동작 더 보기' 공용 부품. 휴대폰은 하단 시트이고, anchor(누른 단추)를 넘기면 768px부터는 단추 옆 작은 판.
-// 항목을 누르면 닫힘. 결과를 항목 글자로 보여 주는 항목은 keepOpen으로 판을 열어 둠(시트는 화면을 덮고 있어 늘 닫음)
+// 항목을 누르면 닫히므로 결과는 화면이나 토스트로 알림
 export default function ActionSheet({ anchor, align, ...sheet }) {
     const wide = useMediaQuery('(min-width: 768px)')
     return anchor && wide ? <ActionPanel anchor={anchor} align={align} {...sheet} /> : <Sheet {...sheet} />
