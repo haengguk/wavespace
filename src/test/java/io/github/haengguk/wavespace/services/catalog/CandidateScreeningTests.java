@@ -26,7 +26,7 @@ class CandidateScreeningTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"Discover", "Undercover", "Coverdale", "Cover Drive", "Sleep", "Sleep Token", "Mr. Big",
-            "디스커버리", "언더커버", "리커버", "MR. CHILDREN", "Karaokeman"})
+            "디스커버리", "언더커버", "리커버", "MR. CHILDREN", "Karaokeman", "Sydnie Christmas", "Billie Holiday"})
     void 잡음과_글자만_겹치는_실제_아티스트는_통과한다(String name) {
         assertThat(screening.rejectsName(ARTIST, name)).isFalse();
         assertThat(screening.judge(ARTIST, name, "Rock", ordinarySongs(5))).isEmpty();
@@ -34,7 +34,8 @@ class CandidateScreeningTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"Off the Record Karaoke", "Rain Sounds Lab", "금영노래방", "The Backing Track Band",
-            "White  Noise Machine", "백색 소음", "수면음악 연구소", "MR 반주", "In the Style of Queen", "ＫＡＲＡＯＫＥ"})
+            "White  Noise Machine", "백색 소음", "수면음악 연구소", "MR 반주", "In the Style of Queen", "ＫＡＲＡＯＫＥ",
+            "Christmas Songs", "Best Christmas Music", "크리스마스 캐럴"})
     void 잡음이_확실한_이름은_곡을_보지_않고_제외한다(String name) {
         assertThat(screening.rejectsName(ARTIST, name)).isTrue();
         assertThat(screening.judge(ARTIST, name, "Pop", ordinarySongs(5))).contains(CandidateRejectReason.NAME);

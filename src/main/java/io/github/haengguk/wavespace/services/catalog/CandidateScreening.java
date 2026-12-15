@@ -36,8 +36,9 @@ public class CandidateScreening {
 
     private static final Pattern NOISE = Pattern.compile(WORD_START
             + "(?:karaoke|backing\\s+tracks?|white\\s+noise|rain\\s+sounds?|deep\\s+sleep|sleep\\s+music|study\\s+music"
-            + "|in\\s+the\\s+style\\s+of)" + WORD_END
-            + "|노래방|백색\\s*소음|수면\\s*음악|" + WORD_START + "(?-i:MR)\\s*반주", IGNORE_CASE);
+            + "|in\\s+the\\s+style\\s+of|christmas\\s+(?:songs?|music|carols?|hits))" + WORD_END
+            + "|노래방|백색\\s*소음|수면\\s*음악|크리스마스\\s*(?:캐롤|캐럴|음악)|"
+            + WORD_START + "(?-i:MR)\\s*반주", IGNORE_CASE);
     // Cover Drive, Sleep Token 같은 실제 밴드도 쓰는 말이라 곡까지 확인. 디스커버리·언더커버·리커버는 제외
     private static final Pattern AMBIGUOUS = Pattern.compile(WORD_START
             + "(?:covers?|tributes?|sleep|meditations?|lullab(?:y|ies))" + WORD_END
