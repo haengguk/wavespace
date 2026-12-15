@@ -44,19 +44,18 @@ describe('리스트 발매 연도 필터', () => {
     const items = [2000, 2018, 2024, null, 2014, 2002, 2020, 2018].map((releaseYear, index) => ({ ...song, itunesId: index, position: index, releaseYear }))
     const pick = (year) => arrangeItems(items, { sort: 'order', type: '', genre: '', year }).map(({ releaseYear }) => releaseYear)
 
-    it('순위·리뷰처럼 2020년부터는 한 해씩, 그 앞은 연대로만 최근 순', () => {
+    it('순위·리뷰처럼 연대로만, 이 리스트에 있는 것을 최근 순으로', () => {
         expect(yearOptions(items)).toEqual([
-            { value: '2024', label: '2024년' },
-            { value: '2020', label: '2020년' },
+            { value: '2020s', label: '2020년대' },
             { value: '2010s', label: '2010년대' },
             { value: '2000s', label: '2000년대' },
         ])
         expect(yearOptions([{ ...song, releaseYear: null }])).toEqual([])
     })
 
-    it('연대와 한 해로 거르고, 목록에 없는 예전 주소의 연도도 그대로 거름', () => {
+    it('연대로 거르고, 목록에 없는 예전 주소의 한 해도 그대로 거름', () => {
         expect(pick('2010s')).toEqual([2018, 2014, 2018])
-        expect(pick('2024')).toEqual([2024])
+        expect(pick('2020s')).toEqual([2024, 2020])
         expect(pick('2018')).toEqual([2018, 2018])
         expect(yearLabel('2018')).toBe('2018년')
     })

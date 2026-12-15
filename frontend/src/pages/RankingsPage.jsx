@@ -13,7 +13,7 @@ import {
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useRetainedData } from '../hooks/useRetainedData'
-import { YEAR_OPTIONS, genreOptions as toGenreOptions, periodParams, readPeriod } from '../utils/filterOptions'
+import { DECADE_OPTIONS, genreOptions as toGenreOptions, periodLabel, periodParams, readPeriod } from '../utils/filterOptions'
 
 // 서버 상한(100위)까지 한 번에 받음. 조건별 10분 캐시라 페이지를 나눠 부를 이유가 없음
 const RANK_LIMIT = 100
@@ -139,7 +139,7 @@ export default function RankingsPage() {
                         {hasCatalogFilters(filters.type) && (
                             <>
                                 <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
-                                <Select variant="filter" label="발매 연도" value={filters.period} options={YEAR_OPTIONS} onChange={(period) => update({ period })} />
+                                <Select variant="filter" label="발매 연도" value={filters.period} display={periodLabel(filters.period)} options={DECADE_OPTIONS} onChange={(period) => update({ period })} />
                             </>
                         )}
                     </FilterBar>

@@ -28,6 +28,22 @@ describe('RankingsPage 주소와 조건', () => {
         expect(query.get('genre')).toBe('ROCK')
     })
 
+    it('발매 연도는 연대로만 고르고, 예전 주소의 한 해는 그대로 거르고 글자로 보임', async () => {
+        const { events, getLocation } = renderWithProviders(<RankingsPage />, { route: '/rankings?year=2024' })
+
+        const pill = await screen.findByRole('combobox', { name: '발매 연도 2024년' })
+        expect(lastQuery().get('year')).toBe('2024')
+
+        await events.click(pill)
+        const labels = screen.getAllByRole('option').map((option) => option.textContent)
+        expect(labels[0]).toBe('전체')
+        expect(labels.slice(1).every((label) => /^\d{3}0년대$/.test(label))).toBe(true)
+        await events.click(screen.getByRole('option', { name: '2020년대' }))
+        expect(getLocation().search).toBe('?decade=2020')
+        expect(lastQuery().get('year')).toBeNull()
+        expect(lastQuery().get('decade')).toBe('2020')
+    })
+
     it('모르는 값은 무시하고 기본값(평점 높은 앨범)으로 엶', async () => {
         renderWithProviders(<RankingsPage />, { route: '/rankings?type=PODCAST&sort=hot' })
 

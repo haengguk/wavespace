@@ -15,7 +15,7 @@ import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { useRetainedData } from '../hooks/useRetainedData'
-import { YEAR_OPTIONS, genreOptions as toGenreOptions, periodParams, readPeriod } from '../utils/filterOptions'
+import { DECADE_OPTIONS, genreOptions as toGenreOptions, periodLabel, periodParams, readPeriod } from '../utils/filterOptions'
 
 const PAGE_SIZE = 20
 
@@ -134,7 +134,7 @@ export default function ReviewsPage() {
                     {hasCatalogFilters(filters) && (
                         <>
                             <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
-                            <Select variant="filter" label="발매 연도" value={filters.period} options={YEAR_OPTIONS} onChange={(period) => update({ period })} />
+                            <Select variant="filter" label="발매 연도" value={filters.period} display={periodLabel(filters.period)} options={DECADE_OPTIONS} onChange={(period) => update({ period })} />
                         </>
                     )}
                 </FilterBar>

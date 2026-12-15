@@ -1,20 +1,18 @@
 const FIRST_DECADE = 1960
-export const NEWEST_SINGLE_YEAR_FLOOR = 2020
 
-// 최근 몇 해는 한 해씩, 그 앞은 연대로 묶음. 값은 'y2024' · 'd1990' 꼴
-function yearOptions() {
-    const thisYear = new Date().getFullYear()
+// 발매 연도는 연대로만 고름. 올해가 든 연대부터 최근 순, 값은 'd1990' 꼴
+function decadeOptions() {
     const options = [{ value: '', label: '전체' }]
-    for (let year = thisYear; year >= NEWEST_SINGLE_YEAR_FLOOR; year -= 1) {
-        options.push({ value: `y${year}`, label: `${year}년`, group: '최근' })
-    }
-    for (let decade = NEWEST_SINGLE_YEAR_FLOOR - 10; decade >= FIRST_DECADE; decade -= 10) {
-        options.push({ value: `d${decade}`, label: `${decade}년대`, group: '연대별' })
+    for (let decade = Math.floor(new Date().getFullYear() / 10) * 10; decade >= FIRST_DECADE; decade -= 10) {
+        options.push({ value: `d${decade}`, label: `${decade}년대` })
     }
     return options
 }
 
-export const YEAR_OPTIONS = yearOptions()
+export const DECADE_OPTIONS = decadeOptions()
+
+// 'd2010' → '2010년대'. 목록에 없는 예전 주소의 한 해('y2024')도 '2024년'으로 보임
+export const periodLabel = (period) => (period ? `${period.slice(1)}${period.startsWith('d') ? '년대' : '년'}` : undefined)
 
 // 주소의 year·decade를 하나의 선택값으로. 둘 다 있으면 year 우선
 export function readPeriod(searchParams) {
