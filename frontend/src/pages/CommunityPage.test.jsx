@@ -173,7 +173,7 @@ describe('CommunityPage 인라인 글쓰기', () => {
     it('로그인 전에는 누르면 로그인 화면으로', async () => {
         const { events, getLocation } = renderPage(null)
 
-        await events.click(await screen.findByRole('button', { name: /남겨보세요/ }))
+        await events.click(await screen.findByRole('button', { name: /남겨 보세요/ }))
 
         expect(getLocation().pathname).toBe('/login')
     })

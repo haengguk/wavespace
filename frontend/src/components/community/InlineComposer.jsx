@@ -12,7 +12,7 @@ import { Avatar, Button, ErrorNotice } from '../ui'
 import MusicEmbed from './MusicEmbed'
 import { shake } from '../../utils/kick'
 
-export const PLACEHOLDER = '요즘 반복해서 듣는 곡이나 음악 이야기를 남겨보세요...'
+export const PLACEHOLDER = '요즘 반복해서 듣는 곡이나 음악 이야기를 남겨 보세요…'
 const SONG_ONLY = ['SONG']
 // DB 기본 문자열 칸 길이
 const TITLE_MAX = 255
