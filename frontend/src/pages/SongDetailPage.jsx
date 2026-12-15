@@ -574,9 +574,9 @@ export default function SongDetailPage() {
     const handleQuickRate = async (rating) => {
         if (!user) {
             requireLogin()
-            return
+            return false
         }
-        if (quickRatingBusy || !songInfo) return
+        if (quickRatingBusy || !songInfo) return false
         setQuickRatingBusy(true)
         setQuickRatingError('')
         try {
@@ -648,9 +648,11 @@ export default function SongDetailPage() {
                 })
             }
             await resyncQuickRating()
+            return true
         } catch (error) {
             logError('Quick rating failed', error)
             setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            return false
         } finally {
             setQuickRatingBusy(false)
         }

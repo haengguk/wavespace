@@ -104,9 +104,9 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     const handleQuickRate = async (rating) => {
         if (!user) {
             requireLogin()
-            return
+            return false
         }
-        if (!base || quickRatingBusy) return
+        if (!base || quickRatingBusy) return false
         setQuickRatingBusy(true)
         setQuickRatingError('')
         try {
@@ -158,9 +158,11 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                 })
             }
             refreshAll()
+            return true
         } catch (error) {
             logError('Artist quick rating failed', error)
             setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            return false
         } finally {
             setQuickRatingBusy(false)
         }
@@ -240,7 +242,8 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     )
 
     return {
-        ready: Boolean(base),
+        // 내 평가를 확인하기 전과 저장 뒤 다시 받는 동안. 새 평가 번호를 모른 채 한 번 더 만들지 않게 별점 입력을 잠금
+        myReviewPending: !base || (Boolean(user) && ratings.state === 'loading'),
         ratings,
         summary,
         myReview,

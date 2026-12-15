@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import RollingNumber from './RollingNumber'
 import StarIcon from './StarIcon'
 import { formatRating } from '../../utils/rating'
@@ -8,17 +8,26 @@ const MIN_SLOT = 48
 const MIN_WHOLE_SLOT = 24
 const SLOT_HEIGHT = 44
 const SCRUB_THRESHOLD = 6
+// 네이티브 라디오와 같은 방향
+const ARROW_STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 // showScore: 별 아래에 점수 문구를 두고 값이 바뀔 때 숫자 드럼으로 굴림
 // half=false: 폭이 좁은 카드용으로 별 하나가 라디오 하나인 정수 입력. 표시는 반 별도 그대로
 // 터치 기기에서는 좌우로 밀어 반별(0.5점) 미리보기 후 손을 떼면 확정
+// confirmKeys: 고르는 즉시 저장하는 곳용. 방향키는 미리보기만 바꾸고 Enter·Space 또는 초점이 나갈 때 onChange 한 번, Esc는 취소.
+//   onDraftChange로 미리보기 값(없으면 null) 전달. commitOnBlur=false면 초점이 나갈 때 저장 없이 취소
+// busy: 저장 중 입력 무시. 초점을 잃지 않도록 disabled와 달리 라디오는 그대로 둠
 export default function RatingInput({
     value = 0,
     onChange,
     size = 32,
     disabled = false,
+    busy = false,
+    confirmKeys = false,
+    commitOnBlur = true,
+    onDraftChange,
     label = '별점',
     showScore = false,
     half = true,
@@ -34,15 +43,66 @@ export default function RatingInput({
     const groupRef = useRef(null)
     const scrubRef = useRef({ active: false, moved: false, startX: 0, startY: 0, rating: 0 })
     const suppressChangeRef = useRef(false)
-    const shown = scrub?.rating || hovered || value
+    const [draft, setDraft] = useState(null)
+    const locked = disabled || busy
+    const picked = draft ?? value
+    const shown = scrub?.rating || hovered || picked
     // 반쪽 하나, 정수 입력이면 별 하나가 최소 24×44px이 되도록 별 칸 너비 확보
     const slot = Math.max(size + 4, half ? MIN_SLOT : MIN_WHOLE_SLOT)
     const slotHeight = Math.max(size, SLOT_HEIGHT)
 
+    const changeDraft = (next) => {
+        setDraft(next)
+        onDraftChange?.(next)
+    }
+
     const select = (rating) => {
-        if (disabled) return
+        if (locked) return
         setPopped((prev) => ({ n: Math.ceil(rating), tick: prev.tick + 1 }))
         onChange(rating)
+    }
+
+    // 별 묶음 안의 초점은 고른 점수를 따라감. 취소하거나 저장에 실패해 값이 되돌아올 때도 같음
+    useLayoutEffect(() => {
+        const group = groupRef.current
+        if (!confirmKeys || !picked || !group?.contains(document.activeElement)) return
+        group.querySelector(`input[value="${picked}"]`)?.focus()
+    }, [confirmKeys, picked])
+
+    const commitDraft = () => {
+        const next = draft
+        changeDraft(null)
+        if (next !== value) select(next)
+    }
+
+    const handleKeyDown = (event) => {
+        if (!confirmKeys || event.ctrlKey || event.metaKey || event.altKey) return
+        const step = ARROW_STEP[event.key]
+        if (step) {
+            event.preventDefault()
+            if (locked) return
+            const ratings = Array.from(groupRef.current.querySelectorAll('input'), (input) => Number(input.value))
+            const index = ratings.indexOf(picked)
+            changeDraft(ratings[index < 0 ? (step > 0 ? 0 : ratings.length - 1) : (index + step + ratings.length) % ratings.length])
+            return
+        }
+        if (draft === null) return
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            commitDraft()
+        } else if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            changeDraft(null)
+        }
+    }
+
+    const handleBlur = (event) => {
+        if (draft === null || groupRef.current?.contains(event.relatedTarget)) return
+        // 다른 창으로 옮긴 때는 초점 요소가 그대로라 고르던 값 유지
+        if (groupRef.current?.contains(document.activeElement)) return
+        if (commitOnBlur) commitDraft()
+        else changeDraft(null)
     }
 
     const measurePointer = (clientX) => {
@@ -57,7 +117,9 @@ export default function RatingInput({
     }
 
     const handlePointerDown = (event) => {
-        if (disabled || event.pointerType !== 'touch') return
+        // 누르는 순간 초점이 먼저 빠져 미리보기와 누른 값이 두 번 저장되는 일 방지
+        if (draft !== null) changeDraft(null)
+        if (locked || event.pointerType !== 'touch') return
         const measured = measurePointer(event.clientX)
         if (!measured) return
         scrubRef.current = {
@@ -117,7 +179,9 @@ export default function RatingInput({
             aria-label={label}
             aria-invalid={ariaInvalid}
             aria-describedby={ariaDescribedBy}
-            aria-busy={disabled || undefined}
+            aria-busy={locked || undefined}
+            onKeyDown={handleKeyDown}
+            onBlur={handleBlur}
             onPointerLeave={() => setHovered(0)}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -155,13 +219,13 @@ export default function RatingInput({
                         <label
                             key={rating}
                             onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(rating) }}
-                            className={`absolute inset-y-0 ${half ? `w-1/2 ${index === 0 ? 'left-0' : 'right-0'}` : 'inset-x-0'} ${disabled ? 'cursor-wait' : 'cursor-pointer'}`}
+                            className={`absolute inset-y-0 ${half ? `w-1/2 ${index === 0 ? 'left-0' : 'right-0'}` : 'inset-x-0'} ${locked ? 'cursor-wait' : 'cursor-pointer'}`}
                         >
                             <input
                                 type="radio"
                                 name={name}
                                 value={rating}
-                                checked={value === rating}
+                                checked={picked === rating}
                                 disabled={disabled}
                                 onChange={() => {
                                     if (suppressChangeRef.current) return

@@ -446,7 +446,7 @@ function ArtistContent({ artistName, artistId }) {
                                             onQuickRate={reviews.handleQuickRate}
                                             ratingBusy={reviews.quickRatingBusy}
                                             ratingError={reviews.quickRatingError}
-                                            locked={!reviews.ready}
+                                            locked={reviews.myReviewPending}
                                             signedIn={Boolean(user)}
                                         />
                                     </Card>

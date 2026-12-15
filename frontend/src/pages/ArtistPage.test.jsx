@@ -185,6 +185,22 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(head).toContainElement(screen.getByRole('button', { name: '음악' }))
     })
 
+    it('키보드로 고른 별점은 Enter에서 한 번 저장하고, 실패하면 초점을 둔 채 오류를 알림', async () => {
+        mockApi()
+        api.post.mockRejectedValueOnce(new Error('Network Error'))
+        const { events } = renderArtist('가수 키보드', { user: { username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy'))
+        within(ratingGroup).getByRole('radio', { name: '0.5점' }).focus()
+        await events.keyboard('{ArrowLeft}{Enter}')
+
+        expect(await screen.findByText('별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(api.post).toHaveBeenCalledTimes(1)
+        expect(ratingGroup).toContainElement(document.activeElement)
+        expect(within(ratingGroup).getByRole('radio', { name: '5점' })).not.toBeChecked()
+    })
+
     it('비로그인으로 내 평점 별을 누르면 로그인 화면으로 이동', async () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 비로그인별점')

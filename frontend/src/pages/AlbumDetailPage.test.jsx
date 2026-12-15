@@ -158,6 +158,42 @@ describe('AlbumDetailPage', () => {
         expect(within(ratingGroup).getByRole('radio', { name: '5점' })).toBeChecked()
     })
 
+    it('키보드로 저장한 뒤 내 평가를 다시 받는 동안에도 초점과 고른 별을 유지하고 두 번 만들지 않음', async () => {
+        mockAlbumApi()
+        const fallback = api.get.getMockImplementation()
+        let release
+        let created = false
+        api.get.mockImplementation((url, config) => {
+            if (url !== '/api/albums/2001/status' || !created) return fallback(url, config)
+            return new Promise((resolve) => {
+                release = () => resolve({ data: { listenLater: false, listenCount: 0, myReview: { id: 77, rating: 4.5, headline: '', comment: '' } } })
+            })
+        })
+        api.post.mockImplementation(() => {
+            created = true
+            return Promise.resolve({ data: { id: 77, rating: 4.5, headline: '', comment: '' } })
+        })
+        const { events } = renderAlbum({ user: { id: 1, username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        const first = within(ratingGroup).getByRole('radio', { name: '0.5점' })
+        await waitFor(() => expect(first).toBeEnabled())
+        first.focus()
+        await events.keyboard('{ArrowLeft}{ArrowLeft}{Enter}')
+        await waitFor(() => expect(release).toBeTypeOf('function'))
+
+        const chosen = within(ratingGroup).getByRole('radio', { name: '4.5점' })
+        expect(chosen).toBeChecked()
+        expect(chosen).toHaveFocus()
+        await events.keyboard('{ArrowLeft}{Enter}')
+        expect(api.post).toHaveBeenCalledTimes(1)
+
+        release()
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy'))
+        expect(chosen).toBeChecked()
+        expect(chosen).toHaveFocus()
+    })
+
     it('비로그인 사용자가 히어로 별을 누르면 로그인 화면으로 이동', async () => {
         mockAlbumApi()
         const { events, getLocation } = renderAlbum()

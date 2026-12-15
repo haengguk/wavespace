@@ -63,3 +63,88 @@ describe('RatingInput', () => {
         expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true')
     })
 })
+
+describe('RatingInput 키보드 확정(confirmKeys)', () => {
+    const setup = (props = {}) => {
+        const onChange = vi.fn()
+        const onDraftChange = vi.fn()
+        render(
+            <>
+                <Controlled initial={3} confirmKeys onChange={onChange} onDraftChange={onDraftChange} {...props} />
+                <button type="button">다음</button>
+            </>,
+        )
+        screen.getByRole('radio', { name: '3점' }).focus()
+        return { user: userEvent.setup(), onChange, onDraftChange }
+    }
+
+    it('방향키는 선택과 초점만 옮기고 Enter에서 한 번만 알림', async () => {
+        const { user, onChange, onDraftChange } = setup()
+
+        await user.keyboard('{ArrowRight}{ArrowRight}{ArrowUp}')
+        expect(onChange).not.toHaveBeenCalled()
+        expect(onDraftChange).toHaveBeenLastCalledWith(3.5)
+        expect(screen.getByRole('radio', { name: '3.5점' })).toBeChecked()
+        expect(screen.getByRole('radio', { name: '3.5점' })).toHaveFocus()
+
+        await user.keyboard('{Enter}')
+        expect(onChange.mock.calls).toEqual([[3.5]])
+        expect(onDraftChange).toHaveBeenLastCalledWith(null)
+        expect(screen.getByRole('radio', { name: '3.5점' })).toHaveFocus()
+    })
+
+    it('Space도 확정이고, 처음 값으로 돌아와 확정하면 알리지 않음', async () => {
+        const { user, onChange } = setup()
+
+        await user.keyboard('{ArrowRight}{ArrowLeft}[Space]')
+        expect(onChange).not.toHaveBeenCalled()
+        await user.keyboard('{ArrowLeft}[Space]')
+        expect(onChange.mock.calls).toEqual([[2.5]])
+    })
+
+    it('초점이 나갈 때 한 번 알리고, commitOnBlur가 꺼져 있으면 취소', async () => {
+        const { user, onChange } = setup()
+        await user.keyboard('{ArrowRight}{ArrowRight}')
+        await user.tab()
+        expect(screen.getByRole('button', { name: '다음' })).toHaveFocus()
+        expect(onChange.mock.calls).toEqual([[4]])
+    })
+
+    it('commitOnBlur가 꺼져 있으면 초점이 나갈 때 미리보기만 지움', async () => {
+        const { user, onChange } = setup({ commitOnBlur: false })
+        await user.keyboard('{ArrowRight}')
+        await user.tab()
+        expect(onChange).not.toHaveBeenCalled()
+        expect(screen.getByRole('radio', { name: '3점' })).toBeChecked()
+    })
+
+    it('Esc는 원래 점수로 되돌리고 초점도 그 점수로', async () => {
+        const { user, onChange } = setup()
+        await user.keyboard('{ArrowRight}{ArrowRight}{Escape}')
+        expect(screen.getByRole('radio', { name: '3점' })).toBeChecked()
+        expect(screen.getByRole('radio', { name: '3점' })).toHaveFocus()
+        await user.tab()
+        expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('마우스로 누르면 미리보기를 버리고 누른 점수만 바로 알림', async () => {
+        const { user, onChange } = setup()
+        await user.keyboard('{ArrowRight}')
+        await user.click(screen.getByRole('radio', { name: '5점' }))
+        expect(onChange.mock.calls).toEqual([[5]])
+    })
+
+    it('저장 중(busy)에는 입력을 무시하고 초점은 그대로', async () => {
+        const { user, onChange, onDraftChange } = setup({ busy: true })
+        const focused = screen.getByRole('radio', { name: '3점' })
+
+        expect(focused).toBeEnabled()
+        expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true')
+        await user.keyboard('{ArrowRight}{Enter}')
+        expect(focused).toHaveFocus()
+        await user.click(screen.getByRole('radio', { name: '5점' }))
+        expect(onChange).not.toHaveBeenCalled()
+        expect(onDraftChange).not.toHaveBeenCalled()
+        expect(focused).toBeChecked()
+    })
+})

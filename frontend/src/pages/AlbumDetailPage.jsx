@@ -232,9 +232,9 @@ export default function AlbumDetailPage() {
     const handleQuickRate = async (rating) => {
         if (!user) {
             requireLogin()
-            return
+            return false
         }
-        if (quickRatingBusy) return
+        if (quickRatingBusy) return false
         setQuickRatingBusy(true)
         setQuickRatingError('')
         try {
@@ -287,9 +287,11 @@ export default function AlbumDetailPage() {
                 })
             }
             refreshAll()
+            return true
         } catch (error) {
             logError('Album quick rating failed', error)
             setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            return false
         } finally {
             setQuickRatingBusy(false)
         }
@@ -498,7 +500,8 @@ export default function AlbumDetailPage() {
         onQuickRate: handleQuickRate,
         ratingBusy: quickRatingBusy,
         ratingError: quickRatingError,
-        locked: statusPending,
+        // 저장 뒤 내 평가를 다시 받는 동안에도 잠금. 새 평가 번호를 모른 채 한 번 더 만들지 않게 함
+        locked: Boolean(user) && status.state === 'loading',
         onDelete: myReview ? () => handleDelete(myReview.id) : undefined,
         deleting: Boolean(myReview && busyId === myReview.id),
         withText: hasReviewText(myReview),

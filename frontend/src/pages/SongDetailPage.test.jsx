@@ -163,6 +163,25 @@ describe('SongDetailPage', () => {
         ))
     })
 
+    it('키보드로 별점을 고르는 동안에는 저장하지 않고 Enter에서 한 번 저장하며 초점 유지', async () => {
+        mockSongApi()
+        api.post.mockResolvedValue({ data: { id: 88, rating: 4.5, headline: '', comment: '' } })
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        const first = within(ratingGroup).getByRole('radio', { name: '0.5점' })
+        await waitFor(() => expect(first).toBeEnabled())
+        first.focus()
+        await events.keyboard('{ArrowLeft}{ArrowLeft}')
+        expect(api.post).not.toHaveBeenCalled()
+
+        await events.keyboard('{Enter}')
+        await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+        expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ rating: 4.5 }))
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy'))
+        expect(within(ratingGroup).getByRole('radio', { name: '4.5점' })).toHaveFocus()
+    })
+
     it('비로그인 사용자가 히어로 별을 누르면 로그인 화면으로 이동', async () => {
         mockSongApi()
         const { events, getLocation } = renderSong()
