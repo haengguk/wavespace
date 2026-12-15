@@ -9,7 +9,7 @@ export default function PopularSongs({ popular, className = '' }) {
         <section className={className}>
             <SectionHeader title="지금 인기 곡" to="/rankings?type=SONG&sort=popular" moreLabel="모두 보기" />
             {state === 'error' && <ErrorNotice>인기 곡을 불러오지 못했습니다.</ErrorNotice>}
-            {state === 'loading' && <ShelfSkeleton />}
+            {state === 'loading' && <ShelfSkeleton titleLines={2} />}
             {state === 'ready' && (
                 <Shelf label="지금 인기 곡">
                     {songs.map((song) => (

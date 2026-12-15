@@ -15,14 +15,18 @@ export default function Shelf({ label, columns = 'md:grid-cols-3 lg:grid-cols-6'
     )
 }
 
-export function ShelfSkeleton({ count = 6 }) {
+// 받은 뒤 아래가 밀리지 않도록 CoverCard와 같은 글자 크기·줄 높이(제목 · 아티스트 · 별점)로 자리 확보.
+// 격자·가로 줄 모두 가장 높은 카드가 줄 높이를 정하므로, 제목이 두 줄로 접히는 카드가 섞이는 선반은 첫 칸만 titleLines={2}
+export function ShelfSkeleton({ count = 6, titleLines = 1 }) {
     return (
         <div aria-busy="true">
             <Shelf>
                 {Array.from({ length: count }, (_, index) => (
                     <div key={index}>
-                        <Skeleton height="auto" borderRadius={10} style={{ aspectRatio: '1 / 1' }} />
-                        <Skeleton width="70%" className="mt-2" />
+                        <Skeleton height="auto" borderRadius={10} className="align-top" style={{ aspectRatio: '1 / 1' }} />
+                        <p className="mt-2 font-semibold leading-snug"><Skeleton count={index === 0 ? titleLines : 1} width="80%" className="align-middle" /></p>
+                        <p className="text-sm"><Skeleton width="55%" className="align-middle" /></p>
+                        <p className="mt-1 text-sm"><Skeleton width="45%" className="align-middle" /></p>
                     </div>
                 ))}
             </Shelf>

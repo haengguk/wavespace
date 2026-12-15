@@ -111,6 +111,34 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(requested().filter((url) => url === POPULAR_URL)).toHaveLength(1)
     })
 
+    it('이메일 안내는 내 정보를 기다리지 않고 세션 값으로 처음부터 자리를 잡고, 받은 값이 다르면 그 값을 따름', async () => {
+        const base = api.get.getMockImplementation()
+        let resolveMe
+        api.get.mockImplementation((url) => (url === '/api/users/me' ? new Promise((resolve) => { resolveMe = resolve }) : base(url)))
+        renderWithProviders(<Dashboard />, { user: { ...USER, email: null, emailVerified: false } })
+
+        expect(screen.getByRole('link', { name: '이메일 등록' })).toBeInTheDocument()
+
+        // 설정에서 방금 등록해 세션 값이 낡은 경우
+        await act(async () => resolveMe({ data: { id: 7, email: 'listener@example.test', emailVerified: false } }))
+        expect(screen.getByRole('button', { name: '다시 보내기' })).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: '이메일 등록' })).toBeNull()
+    })
+
+    it('세션이나 받은 값 중 하나라도 인증을 마쳤으면 이메일 안내를 띄우지 않음', async () => {
+        const close = () => screen.queryByRole('button', { name: /^안내 닫기/ })
+        const verifiedSession = renderWithProviders(<Dashboard />, { user: { ...USER, email: 'listener@example.test', emailVerified: true } })
+        expect(close()).toBeNull()
+        await digHeading()
+        expect(close()).toBeNull()
+        verifiedSession.unmount()
+
+        // 다른 기기에서 인증을 마쳐 세션만 낡은 경우
+        renderWithProviders(<Dashboard />, { user: { ...USER, email: 'listener@example.test', emailVerified: false } })
+        expect(close()).toBeInTheDocument()
+        await waitFor(() => expect(close()).toBeNull())
+    })
+
     it('IntersectionObserver가 없는 환경은 좁은 화면이어도 바로 요청', async () => {
         vi.stubGlobal('IntersectionObserver', undefined)
         renderWithProviders(<Dashboard />, { user: USER })

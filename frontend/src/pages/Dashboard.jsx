@@ -71,6 +71,11 @@ export default function Dashboard() {
     let tab = chosen
     if (tab == null && !waiting) tab = followingCount > 0 ? 'friends' : 'all'
 
+    // 내 정보를 기다리면 안내가 늦게 끼어들어 아래가 밀리므로 세션 값으로 먼저 그림.
+    // 세션의 주소는 설정에서 바꾼 직후 낡을 수 있어 받은 값 우선, 인증은 어느 쪽이든 마쳤으면 숨김
+    const account = me.data ?? user
+    const emailVerified = Boolean(me.data?.emailVerified || user?.emailVerified)
+
     const handleChange = (key) => {
         setChosen(key)
         storeTab(key)
@@ -81,8 +86,8 @@ export default function Dashboard() {
             <HomeHead user={user} dig={dig} popular={popular} compact={!sideBySide} />
 
             <div className="mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16">
-                {me.state === 'ready' && (
-                    <EmailVerifyBanner email={me.data.email} verified={Boolean(me.data.emailVerified)} className="mt-5 md:mt-8" />
+                {account?.emailVerified != null && (
+                    <EmailVerifyBanner email={account.email} verified={emailVerified} className="mt-5 md:mt-8" />
                 )}
 
                 <PopularSongs popular={popular} className="mt-10 md:mt-14" />
