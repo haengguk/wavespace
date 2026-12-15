@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
@@ -121,6 +122,22 @@ describe('ProfileBanner', () => {
 
         expect(await screen.findByText('사진은 2MB 이하만 올릴 수 있습니다.')).toBeInTheDocument()
         expect(screen.getByRole('heading', { name: '사진 자르기' })).toBeInTheDocument()
+    })
+
+    it.each([
+        ['사진이 아닌 파일', () => new File(['%PDF'], 'me.pdf', { type: 'application/pdf' }), {}, '사진 파일만 올릴 수 있습니다.'],
+        ['20MB 넘는 사진', () => Object.defineProperty(photoFile(), 'size', { value: 20 * 1024 * 1024 + 1 }), {}, '20MB 이하 사진만 열 수 있습니다.'],
+        ['한 변이 64px보다 작은 사진', photoFile, { width: 300, height: 63 }, '가로·세로가 64px 이상인 사진을 골라 주세요.'],
+    ])('올릴 수 없는 파일(%s)은 자르기 창 없이 이유를 알림', async (_, makeFile, size, message) => {
+        Object.assign(decoded, size)
+        const { container } = renderBanner()
+
+        // accept 속성은 안내일 뿐이라 다른 형식도 고를 수 있음
+        await userEvent.setup({ applyAccept: false }).upload(fileInput(container), makeFile())
+
+        expect(await screen.findByText(message)).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '사진 자르기' })).not.toBeInTheDocument()
+        expect(api.put).not.toHaveBeenCalled()
     })
 
     it('브라우저가 열 수 없는 형식이면 자르기 창 없이 안내', async () => {
