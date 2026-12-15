@@ -172,8 +172,11 @@ export default function InlineComposer({ onPosted }) {
                                     maxLength={TITLE_MAX}
                                     placeholder={titleMissing ? '제목을 입력해 주세요' : '제목'}
                                     aria-invalid={titleMissing || undefined}
+                                    aria-describedby={titleMissing ? 'composer-title-error' : undefined}
                                     className={`${FIELD} py-2 font-bold md:text-base ${titleMissing ? 'placeholder:!text-mb-danger' : ''}`}
                                 />
+                                {/* 보이는 안내는 빨간 자리 문구. 자리 문구는 낭독기마다 읽는 방식이 달라 같은 이유를 따로 알림 */}
+                                {titleMissing && <p id="composer-title-error" role="alert" className="sr-only">제목을 입력해 주세요.</p>}
                             </div>
                         </div>
                         <div className="flex items-start gap-3">

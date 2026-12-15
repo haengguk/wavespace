@@ -93,8 +93,10 @@ function EditForm({ post, onSaved, onCancel }) {
                 maxLength={255}
                 placeholder={titleMissing ? '제목을 입력해 주세요' : '제목'}
                 aria-invalid={titleMissing || undefined}
+                aria-describedby={titleMissing ? `edit-title-error-${post.id}` : undefined}
                 className={`${EDIT_FIELD} font-bold md:text-base ${titleMissing ? 'placeholder:!text-mb-danger' : ''}`}
             />
+            {titleMissing && <p id={`edit-title-error-${post.id}`} role="alert" className="sr-only">제목을 입력해 주세요.</p>}
             <label htmlFor={`edit-content-${post.id}`} className="sr-only">본문</label>
             <textarea
                 id={`edit-content-${post.id}`}
