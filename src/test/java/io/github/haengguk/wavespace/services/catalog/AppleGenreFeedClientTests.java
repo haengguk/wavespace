@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services.catalog;
 
+import io.github.haengguk.wavespace.services.catalog.AppleGenreFeedClient.FeedArtist;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -53,6 +54,34 @@ class AppleGenreFeedClientTests {
                 """, JAVASCRIPT));
 
         assertThat(client.fetchTopSongIds(11)).containsExactly(313742198L);
+    }
+
+    // 2026-12-16 일본 스토어의 실제 응답 형태. 협업곡은 이름만 여럿이고 주소는 첫 아티스트의 것
+    @Test
+    void 피드의_아티스트는_주소의_ID로_하나씩_읽고_협업_표기는_주소의_이름으로_바꾼다() {
+        server.expect(once(), requestTo("https://itunes.apple.com/jp/rss/topsongs/limit=100/genre=1231/json"))
+                .andRespond(withSuccess("""
+                        {"feed":{"entry":[
+                          {"im:artist":{"label":"Lee Heemoon, Heosongsewol & NomNom","attributes":{
+                            "href":"https://music.apple.com/jp/artist/lee-heemoon/1362388560?uo=2"}}},
+                          {"im:artist":{"label":"원셋","attributes":{
+                            "href":"https://music.apple.com/jp/artist/%EC%9B%90%EC%85%8B/859020574?uo=2"}}},
+                          {"im:artist":{"label":"서액터 & Dept","attributes":{
+                            "href":"https://music.apple.com/jp/artist/%EC%84%9C%EC%95%A1%ED%84%B0/1227600844?uo=2"}}},
+                          {"im:artist":{"label":"NST & The Soul Sauce meets Kim Yulhee","attributes":{
+                            "href":"https://music.apple.com/jp/artist/nst-the-soul-sauce-meets-kim-yulhee/1456098864?uo=2"}}},
+                          {"im:artist":{"label":"원셋","attributes":{
+                            "href":"https://music.apple.com/jp/artist/%EC%9B%90%EC%85%8B/859020574?uo=2"}}},
+                          {"im:artist":{"label":"Various Artists"}}
+                        ]}}
+                        """, JAVASCRIPT));
+
+        assertThat(client.fetchTopArtists("jp", 1231)).containsExactly(
+                new FeedArtist(1362388560L, "lee heemoon"),
+                new FeedArtist(859020574L, "원셋"),
+                new FeedArtist(1227600844L, "서액터"),
+                new FeedArtist(1456098864L, "NST & The Soul Sauce meets Kim Yulhee"));
+        server.verify();
     }
 
     @Test
