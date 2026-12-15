@@ -77,7 +77,7 @@ const AdminAuditPage = lazy(() => import('./pages/AdminAuditPage'))
 function RouteFallback() {
   useEffect(() => startActivity(), [])
   return (
-    <div className="mx-auto max-w-[1200px] px-4 pt-8 md:px-6" aria-busy="true">
+    <div className="mx-auto max-w-[1200px] px-5 pt-8 md:px-10" aria-busy="true">
       <Skeleton height={32} width={240} />
       <Skeleton height={200} borderRadius={8} className="mt-6" />
     </div>
@@ -88,7 +88,7 @@ function RouteFallback() {
 function SessionOffline() {
   const { retrySession } = useAuth()
   return (
-    <div className="mx-auto max-w-[1200px] px-4 pt-8 md:px-6">
+    <div className="mx-auto max-w-[1200px] px-5 pt-8 md:px-10">
       <h1 className="text-headline font-bold leading-tight text-mb-text">로그인 상태를 확인하지 못했습니다</h1>
       <p role="status" className="mt-2 text-body text-mb-text-2">서버에 연결하지 못했습니다. 연결되면 자동으로 다시 확인합니다.</p>
       <Button variant="secondary" onClick={retrySession} className="mt-4">다시 시도</Button>
