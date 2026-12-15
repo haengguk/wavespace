@@ -28,7 +28,8 @@ export default function ArtistHeadActions({ artistName, artistId, idSettled, pre
     // /api/artists/** 조회는 공개 경로라 로그인 사용자 상태는 따로 조회
     const status = useApiData(user && artistId ? `/api/users/me/artists/${artistId}/status` : null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
-    const [sheetOpen, setSheetOpen] = useState(false)
+    // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
+    const [menuAnchor, setMenuAnchor] = useState(null)
     const [listenLaterBusy, setListenLaterBusy] = useState(false)
     const [error, setError] = useState('')
 
@@ -44,7 +45,7 @@ export default function ArtistHeadActions({ artistName, artistId, idSettled, pre
         else player.play([preview])
     }
 
-    // 누르면 동작 시트가 닫히므로 결과는 토스트로
+    // 누르면 메뉴가 닫히므로 결과는 토스트로
     const copyLink = async () => {
         try {
             await navigator.clipboard.writeText(shareUrl)
@@ -130,7 +131,7 @@ export default function ArtistHeadActions({ artistName, artistId, idSettled, pre
                         >
                             <Clock aria-hidden="true" />
                         </RoundButton>
-                        <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
+                        <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
                             <MoreHorizontal aria-hidden="true" />
                         </RoundButton>
                     </>
@@ -165,7 +166,9 @@ export default function ArtistHeadActions({ artistName, artistId, idSettled, pre
             )}
             {/* 빨간 오류 글자는 색·사진 머리 위에서 대비가 모자라 흰 면 위에 */}
             {error && <ErrorNotice className="mt-3 rounded-md bg-white px-2.5 py-1.5 text-left">{error}</ErrorNotice>}
-            {sheetOpen && <ActionSheet title={artistName} sub="아티스트" items={moreItems} onClose={() => setSheetOpen(false)} />}
+            {menuAnchor && (
+                <ActionSheet anchor={menuAnchor} title={artistName} sub="아티스트" items={moreItems} onClose={() => setMenuAnchor(null)} />
+            )}
             {listDialogOpen && (
                 <AddToListDialog
                     type="ARTIST"

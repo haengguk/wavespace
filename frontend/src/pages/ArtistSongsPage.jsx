@@ -58,7 +58,8 @@ export default function ArtistSongsPage() {
     // 기본값(인기순)은 주소에서 뺌
     const changeSort = (next) => setSearchParams(next === 'rating' ? { sort: next } : {}, { replace: true, state: location.state })
 
-    const [menuSong, setMenuSong] = useState(null)
+    // { song, anchor: 누른 ⋯ 단추 }
+    const [menu, setMenu] = useState(null)
     const [listSong, setListSong] = useState(null)
     const [picked, setPicked] = useState(null)
 
@@ -93,11 +94,11 @@ export default function ArtistSongsPage() {
         }
     }
 
-    const menuItems = menuSong ? [
-        { key: 'review', label: '평가하기', leading: <Star className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => openReview(menuSong)) },
-        { key: 'addToList', label: '리스트에 담기', leading: <ListPlus className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => setListSong(menuSong)) },
-        { key: 'listenLater', label: '나중에 듣기', leading: <Clock className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => saveForLater(menuSong)) },
-    ].map((item) => ({ ...item, disabled: !menuSong.itunesTrackId })) : []
+    const menuItems = (song) => [
+        { key: 'review', label: '평가하기', leading: <Star className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => openReview(song)) },
+        { key: 'addToList', label: '리스트에 담기', leading: <ListPlus className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => setListSong(song)) },
+        { key: 'listenLater', label: '나중에 듣기', leading: <Clock className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => saveForLater(song)) },
+    ].map((item) => ({ ...item, disabled: !song.itunesTrackId }))
 
     if (request.errorStatus === 404) return <NotFoundPage />
 
@@ -141,7 +142,7 @@ export default function ArtistSongsPage() {
                                 key={song.itunesTrackId ?? `id-${song.id}`}
                                 song={song}
                                 preview={previewOf(song)}
-                                onMenu={() => setMenuSong(song)}
+                                onMenu={(event) => setMenu({ song, anchor: event.currentTarget })}
                             />
                         ))}
                     </ul>
@@ -149,8 +150,17 @@ export default function ArtistSongsPage() {
                 </>
             )}
 
-            {menuSong && (
-                <ActionSheet title={menuSong.title} sub={menuSong.artist} cover={menuSong.imageUrl} items={menuItems} onClose={() => setMenuSong(null)} />
+            {menu && (
+                <ActionSheet
+                    key={menu.song.itunesTrackId ?? `id-${menu.song.id}`}
+                    anchor={menu.anchor}
+                    align="right"
+                    title={menu.song.title}
+                    sub={menu.song.artist}
+                    cover={menu.song.imageUrl}
+                    items={menuItems(menu.song)}
+                    onClose={() => setMenu(null)}
+                />
             )}
             {listSong && (
                 <AddToListDialog type="SONG" itunesId={listSong.itunesTrackId} targetTitle={listSong.title} onClose={() => setListSong(null)} />

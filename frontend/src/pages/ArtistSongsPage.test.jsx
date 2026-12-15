@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { PlayerContext } from '../context/playerState'
+import { setMediaMatches } from '../test/browserMocks'
 import { renderWithProviders } from '../test/render'
 import ArtistSongsPage from './ArtistSongsPage'
 
@@ -138,6 +139,22 @@ describe('ArtistSongsPage', () => {
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from).toMatchObject({ pathname: '/artists/123/songs', search: '?sort=rating' })
+    })
+
+    it('넓은 화면의 메뉴는 누른 줄에 붙고, 다른 줄의 단추를 누르면 그 줄로 옮겨 감', async () => {
+        setMediaMatches('(min-width: 768px)', true)
+        mockSongs(SONGS)
+        const { events } = renderPage('', { user: { username: 'me' } })
+        const button = (title) => screen.getByRole('button', { name: `${title} 더 보기` })
+
+        await list()
+        await events.click(button('곡 1'))
+        expect(button('곡 1')).toHaveAttribute('aria-controls', screen.getByRole('dialog', { name: '곡 1' }).id)
+
+        await events.click(button('곡 3'))
+        expect(screen.getAllByRole('dialog')).toHaveLength(1)
+        expect(button('곡 3')).toHaveAttribute('aria-controls', screen.getByRole('dialog', { name: '곡 3' }).id)
+        expect(button('곡 1')).toHaveAttribute('aria-expanded', 'false')
     })
 
     it('메뉴에서 나중에 듣기에 담음', async () => {

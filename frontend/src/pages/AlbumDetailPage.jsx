@@ -121,7 +121,8 @@ export default function AlbumDetailPage() {
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
-    const [actionSheetOpen, setActionSheetOpen] = useState(false)
+    // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
+    const [menuAnchor, setMenuAnchor] = useState(null)
     const [copied, setCopied] = useState(false)
     const [busyId, setBusyId] = useState(null)
     const [listenLaterBusy, setListenLaterBusy] = useState(false)
@@ -464,6 +465,7 @@ export default function AlbumDetailPage() {
             label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>,
             leading: <IconSwap from={Link2} to={Check} done={copied} />,
             onClick: copyLink,
+            keepOpen: true,
         },
     ]
 
@@ -537,7 +539,7 @@ export default function AlbumDetailPage() {
                                 >
                                     <Clock aria-hidden="true" />
                                 </RoundButton>
-                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setActionSheetOpen(true)}>
+                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
                                     <MoreHorizontal aria-hidden="true" />
                                 </RoundButton>
                             </>
@@ -768,19 +770,20 @@ export default function AlbumDetailPage() {
                 )}
             </div>
 
-            {actionSheetOpen && (
+            {menuAnchor && (
                 <ActionSheet
+                    anchor={menuAnchor}
                     title={releaseName.title}
                     sub={data.artist}
                     cover={cover}
                     items={moreItems}
                     footer={(
-                        <div className="flex flex-col items-start gap-1">
+                        <>
                             <AppleMusicLink href={data.storeUrl} />
                             {actionError?.key === 'panel' && <ErrorNotice>{actionError.message}</ErrorNotice>}
-                        </div>
+                        </>
                     )}
-                    onClose={() => setActionSheetOpen(false)}
+                    onClose={() => setMenuAnchor(null)}
                 />
             )}
 

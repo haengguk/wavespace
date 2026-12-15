@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { setMediaMatches } from '../test/browserMocks'
 import { renderWithProviders } from '../test/render'
 import AlbumDetailPage from './AlbumDetailPage'
 
@@ -227,6 +228,19 @@ describe('AlbumDetailPage', () => {
         const sheet = await screen.findByRole('dialog')
         expect(within(sheet).getByRole('button', { name: '링크 복사' })).toBeInTheDocument()
         expect(within(sheet).getByRole('button', { name: /들은 날 기록/ })).toBeInTheDocument()
+    })
+
+    it('넓은 화면에서 링크를 복사하면 메뉴를 연 채 복사됨을 보임', async () => {
+        setMediaMatches('(min-width: 768px)', true)
+        mockAlbumApi()
+        const { events } = renderAlbum()
+
+        await events.click(await screen.findByRole('button', { name: '동작 더 보기' }))
+        const menu = within(screen.getByRole('dialog', { name: 'Parachutes' }))
+        await events.click(menu.getByRole('button', { name: '링크 복사' }))
+
+        expect(await menu.findByRole('button', { name: '복사됨' })).toBeInTheDocument()
+        expect(await navigator.clipboard.readText()).toBe(window.location.href)
     })
 })
 

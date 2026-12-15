@@ -181,7 +181,8 @@ export default function SongDetailPage() {
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
-    const [actionSheetOpen, setActionSheetOpen] = useState(false)
+    // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
+    const [menuAnchor, setMenuAnchor] = useState(null)
     const [copied, setCopied] = useState(false)
     const toast = useToast()
     const player = usePlayer()
@@ -821,7 +822,7 @@ export default function SongDetailPage() {
             onClick: openListenDialog,
             disabled: songLoadError || statusPending,
         },
-        { key: 'copy', label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>, leading: <IconSwap from={Link2} to={Check} done={copied} />, onClick: copyLink },
+        { key: 'copy', label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>, leading: <IconSwap from={Link2} to={Check} done={copied} />, onClick: copyLink, keepOpen: true },
     ]
 
     const reviewsError = (onRetry, message = '리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', className = '') => (
@@ -907,7 +908,7 @@ export default function SongDetailPage() {
                                 >
                                     <Clock aria-hidden="true" />
                                 </RoundButton>
-                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setActionSheetOpen(true)}>
+                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
                                     <MoreHorizontal aria-hidden="true" />
                                 </RoundButton>
                             </>
@@ -1185,19 +1186,20 @@ export default function SongDetailPage() {
                 )}
             </div>
 
-            {actionSheetOpen && (
+            {menuAnchor && (
                 <ActionSheet
+                    anchor={menuAnchor}
                     title={songInfo.trackName}
                     sub={songInfo.artistName}
                     cover={artworkUrl}
                     items={moreItems}
                     footer={(
-                        <div className="flex flex-col items-start gap-1">
+                        <>
                             <AppleMusicLink href={songInfo.storeUrl} />
                             {actionError?.key === 'panel' && <ErrorNotice>{actionError.message}</ErrorNotice>}
-                        </div>
+                        </>
                     )}
-                    onClose={() => setActionSheetOpen(false)}
+                    onClose={() => setMenuAnchor(null)}
                 />
             )}
 

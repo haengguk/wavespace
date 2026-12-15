@@ -1,11 +1,19 @@
 import { useRef } from 'react'
 import { X } from 'lucide-react'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import ActionList from './ActionList'
+import ActionPanel from './ActionPanel'
 import CoverArt from './CoverArt'
 import DialogShell from './DialogShell'
 
-// 모바일 상세 화면 상단 ⋯ 단추로 여는 하단 액션 시트. 항목을 누른 뒤 대화상자 열기·복사 등은 시트를 닫음
-export default function ActionSheet({ title, sub, cover, items, footer, onClose }) {
+// '동작 더 보기' 공용 부품. 휴대폰은 하단 시트이고, anchor(누른 단추)를 넘기면 768px부터는 단추 옆 작은 판.
+// 항목을 누르면 닫힘. 결과를 항목 글자로 보여 주는 항목은 keepOpen으로 판을 열어 둠(시트는 화면을 덮고 있어 늘 닫음)
+export default function ActionSheet({ anchor, align, ...sheet }) {
+    const wide = useMediaQuery('(min-width: 768px)')
+    return anchor && wide ? <ActionPanel anchor={anchor} align={align} {...sheet} /> : <Sheet {...sheet} />
+}
+
+function Sheet({ title, sub, cover, items, footer, onClose }) {
     const sheetRef = useRef(null)
 
     const wrappedItems = items.map((item) => (
@@ -14,7 +22,7 @@ export default function ActionSheet({ title, sub, cover, items, footer, onClose 
                 ...item,
                 onClick: (...args) => {
                     item.onClick(...args)
-                    if (!item.keepOpen) sheetRef.current?.closeNow()
+                    sheetRef.current?.closeNow()
                 },
             }
             : item
@@ -46,7 +54,7 @@ export default function ActionSheet({ title, sub, cover, items, footer, onClose 
                 </div>
 
                 <ActionList items={wrappedItems} />
-                {footer && <div className="mt-3">{footer}</div>}
+                <div className="mt-3 flex flex-col items-start gap-1 empty:hidden">{footer}</div>
             </div>
         </DialogShell>
     )
