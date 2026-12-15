@@ -49,7 +49,7 @@ function MobileTopProgress() {
     const { current, duration } = usePlayerProgress()
     const progress = duration > 0 ? Math.min(current / duration, 1) : 0
     return (
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-mb-border lg:hidden">
+        <div aria-hidden="true" className="mb-player-progress absolute inset-x-0 top-0 h-0.5 bg-mb-border lg:hidden">
             <div className="h-full origin-left bg-mb-accent" style={{ transform: `scaleX(${progress})` }} />
         </div>
     )
@@ -252,7 +252,7 @@ export default function PlayerBar({
                 <MobileTopProgress />
 
                 {/* 모바일 축소 바: 곡 제목이 압착되지 않도록 좌측 정보 영역을 넓히고 누르면 재생 시트 확장 */}
-                <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-3 lg:hidden">
+                <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 pl-3 pr-2 lg:hidden">
                     <button
                         type="button"
                         onClick={() => setSheetOpen(true)}

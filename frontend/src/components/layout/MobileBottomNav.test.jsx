@@ -99,6 +99,21 @@ describe('MobileBottomNav', () => {
         expect(marked[0]).toHaveClass('text-mb-accent-text')
     })
 
+    it('둥근 바탕은 고른 탭 자리로 옮겨 가고, 켜진 탭이 없으면 놓이지 않음', async () => {
+        const { container, events, unmount } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/songs' })
+        const thumb = container.querySelector('.mb-nav-thumb')
+        expect(thumb).toHaveStyle({ transform: 'translateX(100%)' })
+        expect(thumb).toHaveAttribute('aria-hidden', 'true')
+
+        await events.click(screen.getByRole('link', { name: '커뮤니티' }))
+        expect(container.querySelector('.mb-nav-thumb')).toBe(thumb)
+        expect(thumb).toHaveStyle({ transform: 'translateX(300%)' })
+        unmount()
+
+        const privacy = renderWithProviders(<MobileBottomNav />, { route: '/privacy' })
+        expect(privacy.container.querySelector('.mb-nav-thumb')).toBeNull()
+    })
+
     it('어느 구역도 아닌 화면과, 내 프로필인지 아직 모르는 프로필에서는 탭을 켜지 않음', () => {
         const { unmount } = renderWithProviders(<MobileBottomNav />, { route: '/privacy' })
         expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)

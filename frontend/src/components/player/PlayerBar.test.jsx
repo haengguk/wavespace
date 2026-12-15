@@ -115,7 +115,7 @@ describe('PlayerBar 단추 이름표와 오류', () => {
     it('축소 막대는 잘리지 않는 짧은 문구를 보이고 온전한 문장은 낭독기와 펼친 시트가 전함', async () => {
         const error = '이 곡의 미리듣기를 불러오지 못했습니다.'
         const { container, events } = renderBar({ error })
-        const bar = container.querySelector('.lg\\:hidden.h-16')
+        const bar = container.querySelector('.lg\\:hidden.h-14')
 
         expect(within(bar).getByText('재생하지 못했습니다')).toBeInTheDocument()
         const alert = within(bar).getByRole('alert')

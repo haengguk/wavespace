@@ -93,7 +93,7 @@ export default function DigCard({ card, front = false, progress = '', picked = f
                 src={largeCover(song.imageUrl)}
                 alt=""
                 priority={front}
-                className="mx-auto w-full max-w-[clamp(9rem,calc(100dvh-31rem),20rem)] md:max-w-[clamp(10rem,calc(100dvh-34rem),20rem)]"
+                className="mx-auto w-full max-w-[clamp(9rem,calc(100dvh-28.75rem-var(--mb-bottom-nav-h)),20rem)] md:max-w-[clamp(10rem,calc(100dvh-34rem-var(--mb-bottom-nav-h)),20rem)]"
             />
             <div className="mt-3 min-w-0">
                 <h2 className="mb-hit-box truncate text-lead font-bold text-mb-text">

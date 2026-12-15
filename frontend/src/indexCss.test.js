@@ -34,6 +34,19 @@ describe('index.css 스크롤 여백', () => {
     })
 })
 
+describe('index.css 떠 있는 하단 바', () => {
+    it('본문·토스트 여백은 탭 알약(64px + 아래 간격)과 그 위 미리듣기 알약(간격 8px + 58px)이 차지하는 높이', () => {
+        expect(block(/\nhtml\[data-bottom-nav\] \{([^}]*)\}/)).toContain('--mb-bottom-nav-h: calc(64px + var(--mb-dock-gap));')
+        expect(block(/\nhtml\[data-player\]\[data-bottom-nav\] \{([^}]*)\}/)).toContain('--mb-player-h: 66px;')
+        expect(INDEX_CSS).toContain('--mb-dock-gap: max(12px, calc(env(safe-area-inset-bottom) - 8px));')
+    })
+
+    it('탭이 없는 화면의 미리듣기 막대는 화면 아래에 붙은 57px 그대로', () => {
+        expect(block(/\nhtml\[data-player\] \{([^}]*)\}/)).toContain('--mb-player-h: calc(57px + env(safe-area-inset-bottom));')
+        expect(INDEX_CSS).toMatch(/@media \(max-width: 1023\.98px\) \{\s*html\[data-bottom-nav\] \.mb-player \{/)
+    })
+})
+
 describe('index.css 들은 날 달력', () => {
     it('터치 기기는 날짜 단추가 44px, 좁은 화면은 7열이 화면 안에 들도록 폭만 줄임', () => {
         const rule = block(/@media \(pointer: coarse\) \{\s*\.mb-date-popover \.rdp-root \{([^}]*)\}/)

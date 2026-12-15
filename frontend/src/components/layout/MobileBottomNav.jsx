@@ -17,10 +17,11 @@ const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname
 // 'page'는 탭을 눌러 가는 바로 그 화면에서만. 같은 구역의 다른 화면은 'true'라 낭독기가 '현재 페이지'로 읽지 않음
 const currentMark = (active, pathname, to) => (active ? (pathname === to ? 'page' : 'true') : undefined)
 
-const TAB_CLASS = (active) =>
-    `mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none transition-colors focus-visible:outline-offset-[-2px] ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+// 둥근 끝에 '커뮤니티'가 닿지 않도록 글자는 12px(본문 메타 하한 14px의 예외)
+const TAB_BASE = 'mb-nav-tab relative flex h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-full text-xs font-semibold leading-none focus-visible:outline-offset-[-2px]'
+const TAB_CLASS = (active) => `${TAB_BASE} transition-colors ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
 
-// 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
+// 1024px 미만 엄지 영역의 떠 있는 5탭 알약. 높이 64px이고 가장자리 간격과 함께 index.css의 --mb-bottom-nav-h와 같은 값. 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
 export default function MobileBottomNav() {
     const { user, loading, status, retrySession } = useAuth()
     const toast = useToast()
@@ -63,7 +64,9 @@ export default function MobileBottomNav() {
     const otherProfile = matchesPrefix(pathname, ['/users']) && !meActive && !unsettled
     const communityActive = matchesPrefix(pathname, COMMUNITY_PREFIXES) || otherProfile
 
-    const rateClass = 'mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none text-mb-accent-text focus-visible:outline-offset-[-2px]'
+    // 가운데 '평가'는 창을 여는 칸이라 바탕이 놓이지 않음
+    const activeSlot = [homeActive, musicActive, false, communityActive, meActive].indexOf(true)
+    const rateClass = `${TAB_BASE} text-mb-accent-text`
     const rateLabel = (
         <>
             <span className="mb-nav-icon flex h-6 w-6 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink">
@@ -76,9 +79,16 @@ export default function MobileBottomNav() {
     return (
         <nav
             aria-label="하단 메뉴"
-            className="fixed inset-x-0 bottom-0 z-40 mb-glass border-t border-mb-border pb-[env(safe-area-inset-bottom)] lg:hidden"
+            className="fixed inset-x-3 bottom-[var(--mb-dock-gap)] z-40 mx-auto max-w-[480px] rounded-full border border-mb-border p-1 mb-glass lg:hidden"
         >
-            <div className="mx-auto grid max-w-[1200px] grid-cols-5">
+            <div className="relative grid grid-cols-5">
+                {activeSlot >= 0 && (
+                    <span
+                        aria-hidden="true"
+                        className="mb-nav-thumb absolute inset-y-0 left-0 w-1/5 rounded-full bg-mb-surface-2"
+                        style={{ transform: `translateX(${activeSlot * 100}%)` }}
+                    />
+                )}
                 <Link to="/" aria-current={homeActive ? 'page' : undefined} className={TAB_CLASS(homeActive)}>
                     <Home className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>홈</span>
