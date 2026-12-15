@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, Compass, ListPlus, LoaderCircle, Search, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight, LoaderCircle, Search, X } from 'lucide-react'
+import { useAuth } from '../../context/authState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { logError } from '../../utils/logError'
 import { loadMyStatus, songPayload } from '../../utils/musicReview'
 import MusicReviewDialog from '../review/MusicReviewDialog'
 import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
+import { MAX_SUGGESTIONS, useReviewSuggestions } from './useReviewSuggestions'
 
 const ICON_BUTTON = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'
-const SHORTCUT = 'flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mb-surface-2 px-3 text-title font-semibold text-mb-text hover:bg-mb-border'
+const GROUP_TITLE = 'px-4 pb-1 text-sm font-semibold text-mb-text-2'
 
 function ResultRow({ option, busy, disabled, onPick }) {
     return (
@@ -33,7 +35,22 @@ function ResultRow({ option, busy, disabled, onPick }) {
     )
 }
 
-function MusicPicker({ query, onQueryChange, onPick, onClose }) {
+// 목록이 들어올 때 창 높이가 달라지지 않도록 ResultRow와 같은 줄 높이
+function SuggestionSkeleton() {
+    return (
+        <div aria-hidden="true">
+            <div className={GROUP_TITLE}><Skeleton width={120} /></div>
+            {Array.from({ length: MAX_SUGGESTIONS }, (_, index) => (
+                <div key={index} className="flex h-16 items-center gap-3 px-4">
+                    <Skeleton width={48} height={48} borderRadius={6} />
+                    <span className="flex-1"><Skeleton width="45%" /></span>
+                </div>
+            ))}
+        </div>
+    )
+}
+
+function MusicPicker({ query, onQueryChange, suggestions, onPick, onClose }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
     const [busyKey, setBusyKey] = useState(null)
@@ -47,6 +64,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
         ...albums.map((album) => ({ ...album, kind: 'album', sub: ['앨범', album.sub].filter(Boolean).join(' · ') })),
         ...songs.map((song) => ({ ...song, kind: 'song', sub: ['곡', song.artist].filter(Boolean).join(' · ') })),
     ]
+    const suggested = suggestions.options
     const albumOptions = options.filter((option) => option.kind === 'album')
     const songOptions = options.filter((option) => option.kind === 'song')
     const found = trimmed !== '' && !stale
@@ -72,9 +90,9 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
         if (found && options.length > 0) pick(options[0])
     }
 
-    const group = (title, rows) => rows.length > 0 && (
+    const group = (title, rows, titleClass = 'pt-3') => rows.length > 0 && (
         <section aria-label={title}>
-            <h3 className="px-4 pb-1 pt-3 text-sm font-semibold text-mb-text-2">{title}</h3>
+            <h3 className={`${GROUP_TITLE} ${titleClass}`}>{title}</h3>
             <ul>
                 {rows.map((option) => (
                     <ResultRow
@@ -137,20 +155,14 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                             </button>
                         )}
                     </div>
-                    {!trimmed && (
-                        <div className="mt-3 grid grid-cols-2 gap-3">
-                            <Link to="/songs" onClick={onClose} className={SHORTCUT}>
-                                <Compass className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
-                                음악 찾기
-                            </Link>
-                            <Link to="/lists/new" onClick={onClose} className={SHORTCUT}>
-                                <ListPlus className="h-4 w-4 text-mb-accent-text" aria-hidden="true" />
-                                새 리스트 만들기
-                            </Link>
-                        </div>
-                    )}
                 </div>
 
+                {!trimmed && (suggestions.loading || suggested.length > 0) && (
+                    <div className="min-h-0 flex-1 overflow-y-auto pb-2 md:max-h-[440px]" aria-busy={suggestions.loading || undefined}>
+                        <ErrorNotice className="px-4 pb-3">{pickError}</ErrorNotice>
+                        {suggestions.loading ? <SuggestionSkeleton /> : group(suggestions.title, suggested, '')}
+                    </div>
+                )}
                 {trimmed && (
                     <div className="min-h-0 flex-1 overflow-y-auto border-t border-mb-border pb-2 md:max-h-[440px]" aria-busy={stale || undefined}>
                         {loadingEmpty && (
@@ -168,7 +180,7 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                     </div>
                 )}
                 <div className="sr-only" role="status" aria-live="polite">
-                    {!trimmed ? ''
+                    {!trimmed ? (suggested.length > 0 ? `${suggestions.title} ${suggested.length}개` : '')
                         : stale ? '검색 중입니다'
                             : error ? '검색하지 못했습니다'
                                 : noMatch ? '맞는 결과가 없습니다' : `앨범 ${albumOptions.length}개, 곡 ${songOptions.length}개`}
@@ -178,9 +190,12 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
     )
 }
 
-// 홈에서 바로 평가: 곡·앨범을 고르면 그 자리에서 평가 창으로 넘어감. 이미 평가했으면 수정으로 엶
+// 바로 평가: 검색하거나 처음 보이는 목록에서 곡·앨범을 고르면 그 자리에서 평가 창으로 넘어감. 이미 평가했으면 수정으로 엶
 export default function QuickReviewDialog({ onClose }) {
     const navigate = useNavigate()
+    const { user } = useAuth()
+    // 평가 창에서 돌아와도 다시 요청하지 않도록 검색 단계가 아니라 여기서 받음
+    const suggestions = useReviewSuggestions(user?.id)
     const [query, setQuery] = useState('')
     const [picked, setPicked] = useState(null)
 
@@ -195,7 +210,7 @@ export default function QuickReviewDialog({ onClose }) {
     }
 
     if (!picked) {
-        return <MusicPicker query={query} onQueryChange={setQuery} onPick={handlePick} onClose={onClose} />
+        return <MusicPicker query={query} onQueryChange={setQuery} suggestions={suggestions} onPick={handlePick} onClose={onClose} />
     }
 
     return <MusicReviewDialog picked={picked} onBack={() => setPicked(null)} onClose={onClose} />
