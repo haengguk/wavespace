@@ -101,6 +101,27 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(observers.some((item) => item.targets.some((target) => sidebar().contains(target)))).toBe(false)
     })
 
+    it('오른쪽 칸의 높이가 바뀔 때마다 다시 재어 멈추는 자리에 반영', async () => {
+        const observed = []
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback) { this.callback = callback }
+
+            observe(target) { observed.push({ target, notify: this.callback }) }
+
+            disconnect() {}
+        })
+        renderWithProviders(<Dashboard />, { user: USER })
+        await digHeading()
+
+        const aside = sidebar()
+        const { notify } = observed.find(({ target }) => target === aside)
+        for (const height of [320, 861]) {
+            Object.defineProperty(aside, 'offsetHeight', { value: height, configurable: true })
+            notify([])
+            expect(aside.style.getPropertyValue('--home-aside-h')).toBe(`${height}px`)
+        }
+    })
+
     it('인기 곡 선반은 타임라인 위에 오고 모두 보기는 많이 평가된 곡 순위로 감', async () => {
         renderWithProviders(<Dashboard />, { user: USER })
 

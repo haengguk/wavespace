@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
 import { FeedSkeleton } from '../components/home/FeedList'
@@ -23,6 +23,10 @@ const HOME_TABS = [
     { key: 'friends', label: '팔로잉' },
     { key: 'all', label: '전체' },
 ]
+
+// 1024px부터 타임라인을 따라 내려오는 오른쪽 칸. 화면보다 길면 끝까지 보인 뒤 멈추도록 위쪽 기준을 칸 높이만큼 당기고,
+// 키보드로 들어온 동안은 화면 위로 밀려난 링크까지 닿도록 고정 해제
+const ASIDE_STICKY = 'lg:sticky lg:top-[min(5rem,calc(100dvh-var(--home-aside-h,0px)-var(--mb-player-h)-1.5rem))] lg:self-start lg:has-[:focus-visible]:static'
 
 const readStoredTab = () => {
     try {
@@ -58,6 +62,15 @@ export default function Dashboard() {
     const [chosen, setChosen] = useState(readStoredTab)
     // 작성기나 상단 바 + 단추로 평가를 남기면 올라가는 값. 타임라인이 첫 페이지를 다시 받아 방금 쓴 리뷰 표시
     const [feedVersion, setFeedVersion] = useState(0)
+    const asideRef = useRef(null)
+
+    // 목록이 늦게 오거나 비면 칸 높이가 바뀌므로 계속 잼
+    useEffect(() => {
+        const node = asideRef.current
+        const observer = new ResizeObserver(() => node.style.setProperty('--home-aside-h', `${node.offsetHeight}px`))
+        observer.observe(node)
+        return () => observer.disconnect()
+    }, [])
 
     useEffect(() => {
         const bump = () => setFeedVersion((version) => version + 1)
@@ -113,7 +126,7 @@ export default function Dashboard() {
                         </div>
                     </div>
 
-                    <aside aria-label="둘러보기">
+                    <aside ref={asideRef} aria-label="둘러보기" className={ASIDE_STICKY}>
                         <HomeSidebar lazy={!sideBySide} />
                     </aside>
                 </div>
