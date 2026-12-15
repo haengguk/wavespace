@@ -19,20 +19,21 @@ public interface DigFeedbackRepository extends JpaRepository<DigFeedback, Long> 
     // 파라미터 타입 추론 실패를 피하려고 값마다 형변환
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            insert into dig_feedback (user_id, song_id, action, source, seed_artist_id, via_user_id, via_list_id,
-                                      created_at, updated_at)
+            insert into dig_feedback (user_id, song_id, action, source, seed_artist_id, seed_kind, via_user_id,
+                                      via_list_id, created_at, updated_at)
             values (cast(:userId as bigint), cast(:songId as bigint), cast(:action as varchar),
-                    cast(:source as varchar), cast(:seedArtistId as bigint), cast(:viaUserId as bigint),
-                    cast(:viaListId as bigint), cast(:judgedAt as timestamp), cast(:judgedAt as timestamp))
+                    cast(:source as varchar), cast(:seedArtistId as bigint), cast(:seedKind as varchar),
+                    cast(:viaUserId as bigint), cast(:viaListId as bigint), cast(:judgedAt as timestamp),
+                    cast(:judgedAt as timestamp))
             on conflict (user_id, song_id) do update
             set action = excluded.action, source = excluded.source, seed_artist_id = excluded.seed_artist_id,
-                via_user_id = excluded.via_user_id, via_list_id = excluded.via_list_id,
-                updated_at = excluded.updated_at
+                seed_kind = excluded.seed_kind, via_user_id = excluded.via_user_id,
+                via_list_id = excluded.via_list_id, updated_at = excluded.updated_at
             """, nativeQuery = true)
     int upsert(@Param("userId") Long userId, @Param("songId") Long songId, @Param("action") String action,
             @Param("source") String source, @Param("seedArtistId") Long seedArtistId,
-            @Param("viaUserId") Long viaUserId, @Param("viaListId") Long viaListId,
-            @Param("judgedAt") LocalDateTime judgedAt);
+            @Param("seedKind") String seedKind, @Param("viaUserId") Long viaUserId,
+            @Param("viaListId") Long viaListId, @Param("judgedAt") LocalDateTime judgedAt);
 
     // 조회 후 삭제로 나누면 그 사이 바뀐 평가까지 지울 수 있어 조건부 삭제 한 번으로 처리
     @Modifying(flushAutomatically = true)

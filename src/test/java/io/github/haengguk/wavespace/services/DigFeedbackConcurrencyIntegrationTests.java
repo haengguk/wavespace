@@ -31,9 +31,9 @@ class DigFeedbackConcurrencyIntegrationTests {
 
     private static final AtomicLong IDS = new AtomicLong(System.nanoTime() % 1_000_000_000L * 1_000 + 950);
     private static final DigFeedbackRequestDto SAVE =
-            new DigFeedbackRequestDto(DigAction.SAVE, DigSource.CHART, null, null, null);
+            new DigFeedbackRequestDto(DigAction.SAVE, DigSource.CHART, null, null, null, null);
     private static final DigFeedbackRequestDto RATE =
-            new DigFeedbackRequestDto(DigAction.RATE, DigSource.CHART, null, null, null);
+            new DigFeedbackRequestDto(DigAction.RATE, DigSource.CHART, null, null, null, null);
 
     @Autowired
     private DigFeedbackService feedbackService;

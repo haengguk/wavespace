@@ -253,6 +253,66 @@ class DigFeedbackApiIntegrationTests {
     }
 
     @Test
+    void 시드_종류는_시드가_확인된_판단에만_남고_다시_판단하면_함께_바뀐다() throws Exception {
+        User me = user("dig-seed-kind");
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes);
+        long similarItunes = IDS.incrementAndGet();
+        long similarArtist = artist(similarItunes);
+        jdbc.update("""
+                INSERT INTO artist_similars (artist_id, position, similar_mbid, similar_name, score, similar_artist_id)
+                VALUES (?, 1, ?, '비슷한 가수', 50, ?)
+                """, seedArtist, "mbid-" + similarArtist, similarArtist);
+        long labelItunes = IDS.incrementAndGet();
+        label(seedArtist, "LABEL", "종류 레이블 " + seedItunes);
+        label(artist(labelItunes), "LABEL", "종류 레이블 " + seedItunes);
+        review(me, song(seedItunes), 9);
+
+        long similarSong = song(similarItunes);
+        assertSeed(me, similarSong, "SIMILAR_ARTIST", seedItunes, "DIG_SAVE", seedArtist, "DIG_SAVE");
+        assertSeed(me, song(seedItunes), "KNOWN_ARTIST", seedItunes, "RATING", seedArtist, "RATING");
+        assertSeed(me, song(labelItunes), "LABEL_MATE", seedItunes, "SEED", seedArtist, "SEED");
+        // 예전 화면은 종류를 보내지 않음
+        assertSeed(me, song(similarItunes), "SIMILAR_ARTIST", seedItunes, null, seedArtist, null);
+        // 이어지지 않은 아티스트의 곡이라 시드를 인정하지 않음
+        assertSeed(me, song(IDS.incrementAndGet()), "SIMILAR_ARTIST", seedItunes, "DIG_SAVE", null, null);
+        // 시드가 없는 출처에 종류만 보낸 경우
+        assertSeed(me, song(IDS.incrementAndGet()), "CHART", seedItunes, "DIG_SAVE", null, null);
+
+        assertSeed(me, similarSong, "SIMILAR_ARTIST", seedItunes, "RATING", seedArtist, "RATING");
+        // 담은 곡 목록의 [빼기]처럼 출처 없이 다시 판단
+        judge(me, trackIdOf(similarSong), "{\"action\":\"SKIP\",\"source\":null}").andExpect(status().isOk());
+        assertThat(feedback(me, similarSong)).containsEntry("source", null).containsEntry("seed_artist_id", null)
+                .containsEntry("seed_kind", null);
+
+        judge(me, trackIdOf(similarSong), "{\"action\":\"SKIP\",\"seedKind\":\"GUESS\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 같은_장르_출처는_시드와_장르가_맞을_때만_시드를_남기고_맞지_않아도_출처는_유지한다() throws Exception {
+        User me = user("dig-genre-seed");
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes);
+        song(seedItunes, "Rock");
+        song(seedItunes, "Korean Indie");
+
+        // 카드를 고를 때처럼 같은 장르 묶음(기본 스토어의 Rock과 KR 스토어의 록)도 같은 장르
+        assertSeed(me, song(IDS.incrementAndGet(), "록"), "GENRE_CATALOG", seedItunes, "DIG_SAVE", seedArtist,
+                "DIG_SAVE");
+        assertSeed(me, song(IDS.incrementAndGet(), "korean indie"), "GENRE_CATALOG", seedItunes, "SEED", seedArtist,
+                "SEED");
+
+        assertGenreWithoutSeed(me, song(IDS.incrementAndGet(), "Jazz"), "\"seedArtistId\":" + seedItunes);
+        assertGenreWithoutSeed(me, song(IDS.incrementAndGet()), "\"seedArtistId\":" + seedItunes);
+        assertGenreWithoutSeed(me, song(seedItunes, "Rock"), "\"seedArtistId\":" + seedItunes);
+        assertGenreWithoutSeed(me, song(IDS.incrementAndGet(), "Rock"),
+                "\"seedArtistId\":" + IDS.incrementAndGet());
+        // 직접 고르기의 보충 카드
+        assertGenreWithoutSeed(me, song(IDS.incrementAndGet(), "Rock"), "\"seedArtistId\":null");
+    }
+
+    @Test
     void 되돌리기는_판단만_지우고_나중에_듣기는_건드리지_않으며_평가는_막는다() throws Exception {
         User me = user("dig-undo");
         long saved = song(IDS.incrementAndGet());
@@ -362,6 +422,23 @@ class DigFeedbackApiIntegrationTests {
         assertThat(row.get("via_list_id")).isEqualTo(expectedViaList);
     }
 
+    private void assertSeed(User user, long songId, String source, long seedItunesArtistId, String seedKind,
+            Long expectedSeedArtist, String expectedSeedKind) throws Exception {
+        String kind = seedKind == null ? "" : ",\"seedKind\":\"%s\"".formatted(seedKind);
+        judge(user, trackIdOf(songId), "{\"action\":\"SAVE\",\"source\":\"%s\",\"seedArtistId\":%d%s}"
+                .formatted(source, seedItunesArtistId, kind)).andExpect(status().isOk());
+        Map<String, Object> row = feedback(user, songId);
+        assertThat(row.get("seed_artist_id")).isEqualTo(expectedSeedArtist);
+        assertThat(row.get("seed_kind")).isEqualTo(expectedSeedKind);
+    }
+
+    private void assertGenreWithoutSeed(User user, long songId, String seedField) throws Exception {
+        judge(user, trackIdOf(songId), "{\"action\":\"SAVE\",\"source\":\"GENRE_CATALOG\",\"seedKind\":\"SEED\",%s}"
+                .formatted(seedField)).andExpect(status().isOk());
+        assertThat(feedback(user, songId)).containsEntry("source", "GENRE_CATALOG")
+                .containsEntry("seed_artist_id", null).containsEntry("seed_kind", null);
+    }
+
     private ResultActions judge(User user, long itunesTrackId, String body) throws Exception {
         return mockMvc.perform(put("/api/dig/feedback/" + itunesTrackId)
                 .header("Authorization", "Bearer " + jwtUtil.createJwtToken(user.getId()))
@@ -381,7 +458,7 @@ class DigFeedbackApiIntegrationTests {
 
     private Map<String, Object> feedback(User user, long songId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT action, source, seed_artist_id, via_user_id, via_list_id, created_at, updated_at
+                SELECT action, source, seed_artist_id, seed_kind, via_user_id, via_list_id, created_at, updated_at
                 FROM dig_feedback WHERE user_id = ? AND song_id = ?
                 """, user.getId(), songId);
         assertThat(rows).hasSize(1);
@@ -410,12 +487,16 @@ class DigFeedbackApiIntegrationTests {
     }
 
     private long song(long itunesArtistId) {
+        return song(itunesArtistId, null);
+    }
+
+    private long song(long itunesArtistId, String genre) {
         return jdbc.queryForObject("""
-                INSERT INTO songs (itunes_track_id, title, artist, itunes_artist_id, release_year, like_count,
+                INSERT INTO songs (itunes_track_id, title, artist, itunes_artist_id, genre, release_year, like_count,
                                    average_rating, review_count)
-                VALUES (?, ?, ?, ?, 2020, 0, 0, 0) RETURNING id
+                VALUES (?, ?, ?, ?, ?, 2020, 0, 0, 0) RETURNING id
                 """, Long.class, IDS.incrementAndGet(), "곡 " + IDS.incrementAndGet(), "가수 " + itunesArtistId,
-                itunesArtistId);
+                itunesArtistId, genre);
     }
 
     private long trackIdOf(long songId) {

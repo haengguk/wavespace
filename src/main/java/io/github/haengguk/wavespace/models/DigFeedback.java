@@ -43,6 +43,11 @@ public class DigFeedback {
     @Column(name = "seed_artist_id")
     private Long seedArtistId;
 
+    // 시드를 알게 된 경로. 시드가 확인된 판단에만 있고, 종류를 남기기 전 기록은 null
+    @Enumerated(EnumType.STRING)
+    @Column(name = "seed_kind", length = 16)
+    private DigSeedKind seedKind;
+
     @Column(name = "via_user_id")
     private Long viaUserId;
 

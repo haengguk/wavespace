@@ -11,6 +11,7 @@ import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.DigAction;
 import io.github.haengguk.wavespace.models.DigFeedback;
+import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.RatingScale;
 import io.github.haengguk.wavespace.models.Song;
@@ -34,6 +35,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -49,12 +51,21 @@ public class DigFeedbackService {
     private static final int MAX_PAGE_SIZE = 50;
 
     // 서버가 확인한 출처. 확인하지 못하면 모두 비움
-    private record Origin(DigSource source, Long seedArtistId, Long viaUserId, Long viaListId) {
+    private record Origin(DigSource source, Long seedArtistId, DigSeedKind seedKind, Long viaUserId, Long viaListId) {
 
-        static final Origin NONE = new Origin(null, null, null, null);
+        static final Origin NONE = new Origin(null, null, null, null, null);
 
         static Origin sourceOnly(DigSource source) {
-            return new Origin(source, null, null, null);
+            return new Origin(source, null, null, null, null);
+        }
+
+        static Origin ofSeed(DigSource source, Long seedArtistId) {
+            return new Origin(source, seedArtistId, null, null, null);
+        }
+
+        // 시드를 확인하지 못했으면 종류도 남기지 않음
+        Origin withSeedKind(DigSeedKind kind) {
+            return seedArtistId == null ? this : new Origin(source, seedArtistId, kind, viaUserId, viaListId);
         }
     }
 
@@ -100,8 +111,9 @@ public class DigFeedbackService {
         }
         Origin origin = verify(userId, song, request);
         feedbackRepository.upsert(userId, song.getId(), action.name(),
-                origin.source() == null ? null : origin.source().name(), origin.seedArtistId(), origin.viaUserId(),
-                origin.viaListId(), LocalDateTime.now(clock));
+                origin.source() == null ? null : origin.source().name(), origin.seedArtistId(),
+                origin.seedKind() == null ? null : origin.seedKind().name(), origin.viaUserId(), origin.viaListId(),
+                LocalDateTime.now(clock));
         return new DigFeedbackResponseDto(itunesTrackId, action);
     }
 
@@ -143,15 +155,35 @@ public class DigFeedbackService {
             return Origin.NONE;
         }
         return switch (source) {
-            case SIMILAR_ARTIST -> similarArtist(song, request.seedArtistId());
-            case KNOWN_ARTIST -> knownArtist(userId, song, request.seedArtistId());
+            case SIMILAR_ARTIST -> similarArtist(song, request.seedArtistId()).withSeedKind(request.seedKind());
+            case KNOWN_ARTIST -> knownArtist(userId, song, request.seedArtistId()).withSeedKind(request.seedKind());
             case FRIEND_RATING -> friendRating(userId, song, request.viaUserId());
             case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
-            case LABEL_MATE -> labelMate(song, request.seedArtistId());
+            case LABEL_MATE -> labelMate(song, request.seedArtistId()).withSeedKind(request.seedKind());
             case FAN_RATING -> fanRating(userId, song, request.seedArtistId());
             case TASTE_NEIGHBOR -> tasteNeighbor(userId, song, request.viaUserId());
-            case GENRE_TOP, GENRE_CHART, GENRE_CATALOG, CHART -> Origin.sourceOnly(source);
+            case GENRE_CATALOG -> genreCatalog(song, request.seedArtistId()).withSeedKind(request.seedKind());
+            case GENRE_TOP, GENRE_CHART, CHART -> Origin.sourceOnly(source);
         };
+    }
+
+    // 직접 고르기의 보충 카드는 시드가 없어, 시드가 없거나 맞지 않아도 출처는 유지.
+    // 카드를 고를 때처럼 시드 곡의 장르나 그 장르 묶음에 드는 다른 아티스트의 곡이어야 시드로 인정
+    private Origin genreCatalog(Song song, Long seedItunesArtistId) {
+        Origin withoutSeed = Origin.sourceOnly(DigSource.GENRE_CATALOG);
+        if (seedItunesArtistId == null || song.getGenre() == null
+                || seedItunesArtistId.equals(song.getItunesArtistId())) {
+            return withoutSeed;
+        }
+        String genre = song.getGenre().toLowerCase(Locale.ROOT);
+        boolean sameGenre = candidateRepository.findGenres(seedItunesArtistId).stream()
+                .anyMatch(seedGenre -> DigCandidateFinder.genreNames(seedGenre).contains(genre));
+        if (!sameGenre) {
+            return withoutSeed;
+        }
+        return artistRepository.findByItunesArtistId(seedItunesArtistId)
+                .map(seed -> Origin.ofSeed(DigSource.GENRE_CATALOG, seed.getId()))
+                .orElse(withoutSeed);
     }
 
     private Origin labelMate(Song song, Long seedItunesArtistId) {
@@ -161,7 +193,7 @@ public class DigFeedbackService {
         return feedbackRepository.findLabelMateSeedArtistId(seedItunesArtistId, song.getItunesArtistId(),
                         normalized(sessionProperties.indieDistributors()),
                         normalized(sessionProperties.domesticLabels()))
-                .map(seedArtistId -> new Origin(DigSource.LABEL_MATE, seedArtistId, null, null))
+                .map(seedArtistId -> Origin.ofSeed(DigSource.LABEL_MATE, seedArtistId))
                 .orElse(Origin.NONE);
     }
 
@@ -177,7 +209,7 @@ public class DigFeedbackService {
         }
         return feedbackRepository.findFanSeedArtistId(userId, seedItunesArtistId, song.getId(),
                         DigCandidateFinder.HIGH_RATING_HALF)
-                .map(seedArtistId -> new Origin(DigSource.FAN_RATING, seedArtistId, null, null))
+                .map(seedArtistId -> Origin.ofSeed(DigSource.FAN_RATING, seedArtistId))
                 .orElse(Origin.NONE);
     }
 
@@ -186,7 +218,7 @@ public class DigFeedbackService {
             return Origin.NONE;
         }
         return feedbackRepository.findLinkedSeedArtistId(seedItunesArtistId, song.getItunesArtistId())
-                .map(seedArtistId -> new Origin(DigSource.SIMILAR_ARTIST, seedArtistId, null, null))
+                .map(seedArtistId -> Origin.ofSeed(DigSource.SIMILAR_ARTIST, seedArtistId))
                 .orElse(Origin.NONE);
     }
 
@@ -198,7 +230,7 @@ public class DigFeedbackService {
         }
         return artistRepository.findByItunesArtistId(seedItunesArtistId)
                 .map(Artist::getId)
-                .map(seedArtistId -> new Origin(DigSource.KNOWN_ARTIST, seedArtistId, null, null))
+                .map(seedArtistId -> Origin.ofSeed(DigSource.KNOWN_ARTIST, seedArtistId))
                 .orElse(Origin.NONE);
     }
 
@@ -208,7 +240,7 @@ public class DigFeedbackService {
                         song.getId(), viaUserId, (byte) DigCandidateFinder.HIGH_RATING_HALF)) {
             return Origin.NONE;
         }
-        return new Origin(DigSource.FRIEND_RATING, null, viaUserId, null);
+        return new Origin(DigSource.FRIEND_RATING, null, null, viaUserId, null);
     }
 
     // 카드를 본 뒤 팔로우했어도 출처는 그대로 인정. 이웃 목록에 지금 기준 이상으로 있고 그 사람이 이 곡을 아주 높게 평가했어야 함
@@ -218,13 +250,13 @@ public class DigFeedbackService {
                         song.getId(), viaUserId, RatingScale.toHalf(tasteProperties.digMinRating()))) {
             return Origin.NONE;
         }
-        return new Origin(DigSource.TASTE_NEIGHBOR, null, viaUserId, null);
+        return new Origin(DigSource.TASTE_NEIGHBOR, null, null, viaUserId, null);
     }
 
     private Origin listNeighbor(Song song, Long viaListId) {
         if (viaListId == null || !feedbackRepository.isSongInPublicList(viaListId, song.getId())) {
             return Origin.NONE;
         }
-        return new Origin(DigSource.LIST_NEIGHBOR, null, null, viaListId);
+        return new Origin(DigSource.LIST_NEIGHBOR, null, null, null, viaListId);
     }
 }

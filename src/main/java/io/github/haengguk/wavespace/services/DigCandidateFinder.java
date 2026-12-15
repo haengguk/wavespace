@@ -296,7 +296,7 @@ public class DigCandidateFinder {
                 .findFirst();
     }
 
-    private static List<String> genreNames(String itunesGenre) {
+    static List<String> genreNames(String itunesGenre) {
         return genreGroup(itunesGenre).map(CatalogFilters::itunesGenreNames)
                 .orElseGet(() -> List.of(itunesGenre.toLowerCase(Locale.ROOT)));
     }

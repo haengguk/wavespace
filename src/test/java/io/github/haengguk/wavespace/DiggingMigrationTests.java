@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // V46 디깅 테이블이 기존 아티스트를 수집 대기로 두고, 대표곡·장르 인기곡·판단의 값과 연결 삭제 규칙을 지키는지 확인.
-// V50 판단 출처에 취향 이웃이 더해지는지도 확인
+// V50 판단 출처에 취향 이웃이 더해지는지, V55 시드 종류가 기존 판단을 비워 둔 채 정해진 값만 받는지도 확인
 class DiggingMigrationTests {
 
     private static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:16-alpine");
@@ -181,6 +181,31 @@ class DiggingMigrationTests {
                     String.class, digger)).containsExactlyElementsOf(expected);
             assertThat(jdbc.queryForObject("SELECT via_user_id FROM dig_feedback WHERE song_id = ?", Long.class,
                     neighborSong)).isEqualTo(neighbor);
+        }
+    }
+
+    @Test
+    void V55는_기존_판단의_시드_종류를_비워_두고_정해진_종류만_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "54").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            long digger = user(jdbc, "digger");
+            long seed = artist(jdbc, 955001, "시드 가수");
+            long earlierSong = song(jdbc, 9550001L);
+            jdbc.update(INSERT_FEEDBACK, digger, earlierSong, "SAVE", "SIMILAR_ARTIST", seed, null, null);
+
+            flyway(postgres, "55").migrate();
+
+            Map<String, Object> earlier = jdbc.queryForMap(
+                    "SELECT action, source, seed_artist_id, seed_kind FROM dig_feedback WHERE song_id = ?", earlierSong);
+            assertThat(earlier).containsEntry("action", "SAVE").containsEntry("source", "SIMILAR_ARTIST")
+                    .containsEntry("seed_artist_id", seed).containsEntry("seed_kind", null);
+            for (String kind : List.of("RATING", "PICK", "LISTEN_LATER", "DIG_SAVE", "SEED")) {
+                jdbc.update("UPDATE dig_feedback SET seed_kind = ? WHERE song_id = ?", kind, earlierSong);
+            }
+            assertThatCode(() -> jdbc.update("UPDATE dig_feedback SET seed_kind = 'GUESS' WHERE song_id = ?",
+                    earlierSong)).hasMessageContaining("ck_dig_feedback_seed_kind");
         }
     }
 
