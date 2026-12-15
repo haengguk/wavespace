@@ -4,6 +4,9 @@ import OnboardingProgress from './OnboardingProgress'
 
 export const TOTAL_STEPS = 6
 
+// 하단 막대 단추. 글자가 긴 단추가 있어도 줄지 않고, 남는 폭은 진행 점이 맞춤
+const BAR_BUTTON = 'shrink-0 min-w-[88px] max-[359px]:min-w-0 sm:min-w-[96px]'
+
 // 단계 제목과 설명. 단계가 바뀌면 이 제목으로 초점 이동
 export function StepHeading({ title, description }) {
     return (
@@ -106,7 +109,7 @@ export default function OnboardingLayout({ step, singleStep = false, onPrev, onN
                 )}
                 <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-2 px-4 sm:h-[72px] md:px-6">
                     {singleStep ? (
-                        <Button variant="secondary" onClick={onLater} disabled={busy} className="min-w-[88px] sm:min-w-[96px]">
+                        <Button variant="secondary" onClick={onLater} disabled={busy} className={BAR_BUTTON}>
                             취소
                         </Button>
                     ) : (
@@ -114,13 +117,13 @@ export default function OnboardingLayout({ step, singleStep = false, onPrev, onN
                             variant="secondary"
                             onClick={onPrev}
                             disabled={busy}
-                            className={`min-w-[88px] sm:min-w-[96px] ${step === 1 ? 'invisible' : ''}`}
+                            className={`${BAR_BUTTON} ${step === 1 ? 'invisible' : ''}`}
                         >
                             이전
                         </Button>
                     )}
                     {!singleStep && <OnboardingProgress step={step} total={TOTAL_STEPS} />}
-                    <Button onClick={onNext} loading={busy} className="min-w-[88px] sm:min-w-[96px]">
+                    <Button onClick={onNext} loading={busy} className={BAR_BUTTON}>
                         {nextLabel}
                     </Button>
                 </div>
