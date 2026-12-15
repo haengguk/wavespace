@@ -50,9 +50,10 @@ public record DigReasonDto(
         return new DigReasonDto(null, null, null, List.of(), 0, null, genreLabel, null);
     }
 
-    // 아티스트 시드의 대체 출처. 시드와 같은 레이블·유통사
-    public static DigReasonDto ofSeedLabel(ArtistRef seedArtist, LabelRef label) {
-        return new DigReasonDto(seedArtist, DigSeedKind.SEED, null, List.of(), 0, null, null, label);
+    // 시드와 같은 레이블·유통사. 별점은 평가에서 온 시드일 때만
+    public static DigReasonDto ofSeedLabel(ArtistRef seedArtist, DigSeedKind seedKind, BigDecimal rating,
+            LabelRef label) {
+        return new DigReasonDto(seedArtist, seedKind, rating, List.of(), 0, null, null, label);
     }
 
     // 아티스트 시드의 대체 출처. 시드를 높게 평가한 사람 가운데 이 곡도 높게 평가한 인원만 담고 누구인지는 담지 않음
@@ -60,8 +61,9 @@ public record DigReasonDto(
         return new DigReasonDto(seedArtist, DigSeedKind.SEED, null, List.of(), fanCount, null, null, null);
     }
 
-    // 아티스트 시드의 대체 출처. 시드 곡과 같은 장르
-    public static DigReasonDto ofSeedGenre(ArtistRef seedArtist, String genreLabel) {
-        return new DigReasonDto(seedArtist, DigSeedKind.SEED, null, List.of(), 0, null, genreLabel, null);
+    // 시드와 같은 장르나 하위 장르. 별점은 평가에서 온 시드일 때만
+    public static DigReasonDto ofSeedGenre(ArtistRef seedArtist, DigSeedKind seedKind, BigDecimal rating,
+            String genreLabel) {
+        return new DigReasonDto(seedArtist, seedKind, rating, List.of(), 0, null, genreLabel, null);
     }
 }

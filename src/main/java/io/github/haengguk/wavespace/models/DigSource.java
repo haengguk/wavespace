@@ -16,5 +16,7 @@ public enum DigSource {
     // 아티스트 시드 전용 대체 출처. 시드의 곡을 높게 평가한 다른 사람들이 높게 평가한 곡
     FAN_RATING,
     // 팔로우하지 않은 취향 이웃이 아주 높게 평가한 곡. 근거의 사람에 취향 일치 퍼센트
-    TASTE_NEIGHBOR
+    TASTE_NEIGHBOR,
+    // 시드와 Apple 하위 장르가 같은 아티스트. 순위가 근거가 아니라 장르 인기곡(GENRE_TOP)과 구분
+    SUBGENRE_ARTIST
 }

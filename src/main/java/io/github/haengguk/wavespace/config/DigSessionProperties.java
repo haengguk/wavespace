@@ -21,5 +21,18 @@ public record DigSessionProperties(
                 "Genie Music", "Genie Music Corporation", "KT Music", "NHN Bugs", "NHN Bugs Corp", "Dreamus",
                 "Dreamus Company", "STONE MUSIC", "Stone Music Entertainment", "CJ E&M", "CJ ENM", "THE VAULT", "MOAH",
                 "Mirrorball Music", "Danal Entertainment", "Sony Music Entertainment Korea", "Warner Music Korea"})
-        List<String> domesticLabels) {
+        List<String> domesticLabels,
+        // 비슷한 아티스트 목록에서 몇 번째까지 쓰는지. 카드 후보, 대표곡 수집 대상, 담은 시드 조건이 같은 값을 써야
+        // 쓸 곡 없는 아티스트가 시드 자리를 차지하지 않음
+        @DefaultValue("30") int similarLinkLimit) {
+
+    // artist_similars에 저장하는 순위 상한
+    public static final int MAX_SIMILAR_LINKS = 30;
+
+    public DigSessionProperties {
+        if (similarLinkLimit < 1 || similarLinkLimit > MAX_SIMILAR_LINKS) {
+            throw new IllegalArgumentException(
+                    "app.dig.session: similar-link-limit는 1~" + MAX_SIMILAR_LINKS + "이어야 합니다.");
+        }
+    }
 }

@@ -318,6 +318,28 @@ class DigFeedbackApiIntegrationTests {
     }
 
     @Test
+    void 하위_장르_출처는_시드와_같은_하위_장르를_가진_아티스트의_곡일_때만_저장한다() throws Exception {
+        User me = user("dig-subgenre-origin");
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes);
+        long sameItunes = IDS.incrementAndGet();
+        long otherItunes = IDS.incrementAndGet();
+        subgenre(seedItunes, 1231);
+        subgenre(seedItunes, 1249);
+        subgenre(sameItunes, 1249);
+        subgenre(otherItunes, 1242);
+
+        assertSeed(me, song(sameItunes), "SUBGENRE_ARTIST", seedItunes, "DIG_SAVE", seedArtist, "DIG_SAVE");
+        assertSeed(me, song(sameItunes), "SUBGENRE_ARTIST", seedItunes, "RATING", seedArtist, "RATING");
+        long otherSong = song(otherItunes);
+        assertOrigin(me, otherSong, "SUBGENRE_ARTIST", "\"seedArtistId\":" + seedItunes, null, null, null, null);
+        assertSeed(me, otherSong, "SUBGENRE_ARTIST", seedItunes, "DIG_SAVE", null, null);
+        // 시드 자신의 곡은 소개한 곡이 아님
+        assertOrigin(me, song(seedItunes), "SUBGENRE_ARTIST", "\"seedArtistId\":" + seedItunes, null, null, null,
+                null);
+    }
+
+    @Test
     void 시드_종류는_시드가_확인된_판단에만_남고_다시_판단하면_함께_바뀐다() throws Exception {
         User me = user("dig-seed-kind");
         long seedItunes = IDS.incrementAndGet();
@@ -566,6 +588,11 @@ class DigFeedbackApiIntegrationTests {
 
     private long trackIdOf(long songId) {
         return jdbc.queryForObject("SELECT itunes_track_id FROM songs WHERE id = ?", Long.class, songId);
+    }
+
+    private void subgenre(long itunesArtistId, int subgenreId) {
+        jdbc.update("INSERT INTO artist_subgenres (itunes_artist_id, subgenre_id, origin) VALUES (?, ?, 'FEED')",
+                itunesArtistId, subgenreId);
     }
 
     private void label(long artistId, String kind, String normalized) {

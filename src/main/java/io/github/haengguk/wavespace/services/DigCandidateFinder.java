@@ -283,7 +283,8 @@ public class DigCandidateFinder {
         List<Candidate> candidates = fromDigTracks(context, byArtist.keySet(), featuredRatio, DigSource.LABEL_MATE,
                 artistId -> {
                     LabelMateRow mate = byArtist.get(artistId);
-                    return DigReasonDto.ofSeedLabel(ref, new LabelRef(mate.labelName(), mate.kind()));
+                    return DigReasonDto.ofSeedLabel(ref, DigSeedKind.SEED, null,
+                            new LabelRef(mate.labelName(), mate.kind()));
                 });
         List<Long> pendingNeighbors = mates.stream()
                 .filter(mate -> isPending(mate.digStatus()))
@@ -338,7 +339,7 @@ public class DigCandidateFinder {
             return List.of();
         }
         String genre = genres.get(0);
-        DigReasonDto reason = DigReasonDto.ofSeedGenre(ref(seed), genreLabel(genre));
+        DigReasonDto reason = DigReasonDto.ofSeedGenre(ref(seed), DigSeedKind.SEED, null, genreLabel(genre));
         List<Candidate> candidates = repository.findGenreSongs(context.userId(), genreNames(genre),
                         seed.getItunesArtistId(), null, context.skipSince(), GENRE_ROWS).stream()
                 .map(row -> new Candidate(DigSource.GENRE_CATALOG, List.of(row.song()), reason))
@@ -354,7 +355,7 @@ public class DigCandidateFinder {
         List<Candidate> candidates = repository.findGenreSongs(context.userId(), names, seed.getItunesArtistId(),
                         normalizedLabels(domesticLabels), context.skipSince(), GENRE_ROWS).stream()
                 .map(row -> new Candidate(DigSource.GENRE_CATALOG, List.of(row.song()),
-                        DigReasonDto.ofSeedGenre(ref, genreLabel(row.genre()))))
+                        DigReasonDto.ofSeedGenre(ref, DigSeedKind.SEED, null, genreLabel(row.genre()))))
                 .collect(Collectors.toCollection(ArrayList::new));
         return shuffled(candidates, context, "domestic-genre");
     }

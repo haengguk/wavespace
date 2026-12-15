@@ -184,6 +184,7 @@ public class DigFeedbackService {
             case FAN_RATING -> fanRating(userId, song, request.seedArtistId()).withSeedKind(request.seedKind());
             case TASTE_NEIGHBOR -> tasteNeighbor(userId, song, request.viaUserId());
             case GENRE_CATALOG -> genreCatalog(song, request.seedArtistId()).withSeedKind(request.seedKind());
+            case SUBGENRE_ARTIST -> subgenreArtist(song, request.seedArtistId()).withSeedKind(request.seedKind());
             case GENRE_TOP, GENRE_CHART, CHART -> Origin.sourceOnly(source);
         };
     }
@@ -240,6 +241,15 @@ public class DigFeedbackService {
         }
         return feedbackRepository.findLinkedSeedArtistId(seedItunesArtistId, song.getItunesArtistId())
                 .map(seedArtistId -> Origin.ofSeed(DigSource.SIMILAR_ARTIST, seedArtistId))
+                .orElse(Origin.NONE);
+    }
+
+    private Origin subgenreArtist(Song song, Long seedItunesArtistId) {
+        if (seedItunesArtistId == null || song.getItunesArtistId() == null) {
+            return Origin.NONE;
+        }
+        return feedbackRepository.findSubgenreSeedArtistId(seedItunesArtistId, song.getItunesArtistId())
+                .map(seedArtistId -> Origin.ofSeed(DigSource.SUBGENRE_ARTIST, seedArtistId))
                 .orElse(Origin.NONE);
     }
 
