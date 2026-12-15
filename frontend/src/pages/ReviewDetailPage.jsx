@@ -259,7 +259,7 @@ function ReviewDetailView({ reviewId }) {
                                 </UserLink>
                                 <div className="min-w-0 flex-1">
                                     <h1 className="text-lead leading-snug text-mb-text-2 [overflow-wrap:anywhere]">
-                                        <UserLink userId={author?.id} username={author?.username} className="font-semibold text-mb-text hover:underline">{authorName}</UserLink>
+                                        <UserLink userId={author?.id} username={author?.username} className="mb-hit font-semibold text-mb-text hover:underline">{authorName}</UserLink>
                                         님의 {written ? '리뷰' : '평가'}
                                     </h1>
                                     <p className="mt-0.5 text-sm text-mb-text-2">

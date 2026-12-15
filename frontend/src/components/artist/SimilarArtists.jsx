@@ -61,7 +61,7 @@ export default function SimilarArtists({ similar, idBase, className = '' }) {
                             href={LISTENBRAINZ_HOME}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mb-ext inline-flex items-center gap-0.5 underline hover:text-mb-text"
+                            className="mb-ext mb-hit inline-flex items-center gap-0.5 underline hover:text-mb-text"
                         >
                             ListenBrainz
                             <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5 shrink-0" aria-hidden="true" />

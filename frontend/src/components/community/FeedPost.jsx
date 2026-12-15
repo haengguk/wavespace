@@ -44,7 +44,7 @@ function ShareButton({ url }) {
     return (
         <>
             <Tooltip label={copied ? '복사됨' : '링크 복사'}>
-                <button type="button" onClick={copy} aria-label="링크 복사" className={PILL}>
+                <button type="button" onClick={copy} aria-label="링크 복사" className={`${PILL} min-w-11 justify-center`}>
                     <IconSwap from={Link2} to={Check} done={copied} />
                 </button>
             </Tooltip>
@@ -182,12 +182,14 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
                 <div className="min-w-0 flex-1">
                     <div className="flex min-h-6 items-center gap-2">
                         <p className="flex min-w-0 flex-1 items-baseline gap-x-1.5 text-sm text-mb-text-2">
-                            <UserLink userId={post.userId} username={post.username} className="truncate text-sm font-semibold text-mb-text hover:underline">
-                                {author}
-                            </UserLink>
+                            <span className="mb-hit-box min-w-0 truncate">
+                                <UserLink userId={post.userId} username={post.username} className="mb-hit text-sm font-semibold text-mb-text hover:underline">
+                                    {author}
+                                </UserLink>
+                            </span>
                             <span aria-hidden="true">·</span>
                             {/* 제목이 없는 글도 있어 시간이 글로 가는 링크. 보이는 시간을 이름 앞에 두어 화면 읽기와 맞춤 */}
-                            <Link to={postUrl} aria-label={`${relative}, ${post.title} 글 보기`} className="shrink-0 rounded hover:text-mb-text hover:underline">
+                            <Link to={postUrl} aria-label={`${relative}, ${post.title} 글 보기`} className="mb-hit shrink-0 rounded hover:text-mb-text hover:underline">
                                 <time dateTime={post.createdAt} title={formatDateTime(post.createdAt)}>{relative}</time>
                             </Link>
                             {isHot && (

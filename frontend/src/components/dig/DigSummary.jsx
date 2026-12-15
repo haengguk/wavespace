@@ -29,7 +29,7 @@ function DigSummaryRow({ entry }) {
         <li className="flex min-h-16 items-center gap-3 py-2">
             <CoverArt src={song.imageUrl} alt="" size={48} />
             <div className="min-w-0 flex-1">
-                <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
+                <Link to={`/songs/${song.itunesTrackId}`} className="mb-hit-box block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
                 <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
             </div>
             {entry.action === 'RATE' && entry.rating > 0 && (

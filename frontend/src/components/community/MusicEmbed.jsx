@@ -27,7 +27,7 @@ export default function MusicEmbed({ source, onRemove, className = '' }) {
                         {subject.title}
                     </Link>
                 ) : <p className={TITLE}>{subject.title}</p>}
-                <SubjectSubline subject={subject} withKind className="mt-0.5 truncate text-sm text-mb-text-2 [&_a]:relative [&_a]:z-10" />
+                <SubjectSubline subject={subject} withKind className="mt-0.5 truncate text-sm text-mb-text-2" />
             </div>
             {target && (
                 <PreviewButton target={target} title={subject.title} variant="subtle" className="z-10 mr-0.5 [&[aria-disabled=true]:not(:focus)]:hidden" />

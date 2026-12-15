@@ -25,9 +25,14 @@ export default function CoverCard({ to, state, cover, art, title, artist, artist
                 <p className={titleClass}>{title}</p>
             )}
             {artist && (
-                <p className="line-clamp-2 text-sm text-mb-text-2">
-                    {artistTo ? <ArtistLink name={artist} to={artistTo} /> : artist}
-                </p>
+                // 두 줄 말줄임 줄을 늘리면 셋째 줄이 비치므로, 눌림 영역의 기준을 줄 밖의 상자로 두어 잘리지 않게 함
+                <div className={artistTo ? 'relative z-10 w-fit max-w-full' : undefined}>
+                    <p className="line-clamp-2 text-sm text-mb-text-2">
+                        {artistTo
+                            ? <ArtistLink name={artist} to={artistTo} className="before:absolute before:-inset-x-1 before:-bottom-[11px] before:-top-[3px] before:content-['']" />
+                            : artist}
+                    </p>
+                </div>
             )}
             {reviewCount > 0 ? (
                 <p className="mt-1 flex items-center gap-1 text-sm text-mb-text-2">

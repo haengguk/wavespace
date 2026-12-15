@@ -42,7 +42,7 @@ function DigSavedRow({ item, removing, onRemove }) {
         <li className="flex items-start gap-3 py-3">
             <CoverArt src={song.imageUrl} alt="" size={48} />
             <div className="min-w-0 flex-1">
-                <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
+                <Link to={`/songs/${song.itunesTrackId}`} className="mb-hit-box block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
                 <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
                 <div className="-ml-3 mt-1 flex flex-wrap items-center">
                     <Button

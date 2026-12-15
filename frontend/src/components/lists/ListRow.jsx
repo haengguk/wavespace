@@ -44,8 +44,8 @@ export default function ListRow({ list, titleAs = 'h2', showOwner = true, showPi
                         <UserLink decorative userId={list.owner.id} username={list.owner.username} className="relative z-10 shrink-0 rounded-full">
                             <Avatar name={list.owner.username} path={list.owner.avatarPath} size={24} />
                         </UserLink>
-                        <span className="truncate">
-                            <UserLink userId={list.owner.id} username={list.owner.username} className="relative z-10 font-semibold text-mb-text hover:underline">
+                        <span className="mb-hit-box truncate">
+                            <UserLink userId={list.owner.id} username={list.owner.username} className="mb-hit z-10 font-semibold text-mb-text hover:underline">
                                 {list.owner.username}
                             </UserLink>
                             {` · ${meta}`}

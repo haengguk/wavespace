@@ -13,7 +13,7 @@ export default function SubjectSubline({ subject, withKind = false, className = 
     const shown = parts.filter(Boolean)
     if (shown.length === 0) return null
     return (
-        <p className={className}>
+        <p className={`mb-hit-line ${className}`}>
             {shown.map((part, index) => (
                 <Fragment key={index}>
                     {index > 0 && ' · '}

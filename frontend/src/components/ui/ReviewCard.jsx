@@ -93,15 +93,17 @@ export default function ReviewCard({
                     <Avatar name={authorName(review.username)} path={review.avatarPath} size={32} />
                 </UserLink>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-mb-text-2">
-                    <UserLink userId={review.userId} username={review.username} className="truncate text-body font-semibold text-mb-text hover:underline">
-                        {authorName(review.username)}
-                    </UserLink>
+                    <span className="mb-hit-box min-w-0 truncate">
+                        <UserLink userId={review.userId} username={review.username} className="mb-hit text-body font-semibold text-mb-text hover:underline">
+                            {authorName(review.username)}
+                        </UserLink>
+                    </span>
                     {formatDate(review.createdAt) && (
                         <>
                             <span aria-hidden="true">·</span>
                             <Link
                                 to={reviewUrl}
-                                className="inline-flex items-center rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline"
+                                className="mb-hit-under inline-flex items-center rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline"
                             >
                                 {formatDate(review.createdAt)}
                             </Link>

@@ -1,6 +1,7 @@
 import { FANART_HOME, commonsFilePageUrl, hasArtistMedia, isFanart } from '../../utils/commons'
 
-const LINK = 'underline hover:text-mb-text'
+// 출처가 두 줄로 쌓일 수 있어 윗줄 링크를 가로채지 않는 4px까지만 눌림 영역 확장
+const LINK = "relative underline before:absolute before:-inset-1 before:content-[''] hover:text-mb-text"
 const isHttps = (url) => typeof url === 'string' && /^https:\/\//i.test(url)
 
 function FanartLink() {
@@ -46,7 +47,7 @@ export default function ArtistPhotoCredit({ image, banner, className = '' }) {
     return (
         <p className={`text-sm text-mb-text-2 ${className}`}>
             {items.map(({ key, label, pairedLabel, media }) => (
-                <span key={key} className="block">
+                <span key={key} className="block leading-6">
                     {paired ? pairedLabel : label}:{' '}
                     {isFanart(media) ? <FanartLink /> : <CommonsCredit media={media} />}
                 </span>

@@ -20,6 +20,15 @@ function renderList(items) {
     return { ...view, player }
 }
 
+it('제목 아래 아티스트 링크의 넓힌 눌림 영역을 말줄임 줄이 자르지 않음', () => {
+    api.get.mockResolvedValue({ data: [] })
+    renderList([item(4)])
+    const link = screen.getByRole('link', { name: '가수' })
+
+    expect(link).toHaveClass('mb-hit-under')
+    expect(link.closest('.truncate')).toHaveClass('mb-hit-line')
+})
+
 describe('RankingList 미리듣기', () => {
     beforeEach(() => {
         api.get.mockReset()

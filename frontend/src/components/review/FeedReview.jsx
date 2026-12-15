@@ -50,14 +50,16 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
                     )}
                     <div className="flex min-w-0 flex-1 items-center gap-x-1.5 text-sm text-mb-text-2">
                         {showAuthor && (
-                            <UserLink userId={review.userId} username={review.username} className="truncate font-semibold text-mb-text hover:underline">
-                                {authorName(review.username)}
-                            </UserLink>
+                            <span className="mb-hit-box min-w-0 truncate">
+                                <UserLink userId={review.userId} username={review.username} className="mb-hit font-semibold text-mb-text hover:underline">
+                                    {authorName(review.username)}
+                                </UserLink>
+                            </span>
                         )}
                         {date && (
                             <>
                                 {showAuthor && <span aria-hidden="true">·</span>}
-                                <Link to={reviewUrl} className="shrink-0 rounded hover:text-mb-text hover:underline">{date}</Link>
+                                <Link to={reviewUrl} className="mb-hit shrink-0 rounded hover:text-mb-text hover:underline">{date}</Link>
                             </>
                         )}
                     </div>
@@ -70,7 +72,7 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
                 <Link
                     to={reviewUrl}
                     aria-label={review.headline ? undefined : `리뷰 보기, 5점 만점에 ${formatRating(roundToHalf(review.rating))}점`}
-                    className="mt-3.5 block rounded text-mb-text"
+                    className="mb-hit mt-3.5 block rounded text-mb-text"
                 >
                     {review.headline && <p className="max-w-[65ch] text-base font-[650] leading-snug [overflow-wrap:anywhere]">{review.headline}</p>}
                     <RatingLine value={review.rating} size="sm" className={`flex ${review.headline ? 'mt-2' : ''}`} />

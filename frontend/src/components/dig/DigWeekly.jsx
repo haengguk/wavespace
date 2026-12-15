@@ -43,7 +43,7 @@ function WeeklySummaryRow({ item }) {
             {/* 640px 미만은 별점·상태가 곡명 칸을 70px까지 좁혀 곡명 아래 줄로 내림 */}
             <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
                 <div className="min-w-0 sm:flex-1">
-                    <Link to={`/songs/${song.itunesTrackId}`} className="block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
+                    <Link to={`/songs/${song.itunesTrackId}`} className="mb-hit-box block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
                     <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
                 </div>
                 {(rating > 0 || label) && (

@@ -28,7 +28,7 @@ const hostOf = (url) => {
 
 function ExternalLink({ href, children }) {
     return (
-        <a href={href} target="_blank" rel="noopener noreferrer" className={`mb-ext inline-flex items-center gap-0.5 ${INLINE_LINK}`}>
+        <a href={href} target="_blank" rel="noopener noreferrer" className={`mb-ext mb-hit inline-flex items-center gap-0.5 ${INLINE_LINK}`}>
             {children}
             <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5 shrink-0 text-mb-text-2" aria-hidden="true" />
             <span className="sr-only">(새 창)</span>

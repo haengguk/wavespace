@@ -951,7 +951,7 @@ export default function SongDetailPage() {
                 {(trackLine || subline) && (
                     <p className="mt-2 text-body text-mb-text-2 md:text-lead">
                         {trackLine && (albumLink
-                            ? <Link to={albumLink} className="rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{trackLine}</Link>
+                            ? <Link to={albumLink} className="mb-hit rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{trackLine}</Link>
                             : trackLine)}
                         {trackLine && subline && ' · '}
                         {subline}
@@ -1058,7 +1058,7 @@ export default function SongDetailPage() {
                                     single
                                     className={albumTracks.length > 0 ? '' : 'md:grid-cols-2 md:gap-x-12'}
                                     items={[
-                                        { label: '앨범', value: albumLink && songInfo.collectionName ? <Link to={albumLink} className="rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{songInfo.collectionName}</Link> : songInfo.collectionName },
+                                        { label: '앨범', value: albumLink && songInfo.collectionName ? <Link to={albumLink} className="mb-hit rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{songInfo.collectionName}</Link> : songInfo.collectionName },
                                         { label: '트랙', value: currentTrack?.trackNumber ? `${currentTrack.trackNumber}번` : null },
                                         { label: '아티스트', value: songInfo.artistName },
                                         { label: '발매 연도', value: formatYear(songInfo.releaseDate) },

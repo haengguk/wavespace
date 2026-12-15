@@ -15,9 +15,11 @@ function SuggestionRow({ person, followed, onFollowChange }) {
         <li className={`${ROW_RULE} ${GRID}`}>
             <Avatar name={person.username} path={person.avatarPath} size={48} />
             <div className="min-w-0">
-                <UserLink userId={person.id} username={person.username} className="block w-fit max-w-full truncate font-semibold text-mb-text hover:underline">
-                    {person.username}
-                </UserLink>
+                <p className="mb-hit-box truncate">
+                    <UserLink userId={person.id} username={person.username} className="mb-hit font-semibold text-mb-text hover:underline">
+                        {person.username}
+                    </UserLink>
+                </p>
                 <p className="truncate text-sm text-mb-text-2">{suggestionReason(person)}</p>
             </div>
             <ul className="hidden gap-1.5 sm:flex" aria-label={songs.length > 0 ? `${person.username}님이 최근 평가한 곡` : undefined}>

@@ -1201,6 +1201,17 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 
 @layer components {
+  /* 작은 글자 링크의 눌림 영역. 보이는 글자와 줄 간격은 그대로, 가상 요소만 넓힘.
+     mb-hit은 작성자·날짜처럼 위아래가 빈 줄, mb-hit-under는 제목 바로 아래 줄이라 제목을 가로채지 않도록 위는 조금만 */
+  .mb-hit,
+  .mb-hit-under { position: relative; }
+  .mb-hit::before,
+  .mb-hit-under::before { content: ''; position: absolute; inset: -10px -4px; }
+  .mb-hit-under::before { inset: -3px -4px -11px; }
+  /* 말줄임 상자는 안쪽 링크의 넓힌 영역도 자름. 안쪽 여백과 같은 크기의 음수 바깥 여백으로 배치는 그대로 두고 자르는 선만 바깥으로 */
+  .mb-hit-box { margin: -10px -4px; padding: 10px 4px; }
+  .mb-hit-line { margin-bottom: -11px; padding-bottom: 11px; }
+
   /* 회색 채움 타일. 안쪽의 회색 hover·구분선·활성 면이 타일 색에 묻히지 않도록 한 단계 진하게 */
   .mb-tile {
     border-radius: 18px;

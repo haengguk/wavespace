@@ -429,7 +429,7 @@ function CommentItem({
                     <Avatar name={name} path={comment.avatarPath} size={32} />
                 </UserLink>
                 <p className="min-w-0 flex-1 text-sm text-mb-text-2">
-                    <UserLink userId={comment.userId} username={comment.username} className="font-semibold text-mb-text hover:underline">{name}</UserLink>
+                    <UserLink userId={comment.userId} username={comment.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
                     {' · '}{formatDateTime(comment.createdAt)}
                 </p>
                 <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-2 -mr-3" />

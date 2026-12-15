@@ -96,12 +96,12 @@ export default function DigCard({ card, front = false, progress = '', picked = f
                 className="mx-auto w-full max-w-[clamp(9rem,calc(100dvh-31rem),20rem)] md:max-w-[clamp(10rem,calc(100dvh-34rem),20rem)]"
             />
             <div className="mt-3 min-w-0">
-                <h2 className="truncate text-lead font-bold text-mb-text">
-                    {front ? <Link to={`/songs/${song.itunesTrackId}`} className="hover:underline">{song.title}</Link> : song.title}
+                <h2 className="mb-hit-box truncate text-lead font-bold text-mb-text">
+                    {front ? <Link to={`/songs/${song.itunesTrackId}`} className="mb-hit hover:underline">{song.title}</Link> : song.title}
                 </h2>
                 {/* 평가가 있는 곡도 카드 높이가 같도록 별점은 아티스트 줄 오른쪽에 */}
                 <div className="mt-0.5 flex items-baseline gap-3">
-                    <p className="min-w-0 flex-1 truncate text-body text-mb-text-2">
+                    <p className="mb-hit-line min-w-0 flex-1 truncate text-body text-mb-text-2">
                         {front ? <ArtistLink name={song.artist} itunesArtistId={song.itunesArtistId} /> : song.artist}
                         {meta && <span> · {meta}</span>}
                     </p>

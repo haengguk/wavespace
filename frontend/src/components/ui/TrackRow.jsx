@@ -40,7 +40,7 @@ export default function TrackRow({
                     <p className={`truncate text-mb-text ${current ? 'font-bold' : 'font-semibold'}`}>{title}</p>
                 )}
                 {artist && (
-                    <p className="truncate text-sm text-mb-text-2">
+                    <p className="mb-hit-line truncate text-sm text-mb-text-2">
                         {artistTo ? <ArtistLink name={artist} to={artistTo} /> : artist}
                     </p>
                 )}

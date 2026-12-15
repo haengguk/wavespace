@@ -212,8 +212,8 @@ export default function PostDetailPage() {
                         <Avatar name={authorName(post.username)} path={post.avatarPath} size={48} />
                     </UserLink>
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-lead font-semibold leading-snug text-mb-text">
-                            <UserLink userId={post.userId} username={post.username} className="hover:underline">{authorName(post.username)}</UserLink>
+                        <p className="mb-hit-box truncate text-lead font-semibold leading-snug text-mb-text">
+                            <UserLink userId={post.userId} username={post.username} className="mb-hit hover:underline">{authorName(post.username)}</UserLink>
                         </p>
                         <p className="mt-0.5 text-sm text-mb-text-2">
                             <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>

@@ -312,9 +312,11 @@ function ListDetailView({ listId }) {
                     <Avatar name={list.owner.username} path={list.owner.avatarPath} size={32} />
                 </UserLink>
                 <div className="min-w-0">
-                    <UserLink userId={list.owner.id} username={list.owner.username} className="block truncate text-sm font-semibold text-mb-text hover:underline">
-                        {list.owner.username}
-                    </UserLink>
+                    <p className="mb-hit-box truncate text-sm">
+                        <UserLink userId={list.owner.id} username={list.owner.username} className="mb-hit font-semibold text-mb-text hover:underline">
+                            {list.owner.username}
+                        </UserLink>
+                    </p>
                     <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
                         <span>{formatDate(list.updatedAt)}<span className="max-sm:hidden"> 업데이트</span></span>
                         <span aria-hidden="true">·</span>

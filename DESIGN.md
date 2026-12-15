@@ -280,6 +280,7 @@ Do:
 - Do 머리 색은 `useCoverTone`(64px 커버를 캔버스로 읽음)으로 정하고, 결과 변수(`--mb-cover`, `--mb-on-cover`, `--mb-on-cover-2`, `--mb-on-cover-2-fill`, `--mb-on-cover-hover`, `--mb-on-cover-line`, `--mb-head-btn`, `--mb-head-btn-ink`)를 머리 요소에만 넣는다.
 - Do 상단 막대는 맨 위에서 머리 색, 머리를 지나면 흰 95% + `saturate(180%) blur(20px)` + 헤어라인으로 200ms 전환한다. `backdrop-filter`를 못 쓰는 브라우저와 `prefers-reduced-transparency: reduce`에서는 불투명 흰색.
 - Do 버튼은 알약(본문 44px, 머리 48px). 주·보조(회색 채움)·고스트·위험 + 머리용 주·선 + 둥근 아이콘 버튼.
+- Do 작은 글자 링크는 글자 크기를 두고 눌림 영역만 넓힌다: 빈 줄은 `.mb-hit`(약 40px), 제목 바로 아래는 `.mb-hit-under`(약 31px), 말줄임 상자에는 `.mb-hit-box`·`.mb-hit-line`을 함께. 최소 24px.
 - Do 섹션 사이 56px(모바일 44px), 컨테이너 1200px, 좌우 여백 40px(모바일 20px).
 - Do 디깅 바탕은 지금 카드 커버 색(시작 전에는 부채꼴 맨 앞의 첫 곡)을 450ms(시작 전 조건을 바꿀 때는 200ms)로 전환하고, 줄인 모션에서는 즉시 바꾼다.
 - Do 커버는 반경 10px, 깊은 부드러운 그림자로 화면에서 유일하게 떠 있게 둔다.

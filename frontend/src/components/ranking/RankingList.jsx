@@ -67,7 +67,7 @@ function RankingPlay({ item, preview, missing }) {
 
 function Column({ label, children }) {
     return (
-        <span className="hidden min-w-0 truncate text-sm tabular-nums text-mb-text-2 md:block">
+        <span className="mb-hit-box hidden min-w-0 truncate text-sm tabular-nums text-mb-text-2 md:block">
             {children && <><span className="sr-only">{label} </span>{children}</>}
         </span>
     )
@@ -80,7 +80,7 @@ function Columns({ item }) {
             <>
                 <Column label="앨범">
                     {item.album && (item.itunesCollectionId
-                        ? <Link to={`/albums/${item.itunesCollectionId}`} className="relative z-10 rounded hover:text-mb-text hover:underline">{releaseTitle(item.album)}</Link>
+                        ? <Link to={`/albums/${item.itunesCollectionId}`} className="mb-hit z-10 rounded hover:text-mb-text hover:underline">{releaseTitle(item.album)}</Link>
                         : releaseTitle(item.album))}
                 </Column>
                 <Column label="장르">{item.genre}</Column>
@@ -126,7 +126,7 @@ function RankingRow({ item, preview, missing }) {
                 {!isArtist && (
                     // 긴 이름만 줄이고 연도는 항상 온전히. 앨범은 md부터 연도 열이 따로 있어 여기서는 뺌
                     <span className="flex text-sm text-mb-text-2">
-                        <ArtistLink name={item.artist} className="min-w-0 truncate" />
+                        <span className="mb-hit-line min-w-0 truncate"><ArtistLink name={item.artist} /></span>
                         {item.releaseYear && (
                             <span className={`shrink-0 whitespace-pre ${item.type === 'ALBUM' ? 'md:hidden' : ''}`}>
                                 {item.artist ? ' · ' : ''}{item.releaseYear}
