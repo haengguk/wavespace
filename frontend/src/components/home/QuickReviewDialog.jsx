@@ -121,8 +121,21 @@ function MusicPicker({ query, onQueryChange, onPick, onClose }) {
                             autoComplete="off"
                             spellCheck={false}
                             ref={inputRef}
-                            className="h-full min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
+                            className="h-full min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
                         />
+                        {query && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    onQueryChange('')
+                                    inputRef.current?.focus()
+                                }}
+                                aria-label="입력 지우기"
+                                className="relative -mr-2.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-mb-text-2 before:absolute before:-inset-1 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
+                            >
+                                <X className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                        )}
                     </div>
                     {!trimmed && (
                         <div className="mt-3 grid grid-cols-2 gap-3">

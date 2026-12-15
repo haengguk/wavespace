@@ -28,6 +28,19 @@ describe('QuickReviewDialog', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('검색하지 못했습니다. 잠시 후 다시 시도해 주세요.')
     })
 
+    it('검색어를 입력하면 공용 지우기 단추가 나오고, 누르면 비우고 입력칸으로 초점 복귀', async () => {
+        const { events } = renderWithProviders(<QuickReviewDialog onClose={() => {}} />)
+        const input = screen.getByRole('searchbox', { name: '곡, 앨범 검색' })
+        expect(screen.queryByRole('button', { name: '입력 지우기' })).toBeNull()
+
+        await events.type(input, 'zzz')
+        await events.click(screen.getByRole('button', { name: '입력 지우기' }))
+
+        expect(input).toHaveValue('')
+        expect(input).toHaveFocus()
+        expect(screen.queryByRole('button', { name: '입력 지우기' })).toBeNull()
+    })
+
     it('맞는 결과가 없으면 없다고 낭독', async () => {
         const { events } = renderWithProviders(<QuickReviewDialog onClose={() => {}} />)
 
