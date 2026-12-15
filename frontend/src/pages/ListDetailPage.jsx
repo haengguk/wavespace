@@ -41,7 +41,7 @@ const PAGE_SIZE = 30
 // 댓글 아래에 다른 리스트가 이어지므로 이만큼만 먼저 보임
 const COMMENTS_SHOWN = 5
 const VIEWS = ['grid', 'rows']
-const DEFAULTS = { sort: 'order', type: 'all', genre: 'all', year: 'all', view: 'grid' }
+const DEFAULTS = { sort: 'order', type: '', genre: '', year: '', view: 'grid' }
 
 // 주소의 정렬·필터 값을 검사해 모르는 값은 기본값으로 대체
 function readFilters(params) {
@@ -146,7 +146,7 @@ function ListDetailView({ listId }) {
     const totalPages = Math.max(1, Math.ceil(arranged.length / PAGE_SIZE))
     const page = Math.min(Math.max(Number(params.get('page')) || 1, 1), totalPages)
     const pageItems = arranged.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    const filtered = type !== 'all' || genre !== 'all' || year !== 'all'
+    const filtered = Boolean(type || genre || year)
 
     // 보기 상태는 주소에 남겨 새로고침·공유·뒤로 가기에도 유지. 기본값은 주소에서 뺌
     const updateParams = (changes, defaults = DEFAULTS) => {
@@ -428,18 +428,14 @@ function ListDetailView({ listId }) {
                                     filters={filters}
                                     genres={genres}
                                     years={years}
-                                    resultCount={arranged.length}
                                     onChange={changeFilter}
-                                    onReset={resetFilters}
+                                    onReset={filtered ? resetFilters : null}
                                     view={view}
                                     onView={changeView}
                                 />
                             </div>
                             {filtered && (
-                                <p className="mt-2 flex items-center gap-1 text-sm text-mb-text-2" role="status">
-                                    {items.length}개 중 {arranged.length}개
-                                    <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
-                                </p>
+                                <p className="mt-3 text-sm text-mb-text-2" role="status">{items.length}개 중 {arranged.length}개</p>
                             )}
                             <div className="mt-3 md:mt-4">
                                 {arranged.length === 0 ? (

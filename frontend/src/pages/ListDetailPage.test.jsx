@@ -195,3 +195,53 @@ describe('ListDetailPage 격자 번호 배지와 미리듣기', () => {
         expect(screen.queryByText('1위', { exact: false })).not.toBeInTheDocument()
     })
 })
+
+describe('ListDetailPage 정렬과 필터', () => {
+    const items = [
+        { ...sampleItem(1), itunesId: 1, releaseYear: 1997, genre: 'Rock' },
+        { ...sampleItem(2), itunesId: 2, releaseYear: 2015, genre: 'Pop' },
+        { ...sampleItem(3), itunesId: 3, type: 'ALBUM', title: '앨범 3', releaseYear: 2018, genre: 'Pop' },
+    ]
+    const open = (query = '') => renderWithProviders(<ListDetailPage />, { route: `/lists/7${query}`, path: '/lists/:listId', user: OWNER })
+    const pills = () => screen.getAllByRole('combobox').map((pill) => pill.getAttribute('aria-label'))
+
+    beforeEach(() => {
+        api.get.mockReset()
+        serve(emptyList({ items, itemCount: 3 }))
+    })
+
+    it('항목이 적어도 정렬·종류·장르·발매 연도를 다른 목록과 같은 알약으로 늘 보임', async () => {
+        open()
+
+        expect(await screen.findByRole('combobox', { name: '정렬 리스트 순서' })).toHaveTextContent(/^리스트 순서$/)
+        expect(pills()).toEqual(['정렬 리스트 순서', '종류 전체', '장르 전체', '발매 연도 전체'])
+        expect(screen.getByRole('combobox', { name: '종류 전체' })).toHaveTextContent(/^종류$/)
+        expect(screen.queryByRole('button', { name: '필터 초기화' })).toBeNull()
+    })
+
+    it('고르면 바로 반영해 주소와 개수에 남기고, 초기화하면 정렬은 두고 필터만 지움', async () => {
+        const { events, getLocation } = open('?sort=title')
+
+        await events.click(await screen.findByRole('combobox', { name: '발매 연도 전체' }))
+        await events.click(screen.getByRole('option', { name: '2010년대 전체' }))
+        expect(getLocation().search).toBe('?sort=title&year=2010s')
+        expect(screen.getByRole('combobox', { name: '발매 연도 2010년대' })).toHaveClass('bg-mb-accent')
+        expect(screen.getByText('3개 중 2개')).toHaveAttribute('role', 'status')
+        expect(screen.queryByRole('link', { name: /^곡 1/ })).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '필터 초기화' }))
+        expect(getLocation().search).toBe('?sort=title')
+        expect(screen.getByRole('combobox', { name: '정렬 제목순' })).toHaveFocus()
+        expect(screen.queryByText(/개 중/)).toBeNull()
+    })
+
+    it('전체로 되돌리면 주소에서 빠지고, 맞는 항목이 없으면 안내를 보임', async () => {
+        const { events, getLocation } = open('?type=ARTIST')
+
+        expect(await screen.findByText('조건에 맞는 항목이 없습니다')).toBeInTheDocument()
+        await events.click(screen.getByRole('combobox', { name: '종류 아티스트' }))
+        await events.click(screen.getByRole('option', { name: '전체' }))
+        expect(getLocation().search).toBe('')
+        expect(screen.getByRole('link', { name: /^곡 1/ })).toBeInTheDocument()
+    })
+})

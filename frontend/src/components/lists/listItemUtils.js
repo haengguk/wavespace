@@ -35,7 +35,7 @@ export const ITEM_SORTS = [
 ]
 
 export const ITEM_TYPES = [
-    { key: 'all', label: '전체' },
+    { key: '', label: '전체' },
     { key: 'ALBUM', label: '앨범' },
     { key: 'SONG', label: '곡' },
     { key: 'ARTIST', label: '아티스트' },
@@ -65,9 +65,9 @@ const COMPARE = {
     'added-asc': nullsLast(addedOf, 1),
 }
 
-// year: 'all' | '1990s'(연대) | '1997'(연도)
+// year: ''(전체) | '1990s'(연대) | '1997'(연도)
 const matchesYear = (releaseYear, year) => {
-    if (year === 'all') return true
+    if (!year) return true
     if (!releaseYear) return false
     if (year.endsWith('s')) return Math.floor(releaseYear / 10) * 10 === Number(year.slice(0, -1))
     return releaseYear === Number(year)
@@ -78,8 +78,8 @@ export function arrangeItems(items, { sort, type, genre, year }) {
     const compare = COMPARE[sort] || COMPARE.order
     const wantedGenre = genreLabel(genre)
     return items
-        .filter((item) => (type === 'all' || item.type === type)
-            && (genre === 'all' || genreLabel(item.genre) === wantedGenre)
+        .filter((item) => (!type || item.type === type)
+            && (!genre || genreLabel(item.genre) === wantedGenre)
             && matchesYear(item.releaseYear, year))
         .sort((a, b) => compare(a, b) || a.position - b.position)
 }
