@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
 import TasteMatch from './TasteMatch'
@@ -23,16 +23,21 @@ const paragraph = (text) => (_, element) => element?.tagName === 'P' && element.
 // 토스트 알림 영역은 늘 함께 그려지므로 구역으로 확인
 const cardText = () => screen.queryByRole('region', { name: '취향 일치' })
 
+// 화면 낭독기가 읽는 끝값. 눈에 보이는 숫자는 0에서 오르는 중
+const percentText = () => cardText().querySelector('p .sr-only').textContent
+
 function ProfileProbe({ userId }) {
     return <TasteMatch match={useTasteMatch(userId)} />
 }
 
 describe('TasteMatch', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
     it('값이 있으면 퍼센트를 근거와 함께 보이고 둘 다 높게 평가한 아티스트를 아티스트 화면으로 잇는다', () => {
         const { container } = renderWithProviders(<TasteMatch match={READY} />)
 
         expect(screen.getByRole('heading', { level: 2, name: '취향 일치' })).toBeInTheDocument()
-        expect(screen.getByText('80%')).toBeInTheDocument()
+        expect(percentText()).toBe('80%')
         expect(screen.getByText('같이 평가한 아티스트 8팀')).toBeInTheDocument()
         expect(screen.queryByText(/별점 차/)).toBeNull()
         expect(screen.getByText('둘 다 높게 평가한 아티스트')).toBeInTheDocument()
@@ -44,10 +49,42 @@ describe('TasteMatch', () => {
         expect(container.querySelector('[data-initial="검"]')).toBeInTheDocument()
     })
 
+    it('숫자와 막대가 0에서 시작해 끝값까지 오르고, 낭독기에는 처음부터 끝값만 들림', () => {
+        let now = 0
+        let frames = []
+        vi.spyOn(performance, 'now').mockImplementation(() => now)
+        vi.stubGlobal('requestAnimationFrame', (callback) => frames.push(callback))
+        vi.stubGlobal('cancelAnimationFrame', () => {})
+        // 관찰기가 없으면 처음부터 화면 안으로 봄
+        vi.stubGlobal('IntersectionObserver', undefined)
+        const run = (time) => act(() => {
+            now = time
+            const due = frames
+            frames = []
+            due.forEach((callback) => callback(time))
+        })
+        const { container } = renderWithProviders(<TasteMatch match={READY} />)
+        const shown = () => container.querySelector('[data-count]').textContent
+        const bar = () => container.querySelector('[data-bar]').style.width
+
+        expect(shown()).toBe('0%')
+        expect(container.querySelector('p .sr-only')).toHaveTextContent('80%')
+        expect(container.querySelector('[data-count]').closest('[aria-hidden="true"]')).not.toBeNull()
+
+        run(500)
+        expect(Number.parseInt(shown(), 10)).toBeGreaterThan(0)
+        expect(Number.parseInt(shown(), 10)).toBeLessThan(80)
+        expect(bar()).toBe(shown())
+
+        run(1100)
+        expect(shown()).toBe('80%')
+        expect(bar()).toBe('80%')
+    })
+
     it('둘 다 높게 평가한 아티스트가 없으면 그 구역을 뺀다', () => {
         renderWithProviders(<TasteMatch match={{ ...READY, matchPercent: 92, averageGap: 0.2, sharedFavorites: [] }} />)
 
-        expect(screen.getByText('92%')).toBeInTheDocument()
+        expect(percentText()).toBe('92%')
         expect(screen.queryByText('둘 다 높게 평가한 아티스트')).toBeNull()
         expect(screen.queryByRole('link')).toBeNull()
     })
@@ -83,7 +120,8 @@ describe('useTasteMatch', () => {
     it('로그인하고 남의 프로필을 볼 때만 요청한다', async () => {
         renderWithProviders(<ProfileProbe userId="2" />, { user: { id: 1, username: 'me' } })
 
-        expect(await screen.findByText('80%')).toBeInTheDocument()
+        await waitFor(() => expect(cardText()).not.toBeNull())
+        expect(percentText()).toBe('80%')
         expect(api.get).toHaveBeenCalledWith('/api/users/2/taste-match', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     })
 

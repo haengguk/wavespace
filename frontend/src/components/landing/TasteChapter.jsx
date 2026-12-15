@@ -4,8 +4,8 @@ import { Star } from 'lucide-react'
 import Avatar from '../ui/Avatar'
 import LandingCover from './LandingCover'
 import { POST } from './landingData'
-import useCountUp from './useCountUp'
-import useInView from './useInView'
+import useCountUp from '../../hooks/useCountUp'
+import useInView from '../../hooks/useInView'
 import StaggerGroup from './StaggerGroup'
 
 // 예시 별점(나, 상대). 실제 계산과 같게 '같이 평가한 아티스트 5팀 이상', 일치율 = 100 - 별점 차 평균 ÷ 2.5 × 100

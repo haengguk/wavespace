@@ -74,7 +74,7 @@ describe('ProfilePicks 편집 모드 토글', () => {
 })
 
 describe('빈 최애 안내', () => {
-    const NOTE = '프로필 맨 위에 걸리는 곡·앨범 4개입니다.'
+    const NOTE = '인생 곡과 앨범을 네 개까지 골라 주세요. 첫 번째 커버 색으로 프로필이 물듭니다.'
     const saved = (url, body) => Promise.resolve({ data: body.map((pick) => ({ title: 'Parachutes', artist: 'Coldplay', imageUrl: null, ...pick })) })
 
     beforeEach(() => {

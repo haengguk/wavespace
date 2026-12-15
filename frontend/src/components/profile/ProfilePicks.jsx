@@ -12,7 +12,7 @@ import { SLOT_COUNT, toSlots } from './useProfilePicks'
 
 const GRID = PROFILE_PICKS_GRID
 const TYPE_LABEL = { SONG: '곡', ALBUM: '앨범' }
-const PICKS_NOTE = '프로필 맨 위에 걸리는 곡·앨범 4개입니다.'
+const PICKS_NOTE = '인생 곡과 앨범을 네 개까지 골라 주세요. 첫 번째 커버 색으로 프로필이 물듭니다.'
 const ADD_BUTTON = '[data-act="add"]'
 
 const toBody = (slots) => slots
@@ -273,11 +273,11 @@ export default function ProfilePicks({ picks, editable = false }) {
                 </div>
             )}
             {state === 'ready' && editable && filled.length > 0 && filled.length < SLOT_COUNT && (
-                <p className="-mt-2 mb-4 text-sm text-mb-text-2">{PICKS_NOTE}</p>
+                <p className="-mt-2 mb-4 break-keep text-sm text-mb-text-2">{PICKS_NOTE}</p>
             )}
             {state === 'ready' && filled.length === 0 && (
                 <div className="mb-tile flex flex-col items-center px-4 py-10 text-center">
-                    <p className="text-mb-text">{PICKS_NOTE}</p>
+                    <p className="max-w-[26rem] break-keep text-balance text-mb-text">{PICKS_NOTE}</p>
                     <Button data-act="add" className="mt-4" disabled={saving} onClick={() => setDialogIndex(0)}>최애 추가</Button>
                 </div>
             )}

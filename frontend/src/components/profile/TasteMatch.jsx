@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom'
+import useCountUp from '../../hooks/useCountUp'
+import useInView from '../../hooks/useInView'
 import { artistSubjectPath } from '../../utils/reviewSubject'
 import { SectionHeader, SubjectArt } from '../ui'
 
@@ -17,6 +19,33 @@ function SharedArtist({ artist }) {
                 <span className="truncate text-sm font-semibold text-mb-text group-hover:underline">{artist.name}</span>
             </Link>
         </li>
+    )
+}
+
+// 랜딩의 취향 일치와 같은 움직임. 화면에 들어오면 숫자와 막대가 0에서 한 번 오름.
+// 좁은 화면은 최근 활동 아래라 보이기 전에 끝나지 않게 화면 진입부터 셈. 낭독기는 오르는 중간값 없이 끝값만 읽음
+function MatchPercent({ value, overlapCount }) {
+    const [ref, inView] = useInView({ threshold: 0.6 })
+    const percent = useCountUp(value, inView, { duration: 900, delay: 150 })
+
+    return (
+        <div ref={ref}>
+            {/* 퍼센트는 근거와 항상 함께. 휴대폰은 한 줄, 옆 칸(lg)에서는 위아래 */}
+            <div className="flex items-center gap-x-5 gap-y-2 lg:flex-col lg:items-start">
+                <p className="text-display font-bold leading-none tracking-[-0.03em] text-mb-text tabular-nums">
+                    <span className="sr-only">{value}%</span>
+                    <span aria-hidden="true" className="relative inline-block">
+                        {/* 끝값 폭을 미리 잡아 자릿수가 늘 때 옆 글자가 밀리지 않게 */}
+                        <span className="invisible">{value}%</span>
+                        <span data-count className="absolute left-0 top-0">{percent}%</span>
+                    </span>
+                </p>
+                <p className="text-sm text-mb-text-2">같이 평가한 아티스트 {overlapCount}팀</p>
+            </div>
+            <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--mb-viz-track)]">
+                <div data-bar className="h-full rounded-full bg-mb-text" style={{ width: `${percent}%` }} />
+            </div>
+        </div>
     )
 }
 
@@ -40,11 +69,7 @@ export default function TasteMatch({ match }) {
     return (
         <section aria-label="취향 일치">
             <SectionHeader title="취향 일치" className="!mb-3" />
-            {/* 퍼센트는 근거와 항상 함께. 휴대폰은 한 줄, 옆 칸(lg)에서는 위아래 */}
-            <div className="flex items-center gap-x-5 gap-y-2 lg:flex-col lg:items-start">
-                <p className="text-display font-bold leading-none tracking-[-0.03em] text-mb-text">{match.matchPercent}%</p>
-                <p className="text-sm text-mb-text-2">같이 평가한 아티스트 {match.overlapCount}팀</p>
-            </div>
+            <MatchPercent value={match.matchPercent} overlapCount={match.overlapCount} />
             {favorites.length > 0 && (
                 <>
                     <h3 className="mt-5 text-sm text-mb-text-2">둘 다 높게 평가한 아티스트</h3>
