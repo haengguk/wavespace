@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { toDigQueueItem } from '../../api/dig'
 import { usePlayer, usePlayerProgress } from '../../context/playerState'
 import { formatAverage } from '../../utils/rating'
-import { ArtistLink, CoverArt, ErrorNotice, PlayButton, PreviewCredit, UserLink } from '../ui'
+import { AppleMusicLink, ArtistLink, CoverArt, ErrorNotice, PlayButton, PreviewCredit, UserLink } from '../ui'
 import StarIcon from '../ui/StarIcon'
 import { digReasonParts } from './digReason'
 import { genreLabel } from '../../utils/genreLabel'
@@ -79,7 +79,7 @@ function DigCardPlayback({ card }) {
 }
 
 // 디깅 카드 한 장. front만 재생 조작을 그리고 뒤 카드는 생김새만 보여 줌
-export default function DigCard({ card, front = false, progress = '', picked = false, weekly = false }) {
+export default function DigCard({ card, front = false, picked = false, weekly = false }) {
     const { song } = card
     const reason = digReasonParts(card, { picked, weekly })
     const meta = [song.releaseYear || null, genreLabel(song.genre) || null].filter(Boolean).join(' · ')
@@ -93,7 +93,7 @@ export default function DigCard({ card, front = false, progress = '', picked = f
                 src={largeCover(song.imageUrl)}
                 alt=""
                 priority={front}
-                className="mx-auto w-full max-w-[clamp(9rem,calc(100dvh-28.75rem-var(--mb-bottom-nav-h)),20rem)] md:max-w-[clamp(10rem,calc(100dvh-34rem-var(--mb-bottom-nav-h)),20rem)]"
+                className="mx-auto w-full max-w-[clamp(8rem,calc(100dvh-29.25rem-var(--mb-bottom-nav-h)),20rem)] md:max-w-[clamp(9.5rem,calc(100dvh-34.5rem-var(--mb-bottom-nav-h)),20rem)]"
             />
             <div className="mt-3 min-w-0">
                 <h2 className="mb-hit-box truncate text-lead font-bold text-mb-text">
@@ -134,10 +134,11 @@ export default function DigCard({ card, front = false, progress = '', picked = f
                 </p>
             )}
             {front && <DigCardPlayback card={card} />}
-            <div className="mt-2 flex items-center justify-between gap-3">
+            {/* 스토어 주소가 없는 곡에서 판단 단추가 움직이지 않도록 Apple 배지의 눌림 높이(44px)만큼 늘 자리 확보.
+                재생 줄이 없는 뒤 카드도 같은 자리가 되게 바닥에 붙이고, 배지 아래 빈 8px은 카드 안쪽 여백과 겹침 */}
+            <div className="-mb-2 mt-auto flex min-h-11 items-center justify-between gap-3">
                 <PreviewCredit />
-                {/* 모바일은 카드 위 진행 줄을 빼고 이 자리에 순번만 */}
-                {progress && <span className="shrink-0 text-sm font-semibold text-mb-text md:hidden">{progress}</span>}
+                <AppleMusicLink href={song.storeUrl} className="shrink-0" />
             </div>
         </article>
     )

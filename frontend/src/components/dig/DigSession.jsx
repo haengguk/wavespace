@@ -468,14 +468,13 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             <div data-dig-shortcuts="off" className="mb-2 flex min-h-8 items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
                 <span className="min-w-0 truncate">{modeLabel}</span>
                 <div className="flex shrink-0 items-center gap-2">
-                    {/* 모바일은 카드 아래(DigCard)에만 순번 표시 */}
-                    <span className="hidden font-semibold tabular-nums text-mb-text md:inline">{progress}</span>
+                    <span className="font-semibold tabular-nums text-mb-text">{progress}</span>
                     <button type="button" onClick={stopPlaying} className={topButtonClass}>
                         {weekly || seed ? '그만 듣기' : '조건 바꾸기'}
                     </button>
                 </div>
             </div>
-            <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} progress={progress} picked={picked} weekly={weekly} />
+            <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} picked={picked} weekly={weekly} />
             <DigActions
                 canUndo={canUndo}
                 saving={saving}

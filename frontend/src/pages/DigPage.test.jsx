@@ -257,7 +257,7 @@ describe('DigPage', () => {
         await events.click(screen.getByRole('button', { name: '디깅 시작' }))
 
         expect(playedIds(player)).toEqual([['101', true]])
-        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(screen.getByText('1 / 2')).toBeInTheDocument()
         expect(screen.getByText('4.5점을 준 검정치마와 비슷한 아티스트')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '담기' }))
@@ -266,7 +266,7 @@ describe('DigPage', () => {
             action: 'SAVE', source: 'SIMILAR_ARTIST', seedArtistId: 555, viaUserId: null, viaListId: null,
         })
         expect(playedIds(player)).toEqual([['101', true], ['102', true]])
-        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+        expect(await screen.findByText('2 / 2')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '넘기기' }))
 
@@ -276,6 +276,21 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
         expect(within(summary).getByRole('link', { name: '담은 곡 보기' })).toHaveAttribute('href', '/dig/saved')
+    })
+
+    it('앞 카드의 Apple Music 배지는 그 곡의 스토어 화면을 새 창으로 열고, 주소가 없는 곡에는 배지가 없음', async () => {
+        const storeUrl = 'https://music.apple.com/kr/album/1?i=101'
+        mockSession({ ...READY, cards: [{ ...SIMILAR, song: { ...SIMILAR.song, storeUrl } }, { ...CHART, song: { ...CHART.song, storeUrl: null } }] })
+        const { events } = renderDig()
+
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+        const badge = screen.getByRole('link', { name: 'Apple Music에서 듣기' })
+        expect(badge).toHaveAttribute('href', storeUrl)
+        expect(badge).toHaveAttribute('target', '_blank')
+
+        await events.click(screen.getByRole('button', { name: '넘기기' }))
+        expect(await screen.findByRole('article', { name: '두 번째 곡, 가수 102' })).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: 'Apple Music에서 듣기' })).toBeNull()
     })
 
     it('시작 전 부채꼴 맨 앞 첫 곡부터 넘기는 동안까지 화면 바탕과 상단 막대를 카드 커버 색으로 칠하고, 카드가 없으면 흰 바탕', async () => {
@@ -346,7 +361,7 @@ describe('DigPage', () => {
         act(() => drag(330))
         expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'SAVE', source: 'SIMILAR_ARTIST' }))
         expect(playedIds(player)).toEqual([['101', true], ['102', true]])
-        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+        expect(await screen.findByText('2 / 2')).toBeInTheDocument()
 
         await waitFor(() => expect(container.querySelector('[data-front]')).not.toBeNull())
         act(() => drag(20))
@@ -363,16 +378,16 @@ describe('DigPage', () => {
         screen.getByRole('slider', { name: '재생 위치' }).focus()
         await events.keyboard('{ArrowRight}')
         expect(api.put).not.toHaveBeenCalled()
-        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(screen.getByText('1 / 2')).toBeInTheDocument()
 
         screen.getByRole('button', { name: '넘기기' }).focus()
         await events.keyboard('{ArrowRight}')
         await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'SAVE' })))
-        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+        expect(await screen.findByText('2 / 2')).toBeInTheDocument()
 
         await events.keyboard('z')
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/dig/feedback/101'))
-        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(screen.getByText('1 / 2')).toBeInTheDocument()
         expect(playedIds(player).at(-1)).toEqual(['101', true])
         expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
@@ -405,7 +420,7 @@ describe('DigPage', () => {
         await events.click(screen.getByRole('button', { name: '담기' }))
 
         expect(await screen.findByText('곡을 담지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
-        expect(screen.getAllByText('1 / 2')).toHaveLength(2)
+        expect(screen.getByText('1 / 2')).toBeInTheDocument()
         expect(playedIds(player).at(-1)).toEqual(['101', true])
         expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
     })
@@ -425,7 +440,7 @@ describe('DigPage', () => {
             itunesTrackId: 101, title: '첫 번째 곡', rating: 4.5,
         })))
         await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', expect.objectContaining({ action: 'RATE' })))
-        expect(await screen.findAllByText('2 / 2')).toHaveLength(2)
+        expect(await screen.findByText('2 / 2')).toBeInTheDocument()
         expect(playedIds(player).at(-1)).toEqual(['102', true])
         expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
     })
@@ -697,7 +712,7 @@ describe('DigPage', () => {
             await events.click(screen.getByRole('button', { name: '디깅 시작' }))
             expect(playedIds(player)).toEqual([['101', true]])
             expect(screen.getByText('이번 주 디깅')).toBeInTheDocument()
-            expect(screen.getAllByText('1 / 3')).toHaveLength(2)
+            expect(screen.getByText('1 / 3')).toBeInTheDocument()
             // 고를 당시의 근거가 비어도 빈 줄 대신 주간 묶음에 고른 곡이라고 적음
             await events.click(screen.getByRole('button', { name: '담기' }))
             await events.click(await screen.findByRole('button', { name: '넘기기' }))
@@ -734,7 +749,7 @@ describe('DigPage', () => {
 
             await events.click(screen.getByRole('button', { name: '이어서 듣기' }))
             expect(playedIds(player)).toEqual([['103', true]])
-            expect(screen.getAllByText('3 / 4')).toHaveLength(2)
+            expect(screen.getByText('3 / 4')).toBeInTheDocument()
 
             await events.click(screen.getByRole('button', { name: '담기' }))
             const summary = await screen.findByRole('region', { name: '이번 주 디깅을 모두 들었습니다.' })
