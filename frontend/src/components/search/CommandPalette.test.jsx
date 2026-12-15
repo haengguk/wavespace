@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useApiData } from '../../hooks/useApiData'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
@@ -7,6 +8,7 @@ import { addRecentSearch, readRecentSearches } from '../../utils/recentSearches'
 import CommandPalette from './CommandPalette'
 
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
+vi.mock('../../hooks/useApiData', () => ({ useApiData: vi.fn() }))
 
 const EMPTY = { albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false, stale: false }
 
@@ -20,6 +22,11 @@ const RESULTS = {
     artists: ['aespa'],
     people: [{ id: 5, username: 'aespa_fan', reviewCount: 12, followerCount: 3 }],
 }
+
+const POPULAR = [
+    { id: 18, itunesTrackId: 945578427, title: "Can't Stop", artist: 'Red Hot Chili Peppers', imageUrl: null },
+    { id: 31, itunesTrackId: null, title: 'Yellow', artist: 'Coldplay', imageUrl: null },
+]
 
 const results = (overrides = {}) => useSearchResults.mockReturnValue({ ...RESULTS, ...overrides })
 const input = () => screen.getByRole('combobox')
@@ -40,6 +47,8 @@ describe('CommandPalette', () => {
         setReducedMotion(true)
         useSearchResults.mockReset()
         useSearchResults.mockReturnValue(EMPTY)
+        useApiData.mockReset()
+        useApiData.mockReturnValue({ data: null, state: 'error' })
     })
 
     it('입력하면 앨범·곡·아티스트·회원 묶음으로 보여 주고 회원 전체 보기 행을 둠', async () => {
@@ -259,5 +268,74 @@ describe('CommandPalette', () => {
         const next = renderWithProviders(<CommandPalette onClose={() => {}} />)
         await next.events.type(input(), 'aespa')
         expect(screen.getByRole('tab', { name: '음악 10+' })).toBeInTheDocument()
+    })
+
+    describe('최근 검색이 없는 첫 화면', () => {
+        it('인기 곡과 디깅을 두고 방향키·Enter로 고르며, 최근 검색에는 남기지 않음', async () => {
+            useApiData.mockReturnValue({ data: { content: POPULAR }, state: 'ready' })
+            const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/popular?size=4')
+            const listbox = screen.getByRole('listbox', { name: '지금 인기 곡과 디깅' })
+            expect(within(within(listbox).getByRole('group', { name: '지금 인기 곡' })).getAllByRole('option')).toHaveLength(2)
+            expect(screen.queryByText(/입력하세요/)).toBeNull()
+            expect(announcement()).toHaveTextContent('전체 탭: 지금 인기 곡 2개')
+            expect(input()).toHaveAttribute('aria-expanded', 'true')
+            expect(activeOption()).toHaveTextContent("Can't Stop")
+
+            // 최근 검색이 아닌 줄에서는 Delete가 아무 일도 하지 않음
+            await events.keyboard('{Delete}{ArrowDown}')
+            expect(activeOption()).toHaveTextContent('Yellow')
+            await events.keyboard('{Enter}')
+
+            expect(getLocation().pathname).toBe('/songs/31')
+            expect(readRecentSearches()).toEqual([])
+        })
+
+        it('디깅 줄은 디깅 화면으로 가고, 회원·리스트 탭은 안내 문구 그대로', async () => {
+            useApiData.mockReturnValue({ data: { content: POPULAR }, state: 'ready' })
+            const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            await events.click(screen.getByRole('tab', { name: '회원' }))
+            expect(screen.getByText('회원 사용자 이름을 입력하세요')).toBeInTheDocument()
+            expect(screen.queryAllByRole('option')).toHaveLength(0)
+            await events.click(screen.getByRole('tab', { name: '리스트' }))
+            expect(screen.getByText('리스트 제목을 입력하세요')).toBeInTheDocument()
+
+            await events.click(screen.getByRole('tab', { name: '음악' }))
+            await events.click(screen.getByRole('option', { name: /^디깅/ }))
+            expect(getLocation().pathname).toBe('/dig')
+        })
+
+        it('받는 동안은 자리만 잡음', () => {
+            useApiData.mockReturnValue({ data: null, state: 'loading' })
+            renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            expect(screen.queryByText(/입력하세요/)).toBeNull()
+            expect(screen.queryAllByRole('option')).toHaveLength(0)
+            expect(input()).toHaveAttribute('aria-expanded', 'false')
+        })
+
+        it.each([
+            ['실패하면', { data: null, state: 'error' }],
+            ['비어 있으면', { data: { content: [] }, state: 'ready' }],
+        ])('%s 안내 문구로 돌아감', (_, popular) => {
+            useApiData.mockReturnValue(popular)
+            renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            expect(screen.getByText('앨범, 곡, 아티스트, 회원, 리스트 이름을 입력하세요')).toBeInTheDocument()
+            expect(screen.queryAllByRole('option')).toHaveLength(0)
+        })
+
+        it('최근 검색이 있으면 인기 곡을 요청하지 않고, 모두 지우면 그때 요청', async () => {
+            addRecentSearch('iu')
+            useApiData.mockReturnValue({ data: null, state: 'loading' })
+            const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+            expect(useApiData.mock.calls.every(([url]) => url === null)).toBe(true)
+            expect(screen.getByRole('listbox', { name: '최근 검색' })).toBeInTheDocument()
+
+            await events.click(screen.getByRole('button', { name: '최근 검색 iu 지우기' }))
+            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/popular?size=4')
+        })
     })
 })

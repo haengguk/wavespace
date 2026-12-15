@@ -17,6 +17,7 @@ vi.mock('./CommandPalette', async (importOriginal) => {
     return importOriginal()
 })
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
+vi.mock('../../hooks/useApiData', () => ({ useApiData: () => ({ data: null, state: 'error' }) }))
 
 const EMPTY = { albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false, stale: false }
 const DRAFT_NAME = '앨범, 곡, 아티스트, 회원, 리스트 이름 검색'

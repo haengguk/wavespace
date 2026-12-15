@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock, Search, Users, X } from 'lucide-react'
+import { Clock, Disc3, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
+import { useApiData } from '../../hooks/useApiData'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { titleKey } from '../../utils/songIdentity'
@@ -25,6 +26,10 @@ const memberSub = (member) => `리뷰 ${member.reviewCount.toLocaleString()} · 
 const listSub = (list) => [list.owner?.username, list.ranked ? '순위' : null, `${list.itemCount.toLocaleString()}개`, `좋아요 ${list.likeCount.toLocaleString()}`]
     .filter(Boolean).join(' · ')
 
+// 키보드가 올라온 휴대폰에서 디깅 줄이 가려지지 않도록 적게
+const POPULAR_SIZE = 4
+const POPULAR_URL = `/api/songs/popular?size=${POPULAR_SIZE}`
+
 // 전체 탭은 묶음마다 몇 개씩, 고른 탭은 그 묶음을 더 많이. 회원·리스트는 하나 더 받아 '10+' 여부 판단.
 // none·hint는 받침에 맞춘 조사까지 포함
 const SHOWN_MORE = 10
@@ -37,6 +42,7 @@ const SCOPES = [
 ]
 
 const GROUPS = [
+    { id: 'palette-popular', title: '지금 인기 곡', kind: 'popular', unit: '개' },
     { id: 'palette-match', title: '아티스트', kind: 'match', unit: '명' },
     { id: 'palette-albums', title: '앨범', kind: 'album', unit: '개' },
     { id: 'palette-songs', title: '곡', kind: 'song', unit: '개' },
@@ -112,6 +118,29 @@ function Group({ id, title, children }) {
     )
 }
 
+function SkeletonRow() {
+    return (
+        <div className="flex min-h-14 items-center gap-3 px-4 py-2">
+            <Skeleton containerClassName="flex h-10 w-10 shrink-0" height={40} borderRadius={6} />
+            <div className="min-w-0 flex-1">
+                <span className="flex h-6 items-center"><Skeleton containerClassName="w-2/5" height={14} /></span>
+                <span className="flex h-5 items-center"><Skeleton containerClassName="w-1/4" height={12} /></span>
+            </div>
+        </div>
+    )
+}
+
+// 인기 곡과 디깅 줄을 받은 뒤와 같은 높이로 자리를 잡아 창이 출렁이지 않음
+function PopularSkeleton() {
+    return (
+        <div className="pb-2" aria-hidden="true">
+            <p className={GROUP_TITLE_CLASS}>지금 인기 곡</p>
+            {Array.from({ length: POPULAR_SIZE }, (_, i) => <SkeletonRow key={i} />)}
+            <div className="mt-2 border-t border-mb-border pt-2"><SkeletonRow /></div>
+        </div>
+    )
+}
+
 // 열 때마다 새로 마운트해 입력값·활성 행·탭을 처음 상태로 시작.
 // seed는 청크를 받는 동안 대체 입력칸에 친 글자와 커서. 있으면 거기서 이어 가고 이미 떠 있던 창이라 등장 전환 생략
 export default function CommandPalette({ onClose, seed = null }) {
@@ -140,8 +169,37 @@ export default function CommandPalette({ onClose, seed = null }) {
     const { match, others } = useMemo(() => splitArtists(resultQuery, artists, songs), [resultQuery, artists, songs])
 
     const music = scope.key === 'all' || scope.key === 'music'
+    const popular = useApiData(recents.length === 0 ? POPULAR_URL : null)
+    const browsing = !trimmed && recents.length === 0 && music
+    const popularSongs = popular.data?.content
 
     const options = useMemo(() => {
+        if (browsing) {
+            if (!popularSongs?.length) return []
+            return [
+                ...popularSongs.map((song) => ({
+                    key: `p-${song.id}`,
+                    kind: 'popular',
+                    to: `/songs/${song.itunesTrackId || song.id}`,
+                    label: song.title,
+                    sub: song.artist,
+                    lead: <CoverArt src={song.imageUrl} alt="" size={40} />,
+                })),
+                {
+                    key: 'dig',
+                    kind: 'dig',
+                    to: '/dig',
+                    label: '디깅',
+                    sub: '모르는 곡을 30초씩 들어 보세요',
+                    // 곡 줄과 글자 왼쪽 선을 맞추는 커버 크기 칸
+                    lead: (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center text-mb-text-2">
+                            <Disc3 className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                    ),
+                },
+            ]
+        }
         if (!trimmed) {
             return recents.map((term) => ({
                 key: `r-${term}`,
@@ -203,7 +261,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                 lead: <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />,
             }] : []),
         ]
-    }, [trimmed, recents, match, others, albums, songs, people, lists, user, scope, music])
+    }, [browsing, popularSongs, trimmed, recents, match, others, albums, songs, people, lists, user, scope, music])
 
     const found = trimmed !== '' && !stale
     const activeIndex = Math.max(0, options.findIndex((option) => option.key === activeKey))
@@ -333,15 +391,16 @@ export default function CommandPalette({ onClose, seed = null }) {
             rows: options.filter((option) => option.kind === group.kind),
         }))
         .filter((group) => group.rows.length > 0)
-    const showsRecents = !trimmed && options.length > 0
+    const showsRecents = !trimmed && options.length > 0 && !browsing
     const anyResult = trimmed !== '' && groups.length > 0
     const loadingEmpty = trimmed !== '' && stale && !anyResult
+    const loadingPopular = browsing && popular.state === 'loading'
     const noMatch = found && !error && !scopeFailed && !anyResult
-    const footerOptions = options.filter((option) => option.kind === 'members' || option.kind === 'all')
+    const footerOptions = options.filter((option) => ['members', 'all', 'dig'].includes(option.kind))
     const counts = groups.map((group) => `${group.title} ${group.rows.length}${group.unit}`).join(', ')
     const summary = counts && `${scope.label} 탭: ${counts}`
     const status = !trimmed
-        ? ''
+        ? summary
         : stale ? '검색 중입니다'
             : error || scopeFailed ? '검색하지 못했습니다'
                 : noMatch ? `‘${trimmed}’에 맞는 ${scope.none} 없습니다`
@@ -396,9 +455,10 @@ export default function CommandPalette({ onClose, seed = null }) {
                 <Tabs label="검색 범위" idBase={SCOPE_ID} value={scope.key} onChange={changeScope} items={scopeItems} fill className="shrink-0" />
 
                 <div {...tabPanelProps(SCOPE_ID, scope.key)} className="min-h-0 flex-1 overflow-y-auto md:max-h-[420px]">
-                    {!trimmed && options.length === 0 && (
+                    {!trimmed && options.length === 0 && !loadingPopular && (
                         <p className="px-4 py-8 text-center text-mb-text-2">{scope.hint} 입력하세요</p>
                     )}
+                    {loadingPopular && <PopularSkeleton />}
                     {loadingEmpty && (
                         <div className="space-y-3 px-4 py-4" aria-hidden="true">
                             {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={40} borderRadius={4} />)}
@@ -433,8 +493,8 @@ export default function CommandPalette({ onClose, seed = null }) {
                                 id={LISTBOX_ID}
                                 ref={listRef}
                                 role="listbox"
-                                aria-label={trimmed ? `${scope.label} 검색 결과` : undefined}
-                                aria-labelledby={trimmed ? undefined : 'palette-recent'}
+                                aria-label={trimmed ? `${scope.label} 검색 결과` : showsRecents ? undefined : '지금 인기 곡과 디깅'}
+                                aria-labelledby={showsRecents ? 'palette-recent' : undefined}
                                 aria-busy={stale || undefined}
                                 className="min-w-0 flex-1"
                             >
