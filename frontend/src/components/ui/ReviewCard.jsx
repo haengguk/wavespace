@@ -12,7 +12,8 @@ import RollingNumber from './RollingNumber'
 import SubjectArt from './SubjectArt'
 import SubjectSubline from './SubjectSubline'
 import UserLink from './UserLink'
-import { formatDate } from '../../utils/formatDate'
+import { formatDateTime } from '../../utils/formatDate'
+import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { artistSubjectPath, reviewSubject } from '../../utils/reviewSubject'
 import { useCardLink } from '../../hooks/useCardLink'
 import { previewTargetOf } from '../../utils/reviewPreview'
@@ -65,6 +66,8 @@ export default function ReviewCard({
     id,
 }) {
     const [confirming, setConfirming] = useState(false)
+    const [now] = useState(() => Date.now())
+    const written = formatRelativeTime(review.createdAt, now)
     const reviewUrl = `/reviews/${review.id}`
     const openReview = useCardLink(reviewUrl)
     const comment = review.comment || ''
@@ -98,14 +101,14 @@ export default function ReviewCard({
                             {authorName(review.username)}
                         </UserLink>
                     </span>
-                    {formatDate(review.createdAt) && (
+                    {written && (
                         <>
                             <span aria-hidden="true">·</span>
                             <Link
                                 to={reviewUrl}
                                 className="mb-hit-under inline-flex items-center rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline"
                             >
-                                {formatDate(review.createdAt)}
+                                <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)}>{written}</time>
                             </Link>
                         </>
                     )}

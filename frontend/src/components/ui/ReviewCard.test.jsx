@@ -67,6 +67,14 @@ describe('ReviewCard', () => {
         api.get.mockReset()
     })
 
+    it('작성한 지 일주일이 안 되면 상대 시각, 그 뒤는 날짜로 보이고 정확한 시각을 함께 둠', () => {
+        const recent = new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString()
+        renderCards([{ ...songReview(1, 11), createdAt: recent }, { ...songReview(2, 12), createdAt: '2026-01-05T12:00:00' }])
+
+        expect(screen.getByText('3일 전')).toHaveAttribute('dateTime', recent)
+        expect(screen.getByText('2026.01.05')).toHaveAttribute('dateTime', '2026-01-05T12:00:00')
+    })
+
     it('카드 빈 곳을 누르면 리뷰 상세로, 안쪽 링크는 각자의 주소로 이동', async () => {
         const { events, getLocation } = renderCards([songReview(10, 501)], idlePlayer())
 
