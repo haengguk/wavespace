@@ -376,6 +376,57 @@ class DigSessionApiIntegrationTests {
     }
 
     @Test
+    void 낼_곡을_다_판단한_담은_아티스트도_자리를_차지하지_않고_다음_아티스트가_쓴다() throws Exception {
+        User me = user("dig-saved-used-up");
+        ratedSeeds(me, 10, 0);
+        for (int index = 1; index <= 4; index++) {
+            SavedArtist usedUp = savedArtist(me, "다 판단한 가수 " + index, index);
+            digTrack(usedUp.artistId(), usedUp.songId(), 1);
+            long similarTrack = similarTracks(usedUp.artistId(), 1, 1).get(0);
+            feedback(me, songIdOf(similarTrack), "SKIP", LocalDateTime.now().minusDays(index));
+        }
+        SavedArtist usable = savedArtist(me, "곡이 남은 가수", 5);
+        long own = song(usable.itunesArtistId(), "담은 가수의 다른 곡");
+        digTrack(usable.artistId(), own, 1);
+        long track = similarTracks(usable.artistId(), 1, 1).get(0);
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards).containsOnlyKeys(trackIdOf(own), track);
+        assertThat(cards.get(track).at("/reason/seedArtist/name").asText()).isEqualTo("곡이 남은 가수");
+        assertThat(cards.get(trackIdOf(own)).at("/reason/seedKind").asText()).isEqualTo("DIG_SAVE");
+    }
+
+    @Test
+    void 담은_아티스트_조회는_판단했거나_내려간_곡과_아는_아티스트의_곡을_남은_곡으로_치지_않는다() {
+        User me = user("dig-saved-left");
+        LocalDateTime now = LocalDateTime.now();
+        SavedArtist judged = savedArtist(me, "본인 곡을 다 판단한 가수", 1);
+        digTrack(judged.artistId(), judged.songId(), 1);
+        SavedArtist again = savedArtist(me, "넘긴 지 90일이 지난 가수", 2);
+        long skippedLongAgo = song(again.itunesArtistId(), "오래전에 넘긴 곡");
+        digTrack(again.artistId(), skippedLongAgo, 1);
+        feedback(me, skippedLongAgo, "SKIP", now.minusDays(91));
+        SavedArtist removed = savedArtist(me, "이어진 가수의 곡이 내려간 가수", 3);
+        jdbc.update("UPDATE songs SET catalog_status = 'REMOVED' WHERE itunes_track_id = ?",
+                similarTracks(removed.artistId(), 1, 1).get(0));
+        SavedArtist knownOnly = savedArtist(me, "아는 가수와만 이어진 가수", 4);
+        long knownTrack = similarTracks(knownOnly.artistId(), 1, 1).get(0);
+        review(me, song(itunesArtistOf(songIdOf(knownTrack)), "아는 가수의 다른 곡"), 4, now.minusDays(10));
+        SavedArtist partly = savedArtist(me, "이어진 가수의 곡이 하나 남은 가수", 5);
+        List<Long> tracks = similarTracks(partly.artistId(), 2, 1);
+        feedback(me, songIdOf(tracks.get(0)), "SKIP", now.minusDays(3));
+
+        assertThat(candidateRepository.findSavedSeeds(me.getId(), now.minusDays(90), now.minusDays(90), 10))
+                .extracting(SavedSeedRow::name, SavedSeedRow::hasOwnTracks, SavedSeedRow::hasSimilarTracks)
+                .containsExactly(tuple("본인 곡을 다 판단한 가수", false, false),
+                        tuple("넘긴 지 90일이 지난 가수", true, false),
+                        tuple("이어진 가수의 곡이 내려간 가수", false, false),
+                        tuple("아는 가수와만 이어진 가수", false, false),
+                        tuple("이어진 가수의 곡이 하나 남은 가수", false, true));
+    }
+
+    @Test
     void 본인_곡만_있는_담은_아티스트는_내_취향과_친숙한_곡에서_다른_곡으로_나온다() throws Exception {
         User me = user("dig-saved-own");
         ratedSeeds(me, 10, 0);
@@ -432,7 +483,8 @@ class DigSessionApiIntegrationTests {
         similarTracks(newer.artistId(), 1, 2);
 
         // 자기 자신으로 이어진 연결은 상위 순위에서 빠지므로, 한 명만 봐도 두 번째 연결이 잡힘
-        assertThat(candidateRepository.findSavedSeeds(me.getId(), LocalDateTime.now().minusDays(90), 1))
+        LocalDateTime since = LocalDateTime.now().minusDays(90);
+        assertThat(candidateRepository.findSavedSeeds(me.getId(), since, since, 1))
                 .containsExactly(
                         new SavedSeedRow(newer.artistId(), newer.itunesArtistId(), "비슷한 가수의 곡만 있는 가수", 1,
                                 false, true),
@@ -514,8 +566,10 @@ class DigSessionApiIntegrationTests {
         long rated = friendSong(friend, "높게 평가한 가수의 곡");
         review(me, song(itunesArtistOf(rated), "4점을 준 곡"), 8, LocalDateTime.now().minusDays(200));
         long picked = friendSong(friend, "최애 가수의 곡");
-        jdbc.update("INSERT INTO profile_picks (user_id, position, song_id, created_at) VALUES (?, 1, ?, LOCALTIMESTAMP)",
-                me.getId(), song(itunesArtistOf(picked), "최애 곡"));
+        jdbc.update("""
+                INSERT INTO profile_picks (user_id, position, song_id, created_at)
+                VALUES (?, 1, ?, LOCALTIMESTAMP)
+                """, me.getId(), song(itunesArtistOf(picked), "최애 곡"));
         long later = friendSong(friend, "나중에 들을 가수의 곡");
         listenLater(me, song(itunesArtistOf(later), "나중에 들을 곡"), LocalDateTime.now().minusDays(200));
         long lukewarm = friendSong(friend, "3.5점을 준 가수의 곡");
@@ -564,9 +618,7 @@ class DigSessionApiIntegrationTests {
         for (int index = 0; index < 12; index++) {
             songWithGenre(IDS.incrementAndGet(), "같은 장르 곡 " + index, genre);
         }
-        long skipped = jdbc.queryForObject("SELECT id FROM songs WHERE itunes_track_id = ?", Long.class,
-                tracks.get(0));
-        skips(me, skipped, 10, 5);
+        skips(me, songIdOf(tracks.get(0)), 10, 5);
 
         assertThat(cardsByTrackId(session(me, "?seed=artist:" + seedItunes))).containsKey(tracks.get(0));
     }
@@ -1143,6 +1195,10 @@ class DigSessionApiIntegrationTests {
             jdbc.update("UPDATE dig_feedback SET source = 'SIMILAR_ARTIST' WHERE user_id = ? AND song_id = ?",
                     user.getId(), skipped);
         }
+    }
+
+    private long songIdOf(long itunesTrackId) {
+        return jdbc.queryForObject("SELECT id FROM songs WHERE itunes_track_id = ?", Long.class, itunesTrackId);
     }
 
     private long itunesArtistOf(long songId) {

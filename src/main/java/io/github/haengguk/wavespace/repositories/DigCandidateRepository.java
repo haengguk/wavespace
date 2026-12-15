@@ -31,7 +31,7 @@ public class DigCandidateRepository {
     }
 
     // 디깅에서 담은 아티스트. recentSongs는 최근 기간 안에 담은 곡 수.
-    // hasOwnTracks는 본인 대표곡, hasSimilarTracks는 이어진 상위 아티스트의 대표곡을 모았는지
+    // hasOwnTracks는 본인 대표곡, hasSimilarTracks는 이어진 상위 아티스트의 대표곡 가운데 아직 카드로 낼 곡이 있는지
     public record SavedSeedRow(Long artistId, Long itunesArtistId, String name, int recentSongs, boolean hasOwnTracks,
             boolean hasSimilarTracks) {
     }
@@ -117,6 +117,41 @@ public class DigCandidateRepository {
             FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
             WHERE judged.user_id = :userId AND judged.action = 'SAVE'
             """;
+    // 내가 아는 아티스트: 곡·앨범·아티스트 리뷰, 들은 기록, 나중에 듣기, 디깅 담기, 프로필 픽 중 하나라도 남긴 아티스트
+    private static final String KNOWN_ARTISTS = """
+            SELECT song.itunes_artist_id FROM reviews review JOIN songs song ON song.id = review.song_id
+            WHERE review.user_id = :userId AND review.deleted_at IS NULL
+            UNION
+            SELECT album.itunes_artist_id FROM reviews review JOIN albums album ON album.id = review.album_id
+            WHERE review.user_id = :userId AND review.deleted_at IS NULL
+            UNION
+            SELECT artist.itunes_artist_id FROM reviews review JOIN artists artist ON artist.id = review.artist_id
+            WHERE review.user_id = :userId AND review.deleted_at IS NULL
+            UNION
+            SELECT song.itunes_artist_id FROM listens heard JOIN songs song ON song.id = heard.song_id
+            WHERE heard.user_id = :userId
+            UNION
+            SELECT album.itunes_artist_id FROM listens heard JOIN albums album ON album.id = heard.album_id
+            WHERE heard.user_id = :userId
+            UNION
+            SELECT song.itunes_artist_id FROM listen_later saved JOIN songs song ON song.id = saved.song_id
+            WHERE saved.user_id = :userId
+            UNION
+            SELECT album.itunes_artist_id FROM listen_later saved JOIN albums album ON album.id = saved.album_id
+            WHERE saved.user_id = :userId
+            UNION
+            SELECT artist.itunes_artist_id FROM listen_later saved JOIN artists artist ON artist.id = saved.artist_id
+            WHERE saved.user_id = :userId
+            UNION
+            SELECT song.itunes_artist_id FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
+            WHERE judged.user_id = :userId AND judged.action = 'SAVE'
+            UNION
+            SELECT song.itunes_artist_id FROM profile_picks pick JOIN songs song ON song.id = pick.song_id
+            WHERE pick.user_id = :userId
+            UNION
+            SELECT album.itunes_artist_id FROM profile_picks pick JOIN albums album ON album.id = pick.album_id
+            WHERE pick.user_id = :userId
+            """;
     private static final String SONG_COLUMNS = "song.id AS song_id, song.title, song.artist, song.itunes_artist_id";
     // 국내 레이블: 한글 표기이거나 국내 아티스트로 보는 레이블·유통사(정규화 이름)
     private static final String DOMESTIC_LABEL =
@@ -161,16 +196,25 @@ public class DigCandidateRepository {
     }
 
     // 디깅에서 담은 아티스트를 마지막으로 담은 순으로. recentSongs는 repeatSince 이후 담은 곡 수.
-    // 상위 perSeed명과 자기 자신 제외는 findLinks와 같은 조건. 다르면 카드를 낼 수 없는 아티스트가 시드 자리를 차지함
-    public List<SavedSeedRow> findSavedSeeds(Long userId, LocalDateTime repeatSince, int perSeed) {
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("userId", userId)
+    // 상위 perSeed명, 자기 자신·아는 아티스트·판단한 곡 제외는 카드 후보를 찾을 때와 같은 조건.
+    // 다르면 카드를 낼 수 없는 아티스트가 시드 자리를 차지함
+    public List<SavedSeedRow> findSavedSeeds(Long userId, LocalDateTime repeatSince, LocalDateTime skipSince,
+            int perSeed) {
+        MapSqlParameterSource params = judged(userId, skipSince)
                 .addValue("repeatSince", Timestamp.valueOf(repeatSince))
                 .addValue("perSeed", perSeed);
         return jdbc.query("""
+                WITH known AS MATERIALIZED (
+                """ + KNOWN_ARTISTS + """
+                )
                 SELECT artist.id AS artist_id, artist.itunes_artist_id, artist.name, saved.recent_songs,
-                       EXISTS (SELECT 1 FROM artist_dig_tracks track
-                               WHERE track.artist_id = artist.id) AS has_own_tracks,
+                       EXISTS (
+                           SELECT 1
+                           FROM artist_dig_tracks track
+                           JOIN songs song ON song.id = track.song_id
+                           WHERE track.artist_id = artist.id AND
+                """ + NOT_JUDGED + """
+                       ) AS has_own_tracks,
                        EXISTS (
                            SELECT 1
                            FROM (
@@ -181,7 +225,12 @@ public class DigCandidateRepository {
                                ORDER BY link.position
                                LIMIT :perSeed
                            ) top
-                           JOIN artist_dig_tracks track ON track.artist_id = top.similar_artist_id
+                           JOIN artists similar_artist ON similar_artist.id = top.similar_artist_id
+                           JOIN artist_dig_tracks track ON track.artist_id = similar_artist.id
+                           JOIN songs song ON song.id = track.song_id
+                           WHERE NOT EXISTS (SELECT 1 FROM known
+                                             WHERE known.itunes_artist_id = similar_artist.itunes_artist_id) AND
+                """ + NOT_JUDGED + """
                        ) AS has_similar_tracks
                 FROM (
                     SELECT song.itunes_artist_id,
@@ -230,42 +279,8 @@ public class DigCandidateRepository {
                 """, params, Long.class));
     }
 
-    // 내가 아는 아티스트: 곡·앨범·아티스트 리뷰, 들은 기록, 나중에 듣기, 디깅 담기, 프로필 픽 중 하나라도 남긴 아티스트
     public Set<Long> findKnownItunesArtistIds(Long userId) {
-        List<Long> ids = jdbc.queryForList("""
-                SELECT song.itunes_artist_id FROM reviews review JOIN songs song ON song.id = review.song_id
-                WHERE review.user_id = :userId AND review.deleted_at IS NULL
-                UNION
-                SELECT album.itunes_artist_id FROM reviews review JOIN albums album ON album.id = review.album_id
-                WHERE review.user_id = :userId AND review.deleted_at IS NULL
-                UNION
-                SELECT artist.itunes_artist_id FROM reviews review JOIN artists artist ON artist.id = review.artist_id
-                WHERE review.user_id = :userId AND review.deleted_at IS NULL
-                UNION
-                SELECT song.itunes_artist_id FROM listens heard JOIN songs song ON song.id = heard.song_id
-                WHERE heard.user_id = :userId
-                UNION
-                SELECT album.itunes_artist_id FROM listens heard JOIN albums album ON album.id = heard.album_id
-                WHERE heard.user_id = :userId
-                UNION
-                SELECT song.itunes_artist_id FROM listen_later saved JOIN songs song ON song.id = saved.song_id
-                WHERE saved.user_id = :userId
-                UNION
-                SELECT album.itunes_artist_id FROM listen_later saved JOIN albums album ON album.id = saved.album_id
-                WHERE saved.user_id = :userId
-                UNION
-                SELECT artist.itunes_artist_id FROM listen_later saved JOIN artists artist ON artist.id = saved.artist_id
-                WHERE saved.user_id = :userId
-                UNION
-                SELECT song.itunes_artist_id FROM dig_feedback judged JOIN songs song ON song.id = judged.song_id
-                WHERE judged.user_id = :userId AND judged.action = 'SAVE'
-                UNION
-                SELECT song.itunes_artist_id FROM profile_picks pick JOIN songs song ON song.id = pick.song_id
-                WHERE pick.user_id = :userId
-                UNION
-                SELECT album.itunes_artist_id FROM profile_picks pick JOIN albums album ON album.id = pick.album_id
-                WHERE pick.user_id = :userId
-                """, new MapSqlParameterSource("userId", userId), Long.class);
+        List<Long> ids = jdbc.queryForList(KNOWN_ARTISTS, new MapSqlParameterSource("userId", userId), Long.class);
         Set<Long> known = new HashSet<>(ids);
         known.remove(null);
         return known;

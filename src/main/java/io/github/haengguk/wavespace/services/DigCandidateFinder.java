@@ -123,7 +123,7 @@ public class DigCandidateFinder {
     }
 
     // 평가 쪽(평가·최애·나중에 듣기)과 디깅에서 담은 쪽이 자리를 나눠 씀.
-    // 담은 쪽은 용도마다 쓸 곡이 있는 아티스트만 골라, 곡을 아직 모으지 않은 아티스트의 자리는 다음 아티스트에게 넘김
+    // 담은 쪽은 용도마다 아직 낼 곡이 있는 아티스트만 골라, 곡을 모으지 않았거나 다 판단한 아티스트의 자리는 다음 아티스트에게 넘김
     public SeedSet seeds(DigContext context) {
         boolean sharedSlots = preferences.savedSeeds() == 0;
         List<Seed> rated = repository.findSeeds(context.userId(), HIGH_RATING_HALF, sharedSlots, MAX_SEEDS).stream()
@@ -133,7 +133,8 @@ public class DigCandidateFinder {
             return new SeedSet(rated, rated);
         }
         List<SavedSeedRow> saved = repository.findSavedSeeds(context.userId(),
-                context.now().minusDays(preferences.savedRepeatDays()), ArtistSimilarSyncService.LINKED_TARGET);
+                context.now().minusDays(preferences.savedRepeatDays()), context.skipSince(),
+                ArtistSimilarSyncService.LINKED_TARGET);
         return new SeedSet(
                 pickSeeds(rated, saved.stream().filter(SavedSeedRow::hasSimilarTracks).toList()),
                 pickSeeds(rated, saved.stream().filter(SavedSeedRow::hasOwnTracks).toList()));
