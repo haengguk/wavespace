@@ -249,7 +249,7 @@ export default function Navbar() {
             style={onCover ? coverBarStyle(coverHead.tone) : undefined}
             data-slow={coverHead.slow || undefined}
         >
-            <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-5 md:px-10">
+            <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-5 max-[359px]:gap-2 md:px-10">
                 <Link to="/" onClick={closeSheetImmediate} className="inline-flex h-11 shrink-0 items-center rounded lg:mr-2" aria-label={`${SITE_NAME} 홈`}>
                     <BrandLogo height={24} alt="" busy={pageBusy} className="sm:hidden" />
                     <BrandLogo height={28} alt="" busy={pageBusy} className="hidden sm:flex" />

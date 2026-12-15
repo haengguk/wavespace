@@ -21,8 +21,8 @@ export function LegalSection({ title, children }) {
     return (
         <section>
             <h2 className="text-xl font-semibold text-mb-text">{title}</h2>
-            {/* 긴 조항 문단의 마지막 줄에 단어 하나만 남지 않도록 줄 나눔 균형 */}
-            <div className="mt-2 grid gap-2 text-pretty text-mb-text-2">{children}</div>
+            {/* 긴 조항 문단의 마지막 줄에 단어 하나만 남지 않도록 줄 나눔 균형. 긴 메일·웹 주소는 좁은 폭에서 화면을 넘기지 않게 중간에서도 줄바꿈 */}
+            <div className="mt-2 grid gap-2 text-pretty text-mb-text-2 [overflow-wrap:anywhere]">{children}</div>
         </section>
     )
 }
