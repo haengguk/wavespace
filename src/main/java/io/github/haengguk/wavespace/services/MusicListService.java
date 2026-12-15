@@ -125,7 +125,11 @@ public class MusicListService {
         }
         List<MusicList> lists = musicListRepository.findAllByOwner(userId);
         Set<Long> containing = findContainingListIds(lists, type, itunesId);
-        return lists.stream().map(list -> MyMusicListResponseDto.of(list, containing.contains(list.getId()))).toList();
+        Map<Long, List<String>> previews = summaryAssembler.previewImages(lists.stream().map(MusicList::getId).toList());
+        return lists.stream()
+                .map(list -> MyMusicListResponseDto.of(list, containing.contains(list.getId()),
+                        previews.getOrDefault(list.getId(), List.of())))
+                .toList();
     }
 
     public List<MusicListSummaryResponseDto> getListsBySong(Long songId, int size) {

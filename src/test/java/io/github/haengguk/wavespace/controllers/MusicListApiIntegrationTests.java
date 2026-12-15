@@ -35,6 +35,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -848,6 +851,26 @@ class MusicListApiIntegrationTests {
         mockMvc.perform(authorized(get("/api/users/me/lists?type=SONG"), owner, null))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/users/me/lists")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 내_리스트_조회는_배너와_앞_4개_커버를_준다() throws Exception {
+        long withBanner = createList(owner, "배너가 있음");
+        long covers = createList(owner, "커버만 있음");
+        long empty = createList(owner, "비어 있음");
+        addItem(owner, withBanner, "ALBUM", base + 1);
+        for (int index = 1; index <= 5; index++) {
+            addItem(owner, covers, "ALBUM", base + index);
+        }
+        jdbcTemplate.update("update lists set banner_key = ? where id = ?", "lists/banner.webp", withBanner);
+
+        mockMvc.perform(authorized(get("/api/users/me/lists?type=SONG&itunesId=" + (base + 1)), owner, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == %d)].bannerPath".formatted(withBanner)).value("lists/banner.webp"))
+                .andExpect(jsonPath("$[?(@.id == %d)].previewImages[*]".formatted(withBanner), hasSize(1)))
+                .andExpect(jsonPath("$[?(@.id == %d)].bannerPath".formatted(covers), contains(nullValue())))
+                .andExpect(jsonPath("$[?(@.id == %d)].previewImages[*]".formatted(covers), hasSize(4)))
+                .andExpect(jsonPath("$[?(@.id == %d)].previewImages[*]".formatted(empty), hasSize(0)));
     }
 
     @Test
