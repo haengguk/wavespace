@@ -267,7 +267,7 @@ export default function StepRate({ me, onGlow }) {
     return (
         <StepFrame
             title="첫 곡을 평가해 보세요"
-            description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 리뷰 글도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
+            description="곡 아래 별을 눌러 바로 평가하고, 커버를 누르면 리뷰 글도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
             aside={<RateGauge count={ratedCount} />}
         >
             <SearchInput
@@ -297,7 +297,7 @@ export default function StepRate({ me, onGlow }) {
                 )}
                 {listState === 'ready' && items.length === 0 && (
                     <EmptyState
-                        title={searching ? `‘${term}’ 결과가 없습니다.` : '아직 둘러볼 곡이 없습니다.'}
+                        title={searching ? `‘${term}’ 결과가 없습니다` : '아직 둘러볼 곡이 없습니다'}
                         description={searching ? '다른 검색어로 찾아보세요.' : '위에서 좋아하는 곡을 검색해 보세요.'}
                     />
                 )}

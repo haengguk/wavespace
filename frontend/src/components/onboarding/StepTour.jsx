@@ -224,7 +224,7 @@ export default function StepTour({ me, onLeave }) {
                 </BentoCard>
                 <BentoCard
                     title="커뮤니티"
-                    description="곡을 첨부해 이야기를 나눠요"
+                    description="곡을 첨부해 이야기해 보세요"
                     linkLabel="커뮤니티"
                     to="/community"
                     onLeave={onLeave}
@@ -234,7 +234,7 @@ export default function StepTour({ me, onLeave }) {
                 </BentoCard>
                 <BentoCard
                     title="나중에 듣기와 리스트"
-                    description="마음에 든 곡을 리스트로 묶어요"
+                    description="마음에 든 곡을 묶어 보세요"
                     linkLabel="리스트"
                     to="/lists"
                     onLeave={onLeave}

@@ -59,7 +59,7 @@ export default function StepWelcome({ me }) {
         <StepFrame
             centered
             title={<><strong className="font-bold">{me.username}</strong>님, {SITE_NAME}에 오신 것을 환영합니다</>}
-            description="노래를 듣고 별점과 리뷰를 남기며, 다른 리스너의 리뷰를 통해 좋아하는 음악을 넓혀 가는 곳입니다. 몇 가지만 정하면 바로 시작할 수 있습니다."
+            description="노래를 듣고 별점과 리뷰를 남기며, 다른 회원의 리뷰를 통해 좋아하는 음악을 넓혀 가는 곳입니다. 몇 가지만 정하면 바로 시작할 수 있습니다."
         >
             <CoverArc covers={covers} />
             {/* 부채 아래쪽에 겹쳐 앉는 아바타. 흰 테두리는 감싼 칸의 여백이 맡음 */}

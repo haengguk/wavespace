@@ -72,7 +72,7 @@ export default function StepProfile({ me, updateMe, saveRef, dirtyRef }) {
     return (
         <div className={`grid ${split ? `grid-cols-2 grid-rows-[auto_1fr] ${compact ? 'gap-x-8 gap-y-5' : 'gap-x-16 gap-y-8'}` : `grid-cols-1 ${compact ? 'gap-5' : 'gap-6 sm:gap-8'}`}`}>
             <div className={split ? 'col-start-1 row-start-1' : ''}>
-                <StepHeading title="어떻게 소개하시겠습니까?" description="프로필에 보이는 한 줄 소개입니다. 언제든 바꿀 수 있습니다." />
+                <StepHeading title="한 줄로 자신을 소개해 주세요" description="프로필에 보이며 언제든 바꿀 수 있습니다." />
             </div>
             <div className={split ? 'col-start-2 row-span-2 row-start-1' : ''}>
                 <ProfilePreview me={me} bio={bio} compact={compact} />
