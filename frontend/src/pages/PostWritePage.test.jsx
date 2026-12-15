@@ -64,11 +64,11 @@ describe('PostWritePage 쓰는 영역', () => {
         expect(screen.getByRole('button', { name: '곡 첨부' })).toBeInTheDocument()
     })
 
-    it('비운 채 등록하면 제목부터 알리고 그 칸으로 초점을 옮김', async () => {
+    it('비운 채 게시하면 제목부터 알리고 그 칸으로 초점을 옮김', async () => {
         const { events } = renderWrite()
 
-        expect(screen.getAllByRole('button', { name: '등록' })).toHaveLength(1)
-        await events.click(screen.getByRole('button', { name: '등록' }))
+        expect(screen.getAllByRole('button', { name: '게시' })).toHaveLength(1)
+        await events.click(screen.getByRole('button', { name: '게시' }))
 
         expect(screen.getByText('제목을 입력해 주세요.')).toBeInTheDocument()
         expect(screen.getByText('본문을 입력해 주세요.')).toBeInTheDocument()

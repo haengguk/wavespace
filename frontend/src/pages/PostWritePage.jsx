@@ -16,7 +16,7 @@ import { MOD_KEY } from '../utils/platform'
 
 // DB 기본 문자열 칸 길이
 const TITLE_MAX = 255
-// 등록됨 표시를 잠깐 보여 준 뒤 이동
+// 게시됨 표시를 잠깐 보여 준 뒤 이동
 const DONE_HOLD_MS = 500
 const SONG_ONLY = ['SONG']
 
@@ -57,7 +57,7 @@ export default function PostWritePage() {
     const [pickerOpen, setPickerOpen] = useState(false)
     const [status, setStatus] = useState('idle')
     const [submitError, setSubmitError] = useState('')
-    // 등록을 한 번 시도한 뒤에만 빠진 항목 안내
+    // 게시를 한 번 시도한 뒤에만 빠진 항목 안내
     const [attempted, setAttempted] = useState(false)
 
     const formRef = useRef(null)
@@ -136,12 +136,12 @@ export default function PostWritePage() {
             const response = await api.post('/api/board', payload)
             setStatus('done')
             holdTimerRef.current = setTimeout(() => {
-                toast('글을 등록했습니다.')
+                toast('글을 게시했습니다.')
                 leave(response.data?.id ? `/board/${response.data.id}` : '/community')
             }, DONE_HOLD_MS)
         } catch (error) {
             logError(error)
-            setSubmitError(error.response?.data?.message || '글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            setSubmitError(error.response?.data?.message || '글을 게시하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setStatus('idle')
         }
     }
@@ -164,7 +164,7 @@ export default function PostWritePage() {
         contentRef.current?.focus()
     }
 
-    // 대화상자는 폼 밖에 두어 검색칸의 Enter가 글 등록으로 이어지지 않음
+    // 대화상자는 폼 밖에 두어 검색칸의 Enter가 글 게시로 이어지지 않음
     return (
         <>
             {/* 도구줄이 화면 아래에 붙도록 상단 막대·재생 막대를 뺀 높이를 채움 */}
@@ -176,9 +176,9 @@ export default function PostWritePage() {
                         <h1 className="text-lead font-semibold text-mb-text">새 글</h1>
                         <SubmitButton
                             status={status}
-                            label="등록"
-                            loadingLabel="등록 중"
-                            doneLabel="등록됨"
+                            label="게시"
+                            loadingLabel="게시 중"
+                            doneLabel="게시됨"
                             aria-keyshortcuts="Control+Enter Meta+Enter"
                             size="sm"
                             className="justify-self-end px-4 !text-sm"
@@ -255,7 +255,7 @@ export default function PostWritePage() {
                         <p className="hidden items-center gap-1 text-sm text-mb-text-2 sm:flex">
                             <kbd className="mb-kbd">{MOD_KEY}</kbd>
                             <kbd className="mb-kbd">Enter</kbd>
-                            <span className="ml-1">등록</span>
+                            <span className="ml-1">게시</span>
                         </p>
                     </div>
                 </div>
@@ -276,7 +276,7 @@ export default function PostWritePage() {
             {pending && (
                 <UnsavedDialog
                     title="쓰던 글을 두고 나가시겠습니까?"
-                    description="아직 등록하지 않은 글입니다. 지금 나가면 쓴 내용이 사라집니다."
+                    description="아직 게시하지 않은 글입니다. 지금 나가면 쓴 내용이 사라집니다."
                     leaveLabel="나가기"
                     stayLabel="계속 쓰기"
                     onStay={stay}
