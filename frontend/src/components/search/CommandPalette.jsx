@@ -209,10 +209,15 @@ export default function CommandPalette({ onClose, seed = null }) {
     const activeIndex = Math.max(0, options.findIndex((option) => option.key === activeKey))
     const active = options[activeIndex]
 
-    // 검색 중에는 이전 검색어의 숫자를 보이지 않게 숨기되 자리는 남겨, 가운데 정렬된 탭 이름이 흔들리지 않음
+    // 검색 중에는 이전 검색어의 숫자를 보이지 않게 숨기되 자리는 남겨, 가운데 정렬된 탭 이름이 흔들리지 않음.
+    // 음악은 그 탭에 나오는 앨범·곡·아티스트 줄 수. 전체는 나머지 탭의 합이라 숫자 없음
     const scopeItems = useMemo(() => SCOPES.map((item) => {
-        const items = item.key === 'people' ? people : item.key === 'lists' ? lists : null
-        const failed = item.key === 'people' ? peopleError : listsError
+        const items = {
+            music: [...albums, ...songs, ...(match ? [match] : []), ...others],
+            people,
+            lists,
+        }[item.key]
+        const failed = { people: peopleError, lists: listsError }[item.key]
         if (!items || !trimmed || error || failed) return { key: item.key, label: item.label }
         return {
             key: item.key,
@@ -223,7 +228,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                 </>
             ),
         }
-    }), [people, lists, trimmed, found, error, peopleError, listsError])
+    }), [albums, songs, match, others, people, lists, trimmed, found, error, peopleError, listsError])
     // 회원·리스트 검색만 실패하면 그 탭에서만 오류로 알림. 전체 탭은 남은 묶음을 그대로 보임
     const scopeFailed = (scope.key === 'people' && peopleError) || (scope.key === 'lists' && listsError)
 

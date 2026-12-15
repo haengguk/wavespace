@@ -245,4 +245,19 @@ describe('CommandPalette', () => {
         await events.type(input(), '!')
         expect(activeOption()).toHaveTextContent('aespa')
     })
+
+    it('음악 탭도 회원·리스트처럼 개수를 보이고 10개가 넘으면 10+, 전체 탭은 숫자 없음', async () => {
+        results({ query: 'aespa' })
+        const { events, unmount } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'aespa')
+
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['전체', '음악 4', '회원 1', '리스트 0'])
+        unmount()
+
+        const songs = Array.from({ length: 12 }, (_, index) => ({ key: `s-${index}`, to: `/songs/${index}`, title: `곡 ${index}`, artist: 'aespa', cover: null }))
+        results({ query: 'aespa', songs })
+        const next = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await next.events.type(input(), 'aespa')
+        expect(screen.getByRole('tab', { name: '음악 10+' })).toBeInTheDocument()
+    })
 })
