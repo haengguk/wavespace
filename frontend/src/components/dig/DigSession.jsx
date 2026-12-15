@@ -11,6 +11,7 @@ import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
+import { singleKeysEnabled } from '../../utils/shortcuts'
 import { Button, ErrorNotice } from '../ui'
 import DigActions, { DigKeyHints } from './DigActions'
 import DigDeck from './DigDeck'
@@ -416,7 +417,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             } else if (event.key === 'ArrowUp' && !onSlider) {
                 event.preventDefault()
                 handlers.openRate()
-            } else if ((event.key === 'z' || event.key === 'Z') && !event.shiftKey) {
+            } else if ((event.key === 'z' || event.key === 'Z') && !event.shiftKey && singleKeysEnabled()) {
                 event.preventDefault()
                 handlers.undo()
             }

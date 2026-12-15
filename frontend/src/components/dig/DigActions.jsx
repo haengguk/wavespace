@@ -1,13 +1,16 @@
 import { Plus, SkipForward, Star, Undo2 } from 'lucide-react'
+import useSingleKeyShortcuts from '../../hooks/useSingleKeyShortcuts'
 import { Button } from '../ui'
 
-const HINTS = [['←', '넘기기'], ['↑', '평가'], ['→', '담기'], ['Z', '되돌리기']]
+const HINTS = [['←', '넘기기'], ['↑', '평가'], ['→', '담기']]
+const UNDO_HINT = ['Z', '되돌리기']
 
-// 데스크톱 단축키 안내. 시작 전 화면에서도 같은 줄로 미리 알림
+// 데스크톱 단축키 안내. 시작 전 화면에서도 같은 줄로 미리 알림. 한 글자 단축키를 껐으면 Z는 빠짐
 export function DigKeyHints({ className = '' }) {
+    const singleKeys = useSingleKeyShortcuts()
     return (
         <p className={`hidden flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-mb-text-2 md:flex ${className}`} aria-hidden="true">
-            {HINTS.map(([key, label]) => (
+            {(singleKeys ? [...HINTS, UNDO_HINT] : HINTS).map(([key, label]) => (
                 <span key={key} className="flex items-center gap-1 whitespace-nowrap">
                     <kbd className="mb-kbd bg-mb-surface">{key}</kbd>
                     {label}
@@ -24,6 +27,7 @@ export function DigKeyHints({ className = '' }) {
 // 데스크톱 단축키 안내(약 300px)는 400px 카드의 두 칸(264px)에 들어가지 않아 3행 전폭에 두고 좁아지면 줄바꿈
 export default function DigActions({ canUndo, saving = false, onSkip, onRate, onSave, onUndo }) {
     const busyClass = saving ? 'opacity-70' : ''
+    const singleKeys = useSingleKeyShortcuts()
     return (
         <div data-toast-above aria-busy={saving || undefined} className="mt-1.5 grid grid-cols-3 items-center gap-2 md:mt-2 md:gap-y-1">
             <Button variant="secondary" onClick={onSkip} aria-keyshortcuts="ArrowLeft" className={`whitespace-nowrap px-2.5 sm:px-4 ${busyClass}`}>
@@ -43,7 +47,7 @@ export default function DigActions({ canUndo, saving = false, onSkip, onRate, on
                 variant="ghost"
                 onClick={onUndo}
                 disabled={!canUndo}
-                aria-keyshortcuts="Z"
+                aria-keyshortcuts={singleKeys ? 'Z' : undefined}
                 className="justify-self-start whitespace-nowrap px-2.5 md:relative md:h-9 md:px-3 md:before:absolute md:before:-inset-y-1 md:before:inset-x-0 md:before:content-['']"
             >
                 <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />

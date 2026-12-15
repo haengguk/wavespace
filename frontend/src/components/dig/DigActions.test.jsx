@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { setSingleKeysEnabled } from '../../utils/shortcuts'
 import DigActions from './DigActions'
 
 const renderActions = () => render(
@@ -37,5 +38,16 @@ describe('DigActions', () => {
         expect(hints.className.split(/\s+/)).toEqual(expect.arrayContaining(['md:col-span-3', 'flex-wrap']))
         expect(hints.className).not.toContain('md:col-span-2')
         expect(hints).toHaveTextContent('←넘기기')
+    })
+
+    it('한 글자 단축키를 끄면 Z 안내만 빠지고 방향키 안내는 남음', () => {
+        setSingleKeysEnabled(false)
+        const { container } = renderActions()
+
+        const hints = container.querySelector('p[aria-hidden="true"]')
+        expect(hints).toHaveTextContent('→담기')
+        expect(hints).not.toHaveTextContent('Z')
+        expect(screen.getByRole('button', { name: '되돌리기' })).not.toHaveAttribute('aria-keyshortcuts')
+        setSingleKeysEnabled(true)
     })
 })
