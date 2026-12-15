@@ -19,11 +19,9 @@ describe('SiteFooter', () => {
 
         expect(footer.firstElementChild).toHaveClass('text-[11px]', 'md:text-xs')
         expect(footer).toHaveTextContent('© 2026 Wavespace')
-        expect(footer).toHaveTextContent('곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.')
-        expect(footer).toHaveTextContent('출처: (재)예술경영지원센터 공연예술통합전산망(www.kopis.or.kr)')
+        // 네 고지 사이를 모두 같은 가운뎃점으로 나눔
+        expect(footer).toHaveTextContent(/Apple에서 제공합니다 · 공연 정보 출처: \(재\)예술경영지원센터 공연예술통합전산망\(www\.kopis\.or\.kr\) · 세트리스트는 setlist\.fm에서 제공합니다 · 권리 침해 신고: \S+@\S+/)
         expect(screen.getByText('(재)예술경영지원센터')).toHaveClass('whitespace-nowrap')
-        expect(footer).toHaveTextContent('세트리스트는 setlist.fm에서 제공합니다.')
-        expect(footer).toHaveTextContent('권리 침해 신고:')
         expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]))
             .toEqual([['개인정보처리방침', '/privacy'], ['이용약관', '/terms']])
     })

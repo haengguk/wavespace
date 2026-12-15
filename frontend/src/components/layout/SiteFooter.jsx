@@ -12,11 +12,11 @@ const LEGAL_LINKS = [
 // 보이는 글자는 12px, 눌림 영역은 가상 요소로 위아래 10px씩 넓혀 40px
 const LINK_CLASS = "relative inline-flex items-center text-mb-text underline-offset-2 hover:underline before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-['']"
 
-// 저작권·출처·권리 신고 문장은 고지라 문구 그대로
+// 저작권·출처·권리 신고 문장은 고지라 문구 그대로. 사이를 모두 가운뎃점으로 나눠 문장 끝 마침표는 쓰지 않음
 const NOTICES = [
-    '곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.',
+    '곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다',
     `공연 정보 ${KOPIS_ATTRIBUTION}`,
-    '세트리스트는 setlist.fm에서 제공합니다.',
+    '세트리스트는 setlist.fm에서 제공합니다',
     `권리 침해 신고: ${operatorValue(RIGHTS_CONTACT_EMAIL, '연락처')}`,
 ]
 
@@ -50,12 +50,15 @@ export default function SiteFooter() {
             {/* 1024px 미만은 하단 탭 막대가 바로 밑에 붙으므로 마지막 줄과의 사이 여유 확보 */}
             <div className="mx-auto grid max-w-[1200px] grid-cols-[auto_minmax(0,1fr)] gap-y-1.5 px-4 pb-14 pt-4 text-[11px] leading-4 text-mb-text-2 md:block md:px-6 md:pt-5 md:text-xs md:leading-5 lg:pb-6">
                 <p>&copy; 2026 <span className="font-semibold text-mb-text">{SITE_NAME}</span></p>
-                <p className="col-span-2 row-start-2 md:mt-1 md:flex md:flex-wrap md:gap-x-3 md:break-keep">
+                <p className="col-span-2 row-start-2 md:mt-1 md:break-keep">
                     {NOTICES.map((notice, index) => (
                         <Fragment key={notice}>
-                            {/* 한 문단으로 이을 때 마침표 없이 끝난 문장 뒤에만 가운뎃점 */}
-                            {index > 0 && <span aria-hidden="true" className="md:hidden">{NOTICES[index - 1].endsWith('.') ? ' ' : ' · '}</span>}
-                            <span><NoticeText>{notice}</NoticeText></span>
+                            {/* 768px 이상은 문장 덩어리째 줄바꿈. 가운뎃점은 앞 문장에 붙여 줄 맨 앞에 오지 않게 함 */}
+                            <span className="md:inline-block">
+                                <NoticeText>{notice}</NoticeText>
+                                {index < NOTICES.length - 1 && <span aria-hidden="true">&nbsp;·</span>}
+                            </span>
+                            {' '}
                         </Fragment>
                     ))}
                 </p>
