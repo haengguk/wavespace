@@ -35,8 +35,18 @@ public record AdminStatsDigResponseDto(
     public record Actions(List<Point> save, List<Point> skip, List<Point> rate) {
     }
 
-    // 많이 판단한 출처부터. 출처가 없는 판단은 빠짐
-    public record SourceShare(String source, long total, long saved) {
+    // 많이 판단한 줄부터. 출처가 없는 판단은 빠짐.
+    // 비슷한 아티스트만 시드 종류별로 나뉘어 여러 줄이고, 다른 출처는 seedGroup이 null
+    public record SourceShare(String source, SeedGroup seedGroup, long total, long saved) {
+    }
+
+    public enum SeedGroup {
+        // 디깅에서 담은 아티스트
+        SAVED,
+        // 높은 평가·최애·나중에 듣기
+        RATED,
+        // 아티스트 화면에서 시작한 디깅과 종류를 남기기 전 기록. 앞의 둘과 비교하지 않음
+        ETC
     }
 
     public record CreatedBy(long batch, long open, long home) {

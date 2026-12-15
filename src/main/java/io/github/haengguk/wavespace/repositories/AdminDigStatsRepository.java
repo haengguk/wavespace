@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.repositories;
 
+import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto.SeedGroup;
 import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto.SourceShare;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -23,10 +24,10 @@ public class AdminDigStatsRepository {
     public record Funnel(long received, long opened, long judged, long saved, long rated) {
     }
 
-    public record SourceCount(String source, long total, long saved) {
+    public record SourceCount(String source, SeedGroup seedGroup, long total, long saved) {
 
         public SourceShare toShare() {
-            return new SourceShare(source, total, saved);
+            return new SourceShare(source, seedGroup, total, saved);
         }
     }
 
@@ -112,15 +113,24 @@ public class AdminDigStatsRepository {
         return counts;
     }
 
+    // 담기에서 출발한 추천과 평가에서 출발한 추천을 견주도록 비슷한 아티스트만 시드 종류로 나눔
     public List<SourceCount> countJudgementsBySource(LocalDateTime start, LocalDateTime end) {
         return jdbc.query("""
-                SELECT source, COUNT(*) AS total, COUNT(*) FILTER (WHERE action = 'SAVE') AS saved
-                FROM dig_feedback
-                WHERE updated_at >= :start AND updated_at < :end AND source IS NOT NULL
-                GROUP BY source
-                ORDER BY total DESC, source
-                """, range(start, end), (rs, row) -> new SourceCount(rs.getString("source"), rs.getLong("total"),
-                rs.getLong("saved")));
+                SELECT source, seed_group, COUNT(*) AS total, COUNT(*) FILTER (WHERE action = 'SAVE') AS saved
+                FROM (SELECT source, action,
+                             CASE WHEN source <> 'SIMILAR_ARTIST' THEN NULL
+                                  WHEN seed_kind = 'DIG_SAVE' THEN 'SAVED'
+                                  WHEN seed_kind IN ('RATING', 'PICK', 'LISTEN_LATER') THEN 'RATED'
+                                  ELSE 'ETC' END AS seed_group
+                      FROM dig_feedback
+                      WHERE updated_at >= :start AND updated_at < :end AND source IS NOT NULL) judged
+                GROUP BY source, seed_group
+                ORDER BY total DESC, source, seed_group
+                """, range(start, end), (rs, row) -> {
+            String seedGroup = rs.getString("seed_group");
+            return new SourceCount(rs.getString("source"), seedGroup == null ? null : SeedGroup.valueOf(seedGroup),
+                    rs.getLong("total"), rs.getLong("saved"));
+        });
     }
 
     private static MapSqlParameterSource weeks(LocalDate fromWeek, LocalDate toWeek) {

@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.config.CacheConfig;
 import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.config.JwtUtil;
 import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto.SeedGroup;
 import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto.SourceShare;
 import io.github.haengguk.wavespace.dto.AdminStatsShareDto;
 import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto.Point;
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
 import java.time.Clock;
@@ -131,8 +133,38 @@ class AdminDigStatsIntegrationTests {
         assertThat(dig.actions().save()).extracting(Point::value).containsExactly(0L, 0L, 0L, 0L, 0L, 1L, 0L);
         assertThat(dig.actions().skip()).extracting(Point::value).containsExactly(0L, 0L, 0L, 0L, 1L, 1L, 0L);
         assertThat(dig.actions().rate()).extracting(Point::value).containsExactly(0L, 0L, 1L, 0L, 0L, 0L, 0L);
-        assertThat(dig.sources()).containsExactly(new SourceShare("CHART", 2, 1),
-                new SourceShare("FRIEND_RATING", 1, 0), new SourceShare("SIMILAR_ARTIST", 1, 0));
+        // 종류를 남기기 전 기록(시드 종류 없음)은 구분 없음으로
+        assertThat(dig.sources()).containsExactly(new SourceShare("CHART", null, 2, 1),
+                new SourceShare("FRIEND_RATING", null, 1, 0),
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.ETC, 1, 0));
+    }
+
+    @Test
+    @Transactional
+    void 비슷한_아티스트만_시드를_알게_된_경로별로_나눠_담은_수를_센다() {
+        long digger = user("dig-seed-groups");
+        // 다른 테스트의 기간과 겹치지 않는 달
+        LocalDateTime judgedAt = LocalDateTime.of(2026, 10, 5, 9, 0);
+        seeded(digger, "SAVE", "SIMILAR_ARTIST", "DIG_SAVE", judgedAt);
+        seeded(digger, "SAVE", "SIMILAR_ARTIST", "DIG_SAVE", judgedAt);
+        seeded(digger, "SKIP", "SIMILAR_ARTIST", "DIG_SAVE", judgedAt);
+        seeded(digger, "SAVE", "SIMILAR_ARTIST", "RATING", judgedAt);
+        seeded(digger, "SKIP", "SIMILAR_ARTIST", "PICK", judgedAt);
+        seeded(digger, "SKIP", "SIMILAR_ARTIST", "LISTEN_LATER", judgedAt);
+        seeded(digger, "RATE", "SIMILAR_ARTIST", "RATING", judgedAt);
+        seeded(digger, "SAVE", "SIMILAR_ARTIST", "SEED", judgedAt);
+        seeded(digger, "SKIP", "SIMILAR_ARTIST", null, judgedAt);
+        // 같은 레이블·같은 장르·아는 아티스트는 종류가 있어도 한 줄
+        seeded(digger, "SAVE", "KNOWN_ARTIST", "DIG_SAVE", judgedAt);
+        seeded(digger, "SKIP", "KNOWN_ARTIST", "RATING", judgedAt);
+        seeded(digger, "SKIP", "LABEL_MATE", "SEED", judgedAt);
+
+        assertThat(calculator.digAt(7, LocalDateTime.of(2026, 10, 6, 12, 0)).sources()).containsExactly(
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.RATED, 4, 1),
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.SAVED, 3, 2),
+                new SourceShare("KNOWN_ARTIST", null, 2, 1),
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.ETC, 2, 1),
+                new SourceShare("LABEL_MATE", null, 1, 0));
     }
 
     @Test
@@ -179,6 +211,13 @@ class AdminDigStatsIntegrationTests {
                 INSERT INTO dig_feedback (user_id, song_id, action, source, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """, userId, songId, action, source, at, at);
+    }
+
+    private void seeded(long userId, String action, String source, String seedKind, LocalDateTime at) {
+        jdbc.update("""
+                INSERT INTO dig_feedback (user_id, song_id, action, source, seed_kind, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, userId, song(), action, source, seedKind, at, at);
     }
 
     private static LocalDateTime at(int dayOfDecember, int hour, int minute) {
