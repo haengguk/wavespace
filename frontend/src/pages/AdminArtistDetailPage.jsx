@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import {
     adminArtistUrl, assignArtistMedia, changeArtistBannerFocus, releaseArtistMedia,
 } from '../api/admin'
 import { commonsNameOf, photoStateLabel } from '../components/admin/artistMediaLabels'
-import { ArtistPhotoCredit, Button, Card, ErrorNotice, Skeleton } from '../components/ui'
+import { ArtistPhotoCredit, BackButton, Button, Card, ErrorNotice, FIELD_CLASS, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import {
@@ -14,7 +14,7 @@ import {
 import { artistSubjectPath } from '../utils/reviewSubject'
 import NotFoundPage from './NotFoundPage'
 
-const INPUT = 'h-11 w-full rounded-lg border border-mb-input-border bg-mb-surface px-3 text-base text-mb-text placeholder:text-mb-text-2 md:text-body'
+const INPUT = `h-11 ${FIELD_CLASS}`
 const failMessage = (error) => error.response?.data?.message || '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 // 실제 아티스트 화면과 같은 기준점으로 자른 배경 미리보기. 띠 비율은 넓은 화면의 머리말(약 3.6:1)
@@ -124,7 +124,15 @@ function BannerSection({ detail, onSaved }) {
                 <span className="mb-1 flex justify-between text-sm font-semibold text-mb-text">
                     세로 초점 <span className="font-normal tabular-nums text-mb-text-2">{focus}%</span>
                 </span>
-                <input type="range" min={0} max={100} value={focus} onChange={(event) => setFocus(Number(event.target.value))} className="w-full accent-mb-accent" />
+                <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={focus}
+                    onChange={(event) => setFocus(Number(event.target.value))}
+                    className="mb-range w-full"
+                    style={{ '--mb-range-fill': `${focus}%` }}
+                />
             </label>
             <form
                 className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -184,13 +192,12 @@ export default function AdminArtistDetailPage() {
     const detail = saved ?? fetched.data
     useDocumentTitle(detail ? `${detail.name} · 아티스트 관리` : '아티스트 관리')
 
-    if (fetched.forbidden) return <NotFoundPage />
+    // 없는 아티스트 번호도 회원 상세처럼 404 화면
+    if (fetched.forbidden || (fetched.errorStatus === 404 && !detail)) return <NotFoundPage />
 
     return (
         <div className="pt-6">
-            <Link to="/admin/artists" className="inline-flex items-center gap-1 rounded text-sm text-mb-text-2 hover:text-mb-text">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> 아티스트 목록
-            </Link>
+            <BackButton to="/admin/artists" label="아티스트 목록" />
             {fetched.error && !detail && (
                 <div className="mt-6 flex items-center gap-2">
                     <ErrorNotice>아티스트 정보를 불러오지 못했습니다.</ErrorNotice>
@@ -204,7 +211,7 @@ export default function AdminArtistDetailPage() {
                 <>
                     <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                         <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display">{detail.name}</h1>
-                        <Link to={artistSubjectPath(detail.name, detail.itunesArtistId)} className="inline-flex items-center gap-1 rounded pb-1 text-sm text-mb-accent-text hover:underline">
+                        <Link to={artistSubjectPath(detail.name, detail.itunesArtistId)} className="-mb-2 inline-flex min-h-11 items-center gap-1 rounded text-sm text-mb-accent-text hover:underline">
                             아티스트 화면 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
                     </div>
@@ -225,7 +232,7 @@ export default function AdminArtistDetailPage() {
                         <ArtistPhotoCredit image={detail.shownImage} banner={detail.shownBanner} className="mt-2" />
                     </section>
 
-                    <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                    <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
                         <PhotoSection detail={detail} onSaved={setSaved} />
                         <BannerSection detail={detail} onSaved={setSaved} />
                     </div>

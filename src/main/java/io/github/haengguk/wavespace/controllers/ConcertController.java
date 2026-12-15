@@ -37,9 +37,11 @@ public class ConcertController {
             LocalDate from,
             @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "foreignTour", defaultValue = "false") boolean foreignTour,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
-        return ResponseEntity.ok(concertQueryService.getConcerts(status, area, from, to, query, page, size));
+        return ResponseEntity.ok(concertQueryService.getConcerts(status, area, from, to, query, foreignTour, page,
+                size));
     }
 
     @GetMapping("/concerts/{kopisId}")

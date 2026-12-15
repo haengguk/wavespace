@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.security.RateLimitRule;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.services.AuthService.AuthResult;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,7 +73,7 @@ class AuthServiceTests {
         when(passwordEncoder.encode(anyString())).thenReturn(DUMMY_HASH);
         authService = new AuthService(userRepository, userIdentityRepository, userService, refreshTokenService,
                 passwordEncoder, jwtUtil,
-                rateLimiter, emailVerificationService, visitRecorder, CLOCK);
+                rateLimiter, emailVerificationService, visitRecorder, new EmailVerificationPolicy(true), CLOCK);
         user =new User("musicfan", "encoded");
         user.setId(1L);
     }

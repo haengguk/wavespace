@@ -6,11 +6,15 @@ import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import Button from '../ui/Button'
 
-const FOLLOW_ERROR = '팔로우를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const FOLLOW_ERROR = '팔로우하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const UNFOLLOW_ERROR = '팔로우를 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 const NOT_FOUND = '탈퇴했거나 존재하지 않는 사용자입니다.'
 
-// emphasis "primary"는 프로필 머리말처럼 영역의 주 동작, "quiet"는 목록 행 같은 반복 배치.
+// emphasis "primary"는 영역의 주 동작, "quiet"는 목록 행 같은 반복 배치, "head"는 프로필의 색 머리 안.
 // onChange는 낙관적 갱신과 되돌림 때마다 바뀐 값을 알린다.
+// 보이는 글자(팔로우·팔로잉)를 이름 앞에 두어 음성 입력으로도 같은 말로 누름(WCAG 2.5.3).
+// 포커스·hover에도 글자를 바꾸지 않음. 바꾸면 보이는 글자가 이름에서 빠지는 Label in Name 위반.
+// 이름이 상태를 알리므로 aria-pressed는 쓰지 않음. 미리듣기 단추와 같은 방식, 상태 이중 낭독 방지
 export default function FollowButton({ userId, username, followed = false, onChange, emphasis = 'primary', size = 'md', className = '', ...rest }) {
     const { user } = useAuth()
     const navigate = useNavigate()
@@ -45,36 +49,33 @@ export default function FollowButton({ userId, username, followed = false, onCha
             logError('팔로우를 바꾸지 못했습니다.', error)
             setCurrent(!next)
             onChange?.(!next)
-            toast(error.response?.status === 404 ? NOT_FOUND : FOLLOW_ERROR)
+            toast(error.response?.status === 404 ? NOT_FOUND : next ? FOLLOW_ERROR : UNFOLLOW_ERROR, { tone: 'error' })
         } finally {
             busyRef.current = false
         }
     }
 
     let variant = 'primary'
-    if (current) {
+    if (emphasis === 'head') {
+        variant = current ? 'coverLine' : 'cover'
+    } else if (current) {
         variant = emphasis === 'quiet' ? 'ghost' : 'secondary'
     } else if (emphasis === 'quiet') {
         variant = 'secondary'
     }
 
+    const label = current ? '팔로잉' : '팔로우'
+
     return (
         <Button
             variant={variant}
             size={size}
-            aria-pressed={current}
-            aria-label={`${username} 팔로우`}
+            aria-label={`${label}, ${username}`}
             onClick={handleClick}
-            className={`group min-w-[96px] ${className}`}
+            className={`min-w-[96px] ${className}`}
             {...rest}
         >
-            {current ? (
-                <>
-                    {/* 터치 기기에서는 탭한 뒤 hover가 남으므로 hover 지원 기기에서만 "언팔로우"를 보임. 클래스는 Tailwind가 찾도록 문자열 그대로 둠 */}
-                    <span className="[@media(hover:hover)]:group-hover:hidden group-focus-visible:hidden">팔로잉</span>
-                    <span className="hidden [@media(hover:hover)]:group-hover:inline group-focus-visible:inline">언팔로우</span>
-                </>
-            ) : '팔로우'}
+            {label}
         </Button>
     )
 }

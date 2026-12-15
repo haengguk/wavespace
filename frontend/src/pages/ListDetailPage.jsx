@@ -1,42 +1,47 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, Heart, Link2, ListOrdered, Lock, Pencil, Share2 } from 'lucide-react'
+import { Check, Heart, Link2, ListOrdered, Lock, Music, Share2 } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import CommentSection from '../components/content/CommentSection'
-import CopyLinkButton from '../components/content/CopyLinkButton'
-import LikeButton from '../components/content/LikeButton'
-import OwnerActions from '../components/content/OwnerActions'
-import ReportButton from '../components/content/ReportButton'
+import { contentMenuItems } from '../components/content/contentMenu'
+import { DeleteConfirm } from '../components/content/OwnerActions'
+import ReportDialog from '../components/content/ReportDialog'
 import { ItemGrid, ItemRows } from '../components/lists/ListItems'
 import ListToolbar from '../components/lists/ListToolbar'
 import OtherLists from '../components/lists/OtherLists'
-import { ITEM_SORTS, arrangeItems, genreOptions, yearOptions } from '../components/lists/listItemUtils'
+import { ITEM_SORTS, ITEM_TYPES, arrangeItems, genreOptions, yearOptions } from '../components/lists/listItemUtils'
+import DetailCoverHead from '../components/song/DetailCoverHead'
 import {
-    ActionList,
     Avatar,
+    BackButton,
     Button,
     EmptyState,
     ErrorNotice,
     ExpandableComment,
     IconSwap,
     LikeIcon,
+    OverflowMenu,
     Pagination,
     RollingNumber,
+    RoundButton,
     Skeleton,
-    SwapText,
     UserLink,
 } from '../components/ui'
+import { artistPhotoUrl } from '../utils/commons'
 import { formatDate } from '../utils/formatDate'
 import { logError } from '../utils/logError'
+import { mediaUrl } from '../utils/media'
+import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-16 md:px-6'
-const COLUMNS = 'grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]'
+const SHELL = 'mx-auto max-w-[1200px] px-5 md:px-10'
 const PAGE_SIZE = 30
+// 댓글 아래에 다른 리스트가 이어지므로 이만큼만 먼저 보임
+const COMMENTS_SHOWN = 5
 const VIEWS = ['grid', 'rows']
-const DEFAULTS = { sort: 'order', type: 'all', genre: 'all', year: 'all' }
+const DEFAULTS = { sort: 'order', type: '', genre: '', year: '', view: 'grid' }
 
 // 주소의 정렬·필터 값을 검사해 모르는 값은 기본값으로 대체
 function readFilters(params) {
@@ -45,10 +50,39 @@ function readFilters(params) {
     const year = params.get('year') || ''
     return {
         sort: ITEM_SORTS.some((item) => item.key === sort) ? sort : DEFAULTS.sort,
-        type: type === 'ALBUM' || type === 'SONG' ? type : DEFAULTS.type,
+        type: ITEM_TYPES.some((item) => item.key === type) ? type : DEFAULTS.type,
         genre: params.get('genre') || DEFAULTS.genre,
         year: /^\d{4}s?$/.test(year) ? year : DEFAULTS.year,
     }
+}
+
+// 색 머리 안의 대표 커버(칸 폭을 채움). 항목 4개 이상은 2×2 모자이크, 1~3개는 첫 커버, 없으면 음표 자리.
+// 불러오지 못한 이미지는 빼고 남은 커버로 다시 구성해 빈 회색 칸 방지
+function ListThumb({ covers }) {
+    const [failed, setFailed] = useState(() => new Set())
+    const usable = covers.filter((src) => !failed.has(src))
+    const drop = (src) => setFailed((current) => new Set(current).add(src))
+    const frame = 'aspect-square w-full overflow-hidden rounded-[10px] bg-mb-on-cover-hover'
+
+    if (usable.length === 0) {
+        return (
+            <div aria-hidden="true" className={`${frame} flex items-center justify-center text-mb-on-cover-2`}>
+                <Music className="h-8 w-8 sm:h-12 sm:w-12" strokeWidth={1.5} />
+            </div>
+        )
+    }
+    if (usable.length < 4) {
+        return (
+            <div aria-hidden="true" className={`${frame} mb-cover-lift-head`}>
+                <img src={usable[0]} alt="" onError={() => drop(usable[0])} className="h-full w-full object-cover" />
+            </div>
+        )
+    }
+    return (
+        <div aria-hidden="true" className={`${frame} mb-cover-lift-head grid grid-cols-2 grid-rows-2`}>
+            {usable.slice(0, 4).map((src) => <img key={src} src={src} alt="" onError={() => drop(src)} className="h-full w-full object-cover" />)}
+        </div>
+    )
 }
 
 // 리스트가 바뀌면 상태를 새로 시작하도록 번호를 key로 씀.
@@ -68,22 +102,27 @@ function ListDetailView({ listId }) {
     const [loadError, setLoadError] = useState('')
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
+    const [reporting, setReporting] = useState(false)
     const [actionError, setActionError] = useState('')
     const [copied, setCopied] = useState(false)
     const hasListRef = useRef(false)
     const likePendingRef = useRef(false)
     const copiedTimerRef = useRef(0)
     const itemsTopRef = useRef(null)
+    const menuButtonRef = useRef(null)
     useDocumentTitle(list?.title || '리스트')
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
 
-    const fetchList = useCallback(async () => {
+    // signal은 첫 조회에만 넘김. 좋아요·댓글 뒤의 갱신은 취소하지 않음
+    const fetchList = useCallback(async (signal) => {
         try {
-            const res = await api.get(`/api/lists/${listId}`)
+            const res = await api.get(`/api/lists/${listId}`, { signal })
+            if (signal?.aborted) return
             setList(res.data)
             hasListRef.current = true
             setLoadError('')
         } catch (error) {
+            if (isCanceled(error, signal)) return
             logError('리스트를 불러오지 못했습니다.', error)
             // 이미 보여 주는 중이면 갱신 실패로 화면을 바꾸지 않음
             if (!hasListRef.current) setLoadError(error.response?.status === 404 ? 'notfound' : 'failed')
@@ -91,7 +130,9 @@ function ListDetailView({ listId }) {
     }, [listId])
 
     useEffect(() => {
-        fetchList()
+        const controller = new AbortController()
+        fetchList(controller.signal)
+        return () => controller.abort()
     }, [fetchList])
 
     const items = useMemo(() => list?.items || [], [list])
@@ -100,13 +141,12 @@ function ListDetailView({ listId }) {
     const arranged = useMemo(() => arrangeItems(items, { sort, type, genre, year }), [items, sort, type, genre, year])
     const genres = useMemo(() => genreOptions(items), [items])
     const years = useMemo(() => yearOptions(items), [items])
-    // 순위 리스트나 메모가 있는 리스트는 번호·메모가 보이는 목록이 기본, 나머지는 뮤직보드처럼 커버 격자
-    const defaultView = list?.ranked || items.some((item) => item.note) ? 'rows' : 'grid'
-    const view = VIEWS.includes(params.get('view')) ? params.get('view') : defaultView
+    // 순위 리스트든 아니든 커버 격자로 열림. 순위 리스트만 번호를 붙임
+    const view = VIEWS.includes(params.get('view')) ? params.get('view') : DEFAULTS.view
     const totalPages = Math.max(1, Math.ceil(arranged.length / PAGE_SIZE))
     const page = Math.min(Math.max(Number(params.get('page')) || 1, 1), totalPages)
     const pageItems = arranged.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    const filtered = type !== 'all' || genre !== 'all' || year !== 'all'
+    const filtered = Boolean(type || genre || year)
 
     // 보기 상태는 주소에 남겨 새로고침·공유·뒤로 가기에도 유지. 기본값은 주소에서 뺌
     const updateParams = (changes, defaults = DEFAULTS) => {
@@ -120,7 +160,7 @@ function ListDetailView({ listId }) {
         }, { replace: true })
     }
     const changeFilter = (key, value) => updateParams({ [key]: value, page: null })
-    const changeView = (value) => updateParams({ view: value }, { view: defaultView })
+    const changeView = (value) => updateParams({ view: value })
     const resetFilters = () => updateParams({ type: null, genre: null, year: null, page: null })
     const changePage = (next) => {
         updateParams({ page: next }, { page: 1 })
@@ -165,7 +205,7 @@ function ListDetailView({ listId }) {
             copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000)
         } catch (error) {
             logError('Copy failed', error)
-            toast('링크를 복사하지 못했습니다')
+            toast('링크를 복사하지 못했습니다. 주소창의 링크를 직접 복사해 주세요.', { tone: 'error' })
         }
     }
 
@@ -183,7 +223,7 @@ function ListDetailView({ listId }) {
         setActionError('')
         try {
             await api.delete(`/api/lists/${listId}`)
-            toast('리스트를 삭제했습니다')
+            toast('리스트를 삭제했습니다.')
             navigate('/lists', { replace: true })
         } catch (error) {
             logError('리스트를 삭제하지 못했습니다.', error)
@@ -194,18 +234,24 @@ function ListDetailView({ listId }) {
     }
 
     if (!list && !loadError) {
+        // 불러온 뒤 화면이 밀리지 않도록 작은 색 머리 높이의 연회색 띠 + 본문 골격
         return (
-            <div className={`${SHELL} pt-8`} aria-busy="true">
-                <div className={COLUMNS}>
-                    <div>
-                        <Skeleton circle width={56} height={56} />
-                        <Skeleton height={36} width="60%" className="mt-4" />
-                        <Skeleton count={3} className="mt-3" />
-                        <div className="mt-8 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-                            {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />)}
+            <div aria-busy="true">
+                <div className="bg-mb-cover">
+                    <div className="mx-auto max-w-[1200px] px-5 pb-10 pt-[68px] md:px-10 md:pb-12">
+                        <div className="flex items-end gap-5 md:gap-8">
+                            <Skeleton width={96} height={96} borderRadius={10} className="md:!h-40 md:!w-40 lg:!h-[200px] lg:!w-[200px]" />
+                            <div className="min-w-0 flex-1">
+                                <Skeleton width="30%" />
+                                <Skeleton height={32} width="60%" className="mt-3" />
+                            </div>
                         </div>
                     </div>
-                    <Skeleton height={160} borderRadius={8} className="hidden lg:block" />
+                </div>
+                <div className={`${SHELL} mt-8 md:mt-10`}>
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+                        {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} height="auto" borderRadius={10} style={{ aspectRatio: '1 / 1' }} />)}
+                    </div>
                 </div>
             </div>
         )
@@ -216,6 +262,8 @@ function ListDetailView({ listId }) {
         return (
             <div className={`${SHELL} pt-10`}>
                 <EmptyState
+                    titleAs="h1"
+                    role={failed ? 'alert' : undefined}
                     title={failed ? '리스트를 불러오지 못했습니다' : '리스트를 찾을 수 없습니다'}
                     description={failed ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : '삭제되었거나 아직 공개되지 않은 리스트일 수 있습니다.'}
                     actionLabel={failed ? '다시 시도' : '리스트 둘러보기'}
@@ -229,146 +277,208 @@ function ListDetailView({ listId }) {
     const isOwner = Boolean(user?.username) && user.username === list.owner.username
     const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
-    // 작성자는 편집·삭제, 다른 사람은 신고. 데스크톱은 머리 오른쪽, 모바일은 좋아요 줄 끝
-    const manage = isOwner ? (
+    const menuItems = contentMenuItems({
+        user,
+        isOwner,
+        onEdit: () => navigate(`/lists/${list.id}/edit`),
+        onDelete: () => setConfirmDelete(true),
+        onReport: () => setReporting(true),
+    })
+
+    const bannerUrl = mediaUrl(list.bannerPath)
+    const thumbs = Array.from(new Set(
+        items
+            .map((item) => (item.type === 'ARTIST' ? artistPhotoUrl(item.artistImage) : item.imageUrl?.replace('100x100', '300x300')))
+            .filter(Boolean),
+    ))
+
+    const top = (
         <>
-            <Button variant="ghost" size="sm" to={`/lists/${list.id}/edit`}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                편집
-            </Button>
-            <OwnerActions
-                itemLabel="리스트"
-                confirming={confirmDelete}
-                loading={deleting}
-                hideEdit
-                onRequestDelete={() => setConfirmDelete(true)}
-                onConfirmDelete={handleDelete}
-                onCancelDelete={() => setConfirmDelete(false)}
-            />
+            <BackButton label="리스트" onClick={goBack} />
+            <div className="-mr-3 flex flex-wrap items-center justify-end gap-1">
+                {confirmDelete ? (
+                    <DeleteConfirm
+                        itemLabel="리스트"
+                        loading={deleting}
+                        onConfirm={handleDelete}
+                        onCancel={() => setConfirmDelete(false)}
+                        returnFocusRef={menuButtonRef}
+                        // 좁은 화면에서 두 줄이 되면 질문과 단추 글자의 오른쪽 끝을 맞춤
+                        className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 max-sm:[&>span:first-child]:pr-3"
+                    />
+                ) : <OverflowMenu items={menuItems} buttonRef={menuButtonRef} />}
+            </div>
         </>
-    ) : (
-        <ReportButton targetType="LIST" targetId={list.id} />
     )
 
-    const sideActions = [
-        {
-            key: 'like',
-            label: <>좋아요 <RollingNumber value={list.likeCount} /></>,
-            onClick: handleLike,
-            active: list.liked,
-            leading: <LikeIcon icon={Heart} liked={list.liked} className="h-4 w-4" />,
-        },
-        { key: 'copy', label: <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>, leading: <IconSwap from={Link2} to={Check} done={copied} />, onClick: copyLink },
-        ...(canShare ? [{ key: 'share', label: '공유', leading: <Share2 className="h-4 w-4" aria-hidden="true" />, onClick: share }] : []),
-    ]
+    const headText = (
+        <>
+            <div className="flex min-w-0 items-center gap-2.5">
+                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
+                    <Avatar name={list.owner.username} path={list.owner.avatarPath} size={32} />
+                </UserLink>
+                <div className="min-w-0">
+                    <p className="mb-hit-box truncate text-sm">
+                        <UserLink userId={list.owner.id} username={list.owner.username} className="mb-hit font-semibold text-mb-text hover:underline">
+                            {list.owner.username}
+                        </UserLink>
+                    </p>
+                    <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
+                        <span>{formatDate(list.updatedAt)}<span className="max-sm:hidden"> 업데이트</span></span>
+                        <span aria-hidden="true">·</span>
+                        <span>항목 {list.itemCount}개</span>
+                    </p>
+                </div>
+            </div>
+            <h1 className="mt-3 text-section font-extrabold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:mt-4 md:text-display-md">{list.title}</h1>
+            {(list.ranked || list.private) && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-mb-text-2">
+                    {list.ranked && (
+                        <span className="inline-flex items-center gap-1"><ListOrdered className="h-4 w-4" aria-hidden="true" />순위 리스트</span>
+                    )}
+                    {list.private && (
+                        <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" />비공개</span>
+                    )}
+                </p>
+            )}
+        </>
+    )
+
+    // 좋아요는 수와 함께 머리 알약, 링크는 둥근 단추. 공유 시트는 넓은 화면에서 복사와 겹치지 않도록 lg 미만에서만
+    const headExtra = (
+        <>
+            {list.description && (
+                <ExpandableComment
+                    text={list.description}
+                    lines={3}
+                    className="max-w-[60ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word]"
+                />
+            )}
+            <div className={`flex flex-wrap items-center gap-2.5 ${list.description ? 'mt-4' : ''}`}>
+                <Button
+                    variant={list.liked ? 'cover' : 'coverLine'}
+                    aria-pressed={list.liked}
+                    aria-label={`리스트 좋아요 ${list.likeCount}개`}
+                    onClick={handleLike}
+                >
+                    <LikeIcon icon={Heart} liked={list.liked} className="h-4 w-4" />
+                    좋아요 <RollingNumber value={list.likeCount} />
+                </Button>
+                {/* 이름표를 감싼 칸까지 함께 숨겨야 빈칸이 줄 간격을 차지하지 않음 */}
+                <span className={canShare ? 'max-lg:hidden' : undefined}>
+                    <RoundButton tone="cover" label={copied ? '복사됨' : '링크 복사'} onClick={copyLink}>
+                        <IconSwap from={Link2} to={Check} done={copied} />
+                    </RoundButton>
+                </span>
+                {canShare && (
+                    <span className="lg:hidden">
+                        <RoundButton tone="cover" label="공유" onClick={share}>
+                            <Share2 aria-hidden="true" />
+                        </RoundButton>
+                    </span>
+                )}
+                <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
+            </div>
+            <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
+        </>
+    )
 
     return (
-        <div className={`${SHELL} pt-6`}>
-            <Button variant="ghost" className="-ml-3" onClick={goBack}>
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                리스트
-            </Button>
+        <div className="pb-8 md:pb-16">
+            {bannerUrl ? (
+                // 배너는 R2라 색을 뽑을 수 없어 배너를 그대로 보이고 그 아래는 흰 머리
+                <header className="mx-auto max-w-[1200px] px-5 md:px-10">
+                    <div className="flex min-h-14 items-center justify-between gap-2 pt-1">{top}</div>
+                    <div className="mt-2 aspect-[16/5] max-h-[280px] w-full overflow-hidden rounded-[18px] bg-mb-surface-2 md:mt-3">
+                        <img src={bannerUrl} alt={`${list.title} 배너`} className="h-full w-full object-cover" />
+                    </div>
+                    <div className="mt-6 max-w-[860px] md:mt-8">
+                        {headText}
+                        <div className="mt-4">{headExtra}</div>
+                    </div>
+                </header>
+            ) : (
+                <DetailCoverHead
+                    compact
+                    cover={thumbs[0]}
+                    label="리스트 정보"
+                    top={top}
+                    art={<ListThumb covers={thumbs} />}
+                    extra={headExtra}
+                >
+                    {headText}
+                </DetailCoverHead>
+            )}
 
-            <div className={`mt-2 ${COLUMNS}`}>
-                <div className="min-w-0">
-                    <header>
-                        {/* 리뷰 카드와 같은 작성자 머리: 큰 아바타 옆에 작성자 / 업데이트 날짜 두 줄 */}
-                        <div className="flex items-center gap-3">
-                            <UserLink userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
-                                <Avatar name={list.owner.username} path={list.owner.avatarPath} size={56} />
-                            </UserLink>
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-body leading-[1.375rem] text-mb-text-2">
-                                    리스트 · <UserLink userId={list.owner.id} username={list.owner.username} className="font-semibold text-mb-text hover:underline">{list.owner.username}</UserLink>
-                                </p>
-                                <p className="text-sm leading-6 text-mb-text-2">{formatDate(list.updatedAt)} 업데이트</p>
+            <div className={SHELL}>
+                <section aria-label={`${list.title} 항목`} className="mt-8 md:mt-10">
+                    {items.length === 0 ? (
+                        <EmptyState
+                            title="아직 담긴 항목이 없습니다"
+                            description={list.private
+                                ? '비공개 리스트라 곡이나 앨범을 담아도 나만 볼 수 있습니다.'
+                                : '항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다.'}
+                            actionLabel="곡·앨범 담기"
+                            actionTo={`/lists/${list.id}/edit`}
+                        />
+                    ) : (
+                        <>
+                            <div ref={itemsTopRef} className="scroll-mt-20">
+                                <ListToolbar
+                                    filters={filters}
+                                    genres={genres}
+                                    years={years}
+                                    onChange={changeFilter}
+                                    onReset={filtered ? resetFilters : null}
+                                    view={view}
+                                    onView={changeView}
+                                />
                             </div>
-                            <div className="hidden shrink-0 items-center gap-1 lg:flex">{manage}</div>
-                        </div>
-
-                        <h1 className="mt-5 text-headline font-bold leading-tight text-mb-text sm:text-display-sm [overflow-wrap:anywhere]">{list.title}</h1>
-                        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mb-text-2">
-                            {list.ranked && (
-                                <span className="inline-flex items-center gap-1"><ListOrdered className="h-4 w-4" aria-hidden="true" />순위 리스트</span>
+                            {filtered && (
+                                <p className="mt-3 text-sm text-mb-text-2" role="status">{items.length}개 중 {arranged.length}개</p>
                             )}
-                            <span>항목 {list.itemCount}개</span>
-                            {list.private && (
-                                <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" />비공개</span>
-                            )}
-                        </p>
-                        {list.description && <ExpandableComment text={list.description} />}
-
-                        <div className="-ml-2 mt-4 flex flex-wrap items-center gap-1 lg:hidden">
-                            <LikeButton label="리스트 좋아요" count={list.likeCount} liked={list.liked} onClick={handleLike} />
-                            <CopyLinkButton />
-                            {manage}
-                        </div>
-                        <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
-                    </header>
-
-                    <section className="mt-8" aria-label={`${list.title} 항목`}>
-                        {items.length === 0 ? (
-                            <EmptyState
-                                title="아직 담긴 항목이 없습니다"
-                                description="항목이 없는 리스트는 나만 볼 수 있습니다. 곡이나 앨범을 담으면 모두에게 공개됩니다."
-                                actionLabel="곡·앨범 담기"
-                                actionTo={`/lists/${list.id}/edit`}
-                            />
-                        ) : (
-                            <>
-                                <div ref={itemsTopRef} className="scroll-mt-20">
-                                    <ListToolbar
-                                        filters={filters}
-                                        genres={genres}
-                                        years={years}
-                                        onChange={changeFilter}
-                                        view={view}
-                                        onView={changeView}
+                            <div className="mt-3 md:mt-4">
+                                {arranged.length === 0 ? (
+                                    <EmptyState
+                                        title="조건에 맞는 항목이 없습니다"
+                                        description="다른 종류나 장르, 연도를 골라 보세요."
+                                        actionLabel="필터 초기화"
+                                        onAction={resetFilters}
                                     />
-                                </div>
-                                {filtered && (
-                                    <p className="mt-2 flex items-center gap-1 text-sm text-mb-text-2" role="status">
-                                        {items.length}개 중 {arranged.length}개
-                                        <Button variant="ghost" size="sm" onClick={resetFilters}>필터 초기화</Button>
-                                    </p>
+                                ) : view === 'rows' ? (
+                                    <ItemRows items={pageItems} numbered={list.ranked} />
+                                ) : (
+                                    <ItemGrid items={pageItems} numbered={list.ranked && sort === 'order'} preview />
                                 )}
-                                <div className="mt-6">
-                                    {arranged.length === 0 ? (
-                                        <EmptyState
-                                            title="조건에 맞는 항목이 없습니다"
-                                            description="다른 종류나 장르, 연도를 골라 보세요."
-                                            actionLabel="필터 초기화"
-                                            onAction={resetFilters}
-                                        />
-                                    ) : view === 'rows' ? (
-                                        <ItemRows items={pageItems} numbered={list.ranked} />
-                                    ) : (
-                                        <ItemGrid items={pageItems} numbered={list.ranked} />
-                                    )}
-                                </div>
-                                <div className="mt-8">
+                            </div>
+                            {totalPages > 1 && (
+                                <div className="mt-5 md:mt-8">
                                     <Pagination page={page} totalPages={totalPages} onChange={changePage} label="리스트 항목 페이지" />
                                 </div>
-                            </>
-                        )}
-                    </section>
+                            )}
+                        </>
+                    )}
+                </section>
 
-                    <CommentSection
-                        baseUrl={`/api/lists/${listId}`}
-                        reportType="LIST_COMMENT"
-                        count={list.commentCount}
-                        onChanged={fetchList}
-                    />
-                </div>
+                <CommentSection
+                    baseUrl={`/api/lists/${listId}`}
+                    reportType="LIST_COMMENT"
+                    count={list.commentCount}
+                    onChanged={() => fetchList()}
+                    foldAt={COMMENTS_SHOWN}
+                    className="mt-12 md:mt-14"
+                />
 
-                <aside aria-label="리스트 동작과 다른 리스트" className="min-w-0 space-y-8">
-                    <div className="hidden lg:block">
-                        <ActionList items={sideActions} />
-                        <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
-                    </div>
-                    <OtherLists key={list.id} ownerId={list.owner.id} ownerName={list.owner.username} currentId={list.id} mine={isOwner} />
-                </aside>
+                <OtherLists
+                    key={list.id}
+                    ownerId={list.owner.id}
+                    ownerName={list.owner.username}
+                    currentId={list.id}
+                    mine={isOwner}
+                    className="mt-12 md:mt-14"
+                />
             </div>
+            {reporting && <ReportDialog targetType="LIST" targetId={list.id} onClose={() => setReporting(false)} />}
         </div>
     )
 }

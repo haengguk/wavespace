@@ -13,8 +13,11 @@ import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.SongLike;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
+import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
+import io.github.haengguk.wavespace.repositories.MusicListRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
 import io.github.haengguk.wavespace.repositories.ReviewLikeRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
@@ -26,6 +29,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -67,18 +72,26 @@ class UserServiceActivityTests {
     @Mock
     private SongLikeRepository songLikeRepository;
     @Mock
+    private MusicListRepository musicListRepository;
+    @Mock
     private UsernameService usernameService;
     @Mock
     private ArtistMediaResolver artistMedia;
+    @Spy
+    private EmailVerificationPolicy emailVerificationPolicy = new EmailVerificationPolicy(true);
 
     @InjectMocks
     private UserService userService;
 
+    private final RecentAuthStore recentAuthStore = new RecentAuthStore();
     private User user;
     private Song song;
 
     @BeforeEach
     void setUp() {
+        // 비밀번호 확인은 목으로 바꾸지 않고 같은 인코더 목을 쓰는 실제 확인 로직으로 검사
+        ReflectionTestUtils.setField(userService, "sensitiveActionGuard",
+                new SensitiveActionGuard(passwordEncoder, new RateLimiter(), recentAuthStore));
         user = new User();
         user.setId(1L);
         user.setUsername("musicfan");
@@ -136,7 +149,8 @@ class UserServiceActivityTests {
     }
 
     @Test
-    void 비밀번호가_없는_소셜_계정은_현재_비밀번호_없이_비밀번호와_로그인_아이디를_설정한다() {
+    void 비밀번호가_없는_소셜_계정은_재인증_뒤_현재_비밀번호_없이_비밀번호와_로그인_아이디를_설정한다() {
+        recentAuthStore.mark(1L);
         UserUpdateRequestDto request = new UserUpdateRequestDto();
         request.setPassword("new-password");
         request.setLoginId("social_fan");
@@ -150,6 +164,22 @@ class UserServiceActivityTests {
         assertThat(user.getLoginId()).isEqualTo("social_fan");
         verify(passwordEncoder, never()).matches(anyString(), anyString());
         verify(refreshTokenService).revokeAll(1L);
+    }
+
+    @Test
+    void 비밀번호가_없는_소셜_계정도_재인증_없이는_비밀번호를_설정할_수_없다() {
+        UserUpdateRequestDto request = new UserUpdateRequestDto();
+        request.setPassword("new-password");
+        request.setLoginId("social_fan");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> userService.updateUserInfo(user.getId(), request))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REAUTH_REQUIRED);
+
+        assertThat(user.hasPassword()).isFalse();
+        assertThat(user.getLoginId()).isNull();
+        verify(passwordEncoder, never()).encode(anyString());
     }
 
     @Test
@@ -197,7 +227,7 @@ class UserServiceActivityTests {
         review.setComment("좋은 곡");
         when(reviewRepository.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(user.getId())).thenReturn(List.of(review));
 
-        List<ReviewResponseDto> result = userService.getMyReviews(user.getId());
+        List<ReviewResponseDto> result = userService.getMyReviews(user.getId(), false);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getSongTitle()).isEqualTo("Test Song");

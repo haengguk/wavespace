@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
-import { Button, ErrorNotice, Skeleton, SubjectArt } from '../ui'
+import { withAndParticle } from '../../utils/korean'
+import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt } from '../ui'
 import { itemKey, itemSub } from './listItemUtils'
 
-const CLOSE_MS = 150
 const BASE_ALBUMS = 5
 const BASE_SONGS = 6
 const MORE_ALBUMS = 10
@@ -69,8 +69,7 @@ const fromSong = (song) => ({
 export default function ListMusicPicker({ initial, max, onDone, onClose }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const [closing, setClosing] = useState(false)
+    const doneRef = useRef(false)
     const [query, setQuery] = useState('')
     const [selection, setSelection] = useState(initial)
     const [notice, setNotice] = useState('')
@@ -85,23 +84,11 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
         songLimit: songsOpen ? MORE_SONGS : BASE_SONGS,
     })
 
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        inputRef.current?.focus()
-        return () => clearTimeout(closeTimerRef.current)
-    }, [])
-
     const close = (apply) => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
+        if (doneRef.current) return
+        doneRef.current = true
         if (apply) onDone(selection)
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
+        dialogRef.current?.close()
     }
 
     const selectedKeys = new Set(selection.map(itemKey))
@@ -131,15 +118,14 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
     const loadingEmpty = trimmed !== '' && stale && albumEntries.length === 0 && songEntries.length === 0
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="fullscreen"
+            sizeClass="w-[min(560px,calc(100%-32px))]"
+            closeOnBackdrop={false}
+            initialFocusRef={inputRef}
             onClose={onClose}
-            onCancel={(event) => {
-                event.preventDefault()
-                close(false)
-            }}
             aria-labelledby="list-picker-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(560px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex h-[min(760px,calc(100dvh-48px))] flex-col max-md:h-full">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-2">
@@ -198,8 +184,8 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                             {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={48} borderRadius={4} />)}
                         </div>
                     )}
-                    {noMatch && <p className="px-4 pt-4 text-mb-text-2">‘{trimmed}’와 맞는 결과가 없습니다</p>}
-                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                    {noMatch && <p className="px-4 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
+                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
 
                     {trimmed && albumEntries.length > 0 && (
                         <section aria-labelledby="list-picker-albums">
@@ -228,10 +214,13 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                         </section>
                     )}
                     <p className="sr-only" role="status">
-                        {announcement || (!trimmed ? '' : stale ? '검색 중입니다' : `앨범 ${albumEntries.length}개, 곡 ${songEntries.length}개`)}
+                        {announcement || (!trimmed ? ''
+                            : stale ? '검색 중입니다'
+                                : error ? '검색하지 못했습니다'
+                                    : `앨범 ${albumEntries.length}개, 곡 ${songEntries.length}개`)}
                     </p>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

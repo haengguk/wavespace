@@ -1,8 +1,11 @@
-import { AxiosError } from 'axios'
+import axios, { AxiosError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTH_EXPIRED_EVENT } from '../utils/authChannel'
+import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT } from '../utils/authChannel'
+import { expectsSession } from '../utils/sessionHint'
 import { clearAccessToken, getAccessToken, setAccessToken } from '../utils/tokenStore'
-import api from './axios'
+import api, { bootstrapSession } from './axios'
+
+vi.mock('../utils/sessionHint', () => ({ expectsSession: vi.fn() }))
 
 const HOUR = 3600
 const REFRESH = '/api/auth/refresh'
@@ -11,7 +14,12 @@ const REFRESH = '/api/auth/refresh'
 function fakeServer(handler) {
     const calls = []
     api.defaults.adapter = async (config) => {
-        const call = { method: config.method, url: config.url, auth: config.headers?.Authorization }
+        const call = {
+            method: config.method,
+            url: config.url,
+            auth: config.headers?.Authorization,
+            credentials: Boolean(config.withCredentials),
+        }
         calls.push(call)
         const { status = 200, data = null } = (await handler(call, calls)) ?? {}
         const response = { data, status, statusText: String(status), headers: {}, config }
@@ -93,5 +101,137 @@ describe('api 인증 인터셉터', () => {
         expect(calls).toHaveLength(1)
         expect(calls[0].auth).toBeUndefined()
         expect(getAccessToken()).toBe('old')
+    })
+
+    it('소셜 연결 티켓 발급은 토큰과 함께 쿠키를 받을 수 있게 보냄', async () => {
+        const calls = fakeServer(() => ({ status: 204 }))
+
+        await api.post('/api/users/me/identities/link-ticket')
+        await api.get('/api/users/me')
+
+        expect(calls[0]).toMatchObject({ url: '/api/users/me/identities/link-ticket', auth: 'Bearer old', credentials: true })
+        expect(calls[1]).toMatchObject({ url: '/api/users/me', credentials: false })
+    })
+
+    it('소셜 재인증 티켓 발급도 쿠키를 받을 수 있게 보냄', async () => {
+        const calls = fakeServer(() => ({ status: 204 }))
+
+        await api.post('/api/users/me/reauth')
+
+        expect(calls[0]).toMatchObject({ url: '/api/users/me/reauth', auth: 'Bearer old', credentials: true })
+    })
+
+    it('이메일 인증 전이라 막히면 사용자 정보를 다시 읽도록 알리고 토큰은 그대로 둠', async () => {
+        fakeServer(() => ({ status: 403, data: { code: 'EMAIL_NOT_VERIFIED' } }))
+        const unverified = vi.fn()
+        window.addEventListener(EMAIL_UNVERIFIED_EVENT, unverified)
+
+        await expect(api.post('/api/reviews', {})).rejects.toMatchObject({ response: { status: 403 } })
+
+        expect(unverified).toHaveBeenCalledTimes(1)
+        expect(getAccessToken()).toBe('old')
+        window.removeEventListener(EMAIL_UNVERIFIED_EVENT, unverified)
+    })
+})
+
+describe('시작할 때 세션을 확인하는 동안의 조회', () => {
+    const originalAdapter = api.defaults.adapter
+    const SONG = '/api/songs/itunes/1'
+    let answerRefresh
+
+    // 갱신 응답은 answerRefresh를 부를 때 도착. 곡 조회는 토큰이 있을 때만 내 좋아요가 참
+    const server = (refresh, song = (call) => ({ data: { liked: Boolean(call.auth) } })) => {
+        const gate = new Promise((resolve) => { answerRefresh = resolve })
+        return fakeServer(async (call) => {
+            if (call.url !== REFRESH) return song(call)
+            await gate
+            return refresh
+        })
+    }
+    const songCalls = (calls) => calls.filter((call) => call.url === SONG)
+
+    beforeEach(() => {
+        clearAccessToken()
+        expectsSession.mockReturnValue(false)
+    })
+
+    afterEach(() => {
+        api.defaults.adapter = originalAdapter
+        clearAccessToken()
+    })
+
+    it('로그인한 적 없는 기기는 조회를 바로 보내고, 응답은 비로그인으로 확인된 뒤 넘김', async () => {
+        const calls = server({ status: 401 })
+        bootstrapSession().catch(() => {})
+        const delivered = vi.fn()
+        const request = api.get(SONG).then(delivered)
+
+        await vi.waitFor(() => expect(songCalls(calls)).toHaveLength(1))
+        await new Promise((resolve) => { setTimeout(resolve, 20) })
+        expect(delivered).not.toHaveBeenCalled()
+
+        answerRefresh()
+        await request
+        expect(delivered.mock.calls[0][0].data).toEqual({ liked: false })
+        expect(songCalls(calls)).toHaveLength(1)
+    })
+
+    it('단서가 없는데 세션이 살아 있으면 먼저 받은 비로그인 응답을 버리고 토큰으로 다시 받음', async () => {
+        const calls = server({ data: { accessToken: 'restored', expiresIn: HOUR } })
+        const session = bootstrapSession()
+        const request = api.get(SONG)
+        await vi.waitFor(() => expect(songCalls(calls)).toHaveLength(1))
+
+        answerRefresh()
+        await session
+
+        expect((await request).data).toEqual({ liked: true })
+        expect(songCalls(calls).map((call) => call.auth)).toEqual([undefined, 'Bearer restored'])
+    })
+
+    it('먼저 보낸 조회가 실패했어도 세션이 살아 있으면 토큰으로 다시 받음', async () => {
+        const calls = server(
+            { data: { accessToken: 'restored', expiresIn: HOUR } },
+            (call) => (call.auth ? { data: 'ok' } : { status: 401 }),
+        )
+        bootstrapSession()
+        const request = api.get(SONG)
+        await vi.waitFor(() => expect(songCalls(calls)).toHaveLength(1))
+
+        answerRefresh()
+
+        expect((await request).data).toBe('ok')
+        expect(refreshCalls(calls)).toHaveLength(1)
+    })
+
+    it('응답을 붙잡아 둔 사이 취소한 조회는 취소로 끝남', async () => {
+        const calls = server({ status: 401 })
+        bootstrapSession().catch(() => {})
+        const controller = new AbortController()
+        const request = api.get(SONG, { signal: controller.signal })
+        const failure = request.catch((error) => error)
+        await vi.waitFor(() => expect(songCalls(calls)).toHaveLength(1))
+
+        controller.abort()
+        answerRefresh()
+
+        expect(axios.isCancel(await failure)).toBe(true)
+        expect(songCalls(calls)).toHaveLength(1)
+    })
+
+    it('로그인 단서가 있는 기기의 조회와 모든 변경 요청은 세션 확인을 기다려 토큰과 함께 한 번만 보냄', async () => {
+        const calls = server({ data: { accessToken: 'restored', expiresIn: HOUR } })
+        bootstrapSession()
+        const write = api.post('/api/board', {})
+        expectsSession.mockReturnValue(true)
+        const request = api.get(SONG)
+        await new Promise((resolve) => { setTimeout(resolve, 20) })
+        expect(calls.map((call) => call.url)).toEqual([REFRESH])
+
+        answerRefresh()
+        await Promise.all([write, request])
+
+        expect(songCalls(calls).map((call) => call.auth)).toEqual(['Bearer restored'])
+        expect(calls.filter((call) => call.url === '/api/board').map((call) => call.auth)).toEqual(['Bearer restored'])
     })
 })

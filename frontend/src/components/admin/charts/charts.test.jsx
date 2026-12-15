@@ -1,4 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expectClosed, expectShown } from './chartTestUtils'
 import { describe, expect, it } from 'vitest'
 import BarSeries from './BarSeries'
 import BarList from './BarList'
@@ -21,6 +23,20 @@ describe('BarSeries', () => {
 
         expect(screen.getByText('이 기간에 올라온 글이 없습니다')).toBeInTheDocument()
         expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    })
+
+    it('초점이 들어오면 오늘 막대부터 말풍선, 화살표로 옮기고 Esc로 닫음', async () => {
+        const user = userEvent.setup()
+        render(<BarSeries title="가입" points={days([0, 2, 1])} noun="명" periodLabel="최근 7일" emptyText="없음" />)
+
+        await user.tab()
+        expectShown('12월 3일 · 1명')
+
+        await user.keyboard('{ArrowLeft}')
+        expectShown('12월 2일 · 2명')
+
+        await user.keyboard('{Escape}')
+        expectClosed()
     })
 
     it('기록 전 날은 0과 구분하고 평균은 기록 있는 날로만 계산', () => {
@@ -55,5 +71,14 @@ describe('CohortTable', () => {
         expect(within(rows[1]).getByText('2/4')).toBeInTheDocument()
         expect(within(rows[1]).getAllByText('기록 없음')).toHaveLength(6)
         expect(within(rows[2]).getByText('30%')).toBeInTheDocument()
+    })
+
+    it('가장 진한 칸(50% 이상)만 흰 글자로 대비 유지', () => {
+        render(<CohortTable cohorts={[
+            { week: '2026-11-23', size: 10, cells: [{ k: 1, returned: 6, ratio: 0.6 }, { k: 2, returned: 4, ratio: 0.4 }] },
+        ]} />)
+
+        expect(screen.getByText('60%')).toHaveClass('text-mb-accent-ink')
+        expect(screen.getByText('40%')).toHaveClass('text-mb-text')
     })
 })

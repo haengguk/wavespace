@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
 import io.github.haengguk.wavespace.dto.PostCommentRequestDto;
 import io.github.haengguk.wavespace.services.PostCommentService;
 import jakarta.validation.Valid;
@@ -14,10 +15,14 @@ import org.springframework.web.bind.annotation.*;
 
 import io.github.haengguk.wavespace.dto.PostCommentResponseDto;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 
 @RestController
 @RequestMapping("/api/board/{postId}/comments")
 public class PostCommentController {
+
+    private static final SortWhitelist SORTS = SortWhitelist.of(
+            Sort.by(Sort.Direction.ASC, "createdAt"), "id", "createdAt", "likeCount");
 
     private final PostCommentService postCommentService;
 
@@ -35,21 +40,20 @@ public class PostCommentController {
     }
 
     @PostMapping("/{commentId}/like")
-    public ResponseEntity<Void> likeComment(
+    public ResponseEntity<PostCommentLikeResponseDto> likeComment(
             @PathVariable("postId") Long postId,
             @PathVariable("commentId") Long commentId,
             @AuthenticationPrincipal AuthUser authUser) {
-        postCommentService.toggleCommentLike(commentId, authUser.id());
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(postCommentService.toggleCommentLike(commentId, authUser.id()));
     }
 
     @GetMapping
     public ResponseEntity<Page<PostCommentResponseDto>> getPagedPostComments(
             @PathVariable("postId") Long postId,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable,
+            @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
         Long viewerId = authUser == null ? null : authUser.id();
-        Page<PostCommentResponseDto> page = postCommentService.getCommentsByPostId(postId, pageable, viewerId);
+        Page<PostCommentResponseDto> page = postCommentService.getCommentsByPostId(postId, SORTS.apply(pageable), viewerId);
         return ResponseEntity.ok(page);
     }
 

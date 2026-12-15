@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.models.JobTrigger;
+import io.github.haengguk.wavespace.repositories.ExternalApiUsageRepository;
 import io.github.haengguk.wavespace.repositories.JobRunRepository;
 import io.github.haengguk.wavespace.repositories.UserDailyVisitRepository;
 import io.github.haengguk.wavespace.services.jobs.JobOutcomes;
@@ -23,30 +24,39 @@ public class StatsRetentionJob {
 
     private final UserDailyVisitRepository visitRepository;
     private final JobRunRepository jobRunRepository;
+    private final ExternalApiUsageRepository usageRepository;
     private final JobRunRecorder recorder;
     private final Clock clock;
     private final int visitRetentionMonths;
     private final int jobRunRetentionDays;
+    private final int externalUsageRetentionDays;
 
     public StatsRetentionJob(
             UserDailyVisitRepository visitRepository,
             JobRunRepository jobRunRepository,
+            ExternalApiUsageRepository usageRepository,
             JobRunRecorder recorder,
             Clock clock,
             @Value("${app.admin.visit-retention-months:13}") int visitRetentionMonths,
-            @Value("${app.admin.job-run-retention-days:180}") int jobRunRetentionDays) {
+            @Value("${app.admin.job-run-retention-days:180}") int jobRunRetentionDays,
+            @Value("${app.admin.external-usage-retention-days:90}") int externalUsageRetentionDays) {
         if (visitRetentionMonths < 1) {
             throw new IllegalArgumentException("app.admin.visit-retention-months는 1 이상이어야 합니다.");
         }
         if (jobRunRetentionDays < 1) {
             throw new IllegalArgumentException("app.admin.job-run-retention-days는 1 이상이어야 합니다.");
         }
+        if (externalUsageRetentionDays < 14) {
+            throw new IllegalArgumentException("app.admin.external-usage-retention-days는 작업 화면의 14일 막대 이상이어야 합니다.");
+        }
         this.visitRepository = visitRepository;
         this.jobRunRepository = jobRunRepository;
+        this.usageRepository = usageRepository;
         this.recorder = recorder;
         this.clock = clock;
         this.visitRetentionMonths = visitRetentionMonths;
         this.jobRunRetentionDays = jobRunRetentionDays;
+        this.externalUsageRetentionDays = externalUsageRetentionDays;
     }
 
     @Scheduled(cron = "${app.admin.retention-cron:0 50 3 * * *}", zone = "Asia/Seoul")
@@ -54,9 +64,10 @@ public class StatsRetentionJob {
         recorder.run(Job.STATS_RETENTION, JobTrigger.SCHEDULE, null, () -> {
             int visits = purgeVisits();
             int runs = purgeJobRuns();
-            log.info("보관 기간이 지난 방문 기록 {}건, 작업 실행 기록 {}건 정리", visits, runs);
-            return JobOutcomes.cleanup("방문 기록 %d건, 작업 실행 기록 %d건 정리".formatted(visits, runs),
-                    Map.of("visits", visits, "jobRuns", runs));
+            int usage = purgeExternalUsage();
+            log.info("보관 기간이 지난 방문 기록 {}건, 작업 실행 기록 {}건, 외부 API 사용 기록 {}건 정리", visits, runs, usage);
+            return JobOutcomes.cleanup("방문 기록 %d건, 작업 실행 기록 %d건, 외부 API 사용 기록 %d건 정리"
+                    .formatted(visits, runs, usage), Map.of("visits", visits, "jobRuns", runs, "externalUsage", usage));
         });
     }
 
@@ -70,5 +81,10 @@ public class StatsRetentionJob {
     int purgeJobRuns() {
         LocalDateTime cutoff = LocalDateTime.now(clock).minusDays(jobRunRetentionDays);
         return jobRunRepository.deleteStartedBefore(cutoff);
+    }
+
+    // 기준일 당일은 남김. 한 행이 하루·API 하나라 90일이면 API당 90행
+    int purgeExternalUsage() {
+        return usageRepository.deleteBefore(LocalDate.now(clock).minusDays(externalUsageRetentionDays));
     }
 }

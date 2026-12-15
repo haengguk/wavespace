@@ -10,6 +10,7 @@ public record MusicListDetailResponseDto(
         Long id,
         String title,
         String description,
+        String bannerPath,
         boolean ranked,
         @JsonProperty("private")
         boolean isPrivate,
@@ -24,8 +25,8 @@ public record MusicListDetailResponseDto(
         List<MusicListItemResponseDto> items) {
 
     public static MusicListDetailResponseDto of(MusicList list, List<MusicListItemResponseDto> items, boolean liked) {
-        return new MusicListDetailResponseDto(list.getId(), list.getTitle(), list.getDescription(), list.isRanked(),
-                list.isPrivate(), list.isPinned(),
+        return new MusicListDetailResponseDto(list.getId(), list.getTitle(), list.getDescription(), list.getBannerKey(),
+                list.isRanked(), list.isPrivate(), list.isPinned(),
                 list.getItemCount(), list.getLikeCount(), list.getCommentCount(), list.getCreatedAt(),
                 list.getUpdatedAt(),
                 MusicListSummaryResponseDto.Owner.of(list.getUser()),

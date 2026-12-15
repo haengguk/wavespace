@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
 import io.github.haengguk.wavespace.models.Post;
 import io.github.haengguk.wavespace.models.PostComment;
 import io.github.haengguk.wavespace.models.Review;
@@ -29,6 +30,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ExecutionException;
@@ -36,6 +39,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -164,11 +168,16 @@ class LikeConcurrencyIntegrationTests {
         comment = postCommentRepository.save(comment);
         Long commentId = comment.getId();
 
-        runConcurrently(users, user -> postCommentService.toggleCommentLike(commentId, user.getId()));
+        Queue<PostCommentLikeResponseDto> responses = new ConcurrentLinkedQueue<>();
+        runConcurrently(users, user -> responses.add(postCommentService.toggleCommentLike(commentId, user.getId())));
 
         PostComment result = postCommentRepository.findById(commentId).orElseThrow();
         assertThat(result.getLikeCount()).isEqualTo(USER_COUNT);
         assertThat(postCommentLikeRepository.countByPostCommentId(commentId)).isEqualTo(USER_COUNT);
+        // 행 잠금으로 차례대로 반영되므로 각 응답의 개수는 1부터 USER_COUNT까지 겹치지 않음
+        assertThat(responses).allMatch(PostCommentLikeResponseDto::liked);
+        assertThat(responses.stream().map(PostCommentLikeResponseDto::likeCount).sorted().toList())
+                .isEqualTo(IntStream.rangeClosed(1, USER_COUNT).boxed().toList());
     }
 
     @Test

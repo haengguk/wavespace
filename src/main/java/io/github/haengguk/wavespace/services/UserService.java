@@ -14,9 +14,11 @@ import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.FollowRepository;
+import io.github.haengguk.wavespace.repositories.MusicListRepository;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
 import io.github.haengguk.wavespace.models.Review;
@@ -26,6 +28,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.validation.EmailAddresses;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,7 +41,6 @@ import org.springframework.data.domain.Sort;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -53,8 +55,9 @@ public class UserService {
     static final long NO_USER_ID = -1L;
     static final String USERNAME_CHANGE_INTERVAL_MESSAGE = "사용자 이름은 14일에 한 번만 바꿀 수 있습니다.";
     private static final int MAX_BIO_LENGTH = 255;
-    // 평가 기록 화면이 쓰는 정렬. 임의 속성 정렬로 인한 조회 오류 방지
-    private static final Set<String> HISTORY_SORTS = Set.of("createdAt", "ratingHalf");
+    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "createdAt");
+    // 평가 기록 화면이 쓰는 정렬
+    private static final SortWhitelist HISTORY_SORTS = SortWhitelist.of(LATEST, "createdAt", "ratingHalf");
 
     private final UserRepository userRepository;
     private final UserIdentityRepository userIdentityRepository;
@@ -67,9 +70,12 @@ public class UserService {
     private final ListenLaterRepository listenLaterRepository;
     private final SongLikeRepository songLikeRepository;
     private final FollowRepository followRepository;
+    private final MusicListRepository musicListRepository;
     private final UsernameService usernameService;
     private final Clock clock;
     private final ArtistMediaResolver artistMedia;
+    private final EmailVerificationPolicy emailVerificationPolicy;
+    private final SensitiveActionGuard sensitiveActionGuard;
 
     public UserService(
             UserRepository userRepository,
@@ -83,9 +89,12 @@ public class UserService {
             ListenLaterRepository listenLaterRepository,
             SongLikeRepository songLikeRepository,
             FollowRepository followRepository,
+            MusicListRepository musicListRepository,
             UsernameService usernameService,
             Clock clock,
-            ArtistMediaResolver artistMedia) {
+            ArtistMediaResolver artistMedia,
+            EmailVerificationPolicy emailVerificationPolicy,
+            SensitiveActionGuard sensitiveActionGuard) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
         this.passwordEncoder = passwordEncoder;
@@ -97,9 +106,12 @@ public class UserService {
         this.listenLaterRepository = listenLaterRepository;
         this.songLikeRepository = songLikeRepository;
         this.followRepository = followRepository;
+        this.musicListRepository = musicListRepository;
         this.usernameService = usernameService;
         this.clock = clock;
         this.artistMedia = artistMedia;
+        this.emailVerificationPolicy = emailVerificationPolicy;
+        this.sensitiveActionGuard = sensitiveActionGuard;
     }
 
     // 이메일은 미인증 상태로 저장. 같은 주소를 다른 계정이 인증했더라도 가입은 막지 않고 인증 단계에서 409
@@ -180,17 +192,9 @@ public class UserService {
         User persistentUser = findUser(userId);
 
         if (requestDto.getPassword() != null && !requestDto.getPassword().isEmpty()) {
-            // 비밀번호가 없는 소셜 계정은 확인할 현재 비밀번호가 없어 "설정"으로 동작
-            if (persistentUser.hasPassword()) {
-                // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 현재 비밀번호를 다시 확인한다.
-                String currentPassword = requestDto.getCurrentPassword();
-                if (currentPassword == null || currentPassword.isEmpty()) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호를 입력해주세요.");
-                }
-                if (!passwordEncoder.matches(currentPassword, persistentUser.getPassword())) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다.");
-                }
-            } else {
+            // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 본인 재확인. 비밀번호 없는 소셜 계정은 최근 재인증 뒤 "설정"으로 동작
+            sensitiveActionGuard.confirm(persistentUser, requestDto.getCurrentPassword());
+            if (!persistentUser.hasPassword()) {
                 assignLoginIdForPasswordLogin(persistentUser, requestDto.getLoginId());
             }
             persistentUser.setPassword(passwordEncoder.encode(requestDto.getPassword()));
@@ -232,7 +236,9 @@ public class UserService {
     private UserResponseDto toMyInfo(User user) {
         return UserResponseDto.from(user, listenRepository.countByUserId(user.getId()),
                 listenLaterRepository.countByUserId(user.getId()),
-                userIdentityRepository.findLinkedProviderNames(user.getId()));
+                countVisibleLists(user.getId(), user.getId()),
+                userIdentityRepository.findLinkedProviderNames(user.getId()),
+                emailVerificationPolicy.isPending(user));
     }
 
     @Transactional
@@ -271,30 +277,56 @@ public class UserService {
                 && followRepository.existsByFollowerIdAndFolloweeId(viewerId, userId);
         return PublicUserResponseDto.of(user,
                 reviewRepository.countByUserIdAndDeletedAtIsNull(userId),
+                reviewRepository.countWrittenByUserId(userId),
                 postRepository.countByUserIdAndDeletedAtIsNull(userId),
                 followRepository.countFollowers(userId),
                 followRepository.countFollowing(userId),
                 listenRepository.countByUserId(userId),
                 listenLaterRepository.countByUserId(userId),
+                countVisibleLists(userId, viewerId),
                 followedByMe);
     }
 
+    // 프로필의 리스트 탭과 같은 기준. 본인은 빈 리스트와 비공개 리스트도 봄
+    private long countVisibleLists(Long userId, Long viewerId) {
+        return userId.equals(viewerId)
+                ? musicListRepository.countByUserIdAndDeletedAtIsNull(userId)
+                : musicListRepository.countPublicByOwner(userId);
+    }
+
+    // 기본은 별점만 남긴 평가까지 전부(평가 기록 화면). hasText면 글 있는 리뷰만
     @Transactional(readOnly = true)
-    public Page<ReviewResponseDto> getPublicReviews(Long userId, ReviewSubjectType type, Pageable pageable,
-            Long viewerId) {
+    public Page<ReviewResponseDto> getPublicReviews(Long userId, ReviewSubjectType type, boolean hasText,
+            Pageable pageable, Long viewerId) {
         findActiveUser(userId);
         Pageable sorted = historyPageable(pageable);
-        Page<Review> page = type == null
-                ? reviewRepository.findByUserIdAndDeletedAtIsNull(userId, sorted)
-                : switch (type) {
-                    case SONG -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNullAndArtistIsNull(userId, sorted);
-                    case ALBUM -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNotNull(userId, sorted);
-                    case ARTIST -> reviewRepository.findByUserIdAndDeletedAtIsNullAndArtistIsNotNull(userId, sorted);
-                };
+        Page<Review> page = hasText ? findWrittenHistory(userId, type, sorted) : findHistory(userId, type, sorted);
         Set<Long> likedIds = viewerId == null || page.isEmpty() ? Set.of()
                 : Set.copyOf(reviewLikeRepository.findLikedReviewIds(viewerId, page.getContent().stream().map(Review::getId).toList()));
         return page.map(review -> ReviewResponseDto.from(review, likedIds.contains(review.getId()),
                         artistMedia.image(review.getArtist())));
+    }
+
+    private Page<Review> findHistory(Long userId, ReviewSubjectType type, Pageable pageable) {
+        if (type == null) {
+            return reviewRepository.findByUserIdAndDeletedAtIsNull(userId, pageable);
+        }
+        return switch (type) {
+            case SONG -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNullAndArtistIsNull(userId, pageable);
+            case ALBUM -> reviewRepository.findByUserIdAndDeletedAtIsNullAndAlbumIsNotNull(userId, pageable);
+            case ARTIST -> reviewRepository.findByUserIdAndDeletedAtIsNullAndArtistIsNotNull(userId, pageable);
+        };
+    }
+
+    private Page<Review> findWrittenHistory(Long userId, ReviewSubjectType type, Pageable pageable) {
+        if (type == null) {
+            return reviewRepository.findWrittenByUserId(userId, pageable);
+        }
+        return switch (type) {
+            case SONG -> reviewRepository.findWrittenSongReviewsByUserId(userId, pageable);
+            case ALBUM -> reviewRepository.findWrittenAlbumReviewsByUserId(userId, pageable);
+            case ARTIST -> reviewRepository.findWrittenArtistReviewsByUserId(userId, pageable);
+        };
     }
 
     @Transactional(readOnly = true)
@@ -303,15 +335,14 @@ public class UserService {
         return postRepository.findByUserIdAndDeletedAtIsNull(userId, pageable).map(BoardResponseDto::from);
     }
 
-    // 정렬은 작성일·별점만 허용하고 나머지는 버림. 같은 별점끼리는 최근 평가가 먼저 오도록 작성일 역순을 덧붙임
+    // 같은 별점끼리는 최근 평가가 먼저 오도록 작성일 역순을 덧붙임
     private static Pageable historyPageable(Pageable pageable) {
-        List<Sort.Order> orders = new ArrayList<>(pageable.getSort().stream()
-                .filter(order -> HISTORY_SORTS.contains(order.getProperty()))
-                .toList());
-        if (orders.stream().noneMatch(order -> order.getProperty().equals("createdAt"))) {
-            orders.add(Sort.Order.desc("createdAt"));
+        Pageable allowed = HISTORY_SORTS.apply(pageable);
+        Sort sort = allowed.getSort();
+        if (sort.getOrderFor("createdAt") != null) {
+            return allowed;
         }
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
+        return PageRequest.of(allowed.getPageNumber(), allowed.getPageSize(), sort.and(LATEST));
     }
 
     // 탈퇴했거나 없는 사용자는 구분하지 않고 같은 404로 응답한다.
@@ -321,9 +352,12 @@ public class UserService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
     }
 
+    // 기본은 별점만 남긴 평가까지 전부. hasText면 글 있는 리뷰만
     @Transactional(readOnly = true)
-    public List<ReviewResponseDto> getMyReviews(Long userId) {
-        List<Review> reviews = reviewRepository.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId);
+    public List<ReviewResponseDto> getMyReviews(Long userId, boolean hasText) {
+        List<Review> reviews = hasText
+                ? reviewRepository.findWrittenByUserIdOrderByCreatedAtDesc(userId)
+                : reviewRepository.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId);
         Set<Long> likedIds = reviews.isEmpty() ? Set.of()
                 : Set.copyOf(reviewLikeRepository.findLikedReviewIds(userId, reviews.stream().map(Review::getId).toList()));
         return reviews.stream()

@@ -1,22 +1,29 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/authState'
 import { ToastProvider } from './context/ToastProvider'
 import { PlayerProvider } from './context/PlayerProvider'
 import Navbar from './components/layout/Navbar'
+import ErrorBoundary from './components/layout/ErrorBoundary'
 import SiteFooter from './components/layout/SiteFooter'
+import GlobalShortcuts from './components/layout/GlobalShortcuts'
+import MobileBottomNav from './components/layout/MobileBottomNav'
 import { NumericRoute, PatternRoute } from './components/layout/ParamRoutes'
 import RouteFocus from './components/layout/RouteFocus'
 import ScrollManager from './components/layout/ScrollManager'
+import { Button } from './components/ui'
 import Skeleton, { SkeletonTheme } from 'react-loading-skeleton'
 import 'react-loading-skeleton/dist/skeleton.css'
-import { hideBootSplash } from './utils/bootSplash'
+import { hideBootSplash, scheduleBootSplashFallback } from './utils/bootSplash'
+import { expectsSession, rememberSessionStatus } from './utils/sessionHint'
 import { startActivity } from './utils/pageActivity'
+import { isSessionUnsettled } from './utils/unsettledSession'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
+import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
 
-const LandingPage = lazy(() => import('./pages/LandingPage'))
-const BoardPage = lazy(() => import('./pages/BoardPage'))
+const BrandLandingPage = lazy(() => import('./pages/BrandLandingPage'))
+const CommunityPage = lazy(() => import('./pages/CommunityPage'))
 const RatingHistoryPage = lazy(() => import('./pages/RatingHistoryPage'))
 const PostWritePage = lazy(() => import('./pages/PostWritePage'))
 const PostDetailPage = lazy(() => import('./pages/PostDetailPage'))
@@ -25,6 +32,7 @@ const SignupPage = lazy(() => import('./pages/SignupPage'))
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage'))
 const SocialSignupPage = lazy(() => import('./pages/SocialSignupPage'))
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'))
+const VerifyEmailPendingPage = lazy(() => import('./pages/VerifyEmailPendingPage'))
 const FindAccountPage = lazy(() => import('./pages/FindAccountPage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -32,8 +40,10 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage'))
 const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
 const ArtistPage = lazy(() => import('./pages/ArtistPage'))
+const ArtistSongsPage = lazy(() => import('./pages/ArtistSongsPage'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const SongsPage = lazy(() => import('./pages/SongsPage'))
+const DigPage = lazy(() => import('./pages/DigPage'))
 const SongDetailPage = lazy(() => import('./pages/SongDetailPage'))
 const AlbumDetailPage = lazy(() => import('./pages/AlbumDetailPage'))
 const ReviewDetailPage = lazy(() => import('./pages/ReviewDetailPage'))
@@ -54,6 +64,9 @@ const AdminLayout = lazy(() => import('./components/admin/AdminLayout'))
 const AdminArtistsPage = lazy(() => import('./pages/AdminArtistsPage'))
 const AdminArtistDetailPage = lazy(() => import('./pages/AdminArtistDetailPage'))
 const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'))
+const AdminDigPage = lazy(() => import('./pages/AdminDigPage'))
+const AdminContentPage = lazy(() => import('./pages/AdminContentPage'))
+const AdminCatalogPage = lazy(() => import('./pages/AdminCatalogPage'))
 const AdminReportsPage = lazy(() => import('./pages/AdminReportsPage'))
 const AdminJobsPage = lazy(() => import('./pages/AdminJobsPage'))
 const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'))
@@ -64,36 +77,77 @@ const AdminAuditPage = lazy(() => import('./pages/AdminAuditPage'))
 function RouteFallback() {
   useEffect(() => startActivity(), [])
   return (
-    <div className="mx-auto max-w-[1200px] px-4 pt-8 md:px-6" aria-busy="true">
+    <div className="mx-auto max-w-[1200px] px-5 pt-8 md:px-10" aria-busy="true">
       <Skeleton height={32} width={240} />
       <Skeleton height={200} borderRadius={8} className="mt-6" />
     </div>
   )
 }
 
-// Suspense 안에 두어 첫 화면 조각을 받은 뒤에만 마운트. 세션 복구까지 끝나면 시작 화면 제거
-function BootSplashRelease() {
+// 세션 복구 요청이 서버에 닿지 못한 동안 로그인이 필요한 화면과 회원의 홈. 로그인 화면·랜딩으로 보내지 않고 연결을 기다림
+function SessionOffline() {
+  const { retrySession } = useAuth()
+  return (
+    <div className="mx-auto max-w-[1200px] px-5 pt-8 md:px-10">
+      <h1 className="text-headline font-bold leading-tight text-mb-text">로그인 상태를 확인하지 못했습니다</h1>
+      <p role="status" className="mt-2 text-body text-mb-text-2">서버에 연결하지 못했습니다. 연결되면 자동으로 다시 확인합니다.</p>
+      <Button variant="secondary" onClick={retrySession} className="mt-4">다시 시도</Button>
+    </div>
+  )
+}
+
+// Suspense 안에 두어 첫 화면 조각을 받은 뒤에만 마운트. 로그인 단서가 있는 기기만 세션 복구까지 시작 화면 유지,
+// 단서가 없으면(첫 방문 등) 비로그인 화면을 먼저 보이고 세션이 확인되면 그때 반영
+export function BootSplashRelease() {
   const { loading } = useAuth()
+  const waitForSession = loading && expectsSession()
   useEffect(() => {
-    if (!loading) hideBootSplash()
-  }, [loading])
+    if (!waitForSession) hideBootSplash()
+  }, [waitForSession])
   return null
 }
 
-// 로그인 상태에 따라 첫 화면을 나눈다.
-const HomeRoute = () => {
-  const { user, loading } = useAuth()
+// 다음 방문에서 시작 화면이 세션 복구를 기다릴지 정할 단서 기록
+export function SessionHintRecorder() {
+  const { status } = useAuth()
+  useEffect(() => {
+    rememberSessionStatus(status)
+  }, [status])
+  return null
+}
 
-  // 로그인 사용자에게 랜딩이 번쩍이지 않도록 세션 복구가 끝날 때까지 자리표시자
-  if (loading) return <RouteFallback />
-  return user ? <Dashboard /> : <LandingPage />
+// 라우트 이동 시 오류 경계를 자동 초기화해 내비게이션으로 복구 가능하게 유지
+function RouteErrorBoundary({ children }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
+}
+
+// 로그인 상태에 따른 첫 화면 분기
+export const HomeRoute = () => {
+  const { user, loading, status } = useAuth()
+
+  // 로그인 단서가 있는 기기는 세션이 확인될 때까지 랜딩 대신 자리표시자, 서버에 닿지 못했으면 연결 안내. 단서가 없으면 비로그인으로 보고 랜딩부터
+  if (isSessionUnsettled({ loading, status })) return loading ? <RouteFallback /> : <SessionOffline />
+  return user ? <Dashboard /> : <BrandLandingPage />
+}
+
+// 이메일 인증 전인 비밀번호 가입 계정은 인증을 마칠 때까지 대기 화면에만 머묾. 공개 화면도 포함
+const EmailVerificationGate = ({ children }) => {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+
+  if (user?.emailVerificationPending && !isPendingAllowedPath(pathname)) {
+    return <Navigate to={VERIFY_PENDING_PATH} replace />
+  }
+  return children
 }
 
 const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth()
+  const { user, loading, status } = useAuth()
   const location = useLocation()
 
   if (loading) return <RouteFallback />
+  if (status === 'offline') return <SessionOffline />
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
@@ -103,13 +157,49 @@ const ProtectedRoute = ({ children }) => {
 
 // 관리자가 아니면 로그인 여부와 상관없이 관리 화면이 있다는 사실도 드러내지 않도록 404
 const AdminRoute = ({ children }) => {
-  const { user, loading } = useAuth()
+  const { user, loading, status } = useAuth()
 
   if (loading) return <RouteFallback />
+  if (status === 'offline') return <SessionOffline />
   return user?.role === 'ADMIN' ? children : <NotFoundPage />
 }
 
+// 경로(pathname)가 바뀔 때만 본문에 짧은 진입 페이드를 걸고, 애니메이션 종료 뒤 클래스를 지워 sticky·fixed 간섭 방지
+function RouteTransition({ children }) {
+  const { pathname } = useLocation()
+  const lastPathRef = useRef(pathname)
+  const nodeRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const prev = lastPathRef.current
+    if (prev === pathname) return
+    lastPathRef.current = pathname
+    // 온보딩 단계 이동은 자체 방향 슬라이드 사용
+    if (prev.startsWith('/welcome') && pathname.startsWith('/welcome')) return
+    const node = nodeRef.current
+    if (!node) return
+    node.classList.remove('mb-page-in')
+    void node.offsetWidth
+    node.classList.add('mb-page-in')
+  }, [pathname])
+
+  return (
+    <div
+      ref={nodeRef}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.classList.remove('mb-page-in')
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
 function App() {
+  useEffect(() => {
+    scheduleBootSplashFallback()
+  }, [])
+
   return (
     <AuthProvider>
       <ToastProvider>
@@ -122,18 +212,34 @@ function App() {
           <ScrollManager />
           {/* 화면 전환 중 본문이 잠깐 짧아져도 푸터가 첫 화면 안으로 올라오지 않도록 최소 높이 확보 */}
           <main id="main" className="min-h-dvh">
+          <RouteErrorBoundary>
           <Suspense fallback={<RouteFallback />}>
           <BootSplashRelease />
+          <EmailVerificationGate>
+          <RouteTransition>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
+            {/* 확정 전 비교용으로 쓰던 주소. 첫 화면으로 옮겨 감 */}
+            <Route path="/landing" element={<Navigate to="/" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route path="/signup/social" element={<SocialSignupPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route
+              path={VERIFY_PENDING_PATH}
+              element={(
+                <ProtectedRoute>
+                  <VerifyEmailPendingPage />
+                </ProtectedRoute>
+              )}
+            />
             <Route path="/find-account" element={<FindAccountPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/songs" element={<SongsPage />} />
+            <Route path="/dig" element={<DigPage />} />
+            <Route path="/dig/weekly" element={<DigPage />} />
+            <Route path="/dig/saved" element={<DigPage />} />
             <Route path="/songs/:itunesTrackId" element={<NumericRoute param="itunesTrackId" remount><SongDetailPage /></NumericRoute>} />
             <Route path="/albums/:itunesCollectionId" element={<NumericRoute param="itunesCollectionId" remount><AlbumDetailPage /></NumericRoute>} />
             <Route path="/reviews" element={<ReviewsPage />} />
@@ -162,7 +268,9 @@ function App() {
             <Route path="/concerts" element={<ConcertsPage />} />
             <Route path="/concerts/:kopisId" element={<PatternRoute param="kopisId" pattern={KOPIS_ID_PATTERN}><ConcertDetailPage /></PatternRoute>} />
             <Route path="/setlists/:setlistId" element={<PatternRoute param="setlistId" pattern={SETLIST_ID_PATTERN}><SetlistDetailPage /></PatternRoute>} />
-            <Route path="/board" element={<BoardPage />} />
+            <Route path="/community" element={<CommunityPage />} />
+            {/* 예전 목록 주소. 글 상세·글쓰기는 공유 미리보기·신고 링크가 쓰는 /board 아래 그대로 */}
+            <Route path="/board" element={<Navigate to="/community" replace />} />
             <Route
               path="/board/write"
               element={(
@@ -201,8 +309,12 @@ function App() {
             <Route path="/users/:userId" element={<NumericRoute param="userId"><UserProfilePage /></NumericRoute>} />
             <Route path="/users/:userId/history" element={<NumericRoute param="userId"><RatingHistoryPage /></NumericRoute>} />
             <Route path="/artists/:artistName" element={<ArtistPage />} />
+            <Route path="/artists/:artistId/songs" element={<NumericRoute param="artistId" remount><ArtistSongsPage /></NumericRoute>} />
             <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
               <Route index element={<AdminOverviewPage />} />
+              <Route path="dig" element={<AdminDigPage />} />
+              <Route path="content" element={<AdminContentPage />} />
+              <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="reports" element={<AdminReportsPage />} />
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="users/:userId" element={<NumericRoute param="userId" remount><AdminUserDetailPage /></NumericRoute>} />
@@ -216,9 +328,15 @@ function App() {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          </RouteTransition>
+          </EmailVerificationGate>
           </Suspense>
+          </RouteErrorBoundary>
           </main>
           <SiteFooter />
+          <MobileBottomNav />
+          <GlobalShortcuts />
+          <SessionHintRecorder />
         </div>
       </SkeletonTheme>
       </PlayerProvider>

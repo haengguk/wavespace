@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { adminAuditUrl, fetchAuditPage } from '../api/admin'
 import AuditRow from '../components/admin/AuditRow'
+import AuditSummary from '../components/admin/audit/AuditSummary'
 import { AUDIT_ACTION_OPTIONS, auditActionLabel } from '../components/admin/auditLabels'
 import { Button, EmptyState, ErrorNotice, Select, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
@@ -59,7 +60,7 @@ function AuditSkeleton() {
     return (
         <div aria-busy="true">
             <Skeleton width={140} />
-            <div className="mt-2 overflow-hidden rounded-lg bg-mb-surface">
+            <div className="mt-2 overflow-hidden mb-tile">
                 {Array.from({ length: 5 }, (_, index) => (
                     <div key={index} className="flex gap-4 border-b border-mb-border px-4 py-3.5 last:border-b-0 md:px-5">
                         <Skeleton width={40} />
@@ -116,7 +117,9 @@ export default function AdminAuditPage() {
         <div className="pt-6">
             <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display">관리 기록</h1>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <AuditSummary className="mt-6" />
+
+            <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Select
                     label="조치"
                     value={filters.action}
@@ -136,7 +139,7 @@ export default function AdminAuditPage() {
                     />
                 )}
                 {subjectName && (
-                    <span className="inline-flex h-9 items-center gap-1 rounded-lg bg-mb-surface pl-3 text-sm text-mb-text">
+                    <span className="inline-flex h-9 items-center gap-1 mb-tile pl-3 text-sm text-mb-text">
                         <span>회원 <b className="font-semibold">{subjectName}</b>의 기록</span>
                         <button
                             type="button"
@@ -173,7 +176,7 @@ export default function AdminAuditPage() {
                         {groupByDay(items).map((group) => (
                             <section key={group.day} aria-labelledby={`audit-${group.day}`}>
                                 <h2 id={`audit-${group.day}`} className="text-title font-semibold text-mb-text">{dayHeading(group.day)}</h2>
-                                <ul className="mt-2 divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                                <ul className="mt-2 divide-y divide-mb-border overflow-hidden mb-tile">
                                     {group.items.map((item) => <AuditRow key={item.id} item={item} />)}
                                 </ul>
                             </section>

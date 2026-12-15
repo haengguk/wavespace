@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
 import api from '../../api/axios'
-import { Button, ErrorNotice } from '../ui'
+import { Button, DialogShell, ErrorNotice } from '../ui'
 import { MAX_ZOOM, MIN_ZOOM, clamp, clampOffset, renderCrop } from '../../utils/avatarCrop'
 import { logError } from '../../utils/logError'
 
@@ -22,12 +22,6 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
     const width = image.naturalWidth
     const height = image.naturalHeight
     const short = Math.min(width, height)
-
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        viewRef.current?.focus()
-    }, [])
 
     const applyZoom = useCallback((next) => {
         const nextZoom = clamp(next, MIN_ZOOM, MAX_ZOOM)
@@ -99,7 +93,7 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
             onSaved(response.data.avatarPath)
         } catch (saveError) {
             logError('프로필 사진을 올리지 못했습니다.', saveError)
-            setError(saveError.response?.data?.message || '사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.')
+            setError(saveError.response?.data?.message || '사진을 올리지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setSaving(false)
         }
     }
@@ -113,25 +107,28 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
     }
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="modal"
+            sizeClass="w-[min(400px,calc(100%-32px))]"
+            closeOnBackdrop={false}
+            preventClose={saving}
+            initialFocusRef={viewRef}
             onClose={onCancel}
-            onCancel={(event) => { if (saving) event.preventDefault() }}
             aria-labelledby="avatar-crop-title"
             aria-describedby="avatar-crop-desc"
-            className="mb-dialog w-[min(400px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <div className="p-5">
                 <h2 id="avatar-crop-title" className="text-xl font-semibold">사진 자르기</h2>
                 <p id="avatar-crop-desc" className="mt-1 text-sm text-mb-text-2">
-                    끌어서 위치를 맞추고 아래 막대로 크기를 조절하세요. 원 안에 보이는 부분이 프로필 사진이 돼요.
+                    끌어서 위치를 맞추고 아래 막대로 크기를 조절하세요. 원 안에 보이는 부분이 프로필 사진으로 저장됩니다.
                 </p>
 
                 <div
                     ref={viewRef}
                     tabIndex={0}
                     role="group"
-                    aria-label="사진 위치. 화살표 키로 옮기고 +, - 키로 확대하거나 줄여요"
+                    aria-label="사진 위치. 화살표 키로 옮기고 +, - 키로 확대하거나 줄입니다"
                     onPointerDown={handlePointerDown}
                     onPointerMove={handlePointerMove}
                     onPointerUp={endDrag}
@@ -193,6 +190,6 @@ export default function AvatarCropDialog({ image, src, onCancel, onSaved }) {
                     <Button loading={saving} onClick={handleSave}>{saving ? '올리는 중' : '저장'}</Button>
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

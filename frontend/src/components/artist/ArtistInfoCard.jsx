@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { artistSubjectPath } from '../../utils/reviewSubject'
 import {
-    AppleMusicLink, ArtistPhotoCredit, Card, ErrorNotice, InfoGrid, PreviewCredit, RatingHistogram, Skeleton,
+    ArtistPhotoCredit, Card, ErrorNotice, InfoGrid, ListenLinks, PreviewCredit, RatingHistogram, Skeleton,
 } from '../ui'
 
 const MEMBER_PREVIEW = 6
 const INLINE_LINK = 'rounded text-mb-text hover:underline'
+// 쉼표로 이어져 여러 줄이 되는 링크. 줄마다 28px을 통째로 눌림 영역으로 쓰되 위아래 줄과 겹치지 않고, 좌우는 쉼표 절반까지만
+const LIST_LINK = `${INLINE_LINK} -mx-[3px] inline-block max-w-full px-[3px] leading-7`
 
 // 'YYYY-MM-DD'를 시간대 변환 없이 정밀도까지만 표기
 function formatBeginDate(value, precision) {
@@ -28,7 +30,7 @@ const hostOf = (url) => {
 
 function ExternalLink({ href, children }) {
     return (
-        <a href={href} target="_blank" rel="noopener noreferrer" className={`mb-ext inline-flex items-center gap-0.5 ${INLINE_LINK}`}>
+        <a href={href} target="_blank" rel="noopener noreferrer" className={`mb-ext mb-hit inline-flex items-center gap-0.5 ${INLINE_LINK}`}>
             {children}
             <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5 shrink-0 text-mb-text-2" aria-hidden="true" />
             <span className="sr-only">(새 창)</span>
@@ -46,7 +48,7 @@ function ArtistNames({ artists, total = artists.length, max = artists.length }) 
                 <Fragment key={`${artist.name}-${index}`}>
                     {index > 0 && ', '}
                     {artist.itunesArtistId
-                        ? <Link to={artistSubjectPath(artist.name, artist.itunesArtistId)} className={INLINE_LINK}>{artist.name}</Link>
+                        ? <Link to={artistSubjectPath(artist.name, artist.itunesArtistId)} className={LIST_LINK}>{artist.name}</Link>
                         : artist.name}
                 </Fragment>
             ))}
@@ -97,10 +99,10 @@ function artistInfoItems(info, itunes) {
     ]
 }
 
-// 아티스트 사이드의 정보 카드: 평점 분포 → 정보 행 → 듣는 곳과 출처.
+// 아티스트 사이드의 정보 카드: 별점 분포 → 정보 행 → 듣는 곳과 출처.
 // info: 프로필의 위키데이터 정보(없으면 iTunes 행만), itunesItems: 장르·첫 발매·앨범 행,
 // unavailable: iTunes 아티스트 ID를 확인하지 못해 분포를 그릴 수 없는 상태
-export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, info, itunesItems, artistId, preview, media }) {
+export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, info, itunesItems, artistName, artistId, preview, media }) {
     return (
         <section aria-labelledby="artist-info-heading">
             <Card>
@@ -108,14 +110,14 @@ export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, in
                 {summary ? (
                     <RatingHistogram distribution={summary.distribution} />
                 ) : ratingsFailed ? (
-                    <ErrorNotice>평점 분포를 불러오지 못했습니다.</ErrorNotice>
+                    <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>
                 ) : !unavailable && (
                     <Skeleton height={124} />
                 )}
                 <InfoGrid items={artistInfoItems(info, itunesItems)} single className={unavailable ? 'text-sm' : 'mt-3 text-sm'} />
                 {/* 듣는 곳과 출처는 카드 맨 아래 한 묶음. 정보 행마다 아래 선이 있어 마지막 행의 선이 구분선 */}
                 <div className="mt-2 flex flex-col items-start gap-1">
-                    <AppleMusicLink href={artistId ? `https://music.apple.com/kr/artist/${artistId}` : null} />
+                    <ListenLinks appleMusicUrl={artistId ? `https://music.apple.com/kr/artist/${artistId}` : null} artist={artistName} />
                     {preview && <PreviewCredit />}
                     <ArtistPhotoCredit image={media.photo} banner={media.banner} />
                 </div>

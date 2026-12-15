@@ -1,12 +1,21 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock, Search, Users, X } from 'lucide-react'
+import { Clock, Disc3, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
+import { useApiData } from '../../hooks/useApiData'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
-import { Avatar, CoverArt, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import { titleKey } from '../../utils/songIdentity'
+import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import PaletteCloseButton from './PaletteCloseButton'
+import {
+    PALETTE_ALL_PLACEHOLDER,
+    PALETTE_BODY_CLASS,
+    PALETTE_DIALOG,
+    PALETTE_INPUT_CLASS,
+    PALETTE_INPUT_ROW_CLASS,
+} from './paletteShell'
 
-const CLOSE_MS = 150
 const LISTBOX_ID = 'palette-listbox'
 const SCOPE_ID = 'palette-scope'
 const optionId = (key) => `palette-option-${key}`
@@ -17,18 +26,24 @@ const memberSub = (member) => `리뷰 ${member.reviewCount.toLocaleString()} · 
 const listSub = (list) => [list.owner?.username, list.ranked ? '순위' : null, `${list.itemCount.toLocaleString()}개`, `좋아요 ${list.likeCount.toLocaleString()}`]
     .filter(Boolean).join(' · ')
 
+// 키보드가 올라온 휴대폰에서 디깅 줄이 가려지지 않도록 적게
+const POPULAR_SIZE = 4
+const POPULAR_URL = `/api/songs/popular?size=${POPULAR_SIZE}`
+
 // 전체 탭은 묶음마다 몇 개씩, 고른 탭은 그 묶음을 더 많이. 회원·리스트는 하나 더 받아 '10+' 여부 판단.
 // none·hint는 받침에 맞춘 조사까지 포함
 const SHOWN_MORE = 10
 const FETCH_SIZE = SHOWN_MORE + 1
 const SCOPES = [
-    { key: 'all', label: '전체', none: '결과가', hint: '앨범, 곡, 아티스트, 회원, 리스트 이름을', placeholder: '앨범, 곡, 아티스트, 회원, 리스트 이름', limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
+    { key: 'all', label: '전체', none: '결과가', hint: '앨범, 곡, 아티스트, 회원, 리스트 이름을', placeholder: PALETTE_ALL_PLACEHOLDER, limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
     { key: 'music', label: '음악', none: '음악이', hint: '앨범, 곡, 아티스트 이름을', placeholder: '앨범, 곡, 아티스트 이름', limits: { album: 10, song: 12, artist: 3 } },
-    { key: 'people', label: '회원', none: '회원이', hint: '회원 아이디를', placeholder: '회원 아이디', limits: { person: SHOWN_MORE }, failed: '회원을' },
+    { key: 'people', label: '회원', none: '회원이', hint: '회원 사용자 이름을', placeholder: '사용자 이름', limits: { person: SHOWN_MORE }, failed: '회원을' },
     { key: 'lists', label: '리스트', none: '리스트가', hint: '리스트 제목을', placeholder: '리스트 제목', limits: { list: SHOWN_MORE }, failed: '리스트를' },
 ]
 
 const GROUPS = [
+    { id: 'palette-popular', title: '지금 인기 곡', kind: 'popular', unit: '개' },
+    { id: 'palette-match', title: '아티스트', kind: 'match', unit: '명' },
     { id: 'palette-albums', title: '앨범', kind: 'album', unit: '개' },
     { id: 'palette-songs', title: '곡', kind: 'song', unit: '개' },
     { id: 'palette-artists', title: '아티스트', kind: 'artist', unit: '명' },
@@ -36,7 +51,28 @@ const GROUPS = [
     { id: 'palette-lists', title: '리스트', kind: 'list', unit: '개' },
 ]
 
+const GROUP_TITLE_CLASS = 'px-4 pb-1 pt-3 text-sm font-semibold text-mb-text-2'
+
 const countLabel = (items) => (items.length > SHOWN_MORE ? `${SHOWN_MORE}+` : String(items.length))
+
+// 검색어와 이름이 같은 아티스트 하나를 따로 꺼냄. 부분 일치는 제외.
+// artists에는 앞쪽 곡의 아티스트만 있어 제목에 검색어가 든 다른 곡이 앞을 채우면 빠지므로 나머지 곡에서도 찾음
+function splitArtists(query, artists, songs) {
+    const key = titleKey(query)
+    const sameName = (name) => key !== '' && titleKey(name) === key
+    return {
+        match: [...artists, ...songs.map((song) => song.artist)].find(sameName) ?? null,
+        others: artists.filter((name) => !sameName(name)),
+    }
+}
+
+const artistOption = (kind, name) => ({
+    key: `a-${name}`,
+    kind,
+    to: `/artists/${encodeURIComponent(name)}`,
+    label: name,
+    lead: <Avatar name={name} size={40} />,
+})
 
 // 리스트 카드의 커버 줄을 40px 안 2×2로 줄인 표지. 앨범 표지와 한눈에 구별됨
 function ListThumb({ covers = [] }) {
@@ -44,8 +80,8 @@ function ListThumb({ covers = [] }) {
         <span className="grid h-10 w-10 shrink-0 grid-cols-2 gap-px overflow-hidden rounded bg-mb-surface" aria-hidden="true">
             {Array.from({ length: 4 }, (_, index) => (
                 covers[index]
-                    ? <img key={index} src={covers[index]} alt="" loading="lazy" className="h-full w-full bg-mb-surface-2 object-cover" />
-                    : <span key={index} className="bg-mb-bg" />
+                    ? <img key={index} src={covers[index]} alt="" loading="lazy" decoding="async" className="h-full w-full bg-mb-surface-2 object-cover" />
+                    : <span key={index} className="bg-mb-surface-2" />
             ))}
         </span>
     )
@@ -76,40 +112,94 @@ function OptionRow({ option, active, busy, onSelect, onHover, rowRef }) {
 function Group({ id, title, children }) {
     return (
         <div role="group" aria-labelledby={id}>
-            <p id={id} className="px-4 pb-1 pt-3 text-sm font-semibold text-mb-text-2">{title}</p>
+            <p id={id} className={GROUP_TITLE_CLASS}>{title}</p>
             {children}
         </div>
     )
 }
 
-// 열 때마다 새로 마운트해 입력값과 활성 행, 탭을 처음 상태로 시작한다.
-export default function CommandPalette({ onClose }) {
+function SkeletonRow() {
+    return (
+        <div className="flex min-h-14 items-center gap-3 px-4 py-2">
+            <Skeleton containerClassName="flex h-10 w-10 shrink-0" height={40} borderRadius={6} />
+            <div className="min-w-0 flex-1">
+                <span className="flex h-6 items-center"><Skeleton containerClassName="w-2/5" height={14} /></span>
+                <span className="flex h-5 items-center"><Skeleton containerClassName="w-1/4" height={12} /></span>
+            </div>
+        </div>
+    )
+}
+
+// 인기 곡과 디깅 줄을 받은 뒤와 같은 높이로 자리를 잡아 창이 출렁이지 않음
+function PopularSkeleton() {
+    return (
+        <div className="pb-2" aria-hidden="true">
+            <p className={GROUP_TITLE_CLASS}>지금 인기 곡</p>
+            {Array.from({ length: POPULAR_SIZE }, (_, i) => <SkeletonRow key={i} />)}
+            <div className="mt-2 border-t border-mb-border pt-2"><SkeletonRow /></div>
+        </div>
+    )
+}
+
+// 열 때마다 새로 마운트해 입력값·활성 행·탭을 처음 상태로 시작.
+// seed는 청크를 받는 동안 대체 입력칸에 친 글자와 커서. 있으면 거기서 이어 가고 이미 떠 있던 창이라 등장 전환 생략
+export default function CommandPalette({ onClose, seed = null }) {
     const navigate = useNavigate()
     const { user } = useAuth()
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const closeTimerRef = useRef(null)
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
     const rowRefs = useRef(new Map())
     const lastSignature = useRef('')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = useState(() => seed?.query ?? '')
     const [scopeKey, setScopeKey] = useState('all')
-    const [closing, setClosing] = useState(false)
     const [recents, setRecents] = useState(readRecentSearches)
     const [activeKey, setActiveKey] = useState(null)
     const trimmed = query.trim()
     const scope = SCOPES.find((item) => item.key === scopeKey)
     // 탭을 바꿔도 다시 요청하지 않도록 가장 많이 보여 주는 탭 기준으로 한 번에 받음
-    const { albums, songs, artists, people, lists, error, peopleError, listsError, stale } = useSearchResults(query, {
+    const { query: resultQuery, albums, songs, artists, people, lists, error, peopleError, listsError, stale, retry } = useSearchResults(query, {
         albumLimit: SCOPES[1].limits.album,
         songLimit: SCOPES[1].limits.song,
         people: FETCH_SIZE,
         lists: FETCH_SIZE,
     })
+    // 지금 입력이 아니라 결과를 받은 검색어와 비교. 새 결과가 오기 전에 줄이 먼저 옮겨 다니지 않음
+    const { match, others } = useMemo(() => splitArtists(resultQuery, artists, songs), [resultQuery, artists, songs])
+
+    const music = scope.key === 'all' || scope.key === 'music'
+    const popular = useApiData(recents.length === 0 ? POPULAR_URL : null)
+    const browsing = !trimmed && recents.length === 0 && music
+    const popularSongs = popular.data?.content
 
     const options = useMemo(() => {
+        if (browsing) {
+            if (!popularSongs?.length) return []
+            return [
+                ...popularSongs.map((song) => ({
+                    key: `p-${song.id}`,
+                    kind: 'popular',
+                    to: `/songs/${song.itunesTrackId || song.id}`,
+                    label: song.title,
+                    sub: song.artist,
+                    lead: <CoverArt src={song.imageUrl} alt="" size={40} />,
+                })),
+                {
+                    key: 'dig',
+                    kind: 'dig',
+                    to: '/dig',
+                    label: '디깅',
+                    sub: '모르는 곡을 30초씩 들어 보세요',
+                    // 곡 줄과 글자 왼쪽 선을 맞추는 커버 크기 칸
+                    lead: (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center text-mb-text-2">
+                            <Disc3 className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                    ),
+                },
+            ]
+        }
         if (!trimmed) {
             return recents.map((term) => ({
                 key: `r-${term}`,
@@ -120,8 +210,8 @@ export default function CommandPalette({ onClose }) {
             }))
         }
         const limit = (kind) => scope.limits[kind] ?? 0
-        const music = scope.key === 'all' || scope.key === 'music'
         return [
+            ...(match && limit('artist') > 0 ? [artistOption('match', match)] : []),
             ...albums.slice(0, limit('album')).map((album) => ({
                 key: album.key,
                 kind: 'album',
@@ -139,13 +229,7 @@ export default function CommandPalette({ onClose }) {
                 sub: song.artist,
                 lead: <CoverArt src={song.cover} alt="" size={40} />,
             })),
-            ...artists.slice(0, limit('artist')).map((name) => ({
-                key: `a-${name}`,
-                kind: 'artist',
-                to: `/artists/${encodeURIComponent(name)}`,
-                label: name,
-                lead: <Avatar name={name} size={40} />,
-            })),
+            ...others.slice(0, limit('artist')).map((name) => artistOption('artist', name)),
             ...people.slice(0, limit('person')).map((member) => ({
                 key: `u-${member.id}`,
                 kind: 'person',
@@ -177,16 +261,21 @@ export default function CommandPalette({ onClose }) {
                 lead: <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />,
             }] : []),
         ]
-    }, [trimmed, recents, albums, songs, artists, people, lists, user, scope])
+    }, [browsing, popularSongs, trimmed, recents, match, others, albums, songs, people, lists, user, scope, music])
 
     const found = trimmed !== '' && !stale
     const activeIndex = Math.max(0, options.findIndex((option) => option.key === activeKey))
     const active = options[activeIndex]
 
-    // 검색 중에는 이전 검색어의 숫자를 보이지 않게 숨기되 자리는 남겨, 가운데 정렬된 탭 이름이 흔들리지 않음
+    // 검색 중에는 이전 검색어의 숫자를 보이지 않게 숨기되 자리는 남겨, 가운데 정렬된 탭 이름이 흔들리지 않음.
+    // 음악은 그 탭에 나오는 앨범·곡·아티스트 줄 수. 전체는 나머지 탭의 합이라 숫자 없음
     const scopeItems = useMemo(() => SCOPES.map((item) => {
-        const items = item.key === 'people' ? people : item.key === 'lists' ? lists : null
-        const failed = item.key === 'people' ? peopleError : listsError
+        const items = {
+            music: [...albums, ...songs, ...(match ? [match] : []), ...others],
+            people,
+            lists,
+        }[item.key]
+        const failed = { people: peopleError, lists: listsError }[item.key]
         if (!items || !trimmed || error || failed) return { key: item.key, label: item.label }
         return {
             key: item.key,
@@ -197,24 +286,23 @@ export default function CommandPalette({ onClose }) {
                 </>
             ),
         }
-    }), [people, lists, trimmed, found, error, peopleError, listsError])
+    }), [albums, songs, match, others, people, lists, trimmed, found, error, peopleError, listsError])
     // 회원·리스트 검색만 실패하면 그 탭에서만 오류로 알림. 전체 탭은 남은 묶음을 그대로 보임
     const scopeFailed = (scope.key === 'people' && peopleError) || (scope.key === 'lists' && listsError)
 
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
+    const requestClose = () => dialogRef.current?.close()
 
-    const mountDialog = (node) => {
-        dialogRef.current = node
-        if (node && !node.open) node.showModal()
+    // DialogShell이 입력칸에 초점을 준 뒤라 커서 위치만 이어 놓음
+    useEffect(() => {
+        if (!seed) return
+        const end = seed.query.length
+        inputRef.current?.setSelectionRange(seed.selectionStart ?? end, seed.selectionEnd ?? end, seed.selectionDirection ?? 'none')
+    }, [seed])
+
+    // 누른 단추가 로딩 표시로 바뀌어 사라지므로 초점은 입력칸으로
+    const retrySearch = () => {
+        retry()
+        inputRef.current?.focus()
     }
 
     // 활성 행 배경 하나가 행 사이를 옮겨 다닌다. 목록이 바뀐 순간에는 전환 없이 자리만 잡는다.
@@ -290,52 +378,51 @@ export default function CommandPalette({ onClose }) {
         } else if (event.key === 'Enter') {
             event.preventDefault()
             go(trimmed && stale ? staleTarget() : active)
-        } else if (event.key === 'Delete' && !trimmed && active) {
+        } else if (event.key === 'Delete' && active?.kind === 'recent') {
             event.preventDefault()
             setRecents(removeRecentSearch(active.term))
         }
     }
 
-    const resultCount = options.filter((option) => GROUPS.some((group) => group.kind === option.kind)).length
-    const anyResult = trimmed !== '' && resultCount > 0
+    const groups = GROUPS
+        .map((group) => ({
+            ...group,
+            title: group.kind === 'artist' && match ? '다른 아티스트' : group.title,
+            rows: options.filter((option) => option.kind === group.kind),
+        }))
+        .filter((group) => group.rows.length > 0)
+    const showsRecents = !trimmed && options.length > 0 && !browsing
+    const anyResult = trimmed !== '' && groups.length > 0
     const loadingEmpty = trimmed !== '' && stale && !anyResult
+    const loadingPopular = browsing && popular.state === 'loading'
     const noMatch = found && !error && !scopeFailed && !anyResult
-    const footerOptions = options.filter((option) => option.kind === 'members' || option.kind === 'all')
-    const counts = GROUPS
-        .map((group) => [group, options.filter((option) => option.kind === group.kind).length])
-        .filter(([, count]) => count > 0)
-        .map(([group, count]) => `${group.title} ${count}${group.unit}`)
-        .join(', ')
+    const footerOptions = options.filter((option) => ['members', 'all', 'dig'].includes(option.kind))
+    const counts = groups.map((group) => `${group.title} ${group.rows.length}${group.unit}`).join(', ')
+    const summary = counts && `${scope.label} 탭: ${counts}`
     const status = !trimmed
-        ? ''
+        ? summary
         : stale ? '검색 중입니다'
             : error || scopeFailed ? '검색하지 못했습니다'
                 : noMatch ? `‘${trimmed}’에 맞는 ${scope.none} 없습니다`
-                    : `${scope.label} 탭: ${counts}`
+                    : summary
 
     return (
-        <dialog
-            ref={mountDialog}
+        <DialogShell
+            ref={dialogRef}
+            {...PALETTE_DIALOG}
+            initialFocusRef={inputRef}
+            className={seed ? `${PALETTE_DIALOG.className} mb-dialog-instant` : PALETTE_DIALOG.className}
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-label="검색"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} mb-auto mt-[15vh] max-h-[calc(100dvh-15vh-16px)] w-[min(640px,calc(100%-32px))] overflow-hidden rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
-            <div className="flex max-h-[inherit] flex-col max-md:h-full">
-                <div className="flex items-center gap-3 pl-4 pr-2">
+            <div className={PALETTE_BODY_CLASS}>
+                <div className={PALETTE_INPUT_ROW_CLASS}>
                     <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
                     <input
                         ref={inputRef}
                         type="text"
                         role="combobox"
-                        aria-expanded="true"
+                        aria-expanded={options.length > 0}
                         aria-controls={LISTBOX_ID}
                         aria-autocomplete="list"
                         aria-activedescendant={active ? optionId(active.key) : undefined}
@@ -346,23 +433,32 @@ export default function CommandPalette({ onClose }) {
                         placeholder={scope.placeholder}
                         autoComplete="off"
                         spellCheck={false}
-                        className="h-14 min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
+                        className={PALETTE_INPUT_CLASS}
                     />
-                    <button
-                        type="button"
-                        onClick={requestClose}
-                        aria-label="검색 닫기"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
-                    >
-                        <X className="h-5 w-5" aria-hidden="true" />
-                    </button>
+                    {query && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setQuery('')
+                                inputRef.current?.focus()
+                            }}
+                            aria-label="입력 지우기"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        >
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-mb-surface-2 text-mb-text-2">
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                        </button>
+                    )}
+                    <PaletteCloseButton onClick={requestClose} />
                 </div>
                 <Tabs label="검색 범위" idBase={SCOPE_ID} value={scope.key} onChange={changeScope} items={scopeItems} fill className="shrink-0" />
 
                 <div {...tabPanelProps(SCOPE_ID, scope.key)} className="min-h-0 flex-1 overflow-y-auto md:max-h-[420px]">
-                    {!trimmed && recents.length === 0 && (
+                    {!trimmed && options.length === 0 && !loadingPopular && (
                         <p className="px-4 py-8 text-center text-mb-text-2">{scope.hint} 입력하세요</p>
                     )}
+                    {loadingPopular && <PopularSkeleton />}
                     {loadingEmpty && (
                         <div className="space-y-3 px-4 py-4" aria-hidden="true">
                             {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={40} borderRadius={4} />)}
@@ -371,87 +467,99 @@ export default function CommandPalette({ onClose }) {
                     {noMatch && (
                         <p className="px-4 py-4 text-mb-text-2">‘{trimmed}’에 맞는 {scope.none} 없습니다</p>
                     )}
-                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                    {found && error && (
+                        <div className="flex items-center gap-2 px-4 pt-4">
+                            <ErrorNotice>검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+                            <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
+                        </div>
+                    )}
                     {found && !error && scopeFailed && (
-                        <ErrorNotice className="px-4 py-4">{scope.failed} 찾지 못했습니다. 검색어를 다시 입력해 보세요.</ErrorNotice>
+                        <div className="flex items-center gap-2 p-4">
+                            <ErrorNotice>{scope.failed} 찾지 못했습니다. 검색어를 다시 입력해 보세요.</ErrorNotice>
+                            <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
+                        </div>
                     )}
 
-                    <div
-                        id={LISTBOX_ID}
-                        ref={listRef}
-                        role="listbox"
-                        aria-label={trimmed ? `${scope.label} 검색 결과` : '최근 검색'}
-                        aria-busy={stale || undefined}
-                        className={`relative pb-2 ${options.length === 0 ? 'hidden' : ''}`}
-                    >
+                    <div className={`relative pb-2 ${options.length === 0 ? 'hidden' : ''}`}>
                         <div
                             ref={indicatorRef}
                             aria-hidden="true"
                             className="mb-cmd-active pointer-events-none absolute inset-x-0 top-0 bg-mb-accent-soft opacity-0"
                         />
-                        {!trimmed && options.length > 0 && (
-                            <Group id="palette-recent" title="최근 검색">
-                                {options.map((option) => (
-                                    <div key={option.key} className="flex items-center">
-                                        <div className="min-w-0 flex-1">
-                                            <OptionRow
-                                                option={option}
-                                                active={option.key === active?.key}
-                                                onSelect={() => go(option)}
-                                                onHover={() => setActiveKey(option.key)}
-                                                rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
-                                            />
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setRecents(removeRecentSearch(option.term))}
-                                            aria-label={`최근 검색 ${option.term} 지우기`}
-                                            className="relative z-10 mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
-                                        >
-                                            <X className="h-4 w-4" aria-hidden="true" />
-                                        </button>
-                                    </div>
+                        {showsRecents && <p id="palette-recent" className={GROUP_TITLE_CLASS}>최근 검색</p>}
+                        {/* listbox는 option만 가질 수 있어 최근 검색 지우기 단추는 목록 밖 옆 칸에 둠. 칸 높이를 행 높이(h-14)에 맞춰 같은 줄에 보임 */}
+                        <div className="flex">
+                            <div
+                                id={LISTBOX_ID}
+                                ref={listRef}
+                                role="listbox"
+                                aria-label={trimmed ? `${scope.label} 검색 결과` : showsRecents ? undefined : '지금 인기 곡과 디깅'}
+                                aria-labelledby={showsRecents ? 'palette-recent' : undefined}
+                                aria-busy={stale || undefined}
+                                className="min-w-0 flex-1"
+                            >
+                                {showsRecents && options.map((option) => (
+                                    <OptionRow
+                                        key={option.key}
+                                        option={option}
+                                        active={option.key === active?.key}
+                                        onSelect={() => go(option)}
+                                        onHover={() => setActiveKey(option.key)}
+                                        rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
+                                    />
                                 ))}
-                            </Group>
-                        )}
-                        {trimmed && (
-                            <>
-                                {GROUPS.map((group) => {
-                                    const rows = options.filter((option) => option.kind === group.kind)
-                                    if (rows.length === 0) return null
-                                    return (
-                                        <Group key={group.id} id={group.id} title={group.title}>
-                                            {rows.map((option) => (
-                                                <OptionRow
-                                                    key={option.key}
-                                                    option={option}
-                                                    busy={stale}
-                                                    active={option.key === active?.key}
-                                                    onSelect={() => go(option)}
-                                                    onHover={() => setActiveKey(option.key)}
-                                                    rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
-                                                />
-                                            ))}
-                                        </Group>
-                                    )
-                                })}
-                                {footerOptions.length > 0 && (
-                                    <div className={anyResult ? 'mt-2 border-t border-mb-border pt-2' : ''}>
-                                        {footerOptions.map((option) => (
-                                            <OptionRow
-                                                key={option.key}
-                                                option={option}
-                                                busy={option.kind === 'members' && stale}
-                                                active={option.key === active?.key}
-                                                onSelect={() => go(option)}
-                                                onHover={() => setActiveKey(option.key)}
-                                                rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
-                                            />
+                                {!showsRecents && (
+                                    <>
+                                        {groups.map((group) => (
+                                            <Group key={group.id} id={group.id} title={group.title}>
+                                                {group.rows.map((option) => (
+                                                    <OptionRow
+                                                        key={option.key}
+                                                        option={option}
+                                                        busy={stale}
+                                                        active={option.key === active?.key}
+                                                        onSelect={() => go(option)}
+                                                        onHover={() => setActiveKey(option.key)}
+                                                        rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
+                                                    />
+                                                ))}
+                                            </Group>
                                         ))}
-                                    </div>
+                                        {footerOptions.length > 0 && (
+                                            <div role="group" aria-label="더 보기" className={groups.length > 0 ? 'mt-2 border-t border-mb-border pt-2' : ''}>
+                                                {footerOptions.map((option) => (
+                                                    <OptionRow
+                                                        key={option.key}
+                                                        option={option}
+                                                        busy={option.kind === 'members' && stale}
+                                                        active={option.key === active?.key}
+                                                        onSelect={() => go(option)}
+                                                        onHover={() => setActiveKey(option.key)}
+                                                        rowRef={(node) => { if (node) rowRefs.current.set(option.key, node); else rowRefs.current.delete(option.key) }}
+                                                    />
+                                                ))}
+                                            </div>
+                                        )}
+                                    </>
                                 )}
-                            </>
-                        )}
+                            </div>
+                            {showsRecents && (
+                                <div className="shrink-0 pr-2">
+                                    {options.map((option) => (
+                                        <div key={option.key} className="flex h-14 items-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => setRecents(removeRecentSearch(option.term))}
+                                                aria-label={`최근 검색 ${option.term} 지우기`}
+                                                className="relative z-10 flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                                            >
+                                                <X className="h-4 w-4" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -462,6 +570,6 @@ export default function CommandPalette({ onClose }) {
                 </p>
                 <div className="sr-only" role="status" aria-live="polite">{status}</div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

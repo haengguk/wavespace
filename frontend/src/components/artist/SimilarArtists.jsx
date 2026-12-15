@@ -16,7 +16,7 @@ function SimilarRow({ artist }) {
             >
                 <SubjectArt shape="round" name={artist.name} photo={artist.image} size={48} className="shrink-0" />
                 <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold text-mb-text">{artist.name}</span>
+                    <span className="block truncate text-title font-semibold text-mb-text">{artist.name}</span>
                     {artist.reviewCount > 0 && (
                         <span className="flex items-center gap-1 text-sm text-mb-text-2">
                             <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
@@ -38,7 +38,7 @@ export default function SimilarArtists({ similar, idBase, className = '' }) {
 
     return (
         <section aria-labelledby={headingId} aria-busy={loading || undefined} className={className}>
-            <h2 id={headingId} className="mb-3 text-lg font-semibold">비슷한 아티스트</h2>
+            <h2 id={headingId} className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">비슷한 아티스트</h2>
             {loading ? (
                 <Card padded={false} className="divide-y divide-mb-border overflow-hidden" aria-hidden="true">
                     {Array.from({ length: SKELETON_ROWS }, (_, index) => (
@@ -55,16 +55,16 @@ export default function SimilarArtists({ similar, idBase, className = '' }) {
                             {similar.items.map((artist) => <SimilarRow key={artist.itunesArtistId} artist={artist} />)}
                         </ul>
                     </Card>
-                    <p className="mt-2 text-[11px] leading-relaxed text-mb-text-2">
+                    <p className="mt-2 text-sm text-mb-text-2">
                         추천 데이터:{' '}
                         <a
                             href={LISTENBRAINZ_HOME}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mb-ext inline-flex items-center gap-0.5 underline hover:text-mb-text"
+                            className="mb-ext mb-hit inline-flex items-center gap-0.5 underline hover:text-mb-text"
                         >
                             ListenBrainz
-                            <ArrowUpRight className="mb-ext-arrow h-3 w-3 shrink-0" aria-hidden="true" />
+                            <ArrowUpRight className="mb-ext-arrow h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span className="sr-only">(새 창)</span>
                         </a>
                     </p>

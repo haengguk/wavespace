@@ -4,23 +4,24 @@ import {
     BrowseLayout,
     Button,
     CoverCard,
+    CoverGrid,
+    CoverGridSkeleton,
     EmptyState,
     ErrorNotice,
-    FilterDisclosure,
-    InlineSelect,
+    FilterBar,
     Pagination,
+    SectionHeader,
     SegmentedControl,
-    Skeleton,
+    Select,
 } from '../components/ui'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useRetainedData } from '../hooks/useRetainedData'
-import { genreOptions as toGenreOptions, optionLabel } from '../utils/filterOptions'
+import { genreOptions as toGenreOptions } from '../utils/filterOptions'
 import { artistSubjectPath } from '../utils/reviewSubject'
 import { formatReleaseDay, recordTypeLabel, releaseTitle, weekLabel, weeksBefore } from '../utils/release'
 
 const PAGE_SIZE = 24
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4'
 
 const SORTS = [
     { key: 'hot', label: '화제순' },
@@ -30,7 +31,6 @@ const TYPES = [
     { key: 'album', label: '앨범·EP' },
     { key: 'all', label: '싱글 포함' },
 ]
-const SORT_OPTIONS = SORTS.map((item) => ({ value: item.key, label: item.label }))
 const TYPE_OPTIONS = TYPES.map((item) => ({ value: item.key, label: item.label }))
 
 const HELP = {
@@ -96,18 +96,21 @@ function ReleaseMeta({ item }) {
     )
 }
 
-function ReleaseCard({ item }) {
+function ReleaseCards({ items }) {
     return (
-        <li className="min-w-0">
-            <CoverCard
-                to={`/albums/${item.itunesCollectionId}`}
-                cover={item.imageUrl?.replace('100x100', '300x300')}
-                title={releaseTitle(item.title)}
-                artist={item.artist}
-                artistTo={artistSubjectPath(item.artist)}
-                footer={<ReleaseMeta item={item} />}
-            />
-        </li>
+        <CoverGrid>
+            {items.map((item) => (
+                <CoverCard
+                    key={item.itunesCollectionId}
+                    to={`/albums/${item.itunesCollectionId}`}
+                    cover={item.imageUrl?.replace('100x100', '300x300')}
+                    title={releaseTitle(item.title)}
+                    artist={item.artist}
+                    artistTo={artistSubjectPath(item.artist)}
+                    footer={<ReleaseMeta item={item} />}
+                />
+            ))}
+        </CoverGrid>
     )
 }
 
@@ -124,100 +127,15 @@ function weekGroups(items, today) {
 }
 
 function ReleaseGrid({ items, sort, today }) {
-    if (sort !== 'latest') {
-        return <ul className={GRID}>{items.map((item) => <ReleaseCard key={item.itunesCollectionId} item={item} />)}</ul>
-    }
+    if (sort !== 'latest') return <ReleaseCards items={items} />
     return (
-        <div className="space-y-10">
+        <div className="space-y-11 md:space-y-14">
             {weekGroups(items, today).map((group) => (
                 <section key={group.weeks} aria-label={weekLabel(group.weeks)}>
-                    <h2 className="mb-4 text-lg font-semibold text-mb-text">{weekLabel(group.weeks)}</h2>
-                    <ul className={GRID}>{group.items.map((item) => <ReleaseCard key={item.itunesCollectionId} item={item} />)}</ul>
+                    <SectionHeader title={weekLabel(group.weeks)} />
+                    <ReleaseCards items={group.items} />
                 </section>
             ))}
-        </div>
-    )
-}
-
-function GridSkeletons() {
-    return (
-        <div className={GRID} aria-hidden="true">
-            {Array.from({ length: 8 }, (_, index) => (
-                <div key={index}>
-                    <Skeleton className="aspect-square" height="auto" borderRadius={4} style={{ aspectRatio: '1 / 1' }} />
-                    <Skeleton height={18} width="80%" className="mt-2" />
-                    <Skeleton height={16} width="55%" />
-                    <Skeleton height={16} width="45%" />
-                </div>
-            ))}
-        </div>
-    )
-}
-
-// lg 이상 오른쪽 열. 정렬·종류는 늘 값이 있어 지우기 없음
-function SideFilters({ filters, genreOptions, onChange }) {
-    return (
-        <div className="hidden flex-col gap-3 lg:flex">
-            <FilterDisclosure
-                label="정렬 기준"
-                valueLabel={optionLabel(SORT_OPTIONS, filters.sort)}
-                options={SORT_OPTIONS}
-                value={filters.sort}
-                onChange={(sort) => onChange({ sort })}
-                clearable={false}
-            />
-            <FilterDisclosure
-                label="종류"
-                valueLabel={optionLabel(TYPE_OPTIONS, filters.type)}
-                options={TYPE_OPTIONS}
-                value={filters.type}
-                onChange={(type) => onChange({ type })}
-                clearable={false}
-            />
-            <FilterDisclosure
-                label="장르"
-                valueLabel={optionLabel(genreOptions, filters.genre)}
-                options={genreOptions}
-                value={filters.genre}
-                onChange={(genre) => onChange({ genre })}
-            />
-            <p className="text-sm text-mb-text-2">최근 4주 · Apple Music 발매일 기준</p>
-        </div>
-    )
-}
-
-// lg 미만에서는 목록 위 한 줄. 펼침 카드를 쌓으면 커버가 화면 아래로 밀림
-function CompactFilters({ filters, genreOptions, onChange }) {
-    return (
-        <div className="lg:hidden">
-            <h2 className="sr-only">필터</h2>
-            <SegmentedControl
-                label="정렬"
-                items={SORTS}
-                value={filters.sort}
-                onChange={(sort) => onChange({ sort })}
-                className="w-full sm:w-auto"
-            />
-            {/* 선택 상자 안쪽 여백만큼 줄 전체를 당겨 줄바꿈된 둘째 줄도 본문 왼쪽 선에 맞춤 */}
-            <div className="-ml-2 mt-3 flex flex-wrap items-center gap-1">
-                <InlineSelect
-                    label="종류"
-                    value={filters.type}
-                    display={optionLabel(TYPE_OPTIONS, filters.type)}
-                    onChange={(type) => onChange({ type })}
-                >
-                    {TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </InlineSelect>
-                <InlineSelect
-                    label="장르"
-                    value={filters.genre}
-                    display={optionLabel(genreOptions, filters.genre)}
-                    onChange={(genre) => onChange({ genre })}
-                >
-                    {genreOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </InlineSelect>
-            </div>
-            <p className="mt-1 text-sm text-mb-text-2">최근 4주 · Apple Music 발매일 기준</p>
         </div>
     )
 }
@@ -273,13 +191,15 @@ export default function NewReleasesPage() {
     return (
         <BrowseLayout
             title="새로 나온 앨범"
-            side={(
-                <>
-                    <SideFilters filters={filters} genreOptions={genreOptions} onChange={update} />
-                    <CompactFilters filters={filters} genreOptions={genreOptions} onChange={update} />
-                </>
+            description="최근 4주 · Apple Music 발매일 기준"
+            filterLabel="신보 조건"
+            filters={(
+                <FilterBar onReset={filters.genre ? () => update({ genre: '' }) : null}>
+                    <SegmentedControl label="정렬" items={SORTS} value={filters.sort} onChange={(sort) => update({ sort })} className="shrink-0" />
+                    <Select variant="value" label="종류" value={filters.type} options={TYPE_OPTIONS} onChange={(type) => update({ type })} />
+                    <Select variant="filter" label="장르" value={filters.genre} options={genreOptions} onChange={(genre) => update({ genre })} />
+                </FilterBar>
             )}
-            sideLabel="신보 조건"
             mainRef={mainRef}
         >
             {releases.error && (
@@ -289,7 +209,7 @@ export default function NewReleasesPage() {
                 </div>
             )}
 
-            {firstLoad && <GridSkeletons />}
+            {firstLoad && <CoverGridSkeleton />}
 
             {data && !releases.error && items.length === 0 && (
                 <EmptyState className={`mb-results ${releases.busy ? '' : enter}`} {...emptyCopy} />

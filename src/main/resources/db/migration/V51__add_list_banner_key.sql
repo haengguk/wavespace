@@ -1,0 +1,1 @@
+ALTER TABLE lists ADD COLUMN banner_key VARCHAR(255);

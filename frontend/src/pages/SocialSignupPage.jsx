@@ -6,6 +6,7 @@ import { EMPTY_AGREEMENTS } from '../components/auth/agreementItems'
 import { ProviderMark } from '../components/auth/SocialMarks'
 import SignupAgreements from '../components/auth/SignupAgreements'
 import UsernameField from '../components/auth/UsernameField'
+import { startMailWait } from '../components/auth/verificationMailWait'
 import { Button, ErrorNotice } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -19,6 +20,8 @@ import { providerLabel } from '../utils/socialLogin'
 
 const DUPLICATE_USERNAME = '이미 사용 중인 사용자 이름입니다.'
 const HINT = 'mt-1 text-sm text-mb-text-2'
+// 서버 가입 티켓 유효 시간(SocialCookies.SIGNUP_TTL)과 같은 값. 응답에 만료 시각이 없어 남은 시간 대신 한도만 안내
+const SIGNUP_LIMIT_MINUTES = 10
 
 // 소셜 계정으로 처음 온 사람이 사용자 이름과 약관 동의만 마치는 화면. 제공자 정보는 서버가 서명한 쿠키에 있고 여기서는 읽어 보여 줄 뿐
 export default function SocialSignupPage() {
@@ -86,7 +89,9 @@ export default function SocialSignupPage() {
             const auth = response.data
             login(auth)
             if (auth.user?.email && !auth.user.emailVerified) {
-                toast('인증 메일을 보냈어요. 메일함에서 인증을 마쳐 주세요.')
+                // 가입과 함께 보낸 메일. 인증 대기 화면에서 받기도 전에 다시 보내 한도를 쓰지 않도록 대기 시작
+                startMailWait()
+                toast('인증 메일을 보냈습니다. 메일함에서 인증을 마쳐 주세요.')
             }
             navigate('/welcome/1', { replace: true })
         } catch (err) {
@@ -112,7 +117,7 @@ export default function SocialSignupPage() {
 
     if (phase === 'loading') {
         return (
-            <AuthCard title="가입 정보를 확인하고 있어요">
+            <AuthCard title="가입 정보를 확인하고 있습니다">
                 <p role="status" className="mt-3 text-body text-mb-text-2">잠시만 기다려 주세요.</p>
             </AuthCard>
         )
@@ -120,9 +125,9 @@ export default function SocialSignupPage() {
 
     if (phase === 'expired') {
         return (
-            <AuthCard title="가입 시간이 지났어요">
+            <AuthCard title="가입 시간이 지났습니다">
                 <p className="mt-3 text-body leading-relaxed text-mb-text-2">
-                    소셜 계정 확인 뒤 10분 안에 가입을 마쳐야 해요. 로그인 화면에서 다시 시도해 주세요.
+                    소셜 계정 확인 뒤 {SIGNUP_LIMIT_MINUTES}분 안에 가입을 마쳐야 합니다. 로그인 화면에서 다시 시도해 주세요.
                 </p>
                 <Button to="/login" className="mt-5 w-full">로그인 화면으로 이동</Button>
             </AuthCard>
@@ -131,7 +136,7 @@ export default function SocialSignupPage() {
 
     if (phase === 'error') {
         return (
-            <AuthCard title="가입 정보를 불러오지 못했어요">
+            <AuthCard title="가입 정보를 불러오지 못했습니다">
                 <p className="mt-3 text-body leading-relaxed text-mb-text-2">네트워크 상태를 확인하고 다시 시도해 주세요.</p>
                 <Button className="mt-5 w-full" onClick={retryPending}>다시 시도</Button>
             </AuthCard>
@@ -143,11 +148,14 @@ export default function SocialSignupPage() {
     return (
         <AuthCard
             title={`${label} 계정으로 가입`}
-            footer={<>다른 방법으로 계속하려면 <Link to="/login" className="font-semibold text-mb-accent-text hover:underline">로그인 화면으로</Link></>}
+            footer={<>다른 방법으로 계속하려면 <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인 화면으로</Link></>}
         >
             <p className="mt-3 flex items-center gap-2 text-body text-mb-text-2">
                 <ProviderMark provider={pending.provider} size={20} />
-                {label} 계정 확인을 마쳤어요. 다른 사람에게 보일 사용자 이름만 정하면 가입이 끝나요.
+                {label} 계정 확인을 마쳤습니다. 다른 사람에게 보일 사용자 이름만 정하면 가입이 완료됩니다.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-mb-text-2">
+                계정 확인 뒤 {SIGNUP_LIMIT_MINUTES}분 안에 가입을 마쳐 주세요. 시간이 지나면 로그인 화면에서 처음부터 다시 진행해야 합니다.
             </p>
 
             <form onSubmit={handleSubmit} className="mt-5" noValidate>
@@ -155,7 +163,7 @@ export default function SocialSignupPage() {
                     <>
                         <p className="text-title font-semibold">이메일</p>
                         <p className="mt-2 text-body text-mb-text [overflow-wrap:anywhere]">{pending.email}</p>
-                        <p className={HINT}>{label}에서 받은 주소예요. 다른 이용자에게 보이지 않아요.</p>
+                        <p className={HINT}>{label}에서 받은 주소입니다. 다른 회원에게 보이지 않습니다.</p>
                     </>
                 )}
 
@@ -167,7 +175,7 @@ export default function SocialSignupPage() {
                     onBlur={() => setUsernameTouched(true)}
                     error={usernameTouched ? formatError : ''}
                     availability={availability}
-                    hint={`리뷰와 댓글에 보이는 이름이고 나중에 바꿀 수 있어요. ${USERNAME_HINT}`}
+                    hint={<>리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. <span className="min-[360px]:block">{USERNAME_HINT}</span></>}
                 />
 
                 <SignupAgreements

@@ -13,6 +13,7 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -94,6 +95,13 @@ public class AdminUserRepository {
     }
 
     // targetType은 ReportTargetType 이름
+    public record WeekActivityRow(LocalDate weekStart, long reviews, long posts, long comments, long lists,
+            long listens, long followers) {
+    }
+
+    public record DigActionCounts(long save, long skip, long rate) {
+    }
+
     public record TargetRow(String targetType, long targetId, LocalDateTime at) {
     }
 
@@ -183,6 +191,68 @@ public class AdminUserRepository {
         @SuppressWarnings("unchecked")
         List<Object> dates = query.getResultList();
         return dates.stream().map(AdminUserRepository::dateOf).toList();
+    }
+
+    // 목록 한 페이지 회원들의 기간 안 방문한 날. 방문이 없는 회원은 빠짐
+    public Map<Long, List<LocalDate>> visitDatesByUser(Collection<Long> userIds, LocalDate from, LocalDate to) {
+        Query query = entityManager.createNativeQuery("""
+                SELECT user_id, visit_date FROM user_daily_visits
+                WHERE user_id IN (:ids) AND visit_date BETWEEN :from AND :to ORDER BY user_id, visit_date
+                """);
+        query.setParameter("ids", userIds);
+        query.setParameter("from", from);
+        query.setParameter("to", to);
+        Map<Long, List<LocalDate>> result = new HashMap<>();
+        for (Object[] row : rows(query)) {
+            result.computeIfAbsent(longOf(row[0]), id -> new ArrayList<>()).add(dateOf(row[1]));
+        }
+        return result;
+    }
+
+    // 주 시작(월요일)별 새로 쓴 수. 활동 합계와 같은 기준(지운 것 빼고, 팔로워는 탈퇴하지 않은 상대만). 0인 주는 빠짐
+    public List<WeekActivityRow> weeklyActivity(Long userId, LocalDate fromWeek) {
+        Query query = entityManager.createNativeQuery("""
+                SELECT CAST(date_trunc('week', a.at) AS DATE) AS week,
+                       COUNT(*) FILTER (WHERE a.kind = 'REVIEW'),
+                       COUNT(*) FILTER (WHERE a.kind = 'POST'),
+                       COUNT(*) FILTER (WHERE a.kind = 'COMMENT'),
+                       COUNT(*) FILTER (WHERE a.kind = 'LIST'),
+                       COUNT(*) FILTER (WHERE a.kind = 'LISTEN'),
+                       COUNT(*) FILTER (WHERE a.kind = 'FOLLOWER')
+                FROM (SELECT 'REVIEW' AS kind, created_at AS at FROM reviews
+                      WHERE user_id = :userId AND deleted_at IS NULL
+                      UNION ALL SELECT 'POST', created_at FROM posts WHERE user_id = :userId AND deleted_at IS NULL
+                      UNION ALL SELECT 'COMMENT', created_at FROM post_comments
+                      WHERE user_id = :userId AND deleted_at IS NULL
+                      UNION ALL SELECT 'COMMENT', created_at FROM review_comments
+                      WHERE user_id = :userId AND deleted_at IS NULL
+                      UNION ALL SELECT 'COMMENT', created_at FROM list_comments
+                      WHERE user_id = :userId AND deleted_at IS NULL
+                      UNION ALL SELECT 'LIST', created_at FROM lists WHERE user_id = :userId AND deleted_at IS NULL
+                      UNION ALL SELECT 'LISTEN', created_at FROM listens WHERE user_id = :userId
+                      UNION ALL SELECT 'FOLLOWER', f.created_at FROM follows f JOIN users x ON x.id = f.follower_id
+                      WHERE f.followee_id = :userId AND x.deleted_at IS NULL) a
+                WHERE a.at >= :since
+                GROUP BY 1
+                """);
+        query.setParameter("userId", userId);
+        query.setParameter("since", fromWeek.atStartOfDay());
+        return rows(query).stream()
+                .map(row -> new WeekActivityRow(dateOf(row[0]), longOf(row[1]), longOf(row[2]), longOf(row[3]),
+                        longOf(row[4]), longOf(row[5]), longOf(row[6])))
+                .toList();
+    }
+
+    // 지금 판단만 남는 기록이라 회원이 곡마다 마지막으로 내린 판단
+    public DigActionCounts digActions(Long userId) {
+        Query query = entityManager.createNativeQuery("""
+                SELECT COUNT(*) FILTER (WHERE action = 'SAVE'), COUNT(*) FILTER (WHERE action = 'SKIP'),
+                       COUNT(*) FILTER (WHERE action = 'RATE')
+                FROM dig_feedback WHERE user_id = :userId
+                """);
+        query.setParameter("userId", userId);
+        Object[] row = (Object[]) query.getSingleResult();
+        return new DigActionCounts(longOf(row[0]), longOf(row[1]), longOf(row[2]));
     }
 
     // 서비스 전체 방문 기록이 시작된 날. 기록이 없으면 null

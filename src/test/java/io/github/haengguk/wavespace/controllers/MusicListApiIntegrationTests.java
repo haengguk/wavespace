@@ -35,6 +35,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -546,6 +549,28 @@ class MusicListApiIntegrationTests {
     }
 
     @Test
+    void 프로필의_리스트_수는_보는_사람에게_보이는_리스트만_센다() throws Exception {
+        createList(owner, "아직 비어 있음");
+        long hiddenId = createList(owner, "혼자 듣기");
+        addItem(owner, hiddenId, "SONG", base + 1);
+        mockMvc.perform(authorized(put("/api/lists/" + hiddenId), owner, "{\"title\":\"혼자 듣기\",\"private\":true}"))
+                .andExpect(status().isOk());
+        long publicId = createList(owner, "함께 듣기");
+        addItem(owner, publicId, "SONG", base + 2);
+
+        String profile = "/api/users/" + owner.getId();
+        mockMvc.perform(get(profile)).andExpect(jsonPath("$.listCount").value(1));
+        mockMvc.perform(authorized(get(profile), other, null)).andExpect(jsonPath("$.listCount").value(1));
+        mockMvc.perform(authorized(get(profile), owner, null)).andExpect(jsonPath("$.listCount").value(3));
+        mockMvc.perform(authorized(get("/api/users/me"), owner, null)).andExpect(jsonPath("$.listCount").value(3));
+
+        mockMvc.perform(authorized(delete("/api/lists/" + publicId), owner, null)).andExpect(status().isNoContent());
+
+        mockMvc.perform(get(profile)).andExpect(jsonPath("$.listCount").value(0));
+        mockMvc.perform(authorized(get("/api/users/me"), owner, null)).andExpect(jsonPath("$.listCount").value(2));
+    }
+
+    @Test
     void 프로필에_고정한_리스트는_최근_고정순으로_앞에_놓이고_3개까지만_고정된다() throws Exception {
         long oldest = createList(owner, "오래된 리스트");
         long first = createList(owner, "먼저 고정");
@@ -826,6 +851,26 @@ class MusicListApiIntegrationTests {
         mockMvc.perform(authorized(get("/api/users/me/lists?type=SONG"), owner, null))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/users/me/lists")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 내_리스트_조회는_배너와_앞_4개_커버를_준다() throws Exception {
+        long withBanner = createList(owner, "배너가 있음");
+        long covers = createList(owner, "커버만 있음");
+        long empty = createList(owner, "비어 있음");
+        addItem(owner, withBanner, "ALBUM", base + 1);
+        for (int index = 1; index <= 5; index++) {
+            addItem(owner, covers, "ALBUM", base + index);
+        }
+        jdbcTemplate.update("update lists set banner_key = ? where id = ?", "lists/banner.webp", withBanner);
+
+        mockMvc.perform(authorized(get("/api/users/me/lists?type=SONG&itunesId=" + (base + 1)), owner, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == %d)].bannerPath".formatted(withBanner)).value("lists/banner.webp"))
+                .andExpect(jsonPath("$[?(@.id == %d)].previewImages[*]".formatted(withBanner), hasSize(1)))
+                .andExpect(jsonPath("$[?(@.id == %d)].bannerPath".formatted(covers), contains(nullValue())))
+                .andExpect(jsonPath("$[?(@.id == %d)].previewImages[*]".formatted(covers), hasSize(4)))
+                .andExpect(jsonPath("$[?(@.id == %d)].previewImages[*]".formatted(empty), hasSize(0)));
     }
 
     @Test

@@ -176,6 +176,54 @@ class RankingApiIntegrationTests {
     }
 
     @Test
+    void 곡은_앨범과_장르를_앨범은_장르를_화면_이름으로_함께_준다() throws Exception {
+        List<User> users = fixture.users(2);
+        Song song = fixture.song("앨범이 있는 곡", "가수", 1943, "Hip-Hop/Rap", CatalogStatus.ACTIVE);
+        song.setAlbum("수록 앨범");
+        song.setItunesCollectionId(77L);
+        songRepository.save(song);
+        Song blues = fixture.song("묶이지 않는 장르", "가수", 1943, "Blues", CatalogStatus.ACTIVE);
+        Album rock = fixture.album(1943, "HARD ROCK", CatalogStatus.ACTIVE);
+        Album noGenre = fixture.album(1943, null, CatalogStatus.ACTIVE);
+        fixture.rate(song, users, 4.0, 4.0);
+        fixture.rate(blues, users, 4.0, 4.0);
+        fixture.rate(rock, users, 4.0, 4.0);
+        fixture.rate(noGenre, users, 4.0, 4.0);
+
+        JsonNode songs = rankings("type", "SONG", "year", "1943");
+        JsonNode item = itemOf(songs, song.getItunesTrackId());
+        assertThat(item.get("album").asText()).isEqualTo("수록 앨범");
+        assertThat(item.get("itunesCollectionId").asLong()).isEqualTo(77L);
+        assertThat(item.get("genre").asText()).isEqualTo("힙합/랩");
+        assertThat(itemOf(songs, blues.getItunesTrackId()).get("genre").asText()).isEqualTo("Blues");
+
+        JsonNode albums = rankings("type", "ALBUM", "year", "1943");
+        assertThat(itemOf(albums, rock.getItunesCollectionId()).get("genre").asText()).isEqualTo("록");
+        assertThat(itemOf(albums, rock.getItunesCollectionId()).get("album").isNull()).isTrue();
+        assertThat(itemOf(albums, noGenre.getItunesCollectionId()).get("genre").isNull()).isTrue();
+    }
+
+    @Test
+    void 아티스트_장르는_등록된_곡에서_가장_많은_장르다() throws Exception {
+        List<User> users = fixture.users(2);
+        Artist artist = fixture.artist("장르가 있는 아티스트");
+        Artist noSongs = fixture.artist("곡이 없는 아티스트");
+        fixture.rate(artist, users, 5.0, 5.0);
+        fixture.rate(noSongs, users, 5.0, 5.0);
+        // 영문·한국 스토어 표기가 갈려도 같은 장르로 세고, 내려간 곡은 빼서 셈
+        saveArtistSong(artist, "Rock", CatalogStatus.ACTIVE);
+        saveArtistSong(artist, "록", CatalogStatus.ACTIVE);
+        saveArtistSong(artist, "Jazz", CatalogStatus.ACTIVE);
+        saveArtistSong(artist, "Jazz", CatalogStatus.REMOVED);
+        saveArtistSong(artist, "Jazz", CatalogStatus.REMOVED);
+
+        JsonNode body = rankings("type", "ARTIST");
+
+        assertThat(itemOf(body, artist.getItunesArtistId()).get("genre").asText()).isEqualTo("록");
+        assertThat(itemOf(body, noSongs.getItunesArtistId()).get("genre").isNull()).isTrue();
+    }
+
+    @Test
     void 장르_필터는_선호_장르_코드에_묶인_iTunes_장르만_남긴다() throws Exception {
         List<User> users = fixture.users(2);
         Album rock = fixture.album(1944, "Rock", CatalogStatus.ACTIVE);
@@ -499,6 +547,12 @@ class RankingApiIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
                 .andExpect(jsonPath("$.message").isString());
+    }
+
+    private void saveArtistSong(Artist artist, String genre, CatalogStatus status) {
+        Song song = fixture.song("아티스트 곡", artist.getName(), 1943, genre, status);
+        song.setItunesArtistId(artist.getItunesArtistId());
+        songRepository.save(song);
     }
 
     // 작성 시각은 저장 시점으로만 정해져 SQL로 직접 변경

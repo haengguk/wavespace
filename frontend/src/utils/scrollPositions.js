@@ -51,6 +51,16 @@ export function rememberScroll(key, y) {
     keys.slice(0, Math.max(keys.length - MAX_ENTRIES, 0)).forEach((old) => delete map[old])
 }
 
+// 로그아웃 때 앞 사용자가 본 화면들의 위치 기록 정리
+export function clearScrollPositions() {
+    positions = {}
+    try {
+        sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+        // 저장소를 못 쓰면 메모리 기록만 비움
+    }
+}
+
 export function persistScroll() {
     try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(load()))

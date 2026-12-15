@@ -6,7 +6,7 @@ import UsernameChangeDialog from './UsernameChangeDialog'
 
 const AVATAR_SIZE = 64
 
-// 프로필 수정 맨 위 연회색 띠. 왼쪽은 사진·사용자 이름·아이디, 오른쪽은 사진 변경. 좁은 화면은 단추를 아래로 내림
+// 프로필 칸 맨 위 줄. 왼쪽은 사진·사용자 이름·아이디, 오른쪽 끝은 이름 변경·사진 변경 보조 단추. 상자 없이 흰 바탕
 export default function ProfileBanner({ username, loginId, avatarPath, usernameChangeableAt, onAvatarChanged, onUsernameChanged }) {
     const change = useAvatarChange({ avatarPath, onChanged: onAvatarChanged })
     const [renaming, setRenaming] = useState(false)
@@ -16,31 +16,36 @@ export default function ProfileBanner({ username, loginId, avatarPath, usernameC
 
     return (
         <div>
-            <div className="flex flex-col gap-4 rounded-xl bg-mb-bg p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div className="flex min-w-0 items-center gap-4">
+            <div className="flex items-center gap-4">
+                <div className="flex min-w-0 flex-1 items-center gap-4">
                     <Avatar name={username} path={avatarPath} size={AVATAR_SIZE} />
                     <div className="min-w-0">
                         <p className="truncate text-lg font-bold leading-snug text-mb-text">{username}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-mb-text-2">
-                            <span className="truncate">{loginId ?? '소셜 로그인 계정'}</span>
-                            <span aria-hidden="true">·</span>
-                            {locked ? (
-                                <span>{formatDateTime(usernameChangeableAt)}부터 이름 변경 가능</span>
-                            ) : (
-                                <button
-                                    id="profile-username-edit"
-                                    type="button"
-                                    onClick={() => setRenaming(true)}
-                                    className="relative rounded font-semibold text-mb-accent-text before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] hover:underline"
-                                >
-                                    사용자 이름 변경
-                                </button>
-                            )}
-                        </p>
+                        <p className="mt-0.5 truncate text-sm text-mb-text-2">{loginId ? `아이디 ${loginId}` : '소셜 로그인 계정'}</p>
+                        {locked && (
+                            <p className="mt-0.5 text-sm text-mb-text-2">{formatDateTime(usernameChangeableAt)}부터 이름 변경 가능</p>
+                        )}
                     </div>
                 </div>
-                {change.enabled && (
-                    <Button size="sm" className="w-full shrink-0 sm:w-auto" onClick={change.start}>사진 변경</Button>
+                {/* 단추 두 개가 휴대폰 폭에서 이름을 가리지 않도록 640px 미만은 세로로 쌓음 */}
+                {(!locked || change.enabled) && (
+                    <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                        {!locked && (
+                            <Button
+                                id="profile-username-edit"
+                                variant="secondary"
+                                size="sm"
+                                className="px-4"
+                                aria-label="사용자 이름 변경"
+                                onClick={() => setRenaming(true)}
+                            >
+                                이름 변경
+                            </Button>
+                        )}
+                        {change.enabled && (
+                            <Button variant="secondary" size="sm" className="px-4" onClick={change.start}>사진 변경</Button>
+                        )}
+                    </div>
                 )}
             </div>
             <ErrorNotice className="mt-3">{change.error}</ErrorNotice>

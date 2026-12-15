@@ -5,6 +5,7 @@ import io.github.haengguk.wavespace.dto.PostResponseDto;
 import io.github.haengguk.wavespace.dto.RecommendedSongResponseDto;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.PostService;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -20,6 +21,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/board")
 public class PostController {
+
+    private static final SortWhitelist SORTS = SortWhitelist.of(
+            Sort.by(Sort.Direction.DESC, "createdAt"), "id", "createdAt", "likeCount", "commentCount");
 
     private static final int MAX_POPULAR_SONGS = 10;
 
@@ -38,10 +42,10 @@ public class PostController {
 
     @GetMapping
     public Page<PostResponseDto> getPagedPosts(
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
 
-        return postService.getAllPosts(pageable, viewerId(authUser));
+        return postService.getAllPosts(SORTS.apply(pageable), viewerId(authUser));
     }
 
     @GetMapping("/popular-songs")

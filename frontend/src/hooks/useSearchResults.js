@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios'
+import { endsWithIncompleteHangul } from '../utils/hangulInput'
 import { logError } from '../utils/logError'
 import { MAX_SONGS, mergeSearchResults } from '../utils/searchResults'
 
@@ -7,22 +8,37 @@ const DEBOUNCE_MS = 250
 const ITUNES_MIN_LENGTH = 2
 const INTERNAL_SIZE = 5
 const MAX_ALBUMS = 5
+const MAX_CACHE = 50
 const EMPTY = { query: '', albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false }
 
-// 같은 검색어는 세션 동안 다시 요청하지 않는다. 일부라도 실패한 결과는 저장하지 않아 다시 입력하면 재요청.
+// 같은 검색어는 세션 동안 다시 요청하지 않음. 일부라도 실패한 결과는 저장하지 않으며 최대 개수를 넘어서는 오래된 항목 제거.
 // 회원·리스트를 함께 찾은 결과는 음악만 찾은 결과와 따로 저장
 const cache = new Map()
 const cacheKey = (query, people, lists) => `${people}:${lists}:${query}`
 
+function cacheSet(key, value) {
+    cache.delete(key)
+    cache.set(key, value)
+    if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value)
+}
+
+export function clearSearchResultsCache() {
+    cache.clear()
+}
+
 // rawQuery를 250ms 늦춰 요청한다. stale은 화면의 결과가 현재 입력보다 이전 것이라는 뜻이다.
 // 더 보기 때 다시 요청하지 않도록 캐시에는 받은 결과를 모두 두고 개수 제한은 돌려줄 때 적용.
-// people·lists는 받아 올 회원·리스트 수. 검색 팔레트처럼 함께 찾는 곳에서만 0보다 크게 줌. 한쪽 검색이 실패하면 그 묶음만 비움
+// people·lists는 받아 올 회원·리스트 수. 검색 팔레트처럼 함께 찾는 곳에서만 0보다 크게 줌. 한쪽 검색이 실패하면 그 묶음만 비움.
+// retry는 실패한 검색어를 다시 요청(실패 결과는 캐시에 없어 그대로 다시 보냄)
 export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit = MAX_SONGS, people = 0, lists = 0 } = {}) {
     const trimmed = rawQuery.trim()
     const [debounced, setDebounced] = useState('')
     const [fetched, setFetched] = useState(EMPTY)
+    const [retryKey, setRetryKey] = useState(0)
 
+    // 미완성 한글로 끝나면 음절이 완성될 때까지 요청 보류. 그동안 결과는 이전 검색어 것이라 stale로 표시
     useEffect(() => {
+        if (endsWithIncompleteHangul(trimmed)) return undefined
         const timer = setTimeout(() => setDebounced(trimmed), DEBOUNCE_MS)
         return () => clearTimeout(timer)
     }, [trimmed])
@@ -75,12 +91,18 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
                 peopleError: failedAt(3),
                 listsError: failedAt(4),
             }
-            if (failed.length === 0) cache.set(key, result)
+            if (failed.length === 0) cacheSet(key, result)
             setFetched(result)
         })
 
         return () => controller.abort()
-    }, [query, key, people, lists])
+    }, [query, key, people, lists, retryKey])
+
+    // 비운 결과는 지금 입력과 검색어가 달라 stale로 잡혀 다시 받는 동안 로딩 표시
+    const retry = () => {
+        setFetched(EMPTY)
+        setRetryKey((value) => value + 1)
+    }
 
     const data = cache.get(key) ?? fetched
     return {
@@ -90,5 +112,6 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
         moreAlbums: data.albums.length > albumLimit,
         moreSongs: data.songs.length > songLimit,
         stale: Boolean(trimmed) && data.query !== trimmed,
+        retry,
     }
 }

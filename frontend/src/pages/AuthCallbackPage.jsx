@@ -4,6 +4,7 @@ import AuthCard from '../components/auth/AuthCard'
 import { useAuth } from '../context/authState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useNoIndex from '../hooks/useNoIndex'
+import { afterLoginPath } from '../utils/authRedirect'
 import { safeNextPath } from '../utils/socialLogin'
 
 // 소셜 로그인을 마치고 돌아오는 곳. 서버가 심은 리프레시 쿠키로 앱 시작 때의 세션 복구가 로그인 상태를 만들어 주므로
@@ -18,16 +19,18 @@ export default function AuthCallbackPage() {
 
     useEffect(() => {
         if (status === 'authenticated') {
-            // 온보딩을 마치지 않은 계정은 로그인 직후에만 온보딩으로 보냄
-            navigate(user?.onboardingCompleted === false ? '/welcome/1' : next, { replace: true })
+            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄
+            navigate(afterLoginPath(user, next), { replace: true })
         } else if (status === 'anonymous') {
             navigate('/login?oauthError=failed', { replace: true })
         }
     }, [status, user, next, navigate])
 
     return (
-        <AuthCard title="로그인하고 있어요">
-            <p role="status" className="mt-3 text-body text-mb-text-2">잠시만 기다려 주세요.</p>
+        <AuthCard title="로그인하고 있습니다">
+            <p role="status" className="mt-3 text-body text-mb-text-2">
+                {status === 'offline' ? '서버에 연결하지 못했습니다. 연결되면 자동으로 이어서 로그인합니다.' : '잠시만 기다려 주세요.'}
+            </p>
         </AuthCard>
     )
 }

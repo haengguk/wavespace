@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import { adminUsersUrl } from '../api/admin'
 import { UserStatusBadges, WithdrawnAvatar } from '../components/admin/AdminBadge'
 import {
@@ -9,8 +8,10 @@ import {
     formatShortDate,
     formatVisitDay,
     localToday,
+    visitSeries,
 } from '../components/admin/userLabels'
-import { Avatar, Button, EmptyState, ErrorNotice, Pagination, SegmentedControl, Select, Skeleton } from '../components/ui'
+import Sparkline from '../components/admin/charts/Sparkline'
+import { Avatar, Button, EmptyState, ErrorNotice, Pagination, SearchInput, SegmentedControl, Select, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatCount } from '../utils/adminStats'
@@ -20,8 +21,8 @@ const PAGE_SIZE = 20
 // 이메일 전체(최대 254자)로도 찾을 수 있어 입력 길이를 이메일 한도에 맞춤
 const MAX_QUERY = 254
 const DEFAULTS = { q: '', status: 'ALL', sort: 'RECENT', page: 1 }
-// 데스크톱 열: 회원 | 가입일 | 최근 방문 | 평가 | 글 | 받은 신고
-const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_3.5rem_3.5rem_4.5rem] md:items-center md:gap-4'
+// 데스크톱 열: 회원 | 가입일 | 최근 30일 방문(막대 + 마지막 방문) | 평가 | 글 | 받은 신고
+const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1fr)_5.5rem_8rem_3.5rem_3.5rem_4.5rem] md:items-center md:gap-4'
 
 function readFilters(searchParams) {
     const status = searchParams.get('status')
@@ -51,48 +52,17 @@ function apiParams(filters) {
     return params
 }
 
-// 입력을 멈춘 뒤 주소에 반영(공개 회원 목록과 같은 방식). 주소가 다른 곳에서 바뀌면 입력칸도 따라감
 function UserSearch({ value, onChange }) {
-    const [input, setInput] = useState(value)
-    const [syncedValue, setSyncedValue] = useState(value)
-    const timerRef = useRef(null)
-
-    if (value !== syncedValue) {
-        setSyncedValue(value)
-        setInput(value)
-    }
-
-    useEffect(() => () => clearTimeout(timerRef.current), [])
-
     return (
-        <form
-            role="search"
-            aria-label="회원 검색"
-            onSubmit={(event) => {
-                event.preventDefault()
-                clearTimeout(timerRef.current)
-                onChange(input.trim())
-            }}
-            className="relative min-w-0 flex-1"
-        >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
-            <input
-                type="search"
-                value={input}
-                maxLength={MAX_QUERY}
-                onChange={(event) => {
-                    const next = event.target.value
-                    setInput(next)
-                    clearTimeout(timerRef.current)
-                    timerRef.current = setTimeout(() => onChange(next.trim()), 400)
-                }}
-                placeholder="아이디, 회원 번호, 이메일 전체"
-                aria-label="아이디, 회원 번호, 이메일 전체로 회원 검색"
-                autoComplete="off"
-                spellCheck={false}
-                className="h-11 w-full rounded-lg bg-mb-surface pl-9 pr-3 text-base text-mb-text placeholder:text-mb-text-2 md:text-body"
-            />
-        </form>
+        <SearchInput
+            value={value}
+            onChange={onChange}
+            maxLength={MAX_QUERY}
+            placeholder="아이디, 회원 번호, 이메일 전체"
+            label="아이디, 회원 번호, 이메일 전체로 회원 검색"
+            formLabel="회원 검색"
+            className="min-w-0 flex-1"
+        />
     )
 }
 
@@ -104,7 +74,22 @@ function NumberCell({ label, value }) {
     )
 }
 
-function UserRow({ user, today, listSearch }) {
+// 방문 막대는 장식, 뜻은 아래 글자와 화면 읽기용 문장이 전함. 좁은 화면은 한 줄 요약만
+function VisitCell({ user, visitWindow, visited }) {
+    const values = visitWindow ? visitSeries(visitWindow, user.recentVisits ?? []) : []
+    const recorded = values.some((value) => value != null)
+    return (
+        <span className="hidden min-w-0 md:block">
+            {recorded && <Sparkline values={values} height={16} />}
+            <span className="mt-1 block text-sm tabular-nums text-mb-text-2">
+                <span className="sr-only">최근 방문 </span>{visited}
+                {recorded && <span className="sr-only">, 최근 30일 중 {(user.recentVisits ?? []).length}일 방문</span>}
+            </span>
+        </span>
+    )
+}
+
+function UserRow({ user, today, visitWindow, listSearch }) {
     const thisYear = Number(today.slice(0, 4))
     const joined = formatShortDate(user.createdAt, thisYear)
     const visited = formatVisitDay(user.lastVisitDate, today)
@@ -130,7 +115,7 @@ function UserRow({ user, today, listSearch }) {
                     </span>
                 </span>
                 <span className="hidden text-body tabular-nums text-mb-text-2 md:block"><span className="sr-only">가입 </span>{joined}</span>
-                <span className="hidden text-body tabular-nums text-mb-text-2 md:block"><span className="sr-only">최근 방문 </span>{visited}</span>
+                <VisitCell user={user} visitWindow={visitWindow} visited={visited} />
                 <NumberCell label="평가" value={user.reviewCount} />
                 <NumberCell label="글" value={user.postCount} />
                 <NumberCell label="받은 신고" value={user.reportsReceived} />
@@ -141,7 +126,7 @@ function UserRow({ user, today, listSearch }) {
 
 function RowSkeletons() {
     return (
-        <div className="overflow-hidden rounded-lg bg-mb-surface" aria-busy="true">
+        <div className="overflow-hidden mb-tile" aria-busy="true">
             {Array.from({ length: 6 }, (_, index) => (
                 <div key={index} className="flex min-h-[60px] items-center gap-3 border-b border-mb-border px-4 py-3 last:border-b-0 md:px-5">
                     <Skeleton circle width={32} height={32} />
@@ -242,14 +227,14 @@ export default function AdminUsersPage() {
                         <div aria-hidden="true" className={`hidden px-5 pb-2 text-sm text-mb-text-2 ${COLUMNS}`}>
                             <span>회원</span>
                             <span>가입일</span>
-                            <span>최근 방문</span>
+                            <span>최근 30일 방문</span>
                             <span className="text-right">평가</span>
                             <span className="text-right">글</span>
                             <span className="text-right">받은 신고</span>
                         </div>
-                        <ul className="divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface">
+                        <ul className="divide-y divide-mb-border overflow-hidden mb-tile">
                             {items.map((user) => (
-                                <UserRow key={user.id} user={user} today={today} listSearch={location.search} />
+                                <UserRow key={user.id} user={user} today={today} visitWindow={data.visits} listSearch={location.search} />
                             ))}
                         </ul>
                         {data.totalPages > 1 && (

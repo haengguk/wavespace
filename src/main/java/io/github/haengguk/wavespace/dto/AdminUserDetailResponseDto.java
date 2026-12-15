@@ -24,6 +24,8 @@ public record AdminUserDetailResponseDto(
         Account account,
         Visits visits,
         Activity activity,
+        List<WeekActivity> weeklyActivity,
+        DigActions digActions,
         List<Writing> recentWritings,
         ReceivedReports reports,
         List<AdminAuditPageResponseDto.Item> auditLogs) {
@@ -44,8 +46,8 @@ public record AdminUserDetailResponseDto(
     public record Identity(SocialProvider provider, LocalDateTime linkedAt, LocalDateTime lastLoginAt) {
     }
 
-    // dates는 from~to(오늘 포함 30일) 안의 방문한 날. visitsSince는 서비스 전체 방문 기록이 시작된 날,
-    // 그보다 앞선 칸은 안 온 날이 아니라 기록 전
+    // dates는 from~to 안의 방문한 날. from은 이번 주를 포함한 26주의 첫 월요일, to는 오늘.
+    // visitsSince는 서비스 전체 방문 기록이 시작된 날, 그보다 앞선 칸은 안 온 날이 아니라 기록 전
     public record Visits(
             LocalDate lastVisitDate,
             LocalDate from,
@@ -63,6 +65,15 @@ public record AdminUserDetailResponseDto(
             long listens,
             long followers,
             long following) {
+    }
+
+    // 이번 주를 포함한 12주, 오래된 주부터. 주마다 새로 쓴 수(활동 합계와 같은 기준), 팔로워는 새로 생긴 수
+    public record WeekActivity(LocalDate weekStart, long reviews, long posts, long comments, long lists,
+            long listens, long followers) {
+    }
+
+    // 디깅 판단 기록의 곡마다 마지막 판단
+    public record DigActions(long save, long skip, long rate) {
     }
 
     // 삭제된 것도 포함. 댓글의 path는 부모 화면, 부모가 삭제되면 댓글도 deleted

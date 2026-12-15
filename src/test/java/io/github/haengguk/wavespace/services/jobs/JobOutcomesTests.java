@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
+import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.catalog.AlbumReleaseBackfillService.BackfillResult;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
@@ -24,6 +25,15 @@ class JobOutcomesTests {
         assertThat(failed.status()).isEqualTo(JobRunStatus.FAILED);
         assertThat(failed.summary()).isEqualTo("성공 0개, 실패 4개");
         assertThat(failed.result()).containsEntry("failedCharts", 4);
+    }
+
+    @Test
+    void 취향_이웃_계산은_사용자_수와_쌍_수를_남긴다() {
+        JobOutcome outcome = JobOutcomes.tasteNeighbors(new TasteNeighborSyncService.SyncResult(12, 30));
+
+        assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
+        assertThat(outcome.summary()).isEqualTo("점수가 있는 사용자 12명, 이웃 30쌍");
+        assertThat(outcome.result()).containsEntry("users", 12).containsEntry("pairs", 30);
     }
 
     @Test

@@ -35,6 +35,7 @@ public class ItunesResponseDto {
         private String collectionArtistName; // 컴필레이션이면 "Various Artists"처럼 곡 아티스트와 다름
         private String trackName;
         private String trackExplicitness;
+        private String collectionExplicitness; // explicit, notExplicit, cleaned(가사를 고친 판)
         private String artworkUrl100; // 100x100 앨범 이미지
         private String previewUrl; // 30초 미리듣기 주소
         private String trackViewUrl; // Apple 스토어 곡 페이지 주소
@@ -45,6 +46,7 @@ public class ItunesResponseDto {
         private Integer discNumber;
         private Integer trackCount; // 앨범 결과의 수록곡 수
         private String collectionViewUrl; // Apple 스토어 앨범 페이지 주소
+        private String copyright; // 앨범 결과의 저작권 표기. 예: "℗ 2021 EMA Recordings, under license to YG PLUS"
 
         // 내부 DB에서 채우는 통계
         private int reviewCount;

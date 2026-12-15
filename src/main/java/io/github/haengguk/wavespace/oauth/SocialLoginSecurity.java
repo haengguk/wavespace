@@ -4,7 +4,7 @@ import io.github.haengguk.wavespace.security.AuthCookies;
 import io.github.haengguk.wavespace.security.ClientIpResolver;
 import io.github.haengguk.wavespace.security.RateLimiter;
 import io.github.haengguk.wavespace.security.SignedTokenCodec;
-import io.github.haengguk.wavespace.services.LinkTicketStore;
+import io.github.haengguk.wavespace.services.SocialIntentStore;
 import io.github.haengguk.wavespace.services.SocialAuthService;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -47,10 +47,10 @@ public class SocialLoginSecurity {
             AuthCookies authCookies,
             RateLimiter rateLimiter,
             ClientIpResolver clientIpResolver,
-            LinkTicketStore linkTicketStore) {
+            SocialIntentStore socialIntentStore) {
         this.registrations = SocialClientRegistrations.repository(properties);
         this.authorizationRequests = new HttpCookieOAuth2AuthorizationRequestRepository(codec, socialCookies);
-        this.startFilter = new SocialStartFilter(rateLimiter, clientIpResolver, linkTicketStore, redirects,
+        this.startFilter = new SocialStartFilter(rateLimiter, clientIpResolver, socialIntentStore, socialCookies, redirects,
                 registrations);
         this.successHandler = new SocialLoginSuccessHandler(profileExtractor, socialAuthService, authCookies,
                 socialCookies, redirects);

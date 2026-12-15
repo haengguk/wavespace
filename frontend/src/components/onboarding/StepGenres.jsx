@@ -1,62 +1,117 @@
 import { useEffect, useState } from 'react'
-import { AudioWaveform, Clapperboard, Disc3, Glasses, Guitar, Heart, MicVocal, Music2, Piano, Radio, Sparkles, TreePine, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import api from '../../api/axios'
-import { Button, Card, ErrorNotice, Skeleton } from '../ui'
+import { Button, ErrorNotice, Skeleton } from '../ui'
+import { logError } from '../../utils/logError'
+import { fetchGenreCovers, fetchGenres, genreGradient, moodOf } from './genreMood'
 import { StepFrame } from './OnboardingLayout'
 
-const GENRE_ICONS = {
-    KPOP: Sparkles,
-    POP: MicVocal,
-    HIPHOP: Radio,
-    RNB: Glasses,
-    ROCK: Guitar,
-    ALTERNATIVE: Disc3,
-    ELECTRONIC: AudioWaveform,
-    BALLAD: Heart,
-    JAZZ: Music2,
-    CLASSICAL: Piano,
-    SOUNDTRACK: Clapperboard,
-    FOLK: TreePine,
+const GRID = 'grid grid-cols-2 gap-3 md:grid-cols-4'
+
+// 장르 무드 그라데이션 타일. 오른쪽 아래에 그 장르 인기 곡 커버 두 장을 기울여 얹고 타일 밖은 잘라 냄.
+// 고르면 살짝 커지며 검정 고리와 체크 배지(색만으로 구분하지 않도록 배지 모양도 바뀜)
+function GenreTile({ genre, on, covers, onToggle }) {
+    const { icon: Icon } = moodOf(genre.code)
+    const [front, back] = covers
+    return (
+        <li>
+            <button
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                onClick={onToggle}
+                style={{ backgroundImage: genreGradient(genre.code) }}
+                className={`relative block h-[104px] w-full overflow-hidden rounded-2xl text-left transition-[transform,box-shadow] duration-300 ease-[var(--mb-spring-pop)] sm:h-28 ${on ? 'scale-[1.02] ring-2 ring-mb-text' : 'ring-1 ring-black/[0.05] [@media(hover:hover)]:hover:scale-[1.01]'}`}
+            >
+                {/* 단추 안 내용은 기본으로 세로 가운데라 위에 못 박음. 아이콘은 체크 배지와 같은 줄, 이름은 그 아래 줄에서
+                    타일 폭을 다 써 1024px 4열(146px)에서도 '얼터너티브/인디'가 한 줄 */}
+                <Icon className="absolute left-3.5 top-3.5 z-[2] h-4 w-4 text-mb-text" aria-hidden="true" />
+                <span className="absolute inset-x-3.5 top-[38px] z-[2] truncate text-title font-bold leading-tight text-mb-text">
+                    {genre.label}
+                </span>
+                {front && (
+                    <span aria-hidden="true" className="absolute -bottom-4 right-1.5 flex items-end">
+                        {back && (
+                            <img
+                                src={back.replace('100x100', '200x200')}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="h-12 w-12 -rotate-6 translate-x-5 rounded-lg object-cover shadow-lg sm:h-14 sm:w-14"
+                            />
+                        )}
+                        <img
+                            src={front.replace('100x100', '200x200')}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="relative h-14 w-14 rotate-6 rounded-lg object-cover shadow-lg sm:h-16 sm:w-16"
+                        />
+                    </span>
+                )}
+                <span
+                    aria-hidden="true"
+                    className={`absolute right-2.5 top-2.5 z-[2] flex h-6 w-6 items-center justify-center rounded-full transition-colors duration-200 ${on ? 'bg-mb-text text-white' : 'bg-white/70 ring-1 ring-black/15'}`}
+                >
+                    {on && <Check key="on" className="mb-pop h-3.5 w-3.5" strokeWidth={3} />}
+                </span>
+            </button>
+        </li>
+    )
 }
 
-export default function StepGenres({ me, updateMe, saveRef }) {
+export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep = false, onGlow }) {
     const [genres, setGenres] = useState([])
     const [state, setState] = useState('loading')
     const [retryKey, setRetryKey] = useState(0)
     const [selected, setSelected] = useState(() => new Set(me.preferredGenres || []))
+    const [covers, setCovers] = useState({})
 
     useEffect(() => {
         let active = true
-        api.get('/api/genres/preferred')
-            .then((response) => {
+        fetchGenres()
+            .then((list) => {
                 if (!active) return
-                setGenres(response.data)
+                setGenres(list)
                 setState('ready')
+                list.forEach((genre) => {
+                    fetchGenreCovers(genre.code).then((urls) => {
+                        if (active) setCovers((prev) => ({ ...prev, [genre.code]: urls }))
+                    })
+                })
             })
             .catch((error) => {
-                console.error('장르 목록을 불러오지 못했습니다.', error)
+                logError('장르 목록을 불러오지 못했습니다.', error)
                 if (active) setState('error')
             })
         return () => { active = false }
     }, [retryKey])
 
     useEffect(() => {
+        if (dirtyRef) {
+            const initial = new Set(me.preferredGenres || [])
+            dirtyRef.current = selected.size !== initial.size || [...selected].some((code) => !initial.has(code))
+        }
         saveRef.current = async () => {
             if (state !== 'ready') return
             const codes = genres.map((genre) => genre.code).filter((code) => selected.has(code))
             const response = await api.put('/api/users/me/genres', { genres: codes })
             updateMe({ preferredGenres: response.data.genres })
         }
-        return () => { saveRef.current = null }
+        return () => {
+            saveRef.current = null
+            if (dirtyRef) dirtyRef.current = false
+        }
     })
 
+    // 광원은 가장 최근에 고른 장르 색, 다른 한쪽은 그 앞에 고른 장르 색. 다 풀면 기본 광원으로
     const toggle = (code) => {
-        setSelected((prev) => {
-            const next = new Set(prev)
-            if (next.has(code)) next.delete(code)
-            else next.add(code)
-            return next
-        })
+        const next = new Set(selected)
+        if (next.has(code)) next.delete(code)
+        else next.add(code)
+        setSelected(next)
+        const order = [...next].reverse()
+        onGlow?.(order.length > 0 ? [moodOf(order[0]).glow, moodOf(order[1] ?? order[0]).glow] : null)
     }
 
     const retry = () => {
@@ -67,51 +122,35 @@ export default function StepGenres({ me, updateMe, saveRef }) {
     return (
         <StepFrame
             title="좋아하는 장르를 골라 주세요"
-            description="고른 장르의 곡을 다음 단계에서 먼저 보여 드려요. 여러 개 골라도 돼요."
+            description={singleStep
+                ? '고른 장르는 디깅과 음악 추천에 반영됩니다. 여러 개를 고를 수 있습니다.'
+                : '고른 장르의 곡을 다음 단계에서 먼저 보여 드립니다. 여러 개를 고를 수 있습니다.'}
             aside={<p aria-live="polite" className="text-title font-semibold text-mb-text">{selected.size}개 선택됨</p>}
         >
-            <Card className="p-3 sm:p-4">
-                {state === 'loading' && (
-                    <div aria-busy="true" className="space-y-2">
-                        {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} height={64} borderRadius={12} />)}
-                    </div>
-                )}
-                {state === 'error' && (
-                    <div className="flex items-center gap-2 p-2">
-                        <ErrorNotice>장르 목록을 불러오지 못했어요.</ErrorNotice>
-                        <Button variant="ghost" className="px-3" onClick={retry}>다시 시도</Button>
-                    </div>
-                )}
-                {state === 'ready' && (
-                    <ul aria-label="장르" className="space-y-2">
-                        {genres.map((genre) => {
-                            const Icon = GENRE_ICONS[genre.code] || Music2
-                            const on = selected.has(genre.code)
-                            return (
-                                <li key={genre.code}>
-                                    <button
-                                        type="button"
-                                        role="checkbox"
-                                        aria-checked={on}
-                                        onClick={() => toggle(genre.code)}
-                                        className={`flex h-16 w-full items-center gap-4 rounded-lg px-3 text-left transition-colors duration-[var(--mb-dur-2)] ${on ? 'bg-mb-accent-soft' : 'hover:bg-mb-surface-2'}`}
-                                    >
-                                        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-[var(--mb-dur-2)] ${on ? 'bg-mb-accent text-white' : 'bg-mb-surface-2 text-mb-text-2'}`}>
-                                            <Icon key={on ? 'on' : 'off'} className={`h-5 w-5 ${on ? 'mb-pop' : ''}`} aria-hidden="true" />
-                                        </span>
-                                        <span className="min-w-0 flex-1 truncate text-base font-semibold text-mb-text">{genre.label}</span>
-                                        {on && (
-                                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-mb-surface text-mb-text-2" aria-hidden="true">
-                                                <X className="h-3.5 w-3.5" />
-                                            </span>
-                                        )}
-                                    </button>
-                                </li>
-                            )
-                        })}
-                    </ul>
-                )}
-            </Card>
+            {state === 'loading' && (
+                <div aria-busy="true" className={GRID}>
+                    {Array.from({ length: 12 }, (_, index) => <Skeleton key={index} height={112} borderRadius={16} />)}
+                </div>
+            )}
+            {state === 'error' && (
+                <div className="flex items-center gap-2">
+                    <ErrorNotice>장르 목록을 불러오지 못했습니다.</ErrorNotice>
+                    <Button variant="ghost" className="px-3" onClick={retry}>다시 시도</Button>
+                </div>
+            )}
+            {state === 'ready' && (
+                <ul aria-label="장르" className={GRID}>
+                    {genres.map((genre) => (
+                        <GenreTile
+                            key={genre.code}
+                            genre={genre}
+                            on={selected.has(genre.code)}
+                            covers={covers[genre.code] || []}
+                            onToggle={() => toggle(genre.code)}
+                        />
+                    ))}
+                </ul>
+            )}
         </StepFrame>
     )
 }

@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.exceptions.ApiErrorWriter;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.oauth.SocialLoginSecurity;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +34,7 @@ public class SecurityConfig {
 
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
+    private final EmailVerificationPolicy emailVerificationPolicy;
     private final Clock clock;
 
     private final ObjectProvider<SocialLoginSecurity> socialLoginSecurity;
@@ -41,11 +43,13 @@ public class SecurityConfig {
     public SecurityConfig(
             JwtUtil jwtUtil,
             UserRepository userRepository,
+            EmailVerificationPolicy emailVerificationPolicy,
             Clock clock,
             ObjectProvider<SocialLoginSecurity> socialLoginSecurity,
             @Value("${app.cors.allowed-origin-patterns}") List<String> allowedOriginPatterns) {
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
+        this.emailVerificationPolicy = emailVerificationPolicy;
         this.clock = clock;
         this.socialLoginSecurity = socialLoginSecurity;
         this.allowedOriginPatterns = validateOriginPatterns(allowedOriginPatterns);
@@ -147,8 +151,10 @@ public class SecurityConfig {
 
         http.addFilterBefore(new CookieOriginFilter(allowedOriginPatterns),
                 UsernamePasswordAuthenticationFilter.class);
-        http.addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userRepository, clock),
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userRepository, emailVerificationPolicy, clock),
                 UsernamePasswordAuthenticationFilter.class);
+        // 같은 위치에 등록한 필터는 등록 순서대로 실행되므로 JWT 인증 뒤에 판단
+        http.addFilterBefore(new EmailVerificationGateFilter(), UsernamePasswordAuthenticationFilter.class);
 
         // 소셜 로그인 키가 없으면 빈이 없어 OAuth 경로 자체가 만들어지지 않음
         SocialLoginSecurity socialLogin = socialLoginSecurity.getIfAvailable();

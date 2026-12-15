@@ -18,12 +18,14 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.ResourceAccessException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,7 +114,32 @@ class ArtistSimilarSyncIntegrationTests {
         assertThat(registered.getMusicbrainzId()).isEqualTo(newMbid);
         assertThat(registered.getMbidSource()).isEqualTo(MbidSource.MUSICBRAINZ_URL);
         // 사진을 아직 모르는 연결 대상은 사진 즉시 수집으로
-        verify(imageOnDemand, times(2)).request(any(Artist.class));
+        verify(imageOnDemand, times(2)).requestLinked(any(Artist.class));
+        verify(imageOnDemand, never()).request(any(Artist.class));
+    }
+
+    @Test
+    void 새_아티스트를_등록할_때마다_iTunes_호출_간격을_다시_묻는다() {
+        Artist main = artist("기준 가수", mbid());
+        Artist known = artist("아는 가수", mbid());
+        String firstMbid = mbid();
+        String secondMbid = mbid();
+        when(listenBrainzClient.findSimilarArtists(main.getMusicbrainzId())).thenReturn(List.of(
+                new SimilarArtist(known.getMusicbrainzId(), "Known", 90),
+                new SimilarArtist(firstMbid, "First", 80),
+                new SimilarArtist(secondMbid, "Second", 70)));
+        when(musicBrainzClient.findAppleMusicArtistIds(firstMbid)).thenReturn(List.of(newId()));
+        when(musicBrainzClient.findAppleMusicArtistIds(secondMbid)).thenReturn(List.of(newId()));
+        when(artistResolver.registerFromItunes(anyString(), any())).thenReturn(Optional.empty());
+        AtomicInteger asked = new AtomicInteger();
+
+        assertThat(syncService.syncArtist(main.getId(), () -> {
+            asked.incrementAndGet();
+            return Duration.ZERO;
+        })).isTrue();
+
+        assertThat(asked).hasValue(2);
+        verify(artistResolver, times(2)).registerFromItunes(anyString(), any());
     }
 
     @Test

@@ -12,11 +12,9 @@ vi.mock('../../utils/media', () => ({
 const props = {
     username: 'wave_fan',
     avatarPath: 'avatars/1/a.jpg',
+    cover: null,
     bio: '',
-    followerCount: 0,
-    followingCount: 0,
-    onOpenFollow: vi.fn(),
-    stats: [{ label: '리뷰', value: 0 }],
+    stats: [{ key: 'reviews', label: '리뷰', value: 0, onClick: vi.fn() }],
     action: null,
 }
 
@@ -31,8 +29,41 @@ describe('ProfileHeader', () => {
         expect(screen.queryByRole('heading', { name: '프로필 사진 바꾸기' })).not.toBeInTheDocument()
     })
 
-    it('다른 사람 프로필의 아바타는 단추가 아님', () => {
+    it('숫자를 누르면 그 숫자의 동작을 하고, 값을 모르면 —로 보임', async () => {
+        const onFollowers = vi.fn()
+        const stats = [
+            { key: 'reviews', label: '리뷰', value: null, onClick: vi.fn() },
+            { key: 'followers', label: '팔로워', value: 12, onClick: onFollowers },
+        ]
+        const { events } = renderWithProviders(<ProfileHeader {...props} stats={stats} />)
+
+        expect(screen.getByRole('button', { name: /리뷰/ })).toHaveTextContent('—')
+        await events.click(screen.getByRole('button', { name: /팔로워/ }))
+        expect(onFollowers).toHaveBeenCalledTimes(1)
+    })
+
+    it('소개가 없으면 안내 문구 없이 비움', () => {
+        const { rerender } = renderWithProviders(<ProfileHeader {...props} bio="밤에 듣는 음악" />)
+        expect(screen.getByText('밤에 듣는 음악')).toBeInTheDocument()
+
+        rerender(<ProfileHeader {...props} bio="" />)
+        expect(screen.queryByText(/소개/)).toBeNull()
+    })
+
+    it('본인 프로필은 이름 옆 톱니바퀴로 설정 메뉴를 엶', async () => {
+        const onEdit = vi.fn()
+        const { events } = renderWithProviders(<ProfileHeader {...props} settings={[{ key: 'edit', label: '소개 수정', onSelect: onEdit }]} />)
+
+        await events.click(screen.getByRole('button', { name: '설정 메뉴' }))
+        await events.click(screen.getByRole('menuitem', { name: '소개 수정' }))
+
+        expect(onEdit).toHaveBeenCalledTimes(1)
+    })
+
+    it('다른 사람 프로필의 아바타는 단추가 아니고 톱니바퀴도 없음', () => {
         renderWithProviders(<ProfileHeader {...props} />)
+
+        expect(screen.queryByRole('button', { name: '설정 메뉴' })).not.toBeInTheDocument()
 
         expect(screen.queryByRole('button', { name: '프로필 사진 바꾸기' })).not.toBeInTheDocument()
     })

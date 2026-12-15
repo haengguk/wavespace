@@ -125,6 +125,7 @@ public class AdminStatsRepository {
     public HandlingTime reportHandlingTime(LocalDateTime start, LocalDateTime end) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*) AS handled,
+                       COUNT(*) FILTER (WHERE g.handled_at - g.first_at <= INTERVAL '24 hours') AS within_day,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (g.handled_at - g.first_at)))
                            AS median_seconds
                 FROM (SELECT handled_at, MIN(created_at) AS first_at FROM reports
@@ -132,8 +133,42 @@ public class AdminStatsRepository {
                       GROUP BY target_type, target_id, handled_at) g
                 """, range(start, end), (rs, rowNum) -> {
             double median = rs.getDouble("median_seconds");
-            return new HandlingTime(rs.getLong("handled"), rs.wasNull() ? null : median);
+            Double medianSeconds = rs.wasNull() ? null : median;
+            return new HandlingTime(rs.getLong("handled"), medianSeconds, rs.getLong("within_day"));
         });
+    }
+
+    // at 시각에 처리 대기였던 신고 건. 처리 시각이 없는 처리 완료 행은 대기로 보지 않음
+    public long countPendingReportsAt(LocalDateTime at) {
+        return queryLong("""
+                SELECT COUNT(*) FROM reports
+                WHERE created_at < :at AND (status = 'RECEIVED' OR handled_at >= :at)
+                """, new MapSqlParameterSource("at", at));
+    }
+
+    // 기간 안에 처리한 신고 건. 숨김이 아닌 처리는 모두 기각
+    public HandledReports countReportsHandled(LocalDateTime start, LocalDateTime end) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FILTER (WHERE action = 'HIDE') AS hidden,
+                       COUNT(*) FILTER (WHERE action IS DISTINCT FROM 'HIDE') AS dismissed
+                FROM reports WHERE handled_at >= :start AND handled_at < :end
+                """, range(start, end), (rs, rowNum) -> new HandledReports(rs.getLong("hidden"),
+                rs.getLong("dismissed")));
+    }
+
+    // 사유별 버킷 시작 날짜별 접수 건. 0인 버킷은 빠지므로 채우기는 호출한 쪽에서
+    public Map<String, Map<LocalDate, Long>> countReportsByReasonBucket(LocalDateTime start, LocalDateTime end,
+            boolean weekly) {
+        Map<String, Map<LocalDate, Long>> counts = new HashMap<>();
+        jdbc.query("""
+                SELECT reason, CAST(date_trunc(CAST(:unit AS text), created_at) AS DATE) AS bucket, COUNT(*) AS n
+                FROM reports WHERE created_at >= :start AND created_at < :end
+                GROUP BY 1, 2
+                """, range(start, end).addValue("unit", weekly ? "week" : "day"), rs -> {
+            counts.computeIfAbsent(rs.getString("reason"), reason -> new HashMap<>())
+                    .put(rs.getObject("bucket", LocalDate.class), rs.getLong("n"));
+        });
+        return counts;
     }
 
     public Map<String, Long> countReviewTargets(LocalDateTime start, LocalDateTime end) {
@@ -174,31 +209,49 @@ public class AdminStatsRepository {
                 """, new MapSqlParameterSource("limit", limit));
     }
 
-    // 기간 안 가입자(이후 탈퇴 포함)의 첫 행동. 재방문은 가입 다음 날부터 7일 창이 끝났고
-    // 그 창 전체에 방문 기록이 있는 가입자만 분모로 셈
-    public FirstActions firstActions(LocalDateTime start, LocalDateTime end, LocalDate today,
-            LocalDate visitsSince) {
+    // 기간 안 가입자(이후 탈퇴 포함)의 깔때기. 단계 조건을 회원마다 한 번씩만 따져 놓고 앞 단계 조건을 누적해 셈.
+    // 재방문은 가입 다음 날부터 7일 창이 끝났고 그 창 전체에 방문 기록이 있는 가입자만 대상
+    public Funnel funnel(LocalDateTime start, LocalDateTime end, LocalDate today, LocalDate visitsSince) {
         MapSqlParameterSource params = range(start, end)
                 .addValue("today", today)
                 // 기록이 없으면 조건이 거짓이 되도록 오늘 다음 날
                 .addValue("visitsSince", visitsSince == null ? today.plusDays(1) : visitsSince);
         return jdbc.queryForObject("""
                 SELECT COUNT(*) AS signups,
-                       COUNT(*) FILTER (WHERE u.onboarded_at IS NOT NULL) AS onboarded,
-                       COUNT(*) FILTER (WHERE EXISTS (
-                           SELECT 1 FROM reviews r WHERE r.user_id = u.id AND r.deleted_at IS NULL)) AS rated,
-                       COUNT(*) FILTER (WHERE EXISTS (
-                           SELECT 1 FROM follows f WHERE f.follower_id = u.id)) AS followed,
-                       COUNT(*) FILTER (WHERE CAST(u.created_at AS DATE) + 7 <= :today
-                           AND CAST(u.created_at AS DATE) + 1 >= :visitsSince) AS return_eligible,
-                       COUNT(*) FILTER (WHERE CAST(u.created_at AS DATE) + 7 <= :today
-                           AND CAST(u.created_at AS DATE) + 1 >= :visitsSince
-                           AND EXISTS (SELECT 1 FROM user_daily_visits v WHERE v.user_id = u.id
+                       COUNT(*) FILTER (WHERE verified) AS verified,
+                       COUNT(*) FILTER (WHERE verified AND onboarded) AS onboarded,
+                       COUNT(*) FILTER (WHERE verified AND onboarded AND rated) AS rated,
+                       COUNT(*) FILTER (WHERE verified AND onboarded AND rated AND followed) AS followed,
+                       COUNT(*) FILTER (WHERE verified AND onboarded AND rated AND followed AND eligible)
+                           AS return_eligible,
+                       COUNT(*) FILTER (WHERE verified AND onboarded AND rated AND followed AND eligible AND returned)
+                           AS returned
+                FROM (
+                    SELECT (u.signup_method <> 'PASSWORD' OR u.email_verified_at IS NOT NULL) AS verified,
+                           u.onboarded_at IS NOT NULL AS onboarded,
+                           EXISTS (SELECT 1 FROM reviews r WHERE r.user_id = u.id AND r.deleted_at IS NULL) AS rated,
+                           EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id) AS followed,
+                           (CAST(u.created_at AS DATE) + 7 <= :today
+                               AND CAST(u.created_at AS DATE) + 1 >= :visitsSince) AS eligible,
+                           EXISTS (SELECT 1 FROM user_daily_visits v WHERE v.user_id = u.id
                                AND v.visit_date BETWEEN CAST(u.created_at AS DATE) + 1
-                                                    AND CAST(u.created_at AS DATE) + 7)) AS returned
-                FROM users u WHERE u.created_at >= :start AND u.created_at < :end
-                """, params, (rs, rowNum) -> new FirstActions(rs.getLong("signups"), rs.getLong("onboarded"),
-                rs.getLong("rated"), rs.getLong("followed"), rs.getLong("return_eligible"), rs.getLong("returned")));
+                                                    AND CAST(u.created_at AS DATE) + 7) AS returned
+                    FROM users u WHERE u.created_at >= :start AND u.created_at < :end
+                ) s
+                """, params, (rs, rowNum) -> new Funnel(rs.getLong("signups"), rs.getLong("verified"),
+                rs.getLong("onboarded"), rs.getLong("rated"), rs.getLong("followed"), rs.getLong("return_eligible"),
+                rs.getLong("returned")));
+    }
+
+    // 평가·리뷰·글·댓글을 ISO 요일(월 1 ~ 일 7)과 시로 묶음. 0인 칸은 빠지므로 채우기는 호출한 쪽에서
+    public List<HourCount> countActivityByWeekdayHour(LocalDateTime start, LocalDateTime end) {
+        String relation = Source.REVIEWS.relation + " UNION ALL " + Source.POSTS.relation
+                + " UNION ALL " + Source.COMMENTS.relation;
+        return jdbc.query("SELECT CAST(EXTRACT(ISODOW FROM s.at) AS INT) AS dow, "
+                        + "CAST(EXTRACT(HOUR FROM s.at) AS INT) AS hour, COUNT(*) AS n FROM (" + relation + ") s "
+                        + "WHERE s.at >= :start AND s.at < :end GROUP BY 1, 2",
+                range(start, end),
+                (rs, rowNum) -> new HourCount(rs.getInt("dow"), rs.getInt("hour"), rs.getLong("n")));
     }
 
     public List<ActiveMember> mostActiveMembers(LocalDateTime start, LocalDateTime end, int limit) {
@@ -271,11 +324,17 @@ public class AdminStatsRepository {
     public record MemberCounts(long total, long suspended, long withdrawnInRange) {
     }
 
-    public record HandlingTime(long handledTargets, Double medianSeconds) {
+    public record HandlingTime(long handledTargets, Double medianSeconds, long withinDay) {
     }
 
-    public record FirstActions(long signups, long onboarded, long rated, long followed, long returnEligible,
+    public record HandledReports(long hidden, long dismissed) {
+    }
+
+    public record Funnel(long signups, long verified, long onboarded, long rated, long followed, long returnEligible,
             long returned) {
+    }
+
+    public record HourCount(int isoDayOfWeek, int hour, long count) {
     }
 
     public record ActiveMember(long id, String username, long activityCount) {

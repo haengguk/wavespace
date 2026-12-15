@@ -52,7 +52,44 @@ class FlywayPostgreSqlIntegrationTests {
 
         assertThat(success).isEqualTo(37);
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("45");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("55");
+    }
+
+    @Test
+    void 외부_API_사용량은_하루_API마다_한_행이고_정해진_API와_0_이상만_받는다() {
+        jdbcTemplate.update("INSERT INTO external_api_usage (day, provider, calls) VALUES (DATE '2026-12-01', 'SETLIST_FM', 3)");
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO external_api_usage (day, provider) VALUES (DATE '2026-12-01', 'SETLIST_FM')"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> jdbcTemplate.update(
+                "INSERT INTO external_api_usage (day, provider) VALUES (DATE '2026-12-01', 'ITUNES')"))
+                .hasMessageContaining("ck_external_api_usage_provider");
+        assertThatCode(() -> jdbcTemplate.update(
+                "INSERT INTO external_api_usage (day, provider, blocked) VALUES (DATE '2026-12-02', 'SETLIST_FM', -1)"))
+                .hasMessageContaining("ck_external_api_usage_counts");
+        jdbcTemplate.update("DELETE FROM external_api_usage");
+    }
+
+    @Test
+    void 아티스트_레이블은_아티스트_종류_이름마다_하나이고_새_MBID_출처와_디깅_출처를_받는다() {
+        jdbcTemplate.update("INSERT INTO artists (itunes_artist_id, name) VALUES (947001, '레이블 가수')");
+        Long artistId = jdbcTemplate.queryForObject("SELECT id FROM artists WHERE itunes_artist_id = 947001",
+                Long.class);
+
+        assertThat(uniqueConstraintsOf("artist_labels")).containsExactly("artist_labels:artist_id,kind,normalized");
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO artist_labels (artist_id, kind, name, normalized) VALUES (?, 'OWNER', '레이블', '레이블')
+                """, artistId)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> jdbcTemplate.update("""
+                UPDATE artists SET musicbrainz_id = 'mbid-947001', mbid_source = 'MUSICBRAINZ_NAME',
+                                   labels_checked_at = now()
+                WHERE id = ?
+                """, artistId)).doesNotThrowAnyException();
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_dig_feedback_source'
+                """, String.class)).contains("LABEL_MATE", "FAN_RATING");
+        jdbcTemplate.update("DELETE FROM artists WHERE id = ?", artistId);
     }
 
     @Test
@@ -192,6 +229,15 @@ class FlywayPostgreSqlIntegrationTests {
         assertThat(isPrivate.get("data_type")).isEqualTo("boolean");
         assertThat(isPrivate.get("column_default")).isEqualTo("false");
         assertThat(pinnedNullable).isEqualTo("YES");
+
+        Map<String, Object> bannerKey = jdbcTemplate.queryForMap("""
+                SELECT is_nullable, data_type, character_maximum_length
+                FROM information_schema.columns
+                WHERE table_name = 'lists' AND column_name = 'banner_key'
+                """);
+        assertThat(bannerKey.get("is_nullable")).isEqualTo("YES");
+        assertThat(bannerKey.get("data_type")).isEqualTo("character varying");
+        assertThat(((Number) bannerKey.get("character_maximum_length")).intValue()).isEqualTo(255);
     }
 
     @Test

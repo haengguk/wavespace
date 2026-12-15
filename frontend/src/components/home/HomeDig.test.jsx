@@ -1,0 +1,80 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { renderWithProviders } from '../../test/render'
+import HomeDig from './HomeDig'
+
+const SONGS = [
+    { itunesTrackId: 1, title: 'Ditto', artist: 'NewJeans', imageUrl: 'https://example.test/1/100x100bb.jpg' },
+    { itunesTrackId: 2, title: 'Gravity', artist: 'DAY6', imageUrl: 'https://example.test/2/100x100bb.jpg' },
+    { itunesTrackId: 3, title: 'Nan Chun', artist: 'SE SO NEON', imageUrl: null },
+]
+const READY = { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 9, saved: 4, rated: 1, songs: SONGS }
+const DONE = { status: 'DONE', weekStart: '2026-12-07', total: 15, remaining: 0, saved: 4, rated: 1, songs: SONGS }
+const NONE = { status: 'NONE', weekStart: null, total: null, remaining: null, saved: null, rated: null, songs: null }
+
+const renderDig = (data, { state = 'ready', compact = false } = {}) => renderWithProviders(<HomeDig summary={{ state, data }} compact={compact} />)
+const section = (title) => screen.getByRole('heading', { name: title }).closest('section')
+
+describe('HomeDig', () => {
+    it('남은 곡이 있으면 남은 수와 다음 곡, 이어서 듣기를 보여 줌', () => {
+        renderDig(READY)
+
+        const dig = section('이번 주 디깅')
+        expect(within(dig).getByText('15곡 중 9곡이 남았습니다.')).toBeInTheDocument()
+        expect(within(dig).getByText('Ditto · NewJeans')).toBeInTheDocument()
+        expect(within(dig).getByRole('link', { name: '이어서 듣기' })).toHaveAttribute('href', '/dig/weekly')
+    })
+
+    it('아직 한 곡도 판단하지 않았으면 디깅 시작', () => {
+        renderDig({ ...READY, remaining: 15 })
+        expect(screen.getByRole('link', { name: '디깅 시작' })).toHaveAttribute('href', '/dig/weekly')
+    })
+
+    it('모두 들었으면 결과를 적고 내 취향 디깅으로 보냄', () => {
+        renderDig(DONE)
+
+        const dig = section('이번 주 디깅')
+        expect(within(dig).getByText('이번 주 디깅을 모두 들었습니다.')).toBeInTheDocument()
+        expect(within(dig).getByText('15곡 중 4곡을 담고 1곡을 평가했습니다.')).toBeInTheDocument()
+        expect(within(dig).queryByText('다음 곡')).toBeNull()
+        expect(within(dig).getByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
+    })
+
+    it.each([
+        ['묶음이 없으면', NONE, 'ready'],
+        ['요약을 읽지 못하면', null, 'error'],
+    ])('%s 고정 안내를 보여 줌', (_, data, state) => {
+        renderDig(data, { state })
+
+        const dig = section('디깅')
+        expect(within(dig).getByText('모르는 곡을 30초씩 듣고 넘기거나 담아 보세요.')).toBeInTheDocument()
+        expect(within(dig).getByRole('link', { name: '디깅 시작' })).toHaveAttribute('href', '/dig')
+    })
+
+    it('좁은 화면은 다음 곡과 남은 수를 담은 줄 전체가 링크 하나', () => {
+        renderDig(READY, { compact: true })
+
+        const link = within(section('이번 주 디깅')).getByRole('link')
+        expect(link).toHaveAttribute('href', '/dig/weekly')
+        expect(link).toHaveTextContent('Ditto · NewJeans')
+        expect(link).toHaveTextContent('이번 주 디깅 · 9곡 남음')
+        expect(link).toHaveTextContent('이어서 듣기')
+    })
+
+    it.each([
+        ['다 들은', DONE, '모두 들었습니다', '더 디깅하기', '/dig'],
+        ['묶음이 없는', NONE, '모르는 곡을 30초씩 들어 보세요', '디깅 시작', '/dig'],
+    ])('좁은 화면의 %s 상태', (_, data, text, action, to) => {
+        renderDig(data, { compact: true })
+
+        const link = screen.getByRole('link')
+        expect(link).toHaveTextContent(text)
+        expect(link).toHaveTextContent(action)
+        expect(link).toHaveAttribute('href', to)
+    })
+
+    it('요약에 곡이 없는 옛 응답이어도 남은 수는 보여 줌', () => {
+        renderDig({ ...READY, songs: undefined })
+        expect(screen.getByText('15곡 중 9곡이 남았습니다.')).toBeInTheDocument()
+    })
+})

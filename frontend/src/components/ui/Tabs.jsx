@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { pointerFocusProps } from './pointerFocus'
 import { tabId } from './tabIds'
 
 function measure(tab, list, underline) {
@@ -8,9 +9,11 @@ function measure(tab, list, underline) {
     return { x: tab.offsetLeft, y: tab.offsetTop, width: tab.offsetWidth, height: tab.offsetHeight }
 }
 
-// variant "underline": 상세 화면 탭, "segment": 정렬·카테고리 같은 묶음 선택.
-// fill은 underline 탭이 줄을 나눠 가짐(SEED 기준 탭 5개 이하일 때)
-export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, className = '' }) {
+// variant "underline": 목록·프로필 탭, "segment": 곡·앨범 상세 탭과 묶음 선택.
+// fill: true는 모든 폭에서 균등 분할, "mobile"은 모바일(<md)만 균등 분할하고 데스크톱은 콘텐츠 폭 유지
+// size "lg"는 상세 화면 세그먼트(칸 높이 34px, 좌우 22px)
+// 항목의 count는 라벨 옆 뮤트 숫자. 0이거나 아직 모르면 생략
+export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, size = 'md', className = '' }) {
     const refs = useRef([])
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
@@ -18,7 +21,10 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     const previousIndexRef = useRef(-1)
     const placedRef = useRef('')
     const activeIndexRef = useRef(-1)
+    const [fadeRight, setFadeRight] = useState(false)
     const underline = variant !== 'segment'
+    const fullFill = fill === true
+    const mobileFill = fill === 'mobile'
     const activeIndex = items.findIndex((item) => item.key === value)
 
     // 표시자는 하나의 요소다. 첫 배치와 크기 변화에는 전환을 끄고, 탭이 바뀔 때만 진행 방향을 정해 스프링으로 옮긴다.
@@ -60,20 +66,42 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
         activeIndexRef.current = activeIndex
         placeRef.current = place
         place(true)
+        if (underline && list.scrollWidth > list.clientWidth) {
+            const tab = refs.current[activeIndex]
+            if (tab) {
+                const tabLeft = tab.offsetLeft
+                const tabRight = tabLeft + tab.offsetWidth
+                if (tabLeft < list.scrollLeft) list.scrollLeft = tabLeft
+                else if (tabRight > list.scrollLeft + list.clientWidth) list.scrollLeft = tabRight - list.clientWidth
+            }
+        }
     }, [activeIndex, underline, items])
 
-    // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 배치가 그대로면 진행 중인 전환을 끊지 않는다.
+    // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 가로 스크롤 가능 시 오른쪽 페이드 힌트 갱신
     useEffect(() => {
         const list = listRef.current
         if (!list) return undefined
+        const updateFade = () => {
+            if (!underline) {
+                setFadeRight(false)
+                return
+            }
+            setFadeRight(list.scrollWidth - list.clientWidth - list.scrollLeft > 4)
+        }
+        updateFade()
         const observer = new ResizeObserver(() => {
+            updateFade()
             const tab = refs.current[activeIndexRef.current]
             if (!tab) return
             if (JSON.stringify(measure(tab, list, underline)) !== placedRef.current) placeRef.current?.(false)
         })
         observer.observe(list)
         refs.current.forEach((tab) => tab && observer.observe(tab))
-        return () => observer.disconnect()
+        list.addEventListener('scroll', updateFade, { passive: true })
+        return () => {
+            observer.disconnect()
+            list.removeEventListener('scroll', updateFade)
+        }
     }, [underline, items])
 
     const handleKeyDown = (event, index) => {
@@ -87,25 +115,34 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
         refs.current[next]?.focus()
     }
 
-    // fill은 끝 탭이 줄 끝에 붙어 밑줄 스프링이 넘치는 순간 가로 스크롤바가 잠깐 생김. 탭이 줄을 나눠 가져 스크롤이 필요 없으므로 잘라냄
+    // fill도 360px·200% 확대처럼 칸이 글자보다 좁아지면 자르지 않고 가로로 넘김. 스크롤바를 숨겨 밑줄 스프링이 끝을 넘는 순간에도 막대가 보이지 않음
+    const segmentWidth = fullFill ? 'flex w-full' : mobileFill ? 'flex w-full md:inline-flex md:w-auto' : 'inline-flex'
     const wrapper = variant === 'segment'
-        ? 'relative inline-flex gap-1 rounded-lg bg-mb-surface-2 p-1'
-        : `relative flex ${fill ? 'overflow-hidden' : 'overflow-x-auto'} border-b border-mb-border`
+        ? `relative ${segmentWidth} gap-1 rounded-[10px] bg-mb-surface-2 p-1`
+        : `relative flex overflow-x-auto mb-scrollbar-none ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
 
     return (
-        <div ref={listRef} role="tablist" aria-label={label} className={`${wrapper} ${className}`}>
+        <div ref={listRef} role="tablist" aria-label={label} {...(variant === 'segment' ? pointerFocusProps : {})} className={`${wrapper} ${className}`}>
             {variant === 'segment' && (
                 <span
                     ref={indicatorRef}
                     aria-hidden="true"
-                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-md bg-mb-surface opacity-0"
+                    className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-lg bg-mb-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_8px_-2px_rgba(0,0,0,0.08)] opacity-0"
                 />
             )}
             {items.map((item, index) => {
                 const active = item.key === value
+                // fill 칸은 똑같이 나누되 글자 폭 아래로는 줄지 않음
+                const underlineSize = fullFill
+                    ? 'min-w-fit flex-1 whitespace-nowrap px-1 sm:px-2'
+                    : mobileFill
+                        ? 'min-w-fit flex-1 whitespace-nowrap px-1 md:flex-none md:shrink-0 md:px-5'
+                        : 'shrink-0 px-4'
+                // 휴대폰에서 폭을 채우는 칸은 좌우 여백을 줄여 320px에서도 넘치지 않게
+                const segmentSize = `${size === 'lg' ? `h-[34px] ${mobileFill ? 'px-2 md:px-[22px]' : 'px-[22px]'}` : 'px-4 py-1.5'} ${fullFill ? 'flex-1' : mobileFill ? 'flex-1 md:flex-none' : ''}`
                 const style = variant === 'segment'
-                    ? `relative rounded-md px-4 py-1.5 text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
-                    : `${fill ? 'min-w-0 flex-1 whitespace-nowrap px-1 sm:px-2' : 'shrink-0 px-4'} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                    ? `relative whitespace-nowrap rounded-lg ${segmentSize} text-sm font-semibold before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`
+                    : `${underlineSize} py-3 text-title font-semibold ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
                 return (
                     <button
                         key={item.key}
@@ -121,6 +158,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                         className={`transition-colors focus-visible:outline-offset-[-2px] ${style}`}
                     >
                         {item.label}
+                        {item.count > 0 && <span className="font-medium tabular-nums text-mb-text-2">{` ${item.count.toLocaleString()}`}</span>}
                     </button>
                 )
             })}
@@ -128,7 +166,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 <span
                     ref={indicatorRef}
                     aria-hidden="true"
-                    className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[3px] bg-mb-accent opacity-0"
+                    className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[2px] bg-mb-accent opacity-0"
                 />
             )}
         </div>

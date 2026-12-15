@@ -6,9 +6,9 @@ import SocialLoginButtons from '../components/auth/SocialLoginButtons'
 import { EMPTY_AGREEMENTS } from '../components/auth/agreementItems'
 import SignupAgreements from '../components/auth/SignupAgreements'
 import UsernameField from '../components/auth/UsernameField'
-import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
+import { startMailWait } from '../components/auth/verificationMailWait'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../components/ui'
 import { useAuth } from '../context/authState'
-import { useToast } from '../context/toastState'
 import {
     LOGIN_ID_HINT,
     PASSWORD_HINT,
@@ -18,13 +18,14 @@ import {
     validatePassword,
     validateUsername,
 } from '../utils/credentialRules'
+import { afterLoginPath } from '../utils/authRedirect'
 import { EMAIL_HINT, validateEmail } from '../utils/emailRules'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUsernameAvailability from '../hooks/useUsernameAvailability'
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 const HINT = 'mt-1 text-sm text-mb-text-2'
 const FIELDS = ['loginId', 'password', 'username', 'email']
 const UNTOUCHED = Object.fromEntries(FIELDS.map((name) => [name, false]))
@@ -48,7 +49,6 @@ export default function SignupPage() {
     const [success, setSuccess] = useState(false)
     const navigate = useNavigate()
     const { login } = useAuth()
-    const toast = useToast()
     const availability = useUsernameAvailability(formData.username)
 
     const fieldErrors = {
@@ -110,13 +110,15 @@ export default function SignupPage() {
             return
         }
 
-        // 가입 직후 같은 자격 증명으로 로그인해 온보딩으로 이어 간다. 로그인에 실패하면 로그인 화면 안내로 돌아간다.
+        // 가입과 함께 서버가 인증 메일 발송. 인증 대기 화면에서 받기도 전에 다시 보내 한도를 쓰지 않도록 대기 시작
+        startMailWait()
+
+        // 가입 직후 같은 자격 증명으로 로그인해 이메일 인증 대기 화면으로 이어 간다. 로그인에 실패하면 로그인 화면 안내로 돌아간다.
         try {
             const response = await api.post('/api/auth/login', credentials)
             if (response.data?.accessToken && response.data.user) {
                 login(response.data)
-                toast('인증 메일을 보냈어요. 메일함에서 인증을 마쳐 주세요.')
-                navigate('/welcome/1', { replace: true })
+                navigate(afterLoginPath(response.data.user), { replace: true })
                 return
             }
         } catch (err) {
@@ -129,7 +131,7 @@ export default function SignupPage() {
     if (success) {
         return (
             <AuthCard title="가입이 완료되었습니다">
-                <p className="mt-3 text-body text-mb-text-2" role="status">같은 아이디와 비밀번호로 로그인할 수 있습니다. 인증 메일도 보냈으니 메일함을 확인해 주세요.</p>
+                <p className="mt-3 text-body text-mb-text-2" role="status">인증 메일을 보냈습니다. 메일의 버튼을 눌러 인증한 뒤 같은 아이디와 비밀번호로 로그인해 주세요.</p>
                 <Button to="/login" className="mt-5 w-full">로그인 화면으로 이동</Button>
             </AuthCard>
         )
@@ -138,9 +140,9 @@ export default function SignupPage() {
     return (
         <AuthCard
             title="회원가입"
-            footer={<>이미 계정이 있나요? <Link to="/login" className="font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
+            footer={<>이미 계정이 있으신가요? <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
         >
-            <SocialLoginButtons redirect="/" />
+            <SocialLoginButtons redirect="/" note="처음이어도 소셜 계정으로 바로 가입할 수 있습니다." />
             <form onSubmit={handleSubmit} className="mt-5" noValidate>
                 <label htmlFor="signup-loginId" className="block text-title font-semibold">아이디</label>
                 <input
@@ -159,16 +161,16 @@ export default function SignupPage() {
                 />
                 {shown.loginId
                     ? <ErrorNotice id="signup-loginId-note" className="mt-1">{shown.loginId}</ErrorNotice>
-                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않아요. {LOGIN_ID_HINT}</p>}
+                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. <span className="min-[360px]:block">{LOGIN_ID_HINT}</span></p>}
 
                 <label htmlFor="signup-password" className="mt-4 block text-title font-semibold">비밀번호</label>
-                <input
+                <PasswordInput
+                    soft
                     id="signup-password"
-                    type="password"
+                    className="mt-2"
                     value={formData.password}
                     onChange={(e) => update('password', e.target.value)}
                     onBlur={() => touch('password')}
-                    className={FIELD}
                     autoComplete="new-password"
                     aria-invalid={Boolean(shown.password)}
                     aria-describedby="signup-password-note"
@@ -186,7 +188,7 @@ export default function SignupPage() {
                     onBlur={() => touch('username')}
                     error={touched.username ? validateUsername(formData.username) || serverErrors.username || '' : ''}
                     availability={availability}
-                    hint={`리뷰와 댓글에 보이는 이름이고 나중에 바꿀 수 있어요. ${USERNAME_HINT}`}
+                    hint={<>리뷰와 댓글에 보이는 이름이며 나중에 바꿀 수 있습니다. <span className="min-[360px]:block">{USERNAME_HINT}</span></>}
                 />
 
                 <label htmlFor="signup-email" className="mt-4 block text-title font-semibold">이메일</label>
@@ -205,7 +207,7 @@ export default function SignupPage() {
                 />
                 {shown.email
                     ? <ErrorNotice id="signup-email-note" className="mt-1">{shown.email}</ErrorNotice>
-                    : <p id="signup-email-note" className={HINT}>{EMAIL_HINT} 인증 메일을 보내 드려요.</p>}
+                    : <p id="signup-email-note" className={HINT}>{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>}
 
                 <SignupAgreements
                     value={agreements}

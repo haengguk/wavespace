@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.CatalogConfig;
 import io.github.haengguk.wavespace.config.WikimediaProperties;
+import io.github.haengguk.wavespace.dto.AdminArtistCoverageResponseDto;
 import io.github.haengguk.wavespace.dto.AdminArtistDetailResponseDto;
 import io.github.haengguk.wavespace.dto.AdminArtistPageResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
@@ -59,12 +60,13 @@ public class AdminArtistService {
     private final ArtistMediaResolver artistMedia;
     private final AdminAuditLogger auditLogger;
     private final TransactionTemplate transactionTemplate;
+    private final AdminArtistCoverageCalculator coverageCalculator;
     private final Clock clock;
 
     public AdminArtistService(AdminGuard adminGuard, ArtistRepository artistRepository, WikimediaClient wikimediaClient,
             @Qualifier(CatalogConfig.WIKIMEDIA_CALLER) ThrottledCaller wikimediaCaller,
             WikimediaProperties wikimediaProperties, ArtistMediaResolver artistMedia, AdminAuditLogger auditLogger,
-            TransactionTemplate transactionTemplate, Clock clock) {
+            TransactionTemplate transactionTemplate, AdminArtistCoverageCalculator coverageCalculator, Clock clock) {
         this.adminGuard = adminGuard;
         this.artistRepository = artistRepository;
         this.wikimediaClient = wikimediaClient;
@@ -73,7 +75,13 @@ public class AdminArtistService {
         this.artistMedia = artistMedia;
         this.auditLogger = auditLogger;
         this.transactionTemplate = transactionTemplate;
+        this.coverageCalculator = coverageCalculator;
         this.clock = clock;
+    }
+
+    public AdminArtistCoverageResponseDto coverage(Long adminId) {
+        adminGuard.requireAdmin(adminId);
+        return coverageCalculator.coverage();
     }
 
     // 검색어가 없으면 최근 등록 순, 있으면 이름 순

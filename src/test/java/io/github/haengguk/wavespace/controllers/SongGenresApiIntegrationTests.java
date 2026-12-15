@@ -16,8 +16,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,7 +81,25 @@ class SongGenresApiIntegrationTests {
                 .andExpect(jsonPath("$[0].songCount").value(greaterThanOrEqualTo(4)));
     }
 
-    private void saveSong(String genre) {
+    @Test
+    void 선호_장르_코드로_찾으면_영문과_한국_스토어_표기를_한데_묶는다() throws Exception {
+        long english = saveSong("Ballad");
+        long korean = saveSong("발라드");
+        long other = saveSong("Jazz");
+
+        mockMvc.perform(get("/api/songs/search").param("genreCode", "BALLAD").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].itunesTrackId", hasItems(english, korean)))
+                .andExpect(jsonPath("$.content[*].itunesTrackId", not(hasItem(other))));
+    }
+
+    @Test
+    void 모르는_선호_장르_코드는_거절한다() throws Exception {
+        mockMvc.perform(get("/api/songs/search").param("genreCode", "Alternative"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private long saveSong(String genre) {
         long sequence = SEQUENCE.incrementAndGet();
         Song song = new Song();
         song.setItunesTrackId(sequence);
@@ -86,5 +107,6 @@ class SongGenresApiIntegrationTests {
         song.setArtist("가수");
         song.setGenre(genre);
         songRepository.save(song);
+        return sequence;
     }
 }

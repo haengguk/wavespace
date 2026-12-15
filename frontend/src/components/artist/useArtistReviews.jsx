@@ -5,19 +5,25 @@ import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { usePagedList } from '../../hooks/usePagedList'
+import useResumeRating from '../../hooks/useResumeRating'
 import { logError } from '../../utils/logError'
+import { undoQuickRating } from '../../utils/quickRatingUndo'
+import { formatRating } from '../../utils/rating'
+import { rateLoginState } from '../../utils/resumeRating'
+import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
+import { hasReviewText } from '../../utils/reviewText'
 import { ReviewCard, ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
-    { key: 'popular', label: '인기순' },
     { key: 'recent', label: '최신순' },
+    { key: 'popular', label: '인기순' },
 ]
 const PREVIEW_COUNT = 2
 const PAGE_SIZE = 10
 
 // 아티스트 직접 평가의 요약·목록·작성 흐름. 머리 숫자, 홈 미리보기, 리뷰 탭이 같은 상태를 공유.
 // artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기
-export function useArtistReviews(artistName, artistId) {
+export function useArtistReviews(artistName, artistId, artistImage = null) {
     const { user } = useAuth()
     const toast = useToast()
     const navigate = useNavigate()
@@ -26,13 +32,15 @@ export function useArtistReviews(artistName, artistId) {
     const query = `artistId=${artistId}`
 
     const ratings = useApiData(base ? `${base}/ratings?${query}` : null)
-    const [sort, setSort] = useState('popular')
-    const popular = usePagedList(base ? `${base}/reviews?${query}&sort=popular` : null, PREVIEW_COUNT)
-    const list = usePagedList(base ? `${base}/reviews?${query}&sort=${sort}` : null, PAGE_SIZE)
+    const [sort, setSort] = useState('recent')
+    const popular = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=popular` : null, PREVIEW_COUNT)
+    const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}` : null, PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
     const [actionError, setActionError] = useState(null)
+    const [quickRatingBusy, setQuickRatingBusy] = useState(false)
+    const [quickRatingError, setQuickRatingError] = useState('')
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
     const pendingToastRef = useRef(null)
 
@@ -46,6 +54,10 @@ export function useArtistReviews(artistName, artistId) {
 
     // 로그인 후 이 아티스트 화면으로 복귀
     const requireLogin = () => navigate('/login', { state: { from: location } })
+    // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
+    const requireRateLogin = (rating) => navigate('/login', {
+        state: rateLoginState(location, { title: artistName, photo: artistImage, shape: 'round' }, rating),
+    })
 
     const refreshAll = () => {
         ratings.retry()
@@ -53,14 +65,18 @@ export function useArtistReviews(artistName, artistId) {
         list.reload()
     }
 
-    const openDialog = () => {
-        if (!user) {
-            requireLogin()
-            return
-        }
+    // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
+    const showDialog = (rating = 0) => {
         if (!base) return
-        setDialog(myReview ? { mode: 'edit', review: myReview } : { mode: 'create' })
+        setDialog(myReview ? { mode: 'edit', review: myReview, rating } : { mode: 'create', rating })
     }
+
+    const openDialog = () => {
+        if (user) showDialog()
+        else requireRateLogin()
+    }
+
+    useResumeRating(Boolean(user) && Boolean(base) && ratings.state !== 'loading', showDialog)
 
     // 모달이 닫힌 뒤에 띄워야 배경막 아래에 가려지지 않음
     const showPendingToast = () => {
@@ -84,27 +100,97 @@ export function useArtistReviews(artistName, artistId) {
                 || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
         refreshAll()
+        const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = isEdit
-            ? { message: '평가를 수정했습니다' }
+            ? { message: reviewSavedMessage({ edited: true, withText }) }
             : {
-                message: '평가를 등록했습니다',
-                action: created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
+                message: reviewSavedMessage({ withText }),
+                action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
+    }
+
+    // 히어로 별 클릭 즉시 아티스트 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
+    const handleQuickRate = async (rating) => {
+        if (!user) {
+            requireRateLogin(rating)
+            return false
+        }
+        if (!base || quickRatingBusy) return false
+        setQuickRatingBusy(true)
+        setQuickRatingError('')
+        try {
+            if (myReview) {
+                const saved = (await api.put(`/api/reviews/${myReview.id}`, {
+                    rating,
+                    headline: myReview.headline || '',
+                    comment: myReview.comment || '',
+                })).data
+                const prevRating = Number(myReview.rating)
+                const undo = () => undoQuickRating({
+                    request: () => api.put(`/api/reviews/${myReview.id}`, {
+                        rating: prevRating,
+                        headline: myReview.headline || '',
+                        comment: myReview.comment || '',
+                    }),
+                    successMessage: '이전 별점으로 되돌렸습니다.',
+                    toast,
+                    resync: refreshAll,
+                    logLabel: 'Artist quick rating undo failed',
+                })
+                const hasText = hasReviewText(myReview)
+                toast(`${formatRating(rating)}점으로 수정했습니다.`, {
+                    secondaryAction: { label: '되돌리기', onClick: undo },
+                    action: {
+                        label: hasText ? '리뷰 수정' : '리뷰 쓰기',
+                        onClick: () => setDialog({ mode: 'edit', review: saved }),
+                    },
+                })
+            } else {
+                const saved = (await api.post(`${base}/reviews?${query}`, {
+                    rating,
+                    headline: '',
+                    comment: '',
+                })).data
+                const undo = () => undoQuickRating({
+                    request: () => api.delete(`/api/reviews/${saved.id}`),
+                    successMessage: '별점 기록을 되돌렸습니다.',
+                    toast,
+                    resync: refreshAll,
+                    logLabel: 'Artist quick rating undo failed',
+                })
+                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
+                    secondaryAction: { label: '되돌리기', onClick: undo },
+                    action: {
+                        label: '리뷰 쓰기',
+                        onClick: () => setDialog({ mode: 'edit', review: saved }),
+                    },
+                })
+            }
+            refreshAll()
+            return true
+        } catch (error) {
+            logError('Artist quick rating failed', error)
+            setQuickRatingError(error.response?.data?.message || '별점을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            return false
+        } finally {
+            setQuickRatingBusy(false)
+        }
     }
 
     const handleDelete = async (reviewId) => {
         setBusyId(reviewId)
         setActionError(null)
         try {
+            const deleting = myReview?.id === reviewId ? myReview : list.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('평가를 삭제했습니다')
+            toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshAll()
         } catch (error) {
             logError('Artist review delete failed', error)
             setActionError({
                 key: reviewId,
-                message: error.response?.data?.message || '평가를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+                message: error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
             })
         } finally {
             setBusyId(null)
@@ -133,6 +219,7 @@ export function useArtistReviews(artistName, artistId) {
             id={id}
             review={review}
             isOwner={Boolean(user) && user.username === review.username}
+            mine={review.id === myReview?.id}
             reportable
             busy={busyId === review.id}
             error={actionError?.key === review.id ? actionError.message : ''}
@@ -144,13 +231,19 @@ export function useArtistReviews(artistName, artistId) {
 
     const dialogElement = dialog && (
         <ReviewDialog
-            key={dialog.mode}
-            title={`${artistName} 평가`}
+            key={`${dialog.mode}-${dialog.review?.id ?? 'new'}`}
+            title={dialog.mode === 'edit' ? '평가 수정' : '평가 남기기'}
+            target={{
+                shape: 'round',
+                photo: artistImage,
+                title: artistName,
+                sub: '아티스트',
+            }}
             placeholder="이 아티스트에 대한 생각을 남겨 주세요."
-            initialRating={Number(dialog.review?.rating) || 0}
+            initialRating={dialog.rating || Number(dialog.review?.rating) || 0}
             initialHeadline={dialog.review?.headline || ''}
             initialComment={dialog.review?.comment || ''}
-            submitLabel={dialog.mode === 'edit' ? '저장' : '등록'}
+            submitLabel={dialog.mode === 'edit' ? '저장' : '평가 등록'}
             onSubmit={submitReview}
             onClose={() => {
                 setDialog(null)
@@ -160,13 +253,21 @@ export function useArtistReviews(artistName, artistId) {
     )
 
     return {
-        ready: Boolean(base),
+        // 내 평가를 확인하기 전과 저장 뒤 다시 받는 동안. 새 평가 번호를 모른 채 한 번 더 만들지 않게 별점 입력을 잠금
+        myReviewPending: !base || (Boolean(user) && ratings.state === 'loading'),
         ratings,
         summary,
         myReview,
         reviewCount,
         writeLabel,
         openDialog,
+        handleQuickRate,
+        quickRatingBusy,
+        // 별점만 남긴 평가는 카드가 없어 삭제 실패를 '내 별점'에서 알림
+        quickRatingError: quickRatingError
+            || (myReview && !hasReviewText(myReview) && actionError?.key === myReview.id ? actionError.message : ''),
+        deleteMyReview: myReview ? () => handleDelete(myReview.id) : undefined,
+        myReviewDeleting: Boolean(myReview && busyId === myReview.id),
         sort,
         setSort,
         popular,

@@ -1,0 +1,691 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { renderWithProviders } from '../test/render'
+import SongDetailPage from './SongDetailPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('react-youtube', () => ({ default: () => <div data-testid="youtube-embed" /> }))
+
+const SONG = {
+    id: 42,
+    itunesTrackId: 1001,
+    itunesCollectionId: 2001,
+    title: 'Yellow',
+    artist: 'Coldplay',
+    album: 'Parachutes',
+    imageUrl: 'https://example.test/cover.jpg',
+    releaseYear: 2000,
+    genre: 'Rock',
+    durationMs: 269000,
+    likeCount: 5,
+    catalogStatus: 'ACTIVE',
+}
+
+const REVIEWS = [
+    {
+        id: 11,
+        rating: 4.5,
+        headline: '명곡',
+        comment: '기타 리프가 좋습니다.',
+        username: 'listener',
+        likeCount: 3,
+        likedByCurrentUser: false,
+        createdAt: '2026-12-01T10:00:00',
+    },
+]
+
+function mockSongApi(overrides = {}) {
+    api.get.mockImplementation((url) => {
+        if (overrides[url]) return Promise.resolve(overrides[url])
+        if (url === '/api/songs/itunes/1001') return Promise.resolve({ data: SONG })
+        if (url === '/api/songs/42/ratings') {
+            return Promise.resolve({ data: { reviewCount: 1, averageRating: 4.5, distribution: [{ rating: 4.5, count: 1 }] } })
+        }
+        if (url === '/api/songs/42/status') {
+            return Promise.resolve({ data: { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0 } })
+        }
+        if (url.startsWith('/api/reviews?songId=42')) {
+            return Promise.resolve({ data: { content: REVIEWS, page: 0, size: 20, last: true } })
+        }
+        if (url.startsWith('/api/music/youtube-video')) {
+            return Promise.resolve({ data: { videoId: 'yKNxeF4KMsY' } })
+        }
+        if (url === '/api/albums/2001') {
+            return Promise.resolve({ data: { collectionId: 2001, title: 'Parachutes', artist: 'Coldplay', tracks: [] } })
+        }
+        if (url.startsWith('/api/lists/by-item') || url.includes('/lists?')) return Promise.resolve({ data: [] })
+        if (url.startsWith('/api/posts')) return Promise.resolve({ data: { content: [] } })
+        return Promise.resolve({ data: {} })
+    })
+}
+
+const renderSong = (options = {}) => renderWithProviders(<SongDetailPage />, {
+    route: options.route ?? '/songs/1001',
+    path: '/songs/:itunesTrackId',
+    ...options,
+})
+
+describe('SongDetailPage', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.put.mockReset()
+        api.delete.mockReset()
+        clearListSnapshots()
+    })
+
+    it('location.state.track이 DB 곡으로 교체되어도 아티스트·곡명이 같으면 YouTube 조회는 한 번만 호출', async () => {
+        mockSongApi()
+        renderSong({
+            route: {
+                pathname: '/songs/1001',
+                state: { track: { trackId: 1001, trackName: 'Yellow', artistName: 'Coldplay' } },
+            },
+        })
+
+        expect(await screen.findByRole('heading', { name: 'Yellow' })).toBeInTheDocument()
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings', expect.anything()))
+
+        const ytCalls = api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/youtube-video'))
+        expect(ytCalls).toHaveLength(1)
+    })
+
+    it('로그인 사용자는 히어로 별 1탭으로 즉시 평점을 남기고 되돌리기로 취소', async () => {
+        mockSongApi()
+        api.post.mockResolvedValueOnce({ data: { id: 88, rating: 4, headline: '', comment: '' } })
+        api.delete.mockResolvedValueOnce({})
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+
+        await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({
+            itunesTrackId: 1001,
+            rating: 4,
+        })))
+        expect(await screen.findAllByText('4점으로 평가했습니다.')).not.toHaveLength(0)
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/88'))
+        expect(await screen.findByText('별점 기록을 되돌렸습니다.')).toBeInTheDocument()
+    })
+
+    it('되돌리기가 실패하면 오류 토스트로 알리고 내 별점·집계를 서버 값으로 다시 받음', async () => {
+        const server = { myReview: null }
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/songs/42/status') {
+                return Promise.resolve({ data: { liked: false, listenLater: false, reviewed: Boolean(server.myReview), myReview: server.myReview, listenCount: 0 } })
+            }
+            return fallback(url, config)
+        })
+        api.post.mockImplementationOnce(() => {
+            server.myReview = { id: 88, rating: 4, headline: '', comment: '' }
+            return Promise.resolve({ data: server.myReview })
+        })
+        api.delete.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+        const calls = (url) => api.get.mock.calls.filter(([called]) => called === url).length
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+        expect(await screen.findAllByText('4점으로 평가했습니다.')).not.toHaveLength(0)
+        await waitFor(() => expect(screen.getByRole('button', { name: '되돌리기' })).toBeEnabled())
+        const statusBefore = calls('/api/songs/42/status')
+        const ratingsBefore = calls('/api/songs/42/ratings')
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/88'))
+        expect(await screen.findByRole('alert')).toHaveTextContent('별점을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        expect(screen.queryByText('별점 기록을 되돌렸습니다.')).not.toBeInTheDocument()
+        await waitFor(() => expect(calls('/api/songs/42/status')).toBeGreaterThan(statusBefore))
+        await waitFor(() => expect(calls('/api/songs/42/ratings')).toBeGreaterThan(ratingsBefore))
+        expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeChecked()
+    })
+
+    it('리뷰 탭에서 인기순으로 바꾸면 sort=likes로 리뷰를 다시 조회', async () => {
+        mockSongApi()
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        // 정렬은 화면 전환이 아니라 다른 정렬 화면과 같은 radiogroup
+        expect(screen.queryByRole('tablist', { name: '리뷰 정렬' })).toBeNull()
+        await events.click(within(screen.getByRole('radiogroup', { name: '리뷰 정렬' })).getByRole('radio', { name: '인기순' }))
+
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith(
+            '/api/reviews?songId=42&hasText=true&sort=likes',
+            expect.objectContaining({ params: { page: 0, size: 20 } }),
+        ))
+    })
+
+    it('키보드로 별점을 고르는 동안에는 저장하지 않고 Enter에서 한 번 저장하며 초점 유지', async () => {
+        mockSongApi()
+        api.post.mockResolvedValue({ data: { id: 88, rating: 4.5, headline: '', comment: '' } })
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        const first = within(ratingGroup).getByRole('radio', { name: '0.5점' })
+        await waitFor(() => expect(first).toBeEnabled())
+        first.focus()
+        await events.keyboard('{ArrowLeft}{ArrowLeft}')
+        expect(api.post).not.toHaveBeenCalled()
+
+        await events.keyboard('{Enter}')
+        await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+        expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ rating: 4.5 }))
+        await waitFor(() => expect(ratingGroup).not.toHaveAttribute('aria-busy'))
+        expect(within(ratingGroup).getByRole('radio', { name: '4.5점' })).toHaveFocus()
+    })
+
+    it('비로그인 사용자가 히어로 별을 누르면 로그인 화면으로 이동', async () => {
+        mockSongApi()
+        const { events, getLocation } = renderSong()
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await events.click(within(ratingGroup).getByRole('radio', { name: '3.5점' }))
+
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from.pathname).toBe('/songs/1001')
+        expect(getLocation().state.resume).toEqual({ title: 'Yellow', cover: 'https://example.test/cover.jpg', rating: 3.5 })
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['이동 상태', { pathname: '/songs/1001', state: { backLabel: '순위', resumeRating: 3.5 } }, { backLabel: '순위' }],
+        ['돌아온 주소', '/songs/1001?rate=3.5', {}],
+    ])('로그인하고 돌아오면 %s의 별점을 평가 창에 채워 열고 저장은 하지 않음', async (_name, route, state) => {
+        mockSongApi()
+        const { events, getLocation } = renderSong({ route, user: { id: 1, username: 'me' } })
+
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
+        expect(dialog.getByRole('radio', { name: '3.5점' })).toBeChecked()
+        expect(api.post).not.toHaveBeenCalled()
+        // 새로고침이나 뒤로 가기로 다시 열리지 않음
+        await waitFor(() => expect(getLocation().state).toEqual(state))
+        expect(getLocation().search).toBe('')
+
+        await events.click(dialog.getByRole('button', { name: '닫기' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('돌아왔을 때 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움', async () => {
+        mockSongApi({ '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview: { id: 9, rating: 2, headline: '', comment: '예전 감상' }, listenCount: 1 } } })
+        renderSong({ route: { pathname: '/songs/1001', state: { resumeRating: 4 } }, user: { id: 1, username: 'me' } })
+
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('heading', { name: '평가 수정' })).toBeInTheDocument()
+        expect(dialog.getByRole('radio', { name: '4점' })).toBeChecked()
+        expect(dialog.getByDisplayValue('예전 감상')).toBeInTheDocument()
+    })
+})
+
+const pageReview = (id, headline) => ({
+    id,
+    rating: 4,
+    headline,
+    comment: `${headline} 본문`,
+    username: `listener${id}`,
+    likeCount: 0,
+    liked: false,
+    createdAt: '2026-12-01T10:00:00',
+})
+
+const deferred = () => {
+    let resolve
+    let reject
+    const promise = new Promise((res, rej) => {
+        resolve = res
+        reject = rej
+    })
+    return { promise, resolve, reject }
+}
+
+// 리뷰 탭 목록 요청(page·size를 params로 보내는 요청)만 가로채고 나머지는 기본 응답
+const mockReviewPages = (handler, overrides) => {
+    mockSongApi(overrides)
+    const fallback = api.get.getMockImplementation()
+    api.get.mockImplementation((url, config) => {
+        if (url.startsWith('/api/reviews?songId=42&hasText=true&sort=') && config?.params) {
+            const query = new URLSearchParams(url.split('?')[1])
+            return handler(query.get('sort'), config.params.page, query.get('rating'))
+        }
+        return fallback(url, config)
+    })
+}
+
+const page = (content, last) => Promise.resolve({ data: { content, page: 0, size: 20, last } })
+
+const listCallsFor = (listUrl) => api.get.mock.calls
+    .filter(([url, config]) => url === listUrl && config?.params)
+    .map(([, config]) => config.params)
+
+const listCalls = (sort) => listCallsFor(`/api/reviews?songId=42&hasText=true&sort=${sort}`)
+
+// 4점 10명·3점 15명. 첫 페이지(20개)만으로는 4점 리뷰가 안 보일 수 있는 곡
+const SPLIT_RATINGS = {
+    '/api/songs/42/ratings': {
+        data: { reviewCount: 25, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] },
+    },
+}
+
+describe('SongDetailPage 리뷰 탭 페이지', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.delete.mockReset()
+        clearListSnapshots()
+    })
+
+    const openReviewsTab = async (events) => {
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+    }
+
+    it('머리는 별점만 남긴 것까지 센 평가 수, 리뷰 탭은 글 있는 리뷰 수이고 목록은 hasText로 받음', async () => {
+        mockReviewPages(() => page([pageReview(31, '글이 있는 리뷰')], true), {
+            '/api/songs/42/ratings': { data: { reviewCount: 25, writtenReviewCount: 4, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] } },
+        })
+        const { events } = renderSong()
+
+        expect(await screen.findByText(/평가 25개/)).toBeInTheDocument()
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toContain('리뷰 4')
+        await openReviewsTab(events)
+        expect(await screen.findByText('글이 있는 리뷰')).toBeInTheDocument()
+        expect(listCalls('latest')[0]).toEqual({ page: 0, size: 20 })
+    })
+
+    it('홈 탭에서는 리뷰 탭 목록을 받지 않고 탭을 열 때 받음', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        expect(await screen.findByText('명곡')).toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([])
+        await openReviewsTab(events)
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }])
+    })
+
+    it("'모두 보기'는 인기 리뷰 카드 바로 위에 있고 리뷰 탭을 엶", async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderSong()
+
+        const card = await screen.findByText('명곡')
+        const more = screen.getByRole('button', { name: '인기 리뷰 모두 보기' })
+        const mine = screen.getByRole('heading', { level: 3, name: '내 별점' })
+        expect(screen.getByRole('heading', { level: 3, name: '인기 리뷰' })).toBeInTheDocument()
+        expect(mine.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(more.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.queryByRole('button', { name: '평가 및 리뷰 모두 보기' })).toBeNull()
+
+        await events.click(more)
+        expect(screen.getByRole('tab', { name: /리뷰/ })).toHaveAttribute('aria-selected', 'true')
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+    })
+
+    it('리뷰 탭 주소로 바로 들어오면 목록을 받음', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        renderSong({ route: '/songs/1001?tab=reviews' })
+
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+    })
+
+    it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
+        const second = deferred()
+        mockReviewPages((sort, pageNumber) => (pageNumber === 0
+            ? page([pageReview(31, '첫 페이지 리뷰')], false)
+            : second.promise))
+        const { events } = renderSong()
+
+        await openReviewsTab(events)
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+
+        expect(screen.getByRole('button', { name: '불러오는 중' })).toBeDisabled()
+        expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }])
+
+        second.resolve({ data: { content: [pageReview(30, '둘째 페이지 리뷰')], page: 1, size: 20, last: true } })
+        expect(await screen.findByText('둘째 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.getByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    })
+
+    it('정렬을 바꾸면 이어 붙인 목록을 버리고 그 정렬의 첫 페이지부터 다시 조회', async () => {
+        mockReviewPages((sort, pageNumber) => {
+            if (sort === 'likes') return page([pageReview(40, '인기순 첫 리뷰')], true)
+            return pageNumber === 0
+                ? page([pageReview(31, '최신순 첫 리뷰')], false)
+                : page([pageReview(30, '최신순 둘째 리뷰')], true)
+        })
+        const { events } = renderSong()
+
+        await openReviewsTab(events)
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('최신순 둘째 리뷰')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('radio', { name: '인기순' }))
+
+        expect(await screen.findByText('인기순 첫 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('최신순 첫 리뷰')).not.toBeInTheDocument()
+        expect(screen.queryByText('최신순 둘째 리뷰')).not.toBeInTheDocument()
+        expect(listCalls('likes')).toEqual([{ page: 0, size: 20 }])
+    })
+
+    it('이어 받기에 실패하면 받은 리뷰는 두고 그 자리에서 다시 시도', async () => {
+        let failNext = true
+        mockReviewPages((sort, pageNumber) => {
+            if (pageNumber === 0) return page([pageReview(31, '첫 페이지 리뷰')], false)
+            if (failNext) {
+                failNext = false
+                return Promise.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+            }
+            return page([pageReview(30, '둘째 페이지 리뷰')], true)
+        })
+        const { events } = renderSong()
+
+        await openReviewsTab(events)
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+
+        expect(await screen.findByText('리뷰를 더 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(screen.getByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByText('둘째 페이지 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('리뷰를 더 불러오지 못했습니다.')).not.toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }, { page: 1, size: 20 }])
+    })
+
+    const withMine = (myReview) => ({
+        '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview, listenCount: 0 } },
+    })
+
+    it('별점만 남긴 평가는 리뷰 탭에 카드로 세우지 않고 감상을 더하라고 안내', async () => {
+        mockReviewPages(() => page([], true), withMine({ id: 9, rating: 4, headline: '', comment: '', username: 'me' }))
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        await openReviewsTab(events)
+        expect(await screen.findByText('남긴 별점에 감상을 더하면 첫 리뷰가 됩니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('article')).toBeNull()
+        expect(screen.queryByText('내 리뷰')).toBeNull()
+        expect(screen.getByText('4점으로 평가했습니다.')).toBeInTheDocument()
+    })
+
+    it('글이 있는 내 리뷰는 정렬과 상관없이 맨 앞에 한 번만, 이름 옆 표시로 구분', async () => {
+        const mine = { ...pageReview(9, '내가 쓴 리뷰'), username: 'me' }
+        mockReviewPages(() => page([pageReview(31, '남이 쓴 리뷰'), mine], true), withMine(mine))
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        await openReviewsTab(events)
+        await screen.findByText('남이 쓴 리뷰')
+        const cards = screen.getAllByRole('article')
+        expect(cards).toHaveLength(2)
+        expect(within(cards[0]).getByText('내가 쓴 리뷰')).toBeInTheDocument()
+        expect(within(cards[0]).getByText('내 리뷰')).toBeInTheDocument()
+        expect(within(cards[1]).queryByText('내 리뷰')).toBeNull()
+    })
+
+    it('평점을 새로 남기면 더 보기로 읽은 범위를 처음부터 다시 받아 경계가 밀려도 중복·누락 없음', async () => {
+        let created = false
+        mockReviewPages((sort, pageNumber) => {
+            // 내 리뷰가 맨 앞에 생기면 다른 리뷰가 한 칸씩 뒤로 밀림
+            const all = [
+                ...(created ? [pageReview(88, '')] : []),
+                pageReview(33, '리뷰 셋'),
+                pageReview(32, '리뷰 둘'),
+                pageReview(31, '리뷰 하나'),
+            ]
+            // 경계가 밀리는 상황을 적은 수로 재현하려고 응답 쪽에서 두 건씩 나눔
+            const size = 2
+            const content = all.slice(pageNumber * size, pageNumber * size + size)
+            return page(content, (pageNumber + 1) * size >= all.length)
+        })
+        api.post.mockImplementation(() => {
+            created = true
+            return Promise.resolve({ data: { id: 88, rating: 4, headline: '', comment: '', username: 'me' } })
+        })
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        await openReviewsTab(events)
+        expect(await screen.findByText('리뷰 셋')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('리뷰 하나')).toBeInTheDocument()
+
+        const ratingGroup = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled())
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+
+        await waitFor(() => expect(listCalls('latest')).toEqual([
+            { page: 0, size: 20 },
+            { page: 1, size: 20 },
+            { page: 0, size: 20 },
+            { page: 1, size: 20 },
+        ]))
+        for (const headline of ['리뷰 셋', '리뷰 둘', '리뷰 하나']) {
+            expect(await screen.findAllByText(headline)).toHaveLength(1)
+        }
+    })
+})
+
+describe('SongDetailPage 별점 필터', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.delete.mockReset()
+        clearListSnapshots()
+    })
+
+    it('홈 분포에서 별점을 누르면 그 별점만 서버에서 첫 페이지부터 받고 더 보기도 그 안에서 이어 받으며, 해제하면 전체로 돌아감', async () => {
+        mockReviewPages((sort, pageNumber, rating) => {
+            if (rating === '4') {
+                return pageNumber === 0
+                    ? page([pageReview(51, '4점 첫 리뷰')], false)
+                    : page([pageReview(50, '4점 둘째 리뷰')], true)
+            }
+            return page([pageReview(31, '전체 첫 리뷰')], true)
+        }, SPLIT_RATINGS)
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(await screen.findByRole('button', { name: '4점 10명' }))
+
+        expect(await screen.findByText('4점 첫 리뷰')).toBeInTheDocument()
+        expect(screen.getByRole('tab', { name: /리뷰/, selected: true })).toBeInTheDocument()
+        expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await screen.findByText('4점 둘째 리뷰')).toBeInTheDocument()
+        expect(listCallsFor('/api/reviews?songId=42&hasText=true&sort=latest&rating=4')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }])
+
+        await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
+        expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
+        expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
+        // 홈의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
+        expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&hasText=true&sort=likes&size=20')).toHaveLength(1)
+    })
+
+    it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {
+        mockReviewPages((sort, pageNumber, rating) => (rating
+            ? page([], true)
+            : page([pageReview(31, `${sort} 전체 리뷰`)], true)), SPLIT_RATINGS)
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '3점 15명' }))
+
+        expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
+        expect(screen.getByText('필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다.')).toBeInTheDocument()
+        expect(screen.queryByText(/불러온 리뷰/)).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('radio', { name: '인기순' }))
+        await waitFor(() => expect(listCallsFor('/api/reviews?songId=42&hasText=true&sort=likes&rating=3')).toEqual([{ page: 0, size: 20 }]))
+        expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '전체 리뷰 보기' }))
+        expect(await screen.findByText('likes 전체 리뷰')).toBeInTheDocument()
+        expect(listCalls('likes')).toEqual([{ page: 0, size: 20 }])
+    })
+
+    it('응답이 오기 전에 다른 별점을 고르면 늦게 온 이전 별점 결과는 버림', async () => {
+        const four = deferred()
+        mockReviewPages((sort, pageNumber, rating) => {
+            if (rating === '4') return four.promise
+            if (rating === '3') return page([pageReview(61, '3점 리뷰')], true)
+            return page([pageReview(31, '전체 첫 리뷰')], true)
+        }, SPLIT_RATINGS)
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '4점 10명' }))
+        await events.click(screen.getByRole('button', { name: '3점 15명' }))
+        expect(await screen.findByText('3점 리뷰')).toBeInTheDocument()
+
+        await act(async () => {
+            four.resolve({ data: { content: [pageReview(51, '늦은 4점 리뷰')], page: 0, size: 20, last: true } })
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        expect(screen.queryByText('늦은 4점 리뷰')).not.toBeInTheDocument()
+        expect(screen.getByText('3점 리뷰')).toBeInTheDocument()
+    })
+})
+
+describe('SongDetailPage 상태 조회 분리', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    // 상태 조회만 응답을 붙잡아 둠
+    const holdStatus = () => {
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        const held = {}
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/songs/42/status') {
+                return new Promise((resolve) => {
+                    held.config = config
+                    held.resolve = resolve
+                })
+            }
+            return fallback(url, config)
+        })
+        return held
+    }
+
+    it('곡은 상태 응답을 기다리지 않고 그리고, 상태가 오기 전에는 별점·평가·좋아요·나중에 듣기만 잠금', async () => {
+        const held = holdStatus()
+        renderSong({ user: { id: 1, username: 'me' } })
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Yellow' })).toBeInTheDocument()
+        await waitFor(() => expect(held.resolve).toBeTypeOf('function'))
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: '평가하기' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
+        expect(screen.getByRole('link', { name: '앨범 보기' })).toBeInTheDocument()
+
+        held.resolve({ data: { liked: true, listenLater: true, reviewed: true, myReview: { id: 9, rating: 4, headline: '', comment: '' }, listenCount: 2 } })
+
+        await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled())
+        expect(screen.getByRole('button', { name: '내 평가 수정' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기 해제' })).toBeEnabled()
+    })
+
+    it('비로그인은 상태를 조회하지 않고 잠그지도 않음', async () => {
+        mockSongApi()
+        renderSong()
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled()
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings', expect.anything()))
+        expect(api.get.mock.calls.some(([url]) => url.endsWith('/status'))).toBe(false)
+    })
+})
+
+describe('SongDetailPage 머리 자리', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    it('앨범을 받기 전에는 미리듣기 단추가 비활성으로 자리를 잡고, 들을 곡이 있으면 켜짐', async () => {
+        const album = deferred()
+        mockSongApi({ '/api/albums/2001': album.promise })
+        renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        expect(screen.getByRole('button', { name: 'Yellow 미리듣기' })).toBeDisabled()
+
+        album.resolve({ data: { collectionId: 2001, title: 'Parachutes', tracks: [{ itunesTrackId: 1001, trackNumber: 5, title: 'Yellow', previewUrl: 'https://example.test/y.m4a' }] } })
+        // 수록곡 줄에도 같은 이름의 단추가 있어 머리 안에서 찾음
+        const head = within(screen.getByRole('region', { name: '곡 정보' }))
+        await waitFor(() => expect(head.getByRole('button', { name: 'Yellow 미리듣기' })).toBeEnabled())
+    })
+
+    it('앨범에도 미리듣기가 없으면 단추를 뺌', async () => {
+        mockSongApi()
+        renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Yellow 미리듣기' })).toBeNull())
+    })
+
+    it('평점이 오기 전에도 평점 줄의 높이를 잡아 둠', async () => {
+        const ratings = deferred()
+        mockSongApi({ '/api/songs/42/ratings': ratings.promise })
+        renderSong()
+
+        const title = await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        const row = title.parentElement.querySelector('.min-h-8')
+        expect(row).toBeEmptyDOMElement()
+
+        ratings.resolve({ data: { reviewCount: 1, averageRating: 4.5, distribution: [] } })
+        await waitFor(() => expect(row).toHaveTextContent('평가 1개'))
+    })
+})
+
+describe('SongDetailPage 오류·없음 상태', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    const failSong = (error) => {
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        const state = { fail: true }
+        api.get.mockImplementation((url, config) => {
+            if (state.fail && (url === '/api/songs/itunes/1001' || url === '/api/songs/1001')) return Promise.reject(error)
+            return fallback(url, config)
+        })
+        return state
+    }
+
+    it('곡을 불러오지 못하면 h1 제목을 alert로 알리고 다시 시도로 다시 조회', async () => {
+        const state = failSong(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+        const { events } = renderSong()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 불러오지 못했습니다' })
+        expect(heading.closest('[role="alert"]')).not.toBeNull()
+
+        state.fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(await screen.findByRole('heading', { level: 1, name: 'Yellow' })).toBeInTheDocument()
+    })
+
+    it('없는 곡은 h1 제목으로 안내하고 alert는 쓰지 않음', async () => {
+        failSong(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+        renderSong()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 찾을 수 없습니다' })
+        expect(heading.closest('[role="alert"]')).toBeNull()
+        expect(screen.getByRole('link', { name: '음악 찾기' })).toBeInTheDocument()
+    })
+})

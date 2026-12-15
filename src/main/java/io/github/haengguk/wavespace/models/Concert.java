@@ -30,6 +30,10 @@ import java.util.Objects;
 @Table(name = "concerts")
 public class Concert {
 
+    // 제목에 이 말이 있으면 KOPIS 표시가 없어도 내한 공연. '내한'만으로는 '국내한정' 같은 말까지 걸림
+    public static final List<String> FOREIGN_TOUR_TITLE_WORDS = List.of("내한공연", "내한 공연", "내한 단독", "내한콘서트",
+            "내한 콘서트", "내한 투어", "내한 라이브");
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -52,7 +56,7 @@ public class Concert {
     @Column(nullable = false)
     private boolean openRun;
 
-    // KOPIS visit 값(내한 공연)
+    // KOPIS visit 값(내한 공연). 상세에만 있어 상세를 받기 전에는 늘 false
     @Column(nullable = false)
     private boolean foreignTour;
 
@@ -173,6 +177,11 @@ public class Concert {
         }
         this.detailFetchedAt = now;
         this.updatedAt = now;
+    }
+
+    // 상세를 아직 못 받은 공연은 제목으로 판단. 목록 조회 조건(ConcertQueryService)과 같은 규칙
+    public boolean isForeignTour() {
+        return foreignTour || FOREIGN_TOUR_TITLE_WORDS.stream().anyMatch(title::contains);
     }
 
     private boolean sameListing(ConcertListing listing) {

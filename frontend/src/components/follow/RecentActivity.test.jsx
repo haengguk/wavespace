@@ -17,14 +17,26 @@ describe('RecentActivity', () => {
         api.get.mockReset()
     })
 
-    it('최근 활동은 4개만 보이고 제목 화살표는 평가 기록 화면으로', async () => {
-        api.get.mockResolvedValue({ data: { items: [1, 2, 3, 4, 5].map(activity), nextCursor: 'next' } })
+    it('최근 활동은 최대 10개를 받아 캐러셀 끝에 더 보기 카드를 두고 데스크톱에서는 4개만 노출', async () => {
+        const items = Array.from({ length: 12 }, (_, index) => activity(index + 1))
+        api.get.mockResolvedValue({ data: { items, nextCursor: 'next' } })
         renderWithProviders(<RecentActivity userId={7} />)
 
-        expect(await screen.findAllByRole('link', { name: /점 평가/ })).toHaveLength(4)
-        expect(screen.getByRole('link', { name: '최근 활동 평가 기록 전체 보기' })).toHaveAttribute('href', '/users/7/history')
-        expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
-        expect(api.get).toHaveBeenCalledWith('/api/users/7/activities', { params: { size: 4 } })
+        const links = await screen.findAllByRole('link', { name: /점 평가/ })
+        expect(links).toHaveLength(10)
+        expect(links[3].closest('li')).not.toHaveClass('sm:hidden')
+        expect(links[4].closest('li')).toHaveClass('sm:hidden')
+        expect(screen.getByRole('link', { name: '최근 활동 평가 기록 모두 보기' })).toHaveAttribute('href', '/users/7/history')
+        expect(screen.getByRole('link', { name: '모두 보기' })).toHaveAttribute('href', '/users/7/history')
+        expect(api.get).toHaveBeenCalledWith('/api/users/7/activities', expect.objectContaining({ params: { size: 10 } }))
+    })
+
+    it('다음 페이지가 없으면 끝 더 보기 카드를 숨김', async () => {
+        api.get.mockResolvedValue({ data: { items: [1, 2, 3].map(activity), nextCursor: null } })
+        renderWithProviders(<RecentActivity userId={9} />)
+
+        expect(await screen.findAllByRole('link', { name: /점 평가/ })).toHaveLength(3)
+        expect(screen.queryByRole('link', { name: '모두 보기' })).toBeNull()
     })
 
     it('평가가 없으면 화살표 없이 빈 상태', async () => {
@@ -33,6 +45,6 @@ describe('RecentActivity', () => {
         renderWithProviders(<RecentActivity userId={8} />)
 
         expect(await screen.findByText('아직 평가가 없습니다')).toBeInTheDocument()
-        expect(screen.queryByRole('link', { name: /평가 기록 전체 보기/ })).toBeNull()
+        expect(screen.queryByRole('link', { name: /평가 기록 모두 보기/ })).toBeNull()
     })
 })

@@ -17,13 +17,16 @@ export const runStatusTone = (status) => {
     return 'text-mb-text-2'
 }
 
-// 수동 실행 확인 문구. 호출량과 걸리는 시간은 서버 설정 기본값 기준
+// 수동 실행 확인 문구. 호출량·대상 수·걸리는 시간은 서버 설정 기본값 기준
 export const MANUAL_RUN_NOTES = {
     CHART_SYNC: 'Apple 차트를 다시 받고, 차트에 새로 든 곡을 iTunes에서 찾습니다. 몇 분 걸릴 수 있습니다.',
     CATALOG_REVALIDATE: '확인한 지 오래된 곡부터 iTunes에서 다시 조회합니다. 호출은 설정된 상한(기본 10회)까지입니다.',
     RELEASE_SYNC: '앨범 차트와 아티스트를 돌며 최근 발매 앨범을 iTunes에서 찾습니다. 몇 분 걸릴 수 있습니다.',
     ARTIST_IMAGE_SYNC: '사진·배경을 확인할 아티스트를 위키데이터·MusicBrainz·Fanart.tv에서 찾습니다. 한 번에 최대 200명이고 몇 분 걸릴 수 있습니다.',
+    DIG_POOL_SYNC: '최근 30일에 높게 평가하거나 담은 아티스트의 비슷한 아티스트를 ListenBrainz에서 찾고, 한 번에 최대 60명의 대표곡을 iTunes에서 모읍니다. 장르별 인기곡 목록도 Apple 피드에서 새로 받습니다. 몇 분 걸릴 수 있습니다.',
     CONCERT_SYNC: 'KOPIS 호출이 최대 500회 일어나고 10분 넘게 걸릴 수 있습니다.',
+    WEEKLY_DIG: '최근 30일에 방문한 회원 가운데 이번 주 묶음이 없는 회원의 디깅 15곡을 만들고, 12주가 지난 묶음을 지웁니다. 외부 호출은 없고 한 번에 최대 500명입니다.',
+    TASTE_NEIGHBOR_SYNC: '같이 평가한 아티스트가 5팀 이상인 회원 쌍의 취향 일치를 모두 다시 계산해 이웃 목록을 새로 만듭니다. 외부 호출은 없고, 계산하는 동안 회원 탈퇴 처리가 잠시 기다립니다.',
 }
 
 // 서버 시각 문자열(한국 시간, 시간대 없음)을 그대로 읽음. "오늘 05:30", "어제 05:30", "12월 1일 05:30"
@@ -46,12 +49,17 @@ const minutesText = (totalMinutes) => {
     return minutes === 0 ? `${hours}시간` : `${hours}시간 ${minutes}분`
 }
 
+// 걸린 초 → "1초 미만", "40초", "12분", "1시간 5분". 빠른 작업의 추이 굴곡이 글자에서도 보이도록 1분 아래는 초 단위
+export const formatSeconds = (seconds) => {
+    if (seconds == null || !Number.isFinite(seconds)) return ''
+    if (seconds < 1) return '1초 미만'
+    if (seconds < 60) return `${Math.floor(seconds)}초`
+    return minutesText(Math.floor(seconds / 60))
+}
+
 export const formatDuration = (startedAt, finishedAt) => {
     if (!startedAt || !finishedAt) return ''
-    const seconds = (new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000
-    if (!Number.isFinite(seconds)) return ''
-    if (seconds < 60) return '1분 미만'
-    return minutesText(Math.floor(seconds / 60))
+    return formatSeconds((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000)
 }
 
 // 실행 중 경과. 시작 직후는 분 대신 "방금 시작"
@@ -77,4 +85,16 @@ export const formatGaugeValue = (value, today) => {
 export const triggerText = (run) => {
     if (run.trigger !== 'MANUAL') return '예약'
     return run.triggeredBy?.username ? `수동 · ${run.triggeredBy.username}` : '수동'
+}
+
+export const RUN_STRIP_ORDER = ['SUCCEEDED', 'PARTIAL', 'FAILED', 'SKIPPED']
+
+// 상태 띠를 낭독기로 읽을 한 줄. 상태마다 횟수, 없는 상태는 뺌
+export function runStripSummary(runs) {
+    if (runs.length === 0) return '끝난 실행 기록 없음'
+    const parts = RUN_STRIP_ORDER
+        .map((status) => [status, runs.filter((run) => run.status === status).length])
+        .filter(([, count]) => count > 0)
+        .map(([status, count]) => `${RUN_STATUS_LABELS[status]} ${count}번`)
+    return `최근 ${runs.length}회 실행: ${parts.join(', ')}`
 }

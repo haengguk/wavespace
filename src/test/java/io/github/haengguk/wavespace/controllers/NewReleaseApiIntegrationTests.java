@@ -175,6 +175,19 @@ class NewReleaseApiIntegrationTests {
     }
 
     @Test
+    void 제목_가수_발매일이_같은_다른_판은_앞선_하나만_나온다() throws Exception {
+        saveAlbum("NITROUS", today.minusDays(2), RecordType.ALBUM, "Hip-Hop/Rap");
+        Album charted = saveAlbum("Nitrous", today.minusDays(2), RecordType.ALBUM, "Hip-Hop/Rap");
+        saveAlbum("NITROUS", today.minusDays(9), RecordType.ALBUM, "Hip-Hop/Rap");
+        chart("KR", 3, charted);
+
+        JsonNode body = newReleases();
+
+        assertThat(titles(body)).containsExactly("Nitrous", "NITROUS");
+        assertThat(body.get("totalElements").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void 장르로_거르고_페이지를_나눈다() throws Exception {
         saveAlbum("케이팝 1", today.minusDays(1), RecordType.ALBUM, "K-Pop");
         saveAlbum("케이팝 2", today.minusDays(2), RecordType.ALBUM, "케이팝");

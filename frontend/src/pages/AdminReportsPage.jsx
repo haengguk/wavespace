@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fetchReportGroups } from '../api/admin'
 import ReportGroupRow from '../components/admin/ReportGroupRow'
-import { Button, EmptyState, ErrorNotice, RollingNumber, Skeleton, Tabs, tabPanelProps } from '../components/ui'
+import ReportsSummary from '../components/admin/reports/ReportsSummary'
+import { Button, EmptyState, ErrorNotice, Pagination, RollingNumber, Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { announceReportsChanged } from '../hooks/useAdminPendingCount'
@@ -10,7 +10,7 @@ import { logError } from '../utils/logError'
 
 const PAGE_SIZE = 20
 const TABS_ID = 'admin-reports'
-const PANEL = 'divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface'
+const PANEL = 'divide-y divide-mb-border overflow-hidden mb-tile'
 // .mb-exit 전환 길이(--mb-dur-4)와 같은 값
 const EXIT_MS = 250
 
@@ -45,7 +45,7 @@ function RowsSkeleton() {
 function toastMessage(action, result) {
     const count = result?.handledReports ?? 0
     const base = action === 'HIDE' ? `숨기고 신고 ${count}건을 처리했습니다` : `신고 ${count}건을 기각했습니다`
-    return result?.authorSuspendedUntil ? `${base}. 작성자를 정지했습니다` : base
+    return result?.authorSuspendedUntil ? `${base}. 작성자를 정지했습니다.` : `${base}.`
 }
 
 export default function AdminReportsPage() {
@@ -62,15 +62,28 @@ export default function AdminReportsPage() {
     const [now, setNow] = useState(() => Date.now())
     const listTopRef = useRef(null)
     const headingRef = useRef(null)
-    // 접힘 전환이 끝난 시점의 최신 목록을 읽기 위한 사본
+    // 접힘 전환이 끝난 시점의 최신 목록·페이지·타이머를 안전하게 읽기 위한 사본
     const resultRef = useRef(result)
-
-    useEffect(() => {
-        resultRef.current = result
-    }, [result])
+    const pageRef = useRef(page)
+    const requestKeyRef = useRef(null)
+    const removalTimersRef = useRef(new Set())
 
     const requestKey = `${tab}:${page}:${reloadKey}`
     const status = result.key === requestKey ? result.status : 'loading'
+
+    useEffect(() => {
+        resultRef.current = result
+        pageRef.current = page
+        requestKeyRef.current = requestKey
+    }, [result, page, requestKey])
+
+    useEffect(() => {
+        const timers = removalTimersRef.current
+        return () => {
+            timers.forEach((timerId) => window.clearTimeout(timerId))
+            timers.clear()
+        }
+    }, [])
 
     useEffect(() => {
         let active = true
@@ -107,22 +120,26 @@ export default function AdminReportsPage() {
 
     // 처리된 행은 접혀 빠진 뒤 목록에서 제거. 페이지가 비면 앞 페이지나 같은 페이지를 다시 받음
     const removeGroup = (key) => {
+        const expectedKey = requestKeyRef.current
         setLeaving((previous) => new Set(previous).add(key))
-        window.setTimeout(() => {
+        const timerId = window.setTimeout(() => {
+            removalTimersRef.current.delete(timerId)
             setLeaving((previous) => {
                 const next = new Set(previous)
                 next.delete(key)
                 return next
             })
+            if (requestKeyRef.current !== expectedKey) return
             const current = resultRef.current
             const items = current.items.filter((group) => keyOf(group) !== key)
             const total = Math.max(current.total - 1, 0)
             setResult({ ...current, items, total, totalPages: Math.ceil(total / PAGE_SIZE) })
             if (items.length === 0 && total > 0) {
-                if (page > 0) setPage(page - 1)
+                if (pageRef.current > 0) setPage(pageRef.current - 1)
                 else setReloadKey((value) => value + 1)
             }
         }, prefersReducedMotion() ? 0 : EXIT_MS)
+        removalTimersRef.current.add(timerId)
     }
 
     // 처리한 행 대신 초점을 받을 곳. 아래 행, 없으면 위 행, 둘 다 없으면 제목
@@ -162,13 +179,15 @@ export default function AdminReportsPage() {
                 )}
             </div>
 
+            <ReportsSummary className="mt-6" />
+
             <Tabs
                 items={TAB_ITEMS}
                 value={tab}
                 onChange={changeTab}
                 label="신고 목록 구분"
                 idBase={TABS_ID}
-                className="mt-6"
+                className="mt-8"
             />
 
             <section {...tabPanelProps(TABS_ID, tab)} ref={listTopRef} className="mt-4 scroll-mt-20">
@@ -200,18 +219,11 @@ export default function AdminReportsPage() {
                     </ul>
                 )}
 
+                {/* 회원·아티스트 목록과 같은 쪽 번호 줄. 이 화면의 page는 0부터, Pagination은 1부터 */}
                 {ready && result.totalPages > 1 && (
-                    <nav aria-label="페이지" className="mt-4 flex items-center justify-center gap-3">
-                        <Button variant="secondary" disabled={page === 0} onClick={() => changePage(page - 1)}>
-                            <ChevronLeft className="h-4 w-4" aria-hidden="true" /> 이전
-                        </Button>
-                        <span className="text-body text-mb-text-2">
-                            <span className="font-semibold text-mb-text">{page + 1}</span> / {result.totalPages}
-                        </span>
-                        <Button variant="secondary" disabled={page + 1 >= result.totalPages} onClick={() => changePage(page + 1)}>
-                            다음 <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                    </nav>
+                    <div className="mt-6 flex justify-center">
+                        <Pagination page={page + 1} totalPages={result.totalPages} onChange={(next) => changePage(next - 1)} label="신고 목록 페이지" />
+                    </div>
                 )}
             </section>
         </div>

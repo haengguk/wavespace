@@ -9,6 +9,7 @@ import io.github.haengguk.wavespace.models.PostComment;
 import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.repositories.DigFeedbackRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.FollowRepository;
@@ -23,8 +24,10 @@ import io.github.haengguk.wavespace.repositories.ReviewLikeRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.repositories.WeeklyDigRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -57,10 +60,14 @@ public class WithdrawalService {
     private final ProfilePickRepository profilePickRepository;
     private final MusicListRepository musicListRepository;
     private final MusicListLikeRepository musicListLikeRepository;
+    private final DigFeedbackRepository digFeedbackRepository;
+    private final WeeklyDigRepository weeklyDigRepository;
+    private final TasteMatchRepository tasteMatchRepository;
     private final NotificationService notificationService;
     private final RefreshTokenService refreshTokenService;
     private final EmailTokenService emailTokenService;
     private final ApplicationEventPublisher eventPublisher;
+    private final SensitiveActionGuard sensitiveActionGuard;
 
     public WithdrawalService(
             UserRepository userRepository,
@@ -80,10 +87,14 @@ public class WithdrawalService {
             ProfilePickRepository profilePickRepository,
             MusicListRepository musicListRepository,
             MusicListLikeRepository musicListLikeRepository,
+            DigFeedbackRepository digFeedbackRepository,
+            WeeklyDigRepository weeklyDigRepository,
+            TasteMatchRepository tasteMatchRepository,
             NotificationService notificationService,
             RefreshTokenService refreshTokenService,
             EmailTokenService emailTokenService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            SensitiveActionGuard sensitiveActionGuard) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
         this.passwordEncoder = passwordEncoder;
@@ -101,10 +112,14 @@ public class WithdrawalService {
         this.profilePickRepository = profilePickRepository;
         this.musicListRepository = musicListRepository;
         this.musicListLikeRepository = musicListLikeRepository;
+        this.digFeedbackRepository = digFeedbackRepository;
+        this.weeklyDigRepository = weeklyDigRepository;
+        this.tasteMatchRepository = tasteMatchRepository;
         this.notificationService = notificationService;
         this.refreshTokenService = refreshTokenService;
         this.emailTokenService = emailTokenService;
         this.eventPublisher = eventPublisher;
+        this.sensitiveActionGuard = sensitiveActionGuard;
     }
 
     // 곡 통계 정합성을 위해 작성한 리뷰·게시글·댓글은 유지하고 "탈퇴한 사용자"로 표시
@@ -115,15 +130,7 @@ public class WithdrawalService {
                 .filter(found -> !found.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
 
-        // 비밀번호가 없는 소셜 계정은 확인할 비밀번호가 없어 생략
-        if (user.hasPassword()) {
-            if (currentPassword == null || currentPassword.isEmpty()) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호를 입력해주세요.");
-            }
-            if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다.");
-            }
-        }
+        sensitiveActionGuard.confirm(user, currentPassword);
 
         // 대상 행 id 오름차순 잠금 후 실제 삭제된 좋아요만 카운터 차감, 동시 탈퇴 요청에도 한 번만 반영
         undoLikes(songLikeRepository.findSongIdsByUserId(userId), songRepository::findByIdForUpdate,
@@ -148,6 +155,14 @@ public class WithdrawalService {
         // 들은 기록과 나중에 듣기는 개인 기록이라 소프트 삭제 없이 모두 삭제
         listenRepository.deleteAllByUserId(userId);
         listenLaterRepository.deleteAllByUserId(userId);
+        // 디깅 판단도 개인 기록이라 삭제. 남이 탈퇴자를 거쳐 발견한 기록은 남기고 출처만 비움
+        digFeedbackRepository.deleteAllByUserId(userId);
+        digFeedbackRepository.clearViaUser(userId);
+        // 주간 디깅 묶음도 개인 기록이라 삭제(항목은 연쇄 삭제). 남의 묶음 근거에 적힌 탈퇴자는 비움
+        weeklyDigRepository.deleteAllByUserId(userId);
+        weeklyDigRepository.clearViaUser(userId);
+        // 탈퇴자가 낀 취향 이웃 줄은 양쪽 모두 삭제. 다음 계산부터는 리뷰가 빠져 다시 생기지 않음
+        tasteMatchRepository.deleteNeighborsOf(userId);
         // 탈퇴자는 팔로워·팔로잉 어느 쪽에서도 보이지 않도록 양쪽 관계 삭제
         followRepository.deleteAllByUserId(userId);
         profilePickRepository.deleteAllByUserId(userId);

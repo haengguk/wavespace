@@ -21,6 +21,7 @@ export const adminUsersUrl = (params) => `/api/admin/users?${new URLSearchParams
 export const adminUserUrl = (userId) => `/api/admin/users/${userId}`
 export const adminArtistsUrl = (params) => `/api/admin/artists?${new URLSearchParams(params)}`
 export const adminArtistUrl = (artistId) => `/api/admin/artists/${artistId}`
+export const ADMIN_ARTIST_COVERAGE_URL = '/api/admin/artists/coverage'
 // 변경 요청은 모두 바뀐 상세를 돌려줌. kind는 'photo' 또는 'banner'
 export const assignArtistMedia = (artistId, kind, payload) => api
     .put(`/api/admin/artists/${artistId}/${kind}`, payload).then((response) => response.data)
@@ -47,5 +48,5 @@ export const removeUserAvatar = (userId, reason) => api.post(`/api/admin/users/$
 // 작업 목록·실행 기록. 수동 실행은 202로 runId만 받고 진행은 실행 하나를 다시 읽어 확인
 export const ADMIN_JOBS_URL = '/api/admin/jobs'
 export const adminJobRunsUrl = (job, size = 10) => `/api/admin/jobs/${job}/runs?size=${size}`
-export const fetchJobRun = (runId) => api.get(`/api/admin/jobs/runs/${runId}`).then((response) => response.data)
+export const fetchJobRun = (runId) => api.get(`/api/admin/jobs/runs/${runId}`, { background: true }).then((response) => response.data)
 export const startJobRun = (job) => api.post(`/api/admin/jobs/${job}/runs`).then((response) => response.data)

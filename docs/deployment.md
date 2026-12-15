@@ -127,6 +127,8 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `YOUTUBE_API_KEY` | 선택 |
 | `APP_CATALOG_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다 |
 | `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
+| `APP_DIG_POOL_BACKGROUND_INTERVAL`, `APP_DIG_POOL_BACKGROUND_CAPACITY` | 기본 `6s`, `20`. 높은 평가·디깅 담기 직후 수집의 iTunes 호출 간격과 대기 상한. 검색·미리듣기가 429로 자주 막힐 때만 간격을 늘린다 |
+| `APP_DIG_PREFERENCE_*` | 디깅 담기·넘기기를 다음 판에 반영하는 설정 8개. 비우면 기본값. `SAVED_SEEDS=0`은 담기 반영, `SKIP_REST_COUNT=0`은 쉬기, `COLLECT_ON_SAVE=false`는 담기 직후 수집만 끈다 |
 | `WIKIMEDIA_USER_AGENT` | `Wavespace/1.0 (https://wavespace.site)`. 비우면 사진 수집을 건너뛴다 |
 | `MUSICBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 MBID는 위키데이터 값만 쓴다 |
 | `LISTENBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 화면의 비슷한 아티스트를 수집하지 않는다 |
@@ -161,6 +163,18 @@ Compose가 고정하는 값(`.env.prod`에 넣어도 무시된다):
 신보 수집(`APP_CATALOG_RELEASES_*`)은 발매일이 빈 앨범 채우기(최대 10회) → 앨범 차트의 최근 발매 lookup →
 최근 180일 리뷰가 있거나 차트에 든 아티스트 순회(실행당 120명, 호출 하나에 10명, 같은 아티스트 3일 간격) 순으로 돈다.
 발매일이 최근 60일이고 미래가 아닌 앨범만 저장하며, 하루 iTunes 호출은 30회 안팎이다.
+디깅 대표곡 수집(`DIG_POOL_SYNC`, 매일 05:15, `APP_DIG_POOL_*`)도 `APP_CATALOG_SYNC_ENABLED`를 따른다.
+최근 30일 4.0점 이상 평가·대표 픽·나중에 듣기의 아티스트(최대 30명)를 시드로 등록 → MBID 확인(최대 10명) →
+비슷한 아티스트 연결(최대 10명) 순으로 보강한 뒤, 시드와 연결된 아티스트 최대 60명의 대표곡을 아티스트당 10곡까지 모은다.
+그다음 레이블을 아직 읽지 않은 아티스트를 먼저 모은 순으로 최대 300명 보충한다.
+iTunes 호출은 하루 10회 안팎에 레이블 보충이 최대 60회 더해지고, 4.0점 이상 리뷰를 저장하거나 디깅에서 담으면 그 아티스트만 즉시 수집한다(`APP_DIG_POOL_ON_DEMAND_ENABLED`).
+이 즉시 수집은 검색·미리듣기가 쓸 한도를 남기려고 iTunes를 6초 간격으로 부르고, 아티스트 화면에서 시작한 디깅이 기다리면 비켜 준다.
+최대 20명까지 기다리며 넘치면 가장 오래된 아티스트를 새벽 배치에 맡긴다(`APP_DIG_POOL_BACKGROUND_*`).
+주간 디깅(`WEEKLY_DIG`, 매주 월요일 06:00, `APP_DIG_WEEKLY_*`)은 외부 호출 없이 DB만 써서 `APP_DIG_WEEKLY_ENABLED`(기본 켜짐)로 따로 켠다.
+최근 30일 방문 회원의 이번 주 묶음(15곡)을 실행당 500명까지 미리 만들고, 나머지는 이번 주 탭을 열 때 만든다.
+12주가 지난 묶음은 같은 실행에서 지운다. 배포한 주에는 관리자 작업 화면에서 한 번 수동 실행한다.
+취향 이웃 계산(`TASTE_NEIGHBOR_SYNC`, 매일 03:55, `APP_TASTE_SYNC_*`)도 외부 호출 없이 DB만 써서 `APP_TASTE_SYNC_ENABLED`(기본 켜짐)로 따로 켠다.
+같이 평가한 아티스트가 5팀 이상인 모든 회원 쌍을 한 트랜잭션에서 통째로 다시 넣는다. 배포 직후에는 다음 새벽까지 비어 있으므로 한 번 수동 실행한다.
 
 ### Cloudflare Pages
 
@@ -183,6 +197,14 @@ Compose가 고정하는 값(`.env.prod`에 넣어도 무시된다):
 ./gradlew clean test
 cd frontend && npm ci && npm run lint && npm run test:functions && npm run build
 ```
+
+빌드 출력의 gzip 크기를 아래 상한과 비교한다. 넘으면 새로 들어온 것이 첫 화면에 정말 필요한지 먼저 확인한다.
+
+| 파일 | 2026-12-15 | 상한 |
+| --- | --- | --- |
+| 화면 CSS `index-*.css` | 26.6kB | 30kB |
+| 글꼴 선언 `pretendard-*.css` | 12.9kB | 글꼴을 바꿀 때만 변함 |
+| 첫 진입 JS(`index` + `vendor-*`) | 136KiB | 145KiB |
 
 ```bash
 docker build -t wavespace-backend:local .
@@ -366,6 +388,34 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 동시 좋아요는 PostgreSQL 통합 테스트로 확인한다. 화면에서 몇 번 눌러 보는 것으로 대신하지 않는다.
 
+### CSP 보고 단계와 차단 전환
+
+`frontend/public/_headers`의 CSP는 두 줄이다.
+
+- `Content-Security-Policy`: 배포하면 바로 막는다. 스크립트 출처(`script-src`)와 자원 주소를 타지 않는 `frame-ancestors`·
+  `base-uri`·`form-action`·`object-src`만 있다.
+- `Content-Security-Policy-Report-Only`: 이미지·음원·요청 주소까지 담은 전체 정책이다. 허용 목록 밖의 리소스를 콘솔에
+  기록만 하고 막지는 않으므로 목록에서 빠진 주소가 있어도 운영 화면은 깨지지 않는다.
+
+이미지는 외부 호스트가 예고 없이 바뀐다. 2026-12-15 로컬 점검에서 위키미디어 사진이 `thumb.wikimedia.org`로 이동하도록 바뀐
+것이 드러났다. 그래서 이미지·음원·요청 주소는 아래 순서로 운영에서 확인한 뒤에 막는다.
+
+1. 보고 단계로 배포한 뒤 브라우저 개발자 도구 콘솔을 켜고 다음 화면을 차례로 연다.
+   첫 화면, 로그인·회원가입, 음악 찾기(곡·앨범·아티스트·장르), 곡 상세(미리듣기 재생, 연결된 영상), 앨범·아티스트 상세,
+   리뷰·리스트·회원·커뮤니티 목록, 공연 목록·상세, 프로필 사진·리스트 배너가 있는 화면, 개인정보처리방침.
+2. 콘솔에 `[Report Only]`로 시작하는 CSP 위반이 없으면 `_headers`의 강제 줄을 지우고 Report-Only 줄의 헤더 이름을
+   `Content-Security-Policy`로 바꿔 배포한다. `securityHeaders.test.js`의 두 정책 비교도 한 정책에 맞춰 고친다.
+   위반이 있으면 그 주소가 정상 리소스인지 확인하고 해당 지시어(`img-src`, `media-src` 등)에 추가한 뒤 1부터 다시 한다.
+3. 전환 뒤에도 같은 화면을 한 번 더 열어 이미지·미리듣기·영상이 나오는지 확인한다. 문제가 생기면 전환 전의
+   두 줄로 되돌려 배포한다.
+
+- Cloudflare Web Analytics처럼 Pages가 스크립트를 주입하는 기능을 켜면 그 주소도 `script-src`·`connect-src`에 넣어야 한다.
+- `index.html`의 인라인 스크립트를 고치면 `script-src`의 `sha256-` 값도 바꿔야 한다. 어긋나면
+  `frontend/src/utils/securityHeaders.test.js`가 실패한다.
+- `_headers`는 한 줄 2,000자 제한이 있고, Pages Functions가 만든 응답에는 적용되지 않는다. 상세 화면(곡·앨범·아티스트·리뷰·
+  리스트·회원·글·공연·세트리스트)은 함수가 정적 응답을 받아 메타 태그만 바꿔 돌려주므로, 배포 뒤 `curl -sI https://wavespace.site/songs/1`로
+  `content-security-policy`가 붙는지 확인한다. 없으면 `functions/_lib/handler.js`에서 직접 넣는다.
+
 ## 13. 감시와 알림
 
 다음 세 가지를 외부 서비스로 감시한다. 어떤 서비스를 쓸지는 정해야 한다.
@@ -403,6 +453,7 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 | --- | --- |
 | `KOPIS_SERVICE_KEY` | 1인 1키·공유 금지. **발급 후 1년 만료** → 만료 한 달 전에 KOPIS에 연장을 요청한다. 3개월 동안 호출이 없으면 취소되지만 매일 배치가 돌면 해당 없다. 발급일을 키와 함께 비밀번호 관리자에 적어 둔다 |
 | `SETLISTFM_API_KEY` | 비상업적 이용만 허용·공유 금지. 약관(2019년판)은 배포 직전에 다시 읽는다. 호출 한도는 setlist.fm 계정의 API 설정 화면에서 확인한다 |
+| `YOUTUBE_API_KEY` | Google Cloud Console에서 발급한다. 키 제한은 API를 YouTube Data API v3 하나로, 애플리케이션을 VM의 공인 IP로 둔다. IP를 제한한 키는 로컬에서 쓸 수 없으므로 로컬용 키를 따로 만들어 `application-local.properties`의 `youtube.api.key`(Git 제외)에 넣는다. 비어 있거나 거절되면 곡 화면의 영상만 나오지 않는다 |
 
 키를 바꾸거나 이 절의 변수를 고친 뒤에는 backend만 다시 만든다. 이미지는 그대로다.
 

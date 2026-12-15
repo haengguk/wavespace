@@ -1,0 +1,68 @@
+import { useSyncExternalStore } from 'react'
+
+// 화면에 걸린 색 머리 하나의 색과, 그 머리가 아직 상단 막대 아래에 있는지. 상단 막대가 이 값으로 머리 색 ↔ 흐림 막대를 고름.
+// clearBar는 사진 머리의 맨 위라 막대 바탕을 비울 때. slow는 카드를 넘길 때마다 바탕색이 천천히 바뀌는 디깅
+const EMPTY = { owner: null, tone: null, overHead: false, clearBar: false, slow: false }
+
+let state = EMPTY
+const listeners = new Set()
+
+const emit = () => listeners.forEach((listener) => listener())
+
+// 화면 전환 중 두 머리가 잠깐 겹쳐도 마지막에 쓴 머리를 따름
+export function setCoverHead(owner, patch) {
+    const base = state.owner === owner ? state : { ...EMPTY, overHead: true }
+    state = { ...base, ...patch, owner }
+    emit()
+}
+
+export function clearCoverHead(owner) {
+    if (state.owner !== owner) return
+    state = EMPTY
+    emit()
+}
+
+const subscribe = (listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+}
+
+const snapshot = () => state
+
+export function useCoverHeadState() {
+    return useSyncExternalStore(subscribe, snapshot, snapshot)
+}
+
+// 머리 색 위의 상단 막대. 막대 안 글자·hover·로고·주 버튼을 머리 글자색 체계로 바꿈
+export function coverBarStyle(tone) {
+    const vars = tone.vars
+    return {
+        ...vars,
+        '--mb-text': vars['--mb-on-cover'],
+        // 반투명 채움(검색칸·현재 메뉴) 위에서도 4.5:1이 되는 값
+        '--mb-text-2': vars['--mb-on-cover-2-fill'] ?? vars['--mb-on-cover-2'],
+        '--mb-surface-2': vars['--mb-on-cover-hover'],
+        '--mb-surface-3': vars['--mb-on-cover-strong'] ?? vars['--mb-on-cover-hover'],
+        '--mb-accent': vars['--mb-head-btn'],
+        '--mb-accent-hover': 'color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink))',
+        '--mb-accent-ink': vars['--mb-head-btn-ink'],
+        '--mb-accent-text': vars['--mb-on-cover'],
+        '--mb-accent-soft': vars['--mb-on-cover-hover'],
+        '--mb-surface': vars['--mb-on-cover-hover'],
+        '--mb-logo': vars['--mb-on-cover'],
+        // 워드마크는 이미지라 색 대신 필터. 어두운 머리에서만 흰 글자로 뒤집음
+        '--mb-logo-filter': tone.tone === 'dark' ? 'brightness(0) invert(1)' : 'none',
+    }
+}
+
+// 색 머리 안쪽. 막대와 같은 체계에 구분선·입력 테두리·별까지 머리 글자색으로(밝은 머리 위 앰버 별은 대비가 모자람)
+export function coverScopeStyle(tone) {
+    const vars = tone.vars
+    return {
+        ...coverBarStyle(tone),
+        '--mb-border': vars['--mb-on-cover-line'],
+        '--mb-input-border': vars['--mb-on-cover-line'],
+        '--mb-star': vars['--mb-on-cover'],
+        '--mb-star-edge': vars['--mb-on-cover'],
+    }
+}

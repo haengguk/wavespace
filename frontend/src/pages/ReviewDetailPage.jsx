@@ -1,31 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Headphones, MessageSquare } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ChevronRight, Headphones, Star } from 'lucide-react'
 import api from '../api/axios'
+import BannerPhoto from '../components/artist/BannerPhoto'
+import useArtistMedia from '../components/artist/useArtistMedia'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
+import CommentLink from '../components/content/CommentLink'
 import CommentSection from '../components/content/CommentSection'
+import { contentMenuItems } from '../components/content/contentMenu'
 import CopyLinkButton from '../components/content/CopyLinkButton'
 import LikeButton from '../components/content/LikeButton'
-import OwnerActions from '../components/content/OwnerActions'
-import ReportButton from '../components/content/ReportButton'
+import { DeleteConfirm } from '../components/content/OwnerActions'
+import ReportDialog from '../components/content/ReportDialog'
+import { previewTargetOfItem } from '../components/lists/listItemUtils'
+import HeadPreviewButton from '../components/review/HeadPreviewButton'
 import ReviewSideLists from '../components/review/ReviewSideLists'
-import ReviewTargetCard from '../components/review/ReviewTargetCard'
-import { Avatar, Button, EmptyState, ErrorNotice, RatingStars, ReviewDialog, Skeleton, UserLink } from '../components/ui'
+import DetailCoverHead from '../components/song/DetailCoverHead'
+import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
 import { formatListenDate } from '../utils/listenDate'
 import { logError } from '../utils/logError'
-import { formatRating } from '../utils/rating'
-import { reviewTargetPath } from '../utils/reviewSubject'
+import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
+import { PHOTO_TONE } from '../utils/coverTone'
+import { formatAverage, formatRating } from '../utils/rating'
+import { hasReviewText } from '../utils/reviewText'
+import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
+import { SUBJECT_KIND_LABEL, reviewTargetPath } from '../utils/reviewSubject'
 
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-16 md:px-6'
+const SHELL = 'mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16'
 const WITHDRAWN_NAME = '탈퇴한 사용자'
-// 곡은 대화상자 기본 안내 사용
-const PLACEHOLDERS = {
-    ALBUM: '이 앨범에 대한 생각을 남겨 주세요.',
-    ARTIST: '이 아티스트에 대한 생각을 남겨 주세요.',
-}
 
 // 리뷰가 바뀌면 상태를 새로 시작하도록 번호를 key로 씀.
 export default function ReviewDetailPage() {
@@ -33,17 +38,24 @@ export default function ReviewDetailPage() {
     return <ReviewDetailView key={reviewId} reviewId={reviewId} />
 }
 
+// 불러온 뒤 화면이 밀리지 않도록 작은 색 머리 높이의 연회색 띠 + 720px | 340px 본문
 function ReviewDetailSkeleton() {
     return (
-        <div className={`${SHELL} pt-8`} aria-busy="true">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-8">
-                <div className="lg:col-start-2 lg:row-start-1">
-                    <Skeleton height={248} borderRadius={8} />
+        <div aria-busy="true">
+            <div className="bg-mb-cover">
+                <div className="mx-auto flex max-w-[1200px] items-end gap-5 px-5 pb-10 pt-[68px] md:gap-8 md:px-10 md:pb-12">
+                    <Skeleton width={96} height={96} borderRadius={10} className="md:!h-40 md:!w-40" />
+                    <div className="min-w-0 flex-1">
+                        <Skeleton height={28} width="50%" />
+                        <Skeleton height={18} width="30%" className="mt-3" />
+                    </div>
                 </div>
-                <div className="lg:col-start-1 lg:row-start-1">
-                    <Skeleton height={48} width="45%" />
-                    <Skeleton height={20} width={120} className="mt-4" />
-                    <Skeleton height={20} count={3} className="mt-3" />
+            </div>
+            <div className="mx-auto mt-10 grid max-w-[1200px] grid-cols-1 gap-x-12 px-5 md:mt-12 md:px-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="max-w-[720px]">
+                    <Skeleton height={48} width={220} />
+                    <Skeleton height={28} width="60%" className="mt-6" />
+                    <Skeleton height={20} count={4} className="mt-4" />
                 </div>
             </div>
         </div>
@@ -62,13 +74,17 @@ function ReviewDetailView({ reviewId }) {
     const [dialogOpen, setDialogOpen] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
+    const [deleteError, setDeleteError] = useState('')
+    const [reporting, setReporting] = useState(false)
     const [actionError, setActionError] = useState('')
     const hasReviewRef = useRef(false)
     const likePendingRef = useRef(false)
     const pendingToastRef = useRef('')
+    const menuButtonRef = useRef(null)
+    const media = useArtistMedia({ image: review?.target.artistImage, banner: review?.target.artistBanner })
 
     const authorName = review?.author?.username ?? WITHDRAWN_NAME
-    useDocumentTitle(review ? `${authorName}의 ${review.target.title} 리뷰` : '리뷰')
+    useDocumentTitle(review ? `${authorName}님의 ${review.target.title} ${hasReviewText(review) ? '리뷰' : '평가'}` : '리뷰')
 
     const fetchReview = useCallback(async () => {
         try {
@@ -95,9 +111,9 @@ function ReviewDetailView({ reviewId }) {
         const failed = loadError === 'failed'
         return (
             <div className={`${SHELL} pt-10`}>
-                {/* RouteFocus가 포커스를 옮길 제목 */}
-                <h1 className="sr-only">리뷰</h1>
                 <EmptyState
+                    titleAs="h1"
+                    role={failed ? 'alert' : undefined}
                     title={failed ? '리뷰를 불러오지 못했습니다' : '리뷰를 찾을 수 없습니다'}
                     description={failed ? '네트워크 상태를 확인하고 다시 시도해 주세요.' : '삭제되었거나 주소가 잘못되었습니다.'}
                     actionLabel={failed ? '다시 시도' : '음악 찾기'}
@@ -112,6 +128,8 @@ function ReviewDetailView({ reviewId }) {
     const targetPath = reviewTargetPath(target)
     const isOwner = Boolean(user?.username) && user.username === author?.username
     const hasText = Boolean(review.comment?.trim())
+    // 제목·본문 중 하나라도 있으면 리뷰, 별점만이면 평가
+    const written = hasReviewText(review)
 
     const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate(targetPath))
 
@@ -149,126 +167,200 @@ function ReviewDetailView({ reviewId }) {
             return error.response?.data?.message || '리뷰를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.'
         }
         fetchReview()
-        pendingToastRef.current = '리뷰를 수정했습니다'
+        pendingToastRef.current = reviewSavedMessage({ edited: true, withText: hasReviewText({ headline, comment }) })
         return ''
     }
 
     const handleDelete = async () => {
         setDeleting(true)
-        setActionError('')
+        setDeleteError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            toast('리뷰를 삭제했습니다')
+            toast(reviewDeletedMessage(hasReviewText(review)))
             navigate(targetPath, { replace: true })
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
-            setActionError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            setDeleteError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
             setDeleting(false)
             setConfirmDelete(false)
         }
     }
 
+    const menuItems = contentMenuItems({
+        user,
+        isOwner,
+        onEdit: () => setDialogOpen(true),
+        onDelete: () => setConfirmDelete(true),
+        onReport: () => setReporting(true),
+    })
+    const kind = SUBJECT_KIND_LABEL[target.type] ?? '곡'
+    const isArtist = target.type === 'ARTIST'
+    // 머리 색과 머리 이미지는 리뷰 대상의 커버(아티스트는 사진). 배경 사진이 있는 아티스트는 색 대신 배경을 깔고, 사진 없는 아티스트는 그림 없이 연회색 머리
+    const artistHasPhoto = isArtist && hasArtistMedia(target.artistImage)
+    const headCover = isArtist ? (artistHasPhoto ? artistPhotoUrl(target.artistImage) : null) : target.imageUrl?.replace('100x100', '400x400')
+    const previewTarget = previewTargetOfItem(target)
+    const targetMeta = [kind, target.releaseYear].filter(Boolean).join(' · ')
+
     return (
-        <div className={`${SHELL} pt-6`}>
-            <Button variant="ghost" className="-ml-3" onClick={goBack}>
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                뒤로
-            </Button>
+        <div className="pb-8 md:pb-16">
+            <DetailCoverHead
+                compact
+                cover={headCover}
+                tone={media.banner ? PHOTO_TONE : undefined}
+                backdrop={media.banner && <BannerPhoto compact banner={media.banner} src={media.bannerSrc} onError={media.failBanner} />}
+                label={`${written ? '리뷰한' : '평가한'} ${kind}`}
+                top={<BackButton onClick={goBack} label={location.key === 'default' ? target.title : '뒤로'} />}
+                art={(isArtist ? artistHasPhoto : true) && (
+                    <Link to={targetPath} tabIndex={-1} aria-hidden="true" className={`block ${isArtist ? 'rounded-full' : 'rounded-[10px]'}`}>
+                        {isArtist
+                            ? <SubjectArt shape="round" name={target.title} photo={target.artistImage} priority className="w-full" />
+                            : <CoverArt src={headCover} alt="" priority shadow="mb-cover-lift-head" className="w-full" />}
+                    </Link>
+                )}
+                // 대상은 맥락이라 둘 다 머리 선 버튼. 주인공인 리뷰 글보다 앞서지 않게 함
+                actions={(
+                    <div className="flex flex-wrap gap-2 md:gap-2.5">
+                        {previewTarget && <HeadPreviewButton target={previewTarget} title={target.title} className="max-md:px-3.5" />}
+                        <Button variant="coverLine" to={targetPath} className="max-md:px-3.5">
+                            {kind} 보기
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                    </div>
+                )}
+            >
+                <p className="text-section font-extrabold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:text-headline">
+                    <Link to={targetPath} className="rounded hover:underline">{target.title}</Link>
+                </p>
+                {!isArtist && target.artist && (
+                    <Link
+                        to={`/artists/${encodeURIComponent(target.artist)}`}
+                        className="mb-more mt-1.5 inline-flex items-center gap-0.5 rounded text-body font-bold text-mb-text hover:underline md:text-lead"
+                    >
+                        {target.artist}
+                        <ChevronRight className="mb-more-arrow h-4 w-4" aria-hidden="true" />
+                    </Link>
+                )}
+                {targetMeta && <p className="mt-1 text-sm text-mb-text-2 md:text-body">{targetMeta}</p>}
+                <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
+                    커뮤니티 평균
+                    {target.reviewCount > 0 ? (
+                        <>
+                            <Star className="h-3.5 w-3.5 fill-current text-mb-text" aria-hidden="true" />
+                            <span><b className="font-semibold text-mb-text">{formatAverage(target.averageRating)}</b> / 5 · 평가 <b className="font-semibold text-mb-text">{target.reviewCount}</b></span>
+                        </>
+                    ) : (
+                        <span>없음</span>
+                    )}
+                </p>
+            </DetailCoverHead>
 
-            <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-                <ReviewTargetCard target={target} className="lg:col-start-2 lg:row-start-1 lg:self-start" />
-
-                <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-                    <article className="rounded-lg bg-mb-surface p-4 sm:p-6">
-                        {/* 리뷰 카드와 같은 머리: 큰 아바타 옆에 작성자 / 작성일 두 줄을 가운데 맞춤 */}
-                        <div className="flex items-center gap-3">
-                            <UserLink userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
-                                <Avatar name={authorName} path={author?.avatarPath} size={56} />
-                            </UserLink>
-                            <div className="min-w-0">
-                                <h1 className="text-base leading-snug text-mb-text-2 [overflow-wrap:anywhere]">
-                                    <UserLink userId={author?.id} username={author?.username} className="font-semibold text-mb-text hover:underline">{authorName}</UserLink>
-                                    님의 리뷰
-                                </h1>
-                                <p className="mt-0.5 text-sm text-mb-text-2">
-                                    <time dateTime={review.createdAt}>{formatDate(review.createdAt)}</time> 작성
-                                    {review.updatedAt && <span> · 수정됨</span>}
-                                </p>
+            <div className="mx-auto max-w-[1200px] px-5 md:px-10">
+                <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-14 md:mt-12 lg:grid-cols-[minmax(0,1fr)_340px]">
+                    {/* 리뷰 글이 주인공. 읽기 폭 720px */}
+                    <div className="min-w-0 max-w-[720px]">
+                        <article>
+                            <div className="flex items-center gap-3">
+                                <UserLink decorative userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
+                                    <Avatar name={authorName} path={author?.avatarPath} size={48} />
+                                </UserLink>
+                                <div className="min-w-0 flex-1">
+                                    <h1 className="text-lead leading-snug text-mb-text-2 [overflow-wrap:anywhere]">
+                                        <UserLink userId={author?.id} username={author?.username} className="mb-hit font-semibold text-mb-text hover:underline">{authorName}</UserLink>
+                                        님의 {written ? '리뷰' : '평가'}
+                                    </h1>
+                                    <p className="mt-0.5 text-sm text-mb-text-2">
+                                        <time dateTime={review.createdAt}>{formatDate(review.createdAt)}</time> 작성
+                                        {review.updatedAt && <span> · 수정됨</span>}
+                                    </p>
+                                </div>
+                                <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-mr-3 self-start" />
                             </div>
-                        </div>
-
-                        {review.listening && (
-                            <p className="mt-3 flex items-center gap-1.5 text-sm text-mb-text-2">
-                                <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                {review.listening.count > 1
-                                    ? `${review.listening.count}번 들음 · 마지막 ${formatListenDate(review.listening.lastListenedOn)}`
-                                    : `${formatListenDate(review.listening.lastListenedOn)}에 들음`}
-                            </p>
-                        )}
-
-                        {review.headline && (
-                            <h2 className="mt-4 text-xl font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</h2>
-                        )}
-                        <div className={`${review.headline ? 'mt-2' : 'mt-4'} flex items-center gap-3`}>
-                            <RatingStars value={review.rating} />
-                            <span aria-hidden="true">
-                                <b className="font-semibold text-mb-text">{formatRating(review.rating)}</b>
-                                <span className="text-mb-text-2"> / 5</span>
-                            </span>
-                        </div>
-
-                        {hasText ? (
-                            <p className="mt-4 max-w-[68ch] whitespace-pre-line text-base leading-[1.7] text-mb-text [overflow-wrap:anywhere]">{review.comment}</p>
-                        ) : (
-                            <p className="mt-4 text-base text-mb-text-2">별점만 남긴 평가입니다</p>
-                        )}
-
-                        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-mb-border pt-3">
-                            <div className="-ml-2 flex flex-wrap items-center gap-1">
-                                <LikeButton
-                                    label="좋아요"
-                                    count={review.likeCount}
-                                    liked={review.liked}
-                                    onClick={handleLike}
-                                />
-                                <Button variant="ghost" size="sm" to="#comments" replace>
-                                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                                    댓글 {review.commentCount}
-                                </Button>
-                                <CopyLinkButton />
-                            </div>
-                            {isOwner ? (
-                                <OwnerActions
-                                    itemLabel="리뷰"
-                                    confirming={confirmDelete}
+                            {confirmDelete && (
+                                <DeleteConfirm
+                                    itemLabel={written ? '리뷰' : '평가'}
                                     loading={deleting}
-                                    onEdit={() => setDialogOpen(true)}
-                                    onRequestDelete={() => setConfirmDelete(true)}
-                                    onConfirmDelete={handleDelete}
-                                    onCancelDelete={() => setConfirmDelete(false)}
+                                    onConfirm={handleDelete}
+                                    onCancel={() => setConfirmDelete(false)}
+                                    returnFocusRef={menuButtonRef}
+                                    className="-mr-3 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
                                 />
-                            ) : (
-                                <ReportButton targetType="REVIEW" targetId={review.id} />
                             )}
-                        </div>
-                        <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
-                    </article>
+                            <ErrorNotice className="mt-2">{deleteError}</ErrorNotice>
 
-                    <CommentSection
-                        baseUrl={`/api/reviews/${reviewId}`}
-                        reportType="REVIEW_COMMENT"
-                        count={review.commentCount}
-                        onChanged={fetchReview}
-                    />
+                            <div className="mt-6 flex items-center gap-3">
+                                <RatingStars value={review.rating} />
+                                <span aria-hidden="true" className="leading-none">
+                                    <b className="text-headline font-bold tracking-[-0.02em] text-mb-text">{formatRating(review.rating)}</b>
+                                    <span className="text-mb-text-2"> / 5</span>
+                                </span>
+                            </div>
+
+                            {review.listening && (
+                                <p className="mt-3 flex items-center gap-1.5 text-sm text-mb-text-2">
+                                    <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    {review.listening.count > 1
+                                        ? `${review.listening.count}번 들음 · 마지막 ${formatListenDate(review.listening.lastListenedOn)}`
+                                        : `${formatListenDate(review.listening.lastListenedOn)}에 들음`}
+                                </p>
+                            )}
+
+                            {review.headline && (
+                                <h2 className="mt-6 text-headline font-bold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:text-display-md">{review.headline}</h2>
+                            )}
+                            {hasText && (
+                                <p className={`${review.headline ? 'mt-3' : 'mt-6'} max-w-[68ch] whitespace-pre-line text-lead leading-[1.75] text-mb-text [overflow-wrap:anywhere]`}>{review.comment}</p>
+                            )}
+                            {/* 별점만 남긴 평가. 작성자에게는 이 자리에서 바로 감상을 더하는 길을 둠 */}
+                            {!written && (isOwner ? (
+                                <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+                                    <p className="text-body text-mb-text-2">별점만 남긴 평가입니다. 감상을 더하면 리뷰로 쌓입니다.</p>
+                                    <Button variant="secondary" size="sm" onClick={() => setDialogOpen(true)}>리뷰 쓰기</Button>
+                                </div>
+                            ) : (
+                                <p className="mt-6 text-body text-mb-text-2">별점만 남긴 평가입니다.</p>
+                            ))}
+
+                            <div className="mt-8 border-y border-mb-border py-2">
+                                <div className="-ml-2 flex flex-wrap items-center gap-1">
+                                    <LikeButton
+                                        label="좋아요"
+                                        count={review.likeCount}
+                                        liked={review.liked}
+                                        onClick={handleLike}
+                                    />
+                                    <CommentLink to="#comments" replace count={review.commentCount} />
+                                    <CopyLinkButton />
+                                </div>
+                            </div>
+                            <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
+                        </article>
+
+                        <CommentSection
+                            baseUrl={`/api/reviews/${reviewId}`}
+                            reportType="REVIEW_COMMENT"
+                            count={review.commentCount}
+                            onChanged={fetchReview}
+                            className="mt-12"
+                        />
+                    </div>
+
+                    <ReviewSideLists review={review} />
                 </div>
-
-                <ReviewSideLists review={review} className="lg:col-start-2 lg:row-start-2" />
+                <ArtistPhotoCredit image={media.photo} banner={media.banner} className="mt-14" />
             </div>
 
+            {reporting && <ReportDialog targetType="REVIEW" targetId={review.id} onClose={() => setReporting(false)} />}
             {dialogOpen && (
                 <ReviewDialog
-                    title={`${target.title} 리뷰`}
-                    placeholder={PLACEHOLDERS[target.type]}
+                    title="평가 수정"
+                    target={{
+                        shape: target.type === 'ARTIST' ? 'round' : 'square',
+                        cover: target.imageUrl?.replace('100x100', '300x300'),
+                        photo: target.artistImage,
+                        title: target.title,
+                        sub: [target.type !== 'ARTIST' ? target.artist : null, SUBJECT_KIND_LABEL[target.type] ?? '곡', target.releaseYear].filter(Boolean).join(' · '),
+                    }}
+                    kind={target.type}
                     initialRating={Number(review.rating) || 0}
                     initialHeadline={review.headline || ''}
                     initialComment={review.comment || ''}

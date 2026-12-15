@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,9 +10,11 @@ import lombok.Setter;
 public class PostRequestDto {
 
     @NotBlank(message = "제목을 입력해주세요.")
+    @Size(max = 255, message = "제목은 255자 이내로 입력해주세요.")
     private String title;
 
     @NotBlank(message = "내용을 입력해주세요.")
+    @Size(max = 10_000, message = "내용은 10,000자 이내로 입력해주세요.")
     private String content;
 
     // 글에 첨부할 곡 정보. 곡 없이 쓰는 글이면 모두 비움

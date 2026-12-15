@@ -153,6 +153,11 @@ public class User {
         return emailVerifiedAt != null;
     }
 
+    // 비밀번호 가입 계정은 이메일이 유일한 복구 수단이라 인증 전 이용 제한 대상. 소셜 가입은 제공자가 본인 확인을 대신함
+    public boolean isEmailVerificationPending() {
+        return signupMethod == SignupMethod.PASSWORD && !isEmailVerified() && !isWithdrawn();
+    }
+
     // 미인증 주소는 언제든 바꿀 수 있고, 인증 상태는 새 주소에서 다시 시작
     public void changeUnverifiedEmail(String normalizedEmail) {
         this.email = normalizedEmail;

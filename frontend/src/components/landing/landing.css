@@ -1,0 +1,328 @@
+/* 브랜드 랜딩(비로그인 첫 화면 /) 전용. 가만히 있으면 정지, 첫 화면 등장과 스크롤·조작에만 반응. 움직임 줄이기면 모든 전환을 끈 완성 상태 */
+
+.lv-root {
+  overflow-x: clip;
+  /* 등장 감속. 사용자 지정 값이라 공용 이징 토큰과 따로 둠 */
+  --lv-ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lv-root ::selection {
+  background: var(--mb-text);
+  color: var(--mb-bg);
+}
+
+/* 커버 색 면. 머리 변수를 등록한 색 변수로 옮겨 바탕·글자·단추가 함께 450ms로 넘어감(등록 안 한 변수는 즉시 바뀜) */
+/* 등록 변수 초기값은 var()를 받지 않아 토큰 값을 그대로 적음 */
+@property --lv-bg { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --lv-ink { syntax: '<color>'; inherits: true; initial-value: #111111; }
+@property --lv-ink-2 { syntax: '<color>'; inherits: true; initial-value: #52525b; }
+@property --lv-btn { syntax: '<color>'; inherits: true; initial-value: #111111; }
+@property --lv-btn-ink { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --lv-fill { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.06); }
+@property --lv-glow { syntax: '<color>'; inherits: true; initial-value: rgba(255, 255, 255, 0); }
+
+.lv-tone {
+  --lv-bg: var(--mb-cover);
+  --lv-ink: var(--mb-on-cover);
+  --lv-ink-2: var(--mb-on-cover-2);
+  --lv-btn: var(--mb-head-btn);
+  --lv-btn-ink: var(--mb-head-btn-ink);
+  --lv-fill: var(--mb-on-cover-hover);
+  background-color: var(--lv-bg);
+  color: var(--lv-ink);
+}
+
+.lv-ink-2 { color: var(--lv-ink-2); }
+.lv-btn { background-color: var(--lv-btn); color: var(--lv-btn-ink); }
+.lv-btn:hover { background-color: color-mix(in srgb, var(--lv-btn) 88%, var(--lv-btn-ink)); }
+.lv-fill { background-color: var(--lv-fill); color: var(--lv-ink); }
+.lv-fill:hover { background-color: color-mix(in srgb, var(--lv-fill), var(--lv-ink) 8%); }
+
+.lv-focus:focus-visible {
+  outline: 2px solid var(--lv-ink, var(--mb-text));
+  outline-offset: 3px;
+}
+
+/* 누를 때만 살짝 눌림 */
+.lv-press:active { transform: scale(0.97); }
+
+/* 히어로 커버 스테이지. --p(0~1)는 스크롤 진행도. 0은 가운데 겹친 더미, 1은 원근 있는 아치 */
+.lv-stage {
+  --p: 1;
+  --spread: 60px;
+  --size: 136px;
+  --arc: 4px;
+  --depth: 56px;
+  perspective: 1500px;
+  perspective-origin: 50% 30%;
+}
+@media (min-width: 640px) {
+  .lv-stage { --spread: 104px; --size: 180px; --arc: 5px; --depth: 64px; }
+}
+@media (min-width: 1024px) {
+  .lv-stage { --spread: 146px; --size: 224px; --arc: 6px; --depth: 72px; }
+}
+.lv-stage-slot {
+  --q: calc(0.16 + 0.84 * var(--p));
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+  transform-style: preserve-3d;
+  transform:
+    translate3d(
+      calc(var(--i) * var(--spread) * var(--q)),
+      calc(var(--a) * var(--a) * var(--arc) * var(--p) + (1 - var(--p)) * 36px),
+      calc(var(--a) * var(--depth) * -1 * var(--p))
+    )
+    rotateY(calc(var(--i) * -10deg * var(--p)))
+    rotateZ(calc(var(--i) * 2.2deg * (1 - var(--p))));
+}
+@media (max-width: 639px) {
+  .lv-stage-slot[data-far] { display: none; }
+}
+.lv-stage-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  box-shadow: 0 22px 40px -22px rgba(0, 0, 0, 0.45);
+}
+.lv-stage-btn[aria-pressed='true'] .lv-stage-cover {
+  box-shadow: 0 0 0 3px var(--mb-bg), 0 0 0 5px var(--mb-text), 0 26px 44px -22px rgba(0, 0, 0, 0.5);
+}
+.lv-stage-play {
+  opacity: 0;
+  transform: scale(0.9);
+}
+.lv-stage-btn[aria-pressed='true'] .lv-stage-play,
+.lv-stage-btn:focus-visible .lv-stage-play { opacity: 1; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .lv-stage-btn:hover .lv-stage-play { opacity: 1; transform: none; }
+}
+/* 올릴 수 없는 터치 기기는 가운데 커버에 재생 단서를 처음부터 보임 */
+@media (hover: none) {
+  .lv-stage-slot[data-center] .lv-stage-play { opacity: 1; transform: none; }
+}
+
+/* 고른 곡 커버 색 광원 하나. 고르기 전에는 없음 */
+.lv-glow {
+  position: absolute;
+  inset: -8% 6% 4%;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lv-glow) 36%, transparent), transparent 100%);
+  filter: blur(40px);
+  opacity: 0;
+  pointer-events: none;
+}
+.lv-glow[data-on] { opacity: 1; }
+
+/* 평점 분포 막대 */
+.lv-bar { transform-origin: 50% 100%; }
+
+/* 디깅 트레이 빈칸·담긴 칸 */
+.lv-slot {
+  background-color: var(--lv-fill);
+  border-radius: 10px;
+}
+
+/* 기능 탭: 패널 색 변수만 옮기고 바탕은 칠하지 않는 묶음(고른 알약이 씀). 등록 변수라 패널을 바꿀 때 450ms로 넘어감 */
+.lv-toned {
+  --lv-bg: var(--mb-cover);
+  --lv-ink: var(--mb-on-cover);
+  --lv-ink-2: var(--mb-on-cover-2);
+  --lv-btn: var(--mb-head-btn);
+  --lv-btn-ink: var(--mb-head-btn-ink);
+  --lv-fill: var(--mb-on-cover-hover);
+}
+
+/* 기능 탭 알약. 고른 탭만 패널 커버 색 */
+.lv-pill[aria-selected='true'] {
+  background-color: var(--lv-bg);
+  color: var(--lv-ink);
+}
+
+/* 소개 문단. 단어마다 --i번째, 전체 --n개. 진행도만큼 회색 → 검정 */
+.lv-word {
+  color: color-mix(in srgb, var(--mb-text) calc(clamp(0, var(--p, 1) * (var(--n) + 4) - var(--i), 1) * 100%), var(--mb-text-3));
+}
+
+/* 리스트 탭: 부채 ↔ 순위 목록. 커버 한 장이 두 배치 사이를 스프링으로 옮겨 감 */
+.lv-morph {
+  container-type: inline-size;
+  position: relative;
+  height: 360px;
+  --fan: 30px;
+}
+@media (min-width: 640px) {
+  .lv-morph { --fan: 52px; }
+}
+.lv-morph-cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 156px;
+  height: 156px;
+  transform-origin: 50% 50%;
+}
+.lv-morph[data-view='fan'] .lv-morph-cover {
+  transform:
+    translate(calc(50cqw - 78px + var(--k) * var(--fan)), calc(86px + var(--ak) * 12px))
+    rotate(calc(var(--k) * 7deg));
+}
+.lv-morph[data-view='list'] .lv-morph-cover {
+  /* 156px 커버를 60px로 줄이면 가운데 기준이라 왼쪽 위가 48px 안쪽으로 들어옴. 순위 숫자 칸(32px) 뒤에 놓음 */
+  transform: translate(-16px, calc(var(--row) * 72px - 48px)) scale(0.3846);
+  /* 0.3846배로 줄면 반경도 줄어들므로 키워서 줄어든 모양이 앱 목록 썸네일(8px)과 같게 */
+  border-radius: 21px;
+}
+.lv-morph-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 60px;
+  top: calc(var(--row) * 72px);
+  opacity: 0;
+  transform: translateX(-12px);
+  pointer-events: none;
+}
+.lv-morph[data-view='list'] .lv-morph-row {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* 글 카드 좋아요. 켜짐 색은 앱 좋아요 단추와 같은 강조 글자색 */
+.lv-heart[data-on] { color: var(--mb-accent-text); }
+.lv-heart[data-on] svg { fill: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lv-tone,
+  .lv-toned {
+    transition:
+      --lv-bg 450ms var(--mb-ease-enter),
+      --lv-ink 450ms var(--mb-ease-enter),
+      --lv-ink-2 450ms var(--mb-ease-enter),
+      --lv-btn 450ms var(--mb-ease-enter),
+      --lv-btn-ink 450ms var(--mb-ease-enter),
+      --lv-fill 450ms var(--mb-ease-enter);
+  }
+  .lv-press { transition: transform 160ms var(--mb-ease-enter), background-color 200ms var(--mb-ease-standard); }
+  /* 바탕 톤을 따르는 단추는 --lv-fill·--lv-btn의 450ms 전환만. 배경 전환이 겹치면 카드를 넘길 때 채움이 잠깐 사라짐 */
+  .lv-fill.lv-press,
+  .lv-btn.lv-press { transition: transform 160ms var(--mb-ease-enter); }
+  .lv-stage-cover { transition: box-shadow 240ms var(--mb-ease-standard), transform 320ms var(--mb-spring-soft); }
+  .lv-stage-play { transition: opacity 200ms var(--mb-ease-standard), transform 320ms var(--mb-spring-soft); }
+  @media (hover: hover) and (pointer: fine) {
+    .lv-stage-btn:hover .lv-stage-cover { transform: translateY(-8px); }
+  }
+  .lv-glow { transition: opacity 700ms var(--mb-ease-enter), --lv-glow 700ms var(--mb-ease-enter); }
+  .lv-bar { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
+  /* 카드 퇴장·바탕 전환이 주인공이라 담긴 칸은 튀지 않는 짧은 스프링 */
+  .lv-drop { animation: lv-drop var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
+  /* 끝난 뒤 채움을 남기면 끌기 변형을 덮으므로 시작 전만 채움 */
+  .lv-return { animation: lv-return var(--mb-spring-settle-time) var(--mb-spring-settle) backwards; }
+  .lv-swap { animation: lv-swap 420ms var(--mb-ease-enter) both; }
+  .lv-morph-cover { transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft), border-radius var(--mb-spring-soft-time) var(--mb-spring-soft); }
+  .lv-morph-row { transition: opacity 260ms var(--mb-ease-standard), transform var(--mb-spring-soft-time) var(--mb-spring-soft); }
+  .lv-morph[data-view='list'] .lv-morph-row { transition-delay: 80ms; }
+  /* 마무리 커버 띠. 정지해 있다가 올린 커버에서 멀수록 덜 들림. 움직임 줄이기에서는 들지 않음 */
+  .lv-strip-cover {
+    transform: translateY(calc(var(--lift, 0) * -1px));
+    transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft);
+  }
+  /* 스크롤 등장(사용자 지정 수치, Apple Ads 참고). 28px 아래·투명 → 제자리, 큰 그림·카드는 0.97배에서.
+     글 700ms·그림 850ms, 끝에서 길게 미끄러지는 감속(튀지 않음), 같은 묶음은 --i 순서로 80ms 간격. transform·opacity만 */
+  .lv-reveal,
+  .lv-st {
+    transition: opacity 700ms var(--lv-ease-reveal), transform 700ms var(--lv-ease-reveal);
+    transition-delay: calc(var(--i, 0) * 80ms);
+  }
+  .lv-reveal[data-media],
+  .lv-st[data-media] { transition-duration: 850ms; }
+  .lv-reveal:not([data-in]),
+  .lv-stagger:not([data-in]) .lv-st {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  .lv-reveal[data-media]:not([data-in]),
+  .lv-stagger:not([data-in]) .lv-st[data-media] { transform: translateY(28px) scale(0.97); }
+  /* 첫 화면 제목은 LCP 요소. 투명에서 시작하면 전환이 끝나야 첫 콘텐츠로 잡혀(실측 0.5초 → 1.35초) 위치만 올라옴 */
+  .lv-stagger:not([data-in]) .lv-st[data-rise] { opacity: 1; }
+  /* 탭 알약은 누르는 즉시 선택 표시. 새 곡 톤으로의 색 이동은 --lv-bg 450ms 전환이 맡음 */
+  /* 패널 전환은 고른 방향에서 미끄러져 들어옴 */
+  .lv-panel[data-dir='next'] { animation: lv-in-next 560ms var(--mb-ease-expressive) both; }
+  .lv-panel[data-dir='prev'] { animation: lv-in-prev 560ms var(--mb-ease-expressive) both; }
+  .lv-heart svg { transition: transform var(--mb-spring-pop-time) var(--mb-spring-pop); }
+  .lv-heart:hover svg { transform: scale(1.12); }
+  .lv-heart[data-on] svg { animation: lv-pop var(--mb-spring-pop-time) var(--mb-spring-pop); }
+}
+
+@keyframes lv-drop {
+  from { opacity: 0; transform: translateY(-10px) scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+/* 되돌린 카드가 떠난 쪽에서 덱으로 돌아옴 */
+@keyframes lv-return {
+  from { transform: translateX(var(--from-x, 0%)) rotate(var(--from-r, 0deg)); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes lv-swap {
+  from { opacity: 0; filter: blur(8px); transform: translateY(8px); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+@keyframes lv-in-next {
+  from { opacity: 0; transform: translateX(48px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lv-in-prev {
+  from { opacity: 0; transform: translateX(-48px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lv-pop {
+  from { transform: scale(0.6); }
+  to { transform: scale(1); }
+}
+
+/* 움직임 줄이기: 누름 축소·재생 표시 확대 없이 최종 모양 */
+@media (prefers-reduced-motion: reduce) {
+  .lv-press:active,
+  .lv-stage-play { transform: none; }
+}
+
+/* 랜딩 머리 줄임. 한 줄에 안 들어가면 바로가기 숨김 → '시작하기'로 짧게 → 로고 파형만 → 머리 가입 단추 숨김(히어로·마무리에 있음).
+   기준 폭은 rem이라 글자를 키운 만큼 일찍 줄어듦. 로고(143px 고정)도 rem으로 환산해 기본 글자 크기에서 딱 맞음 */
+.lv-head-row { container: lv-head / inline-size; }
+.lv-head .lv-logo-mark,
+.lv-head .lv-cta-short { display: none; }
+@container lv-head (max-width: 37.5rem) {
+  .lv-head .lv-head-anchors { display: none; }
+  .lv-head .lv-head-right { margin-left: auto; }
+}
+/* 줄어든 쪽만 보이고, 읽는 이름은 원래 로고·문구 그대로 */
+@container lv-head (max-width: 21.75rem) {
+  .lv-head .lv-cta-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lv-head .lv-cta-short { display: inline; }
+}
+@container lv-head (max-width: 19.625rem) {
+  .lv-head .lv-logo-full {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lv-head .lv-logo-mark { display: flex; }
+}
+@container lv-head (max-width: 13rem) {
+  .lv-head .lv-head-cta { display: none; }
+}

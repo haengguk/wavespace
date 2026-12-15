@@ -36,6 +36,10 @@ public class MemberBrowseRepository {
                 GROUP BY f.followee_id
             ) fc ON fc.followee_id = u.id""";
 
+    // 보는 사람의 취향 이웃만. idx_taste_neighbors_rank를 순위 순서대로 읽음
+    private static final String TASTE_JOIN =
+            " JOIN taste_neighbors tn ON tn.neighbor_id = u.id AND tn.user_id = :viewerId";
+
     private static final String NAME_CONTAINS = " AND " + UsernameMatch.CONTAINS;
     private static final String NAME_RANK = UsernameMatch.RANK + ", ";
 
@@ -63,13 +67,17 @@ public class MemberBrowseRepository {
     public record MemberRow(long userId, Long recentReviewCount) {
     }
 
-    // name은 소문자로 맞춘 검색어, 없으면 null. 이름이 있으면 활발한 순이어도 최근 리뷰가 없는 회원을 빼지 않음
-    public Page<MemberRow> browse(MemberSort sort, String name, LocalDateTime activeSince, Pageable pageable) {
+    // name은 소문자로 맞춘 검색어, 없으면 null. 이름이 있으면 활발한 순이어도 최근 리뷰가 없는 회원을 빼지 않음.
+    // viewerId는 취향 순일 때만 씀
+    public Page<MemberRow> browse(MemberSort sort, String name, LocalDateTime activeSince, Long viewerId,
+            Pageable pageable) {
         boolean active = sort == MemberSort.ACTIVE;
+        boolean taste = sort == MemberSort.TASTE;
         String join = switch (sort) {
             case ACTIVE -> RECENT_JOIN;
             case FOLLOWERS -> FOLLOWER_JOIN;
             case NEW -> "";
+            case TASTE -> TASTE_JOIN;
         };
         String where = whereClause(active, name);
         String recentColumn = active ? "recent.review_count" : "CAST(NULL AS bigint)";
@@ -77,7 +85,7 @@ public class MemberBrowseRepository {
 
         Query query = entityManager.createNativeQuery(
                 "SELECT u.id, " + recentColumn + " FROM users u" + join + where + " ORDER BY " + order);
-        bind(query, active, name, activeSince, true);
+        bind(query, active, taste ? viewerId : null, name, activeSince, true);
         query.setFirstResult((int) pageable.getOffset());
         query.setMaxResults(pageable.getPageSize());
         @SuppressWarnings("unchecked")
@@ -87,11 +95,11 @@ public class MemberBrowseRepository {
                 .toList();
 
         return PageableExecutionUtils.getPage(content, pageable, () -> {
-            // 최근 리뷰 조인은 활발한 순에서 회원을 거를 때만 필요
+            // 최근 리뷰 조인은 활발한 순에서 회원을 거를 때만, 이웃 조인은 취향 순에서 늘 필요
             boolean filtersActive = active && name == null;
-            Query count = entityManager.createNativeQuery(
-                    "SELECT COUNT(*) FROM users u" + (filtersActive ? RECENT_JOIN : "") + where);
-            bind(count, filtersActive, name, activeSince, false);
+            String countJoin = filtersActive ? RECENT_JOIN : taste ? TASTE_JOIN : "";
+            Query count = entityManager.createNativeQuery("SELECT COUNT(*) FROM users u" + countJoin + where);
+            bind(count, filtersActive, taste ? viewerId : null, name, activeSince, false);
             return ((Number) count.getSingleResult()).longValue();
         });
     }
@@ -142,13 +150,18 @@ public class MemberBrowseRepository {
             case FOLLOWERS -> "COALESCE(fc.follower_count, 0) DESC, u.id DESC";
             // 가입 시각 열이 없어 증가만 하는 id를 가입 순서로 사용
             case NEW -> "u.id DESC";
+            // 순위 인덱스와 같은 순서라 정렬 없이 읽음
+            case TASTE -> "tn.rank_score DESC, tn.neighbor_id";
         };
     }
 
-    private static void bind(Query query, boolean recentJoined, String name, LocalDateTime activeSince,
-            boolean ranked) {
+    private static void bind(Query query, boolean recentJoined, Long tasteViewerId, String name,
+            LocalDateTime activeSince, boolean ranked) {
         if (recentJoined) {
             query.setParameter("since", activeSince);
+        }
+        if (tasteViewerId != null) {
+            query.setParameter("viewerId", tasteViewerId);
         }
         if (name != null) {
             UsernameMatch.bind(query, name, ranked);

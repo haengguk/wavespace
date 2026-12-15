@@ -3,13 +3,16 @@ package io.github.haengguk.wavespace.services;
 import io.github.haengguk.wavespace.config.CacheConfig;
 import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.config.JwtUtil;
+import io.github.haengguk.wavespace.dto.AdminStatsActivityHoursResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsEngagementResponseDto.KeyCount;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsReportsResponseDto;
+import io.github.haengguk.wavespace.dto.AdminStatsReportsResponseDto.ReasonSeries;
+import io.github.haengguk.wavespace.dto.AdminStatsShareDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto.Cell;
 import io.github.haengguk.wavespace.dto.AdminStatsRetentionResponseDto.Cohort;
-import io.github.haengguk.wavespace.dto.AdminStatsShareDto;
 import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto.Point;
 import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto.Unit;
@@ -114,6 +117,11 @@ class AdminStatsIntegrationTests {
         jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
         jdbc.update("UPDATE users SET suspended_until = ? WHERE id = ?", at(20, 0, 0), e);
         jdbc.update("UPDATE users SET onboarded_at = ? WHERE id = ?", at(16, 10, 5), a);
+        // 깔때기: a는 비밀번호 가입이라 이메일 인증이 있어야 통과, c는 7일 창이 끝난 뒤 돌아온 끝 단계까지
+        jdbc.update("UPDATE users SET email = 'stats-a@example.com', email_verified_at = ? WHERE id = ?",
+                at(16, 10, 1), a);
+        jdbc.update("UPDATE users SET email = 'stats-c@example.com', email_verified_at = ?, onboarded_at = ? "
+                + "WHERE id = ?", at(9, 23, 59), at(9, 23, 59), c);
         // 탈퇴는 기간 안 탈퇴로 세고 구성·선호 장르에서는 빠짐
         jdbc.update("UPDATE users SET deleted_at = ?, username = 'deleted-' || id WHERE id = ?", at(12, 0, 0), d);
         jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'POP'), (?, 'ROCK'), (?, 'POP'), "
@@ -131,6 +139,8 @@ class AdminStatsIntegrationTests {
         review(songReviews.get(3).getId(), at(5, 0, 0), "비교 기간", null);
         Artist artist = fixture.artist("통계 아티스트");
         review(fixture.rate(artist, List.of(entity(a)), 5.0).get(0).getId(), at(12, 0, 0), null, null);
+        // 7일·비교 기간 밖(12-01)이라 30일 깔때기에만 잡힘
+        review(fixture.rate(artist, List.of(entity(c)), 4.0).get(0).getId(), at(1, 9, 0), null, null);
 
         postId = post(a, at(13, 0, 0), null);
         post(b, at(14, 0, 0), at(14, 1, 0));
@@ -139,6 +149,7 @@ class AdminStatsIntegrationTests {
         jdbc.update("INSERT INTO review_comments (review_id, user_id, comment, created_at) VALUES (?, ?, '리뷰 댓글', ?)",
                 reviewA, c, at(14, 0, 0));
         jdbc.update("INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)", a, b, at(16, 11, 0));
+        jdbc.update("INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)", c, a, at(9, 12, 0));
 
         visit(a, 16);
         visit(b, 10);
@@ -219,7 +230,7 @@ class AdminStatsIntegrationTests {
     }
 
     @Test
-    void 구성은_대상_평점_가입_경로_장르_첫_행동_사람을_모은다() {
+    void 구성은_대상_평점_가입_경로_장르_깔때기_사람을_모은다() {
         AdminStatsEngagementResponseDto weekly = calculator.engagementAt(7, NOW);
 
         assertThat(weekly.reviewTargets()).extracting(KeyCount::key, KeyCount::count)
@@ -232,22 +243,79 @@ class AdminStatsIntegrationTests {
         assertThat(weekly.preferredGenres()).extracting(KeyCount::key, KeyCount::count)
                 .containsExactly(tuple("POP", 2L), tuple("ROCK", 1L));
 
-        // 2명이라 비율 없이 개수만
-        assertThat(weekly.firstActions().signups()).isEqualTo(2);
-        assertThat(weekly.firstActions().onboarded()).isEqualTo(new AdminStatsShareDto(1, 2, null));
-        assertThat(weekly.firstActions().rated()).isEqualTo(new AdminStatsShareDto(2, 2, null));
-        assertThat(weekly.firstActions().followed()).isEqualTo(new AdminStatsShareDto(1, 2, null));
-        // 둘 다 가입 뒤 7일 창이 아직 끝나지 않아 분모가 0
-        assertThat(weekly.firstActions().returnedWithinWeek()).isEqualTo(new AdminStatsShareDto(0, 0, null));
+        // b는 소셜 가입이라 인증을 통과하지만 온보딩 전에서 멈춤. a는 팔로우까지 갔지만 가입 뒤 7일 창이 끝나지 않음
+        assertThat(weekly.funnel()).extracting("signups", "verified", "onboarded", "rated", "followed",
+                "returnEligible", "returned").containsExactly(2L, 2L, 1L, 1L, 1L, 0L, 0L);
 
         assertThat(weekly.activeMembers()).extracting("id", "activityCount")
                 .containsExactly(tuple(a, 3L), tuple(b, 2L), tuple(c, 1L));
         assertThat(weekly.recentSignups()).extracting("id").startsWith(a, b, c);
 
-        // 30일: c(12-09 가입)는 창이 끝났고 12-14에 다시 옴. d(12-01)는 창이 기록 시작 전이라 분모에서 빠짐
+        // 30일: 탈퇴한 d(카카오)도 가입으로 세고 인증까지 통과. c(12-09 가입)는 창이 끝났고 12-14에 다시 옴
         AdminStatsEngagementResponseDto monthly = calculator.engagementAt(30, NOW);
-        assertThat(monthly.firstActions().signups()).isEqualTo(4);
-        assertThat(monthly.firstActions().returnedWithinWeek()).isEqualTo(new AdminStatsShareDto(1, 1, null));
+        assertThat(monthly.funnel()).extracting("signups", "verified", "onboarded", "rated", "followed",
+                "returnEligible", "returned").containsExactly(4L, 4L, 2L, 2L, 2L, 1L, 1L);
+    }
+
+    @Test
+    void 신고_요약은_대기열_변화가_맞아떨어지고_처리_시간은_대상_단위로_센다() throws Exception {
+        // 기간 전(12-08)에 들어와 기간 안(12-11)에 기각한 신고. 기간 초 대기에 들고 기각으로 빠짐
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason, created_at, status, action, "
+                        + "handled_by, handled_at) VALUES (?, 'REVIEW', ?, 'PRIVACY', ?, 'DISMISSED', 'DISMISS', ?, ?)",
+                b, reviewA, at(8, 10, 0), admin, at(11, 9, 0));
+        try {
+            AdminStatsReportsResponseDto reports = calculator.reportsAt(7, NOW);
+
+            assertThat(reports.pendingTargets()).isEqualTo(1);
+            assertThat(reports.oldestPendingAt()).isEqualTo(at(15, 8, 0));
+            // 12-08 신고는 비교 기간(12-03~12-09) 접수
+            assertThat(reports.received()).extracting("value", "previous").containsExactly(3L, 1L);
+            // 기간 초 1 + 접수 3 − 숨김 2 − 기각 1 = 지금 1
+            assertThat(reports.queue()).extracting("start", "received", "hidden", "dismissed", "end")
+                    .containsExactly(1L, 3L, 2L, 1L, 1L);
+            // 처리 두 번: 글 두 건을 2시간 만에, 리뷰 한 건을 71시간 만에. 중앙값은 둘의 가운데
+            assertThat(reports.handledTargets()).isEqualTo(2);
+            assertThat(reports.medianHandlingMinutes()).isEqualTo(2190L);
+            assertThat(reports.handledWithinDay()).isEqualTo(new AdminStatsShareDto(1, 2, null));
+            assertThat(reports.reasons()).extracting(ReasonSeries::reason)
+                    .containsExactly("ABUSE", "SPAM", "COPYRIGHT", "PRIVACY", "OTHER");
+            assertThat(reports.reasons().get(0).points()).extracting(Point::value)
+                    .containsExactly(0L, 0L, 0L, 2L, 0L, 0L, 0L);
+            assertThat(reports.reasons().get(1).points()).extracting(Point::value)
+                    .containsExactly(0L, 0L, 0L, 0L, 0L, 1L, 0L);
+            assertThat(reports.reasons().get(3).points()).allSatisfy(point -> assertThat(point.value()).isZero());
+
+            // 처리하는 화면이라 캐시하지 않아 새 신고가 바로 보임
+            String adminToken = "Bearer " + jwtUtil.createJwtToken(admin);
+            mockMvc.perform(get("/api/admin/stats/reports?range=7").header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.queue.end").value(1));
+            jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason, created_at) "
+                    + "VALUES (?, 'POST', ?, 'SPAM', ?)", a, postId, at(16, 13, 0));
+            mockMvc.perform(get("/api/admin/stats/reports?range=7").header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(jsonPath("$.queue.end").value(2))
+                    .andExpect(jsonPath("$.reasons[1].points[6].value").value(1));
+        } finally {
+            jdbc.update("DELETE FROM reports WHERE reason = 'PRIVACY' OR (reporter_id = ? AND target_type = 'POST')", a);
+        }
+    }
+
+    @Test
+    void 활동_시간은_삭제를_빼고_서비스_시간대의_요일과_시로_나눈다() {
+        AdminStatsActivityHoursResponseDto hours = calculator.activityHoursAt(7, NOW);
+
+        assertThat(hours.range().from()).isEqualTo(day(10));
+        assertThat(hours.cells()).hasSize(7).allSatisfy(row -> assertThat(row).hasSize(24));
+        // 월 0시 리뷰 댓글(12-14), 화 0시 글 댓글(12-15), 수 9시 리뷰(12-16), 목 0시 리뷰(12-10),
+        // 토 0시 아티스트 리뷰(12-12), 일 0시 글(12-13). 지운 리뷰(12-11 금)·지운 글(12-14)은 빠짐
+        assertThat(hours.total()).isEqualTo(6);
+        assertThat(hours.cells().get(0).get(0)).isEqualTo(1L);
+        assertThat(hours.cells().get(1).get(0)).isEqualTo(1L);
+        assertThat(hours.cells().get(2).get(9)).isEqualTo(1L);
+        assertThat(hours.cells().get(3).get(0)).isEqualTo(1L);
+        assertThat(hours.cells().get(4)).allSatisfy(count -> assertThat(count).isZero());
+        assertThat(hours.cells().get(5).get(0)).isEqualTo(1L);
+        assertThat(hours.cells().get(6).get(0)).isEqualTo(1L);
     }
 
     @Test
@@ -301,6 +369,13 @@ class AdminStatsIntegrationTests {
         mockMvc.perform(get("/api/admin/stats/engagement").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.range.days").value(30));
+        mockMvc.perform(get("/api/admin/stats/activity-hours?range=7").header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells.length()").value(7))
+                .andExpect(jsonPath("$.cells[2][9]").value(1))
+                .andExpect(jsonPath("$.total").value(6));
+        mockMvc.perform(get("/api/admin/stats/activity-hours?range=14").header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/admin/stats/retention").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.weeks").value(8))

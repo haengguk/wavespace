@@ -48,4 +48,92 @@ class JobRunMigrationTests {
                     .isInstanceOf(DataIntegrityViolationException.class);
         }
     }
+
+    @Test
+    void V46부터_디깅_후보_수집_작업_기록을_받고_기존_작업도_그대로_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "45").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "DIG_POOL_SYNC", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "46").migrate();
+
+            jdbc.update(INSERT, "DIG_POOL_SYNC", "MANUAL", "SUCCEEDED", "{\"collected\":12}");
+            for (String job : new String[] {"CHART_SYNC", "CATALOG_REVALIDATE", "ARTIST_IMAGE_SYNC", "CONCERT_SYNC",
+                    "RELEASE_SYNC", "REFRESH_TOKEN_CLEANUP", "EMAIL_TOKEN_CLEANUP", "STATS_RETENTION",
+                    "AVATAR_ORPHAN_CLEANUP"}) {
+                jdbc.update(INSERT, job, "SCHEDULE", "SUCCEEDED", null);
+            }
+            assertThat(jdbc.queryForObject("SELECT result ->> 'collected' FROM job_runs WHERE job = 'DIG_POOL_SYNC'",
+                    String.class)).isEqualTo("12");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Integer.class)).isEqualTo(10);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "DIG_SYNC", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    @Test
+    void V48부터_주간_디깅_작업_기록을_받고_기존_작업도_그대로_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "47").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "WEEKLY_DIG", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "48").migrate();
+
+            jdbc.update(INSERT, "WEEKLY_DIG", "MANUAL", "PARTIAL",
+                    "{\"users\":3,\"created\":2,\"skipped\":0,\"failed\":1,\"purged\":0}");
+            for (String job : new String[] {"CHART_SYNC", "CATALOG_REVALIDATE", "ARTIST_IMAGE_SYNC", "CONCERT_SYNC",
+                    "RELEASE_SYNC", "DIG_POOL_SYNC", "REFRESH_TOKEN_CLEANUP", "EMAIL_TOKEN_CLEANUP",
+                    "STATS_RETENTION", "AVATAR_ORPHAN_CLEANUP"}) {
+                jdbc.update(INSERT, job, "SCHEDULE", "SUCCEEDED", null);
+            }
+            assertThat(jdbc.queryForObject("SELECT result ->> 'failed' FROM job_runs WHERE job = 'WEEKLY_DIG'",
+                    String.class)).isEqualTo("1");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Integer.class)).isEqualTo(11);
+        }
+    }
+
+    @Test
+    void V49부터_취향_이웃_계산_작업_기록을_받고_기존_작업도_그대로_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "48").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "TASTE_NEIGHBOR_SYNC", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "49").migrate();
+
+            jdbc.update(INSERT, "TASTE_NEIGHBOR_SYNC", "MANUAL", "SUCCEEDED", "{\"users\":12,\"pairs\":30}");
+            for (String job : new String[] {"CHART_SYNC", "CATALOG_REVALIDATE", "ARTIST_IMAGE_SYNC", "CONCERT_SYNC",
+                    "RELEASE_SYNC", "DIG_POOL_SYNC", "WEEKLY_DIG", "REFRESH_TOKEN_CLEANUP", "EMAIL_TOKEN_CLEANUP",
+                    "STATS_RETENTION", "AVATAR_ORPHAN_CLEANUP"}) {
+                jdbc.update(INSERT, job, "SCHEDULE", "SUCCEEDED", null);
+            }
+            assertThat(jdbc.queryForObject(
+                    "SELECT result ->> 'pairs' FROM job_runs WHERE job = 'TASTE_NEIGHBOR_SYNC'", String.class))
+                    .isEqualTo("30");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Integer.class)).isEqualTo(12);
+            assertThatThrownBy(() -> jdbc.update(INSERT, "TASTE_SYNC", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    private JdbcTemplate jdbc(PostgreSQLContainer<?> postgres) {
+        return new JdbcTemplate(new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+    }
+
+    private Flyway flyway(PostgreSQLContainer<?> postgres, String target) {
+        return Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .target(target)
+                .load();
+    }
 }

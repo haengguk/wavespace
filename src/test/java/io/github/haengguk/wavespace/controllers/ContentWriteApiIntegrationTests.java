@@ -19,6 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -167,6 +169,46 @@ class ContentWriteApiIntegrationTests {
                 .andExpect(jsonPath("$.content[*].id", not(hasItem((int) commentId))));
         mockMvc.perform(get("/api/board/" + postId))
                 .andExpect(jsonPath("$.commentCount").value(0));
+    }
+
+    // DB 길이를 넘는 입력이 저장 단계에서 500이 되지 않고 안내 문구와 함께 400
+    @Test
+    void 글과_댓글은_정해진_길이까지만_저장한다() throws Exception {
+        long postId = createPost();
+        String postUrl = "/api/board/" + postId;
+        String commentUrl = postUrl + "/comments";
+        String longestTitle = "가".repeat(255);
+        String longestContent = "나".repeat(10_000);
+        String longestComment = "다".repeat(255);
+
+        authorized(post("/api/board"), postBody(longestTitle, longestContent)).andExpect(status().isCreated());
+        long commentId = json(authorized(post(commentUrl), commentBody(longestComment)).andExpect(status().isCreated()))
+                .get("id").asLong();
+
+        for (MockHttpServletRequestBuilder request : List.of(post("/api/board"), put(postUrl))) {
+            authorized(request, postBody(longestTitle + "가", "본문"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("제목은 255자 이내로 입력해주세요."));
+        }
+        for (MockHttpServletRequestBuilder request : List.of(post("/api/board"), put(postUrl))) {
+            authorized(request, postBody("제목", longestContent + "나"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("내용은 10,000자 이내로 입력해주세요."));
+        }
+        for (MockHttpServletRequestBuilder request : List.of(post(commentUrl), put(commentUrl + "/" + commentId))) {
+            authorized(request, commentBody(longestComment + "다"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("댓글은 255자 이내로 입력해주세요."));
+        }
+        assertThat(postRepository.findById(postId).orElseThrow().getTitle()).isEqualTo("테스트 게시글");
+    }
+
+    private String postBody(String title, String content) throws Exception {
+        return objectMapper.writeValueAsString(Map.of("title", title, "content", content));
+    }
+
+    private String commentBody(String comment) throws Exception {
+        return objectMapper.writeValueAsString(Map.of("comment", comment));
     }
 
     private long createReview(long itunesTrackId, int rating) throws Exception {

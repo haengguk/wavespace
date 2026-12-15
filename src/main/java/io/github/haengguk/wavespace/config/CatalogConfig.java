@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @EnableConfigurationProperties({CatalogSyncProperties.class, ReleaseSyncProperties.class,
         WikimediaProperties.class, MusicBrainzProperties.class, FanartProperties.class,
-        ArtistMediaProperties.class, ListenBrainzProperties.class})
+        ArtistMediaProperties.class, ListenBrainzProperties.class, DigPoolProperties.class})
 public class CatalogConfig {
 
     public static final String CHART_FEED_CALLER = "chartFeedCaller";

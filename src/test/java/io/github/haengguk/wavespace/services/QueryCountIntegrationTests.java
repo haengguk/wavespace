@@ -49,6 +49,7 @@ class QueryCountIntegrationTests {
     private static final int ITEM_COUNT = 5;
     private static final AtomicLong SEQUENCE = new AtomicLong(System.nanoTime());
     private static final Pageable PAGE = PageRequest.of(0, ITEM_COUNT);
+    private static final BigDecimal THREE_STARS = BigDecimal.valueOf(3);
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
@@ -189,14 +190,30 @@ class QueryCountIntegrationTests {
     void 곡별_리뷰_목록은_작성자와_곡을_함께_조회한다() {
         assertQueryCount(3, () -> reviewService.getReviewBySongId(firstSong.getId(), PAGE, viewer.getId()));
         assertQueryCount(2, () -> reviewService.getReviewBySongId(firstSong.getId(), PAGE, null));
-        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", viewer.getId()));
-        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null));
+        // 곡 상세 리뷰 탭은 count 쿼리 없이 본문 1회, 로그인 사용자는 좋아요 여부 1회 추가
+        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null, false, 0,
+                ITEM_COUNT, viewer.getId()));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", null, false, 0,
+                ITEM_COUNT, null));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", null, false, 0, 2,
+                null));
+        // 별점 필터도 같은 방식. 다음 페이지가 남은 경우(3점 리뷰가 크기보다 많음)에도 count 쿼리 없음
+        assertQueryCount(2, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", THREE_STARS, false, 0,
+                2, viewer.getId()));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", THREE_STARS, false, 0,
+                2, null));
+        // 글 있는 리뷰만 받아도 count 쿼리 없음
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "latest", null, true, 0, 2,
+                null));
+        assertQueryCount(1, () -> reviewService.getReviewBySong(firstSong.getId(), "likes", THREE_STARS, true, 0,
+                2, null));
     }
 
     @Test
     void 내_리뷰_목록은_작성자와_곡을_함께_조회한다() {
         // 리뷰 목록 1회 + 좋아요 여부 1회
-        assertQueryCount(2, () -> userService.getMyReviews(viewer.getId()));
+        assertQueryCount(2, () -> userService.getMyReviews(viewer.getId(), false));
+        assertQueryCount(2, () -> userService.getMyReviews(viewer.getId(), true));
     }
 
     @Test
@@ -236,10 +253,10 @@ class QueryCountIntegrationTests {
     @Test
     void 관리자_회원_목록은_방문_평가_글_신고_수를_종류별로_한_번씩_조회한다() {
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", viewer.getId());
-        // 관리자 확인 + 목록 + count + 마지막 방문 + 평가 수 + 글 수 + 받은 신고 수
-        assertQueryCount(7, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ALL,
+        // 관리자 확인 + 목록 + count + 방문 기록 시작일 + 마지막 방문 + 최근 30일 방문한 날 + 평가 수 + 글 수 + 받은 신고 수
+        assertQueryCount(9, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ALL,
                 AdminUserSort.REPORTS, 0, 2));
-        assertQueryCount(7, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ACTIVE,
+        assertQueryCount(9, () -> adminUserService.list(viewer.getId(), "query-", AdminUserFilter.ACTIVE,
                 AdminUserSort.LAST_VISIT, 0, 4));
     }
 

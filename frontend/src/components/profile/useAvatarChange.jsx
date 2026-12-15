@@ -19,7 +19,7 @@ function loadImage(src) {
     return image.decode().then(() => image)
 }
 
-// 프로필 홈과 프로필 수정이 함께 쓰는 사진 바꾸기 흐름.
+// 프로필 홈과 계정 설정이 함께 쓰는 사진 바꾸기 흐름.
 // 사진이 있으면 업로드·삭제를 고르는 창을, 없으면 바로 파일 선택을 엶. 숨긴 입력칸과 창은 elements로 그림.
 // 안내 문구를 둘 자리가 없는 화면은 errorAsToast로 토스트 안내
 export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = false }) {
@@ -31,7 +31,7 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
     const [removing, setRemoving] = useState(false)
     const [inlineError, setInlineError] = useState('')
     const setError = (message) => {
-        if (errorAsToast && message) toast(message)
+        if (errorAsToast && message) toast(message, { tone: 'error' })
         else setInlineError(message)
     }
 
@@ -61,11 +61,11 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
         event.target.value = ''
         if (!file) return
         if (!file.type.startsWith('image/')) {
-            setError('사진 파일만 올릴 수 있어요.')
+            setError('사진 파일만 올릴 수 있습니다.')
             return
         }
         if (file.size > MAX_SOURCE_BYTES) {
-            setError('20MB 이하 사진만 열 수 있어요.')
+            setError('20MB 이하 사진만 열 수 있습니다.')
             return
         }
         const src = URL.createObjectURL(file)
@@ -79,14 +79,14 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
             setCrop({ image, src })
         } catch {
             URL.revokeObjectURL(src)
-            setError('이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요.')
+            setError('이 사진 형식은 열 수 없습니다. JPG나 PNG로 올려 주세요.')
         }
     }
 
     const handleSaved = (path) => {
         setCrop(null)
         applyChange(path)
-        toast('프로필 사진을 바꿨어요')
+        toast('프로필 사진을 변경했습니다.')
     }
 
     const remove = async () => {
@@ -96,11 +96,11 @@ export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = 
             await api.delete('/api/users/me/avatar')
             setMenuOpen(false)
             applyChange(null)
-            toast('프로필 사진을 삭제했어요')
+            toast('프로필 사진을 삭제했습니다.')
         } catch (removeError) {
             logError('프로필 사진을 삭제하지 못했습니다.', removeError)
             setMenuOpen(false)
-            setError(removeError.response?.data?.message || '사진을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+            setError(removeError.response?.data?.message || '사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setRemoving(false)
         }

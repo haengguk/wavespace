@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import api from '../../api/axios'
+import { artistPhotoUrl } from '../../utils/commons'
 import { logError } from '../../utils/logError'
-import { Button, ErrorNotice, Skeleton, FIELD_CLASS } from '../ui'
+import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt, FIELD_CLASS } from '../ui'
+import ListThumb from './ListThumb'
 
-const CLOSE_MS = 150
 const MAX_TITLE = 100
 const FIELD = `${FIELD_CLASS} py-2`
 
-// 곡·앨범 상세와 아티스트 화면에서 여는 "리스트에 추가" 대화상자. 열 때마다 새로 마운트.
+// 곡·앨범 상세와 아티스트 화면에서 여는 "리스트에 담기" 대화상자. 열 때마다 새로 마운트.
 // 이미 담긴 리스트는 서버가 contains 로 알려 주며, 항목 삭제 API가 없어 여기서는 담기만 지원.
-export default function AddToListDialog({ type, itunesId, targetTitle, onClose }) {
+// target: { title, sub, cover(곡·앨범), photo(아티스트) }
+export default function AddToListDialog({ type, itunesId, target, onClose }) {
+    const isArtist = type === 'ARTIST'
+    const targetImage = isArtist ? artistPhotoUrl(target.photo, 120) : target.cover
     const dialogRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const pressedBackdrop = useRef(false)
     const titleInputRef = useRef(null)
     const openCreateRef = useRef(null)
     const restoreFocusRef = useRef(false)
-    const [closing, setClosing] = useState(false)
     const [lists, setLists] = useState([])
     const [state, setState] = useState('loading')
     const [busyId, setBusyId] = useState(null)
@@ -25,6 +26,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
     const [announcement, setAnnouncement] = useState('')
     const [creating, setCreating] = useState(false)
     const [newTitle, setNewTitle] = useState('')
+    const [newPrivate, setNewPrivate] = useState(false)
     const [createBusy, setCreateBusy] = useState(false)
 
     const load = useCallback(() => {
@@ -42,10 +44,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
     }, [type, itunesId])
 
     useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
         load()
-        return () => clearTimeout(closeTimerRef.current)
     }, [load])
 
     useEffect(() => {
@@ -57,25 +56,19 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
         }
     }, [creating, state])
 
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
-
     const addTo = async (list) => {
         if (busyId || list.contains) return
         setBusyId(list.id)
         setError('')
         try {
             await api.post(`/api/lists/${list.id}/items`, { type, itunesId })
-            setLists((prev) => prev.map((entry) => (entry.id === list.id ? { ...entry, contains: true, itemCount: entry.itemCount + 1 } : entry)))
-            setAnnouncement(`${list.title}에 담았습니다`)
+            setLists((prev) => prev.map((entry) => (entry.id === list.id ? {
+                ...entry,
+                contains: true,
+                itemCount: entry.itemCount + 1,
+                previewImages: [...(entry.previewImages ?? []), targetImage].filter(Boolean),
+            } : entry)))
+            setAnnouncement(`${list.title}에 담았습니다.`)
         } catch (err) {
             logError('리스트에 담지 못했습니다.', err)
             setError(err.response?.data?.message || '리스트에 담지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -92,12 +85,13 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
         setError('')
         let created = null
         try {
-            const res = await api.post('/api/lists', { title, description: '', ranked: false })
+            const res = await api.post('/api/lists', { title, description: '', ranked: false, private: newPrivate })
             created = res.data
             await api.post(`/api/lists/${created.id}/items`, { type, itunesId })
-            setLists((prev) => [{ id: created.id, title: created.title, ranked: false, itemCount: 1, contains: true }, ...prev])
-            setAnnouncement(`새 리스트 ${created.title}에 담았습니다`)
+            setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 1, contains: true, previewImages: targetImage ? [targetImage] : [] }, ...prev])
+            setAnnouncement(`새 리스트 ${created.title}에 담았습니다.`)
             setNewTitle('')
+            setNewPrivate(false)
             restoreFocusRef.current = true
             setCreating(false)
         } catch (err) {
@@ -105,7 +99,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             const reason = err.response?.data?.message || '새 리스트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'
             if (created) {
                 // 리스트만 만들어지고 담기에서 실패. 목록에 올려 다시 담을 수 있게 둠.
-                setLists((prev) => [{ id: created.id, title: created.title, ranked: false, itemCount: 0, contains: false }, ...prev])
+                setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 0, contains: false, previewImages: [] }, ...prev])
                 setNewTitle('')
                 restoreFocusRef.current = true
                 setCreating(false)
@@ -119,31 +113,25 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
     }
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="fullscreen"
+            sizeClass="w-[min(480px,calc(100%-32px))]"
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-labelledby="add-to-list-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(480px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[min(560px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
-                <div className="flex items-start justify-between gap-2 pl-5 pr-2 pt-3">
-                    <div className="min-w-0 pt-1">
-                        <h2 id="add-to-list-title" className="text-xl font-semibold">리스트에 추가</h2>
-                        <p className="truncate text-sm text-mb-text-2">{targetTitle}</p>
+                <div className="flex items-center gap-3 pb-1 pl-5 pr-2 pt-4">
+                    <SubjectArt shape={isArtist ? 'round' : 'square'} name={target.title} src={target.cover?.replace('100x100', '200x200')} photo={target.photo} size={56} />
+                    <div className="min-w-0 flex-1">
+                        <h2 id="add-to-list-title" className="text-xl font-semibold">리스트에 담기</h2>
+                        <p className="truncate text-sm text-mb-text-2">{[target.title, target.sub].filter(Boolean).join(' · ')}</p>
                     </div>
                     <button
                         type="button"
-                        onClick={requestClose}
+                        onClick={() => dialogRef.current?.close()}
                         aria-label="닫기"
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
@@ -154,8 +142,16 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                     <p className="sr-only" role="status">{announcement}</p>
 
                     {state === 'loading' && (
-                        <div className="space-y-3 px-4 py-4" aria-hidden="true">
-                            {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={44} borderRadius={4} />)}
+                        <div className="pt-2" aria-hidden="true">
+                            {Array.from({ length: 3 }, (_, i) => (
+                                <div key={i} className="flex min-h-20 items-center gap-3 px-5 py-3">
+                                    <Skeleton width={104} height={56} borderRadius={6} />
+                                    <div className="min-w-0 flex-1">
+                                        <Skeleton height={18} width="60%" />
+                                        <Skeleton height={14} width="25%" />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     )}
                     {state === 'error' && (
@@ -165,7 +161,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                         </div>
                     )}
                     {state === 'ready' && lists.length === 0 && (
-                        <p className="px-5 py-8 text-center text-mb-text-2">아직 만든 리스트가 없습니다. 제목을 정하면 새 리스트에 바로 담아요.</p>
+                        <p className="px-5 py-8 text-center text-mb-text-2">아직 만든 리스트가 없습니다. 제목을 정하면 새 리스트에 바로 담습니다.</p>
                     )}
                     {state === 'ready' && lists.length > 0 && (
                         <ul className="pt-2">
@@ -175,11 +171,12 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                                         type="button"
                                         disabled={list.contains || busyId !== null}
                                         onClick={() => addTo(list)}
-                                        className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left hover:bg-mb-surface-2 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                        className="flex min-h-20 w-full items-center gap-3 px-5 py-3 text-left enabled:hover:bg-mb-surface-2 enabled:hover:[--fan-gap:var(--mb-surface-2)] disabled:cursor-not-allowed"
                                     >
+                                        <ListThumb bannerPath={list.bannerPath} covers={list.previewImages} />
                                         <span className={`min-w-0 flex-1 ${list.contains ? 'opacity-60' : ''}`}>
-                                            <span className="block truncate font-semibold text-mb-text">{list.title}</span>
-                                            <span className="block truncate text-sm text-mb-text-2">{list.private ? '비공개 · ' : ''}{list.ranked ? '순위 · ' : ''}{list.itemCount}개</span>
+                                            <span className="line-clamp-2 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{list.title}</span>
+                                            <span className="mt-0.5 block truncate text-sm text-mb-text-2">{list.private ? '비공개 · ' : ''}{list.ranked ? '순위 · ' : ''}{list.itemCount}개</span>
                                         </span>
                                         <span className={`shrink-0 text-sm ${list.contains ? 'text-mb-text-2' : 'font-semibold text-mb-accent-text'}`}>
                                             {list.contains ? '담김' : busyId === list.id ? '담는 중' : '담기'}
@@ -192,11 +189,11 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                 </div>
 
                 {state === 'ready' && (
-                    <div className="border-t border-mb-border px-5 py-3">
+                    <div className="border-t border-mb-border px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                         {creating ? (
                             <form onSubmit={createAndAdd} noValidate>
                                 <label htmlFor="add-to-list-new-title" className="mb-1 block text-sm font-semibold text-mb-text">새 리스트 제목</label>
-                                <div className="flex gap-2">
+                                <div className="flex flex-col gap-2 sm:flex-row">
                                     <input
                                         id="add-to-list-new-title"
                                         ref={titleInputRef}
@@ -208,10 +205,24 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                                         autoComplete="off"
                                         className={`${FIELD} h-11 min-w-0 flex-1`}
                                     />
-                                    <Button type="submit" loading={createBusy} disabled={!newTitle.trim()}>만들고 담기</Button>
+                                    <Button type="submit" loading={createBusy} disabled={!newTitle.trim()} className="w-full sm:w-auto">만들고 담기</Button>
                                 </div>
+                                {/* 만들자마자 공개되므로 그 자리에서 공개 범위를 고르게 함 */}
+                                <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-body text-mb-text">
+                                    <input
+                                        type="checkbox"
+                                        checked={newPrivate}
+                                        onChange={(event) => setNewPrivate(event.target.checked)}
+                                        aria-describedby="add-to-list-visibility"
+                                        className="h-5 w-5 shrink-0 accent-mb-accent"
+                                    />
+                                    비공개로 만들기
+                                </label>
+                                <p id="add-to-list-visibility" className="text-sm text-mb-text-2">
+                                    {newPrivate ? '나만 볼 수 있는 리스트로 만듭니다.' : '공개 리스트로 만들어 다른 사람의 탐색·피드·프로필에도 나옵니다.'}
+                                </p>
                                 {lists.length > 0 && (
-                                    <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => { restoreFocusRef.current = true; setCreating(false); setNewTitle('') }}>취소</Button>
+                                    <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => { restoreFocusRef.current = true; setCreating(false); setNewTitle(''); setNewPrivate(false) }}>취소</Button>
                                 )}
                             </form>
                         ) : (
@@ -223,6 +234,6 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                     </div>
                 )}
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

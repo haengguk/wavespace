@@ -16,6 +16,14 @@ const readSaved = (storageKey, items, fallback) => {
 
 export const readSavedSort = () => readSaved(SORT_STORAGE_KEY, SORT_ITEMS, 'latest')
 
+export const clearBoardFilters = () => {
+    try {
+        sessionStorage.removeItem(SORT_STORAGE_KEY)
+    } catch {
+        // 저장소를 못 쓰면 남은 것도 없음
+    }
+}
+
 export const saveBoardFilter = (storageKey, value) => {
     try {
         sessionStorage.setItem(storageKey, value)

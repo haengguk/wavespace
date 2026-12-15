@@ -54,6 +54,16 @@ export const localToday = () => {
 
 export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from)
 
+// 목록 행의 최근 방문 막대 값. 방문한 날 1, 안 온 날 0, 서비스 방문 기록이 시작되기 전은 null(빈칸)
+export const visitSeries = (window, recentVisits) => {
+    const visited = new Set(recentVisits)
+    return Array.from({ length: daysBetween(window.from, window.to) + 1 }, (_, index) => {
+        const day = addDays(window.from, index)
+        if (!window.since || day < window.since) return null
+        return visited.has(day) ? 1 : 0
+    })
+}
+
 export const addDays = (value, days) => {
     const date = new Date((dayNumber(value) + days) * 86_400_000)
     return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`

@@ -1,9 +1,12 @@
-import { useId, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
-import { DayPicker } from 'react-day-picker'
-import { ko } from 'react-day-picker/locale'
-import 'react-day-picker/style.css'
 import { formatListenDate } from '../../utils/listenDate'
+
+const loadCalendar = () => import('./DatePickerCalendar')
+const DatePickerCalendar = lazy(loadCalendar)
+const preloadCalendar = () => {
+    loadCalendar()
+}
 
 const GAP = 6
 const EDGE = 8
@@ -26,31 +29,72 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
     const popoverId = useId()
     const buttonRef = useRef(null)
     const popoverRef = useRef(null)
+    const openRef = useRef(false)
+    const [opened, setOpened] = useState(false)
+    const [popoverOpen, setPopoverOpen] = useState(false)
     const selected = toDate(value)
 
-    // 최상위 층은 기준 요소가 없어 열 때마다 단추 아래(자리가 모자라면 위)에 직접 배치
-    const place = () => {
+    // 최상위 층은 기준 요소가 없어 열 때마다 단추 아래(자리가 모자라면 위)에 직접 배치.
+    // 가상 키보드로 보이는 높이가 줄면 달력이 잘리지 않도록 높이 상한을 보이는 영역 기준으로 다시 지정
+    const place = useCallback(() => {
         const button = buttonRef.current
         const popover = popoverRef.current
         if (!button || !popover) return
         const rect = button.getBoundingClientRect()
+        const viewportH = window.visualViewport?.height ?? window.innerHeight
+        const viewportW = window.visualViewport?.width ?? window.innerWidth
+        popover.style.maxHeight = `${viewportH - EDGE * 2}px`
         const { offsetWidth: width, offsetHeight: height } = popover
         const below = rect.bottom + GAP
-        const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, rect.top - GAP - height)
-        const left = Math.min(Math.max(EDGE, rect.left), window.innerWidth - width - EDGE)
+        const top = below + height <= viewportH - EDGE ? below : Math.max(EDGE, rect.top - GAP - height)
+        const left = Math.min(Math.max(EDGE, rect.left), Math.max(EDGE, viewportW - width - EDGE))
         popover.style.top = `${top}px`
         popover.style.left = `${left}px`
-    }
+    }, [])
 
-    const mountPopover = (node) => {
+    useEffect(() => {
+        if (!popoverOpen) return undefined
+        const vp = window.visualViewport
+        window.addEventListener('resize', place)
+        window.addEventListener('scroll', place, true)
+        vp?.addEventListener('resize', place)
+        return () => {
+            window.removeEventListener('resize', place)
+            window.removeEventListener('scroll', place, true)
+            vp?.removeEventListener('resize', place)
+        }
+    }, [popoverOpen, place])
+
+    // 열리면 선택한 날(없으면 오늘·첫 선택 가능 날)로 초점 이동. 달력은 처음 열 때 늦게 불러와 준비 완료 시점에도 한 번 더 시도
+    const focusDay = useCallback(() => {
+        const popover = popoverRef.current
+        if (!openRef.current || !popover) return
+        const day = popover.querySelector('button.rdp-day_button[tabindex="0"]')
+            ?? popover.querySelector('button.rdp-day_button:not([disabled])')
+        day?.focus({ preventScroll: true })
+    }, [])
+
+    const handleReady = useCallback(() => {
+        place()
+        focusDay()
+    }, [place, focusDay])
+
+    const mountPopover = useCallback((node) => {
         popoverRef.current = node
         if (!node) return undefined
         const handleToggle = (event) => {
-            if (event.newState === 'open') place()
+            const isOpen = event.newState === 'open'
+            openRef.current = isOpen
+            setPopoverOpen(isOpen)
+            if (isOpen) {
+                setOpened(true)
+                place()
+                focusDay()
+            }
         }
         node.addEventListener('toggle', handleToggle)
         return () => node.removeEventListener('toggle', handleToggle)
-    }
+    }, [place, focusDay])
 
     const select = (date) => {
         if (date) onChange(toIso(date))
@@ -68,11 +112,13 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
                 type="button"
                 popoverTarget={popoverId}
                 disabled={disabled}
+                onPointerEnter={preloadCalendar}
+                onFocus={preloadCalendar}
                 aria-label={ariaLabel ? `${ariaLabel}, ${formatListenDate(value)}` : undefined}
                 aria-haspopup="dialog"
-                className={`flex h-11 min-w-0 items-center justify-between gap-2 rounded-lg border border-mb-input-border bg-mb-surface px-3 text-body tabular-nums text-mb-text hover:border-mb-text-2 disabled:opacity-50 ${className}`}
+                className={`flex h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-mb-input-border bg-mb-surface px-3.5 text-body tabular-nums text-mb-text hover:border-mb-text-2 disabled:opacity-50 ${className}`}
             >
-                <span>{value ? formatListenDate(value) : '날짜 선택'}</span>
+                <span className="truncate whitespace-nowrap">{value ? formatListenDate(value) : '날짜 선택'}</span>
                 <CalendarDays className="h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
             </button>
             <div
@@ -83,18 +129,18 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
                 aria-label="들은 날 선택"
                 className="mb-date-popover"
             >
-                <DayPicker
-                    mode="single"
-                    required
-                    selected={selected}
-                    onSelect={select}
-                    defaultMonth={selected}
-                    locale={ko}
-                    disabled={hidden}
-                    captionLayout="dropdown"
-                    startMonth={toDate(min)}
-                    endMonth={toDate(max)}
-                />
+                {opened && (
+                    <Suspense fallback={<div className="h-[300px] w-[280px]" aria-busy="true" />}>
+                        <DatePickerCalendar
+                            selected={selected}
+                            onSelect={select}
+                            disabled={hidden}
+                            startMonth={toDate(min)}
+                            endMonth={toDate(max)}
+                            onReady={handleReady}
+                        />
+                    </Suspense>
+                )}
             </div>
         </>
     )

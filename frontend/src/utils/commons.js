@@ -17,10 +17,18 @@ export const isFanart = (media) => media?.source === 'FANART'
 
 export const hasArtistMedia = (media) => (isFanart(media) ? isHttps(media.url) : Boolean(media?.fileName))
 
+// Fanart.tv 원본은 1000px(수백 KB)이라 작은 원은 같은 그림의 200px 미리보기 경로로
+const FANART_PREVIEW_WIDTH = 200
+const fanartPreviewUrl = (url) => url.replace(/^(https:\/\/assets\.fanart\.tv)\/fanart\//, '$1/preview/')
+
 export const artistPhotoUrl = (photo, width = 330) => {
     if (!hasArtistMedia(photo)) return null
-    return isFanart(photo) ? photo.url : commonsPhotoUrl(photo.fileName, width)
+    if (isFanart(photo)) return width <= FANART_PREVIEW_WIDTH ? fanartPreviewUrl(photo.url) : photo.url
+    return commonsPhotoUrl(photo.fileName, width)
 }
+
+// 큰 원의 원본이 뜨기 전에 먼저 보일 작은 그림. 위키미디어는 처음부터 작은 썸네일이라 없음
+export const artistPhotoPreviewUrl = (photo) => (hasArtistMedia(photo) && isFanart(photo) ? fanartPreviewUrl(photo.url) : null)
 
 export const artistBannerSrc = (banner) => {
     if (!hasArtistMedia(banner)) return null
@@ -33,8 +41,9 @@ export const artistBannerSrcSet = (banner) => {
     return BANNER_WIDTHS.map((width) => `${commonsPhotoUrl(banner.fileName, width)} ${width}w`).join(', ')
 }
 
-// 자동으로 고른 배경은 사진마다 초점 정보가 없어 얼굴이 많이 오는 위쪽 20%를 기준점으로. 관리자 지정만 저장값 사용
-export const AUTO_BANNER_FOCUS_Y = 20
+// 자동으로 고른 배경은 사진마다 초점 정보가 없어 얼굴이 많이 오는 위쪽을 기준점으로. 관리자 지정만 저장값 사용.
+// 사진 맨 위 약 120px가 상단 막대·뒤로 줄에 덮이므로 얼굴이 그 아래로 내려오게 8%
+export const AUTO_BANNER_FOCUS_Y = 8
 export const bannerFocusY = (banner) => (banner?.source === 'MANUAL'
     ? Math.min(100, Math.max(0, banner.focusY ?? AUTO_BANNER_FOCUS_Y))
     : AUTO_BANNER_FOCUS_Y)

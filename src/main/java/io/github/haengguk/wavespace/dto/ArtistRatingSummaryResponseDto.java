@@ -6,6 +6,7 @@ import java.util.List;
 public record ArtistRatingSummaryResponseDto(
         Long itunesArtistId,
         long reviewCount,
+        long writtenReviewCount,
         double averageRating,
         List<RatingBucketDto> distribution,
         ReviewResponseDto myReview) {

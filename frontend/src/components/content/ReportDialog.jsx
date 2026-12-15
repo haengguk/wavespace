@@ -1,0 +1,136 @@
+import { useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import api from '../../api/axios'
+import { Button, DialogShell, ErrorNotice, FIELD_CLASS } from '../ui'
+import { logError } from '../../utils/logError'
+import UnsavedDialog from './UnsavedDialog'
+
+const REASONS = [
+    { value: 'COPYRIGHT', label: '저작권 침해 (가사 전문, 타인의 사진 등)' },
+    { value: 'PRIVACY', label: '개인정보 노출·명예훼손' },
+    { value: 'ABUSE', label: '욕설·혐오·괴롭힘' },
+    { value: 'SPAM', label: '광고·도배' },
+    { value: 'OTHER', label: '기타' },
+]
+const MAX_DETAILS = 1000
+
+// 신고 사유를 고르는 창. 열 때마다 새로 마운트. 로그인한 회원에게만 열어야 함(신고 API가 로그인 필요)
+// targetType: REVIEW | POST | POST_COMMENT | LIST
+export default function ReportDialog({ targetType, targetId, onClose }) {
+    const dialogRef = useRef(null)
+    const [reason, setReason] = useState('')
+    const [details, setDetails] = useState('')
+    const [error, setError] = useState('')
+    const [status, setStatus] = useState('idle')
+    const [confirming, setConfirming] = useState(false)
+    const titleId = useId()
+    const detailsId = useId()
+
+    const close = () => dialogRef.current?.close()
+    // 사유를 고르거나 내용을 쓴 뒤에는 닫기 전 확인. 접수 중에는 닫지 않음
+    const edited = status === 'idle' && (reason !== '' || details.trim() !== '')
+    const askClose = () => {
+        if (status === 'loading') return
+        if (status === 'done') {
+            close()
+            return
+        }
+        if (edited) setConfirming(true)
+        else close()
+    }
+
+    const submit = async (event) => {
+        event.preventDefault()
+        if (!reason) {
+            setError('신고 사유를 선택해 주세요.')
+            return
+        }
+        setStatus('loading')
+        setError('')
+        try {
+            await api.post('/api/reports', { targetType, targetId, reason, details: details.trim() || null })
+            setStatus('done')
+        } catch (reportError) {
+            logError('Report failed', reportError)
+            setError(reportError.response?.data?.message || '신고를 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            setStatus('idle')
+        }
+    }
+
+    return (
+        <>
+            <DialogShell
+                ref={dialogRef}
+                variant="sheet"
+                sizeClass="w-[min(520px,calc(100%-32px))]"
+                preventClose={status === 'loading'}
+                onRequestClose={askClose}
+                onClose={onClose}
+                aria-labelledby={titleId}
+            >
+                {status === 'done' ? (
+                    <div className="p-5">
+                        <h2 id={titleId} className="text-xl font-semibold">신고가 접수되었습니다</h2>
+                        <p className="mt-2 text-body text-mb-text-2">
+                            확인 후 운영 기준에 따라 처리합니다. 처리 결과를 개별로 안내하지 않을 수 있습니다.
+                        </p>
+                        <div className="mt-4 flex justify-end">
+                            <Button onClick={close} autoFocus>닫기</Button>
+                        </div>
+                    </div>
+                ) : (
+                    <form onSubmit={submit} className="p-5">
+                        <h2 id={titleId} className="text-xl font-semibold">콘텐츠 신고</h2>
+                        <fieldset className="mt-4">
+                            <legend className="text-title font-semibold">신고 사유</legend>
+                            <div className="mt-2 grid gap-1">
+                                {REASONS.map((item) => (
+                                    <label key={item.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-1 text-body">
+                                        <input
+                                            type="radio"
+                                            name="report-reason"
+                                            value={item.value}
+                                            checked={reason === item.value}
+                                            onChange={() => setReason(item.value)}
+                                        />
+                                        {item.label}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
+                        <label htmlFor={detailsId} className="mt-4 block text-title font-semibold">상세 내용 (선택)</label>
+                        <textarea
+                            id={detailsId}
+                            value={details}
+                            onChange={(event) => setDetails(event.target.value)}
+                            maxLength={MAX_DETAILS}
+                            className={`mt-2 h-28 ${FIELD_CLASS} py-2 leading-relaxed`}
+                        />
+                        <ErrorNotice className="mt-1">{error}</ErrorNotice>
+
+                        <div className="mt-4 flex justify-end gap-2">
+                            <Button variant="secondary" onClick={askClose} disabled={status === 'loading'}>취소</Button>
+                            <Button type="submit" loading={status === 'loading'}>신고하기</Button>
+                        </div>
+                    </form>
+                )}
+            </DialogShell>
+            {/* 신고 창 밖 형제로 두어 확인 창의 close·cancel 이벤트가 신고 창으로 전파되지 않게 함 */}
+            {confirming && (
+                <UnsavedDialog
+                    title="신고를 그만두시겠습니까?"
+                    description="지금 닫으면 고른 사유와 입력한 내용이 사라집니다."
+                    leaveLabel="버리고 닫기"
+                    stayLabel="계속 쓰기"
+                    onStay={() => setConfirming(false)}
+                    onLeave={() => {
+                        // 확인 창을 먼저 걷어 내야 신고 창이 닫힐 때 브라우저가 초점을 신고 단추로 돌려줌
+                        flushSync(() => setConfirming(false))
+                        dialogRef.current?.closeNow()
+                    }}
+                />
+            )}
+        </>
+    )
+}

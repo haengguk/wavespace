@@ -15,5 +15,5 @@
 
 ## 사이트에 쓰는 파생 파일
 
-- `frontend/src/assets/brand/wavespace-logo.png`: 기본 로고를 높이 108px(표시 36px의 3배)로 줄인 것. `BrandLogo` 컴포넌트가 사용
+- `frontend/src/assets/brand/wavespace-wordmark-{36,72,108}.webp`: 기본 로고에서 워드마크 부분(심볼 오른쪽, x=166부터)만 잘라 높이 36·72·108px로 줄인 무손실 WebP. 글자색은 단색, 가장자리 알파 보존. `BrandLogo` 컴포넌트가 표시 크기·화면 배율에 맞는 한 장을 고름
 - `frontend/public/favicon.svg`, `favicon.ico`(16·32·48), `apple-touch-icon.png`(180, 모서리 없음): 앱 아이콘의 막대 위치를 측정해 다시 그린 것. 작은 크기에서도 선명함

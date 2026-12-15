@@ -67,7 +67,7 @@ class RatingOnlyReviewListApiIntegrationTests {
                 .andExpect(jsonPath("$.content[0].id").value(noComment.getId().intValue()));
         mockMvc.perform(get("/api/reviews?songId=" + songId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(noComment.getId().intValue()));
+                .andExpect(jsonPath("$.content[0].id").value(noComment.getId().intValue()));
         String body = mockMvc.perform(get("/api/users/" + userId + "/reviews"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

@@ -1,143 +1,243 @@
 ---
 name: Wavespace
-description: 곡을 찾고 평점과 리뷰로 의견을 나누는 한국어 음악 리뷰 커뮤니티의 Musicboard 라이트 테마
+description: 곡을 찾고 평점과 리뷰로 의견을 나누는 한국어 음악 리뷰 커뮤니티. 커버 색 머리와 무채색 본문
 colors:
-  page-gray: "#f2f3f5"
+  paper: "#ffffff"
   surface: "#ffffff"
-  surface-sunken: "#f7f8fa"
-  hairline: "#e3e5e8"
-  field-border: "#8a9097"
-  ink: "#16181b"
-  ink-muted: "#5e6369"
-  cobalt: "#0077cc"
-  cobalt-deep: "#0066b0"
-  cobalt-link: "#0066b0"
-  cobalt-wash: "#e6f2fb"
-  star-amber: "#f5a800"
-  star-edge: "#b87e00"
+  fill: "#f5f5f7"
+  fill-strong: "#e8e8ed"
+  fill-deep: "#dcdce1"
+  hairline: "#e8e8ed"
+  field-border: "#8e8e93"
+  ink: "#111111"
+  ink-hover: "#000000"
+  ink-muted: "#6e6e73"
+  ink-disabled: "#8e8e93"
+  on-dark: "#ffffff"
+  cover-fallback-light: "#f3f4f6"
+  cover-fallback-dark: "#18181b"
+  star-amber: "#e59a00"
+  star-edge: "#b57600"
   alert-red: "#c62828"
-  logo-blue: "#0001fb"
+  logo-blue: "#1d4ed8"
 typography:
+  display-xl:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "3.625rem"
+    fontWeight: 800
+    lineHeight: 1.06
+    letterSpacing: "-0.04em"
   display:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "2.5rem"
     fontWeight: 700
-    lineHeight: 1.25
-  headline:
+    lineHeight: 1.3
+    letterSpacing: "-0.03em"
+  headline-sm:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.75rem"
+    fontSize: "1.5rem"
     fontWeight: 700
-    lineHeight: 1.25
-  section:
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
+  avg:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 600
-    lineHeight: 1.4
+    fontSize: "4rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+    fontFeature: "tnum"
   stat:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "1.375rem"
     fontWeight: 700
     lineHeight: 1.25
-    fontFeature: "tnum"
+  lead:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 600
+    lineHeight: 1.3
+  title:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 600
   body:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.6
     fontFeature: "tnum"
-  title:
+  label:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "0.9375rem"
+    fontSize: "0.875rem"
     fontWeight: 600
-    lineHeight: 1.4
-  lead:
-    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
-    fontSize: "1.0625rem"
-    fontWeight: 600
-    lineHeight: 1.375
+    lineHeight: 1.43
   meta:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
 rounded:
-  cover: "4px"
-  segment: "6px"
-  control: "8px"
-  card: "8px"
-  round: "9999px"
+  thumb: "6px"
+  cover: "10px"
+  row: "10px"
+  tooltip: "8px"
+  segment: "8px"
+  segment-track: "10px"
+  field: "12px"
+  dialog: "16px"
+  tile: "18px"
+  pill: "9999px"
 spacing:
   xs: "8px"
   sm: "12px"
   md: "16px"
   lg: "24px"
-  xl: "48px"
+  gutter: "40px"
+  section: "56px"
 components:
   button-primary:
-    backgroundColor: "{colors.cobalt}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
     typography: "{typography.title}"
-    rounded: "{rounded.control}"
-    padding: "0 16px"
+    rounded: "{rounded.pill}"
+    padding: "0 22px"
     height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.cobalt-deep}"
+    backgroundColor: "{colors.ink-hover}"
+  button-primary-disabled:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink-disabled}"
   button-secondary:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
     typography: "{typography.title}"
-    rounded: "{rounded.control}"
-    padding: "0 16px"
+    rounded: "{rounded.pill}"
+    padding: "0 22px"
     height: "44px"
   button-secondary-hover:
-    backgroundColor: "{colors.surface-sunken}"
+    backgroundColor: "{colors.fill-strong}"
   button-ghost:
     textColor: "{colors.ink-muted}"
     typography: "{typography.title}"
-    rounded: "{rounded.control}"
-    padding: "0 16px"
-    height: "44px"
+    rounded: "{rounded.pill}"
+    padding: "0 12px"
+    height: "36px"
+  button-ghost-hover:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
   button-danger:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.alert-red}"
-    rounded: "{rounded.control}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 22px"
     height: "44px"
+  button-head-primary-on-light:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "48px"
+  button-head-primary-on-dark:
+    backgroundColor: "{colors.on-dark}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "48px"
+  icon-button-round:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    size: "44px"
+  icon-button-round-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+  tooltip:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.meta}"
+    rounded: "{rounded.tooltip}"
+    padding: "6px 10px"
+  tile:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.tile}"
+    padding: "22px"
+  row-hover:
+    backgroundColor: "{colors.fill}"
+    rounded: "{rounded.row}"
   input-field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "0 12px"
+    rounded: "{rounded.field}"
+    padding: "0 14px"
     height: "44px"
+  input-soft:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.field}"
+    padding: "0 14px"
   input-search:
-    backgroundColor: "{colors.page-gray}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    height: "40px"
-  card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.card}"
-    padding: "16px"
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.body}"
+    rounded: "{rounded.field}"
+    padding: "0 14px"
+    height: "44px"
   tab-active:
-    textColor: "{colors.cobalt-link}"
+    textColor: "{colors.ink}"
     typography: "{typography.title}"
-    padding: "12px 16px"
+    padding: "12px 0"
   tab-inactive:
     textColor: "{colors.ink-muted}"
     typography: "{typography.title}"
-    padding: "12px 16px"
+    padding: "12px 0"
+  chip-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "0 14px"
+    height: "36px"
+  chip-inactive:
+    backgroundColor: "{colors.fill}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "0 14px"
+    height: "36px"
+  segment-track:
+    backgroundColor: "{colors.fill}"
+    rounded: "{rounded.segment-track}"
+    padding: "4px"
   segment-active:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
+    typography: "{typography.label}"
     rounded: "{rounded.segment}"
-    padding: "6px 16px"
-  track-row-current:
-    backgroundColor: "{colors.cobalt-wash}"
-    height: "48px"
-    padding: "8px 16px"
+    padding: "0 22px"
+    height: "34px"
+  segment-inactive:
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.label}"
+  pagination-current:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.title}"
+    rounded: "{rounded.segment}"
+    size: "44px"
+  head-fallback-light:
+    backgroundColor: "{colors.cover-fallback-light}"
+    textColor: "{colors.ink}"
+  head-fallback-dark:
+    backgroundColor: "{colors.cover-fallback-dark}"
+    textColor: "{colors.on-dark}"
   cover-placeholder:
-    backgroundColor: "{colors.surface-sunken}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink-muted}"
     rounded: "{rounded.cover}"
 ---
@@ -146,39 +246,55 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Wavespace
-Colors: primary: cobalt #0077cc; secondary: star-amber #f5a800; neutral: page-gray #f2f3f5; semantic: alert-red #c62828; primary: cobalt-deep #0066b0; primary: cobalt-link #0066b0 (+9 more in the sidecar)
-Fonts: Pretendard Variable (display, headline, section, stat, body, title, lead, meta)
-Spacing: xs 8px, sm 12px, md 16px, lg 24px, xl 48px
-Radius: cover 4px, segment 6px, control 8px, card 8px, round 9999px
-North Star: "밝은 음반 진열대"
+Status: 실제 코드 기준(2026-12-14 갱신, `feat/redesign`). 2026-12-11 목표 체계로 먼저 쓰고 구현하며 고쳐 온 문서를 배포될 코드에 맞춤. 목표와 달라 실제를 따른 곳은 docs/plan/30-fe-redesign-cover-head.md(로컬) 14장 결정 기록
+Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 아바타 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*` (+ more in the sidecar)
+Fonts: Pretendard Variable (display-xl, display, headline-sm, avg, stat, lead, title, body, label, meta)
+Spacing: xs 8px, sm 12px, md 16px, lg 24px, gutter 40px, section 56px
+Radius: thumb 6px, cover 10px, row 10px, tooltip 8px, segment 8px, segment-track 10px, field 12px, dialog 16px, tile 18px, pill 9999px
+North Star: "커버가 칠한 머리, 조용한 본문"
 Rules:
-- The One Blue Rule. UI의 강조색은 코발트 하나다.
-- The Link-Text Rule. 흰 면 위의 글자 강조는 `accent-text`를, 면(버튼 배경·밑줄)에는 `accent`를 쓴다.
-- The Field Border Rule. 입력칸 테두리만 `input-border`다.
+- The Two Layers Rule. 커버가 있는 화면은 상단 막대까지 감싸는 커버 색 머리 + 흰 무채색 본문으로 짠다. 커버가 없는 화면은 흰 머리(큰 제목). 둘은 직선으로 나뉘고 그라데이션으로 섞지 않는다. 이미 고른 이미지가 우선이다. 아티스트 배경 사진이 있으면 사진 띠, 리스트 R2 배너가 있으면 배너 + 흰 머리를 쓰고, 없을 때만 색 머리를 쓴다. 프로필은 최애 4선 1번 곡 색 머리.
+- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 커뮤니티 정렬 알약의 고른 쪽은 로고 파랑 글자와 테두리 그라데이션).
+- The Muted Cover Rule. 커버 대표색을 원색 그대로 칠하지 않는다. OKLCH 밝기 `L' = clamp(L − 0.08, 0.30, 0.70)`, 채도 `C' = min(C × 0.75, 0.12)`, 색상 유지(노랑 `#fdc903` → 머스타드 `#bc9a39`).
+- The Contrast Flip Rule. 머리 글자·아이콘·버튼은 머리 면 명도에 따라 검정 `#111111` 또는 흰색 중 대비가 큰 쪽을 쓰고 4.5:1 이상을 지킨다. 둘 다 못 미치면 면 밝기를 내린다.
+- The Head Button Rule. 머리 안 주 버튼(리뷰 쓰기 등)도 커버 색이 아니라 검정이다. 어두운 머리 위에서만 흰 바탕 + 검정 글자로 자동 반전한다.
+- The Achromatic Fallback Rule. 채도가 낮은 커버(OKLCH `C < 0.035`)는 색을 입히지 않는다. 밝으면 연회색 `#f3f4f6`, 어두우면 딥 차콜 `#18181b`. 추출 실패는 연회색. 홈은 다음 디깅 곡 → 지금 인기 곡 1위 → `#18181b` 순서.
+- The Tile Rule. 바탕은 순백, 카드는 `#f5f5f7` 회색 채움 타일(반경 18, 경계·그림자 없음). 1px `#e8e8ed` 선은 줄 목록에만 쓴다.
+- The Labeled Icon Rule. 글자 없는 둥근 아이콘 버튼은 `aria-label`과 같은 문구의 hover·초점 툴팁을 반드시 단다.
 - The Plain Label Rule. 라벨·탭·상태 글자는 보통의 한국어 문장 표기로 쓴다.
-- The Tabular Numbers Rule. 개수·평점·날짜·시간 등 모든 숫자는 전역 설정의 tabular-nums로 정렬한다.
-- The Tone-Not-Shadow Rule. 면의 구분은 바탕색 차이가 맡는다.
+- The Formal Tone Rule. 화면의 안내·오류·상태 문구는 합쇼체(`~습니다`/`~입니다`)로 통일한다.
+- The Tabular Numbers Rule. 개수·평점·날짜·시간 등 모든 숫자는 전역 설정의 tabular-nums로 정렬한다. 예외: 관리자 KPI 카드의 큰 값 하나는 세로로 맞출 열이 없어 비례 숫자(`proportional-nums`)로 쓴다.
+- The Admin Data Color Rule. 관리자 데이터 시각화(누적 막대·도넛·세그먼트 막대 등 "무엇인지"가 주제인 차트)에만 범주 색 5개를 고정 순서로 쓴다: 보라 `#6a4ce2` · 주황 `#f47230` · 청록 `#00b894` · 노랑 `#f2a600` · 분홍 `#ee7fac` (`--mb-viz-1~5`). 단계형은 검정 순서 램프 `--mb-viz-ord-1~4`. 주황·청록·노랑·분홍은 바탕 대비 3:1 미만이라 범례와 표 보기를 반드시 함께 둔다. 5개를 넘으면 새 색을 만들지 않고 '기타'로 접는다.
 Don't:
-- Don't `alert()`를 쓰지 않는다.
-- Don't 이모지나 글리프 문자를 아이콘 대신 쓰지 않는다.
-- Don't 대문자 eyebrow, 넓은 자간, 장식 라벨을 쓰지 않는다.
-- Don't 카드·버튼·팝오버·흰 면 위의 커버에 그림자를 쓰지 않는다.
-- Don't 두 번째 강조색이나 그라데이션, 색 배경 면을 추가하지 않는다.
-- Don't 메타 글자를 14px 아래로 내리지 않는다.
-- Don't 화면이 저절로 움직이게 하지 않는다.
-- Don't 좋아요의 눌림 상태를 추측해 표시하지 않는다.
-- Don't 이전 `--mmo-*` 토큰, 크림·테라코타·초록 팔레트, Manrope, `.song-page` 범위 토큰을 쓰지 않는다.
+- Don't 커버 원색을 그대로 머리에 칠하거나, 커버 추출 색을 버튼·링크·글자 색으로 쓰지 않는다.
+- Don't 그라데이션, 글로우, 두 번째 강조색을 쓰지 않는다. 색 면은 커버 머리와 디깅 바탕에만 허용한다. 예외: 커뮤니티 정렬 알약의 로고 파랑 테두리 그라데이션, 아티스트 사진 머리에서 흰 글자 대비를 지키는 검정 막(`.mb-banner-scrim`). 온보딩(`/welcome`)은 몰입 화면이라 흐린 광원·장르 무드 그라데이션·미리보기 카드 그림자를 쓴다. 랜딩(비로그인 첫 화면 `/`)은 설득 화면이라 히어로 커버 무대 뒤 커버 색 광원과 고른 기능 탭 알약의 커버 색을 쓴다. 관리자 데이터 색(The Admin Data Color Rule)은 차트의 막대·조각·견본에만 쓰고 버튼·링크·글자·배지에는 쓰지 않는다.
+- Don't 카드·타일·버튼·칩에 그림자나 경계선을 쓰지 않는다(그림자는 커버, 대화상자·메뉴, 세그먼트 활성만). 경계선 예외: 색 머리 안의 머리 선 버튼(Head Line)과 둥근 아이콘 버튼은 `--mb-on-cover-line` 1.5px 안쪽 테두리, 일반 입력칸은 `--mb-input-border` 1px.
+- Don't 흐림(`backdrop-filter`)을 상단 막대·플레이어·모바일 하단 막대 밖에서 쓰지 않는다(예외: 상단 막대에 붙는 커뮤니티 정렬 막대). 막대 바탕도 흰 95% 아래로 내리지 않는다(어두운 커버가 지나갈 때 보조 글자 4.5:1 유지).
+- Don't 보조 글자에 `#6e6e73`보다 옅은 회색을 쓰지 않는다(`#86868b`은 흰 바탕 3.6:1로 미달).
+- Don't 메타 글자를 14px 아래로 내리지 않는다(예외: 푸터 고지·약관 줄 12px, 768px 미만 11px / 떠 있는 하단 탭 이름 12px).
+- Don't 화면이 저절로 움직이게 하거나 목록을 순차로 등장시키지 않는다. 예외: 랜딩은 스크롤 진행도에 맞춘 히어로 커버 아치·소개 문단 채움과, 화면에 들어올 때 한 번 떠오르는 등장(28px 아래·투명 → 제자리, 큰 그림·카드는 0.97배에서, 글 0.7s·그림 0.85s, `cubic-bezier(0.22, 1, 0.36, 1)`, 15% 진입, 한 번 보이면 유지)과 같은 묶음 안 제목 → 본문 → 단추·커버 줄의 80ms 간격 순차 등장(2026-12-14 사용자 결정). 히어로 첫 묶음은 스크롤을 기다리지 않고 시작 화면이 걷힐 때 같은 방식으로 등장(제목은 LCP 요소라 투명 없이 위치만 올라옴)을 쓴다. 움직임 줄이기 설정이면 모든 움직임이 멈춘 완성 상태로 보인다. 랜딩 예외는 로그인 화면·다른 화면으로 번지지 않는다. 남의 프로필 '취향 일치'만 랜딩처럼 화면에 들어올 때 숫자와 막대가 0에서 한 번 오른다(0.9s, 2026-12-15 사용자 결정).
+- Don't 이모지나 글리프 문자를 아이콘 대신 쓰지 않는다. 대문자 eyebrow·넓은 자간·장식 라벨을 쓰지 않는다.
+- Don't `alert()`를 쓰지 않는다. 좋아요의 눌림 상태를 추측해 표시하지 않는다.
+- Don't 따뜻한 종이색(`#f5f4f0`) 바탕 + 흰 카드 + 코발트 버튼의 이전 체계, `--mmo-*` 토큰, Manrope를 쓰지 않는다.
 Do:
-- Do 바탕은 `mb-bg`, 카드는 `mb-surface`로 두고 구분은 바탕색 차이로 한다.
-- Do 글자 강조에는 `mb-accent-text`, 면에는 `mb-accent`, 입력칸 테두리에는 `mb-input-border`를 쓴다.
-- Do 버튼은 44px 높이, 8px 라운드의 Primary / Secondary / Danger / Ghost 네 종류만 쓴다.
-- (+5 more)
+- Do 머리 색은 `useCoverTone`(64px 커버를 캔버스로 읽음)으로 정하고, 결과 변수(`--mb-cover`, `--mb-on-cover`, `--mb-on-cover-2`, `--mb-on-cover-2-fill`, `--mb-on-cover-hover`, `--mb-on-cover-line`, `--mb-head-btn`, `--mb-head-btn-ink`)를 머리 요소에만 넣는다.
+- Do 배경 사진이 있는 아티스트는 머리 색 대신 사진을 깐다. 아티스트 화면은 큰 머리(`ArtistHero`), 리뷰 상세는 작은 머리 크기 그대로(`BannerPhoto compact`, 막은 전체 검정 0.62 이상). 출처는 머리가 아니라 본문 아래에 둔다.
+- Do 상단 막대는 맨 위에서 머리 색, 머리를 지나면 흰 95% + `saturate(180%) blur(20px)` + 헤어라인으로 200ms 전환한다. `backdrop-filter`를 못 쓰는 브라우저와 `prefers-reduced-transparency: reduce`에서는 불투명 흰색.
+- Do 1024px 미만의 하단 탭은 가장자리에서 12px 띄운 알약(높이 64px, 최대 480px, 1px 헤어라인, 그림자 없음)이고 고른 탭에만 `--mb-surface-2` 둥근 바탕이 옮겨 다닌다. 미리듣기 막대는 그 8px 위에 뜨는 58px 알약. 하단 탭이 없는 화면(글쓰기·온보딩)과 1024px 이상에서는 화면 아래에 붙은 막대.
+- Do 버튼은 알약(본문 44px, 머리 48px). 주·보조(회색 채움)·고스트·위험 + 머리용 주·선 + 둥근 아이콘 버튼.
+- Do 작은 글자 링크는 글자 크기를 두고 눌림 영역만 넓힌다: 빈 줄은 `.mb-hit`(약 40px), 제목 바로 아래는 `.mb-hit-under`(약 31px), 말줄임 상자에는 `.mb-hit-box`·`.mb-hit-line`을 함께. 최소 24px.
+- Do 섹션 사이 56px(모바일 44px), 컨테이너 1200px, 좌우 여백 40px(모바일 20px).
+- Do 디깅 바탕은 지금 카드 커버 색(시작 전에는 부채꼴 맨 앞의 첫 곡)을 450ms(시작 전 조건을 바꿀 때는 200ms)로 전환하고, 줄인 모션에서는 즉시 바꾼다.
+- Do 커버는 반경 10px, 깊은 부드러운 그림자로 화면에서 유일하게 떠 있게 둔다.
+- Do 곡·앨범 상세 탭('홈'/'리뷰 N')은 색 머리 안이 아니라 머리 바로 아래 흰 본문 맨 위(머리 끝에서 32px, md 40px)에 세그먼트로 둔다. 트랙 `#f5f5f7` 10px 라운드, 활성 흰 면 8px 라운드 + 옅은 그림자가 `.mb-seg-indicator`로 미끄러진다. 모바일은 트랙 폭을 칸이 나눠 채운다. 머리는 동작 줄에서 끝나고 아래 여백 48px(md 64px)로 위쪽(뒤로 줄 + 여백 약 68px)과 균형을 맞춘다.
+- Do 타일 바탕은 hover에도 `#f5f5f7` 그대로다. 카드 전체가 링크인 타일만 누르는 동안 한 단계 진해진다.
 Map: frontend/src/index.css
 Map: frontend/tailwind.config.js
-Map: docs/design/musicboard-redesign.md
-Map: frontend/public/fonts/subset
-Map: frontend/src/pretendard.css
-Map: frontend/public/fonts/Pretendard-LICENSE.txt
-Map: frontend/src/utils/kick.js
+Map: frontend/src/utils/coverTone.js
+Map: frontend/src/hooks/useCoverTone.js
+Map: frontend/src/components/layout/CoverHead.jsx
 Map: frontend/src/components/ui/
+Map: frontend/public/fonts/pretendard-43768097
+Map: frontend/src/pretendard.css
+Map: frontend/src/utils/kick.js
 Full: .impeccable/design-full.md (read a section when you need its detail)

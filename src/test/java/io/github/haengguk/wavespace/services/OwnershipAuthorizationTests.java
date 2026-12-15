@@ -29,6 +29,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,7 +95,8 @@ class OwnershipAuthorizationTests {
                 mock(AlbumService.class), mock(AlbumRepository.class), mock(NotificationService.class),
                 mock(ListenService.class), mock(ReviewBrowseRepository.class), mock(ArtistRepository.class),
                 mock(ItunesArtistResolver.class), Clock.systemDefaultZone(), new ReviewTrendingProperties(7, 2),
-                new ArtistMediaResolver(new FanartProperties("", "", null, null, 0, null, null, null)));
+                new ArtistMediaResolver(new FanartProperties("", "", null, null, 0, null, null, null)),
+                mock(ArtistDigTrackOnDemandService.class));
         postCommentService = new PostCommentService(postRepository, postCommentRepository, postCommentLikeRepository,
                 userRepository, mock(NotificationService.class));
     }

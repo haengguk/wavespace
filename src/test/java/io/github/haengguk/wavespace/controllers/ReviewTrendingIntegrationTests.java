@@ -144,21 +144,27 @@ class ReviewTrendingIntegrationTests {
     }
 
     @Test
-    void 쓴_지_오래된_리뷰도_오르고_삭제_리뷰와_본문_없는_리뷰는_빠진다() {
+    void 쓴_지_오래된_리뷰도_오르고_삭제_리뷰와_글_없는_리뷰는_빠지고_제목만_있으면_남는다() {
         List<User> fans = fixture.users(2);
-        List<Review> reviews = written(song(1947), 3);
+        List<Review> reviews = written(song(1947), 5);
         Review old = reviews.get(0);
         Review deleted = reviews.get(1);
         Review ratingOnly = reviews.get(2);
+        Review headlineOnly = reviews.get(3);
+        Review blank = reviews.get(4);
         jdbcTemplate.update("UPDATE reviews SET created_at = ? WHERE id = ?", NOW.minusYears(3), old.getId());
         fixture.markDeleted(deleted);
         jdbcTemplate.update("UPDATE reviews SET comment = NULL WHERE id = ?", ratingOnly.getId());
+        jdbcTemplate.update("UPDATE reviews SET headline = '한 줄 평', comment = NULL WHERE id = ?",
+                headlineOnly.getId());
+        jdbcTemplate.update("UPDATE reviews SET headline = '  ', comment = '  ' WHERE id = ?", blank.getId());
         for (Review review : reviews) {
             like(review, fans.get(0), NOW.minusHours(1));
             like(review, fans.get(1), NOW.minusHours(2));
         }
 
-        assertThat(trendingIds(filter(1947))).containsExactly(id(old));
+        // 점수와 마지막 반응 시각이 같아 id 역순
+        assertThat(trendingIds(filter(1947))).containsExactly(id(headlineOnly), id(old));
     }
 
     @Test

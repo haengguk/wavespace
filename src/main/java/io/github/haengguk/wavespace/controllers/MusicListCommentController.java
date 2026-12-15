@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.dto.MusicListCommentRequestDto;
 import io.github.haengguk.wavespace.dto.MusicListCommentResponseDto;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.MusicListCommentService;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,6 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/lists/{listId}/comments")
 public class MusicListCommentController {
 
+    private static final SortWhitelist SORTS = SortWhitelist.of(
+            Sort.by(Sort.Direction.ASC, "createdAt"), "id", "createdAt");
+
     private final MusicListCommentService musicListCommentService;
 
     public MusicListCommentController(MusicListCommentService musicListCommentService) {
@@ -34,10 +38,10 @@ public class MusicListCommentController {
     @GetMapping
     public ResponseEntity<Page<MusicListCommentResponseDto>> getComments(
             @PathVariable("listId") Long listId,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable,
+            @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
         Long viewerId = authUser == null ? null : authUser.id();
-        return ResponseEntity.ok(musicListCommentService.getComments(listId, pageable, viewerId));
+        return ResponseEntity.ok(musicListCommentService.getComments(listId, SORTS.apply(pageable), viewerId));
     }
 
     @PostMapping

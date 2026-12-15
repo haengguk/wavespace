@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useApiData } from '../../hooks/useApiData'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
@@ -7,6 +8,7 @@ import { addRecentSearch, readRecentSearches } from '../../utils/recentSearches'
 import CommandPalette from './CommandPalette'
 
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
+vi.mock('../../hooks/useApiData', () => ({ useApiData: vi.fn() }))
 
 const EMPTY = { albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false, stale: false }
 
@@ -21,15 +23,32 @@ const RESULTS = {
     people: [{ id: 5, username: 'aespa_fan', reviewCount: 12, followerCount: 3 }],
 }
 
+const POPULAR = [
+    { id: 18, itunesTrackId: 945578427, title: "Can't Stop", artist: 'Red Hot Chili Peppers', imageUrl: null },
+    { id: 31, itunesTrackId: null, title: 'Yellow', artist: 'Coldplay', imageUrl: null },
+]
+
 const results = (overrides = {}) => useSearchResults.mockReturnValue({ ...RESULTS, ...overrides })
 const input = () => screen.getByRole('combobox')
+// 토스트 자리와 구분되는 검색 창 안의 안내
+const announcement = () => within(screen.getByRole('dialog')).getByRole('status')
 const activeOption = () => document.getElementById(input().getAttribute('aria-activedescendant'))
+
+// jsdom은 미디어 쿼리를 계산하지 않아 그 폭에서 숨는 규칙만 직접 넣어 접근 이름 확인
+const atWidth = (narrow) => {
+    const style = document.createElement('style')
+    style.textContent = `.${CSS.escape(narrow ? 'hidden' : 'md:[@media(hover:hover)]:hidden')} { display: none; }`
+    document.head.appendChild(style)
+    return () => style.remove()
+}
 
 describe('CommandPalette', () => {
     beforeEach(() => {
         setReducedMotion(true)
         useSearchResults.mockReset()
         useSearchResults.mockReturnValue(EMPTY)
+        useApiData.mockReset()
+        useApiData.mockReturnValue({ data: null, state: 'error' })
     })
 
     it('입력하면 앨범·곡·아티스트·회원 묶음으로 보여 주고 회원 전체 보기 행을 둠', async () => {
@@ -91,5 +110,232 @@ describe('CommandPalette', () => {
 
         expect(within(screen.getByRole('listbox', { name: '최근 검색' })).getAllByRole('option')).toHaveLength(1)
         expect(readRecentSearches()).toEqual(['iu'])
+    })
+
+    it('최근 검색 지우기 단추는 listbox 밖에 두어 목록에는 option만 남김', async () => {
+        addRecentSearch('iu')
+        addRecentSearch('newjeans')
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        const recents = screen.getByRole('listbox', { name: '최근 검색' })
+        expect(within(recents).queryAllByRole('button')).toHaveLength(0)
+        expect(within(recents).queryByRole('group')).toBeNull()
+        expect(Array.from(recents.children).every((child) => child.getAttribute('role') === 'option')).toBe(true)
+
+        const remove = screen.getByRole('button', { name: '최근 검색 newjeans 지우기' })
+        expect(recents.contains(remove)).toBe(false)
+        await events.click(remove)
+
+        expect(within(screen.getByRole('listbox', { name: '최근 검색' })).getAllByRole('option').map((option) => option.textContent)).toEqual(['iu'])
+        expect(readRecentSearches()).toEqual(['iu'])
+    })
+
+    it('닫기 단추는 지우기(X)와 달리 글자로 보이고, 이름은 좁은 화면 "취소"·넓은 화면 "Esc 검색 닫기"이며 가로 44px 이상', async () => {
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'iu')
+
+        const close = screen.getByRole('button', { name: /검색 닫기/ })
+        expect(close).not.toHaveAttribute('aria-label')
+        expect(close).toHaveClass('h-11', 'min-w-11')
+        expect(close.querySelector('svg')).toBeNull()
+        expect(screen.getByRole('button', { name: '입력 지우기' }).querySelector('svg')).not.toBeNull()
+
+        const restoreNarrow = atWidth(true)
+        expect(screen.getByRole('button', { name: '취소' })).toBe(close)
+        restoreNarrow()
+
+        const restoreWide = atWidth(false)
+        expect(screen.getByRole('button', { name: 'Esc 검색 닫기' })).toBe(close)
+        restoreWide()
+    })
+
+    it('입력칸 자체 외곽선 대신 입력 행 안쪽에 코발트 포커스 고리', () => {
+        renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        expect(input()).toHaveClass('focus-visible:outline-none')
+        expect(input().parentElement).toHaveClass(
+            'has-[input:focus-visible]:outline',
+            'has-[input:focus-visible]:outline-2',
+            'has-[input:focus-visible]:outline-offset-[-2px]',
+            'has-[input:focus-visible]:outline-mb-accent',
+        )
+    })
+
+    it('목록에 선택지가 있을 때만 펼침으로 알리고, 하단 이동 행은 이름 있는 묶음에 둠', async () => {
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        const listbox = document.getElementById(input().getAttribute('aria-controls'))
+
+        expect(listbox).toHaveAttribute('role', 'listbox')
+        expect(input()).toHaveAttribute('aria-expanded', 'false')
+        expect(input()).not.toHaveAttribute('aria-activedescendant')
+
+        await events.type(input(), 'zzz')
+
+        // 전체 탭은 결과가 0건이어도 음악 검색 결과로 가는 행이 남아 펼침
+        expect(input()).toHaveAttribute('aria-expanded', 'true')
+        const footer = within(listbox).getByRole('group', { name: '더 보기' })
+        expect(within(footer).getByRole('option', { name: '‘zzz’ 음악 검색 결과 보기' })).toBe(activeOption())
+
+        await events.click(screen.getByRole('tab', { name: /^회원/ }))
+
+        expect(input()).toHaveAttribute('aria-expanded', 'false')
+        expect(input()).not.toHaveAttribute('aria-activedescendant')
+        expect(within(listbox).queryAllByRole('option')).toHaveLength(0)
+        expect(document.getElementById(input().getAttribute('aria-controls'))).toBe(listbox)
+    })
+
+    it('검색이 실패하면 다시 시도로 같은 검색어를 다시 요청하고 초점은 입력칸으로', async () => {
+        const retry = vi.fn()
+        useSearchResults.mockReturnValue({ ...EMPTY, error: true, retry })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        expect(screen.getByRole('alert')).toHaveTextContent('검색하지 못했습니다.')
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(retry).toHaveBeenCalledTimes(1)
+        expect(input()).toHaveFocus()
+    })
+
+    it('회원 검색만 실패한 회원 탭에서도 다시 시도를 둠', async () => {
+        const retry = vi.fn()
+        results({ peopleError: true, people: [], retry })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        await events.click(screen.getByRole('tab', { name: '회원' }))
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(retry).toHaveBeenCalledTimes(1)
+    })
+
+    it('검색어와 이름이 같은 아티스트는 맨 위 한 줄로 올리고 아래 묶음에서는 빼며, 안내 순서도 보이는 순서와 같음', async () => {
+        results({ query: 'A E-spa', artists: ['NCT', 'aespa'] })
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'A E-spa')
+
+        const listbox = screen.getByRole('listbox', { name: '전체 검색 결과' })
+        expect(within(listbox).getAllByRole('group').map((group) => document.getElementById(group.getAttribute('aria-labelledby'))?.textContent ?? group.getAttribute('aria-label')))
+            .toEqual(['아티스트', '앨범', '곡', '다른 아티스트', '회원', '더 보기'])
+        expect(within(listbox).getAllByRole('option', { name: 'aespa' })).toHaveLength(1)
+        expect(activeOption()).toBe(within(within(listbox).getByRole('group', { name: '아티스트' })).getByRole('option', { name: 'aespa' }))
+        expect(announcement()).toHaveTextContent('전체 탭: 아티스트 1명, 앨범 1개, 곡 2개, 다른 아티스트 1명, 회원 1명')
+
+        await events.keyboard('{ArrowDown}')
+        expect(activeOption()).toHaveTextContent('Armageddon')
+        await events.keyboard('{ArrowUp}{Enter}')
+        expect(getLocation().pathname).toBe('/artists/aespa')
+    })
+
+    it('아티스트 묶음에 없어도 보이는 곡의 아티스트와 이름이 같으면 올리고, 회원 탭에는 올리지 않음', async () => {
+        results({ query: 'aespa', artists: ['Nirvana', 'Queen'] })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        expect(activeOption()).toHaveTextContent('aespa')
+        expect(within(screen.getByRole('group', { name: '다른 아티스트' })).getAllByRole('option')).toHaveLength(2)
+
+        await events.click(screen.getByRole('tab', { name: /^회원/ }))
+        expect(screen.queryByRole('option', { name: 'aespa' })).toBeNull()
+    })
+
+    it('이름 일부만 같거나 새 검색어의 결과가 아직 오지 않았으면 아티스트를 올리지 않음', async () => {
+        results({ query: 'aesp', stale: true })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'aespa')
+
+        expect(activeOption()).toHaveTextContent('Armageddon')
+        expect(screen.getByRole('group', { name: '곡' }).compareDocumentPosition(screen.getByRole('group', { name: '아티스트' })))
+            .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+        // 새 결과가 도착하면 그때 올림
+        results({ query: 'aespa!' })
+        await events.type(input(), '!')
+        expect(activeOption()).toHaveTextContent('aespa')
+    })
+
+    it('음악 탭도 회원·리스트처럼 개수를 보이고 10개가 넘으면 10+, 전체 탭은 숫자 없음', async () => {
+        results({ query: 'aespa' })
+        const { events, unmount } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'aespa')
+
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['전체', '음악 4', '회원 1', '리스트 0'])
+        unmount()
+
+        const songs = Array.from({ length: 12 }, (_, index) => ({ key: `s-${index}`, to: `/songs/${index}`, title: `곡 ${index}`, artist: 'aespa', cover: null }))
+        results({ query: 'aespa', songs })
+        const next = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await next.events.type(input(), 'aespa')
+        expect(screen.getByRole('tab', { name: '음악 10+' })).toBeInTheDocument()
+    })
+
+    describe('최근 검색이 없는 첫 화면', () => {
+        it('인기 곡과 디깅을 두고 방향키·Enter로 고르며, 최근 검색에는 남기지 않음', async () => {
+            useApiData.mockReturnValue({ data: { content: POPULAR }, state: 'ready' })
+            const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/popular?size=4')
+            const listbox = screen.getByRole('listbox', { name: '지금 인기 곡과 디깅' })
+            expect(within(within(listbox).getByRole('group', { name: '지금 인기 곡' })).getAllByRole('option')).toHaveLength(2)
+            expect(screen.queryByText(/입력하세요/)).toBeNull()
+            expect(announcement()).toHaveTextContent('전체 탭: 지금 인기 곡 2개')
+            expect(input()).toHaveAttribute('aria-expanded', 'true')
+            expect(activeOption()).toHaveTextContent("Can't Stop")
+
+            // 최근 검색이 아닌 줄에서는 Delete가 아무 일도 하지 않음
+            await events.keyboard('{Delete}{ArrowDown}')
+            expect(activeOption()).toHaveTextContent('Yellow')
+            await events.keyboard('{Enter}')
+
+            expect(getLocation().pathname).toBe('/songs/31')
+            expect(readRecentSearches()).toEqual([])
+        })
+
+        it('디깅 줄은 디깅 화면으로 가고, 회원·리스트 탭은 안내 문구 그대로', async () => {
+            useApiData.mockReturnValue({ data: { content: POPULAR }, state: 'ready' })
+            const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            await events.click(screen.getByRole('tab', { name: '회원' }))
+            expect(screen.getByText('회원 사용자 이름을 입력하세요')).toBeInTheDocument()
+            expect(screen.queryAllByRole('option')).toHaveLength(0)
+            await events.click(screen.getByRole('tab', { name: '리스트' }))
+            expect(screen.getByText('리스트 제목을 입력하세요')).toBeInTheDocument()
+
+            await events.click(screen.getByRole('tab', { name: '음악' }))
+            await events.click(screen.getByRole('option', { name: /^디깅/ }))
+            expect(getLocation().pathname).toBe('/dig')
+        })
+
+        it('받는 동안은 자리만 잡음', () => {
+            useApiData.mockReturnValue({ data: null, state: 'loading' })
+            renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            expect(screen.queryByText(/입력하세요/)).toBeNull()
+            expect(screen.queryAllByRole('option')).toHaveLength(0)
+            expect(input()).toHaveAttribute('aria-expanded', 'false')
+        })
+
+        it.each([
+            ['실패하면', { data: null, state: 'error' }],
+            ['비어 있으면', { data: { content: [] }, state: 'ready' }],
+        ])('%s 안내 문구로 돌아감', (_, popular) => {
+            useApiData.mockReturnValue(popular)
+            renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+            expect(screen.getByText('앨범, 곡, 아티스트, 회원, 리스트 이름을 입력하세요')).toBeInTheDocument()
+            expect(screen.queryAllByRole('option')).toHaveLength(0)
+        })
+
+        it('최근 검색이 있으면 인기 곡을 요청하지 않고, 모두 지우면 그때 요청', async () => {
+            addRecentSearch('iu')
+            useApiData.mockReturnValue({ data: null, state: 'loading' })
+            const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+            expect(useApiData.mock.calls.every(([url]) => url === null)).toBe(true)
+            expect(screen.getByRole('listbox', { name: '최근 검색' })).toBeInTheDocument()
+
+            await events.click(screen.getByRole('button', { name: '최근 검색 iu 지우기' }))
+            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/popular?size=4')
+        })
     })
 })

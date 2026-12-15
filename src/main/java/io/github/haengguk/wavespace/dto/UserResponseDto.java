@@ -27,14 +27,17 @@ public class UserResponseDto {
     private boolean onboardingCompleted;
     private String email;
     private boolean emailVerified;
+    // 인증을 마칠 때까지 화면이 인증 대기 화면에만 머물러야 하는 계정
+    private boolean emailVerificationPending;
     private boolean hasPassword;
     private List<String> linkedProviders;
     private List<String> preferredGenres;
     private long listenCount;
     private long listenLaterCount;
+    private long listCount;
 
-    public static UserResponseDto from(User user, long listenCount, long listenLaterCount,
-            List<String> linkedProviders) {
+    public static UserResponseDto from(User user, long listenCount, long listenLaterCount, long listCount,
+            List<String> linkedProviders, boolean emailVerificationPending) {
         UserResponseDto dto = new UserResponseDto();
         dto.setId(user.getId());
         dto.setUsername(user.getUsername());
@@ -46,10 +49,12 @@ public class UserResponseDto {
         dto.setOnboardingCompleted(user.isOnboardingCompleted());
         dto.setEmail(user.getEmail());
         dto.setEmailVerified(user.isEmailVerified());
+        dto.setEmailVerificationPending(emailVerificationPending);
         dto.setHasPassword(user.hasPassword());
         dto.setLinkedProviders(linkedProviders);
         dto.setListenCount(listenCount);
         dto.setListenLaterCount(listenLaterCount);
+        dto.setListCount(listCount);
         // 선택지 순서로 정렬해 응답을 안정적으로 유지
         dto.setPreferredGenres(Arrays.stream(PreferredGenre.values())
                 .filter(user.getPreferredGenres()::contains)

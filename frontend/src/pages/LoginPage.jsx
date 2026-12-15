@@ -3,23 +3,26 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import SocialLoginButtons from '../components/auth/SocialLoginButtons'
-import { Button, ErrorNotice, FIELD_CLASS } from '../components/ui'
+import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS, SubjectArt } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
+import { afterLoginPath } from '../utils/authRedirect'
+import { formatRating } from '../utils/rating'
+import { returnPath, returnState } from '../utils/resumeRating'
 import { oauthErrorMessage } from '../utils/socialLogin'
 import useDocumentTitle from '../hooks/useDocumentTitle'
-import { OPERATOR, operatorValue } from '../legal/operator'
+import { CONTACT_EMAIL, operatorValue } from '../legal/contact'
 
 const NOTICE_TEXT = {
-    passwordChanged: '비밀번호를 바꿨어요. 새 비밀번호로 다시 로그인해 주세요.',
-    passwordSet: '비밀번호를 설정했어요. 이제 아이디와 비밀번호로도 로그인할 수 있어요. 다시 로그인해 주세요.',
+    passwordChanged: '비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.',
+    passwordSet: '비밀번호를 설정했습니다. 이제 아이디와 비밀번호로도 로그인할 수 있습니다. 다시 로그인해 주세요.',
 }
 
-const FIELD = `mt-2 h-11 ${FIELD_CLASS}`
+const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
 
 // 정지 안내 뒤에 붙이는 문의 경로. 운영자 연락처는 개인정보처리방침·푸터와 같은 값
-const SUSPENSION_CONTACT = `문의: ${operatorValue(OPERATOR.contactEmail, '연락처')}`
+const SUSPENSION_CONTACT = `문의: ${operatorValue(CONTACT_EMAIL, '연락처')}`
 
 export default function LoginPage() {
     useDocumentTitle('로그인')
@@ -40,6 +43,9 @@ export default function LoginPage() {
     const destination = from?.pathname
         ? from.pathname + (from.search || '') + (from.hash || '')
         : '/'
+    // 평가하려다 온 경우 무엇을 이어서 하는지 보이고, 고른 별점을 돌아갈 화면으로 넘김
+    const resume = from?.pathname ? location.state?.resume ?? null : null
+    const destinationState = resume ? returnState(from, resume) : undefined
 
     useEffect(() => {
         if (!searchParams.has('oauthError')) return
@@ -62,13 +68,9 @@ export default function LoginPage() {
             }
             login(auth)
 
-            // 온보딩을 마치지 않은 계정은 로그인 직후에만 온보딩으로 보낸다.
-            if (auth.user.onboardingCompleted === false) {
-                navigate('/welcome/1', { replace: true })
-                return
-            }
-
-            navigate(destination, { replace: true })
+            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄
+            const next = afterLoginPath(auth.user, destination)
+            navigate(next, { replace: true, state: next === destination ? destinationState : undefined })
         } catch (err) {
             logError(err)
             const status = err.response?.status
@@ -90,18 +92,29 @@ export default function LoginPage() {
     }
 
     // 다른 탭에서 로그인했거나 이미 로그인한 상태로 들어온 경우. 제출 중에는 아래의 직접 이동이 맡음
-    if (user && !loading) return <Navigate to={destination} replace />
+    if (user && !loading) return <Navigate to={destination} replace state={destinationState} />
 
     return (
         <AuthCard
             title="로그인"
-            footer={<>계정이 없나요? <Link to="/signup" className="font-semibold text-mb-accent-text hover:underline">회원가입</Link></>}
+            footer={<>아직 계정이 없으신가요? <Link to="/signup" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">회원가입</Link></>}
         >
             {NOTICE_TEXT[notice] && (
                 <p role="status" className="mt-3 text-body text-mb-text-2">{NOTICE_TEXT[notice]}</p>
             )}
             <ErrorNotice className="mt-3">{oauthError}</ErrorNotice>
-            <SocialLoginButtons redirect={destination} />
+            {resume && (
+                <div className="mt-4 flex items-center gap-3">
+                    <SubjectArt shape={resume.shape} name={resume.title} src={resume.cover} photo={resume.photo} size={48} className="shrink-0" />
+                    <div className="min-w-0">
+                        <p className="truncate text-title font-semibold text-mb-text">{resume.title}</p>
+                        <p className="text-sm text-mb-text-2">
+                            로그인하면 {resume.rating > 0 ? `${formatRating(resume.rating)}점 평가를` : '평가를'} 이어서 할 수 있습니다.
+                        </p>
+                    </div>
+                </div>
+            )}
+            <SocialLoginButtons redirect={resume ? returnPath(destination, resume) : destination} />
             <form onSubmit={handleSubmit} className="mt-5">
                 <label htmlFor="login-username" className="block text-title font-semibold">아이디 또는 이메일</label>
                 <input
@@ -117,12 +130,12 @@ export default function LoginPage() {
                 />
 
                 <label htmlFor="login-password" className="mt-4 block text-title font-semibold">비밀번호</label>
-                <input
+                <PasswordInput
+                    soft
                     id="login-password"
-                    type="password"
+                    className="mt-2"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className={FIELD}
                     autoComplete="current-password"
                     required
                 />

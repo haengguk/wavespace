@@ -74,9 +74,10 @@ public class ConcertQueryService {
         this.clock = clock;
     }
 
-    // from·to는 공연 기간이 그 구간과 겹치는지로 거름. 지난 공연은 적재 범위(기본 90일) 안만
+    // from·to는 공연 기간이 그 구간과 겹치는지로 거름. 지난 공연은 적재 범위(기본 90일) 안만.
+    // foreignTour면 내한 공연만
     public ConcertPageResponseDto getConcerts(ConcertStatus status, String area, LocalDate from, LocalDate to,
-            String query, int page, int size) {
+            String query, boolean foreignTour, int page, int size) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "기간의 시작일이 종료일보다 늦습니다.");
         }
@@ -88,7 +89,7 @@ public class ConcertQueryService {
         int pageSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), pageSize, sortOf(status));
         Page<Concert> concerts = concertRepository.findAll(
-                filter(status, blankToNull(area), from, to, keyword, today), pageable);
+                filter(status, blankToNull(area), from, to, keyword, foreignTour, today), pageable);
         List<ConcertSummaryResponseDto> items = summaries(concerts.getContent(), today);
         return new ConcertPageResponseDto(items, concerts.getNumber(), concerts.getSize(),
                 concerts.getTotalElements(), concerts.getTotalPages());
@@ -193,7 +194,7 @@ public class ConcertQueryService {
     }
 
     private Specification<Concert> filter(ConcertStatus status, String area, LocalDate from, LocalDate to,
-            String keyword, LocalDate today) {
+            String keyword, boolean foreignTour, LocalDate today) {
         return (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(builder.equal(root.get("catalogStatus"), CatalogStatus.ACTIVE));
@@ -223,6 +224,13 @@ public class ConcertQueryService {
                 predicates.add(builder.or(
                         builder.like(builder.lower(root.<String>get("title")), pattern, '\\'),
                         builder.like(builder.lower(root.<String>get("castText")), pattern, '\\')));
+            }
+            if (foreignTour) {
+                List<Predicate> anyOf = new ArrayList<>();
+                anyOf.add(builder.isTrue(root.<Boolean>get("foreignTour")));
+                Concert.FOREIGN_TOUR_TITLE_WORDS.forEach(
+                        word -> anyOf.add(builder.like(root.<String>get("title"), "%" + word + "%")));
+                predicates.add(builder.or(anyOf.toArray(Predicate[]::new)));
             }
             return builder.and(predicates.toArray(Predicate[]::new));
         };

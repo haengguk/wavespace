@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
@@ -7,7 +7,7 @@ import { USERNAME_HINT, validateUsername } from '../../utils/credentialRules'
 import { logError } from '../../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../../utils/rateLimit'
 import UsernameField from '../auth/UsernameField'
-import { Button } from '../ui'
+import { Button, DialogShell } from '../ui'
 
 // 열려 있는 동안만 마운트. 요청 중에는 Esc로 닫지 않음
 export default function UsernameChangeDialog({ username, onChanged, onClose }) {
@@ -20,16 +20,11 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
     const [saving, setSaving] = useState(false)
     const availability = useUsernameAvailability(draft, { skip: draft === username })
 
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-    }, [])
-
     const submit = async (event) => {
         event.preventDefault()
         setTouched(true)
         const formatError = validateUsername(draft)
-            || (draft === username ? '지금 쓰고 있는 사용자 이름이에요.' : '')
+            || (draft === username ? '지금 쓰고 있는 사용자 이름입니다.' : '')
             || (availability.status === 'unavailable' ? availability.message : '')
         if (formatError) {
             setError(formatError)
@@ -43,7 +38,7 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
             const response = await api.put('/api/users/me/username', { username: draft })
             onChanged(response.data)
             updateUser({ username: response.data.username })
-            toast('사용자 이름을 바꿨어요')
+            toast('사용자 이름을 변경했습니다.')
             onClose()
         } catch (err) {
             logError('사용자 이름을 바꾸지 못했습니다.', err)
@@ -56,12 +51,13 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
     }
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="sheet"
+            sizeClass="w-[min(440px,calc(100%-32px))]"
+            preventClose={saving}
             onClose={onClose}
-            onCancel={(event) => { if (saving) event.preventDefault() }}
             aria-labelledby="username-change-title"
-            className="mb-dialog w-[min(440px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40"
         >
             <form onSubmit={submit} className="p-5" noValidate>
                 <h2 id="username-change-title" className="text-xl font-semibold">사용자 이름 변경</h2>
@@ -77,7 +73,7 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
                         onBlur={() => setTouched(true)}
                         error={error || (touched ? validateUsername(draft) : '')}
                         availability={availability}
-                        hint={`바꾸면 14일 동안 다시 바꿀 수 없어요. ${USERNAME_HINT}`}
+                        hint={`변경하면 14일 동안 다시 바꿀 수 없습니다. ${USERNAME_HINT}`}
                         autoFocus
                     />
                 </div>
@@ -86,6 +82,6 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
                     <Button type="submit" loading={saving}>{saving ? '바꾸는 중' : '바꾸기'}</Button>
                 </div>
             </form>
-        </dialog>
+        </DialogShell>
     )
 }

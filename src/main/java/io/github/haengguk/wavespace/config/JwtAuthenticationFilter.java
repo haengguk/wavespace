@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.config;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -26,11 +27,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
+    private final EmailVerificationPolicy emailVerificationPolicy;
     private final Clock clock;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository, Clock clock) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository,
+            EmailVerificationPolicy emailVerificationPolicy, Clock clock) {
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
+        this.emailVerificationPolicy = emailVerificationPolicy;
         this.clock = clock;
     }
 
@@ -51,7 +55,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .filter(found -> !found.isSuspendedAt(LocalDateTime.now(clock)))
                         .orElseThrow(() -> new IllegalArgumentException("인증할 수 없는 사용자입니다."));
 
-                AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRole());
+                // 요청마다 DB 상태로 판단해 인증을 마치면 같은 액세스 토큰으로 바로 이용 가능
+                AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRole(),
+                        emailVerificationPolicy.isPending(user));
                 Authentication authentication = new UsernamePasswordAuthenticationToken(authUser, null,
                         List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
 

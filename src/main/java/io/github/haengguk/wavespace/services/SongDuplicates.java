@@ -46,12 +46,16 @@ final class SongDuplicates {
     }
 
     static String keyOf(Song song) {
-        String title = normalize(song.getTitle());
-        if (title.isEmpty()) {
+        return keyOf(song.getTitle(), song.getArtist(), song.getId());
+    }
+
+    static String keyOf(String title, String artist, Long songId) {
+        String normalized = normalize(title);
+        if (normalized.isEmpty()) {
             // 제목을 알 수 없는 곡은 서로 같은 곡으로 보지 않는다.
-            return "id:" + song.getId();
+            return "id:" + songId;
         }
-        return title + "\u0000" + artistKey(song.getArtist());
+        return normalized + "\u0000" + artistKey(artist);
     }
 
     // 참여 아티스트의 나열 순서와 구분자 표기가 달라도 같은 집합이면 같은 키가 된다.
@@ -59,6 +63,20 @@ final class SongDuplicates {
         if (artist == null) {
             return "";
         }
+        Set<String> names = artistNames(artist);
+        return names.isEmpty() ? normalize(artist) : String.join("|", names);
+    }
+
+    // "A & B"처럼 여럿이 함께 낸 곡의 명의에 이 아티스트가 들어 있는지. 이름에 구분자가 든 그룹은 나눈 이름이 모두 있어야 함
+    static boolean isArtistIncluded(String credit, String artist) {
+        if (credit == null || artist == null) {
+            return false;
+        }
+        Set<String> names = artistNames(artist);
+        return !names.isEmpty() && artistNames(credit).containsAll(names);
+    }
+
+    private static Set<String> artistNames(String artist) {
         String folded = Normalizer.normalize(artist, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
         Set<String> names = new TreeSet<>();
         for (String part : ARTIST_SEPARATOR.split(folded)) {
@@ -67,7 +85,7 @@ final class SongDuplicates {
                 names.add(name);
             }
         }
-        return names.isEmpty() ? normalize(artist) : String.join("|", names);
+        return names;
     }
 
     // 대소문자, 공백, 기호, 괄호 안 부가 표기(예: "(Single Version)")를 무시한다.

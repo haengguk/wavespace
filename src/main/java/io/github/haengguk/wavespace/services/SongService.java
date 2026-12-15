@@ -92,19 +92,23 @@ public class SongService {
     }
 
     public SongResponseDto getSongResponseById(Long id) {
-        return SongResponseDto.from(getSongById(id));
+        Song song = getSongById(id);
+        musicSearchService.prefetchArtistMedia(song.getItunesArtistId());
+        return SongResponseDto.from(song);
     }
 
     // 저장 전 곡은 iTunes 조회 결과를 저장 없이 id 없는 응답으로 반환, 외부 호출 중 DB 커넥션을 잡지 않도록 트랜잭션 밖에서 실행
     @Transactional(propagation = Propagation.NEVER)
     public Optional<SongResponseDto> getSongResponseByItunesId(Long itunesTrackId) {
-        return songRepository.findByItunesTrackId(itunesTrackId)
+        Optional<SongResponseDto> response = songRepository.findByItunesTrackId(itunesTrackId)
                 .map(SongResponseDto::from)
                 .or(() -> musicSearchService.lookupTrack(itunesTrackId).map(result -> {
-                    SongResponseDto response = SongResponseDto.from(result.toSong());
-                    response.setStoreUrl(result.getTrackViewUrl());
-                    return response;
+                    SongResponseDto fromItunes = SongResponseDto.from(result.toSong());
+                    fromItunes.setStoreUrl(result.getTrackViewUrl());
+                    return fromItunes;
                 }));
+        response.ifPresent(found -> musicSearchService.prefetchArtistMedia(found.getItunesArtistId()));
+        return response;
     }
 
     public Page<SongResponseDto> getSongs(Pageable pageable, boolean onlyReviewed) {
@@ -172,6 +176,13 @@ public class SongService {
         return songRepository.findByGenreIgnoreCaseAndCatalogStatus(genre, ACTIVE, pageable).map(SongResponseDto::from);
     }
 
+    // 선호 장르 하나로 묶은 iTunes 장르들의 곡을 평가 많은 순으로. 순서가 정해져 있어 요청의 sort는 쓰지 않음
+    public Page<SongResponseDto> searchByPreferredGenre(String genreCode, Pageable pageable) {
+        List<String> genreNames = CatalogFilters.itunesGenreNames(CatalogFilters.genre(genreCode));
+        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return songRepository.findPopularByGenres(genreNames, page).map(SongResponseDto::from);
+    }
+
     // 같은 곡의 다른 판이 여러 번 나오지 않도록, 후보를 넉넉히 읽어 묶은 뒤 상위 곡만 돌려준다.
     public List<SongResponseDto> getTopTracksByArtist(String artistName) {
         List<Song> candidates = songRepository
@@ -226,8 +237,8 @@ public class SongService {
     public RatingSummaryResponseDto getRatingSummary(Long songId) {
         getSongById(songId);
         RatingDistribution distribution = RatingDistribution.from(reviewRepository.countRatingsBySongId(songId));
-        return new RatingSummaryResponseDto(songId, distribution.total(), distribution.average(),
-                distribution.buckets());
+        return new RatingSummaryResponseDto(songId, distribution.total(), reviewRepository.countWrittenBySongId(songId),
+                distribution.average(), distribution.buckets());
     }
 
     // 리뷰 통계를 바꾸는 쓰기는 곡 행을 먼저 잠근 뒤 시작한다. 리뷰 INSERT가 곡 행에 거는 FK 락과 엇갈려 교착하는 것을 막는다.

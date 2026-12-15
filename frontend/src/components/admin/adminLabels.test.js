@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { auditNotes, auditSentence } from './auditLabels'
 import { formatDuration, formatElapsed, formatGaugeValue, formatRunMoment, triggerText } from './jobLabels'
-import { addDays, daysBetween, formatShortDate, formatVisitDay, signupSentence, suspensionUntilText } from './userLabels'
+import { addDays, daysBetween, formatShortDate, formatVisitDay, signupSentence, suspensionUntilText, visitSeries } from './userLabels'
 
 const text = (pieces) => pieces.map((piece) => piece.text ?? piece.label ?? piece.user?.username).join('')
 const someone = { id: 7, username: 'someone' }
@@ -17,6 +17,24 @@ describe('auditSentence', () => {
     it('신고 숨김은 대상 이름에 맞는 조사와 처리 건수', () => {
         const item = { action: 'REPORT_HIDE', subjectUser: someone, target: { type: 'REVIEW', path: '/reviews/3' }, details: { reportCount: 3 } }
         expect(text(auditSentence(item))).toBe('someone 님의 리뷰를 숨기고 신고 3건을 처리했습니다')
+    })
+
+    it('아티스트 사진 기록은 대상 이름을 링크 글자로, 이름이 없으면 기록에 남은 이름', () => {
+        const target = { type: 'ARTIST', id: 5, path: '/admin/artists/5', label: '검정치마', deleted: false }
+        const pieces = auditSentence({ action: 'ARTIST_MEDIA_SET', target, details: { kind: 'PHOTO', fileName: 'a.jpg' } })
+        expect(pieces[0]).toEqual({ target, label: '검정치마' })
+        expect(text(pieces)).toBe('검정치마의 프로필 사진을 직접 지정했습니다')
+
+        const unnamed = auditSentence({ action: 'ARTIST_MEDIA_RELEASE', target: { ...target, label: null }, details: { kind: 'BANNER', artistName: '새소년' } })
+        expect(unnamed[0].label).toBe('새소년')
+        expect(text(unnamed)).toBe('새소년의 배경 사진 지정을 풀었습니다')
+    })
+
+    it('작업 바로 실행은 작업 탭의 그 작업 자리로 이어짐', () => {
+        const target = { type: 'JOB_RUN', id: 3, path: '/admin/jobs#CHART_SYNC', label: 'CHART_SYNC', deleted: false }
+        const pieces = auditSentence({ action: 'JOB_RUN', target, details: { job: 'CHART_SYNC' } })
+        expect(pieces[0].target).toBe(target)
+        expect(text(pieces)).toBe('차트 동기화를 바로 실행했습니다')
     })
 
     it('로그아웃은 끊은 기기 수를 덧붙이고 메모는 보조 줄', () => {
@@ -41,6 +59,12 @@ describe('userLabels', () => {
         expect(formatShortDate('2025-11-30T10:00:00', 2026)).toBe('2025.11.30')
     })
 
+    it('목록 방문 막대는 방문 1, 안 옴 0, 기록 전은 빈칸', () => {
+        const window = { from: '2026-11-29', to: '2026-12-03', since: '2026-11-30' }
+        expect(visitSeries(window, ['2026-12-01', '2026-12-03'])).toEqual([null, 0, 1, 0, 1])
+        expect(visitSeries({ ...window, since: null }, [])).toEqual([null, null, null, null, null])
+    })
+
     it('가입 경로 문장과 정지 기한', () => {
         expect(signupSentence('GOOGLE')).toBe('구글로 가입')
         expect(signupSentence('PASSWORD')).toBe('이메일로 가입')
@@ -60,8 +84,9 @@ describe('jobLabels', () => {
         expect(formatRunMoment('2025-12-31T03:50:00', today)).toBe('2025년 12월 31일 03:50')
     })
 
-    it('걸린 시간과 경과는 분 단위, 1분 미만과 시간 단위를 따로', () => {
-        expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:30:40')).toBe('1분 미만')
+    it('걸린 시간은 1분 아래 초 단위, 그 위 분·시간 단위', () => {
+        expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:30:40')).toBe('40초')
+        expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:30:00.400')).toBe('1초 미만')
         expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T05:42:10')).toBe('12분')
         expect(formatDuration('2026-12-03T05:30:00', '2026-12-03T07:05:00')).toBe('1시간 35분')
         expect(formatDuration('2026-12-03T05:30:00', null)).toBe('')

@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
 import io.github.haengguk.wavespace.dto.PostCommentRequestDto;
 import io.github.haengguk.wavespace.dto.PostCommentResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
@@ -64,7 +65,7 @@ public class PostCommentService {
     }
 
     @Transactional
-    public void toggleCommentLike(Long commentId, Long userId) {
+    public PostCommentLikeResponseDto toggleCommentLike(Long commentId, Long userId) {
         User user = userRepository.getReferenceById(userId);
         PostComment comment = postCommentRepository.findByIdForUpdate(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 댓글이 없습니다."));
@@ -72,13 +73,17 @@ public class PostCommentService {
         Optional<PostCommentLike> existingLike = postCommentLikeRepository
                 .findByUserAndPostComment(user, comment);
 
+        boolean liked;
         if (existingLike.isPresent()) {
             postCommentLikeRepository.delete(existingLike.get());
             comment.decreaseLikeCount();
+            liked = false;
         } else {
             postCommentLikeRepository.save(new PostCommentLike(user, comment));
             comment.increaseLikeCount();
+            liked = true;
         }
+        return new PostCommentLikeResponseDto(liked, comment.getLikeCount());
     }
 
     public Page<PostCommentResponseDto> getCommentsByPostId(Long postId,

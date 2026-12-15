@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { CalendarDays, ChartColumn, ChevronDown, Compass, Flame, Star } from 'lucide-react'
+import { CalendarDays, ChartColumn, ChevronDown, Compass, Disc3, Flame, Star } from 'lucide-react'
 
 // 대상(앨범·곡·아티스트)은 순위 화면 위 탭이 고르므로 메뉴는 정렬만 정하고 기본 대상인 앨범으로 엶
 function rankingPath(sort) {
@@ -13,8 +13,15 @@ const isRanking = (sort) => (location) => {
     return (new URLSearchParams(location.search).get('sort') ?? 'rating') === sort
 }
 
-// '음악' 자체가 메뉴 단추라 곡 찾기·신보도 메뉴 항목으로
+// '음악' 자체가 메뉴 단추라 음악 찾기·새로 나온 앨범도 메뉴 항목으로. 디깅은 모르는 곡을 듣는 기본 진입이라 맨 앞
 const BROWSE_LINKS = [
+    {
+        key: 'dig',
+        name: '디깅',
+        icon: Disc3,
+        to: '/dig',
+        isCurrent: (location) => location.pathname === '/dig' || location.pathname.startsWith('/dig/'),
+    },
     { key: 'browse', name: '음악 찾기', icon: Compass, to: '/songs', isCurrent: (location) => location.pathname === '/songs' },
     {
         key: 'new-releases',
@@ -37,7 +44,7 @@ const CLOSE_DELAY = 200
 // 닫힘 애니메이션이 끝나지 않는 환경 대비
 const EXIT_FALLBACK = 250
 
-const isMusicPath = (pathname) => ['/songs', '/rankings', '/new-releases'].some((path) => pathname.startsWith(path))
+const isMusicPath = (pathname) => ['/dig', '/songs', '/rankings', '/new-releases'].some((path) => pathname.startsWith(path))
 
 function MenuLink({ link, location, linkClassName }) {
     const current = link.isCurrent(location)
@@ -46,7 +53,7 @@ function MenuLink({ link, location, linkClassName }) {
         <Link
             to={link.to}
             aria-current={current ? 'page' : undefined}
-            className={`group flex h-11 items-center gap-3 rounded-md ${linkClassName} ${current ? 'font-semibold text-mb-accent-text' : 'text-mb-text'}`}
+            className={`group flex h-11 items-center gap-3 rounded-md ${linkClassName} ${current ? 'font-semibold text-mb-accent-text' : 'font-medium text-mb-text'}`}
         >
             <Icon
                 className={`h-[18px] w-[18px] shrink-0 ${current ? '' : 'text-mb-text-2 group-hover:text-mb-text'}`}
@@ -58,14 +65,27 @@ function MenuLink({ link, location, linkClassName }) {
     )
 }
 
-function MenuLinks({ location, linkClassName, dividerClassName = '' }) {
+// 모바일 시트는 정렬 3개 대신 단일 순위 링크로 축약해 메뉴 인지 부하 감소
+const MOBILE_RANKING_LINK = {
+    key: 'ranking',
+    name: '순위',
+    icon: Star,
+    to: '/rankings',
+    isCurrent: (location) => location.pathname === '/rankings',
+}
+
+function MenuLinks({ location, linkClassName, dividerClassName = '', excludeBrowse = false }) {
+    const browseLinks = excludeBrowse ? BROWSE_LINKS.filter((link) => link.key !== 'browse') : BROWSE_LINKS
     const renderLink = (link) => (
         <li key={link.key}><MenuLink link={link} location={location} linkClassName={linkClassName} /></li>
     )
+    if (excludeBrowse) {
+        return <ul>{[...browseLinks, MOBILE_RANKING_LINK].map(renderLink)}</ul>
+    }
     return (
         <>
-            <ul>{BROWSE_LINKS.map(renderLink)}</ul>
-            {/* 찾기와 순위 바로가기의 경계 */}
+            <ul>{browseLinks.map(renderLink)}</ul>
+            {/* 디깅·음악 찾기·새로 나온 앨범과 순위 바로가기의 경계 */}
             <ul aria-label="순위" className={`relative mt-1.5 pt-1.5 before:absolute before:inset-x-0 before:top-0 before:border-t before:border-mb-border before:content-[''] ${dividerClassName}`}>
                 {RANKING_LINKS.map(renderLink)}
             </ul>
@@ -73,7 +93,7 @@ function MenuLinks({ location, linkClassName, dividerClassName = '' }) {
     )
 }
 
-// '음악' 단추가 곡 찾기·순위 바로가기 묶음을 여닫음(APG 내비게이션 공개 패턴, menu 역할 아님).
+// '음악' 단추가 음악 찾기·순위 바로가기 묶음을 여닫음(APG 내비게이션 공개 패턴, menu 역할 아님).
 // 마우스는 올리고 잠시 머물면 열리고, 눌러 연 메뉴는 Esc·바깥 클릭·포커스 이탈·이동으로만 닫힘
 export function MusicMenu({ linkClassName }) {
     const location = useLocation()
@@ -89,14 +109,14 @@ export function MusicMenu({ linkClassName }) {
     const open = menu?.key === location.key
     const closing = !open && closingKey === location.key
 
-    const clearTimer = () => clearTimeout(timerRef.current)
+    const clearTimer = useCallback(() => clearTimeout(timerRef.current), [])
 
-    const close = () => {
+    const close = useCallback(() => {
         clearTimer()
         if (!open) return
         setMenu(null)
         setClosingKey(location.key)
-    }
+    }, [clearTimer, open, location.key])
 
     const openVia = (via) => {
         clearTimer()
@@ -128,7 +148,7 @@ export function MusicMenu({ linkClassName }) {
             document.removeEventListener('keydown', onKeyDown)
             document.removeEventListener('pointerdown', onPointerDown)
         }
-    })
+    }, [open, close])
 
     const handlePointerEnter = (event) => {
         if (event.pointerType !== 'mouse') return
@@ -170,7 +190,7 @@ export function MusicMenu({ linkClassName }) {
                 aria-controls={panelId}
                 onClick={handleClick}
                 onKeyDown={handleButtonKeyDown}
-                className={`flex h-11 items-center gap-1 rounded-sm ${linkClassName(open || isMusicPath(location.pathname))}`}
+                className={`gap-1 ${linkClassName(open || isMusicPath(location.pathname))}`}
             >
                 음악
                 <ChevronDown className="mb-chevron-flip h-4 w-4" data-flipped={open ? '' : undefined} aria-hidden="true" />
@@ -183,7 +203,7 @@ export function MusicMenu({ linkClassName }) {
                         id={panelId}
                         data-state={open ? 'open' : 'closed'}
                         onAnimationEnd={(event) => { if (!open && event.target === event.currentTarget) setClosingKey(null) }}
-                        className="mb-menu-pop rounded-lg border border-mb-border bg-mb-surface p-1.5 data-[state=closed]:pointer-events-none"
+                        className="mb-menu-pop mb-float p-1.5 data-[state=closed]:pointer-events-none"
                     >
                         <MenuLinks
                             location={location}
@@ -196,19 +216,22 @@ export function MusicMenu({ linkClassName }) {
     )
 }
 
-// 모바일 시트에서는 접지 않고 '음악' 제목 아래에 늘 펼쳐 둠
-export function MusicSheetLinks({ linkClassName }) {
+// 모바일 시트에서는 접지 않고 '음악' 카테고리 라벨 아래에 한 묶음으로 펼쳐 둠
+export function MusicSheetLinks({ excludeBrowse = false }) {
     const location = useLocation()
     const titleId = useId()
     return (
-        <>
-            <p id={titleId} className={`flex h-12 items-center ${linkClassName(isMusicPath(location.pathname))}`}>
+        <div>
+            <p id={titleId} className="px-3 pb-1 pt-1.5 text-sm font-semibold text-mb-text-2">
                 음악
             </p>
-            <div role="group" aria-labelledby={titleId} className="mb-1">
-                {/* 시트 아래쪽 구역 구분선과 헷갈리지 않도록 항목 들여쓰기부터 선 시작 */}
-                <MenuLinks location={location} linkClassName="px-3 text-body" dividerClassName="before:left-3" />
+            <div role="group" aria-labelledby={titleId}>
+                <MenuLinks
+                    location={location}
+                    linkClassName="px-3 text-body hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
+                    excludeBrowse={excludeBrowse}
+                />
             </div>
-        </>
+        </div>
     )
 }

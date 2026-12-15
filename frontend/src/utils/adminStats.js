@@ -15,11 +15,37 @@ export const JOB_LABELS = {
     CATALOG_REVALIDATE: '곡 정보 재검증',
     RELEASE_SYNC: '신보 수집',
     ARTIST_IMAGE_SYNC: '아티스트 사진 수집',
+    DIG_POOL_SYNC: '디깅 대표곡 수집',
     CONCERT_SYNC: '공연 동기화',
+    WEEKLY_DIG: '주간 디깅 생성',
+    TASTE_NEIGHBOR_SYNC: '취향 이웃 계산',
     REFRESH_TOKEN_CLEANUP: '로그인 토큰 정리',
     EMAIL_TOKEN_CLEANUP: '메일 토큰 정리',
     STATS_RETENTION: '통계 보관 정리',
     AVATAR_ORPHAN_CLEANUP: '프로필 사진 정리',
+}
+
+// 디깅 카드 출처. 관리 화면의 출처별 담음률 이름표
+export const DIG_SOURCE_LABELS = {
+    SIMILAR_ARTIST: '비슷한 아티스트',
+    KNOWN_ARTIST: '아는 아티스트',
+    FRIEND_RATING: '친구 평가',
+    LIST_NEIGHBOR: '같은 리스트',
+    GENRE_TOP: '장르 인기곡',
+    GENRE_CHART: '장르 차트',
+    GENRE_CATALOG: '같은 장르',
+    CHART: '차트',
+    LABEL_MATE: '같은 레이블',
+    FAN_RATING: '팬 평가',
+    TASTE_NEIGHBOR: '취향 이웃',
+    CONCERT_ARTIST: '공연 아티스트',
+}
+
+// 비슷한 아티스트 카드가 무엇에서 출발했는지. 담음률 목록은 이 순서로 붙여 둠
+export const DIG_SEED_GROUP_LABELS = {
+    SAVED: '담기에서',
+    RATED: '평가·최애 등에서',
+    ETC: '구분 없음',
 }
 
 // LocalDate 문자열은 UTC로 읽으면 하루 밀리므로 숫자만 떼어 씀
@@ -46,7 +72,8 @@ export const formatCount = (value) => Number(value ?? 0).toLocaleString('ko-KR')
 // 적은 표본은 비율 대신 n/N
 export const formatShare = ({ count, of, ratio }) => (ratio == null ? `${count}/${of}` : `${Math.round(ratio * 100)}%`)
 
-// 코발트 진하기 5단계(0·10·25·45·70%). 글자는 모든 단계에서 본문색(70% 위 6.2:1)
+// 강조색(검정) 진하기 5단계(0·10·25·45·70%), 바탕은 표를 감싼 회색 타일 색이라 0%는 타일과 같음.
+// 글자는 70% 단계만 흰색(7.4:1), 나머지는 본문색(45%에서 5.7:1)
 export const INTENSITY_STEPS = [0, 0.1, 0.25, 0.45, 0.7]
 export const intensityStep = (share) => {
     if (!share || share <= 0) return 0
@@ -55,4 +82,4 @@ export const intensityStep = (share) => {
     if (share < 0.5) return 3
     return 4
 }
-export const intensityColor = (step) => `color-mix(in srgb, var(--mb-accent) ${INTENSITY_STEPS[step] * 100}%, var(--mb-surface))`
+export const intensityColor = (step) => `color-mix(in srgb, var(--mb-accent) ${INTENSITY_STEPS[step] * 100}%, var(--mb-fill))`

@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import { useAuth } from '../context/authState'
 import FollowSuggestions from '../components/follow/FollowSuggestions'
-import MemberRow from '../components/members/MemberRow'
-import { BrowseLayout, Button, EmptyState, ErrorNotice, FilterDisclosure, InlineSelect, Pagination, Skeleton } from '../components/ui'
+import MemberRow, { MemberRowsSkeleton } from '../components/members/MemberRow'
+import { BrowseLayout, Button, EmptyState, ErrorNotice, Pagination, SearchInput, SectionHeader, Select } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { useKeptResult } from '../hooks/useKeptResult'
 
@@ -16,13 +15,15 @@ const SORTS = [
     { value: 'followers', label: '팔로워 많은 순' },
     { value: 'new', label: '최근 가입 순' },
 ]
-const sortLabel = (value) => SORTS.find((sort) => sort.value === value).label
+// 보는 사람 기준 정렬이라 로그인했을 때만. 비로그인이 이 주소로 오면 활발한 순
+const SIGNED_IN_SORTS = [...SORTS, { value: 'taste', label: '취향이 비슷한 순' }]
+const TASTE_NOTE = '같이 평가한 아티스트가 5팀 이상인 회원만 나옵니다. 매일 새벽에 다시 계산합니다.'
 
-function readFilters(searchParams) {
+function readFilters(searchParams, sorts) {
     const sortKey = searchParams.get('sort')
     const page = Number(searchParams.get('page'))
     return {
-        sort: SORTS.some((sort) => sort.value === sortKey) ? sortKey : 'active',
+        sort: sorts.some((sort) => sort.value === sortKey) ? sortKey : 'active',
         q: (searchParams.get('q') || '').trim().slice(0, MAX_QUERY),
         page: Number.isInteger(page) && page > 1 ? page : 1,
     }
@@ -43,79 +44,29 @@ function apiUrl(filters) {
     return `/api/users?${params}`
 }
 
-// 입력을 멈춘 뒤 주소에 반영. 다른 곳(검색어 지우기·뒤로 가기)에서 주소가 바뀌면 입력칸도 따라감
 function MemberSearch({ value, onChange, className = '' }) {
-    const [input, setInput] = useState(value)
-    const [syncedValue, setSyncedValue] = useState(value)
-    const timerRef = useRef(null)
-
-    if (value !== syncedValue) {
-        setSyncedValue(value)
-        setInput(value)
-    }
-
-    useEffect(() => () => clearTimeout(timerRef.current), [])
-
     return (
-        <form
-            role="search"
-            aria-label="회원 검색"
-            onSubmit={(event) => {
-                event.preventDefault()
-                clearTimeout(timerRef.current)
-                onChange(input.trim())
-            }}
-            className={`relative ${className}`}
-        >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
-            <input
-                type="search"
-                value={input}
-                maxLength={MAX_QUERY}
-                onChange={(event) => {
-                    const next = event.target.value
-                    setInput(next)
-                    clearTimeout(timerRef.current)
-                    timerRef.current = setTimeout(() => onChange(next.trim()), 400)
-                }}
-                placeholder="아이디"
-                aria-label="회원 아이디 검색"
-                autoComplete="off"
-                spellCheck={false}
-                className="h-11 w-full rounded-lg bg-mb-surface pl-9 pr-3 text-base text-mb-text placeholder:text-mb-text-2 md:text-body"
-            />
-        </form>
+        <SearchInput
+            value={value}
+            onChange={onChange}
+            maxLength={MAX_QUERY}
+            placeholder="사용자 이름"
+            label="사용자 이름으로 회원 검색"
+            formLabel="회원 검색"
+            className={className}
+        />
     )
 }
 
-function RowSkeletons() {
-    return (
-        <div className="overflow-hidden rounded-lg bg-mb-surface" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, index) => (
-                <div key={index} className="flex min-h-[72px] items-center gap-3 border-b border-mb-border px-4 py-3 last:border-b-0">
-                    <Skeleton circle width={48} height={48} />
-                    <div className="min-w-0 flex-1">
-                        <Skeleton height={20} width="35%" />
-                        <Skeleton height={16} width="60%" />
-                    </div>
-                </div>
-            ))}
-        </div>
-    )
-}
-
-function SortNote({ sort }) {
-    if (sort !== 'active') return null
-    return <p className="px-1 text-sm text-mb-text-2">활발한 순은 최근 30일에 쓴 리뷰 수 기준입니다.</p>
-}
-
-// 뮤직보드 Members 목록을 옮긴 짜임: 왼쪽 회원 행, 오른쪽 이름 검색과 정렬. 좁은 화면은 목록 위 한 줄 필터
 export default function MembersPage() {
     useDocumentTitle('회원')
-    const { user } = useAuth()
+    const { user, loading } = useAuth()
     const [searchParams, setSearchParams] = useSearchParams()
-    const filters = readFilters(searchParams)
-    const members = useKeptResult(apiUrl(filters), '회원 목록을 불러오지 못했습니다.')
+    const sorts = user ? SIGNED_IN_SORTS : SORTS
+    const sortLabel = (value) => sorts.find((sort) => sort.value === value).label
+    const filters = readFilters(searchParams, sorts)
+    // 취향 순과 행의 취향 일치·팔로우 여부가 보는 사람에 따라 달라 세션 복구가 끝난 뒤에 조회
+    const members = useKeptResult(loading ? null : apiUrl(filters), '회원 목록을 불러오지 못했습니다.')
     const mainRef = useRef(null)
     // 추천 카드와 목록 행이 같은 회원을 보일 수 있어 팔로우 상태를 화면에서 하나로 맞춤
     const [followOverrides, setFollowOverrides] = useState({})
@@ -134,57 +85,45 @@ export default function MembersPage() {
     const items = data?.items ?? []
     const hasResults = items.length > 0 && !members.error
     const enter = members.changed ? 'mb-rise' : 'mb-fade-in'
-    const showSuggestions = Boolean(user) && !filters.q && filters.page === 1
+    // 추천은 첫 화면에서만. 검색하거나 정렬을 고르면 결과가 바로 보이게 숨김
+    const showSuggestions = Boolean(user) && !filters.q && filters.page === 1 && filters.sort === 'active'
 
     let empty = { title: '아직 회원이 없습니다' }
     if (filters.q) {
-        empty = { title: `‘${filters.q}’에 맞는 회원이 없습니다`, description: '아이디의 일부만 입력해도 찾을 수 있습니다.', actionLabel: '검색어 지우기', onAction: () => update({ q: '' }) }
+        empty = { title: `‘${filters.q}’에 맞는 회원이 없습니다`, description: '사용자 이름의 일부만 입력해도 찾을 수 있습니다.', actionLabel: '검색어 지우기', onAction: () => update({ q: '' }) }
     } else if (filters.sort === 'active') {
         empty = { title: '최근 30일에 리뷰를 쓴 회원이 없습니다', actionLabel: '팔로워 많은 순으로 보기', onAction: () => update({ sort: 'followers' }) }
+    } else if (filters.sort === 'taste') {
+        empty = { title: '아직 취향이 비슷한 회원을 찾지 못했습니다', description: '평가한 아티스트가 겹치는 회원이 생기면 여기에 나타납니다.', actionLabel: '활발한 순으로 보기', onAction: () => update({ sort: 'active' }) }
     }
 
     return (
         <BrowseLayout
             title="회원"
             mainRef={mainRef}
-            sideLabel="회원 검색과 정렬"
-            side={(
+            filterLabel="회원 검색과 정렬"
+            filters={(
                 <>
-                    <div className="space-y-2 lg:hidden">
-                        <div className="flex items-center gap-2">
-                            <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1" />
-                            <InlineSelect label="정렬" value={filters.sort} display={sortLabel(filters.sort)} onChange={(sort) => update({ sort })}>
-                                {SORTS.map((sort) => <option key={sort.value} value={sort.value}>{sort.label}</option>)}
-                            </InlineSelect>
-                        </div>
-                        <SortNote sort={filters.sort} />
+                    <div className="flex items-center gap-2">
+                        <MemberSearch value={filters.q} onChange={(q) => update({ q })} className="min-w-0 flex-1 sm:max-w-[320px]" />
+                        <Select variant="sort" label="정렬" value={filters.sort} options={sorts} onChange={(sort) => update({ sort })} />
                     </div>
-                    <div className="hidden space-y-3 lg:block">
-                        <MemberSearch value={filters.q} onChange={(q) => update({ q })} />
-                        <FilterDisclosure
-                            label="정렬 기준"
-                            valueLabel={sortLabel(filters.sort)}
-                            options={SORTS}
-                            value={filters.sort}
-                            onChange={(sort) => update({ sort })}
-                            clearable={false}
-                        />
-                        <SortNote sort={filters.sort} />
-                    </div>
+                    {/* 다른 정렬은 줄마다 앞세운 숫자가 기준을 알리므로 설명 생략 */}
+                    {filters.sort === 'taste' && <p className="mt-3 text-sm text-mb-text-2">{TASTE_NOTE}</p>}
                 </>
             )}
         >
             {showSuggestions && (
                 <FollowSuggestions
                     size={3}
-                    title="나와 취향이 비슷한 사람"
-                    className="mb-8"
+                    title="팔로우할 만한 회원"
+                    className="mb-11 md:mb-14"
                     onFollowChange={setFollowed}
                     followedFor={(userId) => followOverrides[userId]}
                 />
             )}
 
-            {showSuggestions && <h2 className="mb-3 text-lg font-semibold text-mb-text">{sortLabel(filters.sort)}</h2>}
+            {showSuggestions && <SectionHeader title={sortLabel(filters.sort)} />}
             <p className="sr-only" role="status">
                 {hasResults && !members.busy ? `회원 ${data.totalElements.toLocaleString()}명` : ''}
             </p>
@@ -196,7 +135,7 @@ export default function MembersPage() {
                 </div>
             )}
 
-            {firstLoad && <RowSkeletons />}
+            {firstLoad && <MemberRowsSkeleton />}
 
             {data && !members.error && items.length === 0 && (
                 <EmptyState className={`mb-results ${members.busy ? '' : enter}`} {...empty} />
@@ -204,16 +143,16 @@ export default function MembersPage() {
 
             {hasResults && (
                 <div className="mb-results" aria-busy={members.busy}>
-                    <ul key={members.url} className={`${enter} divide-y divide-mb-border overflow-hidden rounded-lg bg-mb-surface`}>
+                    <ul key={members.url} className={enter}>
                         {items.map((member) => (
-                            <li key={member.id}>
-                                <MemberRow
-                                    member={member}
-                                    self={user?.username === member.username}
-                                    followed={followOverrides[member.id] ?? member.followedByMe}
-                                    onFollowChange={(next) => setFollowed(member.id, next)}
-                                />
-                            </li>
+                            <MemberRow
+                                key={member.id}
+                                member={member}
+                                sort={filters.sort}
+                                self={user?.username === member.username}
+                                followed={followOverrides[member.id] ?? member.followedByMe}
+                                onFollowChange={(next) => setFollowed(member.id, next)}
+                            />
                         ))}
                     </ul>
                     <div className="mt-8 flex justify-center">

@@ -23,13 +23,31 @@ describe('FollowButton', () => {
             { user: ME },
         )
 
-        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+        await events.click(screen.getByRole('button', { name: '팔로우, friend' }))
 
-        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveTextContent('팔로잉')
+        // 보이는 글자 '팔로잉'이 이름 앞부분에 그대로 들어가고, 이름이 상태를 알리므로 눌림 상태는 겹쳐 쓰지 않음
+        const following = screen.getByRole('button', { name: '팔로잉, friend' })
+        expect(following).toHaveTextContent('팔로잉')
+        expect(following).not.toHaveAttribute('aria-pressed')
         expect(onChange).toHaveBeenLastCalledWith(true)
         expect(api.put).toHaveBeenCalledWith('/api/users/7/follow')
         resolve({ data: null })
+    })
+
+    it('포커스·hover에도 보이는 글자를 바꾸지 않아 보이는 글자가 늘 이름 앞에 들어감', async () => {
+        const { events } = renderWithProviders(
+            <FollowButton userId={7} username="friend" followed />,
+            { user: ME },
+        )
+        const button = screen.getByRole('button', { name: '팔로잉, friend' })
+
+        await events.tab()
+        await events.hover(button)
+
+        expect(button).toHaveFocus()
+        // 숨겨 두었다가 바꿔 보이는 다른 글자('언팔로우' 등)가 단추 안에 없음
+        expect(button.textContent).toBe('팔로잉')
+        expect(button.getAttribute('aria-label').startsWith(button.textContent)).toBe(true)
     })
 
     it('실패하면 원래대로 되돌리고 이유를 알림', async () => {
@@ -40,11 +58,27 @@ describe('FollowButton', () => {
             { user: ME },
         )
 
-        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+        await events.click(screen.getByRole('button', { name: '팔로잉, friend' }))
 
         expect(await screen.findByText('탈퇴했거나 존재하지 않는 사용자입니다.')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'friend 팔로우' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('button', { name: '팔로잉, friend' })).toBeInTheDocument()
         expect(onChange.mock.calls.map(([value]) => value)).toEqual([false, true])
+    })
+
+    it.each([
+        [false, '팔로우하지 못했습니다. 잠시 후 다시 시도해 주세요.'],
+        [true, '팔로우를 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.'],
+    ])('그 밖의 실패는 하려던 동작에 맞춰 알림(팔로우 중: %s)', async (followed, message) => {
+        api.put.mockRejectedValue({ response: { status: 500 } })
+        api.delete.mockRejectedValue({ response: { status: 500 } })
+        const { events } = renderWithProviders(
+            <FollowButton userId={7} username="friend" followed={followed} />,
+            { user: ME },
+        )
+
+        await events.click(screen.getByRole('button', { name: /, friend$/ }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(message)
     })
 
     it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳을 남김', async () => {
@@ -53,7 +87,7 @@ describe('FollowButton', () => {
             { route: '/users/7' },
         )
 
-        await events.click(screen.getByRole('button', { name: 'friend 팔로우' }))
+        await events.click(screen.getByRole('button', { name: '팔로우, friend' }))
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from.pathname).toBe('/users/7')

@@ -67,6 +67,14 @@ describe('ReviewCard', () => {
         api.get.mockReset()
     })
 
+    it('작성한 지 일주일이 안 되면 상대 시각, 그 뒤는 날짜로 보이고 정확한 시각을 함께 둠', () => {
+        const recent = new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString()
+        renderCards([{ ...songReview(1, 11), createdAt: recent }, { ...songReview(2, 12), createdAt: '2026-01-05T12:00:00' }])
+
+        expect(screen.getByText('3일 전')).toHaveAttribute('dateTime', recent)
+        expect(screen.getByText('2026.01.05')).toHaveAttribute('dateTime', '2026-01-05T12:00:00')
+    })
+
     it('카드 빈 곳을 누르면 리뷰 상세로, 안쪽 링크는 각자의 주소로 이동', async () => {
         const { events, getLocation } = renderCards([songReview(10, 501)], idlePlayer())
 
@@ -75,6 +83,30 @@ describe('ReviewCard', () => {
 
         await events.click(screen.getByRole('link', { name: 'Radiohead' }))
         expect(getLocation().pathname).toBe('/artists/Radiohead')
+    })
+
+    it('별점 옆에 숫자를 병기하되 읽는 문구는 별의 이름 하나로만 남기고, 빈 별 외곽선은 3:1 필드 보더 색', () => {
+        renderCards([{ ...songReview(13, 502), rating: 3.5 }], idlePlayer())
+
+        const stars = screen.getByRole('img', { name: '5점 만점에 3.5점' })
+        const number = stars.nextElementSibling
+        expect(number).toHaveTextContent('3.5')
+        expect(number).toHaveAttribute('aria-hidden', 'true')
+        // 꽉 찬 별 3개·반 별 1개·빈 별 1개 모두 밑에 깔린 빈 별 모양이 외곽선 색을 가짐
+        const emptyLayers = stars.querySelectorAll('svg:first-child')
+        expect(emptyLayers).toHaveLength(5)
+        emptyLayers.forEach((svg) => expect(svg).toHaveClass('text-mb-input-border'))
+    })
+
+    it('작성자 프로필은 이름 링크 하나로만 거치고 옆 아바타 링크는 탭 순서와 보조기기에서 빠짐', () => {
+        const { container } = renderCards([songReview(10, 501)], idlePlayer())
+
+        const profileLinks = [...container.querySelectorAll('a[href="/users/3"]')]
+        expect(profileLinks).toHaveLength(2)
+        expect(screen.getAllByRole('link', { name: 'writer' })).toHaveLength(1)
+        const avatarLink = profileLinks.find((link) => !link.textContent.trim())
+        expect(avatarLink).toHaveAttribute('tabindex', '-1')
+        expect(avatarLink).toHaveAttribute('aria-hidden', 'true')
     })
 
     it('미리듣기 단추는 카드 이동 없이 대표 곡을 재생하고, 재생 중인 곡을 다시 누르면 토글', async () => {

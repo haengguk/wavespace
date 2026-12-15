@@ -1,15 +1,53 @@
 import { useEffect, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import api from '../../api/axios'
-import { Button, EmptyState, ErrorNotice, ReviewDialog, Skeleton, FIELD_CLASS } from '../ui'
+import { loadCoverTone } from '../../hooks/useCoverTone'
+import useMediaQuery from '../../hooks/useMediaQuery'
+import { FALLBACK_LIGHT } from '../../utils/coverTone'
+import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } from '../ui'
+import { logError } from '../../utils/logError'
+import { moodOf } from './genreMood'
 import OnboardingRateCard from './OnboardingRateCard'
 import { StepFrame } from './OnboardingLayout'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
-// 카드 폭이 별 5칸(24px씩, 120px)보다 좁아지지 않도록 420px 미만은 2열
-const GRID = 'grid grid-cols-2 gap-x-3 gap-y-6 min-[420px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5'
-const SAVE_ERROR = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+// 카드가 별 다섯 칸보다 좁아지지 않도록 휴대폰은 2열, 넓은 화면도 4열까지
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4'
+const STAR_SIZE = 28
+const SMALL_STAR_SIZE = 23
+// 큰 별 다섯 칸(별마다 +4px, 160px)이 카드를 넘어 옆 카드나 화면 밖에 닿는 폭. 1024px부터는 왼쪽 제목 칸이 생겨 다시 좁아짐
+const SMALL_STAR_QUERY = '(max-width: 359px), (min-width: 1024px) and (max-width: 1167px)'
+const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const GOAL = 3
+
+// 첫 세 곡까지 채워지는 금빛 게이지. 다 채우면 문구가 완료로 바뀜
+function RateGauge({ count }) {
+    const done = count >= GOAL
+    const filled = Math.min(count, GOAL)
+    return (
+        <div>
+            <p aria-live="polite" className="flex items-center gap-1.5 text-title font-semibold text-mb-text">
+                {done && <Sparkles key="done" className="mb-pop h-4 w-4 text-mb-star-edge" aria-hidden="true" />}
+                {done ? '취향 분석 준비 완료!' : `${count}/${GOAL}곡 평가됨`}
+            </p>
+            <div
+                role="progressbar"
+                aria-label="첫 평가 진행"
+                aria-valuemin={0}
+                aria-valuemax={GOAL}
+                aria-valuenow={filled}
+                className="mt-2.5 h-2 overflow-hidden rounded-full bg-mb-surface-2"
+            >
+                <div
+                    className="h-full rounded-full bg-mb-star transition-[width] duration-500 ease-[var(--mb-spring-soft)] motion-reduce:transition-none"
+                    style={{ width: `${(filled / GOAL) * 100}%` }}
+                />
+            </div>
+            <p className="mt-2 text-sm text-mb-text-2">{done ? `${count}곡 평가함. ` : ''}평가한 곡이 많을수록 취향에 맞는 곡을 찾기 쉬워집니다.</p>
+        </div>
+    )
+}
 
 const fromSong = (song) => ({
     trackId: song.itunesTrackId,
@@ -46,11 +84,11 @@ const dedupe = (items) => {
     return items.filter((item) => item.trackId && !seen.has(item.trackId) && seen.add(item.trackId))
 }
 
-export default function StepRate({ me }) {
+export default function StepRate({ me, onGlow }) {
     const genreKey = (me.preferredGenres || []).join(',')
     const [entries, setEntries] = useState({})
     const [entriesState, setEntriesState] = useState('loading')
-    const [popular, setPopular] = useState({ items: [], page: 0, last: true, state: 'loading', loadingMore: false })
+    const [popular, setPopular] = useState({ items: [], page: 0, last: true, state: 'loading', loadingMore: false, moreError: false })
     const [retryKey, setRetryKey] = useState(0)
     const [query, setQuery] = useState('')
     const [search, setSearch] = useState({ term: '', items: [], state: 'idle', visible: PAGE_SIZE })
@@ -58,6 +96,7 @@ export default function StepRate({ me }) {
     const [errors, setErrors] = useState({})
     const [dialogItem, setDialogItem] = useState(null)
     const term = query.trim()
+    const starSize = useMediaQuery(SMALL_STAR_QUERY) ? SMALL_STAR_SIZE : STAR_SIZE
 
     useEffect(() => {
         let active = true
@@ -68,7 +107,7 @@ export default function StepRate({ me }) {
                 setEntriesState('ready')
             })
             .catch((error) => {
-                console.error('내 평가를 불러오지 못했습니다.', error)
+                logError('내 평가를 불러오지 못했습니다.', error)
                 if (active) setEntriesState('error')
             })
         return () => { active = false }
@@ -80,10 +119,10 @@ export default function StepRate({ me }) {
         api.get(`/api/songs/popular?${genreParam}size=${PAGE_SIZE}&page=0`)
             .then((response) => {
                 if (!active) return
-                setPopular({ items: dedupe(response.data.content.map(fromSong)), page: 0, last: response.data.last, state: 'ready', loadingMore: false })
+                setPopular({ items: dedupe(response.data.content.map(fromSong)), page: 0, last: response.data.last, state: 'ready', loadingMore: false, moreError: false })
             })
             .catch((error) => {
-                console.error('추천 곡을 불러오지 못했습니다.', error)
+                logError('추천 곡을 불러오지 못했습니다.', error)
                 if (active) setPopular((prev) => ({ ...prev, state: 'error' }))
             })
         return () => { active = false }
@@ -92,22 +131,16 @@ export default function StepRate({ me }) {
     useEffect(() => {
         if (!term) return undefined
         let active = true
-        const timer = setTimeout(() => {
-            setSearch({ term, items: [], state: 'loading', visible: PAGE_SIZE })
-            api.get(`/api/music/search?term=${encodeURIComponent(term)}`)
-                .then((response) => {
-                    if (!active) return
-                    setSearch({ term, items: dedupe(response.data.map(fromItunes)), state: 'ready', visible: PAGE_SIZE })
-                })
-                .catch((error) => {
-                    console.error('곡 검색에 실패했습니다.', error)
-                    if (active) setSearch({ term, items: [], state: 'error', visible: PAGE_SIZE })
-                })
-        }, SEARCH_DEBOUNCE_MS)
-        return () => {
-            active = false
-            clearTimeout(timer)
-        }
+        api.get(`/api/music/search?term=${encodeURIComponent(term)}`)
+            .then((response) => {
+                if (!active) return
+                setSearch({ term, items: dedupe(response.data.map(fromItunes)), state: 'ready', visible: PAGE_SIZE })
+            })
+            .catch((error) => {
+                logError('곡 검색에 실패했습니다.', error)
+                if (active) setSearch({ term, items: [], state: 'error', visible: PAGE_SIZE })
+            })
+        return () => { active = false }
     }, [term, retryKey])
 
     const retry = () => {
@@ -118,7 +151,7 @@ export default function StepRate({ me }) {
     }
 
     const loadMorePopular = async () => {
-        setPopular((prev) => ({ ...prev, loadingMore: true }))
+        setPopular((prev) => ({ ...prev, loadingMore: true, moreError: false }))
         const nextPage = popular.page + 1
         try {
             const genreParam = genreKey ? `genres=${genreKey}&` : ''
@@ -129,10 +162,11 @@ export default function StepRate({ me }) {
                 last: response.data.last,
                 state: 'ready',
                 loadingMore: false,
+                moreError: false,
             }))
         } catch (error) {
-            console.error('추천 곡을 더 불러오지 못했습니다.', error)
-            setPopular((prev) => ({ ...prev, loadingMore: false }))
+            logError('추천 곡을 더 불러오지 못했습니다.', error)
+            setPopular((prev) => ({ ...prev, loadingMore: false, moreError: true }))
         }
     }
 
@@ -177,9 +211,18 @@ export default function StepRate({ me }) {
             }))
             return ''
         } catch (error) {
-            console.error('평가를 저장하지 못했습니다.', error)
+            logError('평가를 저장하지 못했습니다.', error)
             return error.response?.data?.message || SAVE_ERROR
         }
+    }
+
+    // 방금 평가한 곡 표지 색으로 광원을 옮김. 색을 못 뽑은 표지는 그대로 둠
+    const glowFrom = (item) => {
+        loadCoverTone(item.imageUrl).then((tone) => {
+            if (tone === FALLBACK_LIGHT) return
+            const genre = (me.preferredGenres || [])[0]
+            onGlow?.([tone.cover, genre ? moodOf(genre).glow : tone.cover])
+        })
     }
 
     const handleRate = async (item, rating) => {
@@ -188,6 +231,7 @@ export default function StepRate({ me }) {
         const message = await saveRating(item, rating)
         setCardError(item.trackId, message)
         setCardBusy(item.trackId, false)
+        if (!message) glowFrom(item)
     }
 
     const handleClear = async (item) => {
@@ -203,8 +247,8 @@ export default function StepRate({ me }) {
                 return next
             })
         } catch (error) {
-            console.error('평가를 지우지 못했습니다.', error)
-            setCardError(item.trackId, error.response?.data?.message || '평가를 지우지 못했어요. 잠시 후 다시 시도해 주세요.')
+            logError('평가를 지우지 못했습니다.', error)
+            setCardError(item.trackId, error.response?.data?.message || '평가를 지우지 못했습니다. 잠시 후 다시 시도해 주세요.')
         } finally {
             setCardBusy(item.trackId, false)
         }
@@ -223,45 +267,37 @@ export default function StepRate({ me }) {
     return (
         <StepFrame
             title="첫 곡을 평가해 보세요"
-            description="곡 아래 별을 눌러 바로 평가하고, 표지를 누르면 감상도 남길 수 있어요. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
-            aside={(
-                <div>
-                    <p aria-live="polite" className="text-title font-semibold text-mb-text">{ratedCount}곡 평가함</p>
-                    <p className="mt-1 text-sm text-mb-text-2">3곡 이상 평가하면 취향에 맞는 곡을 찾기 쉬워져요.</p>
-                </div>
-            )}
+            description="곡 아래 별을 눌러 바로 평가하고, 커버를 누르면 리뷰 글도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
+            aside={<RateGauge count={ratedCount} />}
         >
-            <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mb-text-2" aria-hidden="true" />
-                <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="좋아하는 곡을 검색해 보세요"
-                    aria-label="곡 검색"
-                    className={`h-11 ${FIELD_CLASS} pl-9`}
-                />
-            </div>
+            <SearchInput
+                value={query}
+                onChange={setQuery}
+                debounceMs={SEARCH_DEBOUNCE_MS}
+                placeholder="좋아하는 곡을 검색해 보세요"
+                label="곡 검색"
+                formLabel="곡 검색"
+            />
 
             {entriesState === 'error' && (
-                <ErrorNotice className="mt-3">이전에 남긴 평가를 불러오지 못했어요. 이미 평가한 곡은 별이 비어 보일 수 있어요.</ErrorNotice>
+                <ErrorNotice className="mt-3">이전에 남긴 평가를 불러오지 못했습니다. 이미 평가한 곡은 별이 비어 보일 수 있습니다.</ErrorNotice>
             )}
 
             <div className="mt-5">
                 {listState === 'loading' && (
                     <div className={GRID} aria-busy="true">
-                        {Array.from({ length: 10 }, (_, index) => <Skeleton key={index} height={200} borderRadius={12} />)}
+                        {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} height={200} borderRadius={12} />)}
                     </div>
                 )}
                 {listState === 'error' && (
                     <div className="flex items-center gap-2">
-                        <ErrorNotice>{searching ? '곡을 검색하지 못했어요.' : '추천 곡을 불러오지 못했어요.'}</ErrorNotice>
+                        <ErrorNotice>{searching ? '곡을 검색하지 못했습니다.' : '추천 곡을 불러오지 못했습니다.'}</ErrorNotice>
                         <Button variant="ghost" className="px-3" onClick={retry}>다시 시도</Button>
                     </div>
                 )}
                 {listState === 'ready' && items.length === 0 && (
                     <EmptyState
-                        title={searching ? `‘${term}’ 결과가 없어요.` : '아직 둘러볼 곡이 없어요.'}
+                        title={searching ? `‘${term}’ 결과가 없습니다` : '아직 둘러볼 곡이 없습니다'}
                         description={searching ? '다른 검색어로 찾아보세요.' : '위에서 좋아하는 곡을 검색해 보세요.'}
                     />
                 )}
@@ -272,6 +308,7 @@ export default function StepRate({ me }) {
                                 key={item.trackId}
                                 item={item}
                                 entry={entries[item.trackId]}
+                                starSize={starSize}
                                 busy={Boolean(busy[item.trackId])}
                                 error={errors[item.trackId]}
                                 onRate={(rating) => handleRate(item, rating)}
@@ -282,7 +319,7 @@ export default function StepRate({ me }) {
                     </ul>
                 )}
                 {listState === 'ready' && hasMore && (
-                    <div className="mt-6 flex justify-center">
+                    <div className="mt-6 flex flex-col items-center gap-2">
                         <Button
                             variant="secondary"
                             loading={loadingMore}
@@ -290,6 +327,9 @@ export default function StepRate({ me }) {
                         >
                             더 보기
                         </Button>
+                        {!searching && popular.moreError && (
+                            <ErrorNotice className="text-center">추천 곡을 더 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.</ErrorNotice>
+                        )}
                     </div>
                 )}
             </div>
@@ -297,7 +337,12 @@ export default function StepRate({ me }) {
             {dialogItem && (
                 <ReviewDialog
                     key={dialogItem.trackId}
-                    title={`${dialogItem.title} 감상 남기기`}
+                    title={entries[dialogItem.trackId]?.rating ? '평가 수정' : '평가 남기기'}
+                    target={{
+                        cover: dialogItem.imageUrl?.replace('100x100', '300x300'),
+                        title: dialogItem.title,
+                        sub: [dialogItem.artist, '곡', dialogItem.releaseYear].filter(Boolean).join(' · '),
+                    }}
                     initialRating={entries[dialogItem.trackId]?.rating || 0}
                     initialHeadline={entries[dialogItem.trackId]?.headline || ''}
                     initialComment={entries[dialogItem.trackId]?.comment || ''}

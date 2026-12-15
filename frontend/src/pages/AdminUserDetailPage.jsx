@@ -5,13 +5,14 @@ import { adminUserUrl } from '../api/admin'
 import { UserStatusBadges, WithdrawnAvatar } from '../components/admin/AdminBadge'
 import {
     AccountCard,
-    ActivityCard,
     AuditCard,
     DetailSection,
+    RecentWritingsCard,
     ReportsCard,
     VisitCard,
 } from '../components/admin/UserDetailSections'
 import { LiftSuspensionDialog, RemoveAvatarDialog, RevokeSessionsDialog, SuspendDialog } from '../components/admin/UserActionDialogs'
+import { ActivityKpis, ActivityMixCard } from '../components/admin/users/UserActivity'
 import { formatFullDate, localToday, signupSentence, suspensionUntilText } from '../components/admin/userLabels'
 import { Avatar, Button, ErrorNotice, Skeleton } from '../components/ui'
 import { useAuth } from '../context/authState'
@@ -122,7 +123,7 @@ export default function AdminUserDetailPage() {
                     </header>
 
                     {user.status === 'SUSPENDED' && (
-                        <p className="mt-4 rounded-lg bg-mb-surface px-4 py-3 text-body text-mb-text md:px-5">
+                        <p className="mt-4 mb-tile px-4 py-3 text-body text-mb-text md:px-5">
                             <b className="font-semibold">{suspensionUntilText(user.suspendedUntil)} 정지 중</b>
                             {user.suspensionReason && <span className="text-mb-text-2"> · 사유: {user.suspensionReason}</span>}
                         </p>
@@ -134,15 +135,20 @@ export default function AdminUserDetailPage() {
                         </div>
                     )}
 
-                    {/* 방문 칸이 이 화면의 주인공이라 좁은 화면에서도 첫 화면 안에 들도록 계정보다 먼저 */}
-                    <DetailSection id="admin-user-visits" title="최근 30일 방문">
-                        <VisitCard visits={user.visits} />
-                    </DetailSection>
-                    <DetailSection id="admin-user-account" title="계정">
-                        <AccountCard user={user} today={today} />
-                    </DetailSection>
+                    {/* 방문 칸이 이 화면의 주인공이라 좁은 화면에서도 첫 화면 안에 들도록 계정보다 먼저.
+                        1200px 본문에서는 달력 오른쪽이 비고 계정 라벨·값이 멀어져 둘을 나란히 */}
+                    <div className="xl:grid xl:grid-cols-2 xl:gap-6">
+                        <DetailSection id="admin-user-visits" title="방문">
+                            <VisitCard visits={user.visits} />
+                        </DetailSection>
+                        <DetailSection id="admin-user-account" title="계정">
+                            <AccountCard user={user} today={today} />
+                        </DetailSection>
+                    </div>
                     <DetailSection id="admin-user-activity" title="활동">
-                        <ActivityCard user={user} thisYear={thisYear} />
+                        <ActivityKpis user={user} />
+                        <div className="mt-3"><ActivityMixCard weeklyActivity={user.weeklyActivity} /></div>
+                        <div className="mt-3"><RecentWritingsCard user={user} thisYear={thisYear} /></div>
                     </DetailSection>
                     <DetailSection id="admin-user-reports" title="받은 신고">
                         <ReportsCard reports={user.reports} now={now} />
@@ -157,21 +163,21 @@ export default function AdminUserDetailPage() {
                 <SuspendDialog
                     user={user}
                     onCancel={() => setDialog(null)}
-                    onDone={(result) => finish(`${suspensionUntilText(result.suspendedUntil)} 정지했습니다`)}
+                    onDone={(result) => finish(`${suspensionUntilText(result.suspendedUntil)} 정지했습니다.`)}
                 />
             )}
             {user && dialog === 'lift' && (
-                <LiftSuspensionDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('정지를 해제했습니다')} />
+                <LiftSuspensionDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('정지를 해제했습니다.')} />
             )}
             {user && dialog === 'avatar' && (
-                <RemoveAvatarDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('프로필 사진을 지웠습니다')} />
+                <RemoveAvatarDialog user={user} onCancel={() => setDialog(null)} onDone={() => finish('프로필 사진을 지웠습니다.')} />
             )}
             {user && dialog === 'revoke' && (
                 <RevokeSessionsDialog
                     user={user}
                     activeSessions={user.account.activeSessions}
                     onCancel={() => setDialog(null)}
-                    onDone={() => finish('모든 기기에서 로그아웃했습니다')}
+                    onDone={() => finish('모든 기기에서 로그아웃했습니다.')}
                 />
             )}
         </div>

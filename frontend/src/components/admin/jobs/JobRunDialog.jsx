@@ -28,7 +28,7 @@ export default function JobRunDialog({ job, onCancel, onStarted, onBlocked }) {
 
     return (
         <AdminDialog
-            title={`${withObjectParticle(name)} 지금 실행할까요?`}
+            title={`${withObjectParticle(name)} 지금 실행하시겠습니까?`}
             description={MANUAL_RUN_NOTES[job.job] ?? '외부 API를 호출합니다.'}
             confirmLabel="지금 실행"
             busyLabel="시작하는 중"

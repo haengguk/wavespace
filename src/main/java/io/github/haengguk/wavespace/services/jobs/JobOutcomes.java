@@ -2,6 +2,9 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
+import io.github.haengguk.wavespace.services.WeeklyDigService;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
@@ -63,6 +66,23 @@ public final class JobOutcomes {
                         "fanart", result.fanart()));
     }
 
+    public static JobOutcome digPool(ArtistDigTrackSyncService.SyncResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = ("시드 %d명(새 등록 %d명), MBID 확인 %d명, 비슷한 아티스트 수집 %d명, "
+                + "대표곡 확인 %d명 중 %d명에서 %d곡, 장르 인기곡 %d개 장르 %d곡")
+                .formatted(result.seeds(), result.registered(), result.mediaChecked(), result.similarChecked(),
+                        result.artistsChecked(), result.artistsFound(), result.tracks(),
+                        result.genresUpdated(), result.genreTracks());
+        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+                map("seeds", result.seeds(), "registered", result.registered(),
+                        "mediaChecked", result.mediaChecked(), "similarChecked", result.similarChecked(),
+                        "artistsChecked", result.artistsChecked(), "artistsFound", result.artistsFound(),
+                        "tracks", result.tracks(), "genresUpdated", result.genresUpdated(),
+                        "genreTracks", result.genreTracks()));
+    }
+
     // 상세 일부를 다음 실행으로 넘기는 것은 상한에 따른 정상 동작이라 성공
     public static JobOutcome concerts(ConcertSyncService.SyncResult result) {
         if (result.skipReason() != null) {
@@ -74,6 +94,29 @@ public final class JobOutcomes {
         return JobOutcome.of(result.listed() ? JobRunStatus.SUCCEEDED : JobRunStatus.FAILED, summary,
                 map("listed", result.listed(), "created", result.created(), "changed", result.changed(),
                         "detailed", result.detailed(), "missing", result.missing(), "venues", result.venues()));
+    }
+
+    // 못 만든 회원은 탭을 열 때 만들어지므로 일부 실패는 PARTIAL, 대상 모두 실패하면 FAILED.
+    // 상한에 걸린 것은 정상 동작이라 성공
+    public static JobOutcome weeklyDig(WeeklyDigService.BatchResult result) {
+        String summary = "대상 %d명, 묶음 %d개 생성, 후보 부족 %d명, 실패 %d명, 지난 묶음 %d개 삭제".formatted(
+                result.users(), result.created(), result.skipped(), result.failed(), result.purged());
+        if (result.capped()) {
+            summary += " · 상한에 걸려 남은 회원은 탭을 열 때 생성";
+        }
+        JobRunStatus status = result.failed() == 0 ? JobRunStatus.SUCCEEDED
+                : result.failed() == result.users() ? JobRunStatus.FAILED
+                : JobRunStatus.PARTIAL;
+        return JobOutcome.of(status, summary,
+                map("users", result.users(), "created", result.created(), "existing", result.existing(),
+                        "skipped", result.skipped(), "failed", result.failed(), "purged", result.purged(),
+                        "capped", result.capped()));
+    }
+
+    // 한 트랜잭션이라 중간 실패는 예외로 FAILED가 되고 이전 이웃 목록이 그대로 남음
+    public static JobOutcome tasteNeighbors(TasteNeighborSyncService.SyncResult result) {
+        String summary = "점수가 있는 사용자 %d명, 이웃 %d쌍".formatted(result.users(), result.pairs());
+        return JobOutcome.of(JobRunStatus.SUCCEEDED, summary, map("users", result.users(), "pairs", result.pairs()));
     }
 
     // 지우지 못한 사진은 다음 실행에서 다시 대상이 되므로 PARTIAL

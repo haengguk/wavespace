@@ -470,6 +470,38 @@ class AlbumApiIntegrationTests {
     }
 
     @Test
+    void 앨범_리뷰_목록은_별점으로_거르고_잘못된_별점은_400이다() throws Exception {
+        long cid = nextCollectionId();
+        String carolToken = jwtUtil.createJwtToken(newUser("album-carol").getId());
+        long aliceFour = createAlbumReview(aliceToken, cid, "4");
+        createAlbumReview(bobToken, cid, "3.5");
+        long carolFour = createAlbumReview(carolToken, cid, "4");
+
+        JsonNode firstPage = readJson(mockMvc.perform(get("/api/albums/" + cid + "/reviews")
+                .param("rating", "4").param("size", "1")).andExpect(status().isOk()));
+        JsonNode secondPage = readJson(mockMvc.perform(get("/api/albums/" + cid + "/reviews")
+                .param("rating", "4.0").param("size", "1").param("page", "1")).andExpect(status().isOk()));
+        JsonNode halfStars = readJson(mockMvc.perform(get("/api/albums/" + cid + "/reviews")
+                .param("rating", "3.5")).andExpect(status().isOk()));
+        JsonNode none = readJson(mockMvc.perform(get("/api/albums/" + cid + "/reviews")
+                .param("rating", "1")).andExpect(status().isOk()));
+
+        assertThat(firstPage.get("content")).hasSize(1);
+        assertThat(firstPage.get("content").get(0).get("id").asLong()).isEqualTo(carolFour);
+        assertThat(firstPage.get("totalElements").asLong()).isEqualTo(2);
+        assertThat(firstPage.get("last").asBoolean()).isFalse();
+        assertThat(secondPage.get("content").get(0).get("id").asLong()).isEqualTo(aliceFour);
+        assertThat(secondPage.get("last").asBoolean()).isTrue();
+        assertThat(halfStars.get("content")).hasSize(1);
+        assertThat(halfStars.get("content").get(0).get("rating").decimalValue()).isEqualByComparingTo("3.5");
+        assertThat(none.get("content")).isEmpty();
+        mockMvc.perform(get("/api/albums/" + cid + "/reviews").param("rating", "4.25"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/albums/" + cid + "/reviews").param("rating", "6"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 내_평가_상태는_로그인해야_조회할_수_있다() throws Exception {
         long cid = nextCollectionId();
         long reviewId = createAlbumReview(aliceToken, cid, "4");

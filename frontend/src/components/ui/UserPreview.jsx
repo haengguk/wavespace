@@ -66,7 +66,7 @@ export default function UserPreview({ anchorRef, userId, username, to, onPointer
             aria-label={`${username} 미리보기`}
             onPointerEnter={onPointerEnter}
             onPointerLeave={onPointerLeave}
-            className="mb-preview fixed left-0 top-0 z-[55] w-[280px] rounded-lg border border-mb-border bg-mb-surface p-4"
+            className="mb-preview fixed left-0 top-0 z-[55] w-[280px] mb-float p-4"
         >
             <div className="flex items-center gap-3">
                 <Avatar name={username} path={summary?.avatarPath} size={40} />
@@ -79,7 +79,7 @@ export default function UserPreview({ anchorRef, userId, username, to, onPointer
                 {summary ? (
                     <>리뷰 {summary.reviewCount} · 글 {summary.postCount} · 팔로워 {summary.followerCount}</>
                 ) : failed ? (
-                    '활동 정보를 불러오지 못했습니다'
+                    '활동 정보를 불러오지 못했습니다.'
                 ) : (
                     <Skeleton width={96} height={14} />
                 )}

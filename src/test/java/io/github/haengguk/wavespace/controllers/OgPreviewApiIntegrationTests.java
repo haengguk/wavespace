@@ -276,7 +276,7 @@ class OgPreviewApiIntegrationTests {
     }
 
     @Test
-    void 사용자는_아이디와_리뷰_리스트_수만_돌려주고_이미지는_없다() throws Exception {
+    void 사용자는_아이디와_평가_리스트_수만_돌려주고_이미지는_없다() throws Exception {
         User user = saveUser("profile");
         Song song = saveSong("곡", "가수", 2018, null);
         saveReview(user, song, "4.0", "좋아요");
@@ -286,7 +286,7 @@ class OgPreviewApiIntegrationTests {
         preview("users", user.getId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value(user.getUsername()))
-                .andExpect(jsonPath("$.description").value("리뷰 1 · 리스트 1"))
+                .andExpect(jsonPath("$.description").value("평가 1 · 리스트 1"))
                 .andExpect(jsonPath("$.image").value(nullValue()))
                 .andExpect(jsonPath("$.path").value("/users/" + user.getId()));
     }

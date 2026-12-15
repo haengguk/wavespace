@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
-import { CoverArt, ErrorNotice, Skeleton } from '../ui'
-
-const CLOSE_MS = 150
+import { withAndParticle } from '../../utils/korean'
+import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
 
 function ResultRow({ item, taken, takenLabel, pickLabel, onPick }) {
     return (
@@ -45,30 +44,9 @@ export default function PickDialog({
 }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
-    const closeTimerRef = useRef(null)
-    const pressedBackdrop = useRef(false)
-    const [closing, setClosing] = useState(false)
     const [query, setQuery] = useState('')
     const trimmed = query.trim()
     const { albums, songs, error, stale } = useSearchResults(query)
-
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
-        inputRef.current?.focus()
-        return () => clearTimeout(closeTimerRef.current)
-    }, [])
-
-    const requestClose = () => {
-        const dialog = dialogRef.current
-        if (!dialog || closeTimerRef.current) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            dialog.close()
-            return
-        }
-        setClosing(true)
-        closeTimerRef.current = setTimeout(() => dialog.close(), CLOSE_MS)
-    }
 
     // iTunes 번호가 없는 내부 곡은 서버에 보낼 수 없어 제외
     const albumItems = types.includes('ALBUM') ? albums.map((album) => ({ ...album, type: 'ALBUM' })) : []
@@ -86,48 +64,45 @@ export default function PickDialog({
     ].filter((group) => group.items.length > 0)
 
     return (
-        <dialog
+        <DialogShell
             ref={dialogRef}
+            variant="fullscreen"
+            sizeClass="w-[min(520px,calc(100%-32px))]"
+            initialFocusRef={inputRef}
             onClose={onClose}
-            onMouseDown={(event) => { pressedBackdrop.current = event.target === dialogRef.current }}
-            onClick={(event) => {
-                if (event.target === dialogRef.current && pressedBackdrop.current) requestClose()
-            }}
-            onCancel={(event) => {
-                event.preventDefault()
-                requestClose()
-            }}
             aria-labelledby="pick-dialog-title"
-            className={`mb-dialog ${closing ? 'mb-dialog-closing' : ''} w-[min(520px,calc(100%-32px))] rounded-lg bg-mb-surface p-0 text-mb-text backdrop:bg-black/40 max-md:m-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none`}
         >
             <div className="flex max-h-[min(620px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
                 <div className="flex items-center justify-between gap-2 pl-5 pr-2 pt-3">
                     <h2 id="pick-dialog-title" className="min-w-0 truncate text-xl font-semibold">{title}</h2>
                     <button
                         type="button"
-                        onClick={requestClose}
+                        onClick={() => dialogRef.current?.close()}
                         aria-label="닫기"
                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
-                <div className="flex items-center gap-3 border-b border-mb-border pl-5 pr-2">
-                    <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
-                    <input
-                        type="text"
-                        ref={inputRef}
-                        aria-label={searchLabel}
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder={placeholder}
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="h-12 min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
-                    />
+                {/* 공용 입력 모양: 회색 면 하나에 검색 아이콘과 입력칸, 포커스는 면의 옅은 고리 */}
+                <div className="border-b border-mb-border px-4 pb-3 pt-2">
+                    <label className="flex h-11 cursor-text items-center gap-2.5 rounded-[12px] bg-mb-surface-2 px-3.5 ring-1 ring-transparent transition-shadow focus-within:ring-black/15">
+                        <Search className="h-[18px] w-[18px] shrink-0 text-mb-text-2" aria-hidden="true" />
+                        <input
+                            type="text"
+                            ref={inputRef}
+                            aria-label={searchLabel}
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={placeholder}
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="h-full min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus:outline-none"
+                        />
+                    </label>
                 </div>
 
-                <div className="min-h-[200px] flex-1 overflow-y-auto pb-2" aria-busy={stale || undefined}>
+                <div className="min-h-[200px] flex-1 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]" aria-busy={stale || undefined}>
                     {notice && <ErrorNotice className="px-5 pt-3">{notice}</ErrorNotice>}
                     {!trimmed && <p className="px-5 py-8 text-center text-mb-text-2">{hint}</p>}
                     {loadingEmpty && (
@@ -135,10 +110,13 @@ export default function PickDialog({
                             {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={40} borderRadius={4} />)}
                         </div>
                     )}
-                    {noMatch && <p className="px-5 pt-4 text-mb-text-2">‘{trimmed}’와 맞는 결과가 없습니다</p>}
-                    {found && error && <ErrorNotice className="px-5 pt-4">검색하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</ErrorNotice>}
+                    {noMatch && <p className="px-5 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
+                    {found && error && <ErrorNotice className="px-5 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
                     <p className="sr-only" role="status">
-                        {!trimmed ? '' : stale ? '검색 중입니다' : types.includes('ALBUM') ? `앨범 ${albumItems.length}개, 곡 ${songItems.length}개` : `곡 ${songItems.length}개`}
+                        {!trimmed ? ''
+                            : stale ? '검색 중입니다'
+                                : error ? '검색하지 못했습니다'
+                                    : types.includes('ALBUM') ? `앨범 ${albumItems.length}개, 곡 ${songItems.length}개` : `곡 ${songItems.length}개`}
                     </p>
                     {trimmed !== '' && groups.map((group) => (
                         <section key={group.title}>
@@ -152,6 +130,6 @@ export default function PickDialog({
                     ))}
                 </div>
             </div>
-        </dialog>
+        </DialogShell>
     )
 }

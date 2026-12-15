@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services.setlist;
 
 import io.github.haengguk.wavespace.dto.ArtistSetlistsResponseDto;
+import io.github.haengguk.wavespace.dto.ArtistSongResponseDto;
 import io.github.haengguk.wavespace.dto.ConcertSetlistsResponseDto;
 import io.github.haengguk.wavespace.dto.SetlistDetailResponseDto;
 import io.github.haengguk.wavespace.dto.SetlistSummaryResponseDto;
@@ -13,10 +14,13 @@ import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.security.RateLimitRule;
 import io.github.haengguk.wavespace.security.RateLimiter;
+import io.github.haengguk.wavespace.services.ArtistSongService;
 import io.github.haengguk.wavespace.services.catalog.ArtistNames;
 import io.github.haengguk.wavespace.services.concert.ConcertQueryService;
 import io.github.haengguk.wavespace.services.concert.ConcertQueryService.LinkedArtist;
 import io.github.haengguk.wavespace.services.concert.ConcertQueryService.SetlistTarget;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
@@ -36,10 +40,13 @@ import java.util.regex.Pattern;
 @Service
 public class SetlistService {
 
+    private static final Logger log = LoggerFactory.getLogger(SetlistService.class);
     public static final Pattern SETLIST_ID = Pattern.compile("^[0-9a-f]{6,12}$");
     static final int MAX_PAGE = 100;
     // 페스티벌처럼 연결 아티스트가 많아도 한 요청의 외부 호출 수를 제한
     static final int MAX_CONCERT_ARTISTS = 3;
+    // 같은 MBID에 iTunes 아티스트가 여럿 연결돼도 곡 목록 조회 수를 제한
+    static final int MAX_SONG_ARTISTS = 2;
     static final String KOREA = "KR";
     // KOPIS 지역 값. 국외 공연은 국가 조건 없이 검색
     static final String ABROAD_AREA = "해외";
@@ -52,17 +59,19 @@ public class SetlistService {
     private final RateLimiter rateLimiter;
     private final ArtistRepository artistRepository;
     private final SongRepository songRepository;
+    private final ArtistSongService artistSongService;
     private final ConcertQueryService concertQueryService;
     private final Clock clock;
 
     public SetlistService(SetlistFmClient client, SetlistFetcher fetcher, RateLimiter rateLimiter,
-            ArtistRepository artistRepository, SongRepository songRepository,
+            ArtistRepository artistRepository, SongRepository songRepository, ArtistSongService artistSongService,
             ConcertQueryService concertQueryService, Clock clock) {
         this.client = client;
         this.fetcher = fetcher;
         this.rateLimiter = rateLimiter;
         this.artistRepository = artistRepository;
         this.songRepository = songRepository;
+        this.artistSongService = artistSongService;
         this.concertQueryService = concertQueryService;
         this.clock = clock;
     }
@@ -106,20 +115,21 @@ public class SetlistService {
         }
         rateLimiter.consume(RateLimitRule.SETLIST_IP, clientIp);
         SetlistFmResponse.Setlist setlist = fetcher.setlist(setlistId).orElseThrow(SetlistService::notFound);
-        Map<String, Long> trackIds = trackIdsByTitle(setlist.artist() == null ? null : setlist.artist().mbid());
+        SetlistFmResponse.Artist artist = setlist.artist();
+        List<Long> itunesArtistIds = itunesArtistIds(artist);
+        Map<String, MatchedSong> songsByTitle = songsByTitle(setlist, itunesArtistIds);
         List<SetlistDetailResponseDto.SetDto> sets = setlist.songSets().stream()
                 .map(set -> new SetlistDetailResponseDto.SetDto(set.name(), set.encore(), set.songs().stream()
-                        .map(song -> song(song, trackIds))
+                        .map(song -> song(song, songsByTitle))
                         .toList()))
                 .toList();
-        SetlistFmResponse.Artist artist = setlist.artist();
         SetlistFmResponse.City city = setlist.venue() == null ? null : setlist.venue().city();
         SetlistFmResponse.Country country = city == null ? null : city.country();
         return new SetlistDetailResponseDto(
                 setlist.id(),
                 eventDate(setlist.eventDate()),
                 artist == null ? null : new SetlistDetailResponseDto.ArtistRef(artist.mbid(), artist.name(),
-                        artist.url()),
+                        artist.url(), itunesArtistIds.stream().findFirst().orElse(null)),
                 setlist.venue() == null ? null : setlist.venue().name(),
                 city == null ? null : city.name(),
                 country == null ? null : country.code(),
@@ -152,7 +162,8 @@ public class SetlistService {
                 for (SetlistFmResponse.Setlist setlist : page.setlist()) {
                     LocalDate eventDate = eventDate(setlist.eventDate());
                     if (eventDate != null && !eventDate.isBefore(target.startDate()) && !eventDate.isAfter(lastDay)) {
-                        items.add(new ConcertSetlistsResponseDto.Item(artist.ref(), summary(setlist)));
+                        items.add(new ConcertSetlistsResponseDto.Item(artist.ref(),
+                                setlist.artist() == null ? null : setlist.artist().url(), summary(setlist)));
                     }
                 }
             }
@@ -188,42 +199,94 @@ public class SetlistService {
                 setlist.url());
     }
 
-    private static SetlistDetailResponseDto.SongDto song(SetlistFmResponse.Song song, Map<String, Long> trackIds) {
-        // 녹음 재생과 커버곡은 이 아티스트의 곡이 아니라 연결하지 않음
-        boolean ownSong = !Boolean.TRUE.equals(song.tape()) && song.cover() == null;
-        Long itunesTrackId = ownSong && song.name() != null ? trackIds.get(ArtistNames.normalize(song.name())) : null;
+    private static SetlistDetailResponseDto.SongDto song(SetlistFmResponse.Song song,
+            Map<String, MatchedSong> songsByTitle) {
+        MatchedSong matched = isOwnSong(song)
+                ? songsByTitle.getOrDefault(ArtistNames.normalize(song.name()), MatchedSong.NONE)
+                : MatchedSong.NONE;
         return new SetlistDetailResponseDto.SongDto(
                 song.name(),
                 song.info(),
                 Boolean.TRUE.equals(song.tape()),
                 song.cover() == null ? null : song.cover().name(),
                 song.guest() == null ? null : song.guest().name(),
-                itunesTrackId);
+                matched.itunesTrackId(),
+                matched.imageUrl(),
+                matched.previewUrl(),
+                matched.averageRating(),
+                matched.reviewCount());
     }
 
-    // 같은 제목이 여러 곡(싱글·앨범 수록)이면 리뷰가 많은 곡으로. 꼬리를 뗀 제목은 정확한 제목보다 뒤
-    private Map<String, Long> trackIdsByTitle(String mbid) {
-        if (mbid == null) {
-            return Map.of();
+    // 녹음 재생과 커버곡은 이 아티스트의 곡이 아니라 연결하지 않음
+    private static boolean isOwnSong(SetlistFmResponse.Song song) {
+        return song.name() != null && !Boolean.TRUE.equals(song.tape()) && song.cover() == null;
+    }
+
+    private List<Long> itunesArtistIds(SetlistFmResponse.Artist artist) {
+        if (artist == null || artist.mbid() == null) {
+            return List.of();
         }
-        List<Long> artistIds = artistRepository.findByMusicbrainzId(mbid).stream()
+        return artistRepository.findByMusicbrainzId(artist.mbid()).stream()
                 .map(Artist::getItunesArtistId)
+                .limit(MAX_SONG_ARTISTS)
                 .toList();
-        if (artistIds.isEmpty()) {
+    }
+
+    // 저장된 곡은 누군가 평가했거나 차트에 오른 곡뿐이라, 나머지는 아티스트의 iTunes 곡 목록에서 찾음.
+    // 제목이 정확히 같은 곡이 먼저, 그중에서는 저장된 곡이 먼저. 꼬리를 뗀 제목은 그 뒤
+    private Map<String, MatchedSong> songsByTitle(SetlistFmResponse.Setlist setlist, List<Long> artistIds) {
+        boolean hasOwnSong = setlist.songSets().stream()
+                .flatMap(set -> set.songs().stream())
+                .anyMatch(SetlistService::isOwnSong);
+        if (artistIds.isEmpty() || !hasOwnSong) {
             return Map.of();
         }
-        List<Song> songs = songRepository.findByItunesArtistIdInAndCatalogStatus(artistIds, CatalogStatus.ACTIVE)
-                .stream()
+        List<ArtistSongResponseDto> listed = listedSongs(artistIds);
+        Map<Long, String> previewUrls = new HashMap<>();
+        listed.stream()
+                .filter(song -> song.previewUrl() != null)
+                .forEach(song -> previewUrls.putIfAbsent(song.itunesTrackId(), song.previewUrl()));
+
+        List<MatchedSong> songs = new ArrayList<>();
+        // 같은 제목이 여러 곡(싱글·앨범 수록)이면 리뷰가 많은 곡으로
+        songRepository.findByItunesArtistIdInAndCatalogStatus(artistIds, CatalogStatus.ACTIVE).stream()
                 .sorted(Comparator.comparingInt(Song::getReviewCount).reversed().thenComparing(Song::getId))
-                .toList();
-        Map<String, Long> trackIds = new HashMap<>();
-        for (Song song : songs) {
-            putTitle(trackIds, song.getTitle(), song.getItunesTrackId());
+                .forEach(song -> songs.add(MatchedSong.of(song, previewUrls.get(song.getItunesTrackId()))));
+        listed.forEach(song -> songs.add(MatchedSong.of(song)));
+
+        Map<String, MatchedSong> byTitle = new HashMap<>();
+        songs.forEach(song -> putTitle(byTitle, song.title(), song));
+        songs.forEach(song -> putTitle(byTitle, withoutVersion(song.title()), song));
+        return byTitle;
+    }
+
+    // iTunes 응답은 캐시됨. 실패해도 저장된 곡으로 이어지므로 세트리스트는 그대로 보임
+    private List<ArtistSongResponseDto> listedSongs(List<Long> artistIds) {
+        List<ArtistSongResponseDto> songs = new ArrayList<>();
+        for (Long artistId : artistIds) {
+            try {
+                songs.addAll(artistSongService.getAllSongs(artistId));
+            } catch (BusinessException e) {
+                log.warn("세트리스트 곡 연결용 iTunes 곡 목록 조회 실패(아티스트 {}): {}", artistId, e.getMessage());
+            }
         }
-        for (Song song : songs) {
-            putTitle(trackIds, withoutVersion(song.getTitle()), song.getItunesTrackId());
+        return songs;
+    }
+
+    private record MatchedSong(String title, Long itunesTrackId, String imageUrl, String previewUrl,
+            double averageRating, int reviewCount) {
+
+        private static final MatchedSong NONE = new MatchedSong(null, null, null, null, 0.0, 0);
+
+        private static MatchedSong of(Song song, String previewUrl) {
+            return new MatchedSong(song.getTitle(), song.getItunesTrackId(), song.visibleImageUrl(), previewUrl,
+                    song.getAverageRating(), song.getReviewCount());
         }
-        return trackIds;
+
+        private static MatchedSong of(ArtistSongResponseDto song) {
+            return new MatchedSong(song.title(), song.itunesTrackId(), song.imageUrl(), song.previewUrl(),
+                    song.averageRating(), song.reviewCount());
+        }
     }
 
     private static String withoutVersion(String title) {
@@ -239,10 +302,10 @@ public class SetlistService {
         return stripped;
     }
 
-    private static void putTitle(Map<String, Long> trackIds, String title, Long itunesTrackId) {
+    private static void putTitle(Map<String, MatchedSong> byTitle, String title, MatchedSong song) {
         String key = ArtistNames.normalize(title);
-        if (!key.isEmpty() && itunesTrackId != null) {
-            trackIds.putIfAbsent(key, itunesTrackId);
+        if (!key.isEmpty() && song.itunesTrackId() != null) {
+            byTitle.putIfAbsent(key, song);
         }
     }
 

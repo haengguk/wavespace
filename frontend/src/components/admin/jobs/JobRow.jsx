@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button, InfoGrid } from '../../ui'
 import JobRunHistory from './JobRunHistory'
+import JobRunStats from './JobRunStats'
+import RunStrip from './RunStrip'
 import {
     RUN_STATUS_LABELS,
     formatDuration,
@@ -102,8 +104,9 @@ export default function JobRow({ job, today, now, expanded, onToggle, onRun }) {
                         <span className="block text-title font-semibold text-mb-text">{job.label}</span>
                         <span className="mt-0.5 block text-sm tabular-nums text-mb-text-2">{scheduleLine(job, today)}</span>
                     </span>
-                    <span className="text-sm tabular-nums md:text-right">
+                    <span className="flex flex-col gap-2 text-sm tabular-nums md:items-end md:text-right">
                         <ResultLine job={job} today={today} now={now} />
+                        <RunStrip runs={job.recentRuns} />
                     </span>
                 </span>
                 <ChevronDown
@@ -116,6 +119,7 @@ export default function JobRow({ job, today, now, expanded, onToggle, onRun }) {
             <div id={panelId} className="mb-reveal" data-open={expanded || undefined} inert={!expanded}>
                 <div className="min-h-0 overflow-hidden">
                     <div className="border-t border-mb-border px-4 pb-5 pt-1 md:px-5">
+                        <JobRunStats runs={job.recentRuns} counts={job.runs30d} className="mb-2 mt-4" />
                         {gauges.length > 0 && <InfoGrid items={gauges} className="text-sm [&_dt]:shrink-0 [&_dt]:whitespace-nowrap [&_dt]:font-normal [&_dt]:text-mb-text-2 [&_dd]:text-mb-text" />}
                         {opened && <JobRunHistory key={historyKey} job={job.job} today={today} />}
                         <ManualRun job={job} onRun={onRun} />

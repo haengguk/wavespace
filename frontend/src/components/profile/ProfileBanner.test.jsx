@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
@@ -81,8 +82,9 @@ describe('ProfileBanner', () => {
     afterEach(restoreBrowser)
 
     it('사용자 이름과 아이디를 보이고 소셜 전용 계정은 아이디 대신 계정 종류를 보임', () => {
-        const { unmount } = renderBanner()
-        expect(screen.getByText('wave_fan', { selector: 'p' })).toBeInTheDocument()
+        const { unmount } = renderBanner({ username: '파도', loginId: 'wave_fan' })
+        expect(screen.getByText('파도', { selector: 'p' })).toBeInTheDocument()
+        expect(screen.getByText('아이디 wave_fan')).toBeInTheDocument()
         unmount()
 
         renderBanner({ username: '파도', loginId: null })
@@ -122,18 +124,34 @@ describe('ProfileBanner', () => {
         expect(screen.getByRole('heading', { name: '사진 자르기' })).toBeInTheDocument()
     })
 
+    it.each([
+        ['사진이 아닌 파일', () => new File(['%PDF'], 'me.pdf', { type: 'application/pdf' }), {}, '사진 파일만 올릴 수 있습니다.'],
+        ['20MB 넘는 사진', () => Object.defineProperty(photoFile(), 'size', { value: 20 * 1024 * 1024 + 1 }), {}, '20MB 이하 사진만 열 수 있습니다.'],
+        ['한 변이 64px보다 작은 사진', photoFile, { width: 300, height: 63 }, '가로·세로가 64px 이상인 사진을 골라 주세요.'],
+    ])('올릴 수 없는 파일(%s)은 자르기 창 없이 이유를 알림', async (_, makeFile, size, message) => {
+        Object.assign(decoded, size)
+        const { container } = renderBanner()
+
+        // accept 속성은 안내일 뿐이라 다른 형식도 고를 수 있음
+        await userEvent.setup({ applyAccept: false }).upload(fileInput(container), makeFile())
+
+        expect(await screen.findByText(message)).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '사진 자르기' })).not.toBeInTheDocument()
+        expect(api.put).not.toHaveBeenCalled()
+    })
+
     it('브라우저가 열 수 없는 형식이면 자르기 창 없이 안내', async () => {
         decoded.fail = true
         const { events, container } = renderBanner()
 
         await events.upload(fileInput(container), new File(['raw'], 'me.heic', { type: 'image/heic' }))
 
-        expect(await screen.findByText('이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요.')).toBeInTheDocument()
+        expect(await screen.findByText('이 사진 형식은 열 수 없습니다. JPG나 PNG로 올려 주세요.')).toBeInTheDocument()
         expect(screen.queryByRole('heading', { name: '사진 자르기' })).not.toBeInTheDocument()
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picked')
     })
 
-    it('사진이 있으면 업로드와 삭제를 고르는 창을 열고 삭제할 수 있음', async () => {
+    it('사진이 있으면 업로드와 삭제를 고르는 창을 열고, 한 번 더 확인한 뒤 삭제할 수 있음', async () => {
         api.delete.mockResolvedValue({})
         const onAvatarChanged = vi.fn()
         const { events, auth } = renderBanner({ avatarPath: 'avatars/1/old.jpg', onAvatarChanged })
@@ -141,11 +159,13 @@ describe('ProfileBanner', () => {
         await events.click(screen.getByRole('button', { name: '사진 변경' }))
         expect(screen.getByRole('heading', { name: '프로필 사진 바꾸기' })).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '현재 사진 삭제' }))
+        expect(api.delete).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '사진 삭제' }))
 
         expect(api.delete).toHaveBeenCalledWith('/api/users/me/avatar')
         await vi.waitFor(() => expect(onAvatarChanged).toHaveBeenCalledWith(null))
         expect(auth.updateUser).toHaveBeenCalledWith({ avatarPath: null })
-        expect(screen.queryByRole('heading', { name: '프로필 사진 바꾸기' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '현재 사진을 삭제하시겠습니까?' })).not.toBeInTheDocument()
     })
 
     it('사진 저장소 주소가 없으면 사진 변경 단추를 숨김', () => {
@@ -153,7 +173,10 @@ describe('ProfileBanner', () => {
         renderBanner()
 
         expect(screen.queryByRole('button', { name: '사진 변경' })).not.toBeInTheDocument()
+        // 사용자 이름 줄과 아이디 줄은 그대로
         expect(screen.getByText('wave_fan', { selector: 'p' })).toBeInTheDocument()
+        expect(screen.getByText('아이디 wave_fan')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '사용자 이름 변경' })).toHaveTextContent('이름 변경')
     })
 
     it('사용자 이름을 바꾸면 서버 값으로 화면과 상단 메뉴를 함께 갱신', async () => {
@@ -167,7 +190,7 @@ describe('ProfileBanner', () => {
         expect(field).toHaveFocus()
         await events.clear(field)
         await events.type(field, '새파도')
-        expect(await screen.findByText('사용할 수 있는 이름이에요.')).toBeInTheDocument()
+        expect(await screen.findByText('사용할 수 있는 이름입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '바꾸기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me/username', { username: '새파도' })
@@ -183,7 +206,7 @@ describe('ProfileBanner', () => {
         await events.click(screen.getByRole('button', { name: '바꾸기' }))
 
         expect(api.put).not.toHaveBeenCalled()
-        expect(screen.getByText('지금 쓰고 있는 사용자 이름이에요.')).toBeInTheDocument()
+        expect(screen.getByText('지금 쓰고 있는 사용자 이름입니다.')).toBeInTheDocument()
     })
 
     it('변경 간격이 지나기 전에는 이름 변경 대신 다시 바꿀 수 있는 때를 보임', () => {

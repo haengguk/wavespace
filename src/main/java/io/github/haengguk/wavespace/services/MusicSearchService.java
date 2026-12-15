@@ -25,11 +25,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class MusicSearchService {
+
+    private static final String CLEANED = "cleaned";
 
     private final ItunesClient itunesClient;
     private final SongRepository songRepository;
@@ -57,6 +60,19 @@ public class MusicSearchService {
     // 뮤직비디오는 곡으로 저장하지 않도록 곡 항목만 반환
     public Optional<ItunesResultDto> lookupTrack(Long trackId) {
         return itunesClient.lookup(trackId).filter(SearchResultDuplicates::isSong);
+    }
+
+    // 곡·앨범 상세를 연 사용자가 아티스트 화면으로 넘어가기 전에 사진을 미리 수집.
+    // 이미 등록된 아티스트만 대상이고 iTunes로 새로 등록하지 않음. 실패해도 상세 응답에는 영향 없음
+    public void prefetchArtistMedia(Long itunesArtistId) {
+        if (itunesArtistId == null) {
+            return;
+        }
+        try {
+            artistRepository.findByItunesArtistId(itunesArtistId).ifPresent(onDemandImages::prefetch);
+        } catch (RuntimeException e) {
+            log.debug("아티스트 사진 선행 수집 요청 실패: {}", e.getClass().getSimpleName());
+        }
     }
 
     public Optional<ItunesAlbumLookup> lookupAlbum(Long collectionId) {
@@ -122,12 +138,43 @@ public class MusicSearchService {
         return results;
     }
 
-    public List<ItunesResultDto> getArtistAlbums(String artistName) {
+    // 아티스트 ID를 알면 그 아티스트의 앨범만 조회. 기본 스토어에 없으면 KR 스토어로 보완.
+    // ID를 모르면 이름 검색 결과 중 아티스트 이름이 같은 앨범만 남김(제목만 같은 남의 앨범 제외)
+    public List<ItunesResultDto> getArtistAlbums(String artistName, Long itunesArtistId) {
+        if (itunesArtistId != null) {
+            List<ItunesResultDto> albums = itunesClient.lookupArtistAlbums(itunesArtistId, null);
+            if (albums.isEmpty()) {
+                albums = itunesClient.lookupArtistAlbums(itunesArtistId, "KR");
+            }
+            if (!albums.isEmpty()) {
+                return newestFirst(withoutCleanDuplicates(albums));
+            }
+        }
         if (artistName == null || artistName.trim().isEmpty()) {
             return Collections.emptyList();
         }
 
-        return itunesClient.searchAlbums(artistName).stream()
+        String name = artistName.trim();
+        return newestFirst(withoutCleanDuplicates(itunesClient.searchAlbums(name).stream()
+                .filter(album -> album.getArtistName() != null && album.getArtistName().trim().equalsIgnoreCase(name))
+                .toList()));
+    }
+
+    // 같은 이름의 원본이 있으면 클린 판은 뺌. 클린 판만 있는 앨범은 남김
+    private List<ItunesResultDto> withoutCleanDuplicates(List<ItunesResultDto> albums) {
+        Set<String> originals = albums.stream()
+                .filter(album -> !CLEANED.equals(album.getCollectionExplicitness()))
+                .map(ItunesResultDto::getCollectionName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return albums.stream()
+                .filter(album -> !CLEANED.equals(album.getCollectionExplicitness())
+                        || !originals.contains(album.getCollectionName()))
+                .toList();
+    }
+
+    private List<ItunesResultDto> newestFirst(List<ItunesResultDto> albums) {
+        return albums.stream()
                 .sorted(Comparator.comparing(
                         (ItunesResultDto album) -> album.getReleaseDate() != null ? album.getReleaseDate() : "")
                         .reversed())

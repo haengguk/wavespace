@@ -11,6 +11,7 @@ import io.github.haengguk.wavespace.services.AdminAuditService;
 import io.github.haengguk.wavespace.services.AdminUserService;
 import io.github.haengguk.wavespace.controllers.AlbumController;
 import io.github.haengguk.wavespace.controllers.ConcertController;
+import io.github.haengguk.wavespace.controllers.DigController;
 import io.github.haengguk.wavespace.controllers.ApiAuthController;
 import io.github.haengguk.wavespace.controllers.ArtistController;
 import io.github.haengguk.wavespace.controllers.FeedController;
@@ -22,6 +23,8 @@ import io.github.haengguk.wavespace.dto.AuthResponseDto;
 import io.github.haengguk.wavespace.dto.AuthUserDto;
 import io.github.haengguk.wavespace.dto.FeedPageResponseDto;
 import io.github.haengguk.wavespace.dto.NotificationPageResponseDto;
+import io.github.haengguk.wavespace.dto.PostCommentLikeResponseDto;
+import io.github.haengguk.wavespace.dto.ReviewPageResponseDto;
 import io.github.haengguk.wavespace.dto.UnreadCountResponseDto;
 import io.github.haengguk.wavespace.controllers.ListenController;
 import io.github.haengguk.wavespace.controllers.ListenLaterController;
@@ -32,9 +35,11 @@ import io.github.haengguk.wavespace.controllers.MemberController;
 import io.github.haengguk.wavespace.controllers.MusicListController;
 import io.github.haengguk.wavespace.controllers.NotificationController;
 import io.github.haengguk.wavespace.controllers.OgController;
+import io.github.haengguk.wavespace.controllers.PostCommentController;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSetlistsResponseDto;
+import io.github.haengguk.wavespace.dto.ArtistSongsResponseDto;
 import io.github.haengguk.wavespace.dto.ConcertPageResponseDto;
 import io.github.haengguk.wavespace.dto.ConcertSetlistsResponseDto;
 import io.github.haengguk.wavespace.services.concert.ArtistConcertService;
@@ -57,8 +62,8 @@ import io.github.haengguk.wavespace.controllers.UserAvatarController;
 import io.github.haengguk.wavespace.controllers.UserController;
 import io.github.haengguk.wavespace.controllers.UserEmailController;
 import io.github.haengguk.wavespace.controllers.UserIdentityController;
+import io.github.haengguk.wavespace.controllers.UserReauthController;
 import io.github.haengguk.wavespace.controllers.UserSessionController;
-import io.github.haengguk.wavespace.dto.LinkTicketResponseDto;
 import io.github.haengguk.wavespace.dto.SocialPendingResponseDto;
 import io.github.haengguk.wavespace.oauth.SocialCookies;
 import io.github.haengguk.wavespace.services.SocialAuthService;
@@ -70,6 +75,7 @@ import io.github.haengguk.wavespace.exceptions.RateLimitExceededException;
 import io.github.haengguk.wavespace.security.AuthCookies;
 import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.security.ClientIpResolver;
+import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.services.SongService;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.models.ReviewTargetType;
@@ -83,12 +89,17 @@ import io.github.haengguk.wavespace.services.AvatarService;
 import io.github.haengguk.wavespace.services.AuthService.AuthResult;
 import io.github.haengguk.wavespace.services.EmailVerificationService;
 import io.github.haengguk.wavespace.services.PasswordResetService;
+import io.github.haengguk.wavespace.services.PostCommentService;
 import io.github.haengguk.wavespace.services.RefreshTokenService;
 import io.github.haengguk.wavespace.services.FeedService;
 import io.github.haengguk.wavespace.services.FollowService;
 import io.github.haengguk.wavespace.services.FollowSuggestionService;
+import io.github.haengguk.wavespace.services.DigFeedbackService;
+import io.github.haengguk.wavespace.services.DigSessionService;
+import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.ListenLaterService;
 import io.github.haengguk.wavespace.services.ListenService;
+import io.github.haengguk.wavespace.services.ListBannerService;
 import io.github.haengguk.wavespace.services.MusicListCommentService;
 import io.github.haengguk.wavespace.services.MusicListItemService;
 import io.github.haengguk.wavespace.services.MemberService;
@@ -100,7 +111,9 @@ import io.github.haengguk.wavespace.services.ProfilePickService;
 import io.github.haengguk.wavespace.services.RankingService;
 import io.github.haengguk.wavespace.services.ReviewCommentService;
 import io.github.haengguk.wavespace.services.ArtistSimilarService;
+import io.github.haengguk.wavespace.services.ArtistSongService;
 import io.github.haengguk.wavespace.services.ReviewService;
+import io.github.haengguk.wavespace.services.TasteMatchService;
 import io.github.haengguk.wavespace.services.UserService;
 import io.github.haengguk.wavespace.services.UsernameService;
 import io.github.haengguk.wavespace.services.UserSuspensionService;
@@ -122,11 +135,13 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
@@ -143,6 +158,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -158,6 +174,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ArtistController.class,
         ReviewController.class,
         ReviewCommentController.class,
+        PostCommentController.class,
         UserController.class,
         UserAvatarController.class,
         MemberController.class,
@@ -178,10 +195,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         UserEmailController.class,
         SocialAuthController.class,
         UserIdentityController.class,
+        UserReauthController.class,
         SetlistController.class,
-        ConcertController.class
+        ConcertController.class,
+        DigController.class
 })
-@Import({SecurityConfig.class, ClockConfig.class, AuthCookies.class, ClientIpResolver.class, SocialCookies.class})
+@Import({SecurityConfig.class, ClockConfig.class, AuthCookies.class, ClientIpResolver.class, SocialCookies.class,
+        EmailVerificationPolicy.class})
 class SecurityAccessPolicyTests {
 
     @Autowired
@@ -206,7 +226,11 @@ class SecurityAccessPolicyTests {
     @MockitoBean
     private ArtistSimilarService artistSimilarService;
     @MockitoBean
+    private ArtistSongService artistSongService;
+    @MockitoBean
     private ReviewCommentService reviewCommentService;
+    @MockitoBean
+    private PostCommentService postCommentService;
     @MockitoBean
     private UserService userService;
     @MockitoBean
@@ -217,6 +241,8 @@ class SecurityAccessPolicyTests {
     private PasswordResetService passwordResetService;
     @MockitoBean
     private WithdrawalService withdrawalService;
+    @MockitoBean
+    private TasteMatchService tasteMatchService;
     @MockitoBean
     private AvatarService avatarService;
     @MockitoBean
@@ -232,9 +258,17 @@ class SecurityAccessPolicyTests {
     @MockitoBean
     private FollowSuggestionService followSuggestionService;
     @MockitoBean
+    private DigSessionService digSessionService;
+    @MockitoBean
+    private DigFeedbackService digFeedbackService;
+    @MockitoBean
+    private WeeklyDigService weeklyDigService;
+    @MockitoBean
     private ProfilePickService profilePickService;
     @MockitoBean
     private MusicListService musicListService;
+    @MockitoBean
+    private ListBannerService listBannerService;
     @MockitoBean
     private MusicListItemService musicListItemService;
     @MockitoBean
@@ -340,7 +374,7 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_공연을_조회할_수_있다() throws Exception {
-        when(concertQueryService.getConcerts(any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(concertQueryService.getConcerts(any(), any(), any(), any(), any(), anyBoolean(), anyInt(), anyInt()))
                 .thenReturn(new ConcertPageResponseDto(List.of(), 0, 20, 0, 0));
         when(artistConcertService.getArtistConcerts(any(), any(), any())).thenReturn(List.of());
         when(setlistService.getConcertSetlists(eq("PF307938"), any()))
@@ -372,11 +406,21 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_아티스트를_조회할_수_있다() throws Exception {
-        when(musicSearchService.getArtistAlbums("oasis"))
+        when(musicSearchService.getArtistAlbums("oasis", null))
                 .thenReturn(Collections.emptyList());
 
         mockMvc.perform(get("/api/artists/oasis/albums"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void 비로그인_사용자도_아티스트의_인기_곡_전체를_조회할_수_있다() throws Exception {
+        when(artistSongService.getSongs(1L))
+                .thenReturn(new ArtistSongsResponseDto(1L, "oasis", List.of(), false));
+
+        mockMvc.perform(get("/api/artists/{itunesArtistId}/songs", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.artistName").value("oasis"));
     }
 
     @Test
@@ -392,7 +436,7 @@ class SecurityAccessPolicyTests {
     @Test
     void 비로그인_사용자도_아티스트_평가를_조회하고_작성은_로그인이_필요하다() throws Exception {
         when(reviewService.getArtistRatings(eq(1L), eq(null)))
-                .thenReturn(new ArtistRatingSummaryResponseDto(1L, 0, 0.0, List.of(), null));
+                .thenReturn(new ArtistRatingSummaryResponseDto(1L, 0, 0, 0.0, List.of(), null));
         when(reviewService.getReviewsByArtist(eq(1L), any(), anyInt(), anyInt(), eq(null))).thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/artists/{artistName}/ratings", "oasis").param("artistId", "1"))
@@ -415,6 +459,20 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 비로그인_사용자도_곡_리뷰를_별점별_페이지_단위로_조회할_수_있다() throws Exception {
+        when(reviewService.getReviewBySong(eq(1L), eq("likes"), eq(new BigDecimal("4.5")), eq(false), eq(2),
+                eq(ReviewService.SONG_REVIEW_PAGE_SIZE), eq(null)))
+                .thenReturn(new ReviewPageResponseDto(List.of(), 2, ReviewService.SONG_REVIEW_PAGE_SIZE, true));
+
+        mockMvc.perform(get("/api/reviews").param("songId", "1").param("sort", "likes").param("rating", "4.5")
+                        .param("page", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
     void 비로그인_사용자도_리뷰를_정렬과_조건으로_둘러볼_수_있다() throws Exception {
         when(reviewService.browseReviews(any(), any(), any(), any(), any(), anyInt(), anyInt(), any()))
                 .thenReturn(Page.empty());
@@ -425,7 +483,8 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 비로그인_사용자도_앨범_정보_분포_리뷰_인기_목록을_조회할_수_있다() throws Exception {
-        when(reviewService.getReviewByAlbum(any(), any(), anyInt(), anyInt(), any())).thenReturn(Page.empty());
+        when(reviewService.getReviewByAlbum(any(), any(), any(), anyBoolean(), anyInt(), anyInt(), any()))
+                .thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/albums/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/albums/1/ratings")).andExpect(status().isOk());
@@ -487,12 +546,25 @@ class SecurityAccessPolicyTests {
 
     @Test
     void 공개_프로필_조회는_로그인이_필요_없다() throws Exception {
-        when(userService.getPublicReviews(any(), any(), any(), any())).thenReturn(Page.empty());
+        when(userService.getPublicReviews(any(), any(), anyBoolean(), any(), any())).thenReturn(Page.empty());
         when(userService.getPublicPosts(any(), any())).thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/users/1/reviews")).andExpect(status().isOk());
         mockMvc.perform(get("/api/users/1/posts")).andExpect(status().isOk());
         mockMvc.perform(get("/api/users/1/rating-stats")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 취향_일치는_공개_사용자_경로와_달리_로그인이_필요하다() throws Exception {
+        mockMvc.perform(get("/api/users/1/taste-match"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(tasteMatchService);
+
+        UsernamePasswordAuthenticationToken viewer = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(get("/api/users/1/taste-match").with(authentication(viewer))).andExpect(status().isOk());
+        verify(tasteMatchService).getMatch(5L, 1L);
     }
 
     @Test
@@ -584,6 +656,119 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 디깅_세션은_로그인이_필요하고_이메일_인증_전_계정도_조회는_통과한다() throws Exception {
+        mockMvc.perform(get("/api/dig/session"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mockMvc.perform(get("/api/dig/session").param("seed", "artist:1"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(digSessionService);
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(get("/api/dig/session").with(authentication(pending))).andExpect(status().isOk());
+        verify(digSessionService).getTasteSession(5L, DigSessionService.DEFAULT_SIZE);
+    }
+
+    @Test
+    void 디깅_판단_저장과_되돌리기는_로그인과_이메일_인증이_필요하다() throws Exception {
+        String body = "{\"action\":\"SAVE\",\"source\":\"CHART\"}";
+        mockMvc.perform(put("/api/dig/feedback/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/dig/feedback/1")).andExpect(status().isUnauthorized());
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(put("/api/dig/feedback/1").with(authentication(pending))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        mockMvc.perform(delete("/api/dig/feedback/1").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verifyNoInteractions(digFeedbackService);
+
+        UsernamePasswordAuthenticationToken verified = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(put("/api/dig/feedback/1").with(authentication(verified))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/dig/feedback/1").with(authentication(verified)))
+                .andExpect(status().isNoContent());
+        verify(digFeedbackService).save(eq(5L), eq(1L), any());
+        verify(digFeedbackService).undo(5L, 1L);
+    }
+
+    @Test
+    void 주간_디깅_생성은_로그인과_이메일_인증이_필요하다() throws Exception {
+        mockMvc.perform(post("/api/dig/weekly"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(post("/api/dig/weekly").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verifyNoInteractions(weeklyDigService);
+
+        UsernamePasswordAuthenticationToken verified = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(post("/api/dig/weekly").with(authentication(verified))).andExpect(status().isOk());
+        verify(weeklyDigService).open(5L);
+    }
+
+    @Test
+    void 홈의_주간_디깅_준비는_로그인과_이메일_인증이_필요하다() throws Exception {
+        mockMvc.perform(post("/api/dig/weekly/prepare"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(post("/api/dig/weekly/prepare").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verifyNoInteractions(weeklyDigService);
+
+        UsernamePasswordAuthenticationToken verified = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, false));
+        mockMvc.perform(post("/api/dig/weekly/prepare").with(authentication(verified))).andExpect(status().isOk());
+        verify(weeklyDigService).prepareSummary(5L);
+    }
+
+    @Test
+    void 주간_디깅_조회와_요약은_로그인이_필요하고_이메일_인증_전에도_볼_수_있다() throws Exception {
+        mockMvc.perform(get("/api/dig/weekly/current"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mockMvc.perform(get("/api/dig/weekly/summary"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(weeklyDigService);
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(get("/api/dig/weekly/current").with(authentication(pending))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/dig/weekly/summary").with(authentication(pending))).andExpect(status().isOk());
+        verify(weeklyDigService).getCurrent(5L);
+        verify(weeklyDigService).getSummary(5L);
+    }
+
+    @Test
+    void 디깅한_곡_목록은_로그인이_필요하고_이메일_인증_전에도_볼_수_있다() throws Exception {
+        mockMvc.perform(get("/api/dig/saved"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(digFeedbackService);
+
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+        mockMvc.perform(get("/api/dig/saved").with(authentication(pending))).andExpect(status().isOk());
+        verify(digFeedbackService).getSaved(5L, 0, 24);
+    }
+
+    @Test
     void 본인_전용_사용자_API는_계속_로그인이_필요하다() throws Exception {
         mockMvc.perform(get("/api/users/me/reviews")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/users/me/rating-stats")).andExpect(status().isUnauthorized());
@@ -665,6 +850,22 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(delete("/api/lists/1/comments/1")).andExpect(status().isUnauthorized());
 
         verifyNoInteractions(musicListService, musicListItemService, musicListCommentService);
+    }
+
+    @Test
+    void 게시글_댓글_좋아요는_로그인이_필요하고_반영된_상태와_개수를_돌려준다() throws Exception {
+        mockMvc.perform(post("/api/board/1/comments/2/like"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(postCommentService);
+
+        AuthUser principal = new AuthUser(7L, "listener");
+        when(postCommentService.toggleCommentLike(2L, 7L)).thenReturn(new PostCommentLikeResponseDto(true, 4));
+
+        mockMvc.perform(post("/api/board/1/comments/2/like")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(4));
     }
 
     @Test
@@ -818,7 +1019,7 @@ class SecurityAccessPolicyTests {
     @Test
     void 로그인과_가입은_인증_없이_접근할_수_있다() throws Exception {
         when(authService.login(any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null)), "refresh-raw"));
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null, false)), "refresh-raw"));
 
         mockMvc.perform(post("/api/auth/login").contentType("application/json")
                         .content("{\"username\":\"listener\",\"password\":\"password-1\"}"))
@@ -903,6 +1104,33 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 이메일_인증_전_계정은_변경_요청이_403이고_조회와_계정_조치는_통과한다() throws Exception {
+        UsernamePasswordAuthenticationToken pending = roleAuthentication(
+                new AuthUser(5L, "listener", UserRole.USER, true));
+
+        mockMvc.perform(post("/api/users/me/onboarding/complete").with(authentication(pending)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        mockMvc.perform(post("/api/reviews/1/comments").with(authentication(pending))
+                        .contentType("application/json")
+                        .content("{\"content\":\"좋아요\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        verify(userService, never()).completeOnboarding(any());
+        verifyNoInteractions(reviewCommentService);
+
+        mockMvc.perform(get("/api/users/me").with(authentication(pending))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/users/me/email/verification").with(authentication(pending)))
+                .andExpect(status().isAccepted());
+        mockMvc.perform(put("/api/users/me/email").with(authentication(pending))
+                        .contentType("application/json")
+                        .content("{\"email\":\"new@mail.test\",\"currentPassword\":\"password-1\"}"))
+                .andExpect(status().isAccepted());
+        mockMvc.perform(post("/api/users/me/sessions/revoke-all").with(authentication(pending)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 이메일_변경은_올바른_주소만_받는다() throws Exception {
         AuthUser principal = new AuthUser(5L, "listener");
 
@@ -959,7 +1187,7 @@ class SecurityAccessPolicyTests {
     @Test
     void Origin_검사는_로그인과_가입에는_적용되지_않는다() throws Exception {
         when(authService.login(any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, true, List.of(), null)), "refresh-raw"));
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, true, List.of(), null, false)), "refresh-raw"));
 
         mockMvc.perform(post("/api/auth/login").contentType("application/json")
                         .content("{\"username\":\"listener\",\"password\":\"password-1\"}"))
@@ -969,7 +1197,7 @@ class SecurityAccessPolicyTests {
     @Test
     void 유예_구간의_갱신_응답은_쿠키를_새로_심지_않는다() throws Exception {
         when(authService.refresh(any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null)), null));
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, true, "listener@mail.test", true, true, List.of(), null, false)), null));
 
         mockMvc.perform(post("/api/auth/refresh").header(HttpHeaders.ORIGIN, "http://localhost:5173"))
                 .andExpect(status().isOk())
@@ -1027,7 +1255,7 @@ class SecurityAccessPolicyTests {
     void 소셜_가입_완료는_허용된_Origin에서만_서비스에_닿고_쿠키를_바꾼다() throws Exception {
         String body = "{\"username\":\"listener\",\"agreements\":{\"terms\":true,\"privacy\":true,\"age14\":true}}";
         when(socialSignupService.complete(eq("ticket-raw"), any(), any(), any())).thenReturn(new AuthResult(
-                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, false, List.of("google"), null)),
+                AuthResponseDto.bearer("access", 900, new AuthUserDto(1L, "listener", UserRole.USER, false, null, false, false, List.of("google"), null, false)),
                 "refresh-raw"));
 
         mockMvc.perform(post("/api/auth/social/signup").contentType("application/json").content(body)
@@ -1080,18 +1308,34 @@ class SecurityAccessPolicyTests {
     @Test
     void 로그인한_사용자는_연결_티켓을_받고_연결을_해제할_수_있다() throws Exception {
         AuthUser principal = new AuthUser(5L, "listener");
-        when(userIdentityService.issueLinkTicket(5L)).thenReturn(new LinkTicketResponseDto("link-raw", 120));
+        when(userIdentityService.issueLinkTicket(5L)).thenReturn("link-raw");
 
         mockMvc.perform(post("/api/users/me/identities/link-ticket")
                         .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ticket").value("link-raw"))
-                .andExpect(jsonPath("$.expiresInSeconds").value(120));
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString(SocialCookies.INTENT_COOKIE + "=link-raw")));
         mockMvc.perform(delete("/api/users/me/identities/google")
                         .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
                 .andExpect(status().isNoContent());
 
         verify(userIdentityService).unlink(5L, "google");
+    }
+
+    @Test
+    void 소셜_재인증_티켓은_로그인한_사용자만_쿠키로_받는다() throws Exception {
+        mockMvc.perform(post("/api/users/me/reauth"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(userIdentityService);
+
+        AuthUser principal = new AuthUser(5L, "listener");
+        when(userIdentityService.issueReauthTicket(5L)).thenReturn("reauth-raw");
+        mockMvc.perform(post("/api/users/me/reauth")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE,
+                        containsString(SocialCookies.INTENT_COOKIE + "=reauth-raw")));
     }
 
     @Test
@@ -1249,6 +1493,12 @@ class SecurityAccessPolicyTests {
         verify(adminStatsService).trends(9L, 90);
         verify(adminStatsService).engagement(9L, 30);
         verify(adminStatsService).retention(9L, 8);
+        verify(adminStatsService).activityHours(9L, 30);
+        verify(adminStatsService).reports(9L, 30);
+        verify(adminStatsService).dig(9L, 30);
+        verify(adminStatsService).content(9L, 30);
+        verify(adminStatsService).catalog(9L, 30);
+        verify(adminStatsService).audit(9L, 30);
     }
 
     @Test
@@ -1339,9 +1589,33 @@ class SecurityAccessPolicyTests {
         verifyNoInteractions(adminReportService, userSuspensionService);
     }
 
+    @Test
+    void 리스트_배너_업로드와_삭제는_인증이_필요하다() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "banner.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/lists/7/banner").file(file))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/lists/7/banner"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(listBannerService);
+
+        UsernamePasswordAuthenticationToken member = roleAuthentication(new AuthUser(3L, "tester", UserRole.USER));
+        when(listBannerService.upload(eq(7L), eq(3L), any(byte[].class))).thenReturn("banners/7/token.jpg");
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/lists/7/banner").file(file).with(authentication(member)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerPath").value("banners/7/token.jpg"));
+        mockMvc.perform(delete("/api/lists/7/banner").with(authentication(member)))
+                .andExpect(status().isNoContent());
+
+        verify(listBannerService).remove(7L, 3L);
+    }
+
     private static final List<String> ADMIN_STATS_PATHS = List.of(
             "/api/admin/stats/overview", "/api/admin/stats/trends",
-            "/api/admin/stats/engagement", "/api/admin/stats/retention");
+            "/api/admin/stats/engagement", "/api/admin/stats/retention", "/api/admin/stats/activity-hours",
+            "/api/admin/stats/reports", "/api/admin/stats/dig", "/api/admin/stats/content",
+            "/api/admin/stats/catalog", "/api/admin/stats/audit");
     private static final List<String> ADMIN_MEMBER_PATHS = List.of(
             "/api/admin/users", "/api/admin/users/3", "/api/admin/audit-logs");
     private static final String SESSION_REVOKE_PATH = "/api/admin/users/3/sessions/revoke";

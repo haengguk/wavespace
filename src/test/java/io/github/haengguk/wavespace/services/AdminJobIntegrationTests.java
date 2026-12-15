@@ -3,9 +3,11 @@ package io.github.haengguk.wavespace.services;
 import io.github.haengguk.wavespace.config.JwtUtil;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto;
 import io.github.haengguk.wavespace.dto.AdminStatsOverviewResponseDto.FailingJob;
+import io.github.haengguk.wavespace.models.ExternalApi;
 import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.models.JobTrigger;
+import io.github.haengguk.wavespace.repositories.ExternalApiUsageRepository;
 import io.github.haengguk.wavespace.services.jobs.JobOutcome;
 import io.github.haengguk.wavespace.services.jobs.JobOutcomes;
 import io.github.haengguk.wavespace.services.jobs.JobRunRecorder;
@@ -18,8 +20,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -53,6 +58,12 @@ class AdminJobIntegrationTests {
     private AdminStatsCalculator statsCalculator;
     @Autowired
     private StatsRetentionJob retentionJob;
+    @Autowired
+    private ExternalApiUsageRepository usageRepository;
+    @Autowired
+    private ExternalApiUsageRecorder usageRecorder;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private LocalDateTime now;
     private long admin;
@@ -61,6 +72,7 @@ class AdminJobIntegrationTests {
     @BeforeEach
     void setUp() {
         jdbc.update("DELETE FROM job_runs");
+        jdbc.update("DELETE FROM external_api_usage");
         now = LocalDateTime.now(clock).withNano(0);
         String name = "jobboss" + SEQUENCE.incrementAndGet();
         jdbc.update("INSERT INTO users (username, password, created_at, signup_method, role) "
@@ -72,6 +84,7 @@ class AdminJobIntegrationTests {
     @AfterEach
     void tearDown() {
         jdbc.update("DELETE FROM job_runs");
+        jdbc.update("DELETE FROM external_api_usage");
         jdbc.update("DELETE FROM admin_audit_logs");
     }
 
@@ -142,8 +155,50 @@ class AdminJobIntegrationTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].enabled").value(false))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].manual.allowed").value(false))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].gauges[0].label").value("사진이 있는 회원"))
+                // 주간 디깅은 외부 호출 없는 생성 작업이라 카탈로그 배치와 따로 켜지고 수동 실행 가능
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].group").value("GENERATE"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].schedule").value("매주 월요일 06:00"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].enabled").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].manual.allowed").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].gauges[0].label").value("이번 주 묶음"))
+                // 취향 이웃 계산도 외부 호출 없는 생성 작업이라 따로 켜지고 수동 실행 가능
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].group").value("GENERATE"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].schedule").value("매일 03:55"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].enabled").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].manual.allowed").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].gauges[0].label").value("취향 이웃"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].gauges[1].label")
+                        .value("이웃이 있는 회원"))
                 .andExpect(jsonPath("$.external.setlistFm.configured").value(true))
                 .andExpect(jsonPath("$.external.setlistFm.dailyLimit").value(1000));
+    }
+
+    @Test
+    void 작업_목록은_끝난_실행의_최근_20회와_30일_결과_횟수를_준다() throws Exception {
+        // 25일 전부터 하루 한 번, 5의 배수 날은 실패. 2시간 전 부분 성공, 실행 중과 40일 전 건너뜀은 빠짐
+        for (int day = 25; day >= 1; day--) {
+            insertRun(Job.CHART_SYNC, day % 5 == 0 ? "FAILED" : "SUCCEEDED", now.minusDays(day), null);
+        }
+        insertRun(Job.CHART_SYNC, "PARTIAL", now.minusHours(2), null);
+        insertRun(Job.CHART_SYNC, "RUNNING", now.minusMinutes(1), null);
+        insertRun(Job.CHART_SYNC, "SKIPPED", now.minusDays(40), null);
+
+        String chart = "$.jobs[?(@.job == 'CHART_SYNC')]";
+        adminGet("/api/admin/jobs")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(chart + ".recentRuns[*].status", hasSize(20)))
+                // 오래된 것부터: 19일 전 성공 … 2시간 전 부분 성공
+                .andExpect(jsonPath(chart + ".recentRuns[0].status").value("SUCCEEDED"))
+                .andExpect(jsonPath(chart + ".recentRuns[19].status").value("PARTIAL"))
+                .andExpect(jsonPath(chart + ".recentRuns[19].durationSeconds").value(180))
+                .andExpect(jsonPath(chart + ".recentRuns[?(@.status == 'FAILED')]", hasSize(3)))
+                .andExpect(jsonPath(chart + ".runs30d.succeeded").value(20))
+                .andExpect(jsonPath(chart + ".runs30d.partial").value(1))
+                .andExpect(jsonPath(chart + ".runs30d.failed").value(5))
+                .andExpect(jsonPath(chart + ".runs30d.skipped").value(0))
+                // 기록이 없는 작업은 빈 띠와 0
+                .andExpect(jsonPath("$.jobs[?(@.job == 'RELEASE_SYNC')].recentRuns[*]", hasSize(0)))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'RELEASE_SYNC')].runs30d.failed").value(0));
     }
 
     @Test
@@ -215,6 +270,50 @@ class AdminJobIntegrationTests {
 
         assertThat(retentionJob.purgeJobRuns()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void 외부_API_사용량은_날마다_더하고_작업_목록에_오늘까지_14일로_채운다() throws Exception {
+        LocalDate today = now.toLocalDate();
+        usageRepository.add(ExternalApi.SETLIST_FM, today.minusDays(20), 9, 0);
+        usageRepository.add(ExternalApi.SETLIST_FM, today.minusDays(3), 4, 0);
+        usageRepository.add(ExternalApi.SETLIST_FM, today.minusDays(3), 1, 2);
+
+        assertThat(usageRepository.callsOn(ExternalApi.SETLIST_FM, today.minusDays(3))).isEqualTo(5);
+        String days = "$.external.setlistFm.recentDays";
+        adminGet("/api/admin/jobs")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(days, hasSize(14)))
+                .andExpect(jsonPath(days + "[0].date").value(today.minusDays(13).toString()))
+                .andExpect(jsonPath(days + "[0].calls").value(0))
+                .andExpect(jsonPath(days + "[10].date").value(today.minusDays(3).toString()))
+                .andExpect(jsonPath(days + "[10].calls").value(5))
+                .andExpect(jsonPath(days + "[10].blocked").value(2))
+                .andExpect(jsonPath(days + "[13].date").value(today.toString()));
+    }
+
+    @Test
+    void 읽기_전용_트랜잭션_안에서도_사용량은_따로_기록된다() {
+        LocalDate today = now.toLocalDate();
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        readOnly.executeWithoutResult(status -> {
+            usageRecorder.record(ExternalApi.SETLIST_FM, today, true);
+            usageRecorder.record(ExternalApi.SETLIST_FM, today, false);
+        });
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT calls, blocked FROM external_api_usage WHERE day = ?", today);
+        assertThat(row).containsEntry("calls", 1).containsEntry("blocked", 1);
+    }
+
+    @Test
+    void 보관_정리는_90일이_지난_외부_API_사용_기록을_지운다() {
+        LocalDate today = now.toLocalDate();
+        usageRepository.add(ExternalApi.SETLIST_FM, today.minusDays(91), 3, 0);
+        usageRepository.add(ExternalApi.SETLIST_FM, today.minusDays(90), 3, 0);
+
+        assertThat(retentionJob.purgeExternalUsage()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM external_api_usage", Long.class)).isEqualTo(1);
     }
 
     private long insertRun(Job job, String status, LocalDateTime startedAt, String error) {

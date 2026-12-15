@@ -1,0 +1,63 @@
+import { act, render, renderHook, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { FALLBACK_LIGHT, PHOTO_TONE } from '../../utils/coverTone'
+import CoverHead from './CoverHead'
+import { coverBarStyle, setCoverHead, useCoverHeadState } from './coverHeadStore'
+
+describe('CoverHead', () => {
+    it('머리 변수를 자기 style에 넣고, 막대가 따를 머리 색을 알림', () => {
+        const state = renderHook(() => useCoverHeadState())
+        const { unmount } = render(
+            <CoverHead cover="https://media.wavespace.site/lists/1.webp" aria-label="곡 머리">
+                <h1>제목</h1>
+            </CoverHead>,
+        )
+
+        const head = screen.getByRole('region', { name: '곡 머리' })
+        expect(head).toHaveClass('mb-cover-head')
+        expect(head.style.getPropertyValue('--mb-cover')).toBe('#f3f4f6')
+        expect(head).toHaveAttribute('data-tone', 'light')
+        expect(state.result.current.tone).toBe(FALLBACK_LIGHT)
+        expect(state.result.current.overHead).toBe(true)
+
+        unmount()
+        expect(state.result.current.tone).toBeNull()
+    })
+
+    it('사진 머리는 정한 색으로 고정되고 맨 위에서 막대 바탕을 비움', () => {
+        const state = renderHook(() => useCoverHeadState())
+        const { rerender } = render(<CoverHead tone={PHOTO_TONE} underBar aria-label="사진 머리" />)
+
+        const head = screen.getByRole('region', { name: '사진 머리' })
+        expect(head).toHaveClass('mb-under-bar')
+        expect(head).toHaveAttribute('data-tone', 'dark')
+        expect(state.result.current).toMatchObject({ tone: PHOTO_TONE, clearBar: true })
+
+        rerender(<CoverHead aria-label="사진 머리" />)
+        expect(screen.getByRole('region', { name: '사진 머리' })).not.toHaveClass('mb-under-bar')
+        expect(state.result.current.clearBar).toBe(false)
+    })
+
+    it('막대는 머리 글자색 체계로 글자·hover·로고·주 버튼을 바꿈', () => {
+        const dark = { vars: { '--mb-on-cover': '#ffffff', '--mb-on-cover-2': 'rgba(255, 255, 255, 0.78)', '--mb-on-cover-hover': 'rgba(255, 255, 255, 0.12)', '--mb-head-btn': '#ffffff', '--mb-head-btn-ink': '#111111' } }
+        expect(coverBarStyle(dark)).toMatchObject({
+            '--mb-text': '#ffffff',
+            '--mb-logo': '#ffffff',
+            '--mb-accent': '#ffffff',
+            '--mb-accent-ink': '#111111',
+        })
+    })
+
+    it('색 머리 위 채운 단추는 올리면 한 단계 진해짐', () => {
+        const style = coverBarStyle(FALLBACK_LIGHT)
+        expect(style['--mb-surface-3']).not.toBe(style['--mb-surface-2'])
+        expect(style['--mb-accent-hover']).not.toBe(style['--mb-accent'])
+    })
+
+    it('나중에 쓴 머리가 앞선 머리를 대신함', () => {
+        const state = renderHook(() => useCoverHeadState())
+        act(() => setCoverHead('first', { tone: FALLBACK_LIGHT }))
+        act(() => setCoverHead('second', { tone: null }))
+        expect(state.result.current.owner).toBe('second')
+    })
+})

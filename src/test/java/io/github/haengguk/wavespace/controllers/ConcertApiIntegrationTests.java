@@ -117,6 +117,31 @@ class ConcertApiIntegrationTests {
     }
 
     @Test
+    void 내한_공연만_고르면_KOPIS_표시나_제목에_내한이_있는_공연만_나오고_다른_조건과_함께_걸린다() throws Exception {
+        Concert flagged = concert("Nothing But Thieves in Seoul", today.plusDays(2), today.plusDays(2));
+        jdbcTemplate.update("update concerts set foreign_tour = true where id = ?", flagged.getId());
+        // 상세를 아직 못 받아 표시가 없는 공연은 제목으로 판단
+        Concert named = concert("브루노 마스 내한공연", today.plusDays(4), today.plusDays(4), "경기도", null);
+        Concert domestic = concert("국내한정 송년 콘서트", today.plusDays(6), today.plusDays(6));
+        Concert pastTour = concert("지난 내한 공연", today.minusDays(3), today.minusDays(3));
+
+        mockMvc.perform(get("/api/concerts").param("foreignTour", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].kopisId").value(contains(flagged.getKopisId(), named.getKopisId())))
+                .andExpect(jsonPath("$.items[*].foreignTour").value(contains(true, true)))
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mockMvc.perform(get("/api/concerts").param("foreignTour", "true").param("area", "경기도"))
+                .andExpect(jsonPath("$.items[*].kopisId").value(contains(named.getKopisId())));
+        mockMvc.perform(get("/api/concerts").param("foreignTour", "true").param("status", "PAST"))
+                .andExpect(jsonPath("$.items[*].kopisId").value(contains(pastTour.getKopisId())));
+        // 고르지 않으면 모두 나오고, 국내 공연에는 내한 표시가 붙지 않음
+        mockMvc.perform(get("/api/concerts"))
+                .andExpect(jsonPath("$.items[*].kopisId").value(contains(flagged.getKopisId(), named.getKopisId(),
+                        domestic.getKopisId())))
+                .andExpect(jsonPath("$.items[2].foreignTour").value(false));
+    }
+
+    @Test
     void 카드에는_확정된_아티스트만_붙이고_페이지를_나눈다() throws Exception {
         Artist confirmed = artist("실리카겔");
         Artist suggested = artist("후보 가수");

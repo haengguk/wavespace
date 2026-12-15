@@ -60,6 +60,8 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 통합 테스트가 설정별 스프링 컨텍스트를 스무 개 넘게 캐시해 기본값 512MB로는 전체 실행이 힙 부족으로 멈춤
+	maxHeapSize = '1g'
 }
 
 tasks.withType(JavaCompile).configureEach {

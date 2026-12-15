@@ -1,7 +1,7 @@
 import { AGREEMENT_ITEMS } from './agreementItems'
 
 const CHECKBOX = 'h-5 w-5 shrink-0 accent-mb-accent'
-const LINK = 'inline-flex h-11 shrink-0 items-center px-2 text-sm font-semibold text-mb-accent-text hover:underline'
+const LINK = 'inline-flex h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-semibold text-mb-accent-text hover:underline'
 
 // 필수 동의 3개와 모두 동의. 약관·방침은 입력 중인 가입 내용이 사라지지 않도록 새 탭으로 연다
 export default function SignupAgreements({ value, onChange, error, noteId }) {

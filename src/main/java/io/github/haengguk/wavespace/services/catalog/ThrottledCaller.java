@@ -20,6 +20,8 @@ import java.util.function.Supplier;
 public class ThrottledCaller {
 
     private static final Duration MIN_BACKOFF = Duration.ofSeconds(5);
+    // 넓힌 간격을 기다리는 동안 간격을 다시 묻는 주기
+    private static final Duration INTERVAL_RECHECK = Duration.ofMillis(500);
     // 호출 제한과 일시 장애 응답
     public static final Set<Integer> DEFAULT_RETRYABLE_STATUSES = Set.of(403, 429, 503);
 
@@ -66,21 +68,38 @@ public class ThrottledCaller {
         this.retryableStatuses = Set.copyOf(retryableStatuses);
     }
 
-    public synchronized <T> T call(Supplier<T> request) {
-        for (int attempt = 0;; attempt++) {
-            waitForSlot();
-            try {
-                return invoke(request);
-            } catch (RestClientResponseException e) {
-                if (!retryableStatuses.contains(e.getStatusCode().value())) {
-                    throw e;
+    public <T> T call(Supplier<T> request) {
+        return call(request, () -> Duration.ZERO);
+    }
+
+    // 급하지 않은 호출이 같은 한도를 덜 쓰도록 이번 호출만 더 넓은 간격으로. 한도를 지키려고 기본 간격보다 짧게는 줄이지 않음.
+    // 마지막 호출 시각을 함께 세야 해서 느린 호출기를 따로 만들지 않고 같은 호출기에 간격만 넘김.
+    // 넓힌 만큼은 잠금 밖에서 기다려 그사이 기본 간격 호출이 먼저 지나가고, 급해지면 남은 대기를 줄이도록 간격을 다시 물음
+    public <T> T call(Supplier<T> request, Supplier<Duration> interval) {
+        int attempt = 0;
+        while (true) {
+            Duration wanted = interval.get();
+            Duration early;
+            synchronized (this) {
+                early = wanted.compareTo(minInterval) > 0 ? remaining(wanted) : Duration.ZERO;
+                if (early.isZero()) {
+                    sleepUnlessZero(remaining(minInterval));
+                    try {
+                        return invoke(request);
+                    } catch (RestClientResponseException e) {
+                        if (!retryableStatuses.contains(e.getStatusCode().value())) {
+                            throw e;
+                        }
+                        Optional<Duration> retryAfter = retryAfter(e);
+                        Duration wait = retryAfter.isPresent() ? retryAfter.get() : backoff(attempt);
+                        prepareRetry(e, attempt, wait, "HTTP " + e.getStatusCode().value());
+                    } catch (ResourceAccessException e) {
+                        prepareRetry(e, attempt, backoff(attempt), "연결 또는 응답 시간 초과");
+                    }
+                    attempt++;
                 }
-                Optional<Duration> retryAfter = retryAfter(e);
-                Duration wait = retryAfter.isPresent() ? retryAfter.get() : backoff(attempt);
-                prepareRetry(e, attempt, wait, "HTTP " + e.getStatusCode().value());
-            } catch (ResourceAccessException e) {
-                prepareRetry(e, attempt, backoff(attempt), "연결 또는 응답 시간 초과");
             }
+            sleepUnlessZero(early.compareTo(INTERVAL_RECHECK) < 0 ? early : INTERVAL_RECHECK);
         }
     }
 
@@ -107,14 +126,18 @@ public class ThrottledCaller {
         sleep(wait);
     }
 
-    private void waitForSlot() {
+    // 마지막 호출에서 간격이 찰 때까지 남은 시간. 이미 지났으면 0
+    private Duration remaining(Duration interval) {
         if (lastCallNanos == null) {
-            return;
+            return Duration.ZERO;
         }
-        Duration elapsed = Duration.ofNanos(nanoClock.getAsLong() - lastCallNanos);
-        Duration remaining = minInterval.minus(elapsed);
-        if (!remaining.isNegative() && !remaining.isZero()) {
-            sleep(remaining);
+        Duration left = interval.minus(Duration.ofNanos(nanoClock.getAsLong() - lastCallNanos));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    private void sleepUnlessZero(Duration duration) {
+        if (!duration.isZero()) {
+            sleep(duration);
         }
     }
 

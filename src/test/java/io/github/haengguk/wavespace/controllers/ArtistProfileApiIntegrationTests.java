@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.controllers;
 
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
+import io.github.haengguk.wavespace.models.Album;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.ArtistImageStatus;
 import io.github.haengguk.wavespace.models.ArtistInfoKind;
@@ -8,6 +9,7 @@ import io.github.haengguk.wavespace.models.ArtistRelation;
 import io.github.haengguk.wavespace.models.ArtistRelationType;
 import io.github.haengguk.wavespace.models.DatePrecision;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.repositories.AlbumRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRelationRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
@@ -31,7 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,6 +64,8 @@ class ArtistProfileApiIntegrationTests {
     private ArtistRepository artistRepository;
     @Autowired
     private ArtistRelationRepository artistRelationRepository;
+    @Autowired
+    private AlbumRepository albumRepository;
 
     @BeforeEach
     void setUp() {
@@ -254,6 +260,48 @@ class ArtistProfileApiIntegrationTests {
         assertThat(artistRepository.findByItunesArtistId(artistId)).isEmpty();
     }
 
+    @Test
+    void 곡_상세를_열면_등록된_아티스트의_사진을_낮은_우선순위로_미리_모은다() throws Exception {
+        String name = "선행 가수 " + SEQUENCE.incrementAndGet();
+        long artistId = SEQUENCE.incrementAndGet();
+        Song song = saveSong(name, artistId);
+        saveArtist(artistId, name, ArtistImageStatus.PENDING);
+
+        mockMvc.perform(get("/api/songs/{id}", song.getId())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/songs/itunes/{trackId}", song.getItunesTrackId())).andExpect(status().isOk());
+
+        verify(onDemandImages, times(2)).prefetch(argThat(artist -> artist.getItunesArtistId() == artistId));
+        verify(onDemandImages, never()).request(any());
+    }
+
+    @Test
+    void 앨범_상세도_등록된_아티스트의_사진을_미리_모은다() throws Exception {
+        String name = "앨범 가수 " + SEQUENCE.incrementAndGet();
+        long artistId = SEQUENCE.incrementAndGet();
+        saveArtist(artistId, name, ArtistImageStatus.PENDING);
+        Album album = new Album();
+        album.setItunesCollectionId(SEQUENCE.incrementAndGet());
+        album.setTitle("앨범");
+        album.setArtist(name);
+        album.setItunesArtistId(artistId);
+        albumRepository.save(album);
+
+        mockMvc.perform(get("/api/albums/{id}", album.getItunesCollectionId())).andExpect(status().isOk());
+
+        verify(onDemandImages).prefetch(argThat(artist -> artist.getItunesArtistId() == artistId));
+    }
+
+    @Test
+    void 등록되지_않은_아티스트는_곡_상세에서_새로_등록하거나_수집하지_않는다() throws Exception {
+        long artistId = SEQUENCE.incrementAndGet();
+        Song song = saveSong("미등록 가수 " + artistId, artistId);
+
+        mockMvc.perform(get("/api/songs/{id}", song.getId())).andExpect(status().isOk());
+
+        verify(onDemandImages, never()).prefetch(any());
+        assertThat(artistRepository.findByItunesArtistId(artistId)).isEmpty();
+    }
+
     private static ItunesResultDto itunesAlbum(long artistId, String artistName) {
         ItunesResultDto album = new ItunesResultDto();
         album.setArtistId(artistId);
@@ -262,13 +310,13 @@ class ArtistProfileApiIntegrationTests {
         return album;
     }
 
-    private void saveSong(String artist, long artistId) {
+    private Song saveSong(String artist, long artistId) {
         Song song = new Song();
         song.setItunesTrackId(SEQUENCE.incrementAndGet());
         song.setTitle("곡");
         song.setArtist(artist);
         song.setItunesArtistId(artistId);
-        songRepository.save(song);
+        return songRepository.save(song);
     }
 
     private Artist saveArtist(long artistId, String name, ArtistImageStatus status) {

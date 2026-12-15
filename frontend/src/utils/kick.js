@@ -14,3 +14,13 @@ export function kick(element) {
     )
     running.set(element, animation)
 }
+
+const SHAKE_PX = [0, -7, 6, -5, 4, -2, 0]
+
+// 꼭 채워야 할 칸이 빈 채로 보내려 할 때 좌우로 몇 번 흔듦. 움직임 줄이기 설정이면 생략
+export function shake(element) {
+    if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    running.get(element)?.cancel()
+    const animation = element.animate(SHAKE_PX.map((x) => ({ transform: `translateX(${x}px)` })), { duration: 440, easing: 'ease-out' })
+    running.set(element, animation)
+}

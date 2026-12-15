@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.ListBannerResponseDto;
 import io.github.haengguk.wavespace.dto.MusicListDetailResponseDto;
 import io.github.haengguk.wavespace.dto.MusicListItemRequestDto;
 import io.github.haengguk.wavespace.dto.MusicListItemResponseDto;
@@ -8,8 +9,11 @@ import io.github.haengguk.wavespace.dto.MusicListLikeResponseDto;
 import io.github.haengguk.wavespace.dto.MusicListRequestDto;
 import io.github.haengguk.wavespace.dto.MusicListSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.MyMusicListResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.ReviewTargetType;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.services.ListBannerService;
 import io.github.haengguk.wavespace.services.MusicListItemService;
 import io.github.haengguk.wavespace.services.MusicListService;
 import jakarta.validation.Valid;
@@ -24,8 +28,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -37,10 +44,13 @@ public class MusicListController {
 
     private final MusicListService musicListService;
     private final MusicListItemService musicListItemService;
+    private final ListBannerService listBannerService;
 
-    public MusicListController(MusicListService musicListService, MusicListItemService musicListItemService) {
+    public MusicListController(MusicListService musicListService, MusicListItemService musicListItemService,
+            ListBannerService listBannerService) {
         this.musicListService = musicListService;
         this.musicListItemService = musicListItemService;
+        this.listBannerService = listBannerService;
     }
 
     @GetMapping("/api/lists")
@@ -85,6 +95,23 @@ public class MusicListController {
             @PathVariable("listId") Long listId,
             @AuthenticationPrincipal AuthUser authUser) {
         musicListService.delete(listId, authUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/api/lists/{listId}/banner")
+    public ResponseEntity<ListBannerResponseDto> uploadBanner(
+            @PathVariable("listId") Long listId,
+            @AuthenticationPrincipal AuthUser authUser,
+            @RequestPart("file") MultipartFile file) {
+        String path = listBannerService.upload(listId, authUser.id(), readBytes(file));
+        return ResponseEntity.ok(new ListBannerResponseDto(path));
+    }
+
+    @DeleteMapping("/api/lists/{listId}/banner")
+    public ResponseEntity<Void> removeBanner(
+            @PathVariable("listId") Long listId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        listBannerService.remove(listId, authUser.id());
         return ResponseEntity.noContent().build();
     }
 
@@ -145,5 +172,13 @@ public class MusicListController {
 
     private Long viewerIdOf(AuthUser authUser) {
         return authUser == null ? null : authUser.id();
+    }
+
+    private static byte[] readBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "이미지를 읽을 수 없습니다. 다시 시도해 주세요.");
+        }
     }
 }

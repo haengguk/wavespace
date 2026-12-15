@@ -1,6 +1,5 @@
 package io.github.haengguk.wavespace.services;
 
-import io.github.haengguk.wavespace.dto.LinkTicketResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.SocialProvider;
@@ -18,29 +17,43 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserIdentityService {
 
     static final String LAST_LOGIN_METHOD_MESSAGE = "비밀번호를 먼저 설정해 주세요.";
+    static final String PASSWORD_ACCOUNT_REAUTH_MESSAGE = "비밀번호가 있는 계정은 현재 비밀번호로 확인해 주세요.";
 
     private final UserRepository userRepository;
     private final UserIdentityRepository userIdentityRepository;
-    private final LinkTicketStore linkTicketStore;
+    private final SocialIntentStore socialIntentStore;
     private final RateLimiter rateLimiter;
 
     public UserIdentityService(
             UserRepository userRepository,
             UserIdentityRepository userIdentityRepository,
-            LinkTicketStore linkTicketStore,
+            SocialIntentStore socialIntentStore,
             RateLimiter rateLimiter) {
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
-        this.linkTicketStore = linkTicketStore;
+        this.socialIntentStore = socialIntentStore;
         this.rateLimiter = rateLimiter;
     }
 
-    public LinkTicketResponseDto issueLinkTicket(Long userId) {
+    // 반환값은 쿠키에 담을 티켓 원문
+    public String issueLinkTicket(Long userId) {
         rateLimiter.consume(RateLimitRule.SOCIAL_LINK_TICKET_USER, String.valueOf(userId));
         userRepository.findById(userId)
                 .filter(user -> !user.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
-        return new LinkTicketResponseDto(linkTicketStore.issue(userId), LinkTicketStore.TTL.toSeconds());
+        return socialIntentStore.issue(userId, SocialIntentStore.Purpose.LINK);
+    }
+
+    // 비밀번호 없는 계정이 민감 작업 전에 연결된 소셜 계정으로 다시 로그인하기 위한 티켓. 반환값은 쿠키에 담을 원문
+    public String issueReauthTicket(Long userId) {
+        rateLimiter.consume(RateLimitRule.SOCIAL_LINK_TICKET_USER, String.valueOf(userId));
+        User user = userRepository.findById(userId)
+                .filter(found -> !found.isWithdrawn())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
+        if (user.hasPassword()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, PASSWORD_ACCOUNT_REAUTH_MESSAGE);
+        }
+        return socialIntentStore.issue(userId, SocialIntentStore.Purpose.REAUTH);
     }
 
     // 동시에 두 연결을 해제해 로그인 수단이 하나도 안 남는 일이 없도록 사용자 행을 잠근 뒤 판단

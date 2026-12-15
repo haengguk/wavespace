@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import api from '../api/axios'
 import ProfileSettings from '../components/profile/ProfileSettings'
-import { Button, EmptyState, Skeleton } from '../components/ui'
+import { BackButton, EmptyState, Skeleton } from '../components/ui'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { logError } from '../utils/logError'
+import { clearReauthSection, readReauthSection, reauthResultOf } from '../utils/reauth'
 import { linkErrorMessage, providerLabel } from '../utils/socialLogin'
 
 // 들어올 때 state.focus로 받은 칸에 바로 포커스. 이메일 등록 안내에서 오면 이메일 칸
@@ -25,13 +25,18 @@ const toAccount = (data) => ({
 })
 
 export default function ProfileEditPage() {
-    useDocumentTitle('프로필 수정')
+    useDocumentTitle('계정 설정')
     const location = useLocation()
     const [searchParams, setSearchParams] = useSearchParams()
     const toast = useToast()
     const [account, setAccount] = useState(null)
     const [loadError, setLoadError] = useState(false)
     const linkResultHandled = useRef(false)
+    // 소셜 본인 확인에서 돌아온 결과와 떠나기 전 칸. 주소에서 지운 뒤에도 이 화면에 머무는 동안 유지
+    const [reauthReturn] = useState(() => {
+        const result = reauthResultOf(searchParams.get('reauth'))
+        return result ? { result, section: readReauthSection() } : null
+    })
     const focusTarget = FOCUS_TARGETS[location.state?.focus]
 
     const [attempt, setAttempt] = useState(0)
@@ -72,11 +77,19 @@ export default function ProfileEditPage() {
         const linkError = searchParams.get('linkError')
         if (linkResultHandled.current || (!linked && !linkError)) return
         linkResultHandled.current = true
-        toast(linked ? `${providerLabel(linked)} 계정을 연결했어요.` : linkErrorMessage(linkError))
+        toast(linked ? `${providerLabel(linked)} 계정을 연결했습니다.` : linkErrorMessage(linkError))
         const rest = new URLSearchParams(searchParams)
         ;['linked', 'linkError'].forEach((key) => rest.delete(key))
         setSearchParams(rest, { replace: true })
     }, [searchParams, setSearchParams, toast])
+
+    useEffect(() => {
+        if (!searchParams.has('reauth')) return
+        clearReauthSection()
+        const rest = new URLSearchParams(searchParams)
+        rest.delete('reauth')
+        setSearchParams(rest, { replace: true })
+    }, [searchParams, setSearchParams])
 
     const loaded = Boolean(account)
     useEffect(() => {
@@ -84,25 +97,32 @@ export default function ProfileEditPage() {
     }, [loaded, focusTarget])
 
     return (
-        <div className="mx-auto max-w-[720px] px-4 pb-16 pt-6 md:px-6">
-            <Button variant="ghost" size="sm" to="/profile" className="-ml-2">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                내 프로필
-            </Button>
-            <h1 className="mt-2 text-headline font-bold leading-tight text-mb-text">프로필 수정</h1>
+        <div className="mx-auto max-w-[920px] px-5 pb-16 pt-6 md:px-10">
+            {/* 제목 아래 선은 머리가 가짐. 불러오기 오류 화면에서도 같은 자리에 남도록 첫 칸은 위 선 없음 */}
+            <header className="border-b border-mb-border pb-8">
+                <BackButton to="/profile" label="내 프로필" />
+                <h1 className="mt-2 text-headline font-bold leading-tight text-mb-text">계정 설정</h1>
+            </header>
 
-            <div className="mt-6">
+            <div>
                 {loadError ? (
                     <EmptyState
+                        role="alert"
+                        className="mt-8"
                         title="내 정보를 불러오지 못했습니다"
                         description="네트워크 상태를 확인하고 다시 시도해 주세요."
                         actionLabel="다시 시도"
                         onAction={retry}
                     />
                 ) : !account ? (
+                    // 칸 줄 두 개 자리. 왼쪽 제목, 오른쪽 입력
                     <div aria-busy="true">
-                        <Skeleton height={220} borderRadius={8} />
-                        <Skeleton height={160} borderRadius={8} className="mt-6" />
+                        {[0, 1].map((row) => (
+                            <div key={row} className="grid grid-cols-1 gap-x-12 gap-y-5 border-t border-mb-border py-8 first:border-t-0 md:grid-cols-[220px_minmax(0,1fr)] md:py-10">
+                                <Skeleton height={20} width={96} borderRadius={6} />
+                                <Skeleton height={row === 0 ? 200 : 160} borderRadius={12} />
+                            </div>
+                        ))}
                     </div>
                 ) : (
                     <ProfileSettings
@@ -124,6 +144,7 @@ export default function ProfileEditPage() {
                         }))}
                         onEmailChanged={refreshAccount}
                         onAccountChanged={refreshAccount}
+                        reauthReturn={reauthReturn}
                     />
                 )}
             </div>

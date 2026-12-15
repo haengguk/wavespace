@@ -1,0 +1,248 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { Link, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../api/axios'
+import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
+import RouteFocus from '../components/layout/RouteFocus'
+import { renderWithProviders } from '../test/render'
+import ReviewDetailPage from './ReviewDetailPage'
+
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+const AUTHOR = { id: 7, username: 'june_notes' }
+const REVIEW = {
+    id: 5,
+    rating: 4,
+    headline: null,
+    comment: '끝까지 듣게 되는 앨범',
+    likeCount: 0,
+    liked: false,
+    commentCount: 0,
+    createdAt: '2026-12-01T10:00:00',
+    author: { id: AUTHOR.id, username: AUTHOR.username, avatarPath: null },
+    target: {
+        type: 'ALBUM',
+        itunesId: 1097861387,
+        title: 'OK Computer',
+        artist: 'Radiohead',
+        releaseYear: 1997,
+        reviewCount: 3,
+        averageRating: 4.2,
+    },
+}
+
+const renderPage = () => renderWithProviders(<ReviewDetailPage />, {
+    route: '/reviews/5',
+    path: '/reviews/:reviewId',
+    user: AUTHOR,
+})
+
+const chooseMenu = async (events, name) => {
+    await events.click(await screen.findByRole('button', { name: '더 보기' }))
+    await events.click(screen.getByRole('menuitem', { name }))
+}
+
+describe('ReviewDetailPage', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/reviews/5' ? REVIEW : { content: [], last: true, totalElements: 0 },
+        }))
+    })
+
+    it('좁은 화면에서 위에 보이는 대상 카드를 읽는 순서에서도 리뷰보다 앞에 둠', async () => {
+        renderPage()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })
+        const target = screen.getByRole('region', { name: '리뷰한 앨범' })
+        expect(target.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    describe('아티스트 리뷰 머리', () => {
+        const photo = { source: 'FANART', url: 'https://assets.fanart.tv/fanart/radiohead-thumb.jpg' }
+        const banner = {
+            source: 'WIKIMEDIA', fileName: 'Live stage.jpg', focusY: 30, author: '이무대', license: 'CC BY 2.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/2.0',
+        }
+        const renderArtistReview = (target) => {
+            const review = { ...REVIEW, target: { type: 'ARTIST', itunesId: 657515, title: 'Radiohead', averageRating: 4.5, reviewCount: 1, artistImage: photo, artistBanner: null, ...target } }
+            api.get.mockImplementation((url) => Promise.resolve({
+                data: url === '/api/reviews/5' ? review : { content: [], last: true, totalElements: 0 },
+            }))
+            return renderPage()
+        }
+
+        it('배경 사진이 있으면 머리 전체에 깔고, 배경의 작성자·라이선스를 본문 아래에 표기', async () => {
+            const { container } = renderArtistReview({ artistBanner: banner })
+
+            const head = await screen.findByRole('region', { name: '리뷰한 아티스트' })
+            expect(head).toHaveClass('mb-under-bar')
+            expect(head).toHaveAttribute('data-tone', 'dark')
+            expect(head.querySelector('img[srcset]').getAttribute('srcset')).toContain('Live%20stage.jpg?width=1920 1920w')
+            expect(container.querySelector('.mb-banner-scrim-compact')).toBeInTheDocument()
+            expect(within(head).getByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
+
+            expect(within(head).queryByText(/이무대/)).toBeNull()
+            expect(screen.getByRole('link', { name: 'CC BY 2.0' })).toHaveAttribute('href', banner.licenseUrl)
+            expect(screen.getByRole('link', { name: 'fanart.tv' })).toBeInTheDocument()
+        })
+
+        it('배경 사진을 불러오지 못하면 색 머리로 돌아가고 그 출처도 뺌', async () => {
+            renderArtistReview({ artistBanner: banner })
+            const head = await screen.findByRole('region', { name: '리뷰한 아티스트' })
+
+            fireEvent.error(head.querySelector('img[srcset]'))
+
+            expect(head.querySelector('img[srcset]')).toBeNull()
+            expect(head).not.toHaveClass('mb-under-bar')
+            expect(screen.queryByRole('link', { name: 'CC BY 2.0' })).toBeNull()
+        })
+
+        it('배경이 없는 아티스트와 앨범 리뷰는 색 머리 그대로', async () => {
+            const { unmount } = renderArtistReview({})
+            expect(await screen.findByRole('region', { name: '리뷰한 아티스트' })).not.toHaveClass('mb-under-bar')
+            unmount()
+
+            api.get.mockImplementation((url) => Promise.resolve({
+                data: url === '/api/reviews/5' ? REVIEW : { content: [], last: true, totalElements: 0 },
+            }))
+            renderPage()
+            expect(await screen.findByRole('region', { name: '리뷰한 앨범' })).not.toHaveClass('mb-under-bar')
+            expect(screen.queryByRole('link', { name: 'fanart.tv' })).toBeNull()
+        })
+    })
+
+    it('리뷰한 앨범을 머리에서 바로 미리 들음', async () => {
+        const play = vi.fn()
+        const player = {
+            current: null, playing: false, error: '', play, toggle: vi.fn(), seek: vi.fn(), close: vi.fn(), stopHidden: vi.fn(),
+            isCurrent: () => false, subscribeProgress: () => () => {}, getProgress: () => IDLE_PROGRESS,
+        }
+        // 조회 결과가 대상별로 남으므로 다른 테스트와 겹치지 않는 앨범 사용
+        const album = { ...REVIEW, target: { ...REVIEW.target, itunesId: 77 } }
+        api.get.mockImplementation((url) => Promise.resolve(url.startsWith('/api/music/previews/')
+            ? { status: 200, data: { itunesTrackId: 9, title: 'Airbag', artist: 'Radiohead', imageUrl: null, previewUrl: 'https://p/9.m4a' } }
+            : { data: url === '/api/reviews/5' ? album : { content: [], last: true, totalElements: 0 } }))
+        const { events } = renderWithProviders(
+            <PlayerContext.Provider value={player}><ReviewDetailPage /></PlayerContext.Provider>,
+            { route: '/reviews/5', path: '/reviews/:reviewId', user: AUTHOR },
+        )
+
+        await events.click(await screen.findByRole('button', { name: 'OK Computer 미리듣기' }))
+        await waitFor(() => expect(play).toHaveBeenCalled())
+        expect(play.mock.calls[0][0][0]).toMatchObject({ id: '9', title: 'Airbag' })
+        expect(api.get).toHaveBeenCalledWith('/api/music/previews/albums/77')
+    })
+
+    it('내 리뷰의 더 보기에서 삭제를 확인한 뒤 지우고, 취소하면 초점이 메뉴 단추로 돌아옴', async () => {
+        api.delete.mockResolvedValue({})
+        const { events, getLocation } = renderPage()
+
+        await chooseMenu(events, '삭제')
+        expect(api.delete).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('button', { name: '더 보기' })).toHaveFocus()
+
+        await chooseMenu(events, '삭제')
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+        expect(api.delete).toHaveBeenCalledWith('/api/reviews/5')
+        await waitFor(() => expect(getLocation().pathname).toBe('/albums/1097861387'))
+    })
+
+    it('남의 리뷰는 더 보기에 신고만 두고, 로그인 전에는 더 보기가 없음', async () => {
+        const { events, unmount } = renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: { id: 99, username: 'other' } })
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+        expect(screen.getAllByRole('menuitem')).toHaveLength(1)
+        await events.click(screen.getByRole('menuitem', { name: '신고' }))
+        expect(screen.getByRole('heading', { name: '콘텐츠 신고' })).toBeInTheDocument()
+        unmount()
+
+        renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: null })
+        expect(await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    })
+
+    it('반응 줄에 좋아요 수와 댓글 수를 나란히 보임', async () => {
+        renderPage()
+
+        expect(await screen.findByRole('link', { name: '댓글 0개 보기' })).toHaveTextContent('댓글 0')
+        expect(screen.getByRole('button', { name: '좋아요 0' })).toBeInTheDocument()
+    })
+
+    it('앨범 리뷰를 고칠 때 본문 안내 문구는 앨범 기준', async () => {
+        const { events } = renderPage()
+
+        await chooseMenu(events, '수정')
+
+        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
+    })
+
+    it('별점만 남긴 평가는 제목을 평가로 두고, 작성자에게만 그 자리에서 리뷰 쓰기를 보임', async () => {
+        const rated = { ...REVIEW, comment: '', headline: null }
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/reviews/5' ? rated : { content: [], last: true, totalElements: 0 },
+        }))
+        const { events, unmount } = renderPage()
+
+        expect(await screen.findByRole('heading', { level: 1, name: /님의 평가/ })).toBeInTheDocument()
+        expect(screen.getByRole('region', { name: '평가한 앨범' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: /앨범 보기/ })).toHaveAttribute('href', '/albums/1097861387')
+        expect(screen.getByText('별점만 남긴 평가입니다. 감상을 더하면 리뷰로 쌓입니다.')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '리뷰 쓰기' }))
+        expect(screen.getByRole('dialog', { name: '평가 수정' })).toBeInTheDocument()
+        unmount()
+
+        renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: { id: 99, username: 'other' } })
+        expect(await screen.findByText('별점만 남긴 평가입니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '리뷰 쓰기' })).not.toBeInTheDocument()
+    })
+})
+
+describe('ReviewDetailPage 오류·없음 상태', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    // 첫 화면에서 링크로 리뷰 상세에 들어가 경로 이동 초점 처리를 거침
+    const renderFromLink = () => renderWithProviders(
+        <>
+            <RouteFocus />
+            <main id="main">
+                <Routes>
+                    <Route path="/" element={<Link to="/reviews/5">리뷰로 이동</Link>} />
+                    <Route path="/reviews/:reviewId" element={<ReviewDetailPage />} />
+                </Routes>
+            </main>
+        </>,
+    )
+
+    it('불러오기 실패는 h1 오류 제목으로 초점을 옮기고 alert로 알리며, 다시 시도로 리뷰를 보임', async () => {
+        let fail = true
+        api.get.mockImplementation((url) => {
+            if (fail) return Promise.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+            return Promise.resolve({ data: url === '/api/reviews/5' ? REVIEW : { content: [], last: true, totalElements: 0 } })
+        })
+        const { events } = renderFromLink()
+
+        await events.click(screen.getByRole('link', { name: '리뷰로 이동' }))
+        const heading = await screen.findByRole('heading', { level: 1, name: '리뷰를 불러오지 못했습니다' })
+        await waitFor(() => expect(heading).toHaveFocus())
+        expect(heading.closest('[role="alert"]')).not.toBeNull()
+        // 상태 제목 외에 숨은 h1을 따로 두지 않음
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+
+        fail = false
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })).toBeInTheDocument()
+    })
+
+    it('없는 리뷰(404)는 h1 안내 제목으로 초점을 옮기고 alert는 쓰지 않음', async () => {
+        api.get.mockRejectedValue(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+        const { events } = renderFromLink()
+
+        await events.click(screen.getByRole('link', { name: '리뷰로 이동' }))
+        const heading = await screen.findByRole('heading', { level: 1, name: '리뷰를 찾을 수 없습니다' })
+        await waitFor(() => expect(heading).toHaveFocus())
+        expect(heading.closest('[role="alert"]')).toBeNull()
+    })
+})

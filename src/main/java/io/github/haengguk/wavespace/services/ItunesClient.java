@@ -30,6 +30,13 @@ public class ItunesClient {
     public static final int ARTIST_LOOKUP_BATCH_SIZE = 10;
     // sort=recent도 오래된 앨범이 앞에 섞여 오므로 아티스트당 넉넉히
     private static final int RECENT_ALBUM_LIMIT = 25;
+    // 아티스트 화면 앨범 목록. lookup limit의 최댓값
+    private static final int ARTIST_ALBUM_LIMIT = 200;
+    // 아티스트 인기 곡 전체 화면. 그 뒤로는 컴필레이션 중복이 대부분
+    // iTunes가 한 번에 주는 최대치
+    private static final int ARTIST_SONG_LIMIT = 200;
+    // 같은 곡이 다른 음반으로 겹쳐 오므로 디깅 대표곡 10곡보다 넉넉히. limit는 아티스트마다 적용
+    private static final int ARTIST_TOP_TRACK_LIMIT = 25;
 
     private final RestClient restClient;
 
@@ -80,6 +87,49 @@ public class ItunesClient {
                         .queryParam("entity", "album")
                         .queryParam("limit", ALBUM_LIMIT)
                         .build())
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        return resultsOf(response);
+    }
+
+    // 아티스트 ID로 그 아티스트의 앨범 전체 조회. 이름 검색은 제목만 같은 남의 앨범이 섞이고 상위 몇 개만 와서 목록이 빔
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ARTIST_ALBUMS, key = "#artistId + '|' + (#country == null ? '' : #country)")
+    public List<ItunesResultDto> lookupArtistAlbums(Long artistId, String country) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", artistId)
+                            .queryParam("entity", "album")
+                            .queryParam("limit", ARTIST_ALBUM_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        // 첫 항목은 아티스트 자신이므로 앨범만 남김
+        return resultsOf(response).stream()
+                .filter(result -> "collection".equals(result.getWrapperType()))
+                .toList();
+    }
+
+    // 아티스트 화면의 인기 곡 목록. 기본 스토어는 대표곡이 앞에 옴. 아티스트 자신도 첫 항목으로 섞여 오므로 곡 거르기는 호출자 몫
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ARTIST_SONGS, key = "#artistId + '|' + (#country == null ? '' : #country)")
+    public List<ItunesResultDto> lookupArtistSongs(Long artistId, String country) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", artistId)
+                            .queryParam("entity", "song")
+                            .queryParam("limit", ARTIST_SONG_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
                 .retrieve()
                 .body(ItunesResponseDto.class));
 
@@ -144,6 +194,32 @@ public class ItunesClient {
                             .queryParam("entity", "album")
                             .queryParam("sort", "recent")
                             .queryParam("limit", RECENT_ALBUM_LIMIT);
+                    if (country != null) {
+                        uriBuilder.queryParam("country", country);
+                    }
+                    return uriBuilder.build();
+                })
+                .retrieve()
+                .body(ItunesResponseDto.class);
+        return resultsOf(response);
+    }
+
+    // 디깅 대표곡 수집 배치 전용. 응답 순서(기본 스토어는 대표곡이 앞)를 그대로 돌려줌.
+    // 아티스트 항목도 섞여 오므로 곡 거르기는 호출자 몫. 호출 제한 처리를 위해 HTTP 오류를 감싸지 않음
+    public List<ItunesResultDto> lookupArtistTopTracks(List<Long> artistIds, String country) {
+        if (artistIds.isEmpty()) {
+            return List.of();
+        }
+        if (artistIds.size() > ARTIST_LOOKUP_BATCH_SIZE) {
+            throw new IllegalArgumentException("한 번에 조회할 수 있는 아티스트는 " + ARTIST_LOOKUP_BATCH_SIZE + "명까지입니다.");
+        }
+        String joined = artistIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+        ItunesResponseDto response = restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/lookup")
+                            .queryParam("id", joined)
+                            .queryParam("entity", "song")
+                            .queryParam("limit", ARTIST_TOP_TRACK_LIMIT);
                     if (country != null) {
                         uriBuilder.queryParam("country", country);
                     }
