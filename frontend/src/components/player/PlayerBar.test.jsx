@@ -12,7 +12,7 @@ vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put:
 const ME = { id: 1, username: 'me' }
 const ITEM = { id: '101', title: '첫 곡', artist: '가수', cover: null, to: '/songs/101' }
 
-function renderBar() {
+function renderBar(props) {
     const player = { subscribeProgress: () => () => {}, getProgress: () => IDLE_PROGRESS }
     return renderWithProviders(
         <PlayerContext.Provider value={player}>
@@ -32,6 +32,7 @@ function renderBar() {
                 onVolume={vi.fn()}
                 onToggleMute={vi.fn()}
                 onClose={vi.fn()}
+                {...props}
             />
         </PlayerContext.Provider>,
         { user: ME },
@@ -68,6 +69,63 @@ describe('PlayerBar 모바일 시트 평가', () => {
 
         expect(await screen.findByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/songs/itunes/101')
+    })
+})
+
+describe('PlayerBar 단추 이름표와 오류', () => {
+    it('글자 없는 단추는 초점을 받으면 같은 문구의 이름표를 위로 띄우고, 이름표는 낭독기에서 숨김', async () => {
+        const next = { ...ITEM, id: '102', title: '다음 노래' }
+        const { container, events } = renderBar({ queue: [ITEM, next], index: 0, hasNext: true })
+        const desktop = within(container.querySelector('.lg\\:grid'))
+
+        for (const [name, label] of [
+            ['이전 곡', '이전 곡'],
+            ['다음 곡', '다음 곡'],
+            ['재생 목록 (1/2)', '재생 목록'],
+            ['반복', '반복'],
+            ['음소거', '음소거'],
+            ['미리듣기 닫기', '미리듣기 닫기'],
+        ]) {
+            const button = desktop.getByRole('button', { name })
+            expect(button).not.toHaveAttribute('title')
+            await events.hover(button)
+            const tip = button.parentElement.querySelector('.mb-tooltip')
+            expect(tip).toHaveTextContent(label)
+            expect(tip).toHaveAttribute('aria-hidden', 'true')
+            expect(tip).toHaveAttribute('data-side', 'top')
+            await vi.waitFor(() => expect(tip).toHaveAttribute('data-open'))
+            await events.unhover(button)
+            expect(tip).not.toHaveAttribute('data-open')
+        }
+    })
+
+    it('재생 목록이 열려 있는 동안에는 그 단추의 이름표를 숨김', async () => {
+        const { container, events } = renderBar({ queue: [ITEM, { ...ITEM, id: '102' }], index: 0 })
+        const button = within(container.querySelector('.lg\\:grid')).getByRole('button', { name: '재생 목록 (1/2)' })
+        const tip = button.parentElement.querySelector('.mb-tooltip')
+
+        await events.click(button)
+        await events.unhover(button)
+        await events.hover(button)
+        await new Promise((resolve) => setTimeout(resolve, 450))
+        expect(button).toHaveAttribute('aria-expanded', 'true')
+        expect(tip).not.toHaveAttribute('data-open')
+    })
+
+    it('축소 막대는 잘리지 않는 짧은 문구를 보이고 온전한 문장은 낭독기와 펼친 시트가 전함', async () => {
+        const error = '이 곡의 미리듣기를 불러오지 못했습니다.'
+        const { container, events } = renderBar({ error })
+        const bar = container.querySelector('.lg\\:hidden.h-16')
+
+        expect(within(bar).getByText('재생하지 못했습니다')).toBeInTheDocument()
+        const alert = within(bar).getByRole('alert')
+        expect(alert).toHaveTextContent(error)
+        expect(alert).toHaveClass('sr-only')
+        // 이름이 정해진 단추 안의 글자는 낭독기에 전해지지 않아 알림은 단추 밖
+        expect(alert.closest('button')).toBeNull()
+
+        await events.click(within(bar).getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        expect(within(screen.getByRole('dialog')).getByText(error)).toBeVisible()
     })
 })
 

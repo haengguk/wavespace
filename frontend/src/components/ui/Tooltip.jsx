@@ -15,8 +15,9 @@ const isKeyboardFocus = (target) => {
 }
 
 // 글자 없는 버튼 하나를 감싸 같은 문구의 이름표를 띄움. 문구는 버튼의 aria-label과 같아야 하고, 이름표 자체는 낭독기에서 숨김.
-// 포인터는 400ms 뒤, 키보드 초점은 바로. 터치는 띄우지 않음(이름은 aria-label이 전함)
-export default function Tooltip({ label, tone = 'body', className = '', children }) {
+// 포인터는 400ms 뒤, 키보드 초점은 바로. 터치는 띄우지 않음(이름은 aria-label이 전함).
+// side='top'은 화면 아래에 붙은 막대, align='end'는 화면 오른쪽 끝 단추용. muted는 단추가 연 판이 떠 있는 동안 그 위를 가리지 않게 숨김
+export default function Tooltip({ label, tone = 'body', side = 'bottom', align = 'center', muted = false, className = '', children }) {
     const [open, setOpen] = useState(false)
     const timerRef = useRef(0)
 
@@ -64,7 +65,7 @@ export default function Tooltip({ label, tone = 'body', className = '', children
             onBlur={hide}
         >
             {children}
-            <span aria-hidden="true" className="mb-tooltip" data-open={open || undefined} style={tipStyle}>
+            <span aria-hidden="true" className="mb-tooltip" data-side={side} data-align={align} data-open={(open && !muted) || undefined} style={tipStyle}>
                 {label}
             </span>
         </span>

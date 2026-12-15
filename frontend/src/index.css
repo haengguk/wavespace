@@ -1268,12 +1268,24 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     white-space: nowrap;
     pointer-events: none;
     opacity: 0;
-    transform: translate(-50%, -2px);
+    transform: translate(var(--mb-tip-x, -50%), var(--mb-tip-from, -2px));
     transition: opacity var(--mb-dur-2) var(--mb-ease-enter), transform var(--mb-dur-2) var(--mb-ease-enter);
+  }
+  /* 화면 아래에 붙은 막대의 단추는 위로 */
+  .mb-tooltip[data-side='top'] {
+    --mb-tip-from: 2px;
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+  /* 화면 오른쪽 끝 단추는 이름표가 잘리지 않게 단추 오른쪽 선에 맞춤 */
+  .mb-tooltip[data-align='end'] {
+    --mb-tip-x: 0px;
+    left: auto;
+    right: 0;
   }
   .mb-tooltip[data-open] {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate(var(--mb-tip-x, -50%), 0);
   }
 
   /* 터치 기기는 이름표를 띄우지 않으므로, 화면 끝 단추의 숨은 이름표가 가로 넘침을 만들지 않게 */
@@ -1296,7 +1308,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .mb-cover-head { transition: none; }
-  .mb-tooltip { transform: translate(-50%, 0); transition: opacity var(--mb-dur-2) linear; }
+  .mb-tooltip { transform: translate(var(--mb-tip-x, -50%), 0); transition: opacity var(--mb-dur-2) linear; }
 }
 
 /* 색 면(머리·상단 막대·디깅 바탕) 안의 메뉴·대화상자·흰 카드는 색 면이 바꾼 글자·hover·별 색을 물려받지 않음 */

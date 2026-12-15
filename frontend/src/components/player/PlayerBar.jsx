@@ -9,7 +9,7 @@ import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
-import { Button, CoverArt, DialogShell, ErrorNotice, NowPlayingBars, PreviewCredit } from '../ui'
+import { Button, CoverArt, DialogShell, ErrorNotice, NowPlayingBars, PreviewCredit, Tooltip } from '../ui'
 
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
@@ -21,6 +21,20 @@ const formatTime = (seconds) => {
 }
 
 const ICON_BUTTON = 'mb-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
+
+// 360px 폭 축소 막대에 잘리지 않고 들어가는 길이(그보다 좁으면 두 줄). 온전한 문장은 펼친 시트와 낭독기가 전함
+const SHORT_ERROR = '재생하지 못했습니다'
+
+// 글자 없는 단추. 막대가 화면 아래에 붙어 있어 이름표는 위로
+function IconButton({ label, align, className = '', children, ...rest }) {
+    return (
+        <Tooltip label={label} side="top" align={align}>
+            <button type="button" aria-label={label} className={`${ICON_BUTTON} ${className}`} {...rest}>
+                {children}
+            </button>
+        </Tooltip>
+    )
+}
 
 // 방향키는 5초씩 이동, Home·End는 기본 동작 유지
 const handleSeekKey = (event, current, duration, onSeek) => {
@@ -250,13 +264,14 @@ export default function PlayerBar({
                         <span className="min-w-0 flex-1">
                             <span className="block truncate text-title font-semibold leading-5 text-mb-text">{item.title}</span>
                             {error ? (
-                                <ErrorNotice truncate>{error}</ErrorNotice>
+                                <span className="mb-fade-in block truncate text-sm font-medium leading-5 text-mb-danger max-[359px]:whitespace-normal max-[359px]:leading-4">{SHORT_ERROR}</span>
                             ) : (
                                 <span className="block truncate text-sm leading-5 text-mb-text-2">{item.artist}</span>
                             )}
                         </span>
                         <ChevronUp className="h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
                     </button>
+                    {error && <p role="alert" className="sr-only">{error}</p>}
 
                     <div className="flex shrink-0 items-center gap-0.5">
                         <button
@@ -272,13 +287,13 @@ export default function PlayerBar({
                             </span>
                         </button>
                         {hasNext && (
-                            <button type="button" onClick={onNext} aria-label="다음 곡" className={ICON_BUTTON}>
+                            <IconButton label="다음 곡" onClick={onNext}>
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
-                            </button>
+                            </IconButton>
                         )}
-                        <button type="button" onClick={onClose} aria-label="미리듣기 닫기" className={ICON_BUTTON}>
+                        <IconButton label="미리듣기 닫기" align="end" onClick={onClose}>
                             <X className="h-5 w-5" aria-hidden="true" />
-                        </button>
+                        </IconButton>
                     </div>
                 </div>
 
@@ -302,9 +317,9 @@ export default function PlayerBar({
 
                     <div className="flex min-w-0 flex-col items-center gap-1 py-1 [@media(pointer:coarse)]:gap-0">
                         <div className="flex items-center gap-1">
-                            <button type="button" onClick={onPrev} aria-label="이전 곡" className={`${ICON_BUTTON} [@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10`}>
+                            <IconButton label="이전 곡" onClick={onPrev} className="[@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10">
                                 <SkipBack className="h-5 w-5 fill-current" aria-hidden="true" />
-                            </button>
+                            </IconButton>
                             <button
                                 type="button"
                                 onClick={onToggle}
@@ -317,9 +332,9 @@ export default function PlayerBar({
                                         : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
                                 </span>
                             </button>
-                            <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={`${ICON_BUTTON} [@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10`}>
+                            <IconButton label="다음 곡" onClick={onNext} disabled={!hasNext} className="[@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10">
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
-                            </button>
+                            </IconButton>
                         </div>
                         <DesktopSeekBar onSeek={onSeek} />
                     </div>
@@ -341,24 +356,25 @@ export default function PlayerBar({
 
                         {hasQueue && (
                             <div ref={queueWrapRef} className="relative">
-                                <button
-                                    ref={queueButtonRef}
-                                    type="button"
-                                    onClick={() => {
-                                        if (queueOpen) closeQueue()
-                                        else {
-                                            setQueueClosing(false)
-                                            setQueueOpen(true)
-                                        }
-                                    }}
-                                    aria-expanded={queueOpen}
-                                    aria-controls={queueOpen ? 'player-queue' : undefined}
-                                    aria-label={`재생 목록 (${index + 1}/${queue.length})`}
-                                    title="재생 목록"
-                                    className={`${ICON_BUTTON} ${queueOpen ? '!bg-mb-accent-soft !text-mb-accent-text' : ''}`}
-                                >
-                                    <ListMusic className="h-5 w-5" aria-hidden="true" />
-                                </button>
+                                <Tooltip label="재생 목록" side="top" muted={queueOpen}>
+                                    <button
+                                        ref={queueButtonRef}
+                                        type="button"
+                                        onClick={() => {
+                                            if (queueOpen) closeQueue()
+                                            else {
+                                                setQueueClosing(false)
+                                                setQueueOpen(true)
+                                            }
+                                        }}
+                                        aria-expanded={queueOpen}
+                                        aria-controls={queueOpen ? 'player-queue' : undefined}
+                                        aria-label={`재생 목록 (${index + 1}/${queue.length})`}
+                                        className={`${ICON_BUTTON} ${queueOpen ? '!bg-mb-accent-soft !text-mb-accent-text' : ''}`}
+                                    >
+                                        <ListMusic className="h-5 w-5" aria-hidden="true" />
+                                    </button>
+                                </Tooltip>
                                 {(queueOpen || queueClosing) && (
                                     <div
                                         id="player-queue"
@@ -406,26 +422,14 @@ export default function PlayerBar({
                             </div>
                         )}
 
-                        <button
-                            type="button"
-                            onClick={onToggleRepeat}
-                            aria-pressed={repeat}
-                            aria-label="반복"
-                            className={`${ICON_BUTTON} ${repeat ? '!text-mb-accent-text' : ''}`}
-                        >
+                        <IconButton label="반복" onClick={onToggleRepeat} aria-pressed={repeat} className={repeat ? '!text-mb-accent-text' : ''}>
                             <Repeat className="h-5 w-5" aria-hidden="true" />
-                        </button>
+                        </IconButton>
                         {/* 음량 막대는 1280px 이상에서만. 1024~1279px은 오른쪽 열을 줄여 제목 열 확보 */}
                         <div className="hidden items-center [@media(hover:hover)]:xl:flex">
-                            <button
-                                type="button"
-                                onClick={onToggleMute}
-                                aria-pressed={silent}
-                                aria-label="음소거"
-                                className={ICON_BUTTON}
-                            >
+                            <IconButton label="음소거" onClick={onToggleMute} aria-pressed={silent}>
                                 {silent ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
-                            </button>
+                            </IconButton>
                             <input
                                 type="range"
                                 min={0}
@@ -439,9 +443,9 @@ export default function PlayerBar({
                                 className="mb-range w-24"
                             />
                         </div>
-                        <button type="button" onClick={onClose} aria-label="미리듣기 닫기" className={ICON_BUTTON}>
+                        <IconButton label="미리듣기 닫기" align="end" onClick={onClose}>
                             <X className="h-5 w-5" aria-hidden="true" />
-                        </button>
+                        </IconButton>
                     </div>
                 </div>
             </div>
