@@ -9,7 +9,7 @@ const LABEL_GAP = '\u00a0·\u00a0'
 // showArtists: 아티스트 페이지처럼 그 아티스트가 뻔한 곳에서는 끔
 export default function ConcertCard({ concert, eager = false, showArtists = true }) {
     const when = [formatConcertPeriod(concert.startDate, concert.endDate, { openRun: concert.openRun }), ...concertLabels(concert)].join(LABEL_GAP)
-    const place = [concert.area && areaLabel(concert.area), concert.venueName].filter(Boolean).join(' · ')
+    const [venueHead, ...venueRest] = (concert.venueName ?? '').split(' ')
 
     return (
         <article className="group relative min-w-0">
@@ -25,7 +25,15 @@ export default function ConcertCard({ concert, eager = false, showArtists = true
                 </Link>
             </h3>
             <p className="mt-1 text-sm text-mb-text-2">{when}</p>
-            {place && <p className="line-clamp-1 text-sm text-mb-text-2">{place}</p>}
+            {(concert.area || venueHead) && (
+                <p className="line-clamp-2 text-sm text-mb-text-2">
+                    {concert.area && <span className={`whitespace-nowrap ${venueHead ? 'mr-2' : ''}`}>{areaLabel(concert.area)}</span>}
+                    {concert.area && ' '}
+                    {/* 가운뎃점은 장소 첫 단어 왼쪽 바깥에 붙임. 장소가 다음 줄로 내려가면 칸 밖이라 잘려 줄 앞뒤에 점이 남지 않음 */}
+                    <span className={concert.area ? "relative before:absolute before:right-full before:mr-1 before:content-['·']" : ''}>{venueHead}</span>
+                    {venueRest.length > 0 && ` ${venueRest.join(' ')}`}
+                </p>
+            )}
             {showArtists && concert.artists?.length > 0 && (
                 <p className="relative z-10 mt-1 line-clamp-1 text-sm">
                     {concert.artists.map((artist, index) => (
