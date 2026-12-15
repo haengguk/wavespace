@@ -28,6 +28,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.validation.EmailAddresses;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,7 +41,6 @@ import org.springframework.data.domain.Sort;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -55,8 +55,9 @@ public class UserService {
     static final long NO_USER_ID = -1L;
     static final String USERNAME_CHANGE_INTERVAL_MESSAGE = "사용자 이름은 14일에 한 번만 바꿀 수 있습니다.";
     private static final int MAX_BIO_LENGTH = 255;
-    // 평가 기록 화면이 쓰는 정렬. 임의 속성 정렬로 인한 조회 오류 방지
-    private static final Set<String> HISTORY_SORTS = Set.of("createdAt", "ratingHalf");
+    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "createdAt");
+    // 평가 기록 화면이 쓰는 정렬
+    private static final SortWhitelist HISTORY_SORTS = SortWhitelist.of(LATEST, "createdAt", "ratingHalf");
 
     private final UserRepository userRepository;
     private final UserIdentityRepository userIdentityRepository;
@@ -334,15 +335,14 @@ public class UserService {
         return postRepository.findByUserIdAndDeletedAtIsNull(userId, pageable).map(BoardResponseDto::from);
     }
 
-    // 정렬은 작성일·별점만 허용하고 나머지는 버림. 같은 별점끼리는 최근 평가가 먼저 오도록 작성일 역순을 덧붙임
+    // 같은 별점끼리는 최근 평가가 먼저 오도록 작성일 역순을 덧붙임
     private static Pageable historyPageable(Pageable pageable) {
-        List<Sort.Order> orders = new ArrayList<>(pageable.getSort().stream()
-                .filter(order -> HISTORY_SORTS.contains(order.getProperty()))
-                .toList());
-        if (orders.stream().noneMatch(order -> order.getProperty().equals("createdAt"))) {
-            orders.add(Sort.Order.desc("createdAt"));
+        Pageable allowed = HISTORY_SORTS.apply(pageable);
+        Sort sort = allowed.getSort();
+        if (sort.getOrderFor("createdAt") != null) {
+            return allowed;
         }
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
+        return PageRequest.of(allowed.getPageNumber(), allowed.getPageSize(), sort.and(LATEST));
     }
 
     // 탈퇴했거나 없는 사용자는 구분하지 않고 같은 404로 응답한다.

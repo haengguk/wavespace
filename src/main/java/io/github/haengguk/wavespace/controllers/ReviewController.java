@@ -7,10 +7,12 @@ import io.github.haengguk.wavespace.dto.ReviewResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewUpdateRequestDto;
 import io.github.haengguk.wavespace.services.ReviewService;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +23,9 @@ import java.math.BigDecimal;
 @RestController
 @RequestMapping("/api/reviews")
 public class ReviewController {
+
+    private static final SortWhitelist SORTS = SortWhitelist.of(
+            Sort.by(Sort.Direction.DESC, "createdAt", "id"), "id", "createdAt", "likeCount", "commentCount", "ratingHalf");
 
     private static final String SONG_REVIEW_PAGE_SIZE = "" + ReviewService.SONG_REVIEW_PAGE_SIZE;
 
@@ -86,7 +91,7 @@ public class ReviewController {
             @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
         if (order == null && type == null && genre == null && year == null && decade == null) {
-            return ResponseEntity.ok(reviewService.getAllReviews(pageable, viewerId(authUser)));
+            return ResponseEntity.ok(reviewService.getAllReviews(SORTS.apply(pageable), viewerId(authUser)));
         }
         return ResponseEntity.ok(reviewService.browseReviews(order, type, genre, year, decade,
                 pageable.getPageNumber(), pageable.getPageSize(), viewerId(authUser)));

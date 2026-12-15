@@ -17,6 +17,7 @@ import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.TasteMatchService;
 import io.github.haengguk.wavespace.services.UserService;
 import io.github.haengguk.wavespace.services.WithdrawalService;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -31,6 +32,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+
+    private static final SortWhitelist POST_SORTS = SortWhitelist.of(
+            Sort.by(Sort.Direction.DESC, "createdAt"), "id", "createdAt", "likeCount", "commentCount");
 
     private final UserService userService;
     private final WithdrawalService withdrawalService;
@@ -95,7 +99,7 @@ public class UserController {
             @PathVariable("userId") Long userId,
             @RequestParam(name = "type", required = false) ReviewSubjectType type,
             @RequestParam(name = "hasText", defaultValue = "false") boolean hasText,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
         return ResponseEntity.ok(userService.getPublicReviews(userId, type, hasText, pageable,
                 authUser == null ? null : authUser.id()));
@@ -117,8 +121,8 @@ public class UserController {
     @GetMapping("/{userId}/posts")
     public ResponseEntity<Page<BoardResponseDto>> getPublicPosts(
             @PathVariable("userId") Long userId,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(userService.getPublicPosts(userId, pageable));
+            @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(userService.getPublicPosts(userId, POST_SORTS.apply(pageable)));
     }
 
     @GetMapping("/me/reviews")

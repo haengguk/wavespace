@@ -10,6 +10,7 @@ import io.github.haengguk.wavespace.security.AuthUser;
 import io.github.haengguk.wavespace.services.PostService;
 import io.github.haengguk.wavespace.services.ReviewService;
 import io.github.haengguk.wavespace.services.SongService;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/songs")
 public class SongController {
+
+    private static final SortWhitelist SONG_SORTS = SortWhitelist.of(Sort.by("id"),
+            "id", "title", "artist", "releaseYear", "likeCount", "averageRating", "reviewCount");
+    private static final SortWhitelist REVIEW_SORTS = SortWhitelist.of(Sort.by(Sort.Direction.DESC, "createdAt"),
+            "id", "createdAt", "likeCount", "commentCount", "ratingHalf");
 
     private static final int MAX_POST_SIZE = 20;
     private static final int MAX_POPULAR_SIZE = 50;
@@ -58,9 +64,9 @@ public class SongController {
     @GetMapping("/{id}/reviews")
     public Page<ReviewResponseDto> getReviewBySongPaged(
             @PathVariable("id") Long songId,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
-        return reviewService.getReviewBySongId(songId, pageable, authUser == null ? null : authUser.id());
+        return reviewService.getReviewBySongId(songId, REVIEW_SORTS.apply(pageable), authUser == null ? null : authUser.id());
     }
 
     @GetMapping("/{id}/posts")
@@ -95,24 +101,25 @@ public class SongController {
             @RequestParam(required = false) String genre,
             @RequestParam(required = false) String genreCode,
             Pageable pageable) {
+        Pageable sorted = SONG_SORTS.apply(pageable);
         if (title != null) {
-            return songService.searchByTitle(title, pageable);
+            return songService.searchByTitle(title, sorted);
         } else if (artist != null) {
-            return songService.searchByArtist(artist, pageable);
+            return songService.searchByArtist(artist, sorted);
         } else if (genre != null) {
-            return songService.searchByGenre(genre, pageable);
+            return songService.searchByGenre(genre, sorted);
         } else if (genreCode != null) {
-            return songService.searchByPreferredGenre(genreCode, pageable);
+            return songService.searchByPreferredGenre(genreCode, sorted);
         }
 
-        return songService.getSongs(pageable, false);
+        return songService.getSongs(sorted, false);
     }
 
     @GetMapping
     public Page<SongResponseDto> getAllSongs(
             @RequestParam(required = false) Boolean hasReviews,
             @PageableDefault(size = 10) Pageable pageable) {
-        return songService.getSongs(pageable, Boolean.TRUE.equals(hasReviews));
+        return songService.getSongs(SONG_SORTS.apply(pageable), Boolean.TRUE.equals(hasReviews));
     }
 
     @PostMapping("/{id}/like")

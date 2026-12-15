@@ -15,10 +15,14 @@ import org.springframework.web.bind.annotation.*;
 
 import io.github.haengguk.wavespace.dto.PostCommentResponseDto;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.validation.SortWhitelist;
 
 @RestController
 @RequestMapping("/api/board/{postId}/comments")
 public class PostCommentController {
+
+    private static final SortWhitelist SORTS = SortWhitelist.of(
+            Sort.by(Sort.Direction.ASC, "createdAt"), "id", "createdAt", "likeCount");
 
     private final PostCommentService postCommentService;
 
@@ -46,10 +50,10 @@ public class PostCommentController {
     @GetMapping
     public ResponseEntity<Page<PostCommentResponseDto>> getPagedPostComments(
             @PathVariable("postId") Long postId,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable,
+            @PageableDefault(size = 10) Pageable pageable,
             @AuthenticationPrincipal AuthUser authUser) {
         Long viewerId = authUser == null ? null : authUser.id();
-        Page<PostCommentResponseDto> page = postCommentService.getCommentsByPostId(postId, pageable, viewerId);
+        Page<PostCommentResponseDto> page = postCommentService.getCommentsByPostId(postId, SORTS.apply(pageable), viewerId);
         return ResponseEntity.ok(page);
     }
 
