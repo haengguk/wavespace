@@ -85,7 +85,8 @@ public class WeeklyDigRepository {
     public List<ItemStateRow> findItems(Long weeklyDigId) {
         return jdbc.query("""
                 SELECT item.position, item.song_id, item.source, item.seed_kind, item.rating_half, item.via_user_count,
-                       item.genre, item.subgenre_id, item.label_kind, item.label_name, seed.name AS seed_name, seed.itunes_artist_id AS seed_itunes_artist_id,
+                       item.genre, item.subgenre_id, item.label_kind, item.label_name,
+                       seed.name AS seed_name, seed.itunes_artist_id AS seed_itunes_artist_id,
                        via.id AS via_user_id, via.username AS via_username, neighbor.match_percent AS via_match_percent,
                        list.id AS via_list_id, list.title AS via_list_title,
                        EXISTS (SELECT 1 FROM reviews mine
