@@ -15,7 +15,7 @@ const SHORTCUTS = [
     { keys: ['N'], label: '곡·앨범 바로 평가하기', authOnly: true },
     { keys: ['Space'], label: '미리듣기 재생 / 일시정지' },
     { keys: ['←', '→'], label: '미리듣기 5초 이동 (재생 막대)' },
-    { keys: [`${MOD_KEY} Enter`], label: '글쓰기·리뷰 바로 등록' },
+    { keys: [`${MOD_KEY} Enter`], label: '쓴 글·리뷰 바로 올리기' },
     { keys: ['?'], label: '단축키 안내 열기' },
     { keys: ['Esc'], label: '열린 창·메뉴 닫기' },
 ]
