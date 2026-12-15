@@ -24,8 +24,9 @@ public record DigPoolProperties(
         @DefaultValue("true") boolean onDemandEnabled,
         @DefaultValue("10m") Duration onDemandCooldown,
         @DefaultValue("100") int onDemandQueueCapacity,
-        // 대표곡은 이미 모았지만 레이블·유통사를 아직 읽지 않은 아티스트를 실행마다 이만큼 보충. iTunes 호출 하나가 최대 10명
-        @DefaultValue("100") int maxLabelArtists,
+        // 대표곡은 이미 모았지만 레이블·유통사를 아직 읽지 않은 아티스트를 실행마다 이만큼 보충. iTunes 호출 하나가 최대 10명.
+        // 높은 평가·담기 직후 수집은 레이블을 건너뛰고 한 명당 최대 11명을 새로 남김
+        @DefaultValue("300") int maxLabelArtists,
         // 공식 안내가 없는 구형 장르 피드라 운영 중에 끌 수 있게 둠. 꺼도 저장된 목록은 그대로
         @DefaultValue("true") boolean genreTopEnabled,
         // 높은 평가·담기로 부르는 즉시 수집의 iTunes 호출 간격. 분당 약 20회 한도의 절반을 검색·미리듣기 몫으로 남김.

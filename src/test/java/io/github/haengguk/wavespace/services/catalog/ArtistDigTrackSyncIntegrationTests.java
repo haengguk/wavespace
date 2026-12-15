@@ -10,6 +10,7 @@ import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.models.JobTrigger;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
+import io.github.haengguk.wavespace.repositories.DigPoolRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.ItunesClient;
 import io.github.haengguk.wavespace.services.MusicSearchService;
@@ -84,6 +85,8 @@ class ArtistDigTrackSyncIntegrationTests {
 
     @Autowired
     private ArtistDigTrackSyncService syncService;
+    @Autowired
+    private DigPoolRepository poolRepository;
     @Autowired
     private ArtistRegistrar registrar;
     @Autowired
@@ -353,6 +356,21 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
+    void 레이블을_읽지_않은_아티스트는_대표곡을_먼저_확인한_순으로_보충한다() {
+        long newer = registered("나중에 모은 가수");
+        long older = registered("먼저 모은 가수");
+        long read = registered("레이블을 읽은 가수");
+        collectedAt(newer, "2001-01-02");
+        collectedAt(older, "2001-01-01");
+        collectedAt(read, "2000-12-31");
+        jdbc.update("UPDATE artists SET labels_checked_at = LOCALTIMESTAMP WHERE itunes_artist_id = ?", read);
+
+        // 상한에 걸려도 먼저 모은 아티스트부터 고르므로 새로 들어온 아티스트에 계속 밀리지 않음
+        assertThat(poolRepository.findArtistIdsWithoutLabels(1)).containsExactly(artistId(older));
+        assertThat(poolRepository.findArtistIdsWithoutLabels(2)).containsExactly(artistId(older), artistId(newer));
+    }
+
+    @Test
     void iTunes_조회가_실패하면_등록한_시드는_남기고_부분_성공으로_기록한다() {
         User user = userRepository.save(new User("dig-fail-" + IDS.incrementAndGet(), "encoded"));
         long rated = newItunesArtistId();
@@ -398,6 +416,15 @@ class ArtistDigTrackSyncIntegrationTests {
                 eq(artistRepository.findByItunesArtistId(seedItunesArtistId).orElseThrow().getId()),
                 interval.capture());
         return interval.getValue();
+    }
+
+    private void collectedAt(long itunesArtistId, String date) {
+        jdbc.update("UPDATE artists SET dig_status = 'FOUND', dig_checked_at = CAST(? AS DATE) WHERE itunes_artist_id = ?",
+                date, itunesArtistId);
+    }
+
+    private Long artistId(long itunesArtistId) {
+        return artistRepository.findByItunesArtistId(itunesArtistId).orElseThrow().getId();
     }
 
     private long registered(String name) {

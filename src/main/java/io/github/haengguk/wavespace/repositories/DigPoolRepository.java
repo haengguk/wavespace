@@ -132,7 +132,8 @@ public class DigPoolRepository {
                 """, rows);
     }
 
-    // 대표곡을 모은 아티스트 가운데 레이블·유통사를 아직 읽지 않은 아티스트. 최근에 대표곡을 확인한 아티스트부터
+    // 대표곡을 모은 아티스트 가운데 레이블·유통사를 아직 읽지 않은 아티스트. 새 아티스트가 상한보다 많이
+    // 들어와도 계속 밀리는 아티스트가 없도록 대표곡을 먼저 확인한 순
     public List<Long> findArtistIdsWithoutLabels(int limit) {
         if (limit <= 0) {
             return List.of();
@@ -140,7 +141,7 @@ public class DigPoolRepository {
         return jdbc.queryForList("""
                 SELECT artist.id FROM artists artist
                 WHERE artist.labels_checked_at IS NULL AND artist.dig_status = 'FOUND'
-                ORDER BY artist.dig_checked_at DESC NULLS LAST, artist.id
+                ORDER BY artist.dig_checked_at NULLS FIRST, artist.id
                 LIMIT :limit
                 """, new MapSqlParameterSource("limit", limit), Long.class);
     }
