@@ -70,7 +70,7 @@ function RecommendedUsers() {
     const { data, state } = useApiData(SUGGESTIONS_URL)
     const people = Array.isArray(data) ? data : []
     return (
-        <Panel title="추천 사용자" state={state} empty={people.length === 0}>
+        <Panel title="추천 회원" state={state} empty={people.length === 0}>
             {people.map((person) => (
                 <li key={person.id} className="flex min-h-16 items-center gap-3 py-2.5">
                     <Avatar name={person.username} path={person.avatarPath} size={36} />

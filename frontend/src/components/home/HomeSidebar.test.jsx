@@ -17,7 +17,7 @@ const mock = ({ lists = [], people = [], posts = [] }) => {
 }
 
 describe('HomeSidebar', () => {
-    it('리스트·추천 사용자·최근 글을 줄 목록으로 보여 줌', async () => {
+    it('리스트·추천 회원·최근 글을 줄 목록으로 보여 줌', async () => {
         mock({
             lists: [{ id: 3, title: '겨울밤 드라이브', owner: { username: '하늘색필름' }, itemCount: 10, likeCount: 12, commentCount: 3, previewImages: [] }],
             people: [{ id: 9, username: '기타소리' }],
@@ -41,6 +41,6 @@ describe('HomeSidebar', () => {
 
         expect(await screen.findByText('불러오지 못했습니다.')).toBeInTheDocument()
         await screen.findByRole('link', { name: /요즘 듣는 국내 밴드/ })
-        expect(screen.queryByRole('heading', { name: '추천 사용자' })).toBeNull()
+        expect(screen.queryByRole('heading', { name: '추천 회원' })).toBeNull()
     })
 })
