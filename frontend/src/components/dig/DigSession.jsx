@@ -77,6 +77,15 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const [nextSession, setNextSession] = useState(null)
     const [loadKey, setLoadKey] = useState(0)
     const [saving, setSaving] = useState(false)
+    const [prevPick, setPrevPick] = useState({ genre: pickGenre, familiarity: pickFamiliarity })
+    // 실패한 화면에서 조건을 바꾸면 이전 오류 문구가 응답이 올 때까지 남지 않도록 바로 불러오는 중으로
+    if (prevPick.genre !== pickGenre || prevPick.familiarity !== pickFamiliarity) {
+        setPrevPick({ genre: pickGenre, familiarity: pickFamiliarity })
+        if (phase === 'error') {
+            setPhase('loading')
+            setError('')
+        }
+    }
     const busyRef = useRef(false)
     const ratedRef = useRef(null)
     const startedRef = useRef(false)
