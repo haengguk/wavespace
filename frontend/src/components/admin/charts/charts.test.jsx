@@ -58,6 +58,18 @@ describe('BarList', () => {
         expect(screen.getByText('50%')).toBeInTheDocument()
         expect(screen.getByText('12명 중 6명')).toBeInTheDocument()
     })
+
+    it('덧붙인 글은 비율이 있으면 그 뒤에, 적은 표본이면 혼자 적고 낭독기에도 들려 줌', () => {
+        render(<BarList ofNoun="건" items={[
+            { key: 'a', label: '비슷한 아티스트', count: 12, of: 30, ratio: 0.4, note: '5명' },
+            { key: 'b', label: '같은 하위 장르', count: 1, of: 3, ratio: null, note: '2명' },
+        ]} />)
+
+        expect(screen.getByText('30건 중 12건 · 5명')).toBeInTheDocument()
+        expect(screen.getByText('(30건 중 12건, 5명)')).toHaveClass('sr-only')
+        expect(screen.getByText('2명')).toBeInTheDocument()
+        expect(screen.getByText('(2명)')).toHaveClass('sr-only')
+    })
 })
 
 describe('CohortTable', () => {

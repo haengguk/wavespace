@@ -21,9 +21,9 @@ const dig = (patch = {}) => ({
     funnel: { fromWeek: '2026-12-07', toWeek: '2026-12-14', received: 4, opened: 3, judged: 2, saved: 1, rated: 1 },
     actions: { save: points([0, 0, 0, 0, 0, 1]), skip: points([0, 0, 0, 0, 1, 1]), rate: points([0, 0, 1]) },
     sources: [
-        { source: 'CHART', total: 2, saved: 1 },
-        { source: 'FRIEND_RATING', total: 1, saved: 0 },
-        { source: 'SIMILAR_ARTIST', total: 1, saved: 0 },
+        { source: 'CHART', total: 2, saved: 1, users: 2 },
+        { source: 'FRIEND_RATING', total: 1, saved: 0, users: 1 },
+        { source: 'SIMILAR_ARTIST', total: 1, saved: 0, users: 1 },
     ],
     createdBy: { batch: 2, open: 1, home: 1 },
     ...patch,
@@ -64,8 +64,8 @@ describe('AdminDigPage', () => {
     })
 
     it('판단 구성과 출처별 담음률을 보이고 출처가 여섯 곳을 넘으면 나머지는 기타로 묶는다', async () => {
-        const sources = ['CHART', 'FRIEND_RATING', 'SIMILAR_ARTIST', 'GENRE_TOP', 'TASTE_NEIGHBOR', 'LABEL_MATE', 'FAN_RATING']
-            .map((source, index) => ({ source, total: 20 - index * 2, saved: Math.floor((20 - index * 2) / 3) }))
+        const sources = ['CHART', 'FRIEND_RATING', 'SIMILAR_ARTIST', 'GENRE_TOP', 'TASTE_NEIGHBOR', 'KNOWN_ARTIST', 'FAN_RATING']
+            .map((source, index) => ({ source, total: 20 - index * 2, saved: Math.floor((20 - index * 2) / 3), users: 3 }))
         api.get.mockResolvedValue({ data: dig({ sources }) })
         renderWithProviders(<AdminDigPage />, { route: '/admin/dig', user: ADMIN })
 
@@ -73,8 +73,9 @@ describe('AdminDigPage', () => {
         expect(within(judgements).getByText('판단 중 넘김 2/4')).toBeInTheDocument()
         const labels = within(judgements).getAllByRole('listitem').map((item) => item.querySelector('span')?.textContent)
         expect(labels).toEqual(expect.arrayContaining(['차트', '친구 평가', '비슷한 아티스트', '장르 인기곡', '취향 이웃', '기타']))
-        // 기타 = 같은 레이블 10건 중 3건 + 팬 평가 8건 중 2건
+        // 기타 = 아는 아티스트 10건 중 3건 + 팬 평가 8건 중 2건. 합친 줄에는 인원을 적지 않음
         expect(within(judgements).getByText('18건 중 5건')).toBeInTheDocument()
+        expect(within(judgements).getByText('20건 중 6건 · 3명')).toBeInTheDocument()
     })
 
     it('비슷한 아티스트는 담기에서 온 카드와 평가에서 온 카드의 담음률을 나눠 보인다', async () => {

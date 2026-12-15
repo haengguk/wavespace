@@ -16,6 +16,7 @@ export const JOB_LABELS = {
     RELEASE_SYNC: '신보 수집',
     ARTIST_IMAGE_SYNC: '아티스트 사진 수집',
     DIG_POOL_SYNC: '디깅 대표곡 수집',
+    CATALOG_EXPAND: '곡 풀 확장',
     CONCERT_SYNC: '공연 동기화',
     WEEKLY_DIG: '주간 디깅 생성',
     TASTE_NEIGHBOR_SYNC: '취향 이웃 계산',
@@ -36,12 +37,13 @@ export const DIG_SOURCE_LABELS = {
     GENRE_CATALOG: '같은 장르',
     CHART: '차트',
     LABEL_MATE: '같은 레이블',
+    SUBGENRE_ARTIST: '같은 하위 장르',
     FAN_RATING: '팬 평가',
     TASTE_NEIGHBOR: '취향 이웃',
     CONCERT_ARTIST: '공연 아티스트',
 }
 
-// 비슷한 아티스트 카드가 무엇에서 출발했는지. 담음률 목록은 이 순서로 붙여 둠
+// 비슷한 아티스트·같은 레이블·같은 장르 카드가 무엇에서 출발했는지. 담음률 목록은 이 순서로 붙여 둠
 export const DIG_SEED_GROUP_LABELS = {
     SAVED: '담기에서',
     RATED: '평가·최애 등에서',

@@ -152,7 +152,7 @@ export function SourcesCard({ data, className = '' }) {
         <ChartCard
             title="출처별 담음률"
             meta={items.length > 0 ? '판단 많은 순' : null}
-            note={items.length > 0 && `판단 ${PERCENT_FROM}건 전에는 담은 수/판단 수로 적습니다`}
+            note={items.length > 0 && `판단 ${PERCENT_FROM}건 전에는 담은 수/판단 수로 적습니다. 인원은 판단한 회원 수입니다`}
             table={false}
             className={className}
         >
