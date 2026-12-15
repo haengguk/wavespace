@@ -65,8 +65,8 @@ function DigPlay({ deck, hintId, total }) {
                 <DigDeck deck={deck} hintId={hintId} />
                 <p id={hintId} className="sr-only">왼쪽 화살표는 넘기기, 오른쪽 화살표는 담기, 백스페이스는 되돌리기입니다.</p>
             </div>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-                <button type="button" onClick={() => decide('left')} className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-base font-bold">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2 max-[389px]:gap-1.5">
+                <button type="button" onClick={() => decide('left')} className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-base font-bold max-[389px]:px-3.5">
                     <X aria-hidden="true" className="size-[18px]" strokeWidth={2.5} />
                     넘기기
                 </button>
@@ -74,12 +74,12 @@ function DigPlay({ deck, hintId, total }) {
                     type="button"
                     onClick={undo}
                     disabled={history.length === 0}
-                    className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-4 text-base font-bold disabled:opacity-40"
+                    className="lv-press lv-fill lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-4 text-base font-bold disabled:opacity-40 max-[389px]:px-3.5"
                 >
                     <Undo2 aria-hidden="true" className="size-[18px]" strokeWidth={2.25} />
                     되돌리기
                 </button>
-                <button type="button" onClick={() => decide('right')} className="lv-press lv-btn lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-base font-bold">
+                <button type="button" onClick={() => decide('right')} className="lv-press lv-btn lv-focus inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-base font-bold max-[389px]:px-3.5">
                     <Plus aria-hidden="true" className="size-[18px]" strokeWidth={2.5} />
                     담기
                 </button>
