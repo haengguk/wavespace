@@ -1,3 +1,4 @@
+import { genreLabel } from '../../utils/genreLabel'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { formatRating } from '../../utils/rating'
 
@@ -66,21 +67,22 @@ function peopleParts(reason, prefix) {
 
 function reasonText(card, picked) {
     const reason = card.reason || {}
-    const genre = picked ? reason.genreLabel : `선호 장르 ${reason.genreLabel}`
+    const name = genreLabel(reason.genreLabel)
+    const genre = picked ? name : `선호 장르 ${name}`
     switch (card.source) {
         case 'SIMILAR_ARTIST':
             return reason.seedArtist ? `${withAndParticle(seedPhrase(reason))} 비슷한 아티스트` : ''
         case 'KNOWN_ARTIST':
             return reason.seedArtist ? `${seedPhrase(reason)}의 다른 곡` : ''
         case 'GENRE_TOP':
-            return reason.genreLabel ? `${genre} 인기곡` : ''
+            return name ? `${genre} 인기곡` : ''
         case 'GENRE_CHART':
-            return reason.genreLabel ? `${genre} 차트 곡` : '차트에 있는 곡'
+            return name ? `${genre} 차트 곡` : '차트에 있는 곡'
         case 'GENRE_CATALOG':
-            if (!reason.genreLabel) return ''
+            if (!name) return ''
             return reason.seedArtist
-                ? `${withAndParticle(reason.seedArtist.name)} 같은 장르(${reason.genreLabel})`
-                : `${reason.genreLabel} 장르 곡`
+                ? `${withAndParticle(reason.seedArtist.name)} 같은 장르(${name})`
+                : `${name} 장르 곡`
         case 'CHART':
             return '지금 차트에 있는 곡'
         case 'LABEL_MATE': {

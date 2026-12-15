@@ -2,6 +2,7 @@ import LandingCover from './LandingCover'
 import PreviewButton from './PreviewButton'
 import { subjectLine } from './landingData'
 import { VISIBLE } from './useDigDeck'
+import { genreLabel } from '../../utils/genreLabel'
 
 // 뒤 카드는 앞 카드를 끈 만큼(--drag-p) 한 칸 앞자리로 다가옴(실제 디깅 덱과 같은 식)
 const stackTransform = (depth) => (
@@ -27,7 +28,7 @@ function Stamp({ dir, leaving = false }) {
 }
 
 function Card({ track, front }) {
-    const meta = [track.genre, track.releaseYear].filter(Boolean).join(' · ')
+    const meta = [genreLabel(track.genre), track.releaseYear].filter(Boolean).join(' · ')
     return (
         <article
             aria-label={front ? subjectLine(track) : undefined}
