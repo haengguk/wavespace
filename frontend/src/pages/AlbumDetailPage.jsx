@@ -9,6 +9,8 @@ import { toPreviewQueue, usePlayer } from '../context/playerState'
 import { useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useResumeRating from '../hooks/useResumeRating'
+import { rateLoginState } from '../utils/resumeRating'
 import {
     ActionSheet,
     AvatarStack,
@@ -159,6 +161,10 @@ export default function AlbumDetailPage() {
 
     // 로그인 후 이 앨범으로 돌아오도록 현재 위치를 넘김
     const requireLogin = () => navigate('/login', { state: { from: location } })
+    // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
+    const requireRateLogin = (rating) => navigate('/login', {
+        state: rateLoginState(location, { title: splitReleaseName(data?.title ?? '').title, cover: data?.imageUrl }, rating),
+    })
 
     const changeTab = (key) => {
         if (key !== 'reviews') setRatingFilter(null)
@@ -181,15 +187,19 @@ export default function AlbumDetailPage() {
         list.reload()
     }
 
-    const openReviewDialog = () => {
-        if (!user) {
-            requireLogin()
-            return
-        }
+    // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
+    const showReviewDialog = (rating = 0) => {
         setDialog(myReview
-            ? { mode: 'edit', review: myReview, allowListen: !hasReviewText(myReview) && listenCount === 0 }
-            : { mode: 'create' })
+            ? { mode: 'edit', review: myReview, allowListen: !hasReviewText(myReview) && !status.data?.listenCount, rating }
+            : { mode: 'create', rating })
     }
+
+    const openReviewDialog = () => {
+        if (user) showReviewDialog()
+        else requireRateLogin()
+    }
+
+    useResumeRating(Boolean(user) && Boolean(data) && status.state !== 'loading', showReviewDialog)
 
     // 모달이 닫힌 뒤에 띄워야 배경막 아래에 가려지지 않음
     const showPendingToast = () => {
@@ -235,7 +245,7 @@ export default function AlbumDetailPage() {
     // 히어로 별 클릭 즉시 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
     const handleQuickRate = async (rating) => {
         if (!user) {
-            requireLogin()
+            requireRateLogin(rating)
             return false
         }
         if (quickRatingBusy) return false
@@ -810,7 +820,7 @@ export default function AlbumDetailPage() {
                         sub: [data.artist, releaseKind || '앨범', year].filter(Boolean).join(' · '),
                     }}
                     placeholder="이 앨범에 대한 생각을 남겨 주세요."
-                    initialRating={Number(dialog.review?.rating) || 0}
+                    initialRating={dialog.rating || Number(dialog.review?.rating) || 0}
                     initialHeadline={dialog.review?.headline || ''}
                     initialComment={dialog.review?.comment || ''}
                     submitLabel={dialog.mode === 'edit' && !dialog.allowListen ? '저장' : '평가 등록'}

@@ -5,9 +5,11 @@ import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { usePagedList } from '../../hooks/usePagedList'
+import useResumeRating from '../../hooks/useResumeRating'
 import { logError } from '../../utils/logError'
 import { undoQuickRating } from '../../utils/quickRatingUndo'
 import { formatRating } from '../../utils/rating'
+import { rateLoginState } from '../../utils/resumeRating'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
 import { ReviewCard, ReviewDialog } from '../ui'
@@ -52,6 +54,10 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
 
     // 로그인 후 이 아티스트 화면으로 복귀
     const requireLogin = () => navigate('/login', { state: { from: location } })
+    // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
+    const requireRateLogin = (rating) => navigate('/login', {
+        state: rateLoginState(location, { title: artistName, photo: artistImage, shape: 'round' }, rating),
+    })
 
     const refreshAll = () => {
         ratings.retry()
@@ -59,14 +65,18 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         list.reload()
     }
 
-    const openDialog = () => {
-        if (!user) {
-            requireLogin()
-            return
-        }
+    // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
+    const showDialog = (rating = 0) => {
         if (!base) return
-        setDialog(myReview ? { mode: 'edit', review: myReview } : { mode: 'create' })
+        setDialog(myReview ? { mode: 'edit', review: myReview, rating } : { mode: 'create', rating })
     }
+
+    const openDialog = () => {
+        if (user) showDialog()
+        else requireRateLogin()
+    }
+
+    useResumeRating(Boolean(user) && Boolean(base) && ratings.state !== 'loading', showDialog)
 
     // 모달이 닫힌 뒤에 띄워야 배경막 아래에 가려지지 않음
     const showPendingToast = () => {
@@ -103,7 +113,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     // 히어로 별 클릭 즉시 아티스트 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
     const handleQuickRate = async (rating) => {
         if (!user) {
-            requireLogin()
+            requireRateLogin(rating)
             return false
         }
         if (!base || quickRatingBusy) return false
@@ -229,7 +239,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
                 sub: '아티스트',
             }}
             placeholder="이 아티스트에 대한 생각을 남겨 주세요."
-            initialRating={Number(dialog.review?.rating) || 0}
+            initialRating={dialog.rating || Number(dialog.review?.rating) || 0}
             initialHeadline={dialog.review?.headline || ''}
             initialComment={dialog.review?.comment || ''}
             submitLabel={dialog.mode === 'edit' ? '저장' : '평가 등록'}

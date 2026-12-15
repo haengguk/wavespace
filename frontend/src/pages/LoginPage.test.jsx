@@ -1,10 +1,12 @@
 import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import useSocialProviders from '../hooks/useSocialProviders'
 import { renderWithProviders } from '../test/render'
 import LoginPage from './LoginPage'
 
-vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() }, apiOrigin: 'http://api.test' }))
+vi.mock('../hooks/useSocialProviders', () => ({ default: vi.fn(() => []) }))
 
 const httpError = (status, extra = {}) => ({ response: { status, data: {}, headers: {}, ...extra } })
 
@@ -18,8 +20,8 @@ describe('LoginPage', () => {
     beforeEach(() => {
         api.get.mockReset()
         api.post.mockReset()
-        // 소셜 로그인 제공자 목록. 비어 있으면 아이디 로그인만 보임
-        api.get.mockResolvedValue({ data: [] })
+        // 비어 있으면 아이디 로그인만 보임
+        useSocialProviders.mockReturnValue([])
     })
 
     it('로고는 전역 머리에만 두고, 아래 가입 전환 링크는 문장 흐름 그대로 눌림 높이 44px', async () => {
@@ -67,6 +69,36 @@ describe('LoginPage', () => {
         expect(context.login).toHaveBeenCalledWith(auth)
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/reviews'))
         expect(getLocation().search).toBe('?order=latest')
+    })
+
+    it('평가하려다 왔으면 무엇을 이어서 하는지 보이고, 로그인하면 고른 별점을 돌아갈 화면에 넘김', async () => {
+        useSocialProviders.mockReturnValue(['google'])
+        api.post.mockResolvedValue({ data: { accessToken: 'token', expiresIn: 900, user: { id: 1, username: 'listener', onboardingCompleted: true } } })
+        const { events, getLocation } = renderWithProviders(<LoginPage />, {
+            route: { pathname: '/login', state: {
+                from: { pathname: '/songs/1001', search: '', hash: '', state: { backLabel: '순위' } },
+                resume: { title: 'Karma Police', cover: null, rating: 4.5 },
+            } },
+        })
+
+        expect(screen.getByText('Karma Police')).toBeInTheDocument()
+        expect(screen.getByText('로그인하면 4.5점 평가를 이어서 할 수 있습니다.')).toBeInTheDocument()
+        // 페이지를 떠나는 소셜 로그인은 돌아올 주소에 별점을 실음
+        expect(new URL(screen.getByRole('link', { name: '구글 로그인' }).href).searchParams.get('redirect')).toBe('/songs/1001?rate=4.5')
+
+        await submit(events)
+        await vi.waitFor(() => expect(getLocation().pathname).toBe('/songs/1001'))
+        expect(getLocation().state).toEqual({ backLabel: '순위', resumeRating: 4.5 })
+    })
+
+    it('별점 없이 평가 단추로 왔으면 별점 없이 안내하고, 다른 일로 왔으면 안내 줄이 없음', () => {
+        const from = { pathname: '/songs/1001', search: '', hash: '' }
+        const { unmount } = renderWithProviders(<LoginPage />, { route: { pathname: '/login', state: { from, resume: { title: 'Karma Police', rating: 0 } } } })
+        expect(screen.getByText('로그인하면 평가를 이어서 할 수 있습니다.')).toBeInTheDocument()
+        unmount()
+
+        renderWithProviders(<LoginPage />, { route: { pathname: '/login', state: { from } } })
+        expect(screen.queryByText(/이어서 할 수 있습니다/)).toBeNull()
     })
 
     it('온보딩을 마치지 않은 계정은 온보딩 첫 단계로 보냄', async () => {

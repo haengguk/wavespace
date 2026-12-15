@@ -190,7 +190,38 @@ describe('SongDetailPage', () => {
         await events.click(within(ratingGroup).getByRole('radio', { name: '3.5점' }))
 
         expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from.pathname).toBe('/songs/1001')
+        expect(getLocation().state.resume).toEqual({ title: 'Yellow', cover: 'https://example.test/cover.jpg', rating: 3.5 })
         expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['이동 상태', { pathname: '/songs/1001', state: { backLabel: '순위', resumeRating: 3.5 } }, { backLabel: '순위' }],
+        ['돌아온 주소', '/songs/1001?rate=3.5', {}],
+    ])('로그인하고 돌아오면 %s의 별점을 평가 창에 채워 열고 저장은 하지 않음', async (_name, route, state) => {
+        mockSongApi()
+        const { events, getLocation } = renderSong({ route, user: { id: 1, username: 'me' } })
+
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
+        expect(dialog.getByRole('radio', { name: '3.5점' })).toBeChecked()
+        expect(api.post).not.toHaveBeenCalled()
+        // 새로고침이나 뒤로 가기로 다시 열리지 않음
+        await waitFor(() => expect(getLocation().state).toEqual(state))
+        expect(getLocation().search).toBe('')
+
+        await events.click(dialog.getByRole('button', { name: '닫기' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('돌아왔을 때 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움', async () => {
+        mockSongApi({ '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview: { id: 9, rating: 2, headline: '', comment: '예전 감상' }, listenCount: 1 } } })
+        renderSong({ route: { pathname: '/songs/1001', state: { resumeRating: 4 } }, user: { id: 1, username: 'me' } })
+
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('heading', { name: '평가 수정' })).toBeInTheDocument()
+        expect(dialog.getByRole('radio', { name: '4점' })).toBeChecked()
+        expect(dialog.getByDisplayValue('예전 감상')).toBeInTheDocument()
     })
 })
 

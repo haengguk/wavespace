@@ -201,6 +201,18 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(within(ratingGroup).getByRole('radio', { name: '5점' })).not.toBeChecked()
     })
 
+    it('로그인하고 돌아오면 고른 별점을 평가 창에 채워 엶', async () => {
+        mockApi()
+        renderArtist('가수 이어하기', {
+            route: { pathname: `/artists/${encodeURIComponent('가수 이어하기')}`, state: { resumeRating: 2.5 } },
+            user: { username: 'me' },
+        })
+
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('radio', { name: '2.5점' })).toBeChecked()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
     it('비로그인으로 내 평점 별을 누르면 로그인 화면으로 이동', async () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 비로그인별점')

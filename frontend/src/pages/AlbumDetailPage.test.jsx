@@ -205,6 +205,15 @@ describe('AlbumDetailPage', () => {
         expect(api.post).not.toHaveBeenCalled()
     })
 
+    it('로그인하고 돌아오면 고른 별점을 평가 창에 채워 엶', async () => {
+        mockAlbumApi()
+        renderAlbum({ route: { pathname: '/albums/2001', state: { resumeRating: 4.5 } }, user: { id: 1, username: 'me' } })
+
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('radio', { name: '4.5점' })).toBeChecked()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
     it('동작은 곡 상세처럼 머리의 둥근 단추로, 들은 날·링크 복사는 동작 더 보기 시트로 엶', async () => {
         mockAlbumApi()
         const { events } = renderAlbum()

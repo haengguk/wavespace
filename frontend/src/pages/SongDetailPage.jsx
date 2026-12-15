@@ -54,6 +54,8 @@ import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useResumeRating from '../hooks/useResumeRating'
+import { rateLoginState } from '../utils/resumeRating'
 import { genreLabel } from '../utils/genreLabel'
 
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
@@ -207,6 +209,10 @@ export default function SongDetailPage() {
 
     // 로그인 후 이 곡으로 돌아오도록 현재 위치를 넘긴다.
     const requireLogin = () => navigate('/login', { state: { from: location } })
+    // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
+    const requireRateLogin = (rating) => navigate('/login', {
+        state: rateLoginState(location, { title: songInfo?.trackName, cover: songInfo?.artworkUrl100 }, rating),
+    })
 
     const refreshSummary = async (songId) => {
         try {
@@ -466,21 +472,26 @@ export default function SongDetailPage() {
         }
     }
 
-    const openReviewDialog = () => {
-        if (!user) {
-            requireLogin()
-            return
-        }
+    // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
+    const showReviewDialog = (rating = 0) => {
         if (status.myReview) {
             setDialog({
                 mode: 'edit',
                 review: status.myReview,
                 allowListen: !hasReviewText(status.myReview) && status.listenCount === 0,
+                rating,
             })
             return
         }
-        setDialog({ mode: 'create' })
+        setDialog({ mode: 'create', rating })
     }
+
+    const openReviewDialog = () => {
+        if (user) showReviewDialog()
+        else requireRateLogin()
+    }
+
+    useResumeRating(Boolean(user) && Boolean(songInfo) && !songLoading && !songLoadError && !statusPending, showReviewDialog)
 
     const submitNewReview = async (rating, comment, listen, headline) => {
         if (status.reviewed) return '이미 이 곡을 평가했습니다.'
@@ -569,7 +580,7 @@ export default function SongDetailPage() {
     // 히어로 별 클릭 즉시 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
     const handleQuickRate = async (rating) => {
         if (!user) {
-            requireLogin()
+            requireRateLogin(rating)
             return false
         }
         if (quickRatingBusy || !songInfo) return false
@@ -1223,7 +1234,7 @@ export default function SongDetailPage() {
                         sub: [songInfo.artistName, '곡', formatYear(songInfo.releaseDate)].filter(Boolean).join(' · '),
                     }}
                     placeholder="이 곡에 대한 생각을 남겨 주세요."
-                    initialRating={Number(dialog.review?.rating) || 0}
+                    initialRating={dialog.rating || Number(dialog.review?.rating) || 0}
                     initialHeadline={dialog.review?.headline || ''}
                     initialComment={dialog.review?.comment || ''}
                     submitLabel={dialog.mode === 'edit' && !dialog.allowListen ? '저장' : '평가 등록'}
