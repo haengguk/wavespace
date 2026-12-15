@@ -23,13 +23,16 @@ import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistNames;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -80,12 +83,15 @@ public class DigFeedbackService {
     private final DigSessionProperties sessionProperties;
     private final TasteProperties tasteProperties;
     private final Clock clock;
+    private final TransactionTemplate transactionTemplate;
+    private final ArtistDigTrackOnDemandService digTrackOnDemand;
 
     public DigFeedbackService(DigFeedbackRepository feedbackRepository, SongRepository songRepository,
             ArtistRepository artistRepository, ReviewRepository reviewRepository, FollowRepository followRepository,
             ListenLaterRepository listenLaterRepository, DigCandidateRepository candidateRepository,
             TasteMatchRepository tasteMatchRepository, DigSessionProperties sessionProperties,
-            TasteProperties tasteProperties, Clock clock) {
+            TasteProperties tasteProperties, Clock clock, TransactionTemplate transactionTemplate,
+            ArtistDigTrackOnDemandService digTrackOnDemand) {
         this.feedbackRepository = feedbackRepository;
         this.songRepository = songRepository;
         this.artistRepository = artistRepository;
@@ -97,11 +103,23 @@ public class DigFeedbackService {
         this.sessionProperties = sessionProperties;
         this.tasteProperties = tasteProperties;
         this.clock = clock;
+        this.transactionTemplate = transactionTemplate;
+        this.digTrackOnDemand = digTrackOnDemand;
+    }
+
+    // 담은 곡의 아티스트는 다음 판에 바로 쓰도록 주변 곡 수집을 요청. 저장이 되돌려졌는데 수집만 도는 일이 없게
+    // 저장만 트랜잭션으로 묶고 커밋한 뒤 요청
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public DigFeedbackResponseDto save(Long userId, Long itunesTrackId, DigFeedbackRequestDto request) {
+        Song song = transactionTemplate.execute(status -> saveFeedback(userId, itunesTrackId, request));
+        if (request.action() == DigAction.SAVE) {
+            digTrackOnDemand.requestInBackground(song.getItunesArtistId(), song.getArtist());
+        }
+        return new DigFeedbackResponseDto(itunesTrackId, request.action());
     }
 
     // 같은 곡을 다시 판단하면 판단·출처·판단 시각을 덮어씀. 넘긴 곡이 다시 후보가 되는 90일은 이 시각부터
-    @Transactional
-    public DigFeedbackResponseDto save(Long userId, Long itunesTrackId, DigFeedbackRequestDto request) {
+    private Song saveFeedback(Long userId, Long itunesTrackId, DigFeedbackRequestDto request) {
         Song song = songRepository.findByItunesTrackId(itunesTrackId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 곡이 없습니다."));
         DigAction action = request.action();
@@ -114,7 +132,7 @@ public class DigFeedbackService {
                 origin.source() == null ? null : origin.source().name(), origin.seedArtistId(),
                 origin.seedKind() == null ? null : origin.seedKind().name(), origin.viaUserId(), origin.viaListId(),
                 LocalDateTime.now(clock));
-        return new DigFeedbackResponseDto(itunesTrackId, action);
+        return song;
     }
 
     // 판단이 없으면 그대로 성공. 평가는 리뷰와 함께 남아야 해서 지우지 않음

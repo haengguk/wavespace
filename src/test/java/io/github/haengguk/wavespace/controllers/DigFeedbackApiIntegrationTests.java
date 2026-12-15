@@ -1,26 +1,41 @@
 package io.github.haengguk.wavespace.controllers;
 
 import io.github.haengguk.wavespace.config.JwtUtil;
+import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
+import io.github.haengguk.wavespace.models.DigAction;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.services.DigFeedbackService;
 import io.github.haengguk.wavespace.services.WithdrawalService;
+import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -45,6 +60,10 @@ class DigFeedbackApiIntegrationTests {
     private WithdrawalService withdrawalService;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private DigFeedbackService feedbackService;
+    @MockitoBean
+    private ArtistDigTrackOnDemandService digTrackOnDemand;
 
     private final List<Long> createdUsers = new ArrayList<>();
 
@@ -83,6 +102,50 @@ class DigFeedbackApiIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dig_feedback WHERE user_id = ?", Integer.class,
                 me.getId())).isEqualTo(1);
         assertThat(listenLaterCount(me, song)).isZero();
+    }
+
+    @Test
+    void 담으면_저장을_커밋한_뒤_그_아티스트의_수집을_뒷줄에_요청한다() throws Exception {
+        User me = user("dig-collect");
+        long itunesArtistId = IDS.incrementAndGet();
+        long song = song(itunesArtistId);
+        String artistName = jdbc.queryForObject("SELECT artist FROM songs WHERE id = ?", String.class, song);
+        AtomicBoolean transactionActive = new AtomicBoolean(true);
+        AtomicInteger savedRows = new AtomicInteger();
+        when(digTrackOnDemand.requestInBackground(itunesArtistId, artistName)).thenAnswer(invocation -> {
+            transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+            savedRows.set(feedbackCount(me, song));
+            return true;
+        });
+
+        judge(me, trackIdOf(song), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+
+        verify(digTrackOnDemand).requestInBackground(itunesArtistId, artistName);
+        assertThat(transactionActive).isFalse();
+        assertThat(savedRows).hasValue(1);
+
+        // 담은 곡 목록에서 되돌려 다시 담는 것도 같은 경로
+        judge(me, trackIdOf(song), "{\"action\":\"SKIP\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(song), "{\"action\":\"SAVE\"}").andExpect(status().isOk());
+        verify(digTrackOnDemand, times(2)).requestInBackground(itunesArtistId, artistName);
+        verifyNoMoreInteractions(digTrackOnDemand);
+    }
+
+    @Test
+    void 넘기기와_평가와_저장하지_못한_담기는_수집을_요청하지_않는다() throws Exception {
+        User me = user("dig-no-collect");
+        long song = song(IDS.incrementAndGet());
+        review(me, song, 9);
+
+        judge(me, trackIdOf(song), "{\"action\":\"SKIP\"}").andExpect(status().isOk());
+        judge(me, trackIdOf(song), "{\"action\":\"RATE\"}").andExpect(status().isOk());
+        judge(me, IDS.incrementAndGet(), "{\"action\":\"SAVE\"}").andExpect(status().isNotFound());
+        // 없는 사용자라 외래 키에 걸려 저장이 되돌려짐
+        assertThatThrownBy(() -> feedbackService.save(-1L, trackIdOf(song),
+                new DigFeedbackRequestDto(DigAction.SAVE, null, null, null, null, null)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        verifyNoInteractions(digTrackOnDemand);
     }
 
     @Test
