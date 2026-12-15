@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useApiData } from '../../hooks/useApiData'
 import SongPreviewButton from '../artist/SongPreviewButton'
+import MoreLink from '../content/MoreLink'
 import { CoverArt, Skeleton } from '../ui'
 
 const SONGS_URL = '/api/songs/popular?size=5'
@@ -16,7 +17,7 @@ function Section({ title, to, state, empty, children }) {
         <section className="py-6 first:pt-5">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-title font-bold tracking-[-0.01em] text-mb-text">{title}</h2>
-                {to && <Link to={to} className="rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline">모두 보기</Link>}
+                {to && <MoreLink to={to} title={title} />}
             </div>
             {state === 'loading'
                 ? <Skeleton count={3} height={40} containerClassName="flex flex-col gap-2" borderRadius={8} />
