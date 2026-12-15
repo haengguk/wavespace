@@ -385,21 +385,31 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 ### CSP 보고 단계와 차단 전환
 
-`frontend/public/_headers`의 CSP는 `Content-Security-Policy-Report-Only`로 시작한다. 브라우저가 허용 목록 밖의 리소스를
-콘솔에 기록만 하고 막지는 않는 단계다. 목록에서 빠진 주소가 있어도 운영 화면은 깨지지 않는다.
+`frontend/public/_headers`의 CSP는 두 줄이다.
+
+- `Content-Security-Policy`: 배포하면 바로 막는다. 스크립트 출처(`script-src`)와 자원 주소를 타지 않는 `frame-ancestors`·
+  `base-uri`·`form-action`·`object-src`만 있다.
+- `Content-Security-Policy-Report-Only`: 이미지·음원·요청 주소까지 담은 전체 정책이다. 허용 목록 밖의 리소스를 콘솔에
+  기록만 하고 막지는 않으므로 목록에서 빠진 주소가 있어도 운영 화면은 깨지지 않는다.
+
+이미지는 외부 호스트가 예고 없이 바뀐다. 2026-12-15 로컬 점검에서 위키미디어 사진이 `thumb.wikimedia.org`로 이동하도록 바뀐
+것이 드러났다. 그래서 이미지·음원·요청 주소는 아래 순서로 운영에서 확인한 뒤에 막는다.
 
 1. 보고 단계로 배포한 뒤 브라우저 개발자 도구 콘솔을 켜고 다음 화면을 차례로 연다.
    첫 화면, 로그인·회원가입, 음악 찾기(곡·앨범·아티스트·장르), 곡 상세(미리듣기 재생, 연결된 영상), 앨범·아티스트 상세,
    리뷰·리스트·회원·커뮤니티 목록, 공연 목록·상세, 프로필 사진·리스트 배너가 있는 화면, 개인정보처리방침.
-2. 콘솔에 `[Report Only]`로 시작하는 CSP 위반이 없으면 `_headers`의 헤더 이름을 `Content-Security-Policy`로 바꿔 배포한다.
+2. 콘솔에 `[Report Only]`로 시작하는 CSP 위반이 없으면 `_headers`의 강제 줄을 지우고 Report-Only 줄의 헤더 이름을
+   `Content-Security-Policy`로 바꿔 배포한다. `securityHeaders.test.js`의 두 정책 비교도 한 정책에 맞춰 고친다.
    위반이 있으면 그 주소가 정상 리소스인지 확인하고 해당 지시어(`img-src`, `media-src` 등)에 추가한 뒤 1부터 다시 한다.
-3. 전환 뒤에도 같은 화면을 한 번 더 열어 이미지·미리듣기·영상이 나오는지 확인한다. 문제가 생기면 헤더 이름을
-   `Content-Security-Policy-Report-Only`로 되돌려 배포한다.
+3. 전환 뒤에도 같은 화면을 한 번 더 열어 이미지·미리듣기·영상이 나오는지 확인한다. 문제가 생기면 전환 전의
+   두 줄로 되돌려 배포한다.
 
 - Cloudflare Web Analytics처럼 Pages가 스크립트를 주입하는 기능을 켜면 그 주소도 `script-src`·`connect-src`에 넣어야 한다.
 - `index.html`의 인라인 스크립트를 고치면 `script-src`의 `sha256-` 값도 바꿔야 한다. 어긋나면
   `frontend/src/utils/securityHeaders.test.js`가 실패한다.
-- `_headers`는 한 줄 2,000자 제한이 있고, Pages Functions가 만든 응답에는 적용되지 않는다.
+- `_headers`는 한 줄 2,000자 제한이 있고, Pages Functions가 만든 응답에는 적용되지 않는다. 상세 화면(곡·앨범·아티스트·리뷰·
+  리스트·회원·글·공연·세트리스트)은 함수가 정적 응답을 받아 메타 태그만 바꿔 돌려주므로, 배포 뒤 `curl -sI https://wavespace.site/songs/1`로
+  `content-security-policy`가 붙는지 확인한다. 없으면 `functions/_lib/handler.js`에서 직접 넣는다.
 
 ## 13. 감시와 알림
 

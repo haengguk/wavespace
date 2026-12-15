@@ -12,6 +12,9 @@ const FONTS_DIR = resolve(cwd(), 'public/fonts')
 
 const headerLine = (name) => HEADERS.split('\n').find((line) => line.trim().startsWith(`${name}:`))
 
+const policyOf = (name) => Object.fromEntries(headerLine(name).split(`${name}:`)[1].split(';')
+    .map((part) => part.trim().split(/\s+/)).map(([key, ...values]) => [key, values.join(' ')]))
+
 // 경로 줄과 그 아래 들여 쓴 헤더 줄을 규칙 단위로 묶음
 const headerRules = () => {
     const rules = []
@@ -27,14 +30,27 @@ const inlineScripts = [...INDEX_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].
 
 describe('Cloudflare Pages 보안 헤더', () => {
     it('index.html 인라인 스크립트마다 CSP script-src에 같은 해시가 있음', () => {
-        const csp = headerLine('Content-Security-Policy-Report-Only')
-        const scriptSrc = csp.split(';').find((part) => part.trim().startsWith('script-src'))
+        const policies = ['Content-Security-Policy', 'Content-Security-Policy-Report-Only'].map(policyOf)
 
         expect(inlineScripts.length).toBeGreaterThan(0)
         for (const script of inlineScripts) {
             const hash = createHash('sha256').update(script, 'utf8').digest('base64')
-            expect(scriptSrc).toContain(`'sha256-${hash}'`)
+            for (const policy of policies) expect(policy['script-src']).toContain(`'sha256-${hash}'`)
         }
+    })
+
+    it('강제 정책은 스크립트와 자원 주소를 타지 않는 지시어뿐이고 보고 정책에도 같은 값', () => {
+        const enforced = policyOf('Content-Security-Policy')
+
+        expect(Object.keys(enforced).sort()).toEqual(['base-uri', 'form-action', 'frame-ancestors', 'object-src', 'script-src'])
+        expect(enforced['script-src']).not.toMatch(/unsafe-|\*/)
+        expect(policyOf('Content-Security-Policy-Report-Only')).toMatchObject(enforced)
+    })
+
+    it('위키미디어 사진이 옮겨 가는 호스트까지 img-src에 있음', () => {
+        const hosts = policyOf('Content-Security-Policy-Report-Only')['img-src'].split(' ')
+
+        expect(hosts).toEqual(expect.arrayContaining(['https://commons.wikimedia.org', 'https://thumb.wikimedia.org', 'https://upload.wikimedia.org']))
     })
 
     it('Pages 한 줄 길이 제한(2,000자) 안', () => {
