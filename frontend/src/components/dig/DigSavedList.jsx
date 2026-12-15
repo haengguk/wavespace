@@ -31,8 +31,9 @@ function DigSavedRow({ item, removing, onRemove }) {
                 toast('나중에 듣기에도 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
             }
         } catch (error) {
-            logError('나중에 듣기를 바꾸지 못했습니다.', error)
-            toast(error.response?.data?.message || '나중에 듣기를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+            const failed = inListenLater ? '나중에 듣기에서 빼지 못했습니다.' : '나중에 듣기에 담지 못했습니다.'
+            logError(failed, error)
+            toast(error.response?.data?.message || `${failed} 잠시 후 다시 시도해 주세요.`, { tone: 'error' })
         } finally {
             setPending(false)
         }
@@ -154,7 +155,7 @@ export default function DigSavedList() {
         return (
             <div className="flex items-center gap-2">
                 <ErrorNotice>담은 곡을 불러오지 못했습니다.</ErrorNotice>
-                <Button variant="ghost" className="h-11 px-3" onClick={list.reload}>다시 불러오기</Button>
+                <Button variant="ghost" className="h-11 px-3" onClick={list.reload}>다시 시도</Button>
             </div>
         )
     }
@@ -182,7 +183,7 @@ export default function DigSavedList() {
             {list.error && (
                 <div className="mt-4 flex items-center gap-2">
                     <ErrorNotice>목록을 더 불러오지 못했습니다.</ErrorNotice>
-                    <Button variant="ghost" className="h-11 px-3" onClick={list.loadMore}>다시 불러오기</Button>
+                    <Button variant="ghost" className="h-11 px-3" onClick={list.loadMore}>다시 시도</Button>
                 </div>
             )}
             {!list.last && !list.error && (
