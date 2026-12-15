@@ -44,9 +44,20 @@ describe('SocialLoginButtons', () => {
         expect(localStorage.getItem(COUNT_KEY)).toBe('2')
     })
 
-    it('켜진 제공자가 없으면 아무것도 그리지 않음', () => {
+    it('안내 한 줄은 목록을 받는 동안에도 같은 자리를 차지해 단추가 밀리지 않음', () => {
+        const note = '처음이어도 소셜 계정으로 바로 가입할 수 있습니다.'
+        useSocialProviders.mockReturnValue(null)
+        const { rerender } = render(<SocialLoginButtons redirect="/" note={note} />)
+        expect(screen.getByText(note)).toHaveClass('text-sm')
+
+        useSocialProviders.mockReturnValue(['google'])
+        rerender(<SocialLoginButtons redirect="/" note={note} />)
+        expect(screen.getByText(note).nextElementSibling).toContainElement(screen.getByRole('link', { name: '구글 로그인' }))
+    })
+
+    it('켜진 제공자가 없으면 안내까지 아무것도 그리지 않음', () => {
         useSocialProviders.mockReturnValue([])
-        const { container } = render(<SocialLoginButtons redirect="/" />)
+        const { container } = render(<SocialLoginButtons redirect="/" note="처음이어도 가입할 수 있습니다." />)
 
         expect(container).toBeEmptyDOMElement()
         expect(localStorage.getItem(COUNT_KEY)).toBe('0')

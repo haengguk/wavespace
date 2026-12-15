@@ -73,8 +73,9 @@ function Divider() {
 }
 
 // 켜진 제공자의 버튼과 "또는" 구분선. 켜진 제공자가 없으면 아무것도 그리지 않아 이메일 로그인만 남음.
-// 목록을 받는 동안에는 같은 높이의 자리를 먼저 잡아 아래 입력칸이 뒤늦게 밀려 내려가지 않도록 방지
-export default function SocialLoginButtons({ redirect }) {
+// 목록을 받는 동안에는 같은 높이의 자리를 먼저 잡아 아래 입력칸이 뒤늦게 밀려 내려가지 않도록 방지.
+// note는 단추 위 안내 한 줄(가입 화면). 단추가 없으면 함께 빠짐
+export default function SocialLoginButtons({ redirect, note }) {
     const providers = useSocialProviders()
     const [expected] = useState(readCount)
 
@@ -87,11 +88,15 @@ export default function SocialLoginButtons({ redirect }) {
         }
     }, [providers])
 
+    const noteLine = note ? <p className="mt-2 text-sm text-mb-text-2">{note}</p> : null
+    const listClass = `${note ? 'mt-4' : 'mt-5'} flex flex-col gap-2`
+
     if (!providers) {
         if (!expected) return null
         return (
             <div aria-hidden="true">
-                <div className="mt-5 flex flex-col gap-2">
+                {noteLine}
+                <div className={listClass}>
                     {Array.from({ length: expected }, (_, index) => (
                         <Skeleton key={index} height={48} borderRadius={12} inline containerClassName="flex" />
                     ))}
@@ -104,7 +109,8 @@ export default function SocialLoginButtons({ redirect }) {
 
     return (
         <>
-            <div className="mt-5 flex flex-col gap-2">
+            {noteLine}
+            <div className={listClass}>
                 {providers.map((provider) => {
                     const Button = BUTTONS[provider]
                     return <Button key={provider} href={socialStartUrl(provider, { redirect })} />

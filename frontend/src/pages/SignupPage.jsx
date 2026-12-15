@@ -142,7 +142,7 @@ export default function SignupPage() {
             title="회원가입"
             footer={<>이미 계정이 있으신가요? <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-semibold text-mb-accent-text hover:underline">로그인</Link></>}
         >
-            <SocialLoginButtons redirect="/" />
+            <SocialLoginButtons redirect="/" note="처음이어도 소셜 계정으로 바로 가입할 수 있습니다." />
             <form onSubmit={handleSubmit} className="mt-5" noValidate>
                 <label htmlFor="signup-loginId" className="block text-title font-semibold">아이디</label>
                 <input
