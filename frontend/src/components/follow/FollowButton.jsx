@@ -6,7 +6,8 @@ import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import Button from '../ui/Button'
 
-const FOLLOW_ERROR = '팔로우를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const FOLLOW_ERROR = '팔로우하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const UNFOLLOW_ERROR = '팔로우를 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 const NOT_FOUND = '탈퇴했거나 존재하지 않는 사용자입니다.'
 
 // emphasis "primary"는 영역의 주 동작, "quiet"는 목록 행 같은 반복 배치, "head"는 프로필의 색 머리 안.
@@ -48,7 +49,7 @@ export default function FollowButton({ userId, username, followed = false, onCha
             logError('팔로우를 바꾸지 못했습니다.', error)
             setCurrent(!next)
             onChange?.(!next)
-            toast(error.response?.status === 404 ? NOT_FOUND : FOLLOW_ERROR, { tone: 'error' })
+            toast(error.response?.status === 404 ? NOT_FOUND : next ? FOLLOW_ERROR : UNFOLLOW_ERROR, { tone: 'error' })
         } finally {
             busyRef.current = false
         }

@@ -35,7 +35,7 @@ export default function LogoutEverywhereDialog({ onConfirm, onCancel }) {
                 <h2 id="logout-all-title" className="text-xl font-semibold">모든 기기에서 로그아웃하시겠습니까?</h2>
                 <p id="logout-all-desc" className="mt-2 text-body leading-relaxed text-mb-text-2">
                     이 기기를 포함해 로그인한 모든 기기의 로그인 유지가 끊깁니다.
-                    다른 기기는 이미 받은 인증이 끝나는 최대 15분 안에 로그인 화면으로 돌아갑니다.
+                    다른 기기는 최대 15분 안에 로그아웃됩니다.
                 </p>
                 <ErrorNotice className="mt-3">{error}</ErrorNotice>
                 <div className="mt-5 flex justify-end gap-2">

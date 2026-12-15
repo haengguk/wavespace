@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
@@ -47,6 +47,20 @@ describe('ProfilePicks 편집 모드 토글', () => {
         await events.click(screen.getByRole('button', { name: '완료' }))
         expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Parachutes 바꾸기' })).toBeNull()
+    })
+
+    it('고르기 창 제목은 누른 단추와 같은 말로 추가·바꾸기를 구분', async () => {
+        const { events } = renderWithProviders(<Picks userId={1} editable />)
+
+        await events.click(await screen.findByRole('button', { name: '3번째 최애 추가' }))
+        const dialog = screen.getByRole('dialog', { name: '3번째 최애 추가' })
+        expect(within(dialog).getByText('최애에 추가할 앨범이나 곡을 찾아 주세요')).toBeInTheDocument()
+        await events.click(within(dialog).getByRole('button', { name: '닫기' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+        await events.click(screen.getByRole('button', { name: '편집' }))
+        await events.click(screen.getByRole('button', { name: 'Parachutes 바꾸기' }))
+        expect(screen.getByRole('dialog', { name: '1번째 최애 바꾸기' })).toBeInTheDocument()
     })
 
     it('다른 회원 프로필에서는 편집 단추를 노출하지 않음', async () => {

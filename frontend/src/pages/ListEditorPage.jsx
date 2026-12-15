@@ -525,7 +525,7 @@ function ListEditor({ listId }) {
 
                     {empty ? (
                         <div className="mt-3 border-y border-mb-border py-14 text-center">
-                            <p className="text-mb-text">리스트가 비어 있습니다.</p>
+                            <p className="text-mb-text">리스트가 비어 있습니다</p>
                             <p className="mt-1 text-sm text-mb-text-2">위 검색창에서 앨범이나 곡을 찾아 여러 개를 한 번에 담을 수 있습니다.</p>
                         </div>
                     ) : (

@@ -163,7 +163,7 @@ export default function SocialSignupPage() {
                     <>
                         <p className="text-title font-semibold">이메일</p>
                         <p className="mt-2 text-body text-mb-text [overflow-wrap:anywhere]">{pending.email}</p>
-                        <p className={HINT}>{label}에서 받은 주소입니다. 다른 이용자에게 보이지 않습니다.</p>
+                        <p className={HINT}>{label}에서 받은 주소입니다. 다른 회원에게 보이지 않습니다.</p>
                     </>
                 )}
 

@@ -163,7 +163,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
         return (
             <div className="flex items-center gap-2">
                 <ErrorNotice>들은 기록을 불러오지 못했습니다.</ErrorNotice>
-                <Button variant="ghost" className="h-11 px-3" onClick={diary.reload}>다시 불러오기</Button>
+                <Button variant="ghost" className="h-11 px-3" onClick={diary.reload}>다시 시도</Button>
             </div>
         )
     }
@@ -224,7 +224,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
             {diary.error && (
                 <div className="mt-4 flex items-center gap-2">
                     <ErrorNotice>목록을 더 불러오지 못했습니다.</ErrorNotice>
-                    <Button variant="ghost" className="h-11 px-3" onClick={diary.loadMore}>다시 불러오기</Button>
+                    <Button variant="ghost" className="h-11 px-3" onClick={diary.loadMore}>다시 시도</Button>
                 </div>
             )}
             {!diary.last && !diary.error && (

@@ -136,7 +136,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
         <SettingsSection
             id="settings-email"
             title="이메일"
-            description="인증된 이메일로 아이디를 찾거나 비밀번호를 다시 설정할 수 있습니다. 이메일은 다른 이용자에게 보이지 않습니다."
+            description="인증된 이메일로 아이디를 찾거나 비밀번호를 다시 설정할 수 있습니다. 이메일은 다른 회원에게 보이지 않습니다."
         >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {email ? (

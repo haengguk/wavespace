@@ -173,7 +173,7 @@ function UserProfileView({ userId }) {
                     {listTab && list.error && (
                         <div className="mb-4 flex items-center gap-2">
                             <ErrorNotice>목록을 불러오지 못했습니다.</ErrorNotice>
-                            <Button variant="ghost" className="h-11 px-3" onClick={list.items.length === 0 ? list.reload : list.loadMore}>다시 불러오기</Button>
+                            <Button variant="ghost" className="h-11 px-3" onClick={list.items.length === 0 ? list.reload : list.loadMore}>다시 시도</Button>
                         </div>
                     )}
 

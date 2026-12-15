@@ -17,7 +17,7 @@ export default function UserLists({ userId, mine = false }) {
             {lists.error && (
                 <div className="mb-4 flex items-center gap-2">
                     <ErrorNotice>리스트를 불러오지 못했습니다.</ErrorNotice>
-                    <Button variant="ghost" className="h-11 px-3" onClick={lists.items.length === 0 ? lists.reload : lists.loadMore}>다시 불러오기</Button>
+                    <Button variant="ghost" className="h-11 px-3" onClick={lists.items.length === 0 ? lists.reload : lists.loadMore}>다시 시도</Button>
                 </div>
             )}
 

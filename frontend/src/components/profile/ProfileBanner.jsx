@@ -21,7 +21,7 @@ export default function ProfileBanner({ username, loginId, avatarPath, usernameC
                     <Avatar name={username} path={avatarPath} size={AVATAR_SIZE} />
                     <div className="min-w-0">
                         <p className="truncate text-lg font-bold leading-snug text-mb-text">{username}</p>
-                        <p className="mt-0.5 truncate text-sm text-mb-text-2">{loginId ?? '소셜 로그인 계정'}</p>
+                        <p className="mt-0.5 truncate text-sm text-mb-text-2">{loginId ? `아이디 ${loginId}` : '소셜 로그인 계정'}</p>
                         {locked && (
                             <p className="mt-0.5 text-sm text-mb-text-2">{formatDateTime(usernameChangeableAt)}부터 이름 변경 가능</p>
                         )}

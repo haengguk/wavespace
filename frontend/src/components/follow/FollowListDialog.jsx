@@ -59,7 +59,7 @@ function FollowRows({ userId, tab, mine, onMyFollowingChange }) {
             {list.error && (
                 <div className="flex items-center gap-2 px-4 py-3">
                     <ErrorNotice>목록을 불러오지 못했습니다.</ErrorNotice>
-                    <Button variant="ghost" className="h-11 px-3" onClick={failedFirst ? list.reload : list.loadMore}>다시 불러오기</Button>
+                    <Button variant="ghost" className="h-11 px-3" onClick={failedFirst ? list.reload : list.loadMore}>다시 시도</Button>
                 </div>
             )}
 

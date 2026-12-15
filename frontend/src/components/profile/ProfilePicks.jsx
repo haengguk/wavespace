@@ -297,7 +297,7 @@ export default function ProfilePicks({ picks, editable = false }) {
                 />
             )}
             {dialogIndex !== null && (
-                <PickDialog title={`${dialogIndex + 1}번 칸에 넣기`} hint="최애로 걸 앨범이나 곡 이름을 입력하세요" takenKeys={takenKeys} onPick={handlePick} onClose={() => setDialogIndex(null)} />
+                <PickDialog title={`${dialogIndex + 1}번째 최애 ${slots[dialogIndex] ? '바꾸기' : '추가'}`} hint="최애에 추가할 앨범이나 곡을 찾아 주세요" takenKeys={takenKeys} onPick={handlePick} onClose={() => setDialogIndex(null)} />
             )}
         </section>
     )

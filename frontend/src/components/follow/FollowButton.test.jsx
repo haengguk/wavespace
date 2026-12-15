@@ -65,6 +65,22 @@ describe('FollowButton', () => {
         expect(onChange.mock.calls.map(([value]) => value)).toEqual([false, true])
     })
 
+    it.each([
+        [false, '팔로우하지 못했습니다. 잠시 후 다시 시도해 주세요.'],
+        [true, '팔로우를 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.'],
+    ])('그 밖의 실패는 하려던 동작에 맞춰 알림(팔로우 중: %s)', async (followed, message) => {
+        api.put.mockRejectedValue({ response: { status: 500 } })
+        api.delete.mockRejectedValue({ response: { status: 500 } })
+        const { events } = renderWithProviders(
+            <FollowButton userId={7} username="friend" followed={followed} />,
+            { user: ME },
+        )
+
+        await events.click(screen.getByRole('button', { name: /, friend$/ }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    })
+
     it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳을 남김', async () => {
         const { events, getLocation } = renderWithProviders(
             <FollowButton userId={7} username="friend" />,

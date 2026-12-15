@@ -119,7 +119,7 @@ export default function AdminOverviewPage() {
 
             <section aria-labelledby="admin-retention" className="mt-12">
                 <SectionTitle id="admin-retention">재방문</SectionTitle>
-                <p className="mt-1 text-sm text-mb-text-2">각 칸은 가입한 주로부터 k주째 되는 그 한 주에 한 번이라도 다시 방문한 회원입니다. 최근 {RETENTION_WEEKS}주 가입자 기준.</p>
+                <p className="mt-1 text-sm text-mb-text-2">가입하고 몇 주 뒤에 다시 방문했는지 보여 줍니다. 최근 {RETENTION_WEEKS}주 동안 가입한 회원이 대상이며, 그 주에 한 번만 방문해도 셉니다.</p>
                 <div className="mt-3">
                     {retention.error && <SectionError message="재방문을 불러오지 못했습니다." onRetry={retention.retry} />}
                     {!retention.data && !retention.error && <Skeleton height={420} borderRadius={8} />}

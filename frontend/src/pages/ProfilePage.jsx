@@ -330,7 +330,7 @@ function MyProfile() {
                     {ACTIVITY_TABS.includes(activeTab) && activeTabError && (
                         <div className="mb-4 flex items-center gap-2">
                             <ErrorNotice>{activeTabError}</ErrorNotice>
-                            <Button variant="ghost" className="h-11 px-3" onClick={fetchMyActivity}>다시 불러오기</Button>
+                            <Button variant="ghost" className="h-11 px-3" onClick={fetchMyActivity}>다시 시도</Button>
                         </div>
                     )}
 
