@@ -60,15 +60,6 @@ describe('MobileBottomNav', () => {
         expectsSession.mockReturnValue(false)
     })
 
-    it('디깅 화면과 담은 곡 탭에서도 찾기 탭을 현재 위치로 표시', () => {
-        const { unmount } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/dig' })
-        expect(screen.getByRole('link', { name: '음악' })).toHaveAttribute('aria-current', 'page')
-        unmount()
-
-        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/dig/saved' })
-        expect(screen.getByRole('link', { name: '음악' })).toHaveAttribute('aria-current', 'page')
-    })
-
     it('찾기 탭은 상단 검색 팔레트의 돋보기와 구분되는 나침반 아이콘', () => {
         renderWithProviders(<MobileBottomNav />, { route: '/songs' })
         const discover = screen.getByRole('link', { name: '음악' })
@@ -77,25 +68,46 @@ describe('MobileBottomNav', () => {
         expect(discover.querySelector('svg.lucide-search')).toBeNull()
     })
 
-    it('커뮤니티 탭은 데스크톱 커뮤니티와 같이 게시판에서만 현재 위치로 표시', () => {
-        const user = { id: 1, username: 'tester' }
-        // 목록은 /community, 글 상세·글쓰기는 /board 아래
-        ;['/community', '/board/12'].forEach((route) => {
-            const view = renderWithProviders(<MobileBottomNav />, { user, route })
-            const link = screen.getByRole('link', { name: '커뮤니티' })
-            expect(link).toHaveAttribute('href', '/community')
-            expect(link).toHaveAttribute('aria-current', 'page')
-            view.unmount()
-        })
+    // [주소, 켜질 탭, aria-current]. 탭의 목적지 화면만 page, 같은 구역의 다른 화면은 true
+    it.each([
+        ['/', '홈', 'page'],
+        ['/songs', '음악', 'page'],
+        ['/songs/945578427', '음악', 'true'],
+        ['/dig', '음악', 'true'],
+        ['/dig/saved', '음악', 'true'],
+        ['/reviews', '음악', 'true'],
+        ['/reviews/7', '음악', 'true'],
+        ['/lists', '음악', 'true'],
+        ['/lists/3', '음악', 'true'],
+        ['/concerts', '음악', 'true'],
+        ['/concerts/PF1', '음악', 'true'],
+        ['/setlists/abc', '음악', 'true'],
+        ['/community', '커뮤니티', 'page'],
+        ['/board/12', '커뮤니티', 'true'],
+        ['/members', '커뮤니티', 'true'],
+        ['/users/2', '커뮤니티', 'true'],
+        ['/users/12/history', '커뮤니티', 'true'],
+        ['/profile', '나', 'page'],
+        ['/profile/edit', '나', 'true'],
+        ['/users/1', '나', 'true'],
+        ['/users/1/history', '나', 'true'],
+    ])('%s에서는 %s 탭 하나만 현재 위치(%s)', (route, name, current) => {
+        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route })
 
-        // 햄버거 메뉴 항목인 리뷰·리스트·공연·세트리스트·회원 화면에서는 어떤 하단 탭도 현재 위치가 아님
-        ;['/reviews', '/lists/3', '/concerts', '/setlists/abc', '/members'].forEach((route) => {
-            const view = renderWithProviders(<MobileBottomNav />, { user, route })
-            expect(screen.getByRole('link', { name: '커뮤니티' })).not.toHaveAttribute('aria-current')
-            const nav = screen.getByRole('navigation', { name: '하단 메뉴' })
-            expect(nav.querySelector('[aria-current="page"]')).toBeNull()
-            view.unmount()
-        })
+        const marked = screen.getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))
+        expect(marked.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([[name, current]])
+        expect(marked[0]).toHaveClass('text-mb-accent-text')
+    })
+
+    it('어느 구역도 아닌 화면과, 내 프로필인지 아직 모르는 프로필에서는 탭을 켜지 않음', () => {
+        const { unmount } = renderWithProviders(<MobileBottomNav />, { route: '/privacy' })
+        expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)
+        unmount()
+
+        expectsSession.mockReturnValue(true)
+        renderWithProviders(<MobileBottomNav />, { route: '/users/1', auth: { status: 'loading', loading: true } })
+        expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)
+        expectsSession.mockReturnValue(false)
     })
 
     it('글쓰기와 온보딩 경로에서는 하단 탭을 숨기고 data-bottom-nav 속성을 제거', () => {
