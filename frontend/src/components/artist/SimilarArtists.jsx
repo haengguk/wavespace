@@ -38,7 +38,7 @@ export default function SimilarArtists({ similar, idBase, className = '' }) {
 
     return (
         <section aria-labelledby={headingId} aria-busy={loading || undefined} className={className}>
-            <h2 id={headingId} className="mb-3 text-lg font-semibold">비슷한 아티스트</h2>
+            <h2 id={headingId} className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">비슷한 아티스트</h2>
             {loading ? (
                 <Card padded={false} className="divide-y divide-mb-border overflow-hidden" aria-hidden="true">
                     {Array.from({ length: SKELETON_ROWS }, (_, index) => (
