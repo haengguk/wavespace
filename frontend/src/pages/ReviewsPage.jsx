@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeedItem from '../components/home/FeedItem'
 import FeedList, { FeedSkeleton } from '../components/home/FeedList'
@@ -83,6 +83,7 @@ export default function ReviewsPage() {
     const reviews = useRetainedData(apiUrl(filters), '리뷰 목록을 불러오지 못했습니다.')
     const genreOptions = toGenreOptions(useApiData('/api/genres/preferred').data)
     const listRef = useRef(null)
+    const [now] = useState(() => Date.now())
 
     const order = ORDERS.find((item) => item.key === filters.order)
     useDocumentTitle(order.heading)
@@ -157,7 +158,7 @@ export default function ReviewsPage() {
             {data && !reviews.error && items.length > 0 && (
                 <div className="mb-results" aria-busy={reviews.busy}>
                     <FeedList key={reviews.url} className={enter}>
-                        {items.map((review) => <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} /></li>)}
+                        {items.map((review) => <li key={review.id}><FeedItem item={reviewAsFeedItem(review)} now={now} /></li>)}
                     </FeedList>
                     <div className="mt-8">
                         <Pagination page={filters.page} totalPages={totalPages} onChange={changePage} label="리뷰 페이지" />

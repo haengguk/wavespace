@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { useCardLink } from '../../hooks/useCardLink'
-import { formatDate } from '../../utils/formatDate'
+import { formatDateTime } from '../../utils/formatDate'
+import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { formatRating, roundToHalf } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
@@ -18,7 +19,7 @@ import SubjectRow from './SubjectRow'
 
 // 피드 한 줄: 작성자 줄 → 곡·앨범·아티스트 행 → 리뷰 제목·별점·본문 → 반응. 모두 같은 왼쪽 선에서 시작하고 구분선은 FeedList가 맡음.
 // 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작. showAuthor를 끄면 첫 줄은 날짜와 메뉴만
-export default function FeedReview({ review, isOwner = false, showAuthor = true, busy = false, error = '', onToggleLike, onEdit, onDelete }) {
+export default function FeedReview({ review, isOwner = false, showAuthor = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete }) {
     const { user } = useAuth()
     const menuButtonRef = useRef(null)
     const [confirming, setConfirming] = useState(false)
@@ -29,7 +30,7 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
     const comment = (review.comment || '').trim()
     const likeCount = review.likeCount || 0
     const commentCount = review.commentCount || 0
-    const date = formatDate(review.createdAt)
+    const written = formatRelativeTime(review.createdAt, now)
 
     const menuItems = contentMenuItems({
         user,
@@ -56,10 +57,12 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
                                 </UserLink>
                             </span>
                         )}
-                        {date && (
+                        {written && (
                             <>
                                 {showAuthor && <span aria-hidden="true">·</span>}
-                                <Link to={reviewUrl} className="mb-hit shrink-0 rounded hover:text-mb-text hover:underline">{date}</Link>
+                                <Link to={reviewUrl} className="mb-hit shrink-0 rounded hover:text-mb-text hover:underline">
+                                    <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)}>{written}</time>
+                                </Link>
                             </>
                         )}
                     </div>

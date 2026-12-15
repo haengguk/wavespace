@@ -38,16 +38,28 @@ const chooseMenu = async (events, name) => {
     await events.click(screen.getByRole('menuitem', { name }))
 }
 
-function renderItem(item, options) {
+function renderItem(item, options, props) {
     return renderWithProviders(
         <PlayerContext.Provider value={idlePlayer}>
-            <FeedItem item={item} />
+            <FeedItem item={item} {...props} />
         </PlayerContext.Provider>,
         options,
     )
 }
 
 describe('FeedItem', () => {
+    it('작성 시각은 일주일 안이면 커뮤니티와 같은 상대 시각, 그 뒤는 날짜. 정확한 시각은 time에 남음', () => {
+        const { unmount } = renderItem(reviewItem(), undefined, { now: new Date('2026-12-05T11:00:00').getTime() })
+        const recent = screen.getByText('3일 전')
+        expect(recent).toHaveAttribute('datetime', '2026-12-02T10:00:00')
+        expect(recent).toHaveAttribute('title', '2026.12.02 10:00')
+        expect(recent.closest('a')).toHaveAttribute('href', '/reviews/411')
+        unmount()
+
+        renderItem(reviewItem(), undefined, { now: new Date('2026-12-09T10:00:00').getTime() })
+        expect(screen.getByText('2026.12.02')).toHaveAttribute('datetime', '2026-12-02T10:00:00')
+    })
+
     it('평점만 남긴 평가는 별점 링크 이름 앞에 목적지를 붙임', () => {
         renderItem(reviewItem({ rating: 3.5 }))
 
