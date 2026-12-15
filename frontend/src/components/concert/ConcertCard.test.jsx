@@ -30,6 +30,21 @@ describe('ConcertCard', () => {
         expect(screen.getByText('올림픽홀').parentElement).toHaveTextContent(/^올림픽홀$/)
     })
 
+    it('연결된 아티스트 앞에 출연 라벨을 붙이고, 아티스트가 없거나 숨긴 곳에서는 라벨도 없음', () => {
+        const artists = [{ name: '잔나비', itunesArtistId: 4 }, { name: '실리카겔', itunesArtistId: 5 }]
+        const { unmount } = renderCard({ artists })
+        expect(screen.getByText('출연').parentElement).toHaveTextContent(/^출연 잔나비, 실리카겔$/)
+        expect(screen.getByRole('link', { name: '실리카겔' })).toHaveAttribute('href', expect.stringContaining('id=5'))
+        unmount()
+
+        const without = renderCard()
+        expect(screen.queryByText('출연')).toBeNull()
+        without.unmount()
+
+        renderWithProviders(<ConcertCard concert={{ ...CONCERT, artists }} showArtists={false} />)
+        expect(screen.queryByText('출연')).toBeNull()
+    })
+
     it('제목에 이미 내한이 있으면 되풀이하지 않음', () => {
         renderCard({ title: '마룬5 내한공연' })
 

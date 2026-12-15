@@ -35,11 +35,12 @@ export default function ConcertCard({ concert, eager = false, showArtists = true
                 </p>
             )}
             {showArtists && concert.artists?.length > 0 && (
-                <p className="relative z-10 mt-1 line-clamp-1 text-sm">
+                <p className="relative z-10 mt-1 line-clamp-2 text-sm leading-6 text-mb-text-2 [overflow-wrap:anywhere]">
+                    <span className="mr-0.5">출연</span>{' '}
                     {concert.artists.map((artist, index) => (
                         <span key={artist.itunesArtistId ?? artist.name}>
-                            {index > 0 && <span className="text-mb-text-2">, </span>}
-                            <Link to={artistPath(artist)} className="inline-block rounded py-0.5 font-semibold text-mb-accent-text hover:underline">
+                            {index > 0 && ', '}
+                            <Link to={artistPath(artist)} className="rounded py-1 font-semibold text-mb-accent-text hover:underline">
                                 {artist.name}
                             </Link>
                         </span>
