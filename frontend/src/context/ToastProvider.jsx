@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { ToastContext } from './toastState'
@@ -10,6 +10,8 @@ const ACTION_MS = 10000
 // 이 글자 수를 넘으면 읽을 시간을 더 줌
 const LONG_TEXT = 20
 const EXIT_MS = 150
+// 비켜 간 동작 줄과의 간격
+const CLEAR_GAP = 8
 
 const ACTION_CLASS = "relative inline-flex h-9 shrink-0 items-center rounded px-2 text-title font-semibold text-white hover:bg-white/10 focus-visible:outline-white before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']"
 
@@ -85,11 +87,43 @@ function ToastItem({ item, onDone }) {
     )
 }
 
+// 화면 아래쪽의 주요 동작 줄에 data-toast-above를 달면, 알림이 그 줄과 겹칠 때만 줄 위로 올림.
+// 알림이 떠 있는 동안 스크롤·창 크기에 맞춰 다시 계산
+function useClearOfActions(active) {
+    const boxRef = useRef(null)
+    const liftRef = useRef(0)
+
+    useLayoutEffect(() => {
+        const box = boxRef.current
+        const place = () => {
+            const row = document.querySelector('[data-toast-above]')?.getBoundingClientRect()
+            const rect = box.getBoundingClientRect()
+            const top = rect.top + liftRef.current
+            const bottom = rect.bottom + liftRef.current
+            const lift = row && row.top < bottom && row.bottom > top ? bottom - row.top + CLEAR_GAP : 0
+            if (lift === liftRef.current) return
+            liftRef.current = lift
+            box.style.setProperty('--toast-lift', `${lift}px`)
+        }
+        if (!active) return undefined
+        place()
+        window.addEventListener('scroll', place, { passive: true })
+        window.addEventListener('resize', place)
+        return () => {
+            window.removeEventListener('scroll', place)
+            window.removeEventListener('resize', place)
+        }
+    }, [active])
+
+    return boxRef
+}
+
 // 토스트 알림 큐. 한 번에 하나만 표시
 export function ToastProvider({ children }) {
     const [queue, setQueue] = useState([])
     const idRef = useRef(0)
     const current = queue[0]
+    const boxRef = useClearOfActions(current?.id)
 
     const toast = useCallback((message, options = {}) => {
         idRef.current += 1
@@ -110,7 +144,7 @@ export function ToastProvider({ children }) {
     return (
         <ToastContext.Provider value={toast}>
             {children}
-            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mb-bottom-h)+16px)] z-[70] flex justify-center px-4">
+            <div ref={boxRef} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mb-bottom-h)+16px+var(--toast-lift,0px))] z-[70] flex justify-center px-4">
                 <div role="status" aria-live="polite" className="flex justify-center">
                     {current && !currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} />}
                 </div>
