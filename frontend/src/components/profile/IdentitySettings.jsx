@@ -8,6 +8,26 @@ import { ProviderMark } from '../auth/SocialMarks'
 import { Button, ErrorNotice } from '../ui'
 import SettingsSection from './SettingsSection'
 
+// 비밀번호 칸(ProfileSettings)의 제목
+const PASSWORD_TITLE_ID = 'settings-password-title'
+
+// 비밀번호 칸으로 화면과 초점을 함께 옮기는 문장 속 링크. 주소는 그대로 두어 저장 전 이탈 확인이 끼어들지 않음
+function PasswordSectionLink() {
+    const moveTo = (event) => {
+        event.preventDefault()
+        const heading = document.getElementById(PASSWORD_TITLE_ID)
+        if (!heading) return
+        heading.setAttribute('tabindex', '-1')
+        heading.focus({ preventScroll: true })
+        heading.scrollIntoView({ block: 'start' })
+    }
+    return (
+        <a href={`#${PASSWORD_TITLE_ID}`} onClick={moveTo} className="mb-hit whitespace-nowrap font-semibold underline underline-offset-2">
+            비밀번호 설정
+        </a>
+    )
+}
+
 // 설정의 "로그인 연결". 연결은 브라우저 이동이라 액세스 토큰을 실을 수 없어 일회용 티켓으로 사용자를 확인
 export default function IdentitySettings({ linked, hasPassword, onChanged }) {
     const providers = useSocialProviders()
@@ -45,7 +65,7 @@ export default function IdentitySettings({ linked, hasPassword, onChanged }) {
             setError({
                 provider,
                 text: err.response?.status === 409
-                    ? '남는 로그인 방법이 없어 해제할 수 없습니다. 위 프로필 수정에서 비밀번호를 먼저 설정해 주세요.'
+                    ? <>남는 로그인 방법이 없어 해제할 수 없습니다. 위 <PasswordSectionLink />을 먼저 마쳐 주세요.</>
                     : err.response?.data?.message || '연결을 해제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
             })
         } finally {
