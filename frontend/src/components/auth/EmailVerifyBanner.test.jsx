@@ -16,6 +16,24 @@ describe('EmailVerifyBanner', () => {
         api.post.mockReset()
     })
 
+    it('이메일이 없으면 등록, 미인증이면 인증을 권하고 닫으면 다시 그려도 숨김', async () => {
+        const { events, unmount } = renderWithProviders(<EmailVerifyBanner email={null} verified={false} />, ME)
+        expect(screen.getByText('이메일을 등록하면 비밀번호를 잊어도 다시 설정할 수 있습니다.')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '이메일 등록' })).toHaveAttribute('href', '/profile/edit')
+
+        await events.click(screen.getByRole('button', { name: /^안내 닫기/ }))
+        expect(screen.queryByText(/비밀번호를 잊어도/)).toBeNull()
+        unmount()
+
+        const again = renderBanner()
+        expect(screen.queryByText(/비밀번호를 잊어도/)).toBeNull()
+        again.unmount()
+
+        localStorage.clear()
+        renderBanner()
+        expect(screen.getByText('이메일을 인증하면 비밀번호를 잊어도 다시 설정할 수 있습니다.')).toBeInTheDocument()
+    })
+
     it('다시 보내면 대기 동안 단추를 잠그고 남은 시간을 띠 안에 알림', async () => {
         api.post.mockResolvedValue({})
         const { events } = renderBanner()

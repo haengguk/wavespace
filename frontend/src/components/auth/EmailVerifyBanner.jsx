@@ -51,38 +51,43 @@ export default function EmailVerifyBanner({ email, verified, onRegister, classNa
         }
     }
 
+    // 휴대폰은 단추를 문구 아래 줄에 같은 왼쪽 선으로, sm부터 한 줄. 닫기는 어느 폭에서나 오른쪽 위에 고정
     return (
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 mb-tile py-1 pl-4 pr-1 ${className}`}>
-            <Mail className="h-5 w-5 shrink-0 text-mb-accent-text" aria-hidden="true" />
-            <div className="min-w-0 flex-1 basis-60 py-2">
-                <p className="text-body leading-snug text-mb-text">
+        <div className={`relative flex items-start gap-x-3 mb-tile py-1 pl-4 pr-1 sm:pr-[52px] ${className}`}>
+            <Mail className="mt-3 h-5 w-5 shrink-0 text-mb-accent-text" aria-hidden="true" />
+            <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 sm:flex-nowrap">
+                <p className="pb-0.5 pr-12 pt-3 text-body leading-snug text-mb-text sm:py-[11px] sm:pr-0">
                     {email
-                        ? '이메일을 인증하면 비밀번호를 잊었을 때 찾을 수 있습니다'
-                        : '이메일을 등록하면 비밀번호를 잊었을 때 찾을 수 있습니다'}
+                        ? '이메일을 인증하면 비밀번호를 잊어도 다시 설정할 수 있습니다.'
+                        : '이메일을 등록하면 비밀번호를 잊어도 다시 설정할 수 있습니다.'}
                 </p>
-                {email && <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} />}
+                <div className="-ml-3 flex flex-wrap items-center sm:shrink-0 sm:flex-row-reverse sm:flex-nowrap">
+                    {email ? (
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                loading={sending}
+                                disabled={waiting}
+                                onClick={resend}
+                                aria-describedby={waiting ? WAIT_STATUS_ID : undefined}
+                            >
+                                다시 보내기
+                            </Button>
+                            <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} className="pl-3 max-[367px]:pb-2" />
+                        </>
+                    ) : onRegister ? (
+                        <Button variant="ghost" size="sm" onClick={onRegister}>이메일 등록</Button>
+                    ) : (
+                        <Button variant="ghost" size="sm" to="/profile/edit" state={{ focus: 'email' }}>이메일 등록</Button>
+                    )}
+                </div>
             </div>
-            {email ? (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    loading={sending}
-                    disabled={waiting}
-                    onClick={resend}
-                    aria-describedby={waiting ? WAIT_STATUS_ID : undefined}
-                >
-                    다시 보내기
-                </Button>
-            ) : onRegister ? (
-                <Button variant="ghost" size="sm" onClick={onRegister}>이메일 등록</Button>
-            ) : (
-                <Button variant="ghost" size="sm" to="/profile/edit" state={{ focus: 'email' }}>이메일 등록</Button>
-            )}
             <button
                 type="button"
                 onClick={close}
                 aria-label="안내 닫기, 7일 동안 다시 보지 않음"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
             >
                 <X className="h-5 w-5" aria-hidden="true" />
             </button>
