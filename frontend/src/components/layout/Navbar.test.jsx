@@ -89,7 +89,7 @@ describe('Navbar', () => {
         expect(within(menu).queryByRole('link', { name: '커뮤니티' })).toBeNull()
         expect(within(menu).queryByRole('link', { name: '내 프로필' })).toBeNull()
         expect(within(menu).getByRole('link', { name: '회원' })).toHaveAttribute('href', '/members')
-        expect(within(menu).getByRole('link', { name: '프로필 수정' })).toBeInTheDocument()
+        expect(within(menu).getByRole('link', { name: '계정 설정' })).toBeInTheDocument()
 
         await events.click(within(menu).getByRole('link', { name: '새로 나온 앨범' }))
         expect(getLocation().pathname).toBe('/new-releases')
@@ -136,7 +136,7 @@ describe('Navbar', () => {
         expect(document.body.style.overflow).toBe('')
     })
 
-    it('데스크톱 사용자 메뉴도 모바일 서랍과 같은 프로필 수정 링크를 두고, 회원 목록도 이 메뉴에서 엶', async () => {
+    it('데스크톱 사용자 메뉴도 모바일 서랍과 같은 계정 설정 링크를 두고, 회원 목록도 이 메뉴에서 엶', async () => {
         const { events, getLocation } = renderWithProviders(<Navbar />, {
             user: { id: 1, username: 'tester' },
             route: '/reviews',
@@ -145,9 +145,9 @@ describe('Navbar', () => {
         await events.click(screen.getByRole('button', { name: 'tester' }))
         const menu = document.getElementById('user-menu')
         const links = within(menu).getAllByRole('link').map((link) => [link.textContent.trim(), link.getAttribute('href')])
-        expect(links).toEqual([['내 프로필', '/profile'], ['프로필 수정', '/profile/edit'], ['회원', '/members']])
+        expect(links).toEqual([['내 프로필', '/profile'], ['계정 설정', '/profile/edit'], ['회원', '/members']])
 
-        await events.click(within(menu).getByRole('link', { name: '프로필 수정' }))
+        await events.click(within(menu).getByRole('link', { name: '계정 설정' }))
         expect(getLocation().pathname).toBe('/profile/edit')
         expect(document.getElementById('user-menu')).toBeNull()
     })

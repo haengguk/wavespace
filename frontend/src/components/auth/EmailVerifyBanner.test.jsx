@@ -46,7 +46,7 @@ describe('EmailVerifyBanner', () => {
         expect(resend).toHaveAccessibleDescription('60초 뒤에 다시 보낼 수 있습니다.')
     })
 
-    it('프로필 수정에서 시작한 대기를 이어받아 같은 남은 시간을 보임', () => {
+    it('계정 설정에서 시작한 대기를 이어받아 같은 남은 시간을 보임', () => {
         sessionStorage.setItem(WAIT_KEY, String(Date.now() + 45000))
         renderBanner()
 

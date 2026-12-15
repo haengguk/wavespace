@@ -17,7 +17,7 @@ export default function EmailVerifyBanner({ email, verified, onRegister, classNa
     const toast = useToast()
     const [hidden, setHidden] = useState(isEmailBannerHidden)
     const [sending, setSending] = useState(false)
-    // 프로필 수정의 이메일 설정·인증 대기 화면과 같은 탭 단위 대기를 공유
+    // 계정 설정의 이메일 칸·인증 대기 화면과 같은 탭 단위 대기를 공유
     const mailWait = useVerificationMailWait()
     const waiting = mailWait.remaining > 0
 

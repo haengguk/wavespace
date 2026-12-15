@@ -19,7 +19,7 @@ function loadImage(src) {
     return image.decode().then(() => image)
 }
 
-// 프로필 홈과 프로필 수정이 함께 쓰는 사진 바꾸기 흐름.
+// 프로필 홈과 계정 설정이 함께 쓰는 사진 바꾸기 흐름.
 // 사진이 있으면 업로드·삭제를 고르는 창을, 없으면 바로 파일 선택을 엶. 숨긴 입력칸과 창은 elements로 그림.
 // 안내 문구를 둘 자리가 없는 화면은 errorAsToast로 토스트 안내
 export default function useAvatarChange({ avatarPath, onChanged, errorAsToast = false }) {

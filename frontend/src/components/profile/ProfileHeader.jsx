@@ -21,7 +21,7 @@ const HEAD = `${PROFILE_CONTAINER} flex flex-col gap-6 py-8 md:flex-row md:items
 const IDENTITY = 'flex min-w-0 items-center gap-5 sm:gap-7'
 
 // 본인 프로필의 아바타. 사진은 가리지 않고 오른쪽 아래 카메라 배지로 바꿀 수 있음을 알림.
-// 아바타나 배지 어디를 눌러도 바로 사진 고르기. 삭제는 프로필 수정에서.
+// 아바타나 배지 어디를 눌러도 바로 사진 고르기. 삭제는 계정 설정에서
 // 배지 둘레는 머리 색으로 도려낸 것처럼 보이게(SEED AvatarBadge)
 function EditableAvatar({ username, avatarPath, size, onChanged }) {
     const change = useAvatarChange({ avatarPath, onChanged, errorAsToast: true })
@@ -96,7 +96,7 @@ export default function ProfileHeader({ cover, username, avatarPath, bio, stats,
                     <div className="min-w-0">
                         <div className="flex items-center gap-2">
                             <h1 className="min-w-0 text-stat font-bold leading-tight tracking-[-0.02em] text-mb-on-cover [overflow-wrap:anywhere] md:text-headline">{username}</h1>
-                            <OverflowMenu items={settings} icon={Settings} label="프로필 설정" tone="coverPlain" align="left" className="-my-1" />
+                            <OverflowMenu items={settings} icon={Settings} label="설정 메뉴" tone="coverPlain" align="left" className="-my-1" />
                         </div>
                         {bio && <p className="mt-1 max-w-[60ch] text-body leading-normal text-mb-on-cover-2 [overflow-wrap:anywhere]">{bio}</p>}
                         <HeadStats stats={stats} className={bio ? 'mt-3' : 'mt-2'} />

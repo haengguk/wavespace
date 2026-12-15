@@ -52,10 +52,10 @@ describe('ProfileHeader', () => {
 
     it('본인 프로필은 이름 옆 톱니바퀴로 설정 메뉴를 엶', async () => {
         const onEdit = vi.fn()
-        const { events } = renderWithProviders(<ProfileHeader {...props} settings={[{ key: 'edit', label: '프로필 수정', onSelect: onEdit }]} />)
+        const { events } = renderWithProviders(<ProfileHeader {...props} settings={[{ key: 'edit', label: '소개 수정', onSelect: onEdit }]} />)
 
-        await events.click(screen.getByRole('button', { name: '프로필 설정' }))
-        await events.click(screen.getByRole('menuitem', { name: '프로필 수정' }))
+        await events.click(screen.getByRole('button', { name: '설정 메뉴' }))
+        await events.click(screen.getByRole('menuitem', { name: '소개 수정' }))
 
         expect(onEdit).toHaveBeenCalledTimes(1)
     })
@@ -63,7 +63,7 @@ describe('ProfileHeader', () => {
     it('다른 사람 프로필의 아바타는 단추가 아니고 톱니바퀴도 없음', () => {
         renderWithProviders(<ProfileHeader {...props} />)
 
-        expect(screen.queryByRole('button', { name: '프로필 설정' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '설정 메뉴' })).not.toBeInTheDocument()
 
         expect(screen.queryByRole('button', { name: '프로필 사진 바꾸기' })).not.toBeInTheDocument()
     })

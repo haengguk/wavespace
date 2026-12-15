@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Heart, Music, Pencil } from 'lucide-react'
+import { Heart, Music, Pencil, Settings } from 'lucide-react'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
@@ -77,7 +77,7 @@ function LikedSongs({ items, removingId, onRemove }) {
     )
 }
 
-// 예전 설정 탭 주소(?tab=settings, 소셜 연결 복귀 포함)는 프로필 수정 화면으로 연결
+// 예전 설정 탭 주소(?tab=settings, 소셜 연결 복귀 포함)는 계정 설정 화면으로 연결
 export default function ProfilePage() {
     const location = useLocation()
     const [searchParams] = useSearchParams()
@@ -277,8 +277,9 @@ function MyProfile() {
         { key: 'following', label: '팔로잉', value: followCounts.followingCount, onClick: () => setFollowDialog('following') },
     ]
     const settings = [
-        { key: 'edit', label: '프로필 수정', icon: Pencil, onSelect: () => navigate('/profile/edit', { state: { focus: 'bio' } }) },
+        { key: 'bio', label: '소개 수정', icon: Pencil, onSelect: () => navigate('/profile/edit', { state: { focus: 'bio' } }) },
         { key: 'genres', label: '선호 장르 바꾸기', icon: Music, onSelect: () => navigate('/welcome/3', { state: { returnTo: '/profile' } }) },
+        { key: 'account', label: '계정 설정', icon: Settings, onSelect: () => navigate('/profile/edit') },
     ]
     const tabCounts = {
         reviews: statCount('reviews', writtenReviews),

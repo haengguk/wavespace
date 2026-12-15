@@ -32,7 +32,7 @@ const NAV_LINKS = [
 ]
 // 회원 목록과 관리 화면은 상단 메뉴 줄 대신 프로필 메뉴(데스크톱)와 메뉴 시트(모바일)
 const MEMBERS_LINK = { name: '회원', path: '/members' }
-// 모바일 햄버거 메뉴는 하단 탭바(홈·찾기·+·커뮤니티·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
+// 모바일 햄버거 메뉴는 하단 탭바(홈·음악·평가·커뮤니티·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
 const MOBILE_EXTRA_LINKS = [
     { name: '리뷰', path: '/reviews', icon: MessageSquareText },
     { name: '리스트', path: '/lists', icon: ListMusic },
@@ -318,7 +318,7 @@ export default function Navbar() {
                                         <User className="h-4 w-4" aria-hidden="true" /> 내 프로필
                                     </Link>
                                     <Link to="/profile/edit" className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
-                                        <Settings className="h-4 w-4" aria-hidden="true" /> 프로필 수정
+                                        <Settings className="h-4 w-4" aria-hidden="true" /> 계정 설정
                                     </Link>
                                     <div className="my-1.5 border-t border-mb-border" />
                                     <Link to={MEMBERS_LINK.path} className="flex h-11 items-center gap-2 px-4 text-body text-mb-text hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
@@ -471,7 +471,7 @@ export default function Navbar() {
                                         <div className="mt-1.5 space-y-0.5">
                                             <Link to="/profile/edit" className="group flex h-11 items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                                 <Settings className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />
-                                                프로필 수정
+                                                계정 설정
                                             </Link>
                                             <button type="button" onClick={handleLogout} className="group flex h-11 w-full items-center gap-3 rounded-md px-3 text-body font-medium text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                                 <LogOut className="h-[18px] w-[18px] shrink-0 text-mb-text-2 group-hover:text-mb-text" strokeWidth={2} aria-hidden="true" />

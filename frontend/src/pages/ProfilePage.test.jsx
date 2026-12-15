@@ -80,15 +80,17 @@ describe('ProfilePage', () => {
     })
 
     it.each([
-        ['프로필 수정', '/profile/edit'],
-        ['선호 장르 바꾸기', '/welcome/3'],
-    ])('톱니바퀴 메뉴의 %s으로 이동', async (name, path) => {
+        ['소개 수정', '/profile/edit', { focus: 'bio' }],
+        ['선호 장르 바꾸기', '/welcome/3', { returnTo: '/profile' }],
+        ['계정 설정', '/profile/edit', null],
+    ])('톱니바퀴 메뉴의 %s 항목으로 이동', async (name, path, state) => {
         const { events, getLocation } = renderWithProviders(<ProfilePage />, { ...ME, route: '/profile' })
 
-        await events.click(await screen.findByRole('button', { name: '프로필 설정' }))
+        await events.click(await screen.findByRole('button', { name: '설정 메뉴' }))
         await events.click(screen.getByRole('menuitem', { name }))
 
         expect(getLocation().pathname).toBe(path)
+        expect(getLocation().state).toEqual(state)
     })
 
     it('리스트 탭을 열었을 때만 새 리스트 링크가 탭 줄과 목록 아래에 하나씩', async () => {
