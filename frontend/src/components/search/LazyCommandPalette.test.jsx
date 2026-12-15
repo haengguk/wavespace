@@ -30,6 +30,16 @@ describe('LazyCommandPalette', () => {
     })
 
     it('팔레트를 받는 동안 친 글자와 커서를 받아 두었다가 팔레트에 이어 주고, 받은 뒤에는 바로 팔레트를 엶', async () => {
+        // 브라우저는 창이 열리는 순간의 초점을 기억했다가 닫을 때 되돌림
+        const focusedAtOpen = []
+        const showModal = HTMLDialogElement.prototype.showModal
+        vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function open() {
+            focusedAtOpen.push(document.activeElement)
+            showModal.call(this)
+        })
+        const trigger = document.createElement('button')
+        document.body.append(trigger)
+        trigger.focus()
         const { events, unmount } = renderWithProviders(<LazyCommandPalette onClose={() => {}} />)
 
         const draft = screen.getByRole('textbox', { name: DRAFT_NAME })
@@ -47,6 +57,9 @@ describe('LazyCommandPalette', () => {
         expect(screen.queryByText(READY_TEXT)).toBeNull()
         expect(document.querySelectorAll('dialog')).toHaveLength(1)
         expect(document.querySelector('dialog')).toHaveClass('mb-dialog-instant')
+        // 대체 입력칸에서 넘어온 팔레트도 처음 누른 단추로 돌아감
+        expect(focusedAtOpen).toEqual([trigger, trigger])
+        trigger.remove()
         expect(useSearchResults).toHaveBeenLastCalledWith('aespa', expect.any(Object))
 
         await events.keyboard('!')

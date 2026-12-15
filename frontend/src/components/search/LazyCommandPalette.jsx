@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Search, X } from 'lucide-react'
 import DialogShell from '../ui/DialogShell'
@@ -110,6 +110,8 @@ export default function LazyCommandPalette({ onClose }) {
     const [drafting, setDrafting] = useState(() => !loadedCommandPalette())
     const [seed, setSeed] = useState(null)
     const [loadError, setLoadError] = useState(null)
+    const [opener] = useState(() => document.activeElement)
+    const draftedRef = useRef(drafting)
 
     useEffect(() => {
         if (Palette) return undefined
@@ -120,6 +122,13 @@ export default function LazyCommandPalette({ onClose }) {
         )
         return () => { active = false }
     }, [Palette])
+
+    // 창은 열리는 순간의 초점을 기억했다가 닫힐 때 되돌림. 대체 입력칸을 걷으면 초점이 본문으로 빠지므로 팔레트 창이 열리기 전에 원래 자리로
+    useLayoutEffect(() => {
+        if (drafting || !draftedRef.current) return
+        draftedRef.current = false
+        opener?.focus({ preventScroll: true })
+    }, [drafting, opener])
 
     // 청크 실패는 지연 로딩과 같이 오류 경계로. 배포 직후 구버전 청크면 경계가 한 번 새로고침
     if (loadError) throw loadError
