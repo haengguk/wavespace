@@ -91,8 +91,8 @@ export default function FeatureGallery({ tracks, concert, status = 'ready' }) {
     }
 
     return (
-        <section id="features" aria-labelledby="lv-features-title" className="lv-toned scroll-mt-16 px-5 pb-24 md:px-10 md:pb-36" style={tone.vars}>
-            <div className="mx-auto max-w-[1200px]">
+        <section id="features" aria-labelledby="lv-features-title" className="lv-toned scroll-mt-16 pb-24 md:pb-36" style={tone.vars}>
+            <div className="mx-auto max-w-[1200px] px-5 md:px-10">
                 <StaggerGroup>
                     <h2 id="lv-features-title" style={{ '--i': 0 }} className="lv-st break-keep text-center text-display-sm font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:text-display-xl">
                         기록부터 공연까지,<br />한곳에서.
