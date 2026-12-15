@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.DigPreferenceProperties;
+import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
@@ -9,7 +10,7 @@ import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SeedRow;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.DigContext;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.Seed;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.SeedSet;
-import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -37,7 +38,15 @@ class DigSeedSelectionTests {
     private static final long USER_ID = 1L;
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 15, 21, 0);
 
+    private static final int SIMILAR_LINK_LIMIT = 27;
+
     private final DigCandidateRepository repository = mock(DigCandidateRepository.class);
+    private final DigSessionProperties properties = mock(DigSessionProperties.class);
+
+    @BeforeEach
+    void setUp() {
+        when(properties.similarLinkLimit()).thenReturn(SIMILAR_LINK_LIMIT);
+    }
 
     @Test
     void 평가와_담기가_모두_넉넉하면_평가_6명_뒤에_최근에_담은_2명과_여러_곡을_담은_2명이_온다() {
@@ -113,9 +122,9 @@ class DigSeedSelectionTests {
 
         assertThat(ids(seeds.forSimilar())).contains(102L, 104L).doesNotContain(101L, 103L).hasSize(10);
         assertThat(ids(seeds.forKnown())).contains(101L, 104L).doesNotContain(102L, 103L).hasSize(10);
-        // 용도가 둘이어도 담은 쪽 조회는 한 번. 상위 몇 명까지 볼지는 카드 후보를 찾을 때와 같음
+        // 용도가 둘이어도 담은 쪽 조회는 한 번. 상위 몇 명까지 볼지는 카드 후보를 찾을 때와 같은 설정
         verify(repository, times(1)).findSavedSeeds(USER_ID, NOW.minusDays(90),
-                NOW.minusDays(DigCandidateFinder.SKIP_DAYS), ArtistSimilarSyncService.LINKED_TARGET);
+                NOW.minusDays(DigCandidateFinder.SKIP_DAYS), SIMILAR_LINK_LIMIT);
     }
 
     @Test
@@ -145,7 +154,8 @@ class DigSeedSelectionTests {
     @CsvSource({"0,30", "2,0"})
     void 넘긴_횟수나_쉬는_기간이_0이면_쉬는_아티스트를_찾지_않는다(int skipRestCount, int restDays) {
         DigCandidateFinder finder = new DigCandidateFinder(repository, mock(TasteProperties.class),
-                new DigPreferenceProperties(4, 2, 90, 2, skipRestCount, 90, restDays, true));
+                new DigPreferenceProperties(4, 2, 90, 2, skipRestCount, 90, restDays, true),
+                mock(DigSessionProperties.class));
 
         assertThat(finder.restingArtistIds(new DigContext(USER_ID, NOW))).isEmpty();
         verifyNoInteractions(repository);
@@ -163,7 +173,7 @@ class DigSeedSelectionTests {
 
     private SeedSet seeds(int savedSeeds, int savedRecentSeeds) {
         return new DigCandidateFinder(repository, mock(TasteProperties.class),
-                new DigPreferenceProperties(savedSeeds, savedRecentSeeds, 90, 2, 2, 90, 30, true))
+                new DigPreferenceProperties(savedSeeds, savedRecentSeeds, 90, 2, 2, 90, 30, true), properties)
                 .seeds(new DigContext(USER_ID, NOW));
     }
 

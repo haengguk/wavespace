@@ -36,8 +36,8 @@ public class DigCandidateRepository {
             boolean hasSimilarTracks) {
     }
 
-    // 시드와 연결된 비슷한 아티스트. 시드마다 점수 순
-    public record LinkRow(Long seedArtistId, Long artistId, Long itunesArtistId, String digStatus) {
+    // 시드와 연결된 비슷한 아티스트. rank는 시드마다 점수 순으로 1부터
+    public record LinkRow(Long seedArtistId, Long artistId, Long itunesArtistId, String digStatus, int rank) {
     }
 
     public record DigTrackRow(Long artistId, int position, SongRef song) {
@@ -295,9 +295,9 @@ public class DigCandidateRepository {
                 .addValue("seedIds", seedArtistIds)
                 .addValue("perSeed", perSeed);
         return jdbc.query("""
-                SELECT ranked.seed_artist_id, ranked.artist_id, artist.itunes_artist_id, artist.dig_status
+                SELECT ranked.seed_artist_id, ranked.artist_id, ranked.rank, artist.itunes_artist_id, artist.dig_status
                 FROM (
-                    SELECT link.artist_id AS seed_artist_id, link.similar_artist_id AS artist_id, link.position,
+                    SELECT link.artist_id AS seed_artist_id, link.similar_artist_id AS artist_id,
                            ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY link.position) AS rank
                     FROM artist_similars link
                     WHERE link.artist_id IN (:seedIds) AND link.similar_artist_id IS NOT NULL
@@ -305,9 +305,9 @@ public class DigCandidateRepository {
                 ) ranked
                 JOIN artists artist ON artist.id = ranked.artist_id
                 WHERE ranked.rank <= :perSeed
-                ORDER BY ranked.seed_artist_id, ranked.position
+                ORDER BY ranked.seed_artist_id, ranked.rank
                 """, params, (rs, row) -> new LinkRow(rs.getLong("seed_artist_id"), rs.getLong("artist_id"),
-                rs.getLong("itunes_artist_id"), rs.getString("dig_status")));
+                rs.getLong("itunes_artist_id"), rs.getString("dig_status"), rs.getInt("rank")));
     }
 
     // 시드를 자기 비슷한 아티스트로 둔 아티스트(역방향). 시드의 MBID로 적혔지만 아직 연결되지 않은 줄도 포함. 점수 순
@@ -329,7 +329,7 @@ public class DigCandidateRepository {
                 ORDER BY reverse.score DESC, reverse.artist_id
                 LIMIT :limit
                 """, params, (rs, row) -> new LinkRow(seedArtistId, rs.getLong("artist_id"),
-                rs.getLong("itunes_artist_id"), rs.getString("dig_status")));
+                rs.getLong("itunes_artist_id"), rs.getString("dig_status"), row + 1));
     }
 
     // 시드와 같은 레이블(자체 발매는 수집 때 제외)이나 허용한 유통사를 쓰는 아티스트. 아티스트마다 가장 가까운 이름 하나.

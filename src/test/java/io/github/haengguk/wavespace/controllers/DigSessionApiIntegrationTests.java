@@ -356,15 +356,12 @@ class DigSessionApiIntegrationTests {
     void 쓸_곡이_없는_담은_아티스트는_자리를_차지하지_않고_다음_아티스트가_쓴다() throws Exception {
         User me = user("dig-saved-unusable");
         ratedSeeds(me, 10, 1);
-        // 더 최근에 담았지만 이어진 아티스트가 없거나, 있어도 11번째에만 곡이 있는 아티스트들
+        // 더 최근에 담았지만 이어진 아티스트가 없거나, 있어도 곡을 아직 모으지 않은 아티스트들
         for (int index = 1; index <= 4; index++) {
             savedArtist(me, "아직 모으지 않은 가수 " + index, index);
         }
-        SavedArtist farOnly = savedArtist(me, "11번째에만 곡이 있는 가수", 5);
-        for (int position = 1; position <= 10; position++) {
-            link(farOnly.artistId(), artist(IDS.incrementAndGet(), "곡이 없는 가수 " + position), position);
-        }
-        similarTracks(farOnly.artistId(), 1, 11);
+        SavedArtist withoutTracks = savedArtist(me, "곡이 없는 가수와만 이어진 가수", 5);
+        link(withoutTracks.artistId(), artist(IDS.incrementAndGet(), "곡이 없는 가수"), 1);
         SavedArtist usable = savedArtist(me, "곡이 있는 가수", 6);
         long track = similarTracks(usable.artistId(), 1, 1).get(0);
 
@@ -373,6 +370,43 @@ class DigSessionApiIntegrationTests {
         assertThat(card).isNotNull();
         assertThat(card.at("/reason/seedKind").asText()).isEqualTo("DIG_SAVE");
         assertThat(card.at("/reason/seedArtist/name").asText()).isEqualTo("곡이 있는 가수");
+    }
+
+    @Test
+    void 열한_번째_뒤로_이어진_아티스트에만_곡이_있어도_담은_아티스트가_시드가_된다() throws Exception {
+        User me = user("dig-saved-far");
+        ratedSeeds(me, 10, 1);
+        SavedArtist saved = savedArtist(me, "11번째부터 곡이 있는 가수", 1);
+        for (int position = 1; position <= 10; position++) {
+            link(saved.artistId(), artist(IDS.incrementAndGet(), "곡이 없는 가수 " + position), position);
+        }
+        long track = similarTracks(saved.artistId(), 1, 30).get(0);
+
+        JsonNode card = cardsByTrackId(session(me, "")).get(track);
+
+        assertThat(card).isNotNull();
+        assertThat(card.get("source").asText()).isEqualTo("SIMILAR_ARTIST");
+        assertThat(card.at("/reason/seedArtist/name").asText()).isEqualTo("11번째부터 곡이 있는 가수");
+    }
+
+    @Test
+    void 열_번째까지의_비슷한_아티스트를_다_쓴_뒤에만_그_뒤의_아티스트가_나온다() throws Exception {
+        User me = user("dig-near-first");
+        long seedItunes = IDS.incrementAndGet();
+        long seed = settledSeed(seedItunes, "평가한 가수");
+        review(me, song(seedItunes, "평가한 곡"), 9, LocalDateTime.now().minusDays(1));
+        List<Long> near = similarTracks(seed, 10, 1);
+        List<Long> far = similarTracks(seed, 20, 11);
+
+        Map<Long, JsonNode> ten = cardsByTrackId(session(me, "?size=10"));
+        Map<Long, JsonNode> twenty = cardsByTrackId(session(me, "?size=20"));
+        Map<Long, JsonNode> seeded = cardsByTrackId(session(me, "?seed=artist:" + seedItunes + "&size=20"));
+
+        assertThat(ten.keySet()).containsExactlyInAnyOrderElementsOf(near);
+        assertThat(twenty.keySet()).hasSize(20).containsAll(near);
+        assertThat(far).filteredOn(twenty::containsKey).hasSize(10);
+        // 아티스트 화면에서 시작한 세션은 화면에 보이는 열 명 그대로
+        assertThat(seeded.keySet()).containsAll(near).doesNotContainAnyElementsOf(far);
     }
 
     @Test

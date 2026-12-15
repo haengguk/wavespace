@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.DigPreferenceProperties;
+import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto.ArtistRef;
@@ -61,6 +62,8 @@ public class DigCandidateFinder {
     // 이만큼 담으면 여러 곡을 담은 아티스트
     private static final int REPEATED_SAVES = 2;
     private static final int FRIEND_DAYS = 90;
+    // 비슷한 아티스트 가운데 먼저 쓰는 순위. 그 뒤는 유사도가 낮아 모자랄 때만
+    private static final int NEAR_LINKS = ArtistSimilarSyncService.LINKED_TARGET;
     // 대표곡 수집 순위 1~2위는 대표곡, 3~10위는 수록곡
     private static final int FEATURED_LAST_POSITION = 2;
     private static final int FRIEND_ROWS = 300;
@@ -114,12 +117,14 @@ public class DigCandidateFinder {
     private final DigCandidateRepository repository;
     private final TasteProperties tasteProperties;
     private final DigPreferenceProperties preferences;
+    private final DigSessionProperties properties;
 
     public DigCandidateFinder(DigCandidateRepository repository, TasteProperties tasteProperties,
-            DigPreferenceProperties preferences) {
+            DigPreferenceProperties preferences, DigSessionProperties properties) {
         this.repository = repository;
         this.tasteProperties = tasteProperties;
         this.preferences = preferences;
+        this.properties = properties;
     }
 
     // 평가 쪽(평가·최애·나중에 듣기)과 디깅에서 담은 쪽이 자리를 나눠 씀.
@@ -134,7 +139,7 @@ public class DigCandidateFinder {
         }
         List<SavedSeedRow> saved = repository.findSavedSeeds(context.userId(),
                 context.now().minusDays(preferences.savedRepeatDays()), context.skipSince(),
-                ArtistSimilarSyncService.LINKED_TARGET);
+                properties.similarLinkLimit());
         return new SeedSet(
                 pickSeeds(rated, saved.stream().filter(SavedSeedRow::hasSimilarTracks).toList()),
                 pickSeeds(rated, saved.stream().filter(SavedSeedRow::hasOwnTracks).toList()));
@@ -206,7 +211,8 @@ public class DigCandidateFinder {
                 context.now().minusDays(preferences.restDays()));
     }
 
-    // 시드와 연결된 비슷한 아티스트 가운데 내가 모르는 아티스트. 여러 시드에 걸치면 앞선 시드를 근거로 씀
+    // 시드와 연결된 비슷한 아티스트 가운데 내가 모르는 아티스트. 가까운 순위끼리 섞어 앞에, 먼 순위끼리 섞어 뒤에 둠.
+    // 여러 시드에 걸치면 가까운 순위로 이어진 시드를, 그런 시드가 여럿이면 앞선 시드를 근거로 씀
     public List<Candidate> similarArtists(DigContext context, List<Seed> seeds, double featuredRatio) {
         if (seeds.isEmpty()) {
             return List.of();
@@ -215,22 +221,37 @@ public class DigCandidateFinder {
         Map<Long, Seed> seedById = new LinkedHashMap<>();
         seeds.forEach(seed -> seedById.put(seed.artistId(), seed));
         Map<Long, List<LinkRow>> linksBySeed = repository
-                .findLinks(seedById.keySet(), ArtistSimilarSyncService.LINKED_TARGET).stream()
+                .findLinks(seedById.keySet(), properties.similarLinkLimit()).stream()
                 .collect(Collectors.groupingBy(LinkRow::seedArtistId, LinkedHashMap::new, Collectors.toList()));
-        Map<Long, Seed> seedOf = new LinkedHashMap<>();
+        Map<Long, Seed> near = new LinkedHashMap<>();
+        Map<Long, Seed> far = new LinkedHashMap<>();
         for (Seed seed : seeds) {
             for (LinkRow link : linksBySeed.getOrDefault(seed.artistId(), List.of())) {
                 if (!seedById.containsKey(link.artistId()) && !known.contains(link.itunesArtistId())) {
-                    seedOf.putIfAbsent(link.artistId(), seed);
+                    (link.rank() <= NEAR_LINKS ? near : far).putIfAbsent(link.artistId(), seed);
                 }
             }
         }
-        List<Candidate> candidates = fromDigTracks(context, seedOf.keySet(), featuredRatio, DigSource.SIMILAR_ARTIST,
-                artistId -> {
-                    Seed seed = seedOf.get(artistId);
-                    return DigReasonDto.ofSeed(seed.ref(), seed.kind(), seed.rating());
-                });
-        return shuffled(candidates, context, DigSource.SIMILAR_ARTIST);
+        near.keySet().forEach(far::remove);
+
+        Set<Long> artistIds = new HashSet<>(near.keySet());
+        artistIds.addAll(far.keySet());
+        Map<Long, List<SongRef>> songs = digTracks(context, artistIds, featuredRatio);
+        List<Candidate> candidates = new ArrayList<>(shuffled(similarTo(near, songs), context,
+                DigSource.SIMILAR_ARTIST));
+        candidates.addAll(shuffled(similarTo(far, songs), context, "similar-far"));
+        return candidates;
+    }
+
+    private static List<Candidate> similarTo(Map<Long, Seed> seedOf, Map<Long, List<SongRef>> songs) {
+        return songs.entrySet().stream()
+                .filter(entry -> seedOf.containsKey(entry.getKey()))
+                .map(entry -> {
+                    Seed seed = seedOf.get(entry.getKey());
+                    return new Candidate(DigSource.SIMILAR_ARTIST, entry.getValue(),
+                            DigReasonDto.ofSeed(seed.ref(), seed.kind(), seed.rating()));
+                })
+                .toList();
     }
 
     // 시드 아티스트 자신의 아직 판단하지 않은 곡. 근거의 아티스트는 곡의 아티스트 자신
@@ -558,14 +579,21 @@ public class DigCandidateFinder {
         DigReasonDto reason(Long artistId);
     }
 
-    // 한 세션에 같은 아티스트는 한 곡이라 아티스트마다 후보 하나. 대표곡과 수록곡 중 어느 쪽을 먼저 볼지는 비율로 정하고,
-    // 그쪽에 남은 곡이 없으면 다른 쪽 곡이 이어서 나옴
     private List<Candidate> fromDigTracks(DigContext context, Collection<Long> artistIds, double featuredRatio,
             DigSource source, ReasonOf reasonOf) {
+        List<Candidate> candidates = new ArrayList<>();
+        digTracks(context, artistIds, featuredRatio).forEach((artistId, songs) ->
+                candidates.add(new Candidate(source, songs, reasonOf.reason(artistId))));
+        return candidates;
+    }
+
+    // 한 세션에 같은 아티스트는 한 곡이라 아티스트마다 후보 하나. 대표곡과 수록곡 중 어느 쪽을 먼저 볼지는 비율로 정하고,
+    // 그쪽에 남은 곡이 없으면 다른 쪽 곡이 이어서 나옴
+    private Map<Long, List<SongRef>> digTracks(DigContext context, Collection<Long> artistIds, double featuredRatio) {
         Map<Long, List<DigTrackRow>> byArtist = repository
                 .findDigTracks(artistIds, context.userId(), context.skipSince()).stream()
                 .collect(Collectors.groupingBy(DigTrackRow::artistId, LinkedHashMap::new, Collectors.toList()));
-        List<Candidate> candidates = new ArrayList<>();
+        Map<Long, List<SongRef>> songs = new LinkedHashMap<>();
         byArtist.forEach((artistId, tracks) -> {
             Random random = context.random("artist", artistId);
             List<SongRef> featured = new ArrayList<>();
@@ -576,9 +604,9 @@ public class DigCandidateFinder {
             Collections.shuffle(rest, random);
             List<SongRef> ordered = new ArrayList<>(featuredFirst ? featured : rest);
             ordered.addAll(featuredFirst ? rest : featured);
-            candidates.add(new Candidate(source, ordered, reasonOf.reason(artistId)));
+            songs.put(artistId, ordered);
         });
-        return candidates;
+        return songs;
     }
 
     private static List<Candidate> shuffled(List<Candidate> candidates, DigContext context, DigSource source) {
