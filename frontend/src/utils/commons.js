@@ -17,10 +17,18 @@ export const isFanart = (media) => media?.source === 'FANART'
 
 export const hasArtistMedia = (media) => (isFanart(media) ? isHttps(media.url) : Boolean(media?.fileName))
 
+// Fanart.tv 원본은 1000px(수백 KB)이라 작은 원은 같은 그림의 200px 미리보기 경로로
+const FANART_PREVIEW_WIDTH = 200
+const fanartPreviewUrl = (url) => url.replace(/^(https:\/\/assets\.fanart\.tv)\/fanart\//, '$1/preview/')
+
 export const artistPhotoUrl = (photo, width = 330) => {
     if (!hasArtistMedia(photo)) return null
-    return isFanart(photo) ? photo.url : commonsPhotoUrl(photo.fileName, width)
+    if (isFanart(photo)) return width <= FANART_PREVIEW_WIDTH ? fanartPreviewUrl(photo.url) : photo.url
+    return commonsPhotoUrl(photo.fileName, width)
 }
+
+// 큰 원의 원본이 뜨기 전에 먼저 보일 작은 그림. 위키미디어는 처음부터 작은 썸네일이라 없음
+export const artistPhotoPreviewUrl = (photo) => (hasArtistMedia(photo) && isFanart(photo) ? fanartPreviewUrl(photo.url) : null)
 
 export const artistBannerSrc = (banner) => {
     if (!hasArtistMedia(banner)) return null

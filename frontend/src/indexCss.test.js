@@ -72,6 +72,13 @@ describe('index.css 아티스트 사진 머리 막', () => {
         expect(base).toMatch(/var\(--mb-cover\) 100%/)
     })
 
+    it('리뷰 상세의 낮은 사진 머리는 글이 어디에 놓여도 4.5:1이 되도록 전체가 검정 0.62 이상', () => {
+        const compact = block(/\n\.mb-banner-scrim-compact \{([^}]*)\}/)
+        const alphas = [...compact.matchAll(/rgb\(0 0 0 \/ ([\d.]+)\)/g)].map((match) => Number(match[1]))
+        expect(alphas).toHaveLength(4)
+        expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.62)
+    })
+
     it('md부터는 위아래 막을 겹쳐, 낮은 태블릿 머리에서도 글 구간이 0.56 이상이고 값이 갑자기 바뀌는 경계가 없음', () => {
         const md = block(/@media \(min-width: 768px\), \(max-height: 500px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
         const lg = block(/@media \(min-width: 1024px\) and \(min-height: 501px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)

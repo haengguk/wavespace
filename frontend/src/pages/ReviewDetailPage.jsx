@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight, Headphones, Star } from 'lucide-react'
 import api from '../api/axios'
+import BannerPhoto from '../components/artist/BannerPhoto'
+import useArtistMedia from '../components/artist/useArtistMedia'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import CommentLink from '../components/content/CommentLink'
@@ -15,12 +17,13 @@ import { previewTargetOfItem } from '../components/lists/listItemUtils'
 import HeadPreviewButton from '../components/review/HeadPreviewButton'
 import ReviewSideLists from '../components/review/ReviewSideLists'
 import DetailCoverHead from '../components/song/DetailCoverHead'
-import { Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
+import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
 import { formatListenDate } from '../utils/listenDate'
 import { logError } from '../utils/logError'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
+import { PHOTO_TONE } from '../utils/coverTone'
 import { formatAverage, formatRating } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
@@ -78,6 +81,7 @@ function ReviewDetailView({ reviewId }) {
     const likePendingRef = useRef(false)
     const pendingToastRef = useRef('')
     const menuButtonRef = useRef(null)
+    const media = useArtistMedia({ image: review?.target.artistImage, banner: review?.target.artistBanner })
 
     const authorName = review?.author?.username ?? WITHDRAWN_NAME
     useDocumentTitle(review ? `${authorName}님의 ${review.target.title} ${hasReviewText(review) ? '리뷰' : '평가'}` : '리뷰')
@@ -191,7 +195,7 @@ function ReviewDetailView({ reviewId }) {
     })
     const kind = SUBJECT_KIND_LABEL[target.type] ?? '곡'
     const isArtist = target.type === 'ARTIST'
-    // 머리 색과 머리 이미지는 리뷰 대상의 커버(아티스트는 사진). 사진 없는 아티스트는 그림 없이 연회색 머리
+    // 머리 색과 머리 이미지는 리뷰 대상의 커버(아티스트는 사진). 배경 사진이 있는 아티스트는 색 대신 배경을 깔고, 사진 없는 아티스트는 그림 없이 연회색 머리
     const artistHasPhoto = isArtist && hasArtistMedia(target.artistImage)
     const headCover = isArtist ? (artistHasPhoto ? artistPhotoUrl(target.artistImage) : null) : target.imageUrl?.replace('100x100', '400x400')
     const previewTarget = previewTargetOfItem(target)
@@ -202,12 +206,14 @@ function ReviewDetailView({ reviewId }) {
             <DetailCoverHead
                 compact
                 cover={headCover}
+                tone={media.banner ? PHOTO_TONE : undefined}
+                backdrop={media.banner && <BannerPhoto compact banner={media.banner} src={media.bannerSrc} onError={media.failBanner} />}
                 label={`${written ? '리뷰한' : '평가한'} ${kind}`}
                 top={<BackButton onClick={goBack} label={location.key === 'default' ? target.title : '뒤로'} />}
                 art={(isArtist ? artistHasPhoto : true) && (
                     <Link to={targetPath} tabIndex={-1} aria-hidden="true" className={`block ${isArtist ? 'rounded-full' : 'rounded-[10px]'}`}>
                         {isArtist
-                            ? <SubjectArt shape="round" name={target.title} photo={target.artistImage} className="w-full" />
+                            ? <SubjectArt shape="round" name={target.title} photo={target.artistImage} priority className="w-full" />
                             : <CoverArt src={headCover} alt="" priority shadow="mb-cover-lift-head" className="w-full" />}
                     </Link>
                 )}
@@ -340,6 +346,7 @@ function ReviewDetailView({ reviewId }) {
 
                     <ReviewSideLists review={review} />
                 </div>
+                <ArtistPhotoCredit image={media.photo} banner={media.banner} className="mt-14" />
             </div>
 
             {reporting && <ReportDialog targetType="REVIEW" targetId={review.id} onClose={() => setReporting(false)} />}

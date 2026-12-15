@@ -20,9 +20,11 @@ function Silhouette() {
 
 // size가 null이면 className 너비를 따르는 정사각 원(격자 타일용).
 // 사진이 없거나 실패하면 이름 해시 색상의 모노그램을, 이름이 없으면 기본 실루엣을 표시.
-// photoUrl: 회원 사진 저장소가 아닌 외부 사진(아티스트 위키미디어 사진) 주소. title은 사진 크레딧 표기용
-export default function Avatar({ name = '', path = null, photoUrl = null, title, size = 40, className = '' }) {
+// photoUrl: 회원 사진 저장소가 아닌 외부 사진(아티스트 위키미디어 사진) 주소. previewUrl은 큰 원본이 뜨기 전에 먼저 보일 같은 그림의 작은 주소.
+// title은 사진 크레딧 표기용. priority는 첫 화면 머리의 사진이라 지연 로딩 없이 바로 받음
+export default function Avatar({ name = '', path = null, photoUrl = null, previewUrl = null, priority = false, title, size = 40, className = '' }) {
     const sized = typeof size === 'number'
+    const loading = priority ? 'eager' : 'lazy'
     const src = photoUrl ?? mediaUrl(path)
     const [failedSrc, setFailedSrc] = useState(null)
     const showPhoto = src !== null && failedSrc !== src
@@ -52,13 +54,16 @@ export default function Avatar({ name = '', path = null, photoUrl = null, title,
             ) : (
                 <Silhouette />
             )}
+            {previewUrl && (
+                <img src={previewUrl} alt="" loading={loading} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+            )}
             {showPhoto && (
                 <img
                     src={src}
                     alt=""
                     width={sized ? size : undefined}
                     height={sized ? size : undefined}
-                    loading="lazy"
+                    loading={loading}
                     decoding="async"
                     onError={() => setFailedSrc(src)}
                     className="absolute inset-0 h-full w-full object-cover"

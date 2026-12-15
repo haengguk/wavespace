@@ -1,45 +1,13 @@
 import { useEffect, useState } from 'react'
 import CoverHead from '../layout/CoverHead'
 import { HEAD_TITLE } from '../song/headClass'
-import { artistBannerSrcSet, bannerFocusY } from '../../utils/commons'
 import { PHOTO_TONE } from '../../utils/coverTone'
+import BannerPhoto from './BannerPhoto'
 
 const CONTAINER = 'mx-auto max-w-[1200px] px-5 md:px-10'
-// 배경은 화면 폭 전체로 깔리므로 창 폭 기준으로 후보 선택
-const BANNER_SIZES = '100vw'
 // 프로필 확인이 이보다 늦으면 사진 자리가 정해지기 전이라도 이름부터 보임
 const NAME_WAIT_MS = 800
 const PHOTO_SIZE = 'block h-24 w-24 shrink-0 rounded-full bg-mb-surface-2 md:h-44 md:w-44 lg:h-[200px] lg:w-[200px] [@media(max-height:500px)]:h-24 [@media(max-height:500px)]:w-24'
-
-// 상단 막대(64px + 아래 선 1px) 밑까지 올려 까는 배경 사진. 머리의 여백을 바꾸지 않고 사진만 올려, 늦게 붙어도 머리가 움직이지 않음.
-// md부터 머리 전체, 그 아래는 이름 줄까지만 깔고 어두운 머리 색으로 이어짐. 세로가 낮은 화면은 이름이 사진 가운데 오므로 전체에.
-// 어두운 막은 상단 막대·뒤로 줄과 이름 ~ 버튼 줄의 흰 글자 대비 확보
-function BannerPhoto({ banner, src, onError }) {
-    const [loaded, setLoaded] = useState(null)
-    // 캐시에서 바로 뜬 이미지는 onLoad 전에 complete라 페이드 없이 표시
-    const markIfComplete = (node) => {
-        if (node?.complete && node.naturalWidth > 0) setLoaded(src)
-    }
-    return (
-        <div className="absolute inset-x-0 -top-[65px] h-[330px] overflow-hidden bg-mb-cover md:h-[calc(100%+65px)] [@media(max-height:500px)]:h-[calc(100%+65px)]">
-            <img
-                ref={markIfComplete}
-                src={src}
-                srcSet={artistBannerSrcSet(banner)}
-                sizes={BANNER_SIZES}
-                alt=""
-                decoding="async"
-                fetchPriority="high"
-                data-loaded={loaded === src ? '' : undefined}
-                onLoad={() => setLoaded(src)}
-                onError={onError}
-                style={{ objectPosition: `50% ${bannerFocusY(banner)}%` }}
-                className="mb-poster-img absolute inset-0 h-full w-full object-cover"
-            />
-            <div aria-hidden="true" className="mb-banner-scrim pointer-events-none absolute inset-0" />
-        </div>
-    )
-}
 
 // 아티스트 머리말. 곡·앨범 상세와 같은 색 머리(상단 막대와 이어진 면, 뒤로 줄 → 그림 | 이름·메타·별점·버튼 줄).
 // 배경 사진이 있으면 색 대신 사진을 상단 막대 밑까지 깔고, 없거나 불러오지 못하면 toneSource(아티스트 사진 → 대표 앨범 커버)의 색.

@@ -611,6 +611,11 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
   .mb-banner-scrim { --scrim-text: 290px; --scrim-fade: 52px; }
 }
 
+/* 리뷰 상세의 낮은 사진 머리. 작은 글자가 사진 어디에나 놓이므로 가운데를 풀지 않고 전체를 0.62 이상으로 */
+.mb-banner-scrim-compact {
+  background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.62) 120px, rgb(0 0 0 / 0.74) 100%);
+}
+
 /* 사진을 상단 막대 밑까지 깐 머리. 사진 아래 끝이 머리 색과 이어지므로 색 전환 중 경계가 보이지 않게 바로 바꿈 */
 .mb-under-bar { transition: none; }
 

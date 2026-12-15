@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
@@ -56,6 +56,60 @@ describe('ReviewDetailPage', () => {
         const heading = await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })
         const target = screen.getByRole('region', { name: '리뷰한 앨범' })
         expect(target.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    describe('아티스트 리뷰 머리', () => {
+        const photo = { source: 'FANART', url: 'https://assets.fanart.tv/fanart/radiohead-thumb.jpg' }
+        const banner = {
+            source: 'WIKIMEDIA', fileName: 'Live stage.jpg', focusY: 30, author: '이무대', license: 'CC BY 2.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/2.0',
+        }
+        const renderArtistReview = (target) => {
+            const review = { ...REVIEW, target: { type: 'ARTIST', itunesId: 657515, title: 'Radiohead', averageRating: 4.5, reviewCount: 1, artistImage: photo, artistBanner: null, ...target } }
+            api.get.mockImplementation((url) => Promise.resolve({
+                data: url === '/api/reviews/5' ? review : { content: [], last: true, totalElements: 0 },
+            }))
+            return renderPage()
+        }
+
+        it('배경 사진이 있으면 머리 전체에 깔고, 배경의 작성자·라이선스를 본문 아래에 표기', async () => {
+            const { container } = renderArtistReview({ artistBanner: banner })
+
+            const head = await screen.findByRole('region', { name: '리뷰한 아티스트' })
+            expect(head).toHaveClass('mb-under-bar')
+            expect(head).toHaveAttribute('data-tone', 'dark')
+            expect(head.querySelector('img[srcset]').getAttribute('srcset')).toContain('Live%20stage.jpg?width=1920 1920w')
+            expect(container.querySelector('.mb-banner-scrim-compact')).toBeInTheDocument()
+            expect(within(head).getByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
+
+            expect(within(head).queryByText(/이무대/)).toBeNull()
+            expect(screen.getByRole('link', { name: 'CC BY 2.0' })).toHaveAttribute('href', banner.licenseUrl)
+            expect(screen.getByRole('link', { name: 'fanart.tv' })).toBeInTheDocument()
+        })
+
+        it('배경 사진을 불러오지 못하면 색 머리로 돌아가고 그 출처도 뺌', async () => {
+            renderArtistReview({ artistBanner: banner })
+            const head = await screen.findByRole('region', { name: '리뷰한 아티스트' })
+
+            fireEvent.error(head.querySelector('img[srcset]'))
+
+            expect(head.querySelector('img[srcset]')).toBeNull()
+            expect(head).not.toHaveClass('mb-under-bar')
+            expect(screen.queryByRole('link', { name: 'CC BY 2.0' })).toBeNull()
+        })
+
+        it('배경이 없는 아티스트와 앨범 리뷰는 색 머리 그대로', async () => {
+            const { unmount } = renderArtistReview({})
+            expect(await screen.findByRole('region', { name: '리뷰한 아티스트' })).not.toHaveClass('mb-under-bar')
+            unmount()
+
+            api.get.mockImplementation((url) => Promise.resolve({
+                data: url === '/api/reviews/5' ? REVIEW : { content: [], last: true, totalElements: 0 },
+            }))
+            renderPage()
+            expect(await screen.findByRole('region', { name: '리뷰한 앨범' })).not.toHaveClass('mb-under-bar')
+            expect(screen.queryByRole('link', { name: 'fanart.tv' })).toBeNull()
+        })
     })
 
     it('리뷰한 앨범을 머리에서 바로 미리 들음', async () => {
