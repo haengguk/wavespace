@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import { useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import { OPEN_QUICK_REVIEW_EVENT } from '../../utils/quickReview'
@@ -23,6 +24,20 @@ describe('MobileBottomNav', () => {
         } finally {
             window.removeEventListener(OPEN_QUICK_REVIEW_EVENT, onQuickReview)
         }
+    })
+
+    it('로그인 전 평가 탭은 로그인 화면으로 가는 링크이고 보던 화면을 함께 넘김', async () => {
+        const LoginProbe = () => {
+            const { pathname, state } = useLocation()
+            return <output>{`${pathname} ← ${state?.from?.pathname ?? ''}${state?.from?.search ?? ''}`}</output>
+        }
+        const { events } = renderWithProviders(<><MobileBottomNav /><LoginProbe /></>, { route: '/songs?tab=albums' })
+
+        expect(screen.queryByRole('button', { name: '곡·앨범 평가하기' })).not.toBeInTheDocument()
+        const rate = screen.getByRole('link', { name: '로그인하고 평가하기' })
+        expect(rate).toHaveAttribute('href', '/login')
+        await events.click(rate)
+        expect(screen.getByText('/login ← /songs?tab=albums')).toBeInTheDocument()
     })
 
     it('디깅 화면과 담은 곡 탭에서도 찾기 탭을 현재 위치로 표시', () => {

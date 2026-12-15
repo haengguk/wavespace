@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Compass, Home, MessageSquare, Plus, User } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { isAuthPath } from '../../utils/authRedirect'
@@ -19,8 +19,8 @@ const TAB_CLASS = (active) =>
 // 모바일(<md) 엄지 영역 고정 5탭 내비게이션(콘텐츠 56px + safe-area). 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
 export default function MobileBottomNav() {
     const { user, loading } = useAuth()
-    const { pathname } = useLocation()
-    const navigate = useNavigate()
+    const location = useLocation()
+    const { pathname } = location
 
     const hidden = Boolean(
         user?.emailVerificationPending
@@ -50,10 +50,15 @@ export default function MobileBottomNav() {
         || pathname.startsWith('/profile/')
         || (Boolean(user) && (pathname === `/users/${user.id}` || pathname.startsWith(`/users/${user.id}/`)))
 
-    const handleRate = () => {
-        if (user) openQuickReview()
-        else navigate('/login')
-    }
+    const rateClass = 'mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none text-mb-accent-text focus-visible:outline-offset-[-2px]'
+    const rateLabel = (
+        <>
+            <span className="mb-nav-icon flex h-6 w-6 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink">
+                <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+            </span>
+            <span>평가</span>
+        </>
+    )
 
     return (
         <nav
@@ -70,20 +75,24 @@ export default function MobileBottomNav() {
                     <Compass className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>음악</span>
                 </Link>
-                <button
-                    type="button"
-                    onClick={handleRate}
-                    onPointerEnter={preloadQuickReview}
-                    onFocus={preloadQuickReview}
-                    aria-label="곡·앨범 평가하기"
-                    aria-haspopup={user ? 'dialog' : undefined}
-                    className="mb-nav-tab flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold leading-none text-mb-accent-text focus-visible:outline-offset-[-2px]"
-                >
-                    <span className="mb-nav-icon flex h-6 w-6 items-center justify-center rounded-full bg-mb-accent text-white">
-                        <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-                    </span>
-                    <span>평가</span>
-                </button>
+                {/* 로그인 전에는 창이 아니라 로그인 화면으로 가므로 단추 대신 링크. 로그인하면 보던 화면으로 돌아옴 */}
+                {user ? (
+                    <button
+                        type="button"
+                        onClick={openQuickReview}
+                        onPointerEnter={preloadQuickReview}
+                        onFocus={preloadQuickReview}
+                        aria-label="곡·앨범 평가하기"
+                        aria-haspopup="dialog"
+                        className={rateClass}
+                    >
+                        {rateLabel}
+                    </button>
+                ) : (
+                    <Link to="/login" state={{ from: location }} aria-label="로그인하고 평가하기" className={rateClass}>
+                        {rateLabel}
+                    </Link>
+                )}
                 <Link to="/community" aria-current={communityActive ? 'page' : undefined} className={TAB_CLASS(communityActive)}>
                     <MessageSquare className="mb-nav-icon h-5 w-5" aria-hidden="true" />
                     <span>커뮤니티</span>
