@@ -64,6 +64,42 @@ class ThrottledCallerTests {
     }
 
     @Test
+    void 더_넓은_간격으로_부르면_직전_호출이_끝난_뒤_그만큼_기다리고_다음_기본_호출은_기본_간격이다() {
+        ThrottledCaller caller = caller(Duration.ofSeconds(3), 3);
+
+        caller.call(() -> "batch");
+        caller.call(() -> "background", Duration.ofSeconds(6));
+        caller.call(() -> "batch");
+
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(6), Duration.ofSeconds(3));
+    }
+
+    @Test
+    void 기본보다_짧은_간격으로_불러도_기본_간격을_지킨다() {
+        ThrottledCaller caller = caller(Duration.ofSeconds(3), 3);
+
+        caller.call(() -> "first");
+        caller.call(() -> "second", Duration.ZERO);
+
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void 더_넓은_간격은_재시도에도_적용된다() {
+        ThrottledCaller caller = caller(Duration.ofSeconds(3), 3);
+        AtomicInteger calls = new AtomicInteger();
+
+        caller.call(() -> {
+            if (calls.incrementAndGet() == 1) {
+                throw tooManyRequests("1");
+            }
+            return "ok";
+        }, Duration.ofSeconds(6));
+
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(5));
+    }
+
+    @Test
     void 호출_제한_응답은_Retry_After초만큼_기다린_뒤_다시_시도한다() {
         ThrottledCaller caller = caller(Duration.ZERO, 3);
         AtomicInteger calls = new AtomicInteger();

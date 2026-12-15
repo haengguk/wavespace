@@ -127,6 +127,7 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `YOUTUBE_API_KEY` | 선택 |
 | `APP_CATALOG_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다 |
 | `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
+| `APP_DIG_POOL_BACKGROUND_INTERVAL`, `APP_DIG_POOL_BACKGROUND_CAPACITY` | 기본 `6s`, `20`. 리뷰 저장 직후 수집의 iTunes 호출 간격과 대기 상한. 검색·미리듣기가 429로 자주 막힐 때만 간격을 늘린다 |
 | `WIKIMEDIA_USER_AGENT` | `Wavespace/1.0 (https://wavespace.site)`. 비우면 사진 수집을 건너뛴다 |
 | `MUSICBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 MBID는 위키데이터 값만 쓴다 |
 | `LISTENBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 화면의 비슷한 아티스트를 수집하지 않는다 |
@@ -165,6 +166,8 @@ Compose가 고정하는 값(`.env.prod`에 넣어도 무시된다):
 최근 30일 4.0점 이상 평가·대표 픽·나중에 듣기의 아티스트(최대 30명)를 시드로 등록 → MBID 확인(최대 10명) →
 비슷한 아티스트 연결(최대 10명) 순으로 보강한 뒤, 시드와 연결된 아티스트 최대 60명의 대표곡을 아티스트당 10곡까지 모은다.
 iTunes 호출은 하루 10회 안팎이고, 4.0점 이상 리뷰를 저장하면 그 아티스트만 즉시 수집한다(`APP_DIG_POOL_ON_DEMAND_ENABLED`).
+이 즉시 수집은 검색·미리듣기가 쓸 한도를 남기려고 iTunes를 6초 간격으로 부르고, 아티스트 화면에서 시작한 디깅이 기다리면 비켜 준다.
+최대 20명까지 기다리며 넘치면 가장 오래된 아티스트를 새벽 배치에 맡긴다(`APP_DIG_POOL_BACKGROUND_*`).
 주간 디깅(`WEEKLY_DIG`, 매주 월요일 06:00, `APP_DIG_WEEKLY_*`)은 외부 호출 없이 DB만 써서 `APP_DIG_WEEKLY_ENABLED`(기본 켜짐)로 따로 켠다.
 최근 30일 방문 회원의 이번 주 묶음(15곡)을 실행당 500명까지 미리 만들고, 나머지는 이번 주 탭을 열 때 만든다.
 12주가 지난 묶음은 같은 실행에서 지운다. 배포한 주에는 관리자 작업 화면에서 한 번 수동 실행한다.

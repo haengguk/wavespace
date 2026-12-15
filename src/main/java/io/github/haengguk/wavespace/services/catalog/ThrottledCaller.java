@@ -66,9 +66,16 @@ public class ThrottledCaller {
         this.retryableStatuses = Set.copyOf(retryableStatuses);
     }
 
-    public synchronized <T> T call(Supplier<T> request) {
+    public <T> T call(Supplier<T> request) {
+        return call(request, minInterval);
+    }
+
+    // 급하지 않은 호출이 같은 한도를 덜 쓰도록 이번 호출만 더 넓은 간격으로. 한도를 지키려고 기본 간격보다 짧게는 줄이지 않음.
+    // 마지막 호출 시각을 함께 세야 해서 느린 호출기를 따로 만들지 않고 같은 호출기에 간격만 넘김
+    public synchronized <T> T call(Supplier<T> request, Duration interval) {
+        Duration effective = interval.compareTo(minInterval) > 0 ? interval : minInterval;
         for (int attempt = 0;; attempt++) {
-            waitForSlot();
+            waitForSlot(effective);
             try {
                 return invoke(request);
             } catch (RestClientResponseException e) {
@@ -107,12 +114,12 @@ public class ThrottledCaller {
         sleep(wait);
     }
 
-    private void waitForSlot() {
+    private void waitForSlot(Duration interval) {
         if (lastCallNanos == null) {
             return;
         }
         Duration elapsed = Duration.ofNanos(nanoClock.getAsLong() - lastCallNanos);
-        Duration remaining = minInterval.minus(elapsed);
+        Duration remaining = interval.minus(elapsed);
         if (!remaining.isNegative() && !remaining.isZero()) {
             sleep(remaining);
         }

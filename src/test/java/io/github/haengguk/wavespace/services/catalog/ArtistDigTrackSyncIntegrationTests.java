@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services.catalog;
 
+import io.github.haengguk.wavespace.config.CatalogConfig;
 import io.github.haengguk.wavespace.config.JwtUtil;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.models.Artist;
@@ -20,22 +21,27 @@ import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,6 +51,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -56,6 +63,8 @@ class ArtistDigTrackSyncIntegrationTests {
 
     private static final AtomicLong IDS = new AtomicLong(System.nanoTime() % 1_000_000_000L * 1_000 + 700);
     private static final String KR = "KR";
+    // application-postgresql-test.properties의 app.dig.pool.background-interval
+    private static final Duration BACKGROUND_INTERVAL = Duration.ofMillis(10);
 
     @MockitoBean
     private ItunesClient itunesClient;
@@ -69,6 +78,8 @@ class ArtistDigTrackSyncIntegrationTests {
     private ArtistDigTrackOnDemandService digOnDemand;
     @MockitoBean
     private AppleGenreFeedClient genreFeedClient;
+    @MockitoSpyBean(name = CatalogConfig.ITUNES_BATCH_CALLER)
+    private ThrottledCaller itunesCaller;
 
     @Autowired
     private ArtistDigTrackSyncService syncService;
@@ -244,8 +255,8 @@ class ArtistDigTrackSyncIntegrationTests {
         assertThat(artistRepository.findByItunesArtistId(stale)).isEmpty();
         verify(imageSync).syncArtist(ratedArtist.getId());
         verify(imageSync).syncArtist(savedArtist.getId());
-        verify(similarSync).syncArtist(ratedArtist.getId());
-        verify(similarSync, never()).syncArtist(savedArtist.getId());
+        verify(similarSync).syncArtist(eq(ratedArtist.getId()), any());
+        verify(similarSync, never()).syncArtist(eq(savedArtist.getId()), any());
         assertThat(digTrackIds(rated)).hasSize(3);
         assertThat(digTrackIds(saved)).hasSize(2);
         verify(imageSync).syncArtist(digSavedArtist.getId());
@@ -282,6 +293,65 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
+    void 뒷줄_수집은_넓은_간격으로_대표곡만_모으고_레이블은_읽지_않는다() {
+        long seed = registered("뒷줄 가수");
+        long linked = registered("이어진 가수");
+        link(seed, linked, 1);
+        defaultStore.put(seed, List.of(track(seed, IDS.incrementAndGet(), "시드 곡")));
+        defaultStore.put(linked, List.of(track(linked, IDS.incrementAndGet(), "이어진 곡")));
+        when(similarSync.needsCollection(any(), any())).thenReturn(true);
+
+        assertThat(syncService.collectInBackground(seed, "뒷줄 가수", () -> false)).isFalse();
+
+        assertThat(digTrackIds(seed)).hasSize(1);
+        assertThat(digTrackIds(linked)).hasSize(1);
+        verify(itunesClient, never()).lookupRecentAlbums(anyList(), any());
+        assertThat(artistRepository.findByItunesArtistId(seed).orElseThrow().getLabelsCheckedAt()).isNull();
+        verify(itunesCaller, times(2)).call(any(), eq(BACKGROUND_INTERVAL));
+        // 새 아티스트 등록이 있는 비슷한 아티스트 연결에도 같은 간격을 넘김
+        assertThat(intervalGivenToSimilarSync(seed).get()).isEqualTo(BACKGROUND_INTERVAL);
+
+        // 화면에서 열면 남겨 둔 레이블만 마저 읽음
+        syncService.collectForSeed(seed, "뒷줄 가수");
+        verify(itunesClient).lookupRecentAlbums(List.of(seed), null);
+        verify(itunesClient, times(1)).lookupArtistTopTracks(List.of(seed), null);
+        assertThat(artistRepository.findByItunesArtistId(seed).orElseThrow().getLabelsCheckedAt()).isNotNull();
+    }
+
+    @Test
+    void 뒷줄_수집은_비슷한_아티스트_연결_앞뒤에서_앞줄에_비켜_주고_다시_부르면_이어_간다() {
+        long seed = registered("비켜 줄 가수");
+        long linked = registered("이어진 가수");
+        link(seed, linked, 1);
+        defaultStore.put(seed, List.of(track(seed, IDS.incrementAndGet(), "시드 곡")));
+        defaultStore.put(linked, List.of(track(linked, IDS.incrementAndGet(), "이어진 곡")));
+        when(similarSync.needsCollection(any(), any())).thenReturn(true);
+        Long seedId = artistRepository.findByItunesArtistId(seed).orElseThrow().getId();
+
+        // 연결 앞에서 멈춤. 앞줄이 기다리는 동안의 호출은 기본 간격
+        assertThat(syncService.collectInBackground(seed, "비켜 줄 가수", () -> true)).isTrue();
+        assertThat(digTrackIds(seed)).hasSize(1);
+        verify(itunesCaller).call(any(), eq(Duration.ZERO));
+        verify(similarSync, never()).syncArtist(eq(seedId), any());
+
+        // 연결하는 사이 앞줄이 와서 연결 뒤에서 멈춤
+        AtomicBoolean frontWaiting = new AtomicBoolean();
+        when(similarSync.syncArtist(eq(seedId), any())).thenAnswer(invocation -> {
+            frontWaiting.set(true);
+            return true;
+        });
+        assertThat(syncService.collectInBackground(seed, "비켜 줄 가수", frontWaiting::get)).isTrue();
+        assertThat(intervalGivenToSimilarSync(seed).get()).isEqualTo(Duration.ZERO);
+        assertThat(digTrackIds(linked)).isEmpty();
+
+        when(similarSync.needsCollection(any(), any())).thenReturn(false);
+        assertThat(syncService.collectInBackground(seed, "비켜 줄 가수", () -> false)).isFalse();
+        assertThat(digTrackIds(linked)).hasSize(1);
+        verify(itunesClient, times(1)).lookupArtistTopTracks(List.of(seed), null);
+        verify(similarSync, times(1)).syncArtist(eq(seedId), any());
+    }
+
+    @Test
     void iTunes_조회가_실패하면_등록한_시드는_남기고_부분_성공으로_기록한다() {
         User user = userRepository.save(new User("dig-fail-" + IDS.incrementAndGet(), "encoded"));
         long rated = newItunesArtistId();
@@ -311,6 +381,15 @@ class ArtistDigTrackSyncIntegrationTests {
 
         verify(digOnDemand).requestForRating(eq(777L), eq("Test Artist"),
                 argThat(rating -> rating.compareTo(new BigDecimal("4.5")) == 0));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Supplier<Duration> intervalGivenToSimilarSync(long seedItunesArtistId) {
+        ArgumentCaptor<Supplier<Duration>> interval = ArgumentCaptor.forClass(Supplier.class);
+        verify(similarSync).syncArtist(
+                eq(artistRepository.findByItunesArtistId(seedItunesArtistId).orElseThrow().getId()),
+                interval.capture());
+        return interval.getValue();
     }
 
     private long registered(String name) {
