@@ -68,6 +68,27 @@ describe('AlbumDetailPage', () => {
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=createdAt'), expect.anything()))
     })
 
+    it("글 있는 리뷰가 있을 때만 '인기 리뷰'와 '모두 보기'를 카드 위에 둠", async () => {
+        const written = { id: 9, rating: 4.5, headline: '새벽에 듣는 앨범', comment: '', username: 'lofi_cat', likeCount: 2, liked: false, createdAt: '2026-12-01T10:00:00' }
+        mockAlbumApi()
+        const { unmount } = renderAlbum()
+        expect(await screen.findByText('아직 글로 남긴 리뷰가 없습니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '인기 리뷰' })).toBeNull()
+        unmount()
+        clearListSnapshots()
+
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => (url.startsWith('/api/albums/2001/reviews?hasText=true')
+            ? Promise.resolve({ data: { content: [written], last: true } })
+            : fallback(url, config)))
+        const { events } = renderAlbum()
+        const card = await screen.findByText('새벽에 듣는 앨범')
+        const more = screen.getByRole('button', { name: '인기 리뷰 모두 보기' })
+        expect(more.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        await events.click(more)
+        expect(screen.getByRole('tab', { name: /리뷰/ })).toHaveAttribute('aria-selected', 'true')
+    })
+
     it('로그인 사용자는 히어로 별 1탭으로 즉시 평점을 기록하고 되돌리기로 취소', async () => {
         mockAlbumApi()
         api.post.mockResolvedValueOnce({ data: { id: 77, rating: 4.5, headline: '', comment: '' } })

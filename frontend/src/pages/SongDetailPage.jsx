@@ -1003,7 +1003,7 @@ export default function SongDetailPage() {
                 {tab === 'home' ? (
                     <div key="home" {...tabPanelProps('song-detail', tab)} className="mb-tab-panel">
                         <section className="mt-8 md:mt-10">
-                            <SectionHeader title="평가 및 리뷰" moreLabel="모두 보기" onMore={summaryData?.reviewCount > 0 ? () => changeTab('reviews') : undefined} />
+                            <SectionHeader title="평가 및 리뷰" />
                             <RatingSummary
                                 summary={summaryData}
                                 failed={summaryFailed}
@@ -1028,7 +1028,10 @@ export default function SongDetailPage() {
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summaryData?.reviewCount > 0 && (
-                                <div className="mt-8">
+                                <div className="mt-10">
+                                    {(popularLoading || popularFailed || popularReviews.length > 0) && (
+                                        <SectionHeader sub title="인기 리뷰" onMore={() => changeTab('reviews')} />
+                                    )}
                                     {popularLoading && popularReviews.length === 0 && <Skeleton height={160} borderRadius={18} />}
                                     {popularFailed && reviewsError(popular.retry)}
                                     {!popularLoading && !popularFailed && popularReviews.length === 0 && (

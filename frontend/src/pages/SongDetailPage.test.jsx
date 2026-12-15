@@ -312,6 +312,23 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }])
     })
 
+    it("'모두 보기'는 인기 리뷰 카드 바로 위에 있고 리뷰 탭을 엶", async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderSong()
+
+        const card = await screen.findByText('명곡')
+        const more = screen.getByRole('button', { name: '인기 리뷰 모두 보기' })
+        const mine = screen.getByRole('heading', { level: 3, name: '내 별점' })
+        expect(screen.getByRole('heading', { level: 3, name: '인기 리뷰' })).toBeInTheDocument()
+        expect(mine.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(more.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.queryByRole('button', { name: '평가 및 리뷰 모두 보기' })).toBeNull()
+
+        await events.click(more)
+        expect(screen.getByRole('tab', { name: /리뷰/ })).toHaveAttribute('aria-selected', 'true')
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+    })
+
     it('리뷰 탭 주소로 바로 들어오면 목록을 받음', async () => {
         mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
         renderSong({ route: '/songs/1001?tab=reviews' })
@@ -570,7 +587,7 @@ describe('SongDetailPage 상태 조회 분리', () => {
 
         expect(await screen.findByRole('heading', { level: 1, name: 'Yellow' })).toBeInTheDocument()
         await waitFor(() => expect(held.resolve).toBeTypeOf('function'))
-        const ratingGroup = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
         expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeDisabled()
         expect(screen.getByRole('button', { name: '평가하기' })).toBeDisabled()
         expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()

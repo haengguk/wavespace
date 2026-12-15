@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
-// 24px 제목 왼쪽, 회색 '모두 보기 ›' 오른쪽. 보이는 높이는 글자 높이 그대로 두고 가상 요소로 눌림 영역만 44px
-export default function SectionHeader({ title, to, state, onMore, moreLabel = '모두 보기', action, className = '' }) {
+// 24px 제목 왼쪽, 회색 '모두 보기 ›' 오른쪽. 보이는 높이는 글자 높이 그대로 두고 가상 요소로 눌림 영역만 44px.
+// sub는 한 섹션 안의 작은 묶음 제목(h3, 20px)
+export default function SectionHeader({ title, to, state, onMore, moreLabel = '모두 보기', action, sub = false, className = '' }) {
+    const Heading = sub ? 'h3' : 'h2'
     const label = `${title} ${moreLabel}`
     const moreClass = "mb-more relative inline-flex shrink-0 items-center gap-0.5 text-title font-medium text-mb-text-2 transition-colors hover:text-mb-text before:absolute before:-inset-y-3 before:inset-x-0 before:content-['']"
     const more = (
@@ -14,7 +16,7 @@ export default function SectionHeader({ title, to, state, onMore, moreLabel = '�
 
     return (
         <div className={`mb-4 flex items-end justify-between gap-3 ${className}`}>
-            <h2 className="text-headline-sm font-bold tracking-[-0.02em] text-mb-text">{title}</h2>
+            <Heading className={`${sub ? 'text-section' : 'text-headline-sm'} font-bold tracking-[-0.02em] text-mb-text`}>{title}</Heading>
             {(action || to || onMore) && (
                 <div className="flex shrink-0 items-center gap-3">
                     {action}

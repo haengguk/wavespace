@@ -619,7 +619,7 @@ export default function AlbumDetailPage() {
                 {tab === 'home' ? (
                     <div key="home" {...tabPanelProps('album-detail', tab)} className="mb-tab-panel">
                         <section className="mt-8 md:mt-10">
-                            <SectionHeader title="평가 및 리뷰" moreLabel="모두 보기" onMore={summary?.reviewCount > 0 ? () => changeTab('reviews') : undefined} />
+                            <SectionHeader title="평가 및 리뷰" />
                             <RatingSummary
                                 summary={summary}
                                 failed={ratings.state === 'error'}
@@ -637,7 +637,10 @@ export default function AlbumDetailPage() {
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summary?.reviewCount > 0 && (
-                                <div className="mt-8">
+                                <div className="mt-10">
+                                    {(popular.loading || popular.error || popularReviews.length > 0) && (
+                                        <SectionHeader sub title="인기 리뷰" onMore={() => changeTab('reviews')} />
+                                    )}
                                     {popular.loading && popular.items.length === 0 && <Skeleton height={160} borderRadius={18} />}
                                     {popular.error && reviewError(popular.reload)}
                                     {!popular.loading && !popular.error && popularReviews.length === 0 && (
