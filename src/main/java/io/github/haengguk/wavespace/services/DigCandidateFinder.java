@@ -49,6 +49,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -85,6 +86,12 @@ public class DigCandidateFinder {
     private static final int DOMESTIC_GENRE_SAMPLE = 1000;
     // 국내 몫의 같은 장르로 보는 시드의 장르 수. 곡이 많이 붙은 장르부터이고, 한두 곡에만 붙은 장르까지 찾으면 느림
     private static final int DOMESTIC_SEED_GENRES = 3;
+    // 하위 장르 하나에서 뽑는 아티스트 수의 범위와, 하위 장르가 여럿일 때 함께 나눠 쓰는 수.
+    // 그중 곡을 읽을 아티스트 수는 한 판(예비 포함 최대 26장)에 겹치거나 쉬는 아티스트를 빼고도 남는 정도
+    private static final int MAX_PER_SUBGENRE = 40;
+    private static final int MIN_PER_SUBGENRE = 5;
+    private static final int SUBGENRE_POOL = 120;
+    private static final int SUBGENRE_ARTISTS = 60;
     private static final int FAN_ROWS = 200;
     private static final int GENRE_ROWS = 200;
     // 장르별 인기곡 목록이 장르당 최대 100곡
@@ -536,7 +543,7 @@ public class DigCandidateFinder {
         String genre = genres.get(0);
         DigReasonDto reason = DigReasonDto.ofSeedGenre(ref(seed), DigSeedKind.SEED, null, genreLabel(genre));
         List<Candidate> candidates = repository.findGenreSongs(context.userId(), genreNames(genre),
-                        seed.getItunesArtistId(), null, context.skipSince(), GENRE_ROWS).stream()
+                        seed.getItunesArtistId(), null, context.skipSince(), context.salt(), GENRE_ROWS).stream()
                 .map(row -> new Candidate(DigSource.GENRE_CATALOG, List.of(row.song()), reason))
                 .collect(Collectors.toCollection(ArrayList::new));
         return shuffled(candidates, context, DigSource.GENRE_CATALOG);
@@ -548,7 +555,7 @@ public class DigCandidateFinder {
         repository.findGenres(seed.getItunesArtistId()).forEach(genre -> names.addAll(genreNames(genre)));
         ArtistRef ref = ref(seed);
         List<Candidate> candidates = repository.findGenreSongs(context.userId(), names, seed.getItunesArtistId(),
-                        normalizedLabels(domesticLabels), context.skipSince(), GENRE_ROWS).stream()
+                        normalizedLabels(domesticLabels), context.skipSince(), context.salt(), GENRE_ROWS).stream()
                 .map(row -> new Candidate(DigSource.GENRE_CATALOG, List.of(row.song()),
                         DigReasonDto.ofSeedGenre(ref, DigSeedKind.SEED, null, genreLabel(row.genre()))))
                 .collect(Collectors.toCollection(ArrayList::new));
@@ -556,7 +563,7 @@ public class DigCandidateFinder {
     }
 
     // 선호 장르로 묶이는 iTunes 장르는 그 묶음 전체(예: KR 스토어의 "록"과 기본 스토어의 "Rock")로 찾고 우리 장르 이름으로 표시.
-    // 묶음 밖 장르(예: Korean Rock)는 그 표기 하나로만
+    // 묶음 밖 장르(예: Korean Rock)는 그 표기 하나로만 찾고, 하위 장르 이름표가 있으면 그 이름(한국 록)으로 표시
     private static Optional<PreferredGenre> genreGroup(String itunesGenre) {
         String lower = itunesGenre.toLowerCase(Locale.ROOT);
         return Arrays.stream(PreferredGenre.values())
@@ -570,7 +577,9 @@ public class DigCandidateFinder {
     }
 
     private static String genreLabel(String itunesGenre) {
-        return genreGroup(itunesGenre).map(PreferredGenre::getLabel).orElse(itunesGenre);
+        return genreGroup(itunesGenre).map(PreferredGenre::getLabel)
+                .or(() -> AppleSubgenre.findByItunesName(itunesGenre).map(AppleSubgenre::getLabel))
+                .orElse(itunesGenre);
     }
 
     // 레이블 표에는 정규화 이름으로 저장돼 설정 값도 같은 규칙으로
@@ -685,11 +694,62 @@ public class DigCandidateFinder {
         return shuffled(candidates, context, DigSource.GENRE_TOP);
     }
 
-    // 직접 고르기의 마지막 보충. DB에 저장된 그 장르 곡 가운데 평가가 많고 높은 곡. 근거에는 곡이 속한 장르 이름
+    // 시드와 하위 장르가 같은 모르는 아티스트의 대표곡. 근거에는 하위 장르 이름.
+    // 여러 시드·하위 장르에 걸치면 앞선 시드를 근거로 쓰고, 한 시드 안에서는 번호가 큰 장르를 먼저 씀
+    // (K-Pop·J-Pop처럼 번호가 작은 장르는 상위 장르만큼 넓어 근거로 약함).
+    // genre가 있으면 그 선호 장르에 드는 하위 장르와 곡만
+    public List<Candidate> subgenreArtists(DigContext context, SeedSet seeds, double featuredRatio,
+            PreferredGenre genre) {
+        Map<Long, List<Integer>> owned = repository.findSubgenres(
+                seeds.forSimilar().stream().map(Seed::itunesArtistId).toList());
+        Map<Seed, List<AppleSubgenre>> subgenresBySeed = new LinkedHashMap<>();
+        for (Seed seed : seeds.forSimilar()) {
+            subgenresBySeed.put(seed, owned.getOrDefault(seed.itunesArtistId(), List.of()).stream()
+                    .map(AppleSubgenre::findById)
+                    .flatMap(Optional::stream)
+                    .filter(subgenre -> genre == null || subgenre.getPreferredGenre() == genre)
+                    .sorted(Comparator.comparing(AppleSubgenre::getId).reversed())
+                    .toList());
+        }
+        Set<Integer> subgenreIds = subgenresBySeed.values().stream().flatMap(List::stream).map(AppleSubgenre::getId)
+                .collect(Collectors.toCollection(TreeSet::new));
+        if (subgenreIds.isEmpty()) {
+            return List.of();
+        }
+        // 하위 장르가 많으면 장르마다 조금씩만. 한 판에 쓰는 수는 정해져 있음
+        int perSubgenre = Math.max(MIN_PER_SUBGENRE, Math.min(MAX_PER_SUBGENRE, SUBGENRE_POOL / subgenreIds.size()));
+        Map<Integer, List<Long>> artistsBySubgenre = repository.findSubgenreArtists(context.userId(), subgenreIds,
+                seeds.known(), context.skipSince(), context.salt(), perSubgenre);
+        Map<Long, DigReasonDto> reasons = new LinkedHashMap<>();
+        subgenresBySeed.forEach((seed, subgenres) -> subgenres.forEach(subgenre -> artistsBySubgenre
+                .getOrDefault(subgenre.getId(), List.of())
+                .forEach(artistId -> reasons.putIfAbsent(artistId, DigReasonDto.ofSeedGenre(seed.ref(), seed.kind(),
+                        seed.rating(), subgenre.getLabel())))));
+
+        // 곡 조회를 줄이려고 섞은 뒤 한 판에 넉넉한 만큼만
+        List<Long> artistIds = new ArrayList<>(reasons.keySet());
+        Collections.shuffle(artistIds, context.random("subgenre-artists"));
+        List<Candidate> candidates = fromDigTracks(context, artistIds.stream().limit(SUBGENRE_ARTISTS).toList(),
+                featuredRatio, DigSource.SUBGENRE_ARTIST, reasons::get);
+        return shuffled(genre == null ? candidates : restrict(candidates, lowerNames(genre), Set.of()), context,
+                DigSource.SUBGENRE_ARTIST);
+    }
+
+    // 선호 장르의 iTunes 이름과 그 선호 장르에 드는 하위 장르의 이름. 모두 소문자
+    private static Set<String> lowerNames(PreferredGenre genre) {
+        return Stream.concat(CatalogFilters.itunesGenreNames(genre).stream(), Arrays.stream(AppleSubgenre.values())
+                        .filter(subgenre -> subgenre.getPreferredGenre() == genre)
+                        .flatMap(subgenre -> Stream.of(subgenre.getItunesName(), subgenre.getKoreanItunesName()))
+                        .map(name -> name.toLowerCase(Locale.ROOT)))
+                .collect(Collectors.toSet());
+    }
+
+    // 직접 고르기의 마지막 보충. DB에 저장된 그 장르 곡 가운데 평가가 많고 높은 곡과 날마다 다른 아티스트의 대표곡.
+    // 근거에는 곡이 속한 장르 이름
     public List<Candidate> genreCatalog(DigContext context, Collection<PreferredGenre> genres) {
         Map<String, String> labelByGenre = labelsByItunesGenre(genres);
         List<Candidate> candidates = repository.findGenreSongs(context.userId(), labelByGenre.keySet(), null, null,
-                        context.skipSince(), GENRE_ROWS).stream()
+                        context.skipSince(), context.salt(), GENRE_ROWS).stream()
                 .map(row -> new Candidate(DigSource.GENRE_CATALOG, List.of(row.song()),
                         DigReasonDto.ofGenre(labelByGenre.get(row.genre().toLowerCase(Locale.ROOT)))))
                 .collect(Collectors.toCollection(ArrayList::new));

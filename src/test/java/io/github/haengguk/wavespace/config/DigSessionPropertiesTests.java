@@ -35,6 +35,12 @@ class DigSessionPropertiesTests {
         assertThatThrownBy(() -> bind(Map.of(DOMESTIC, "-1"))).rootCause().hasMessageContaining("domestic-cards");
     }
 
+    @Test
+    void 하위_장르_카드는_기본으로_켜져_있고_끌_수_있다() {
+        assertThat(bind(Map.of()).subgenreEnabled()).isTrue();
+        assertThat(bind(Map.of("app.dig.session.subgenre-enabled", "false")).subgenreEnabled()).isFalse();
+    }
+
     private DigSessionProperties bind(Map<String, String> values) {
         return new Binder(new MapConfigurationPropertySource(values))
                 .bindOrCreate("app.dig.session", DigSessionProperties.class);

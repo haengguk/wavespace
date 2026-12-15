@@ -160,8 +160,10 @@ public class DigSessionService {
         sources.put(DigSource.KNOWN_ARTIST,
                 () -> finder.knownArtists(context, seeds.forKnown(), properties.featuredRatioKnown()));
         // 선호 장르 인기곡도 비슷한 아티스트처럼 모르는 아티스트의 곡만
-        sources.put(DigSource.GENRE_TOP, () -> finder.restrict(
-                finder.genreTop(context, finder.preferredGenres(context)), null, seeds.known()));
+        sources.put(DigSource.GENRE_TOP, genreSeats(
+                () -> finder.subgenreArtists(context, seeds, properties.featuredRatioUnknown(), null),
+                () -> finder.restrict(finder.genreTop(context, finder.preferredGenres(context)), null,
+                        seeds.known())));
         sources.put(DigSource.GENRE_CHART, () -> finder.preferredGenreCharts(context));
         sources.put(DigSource.CHART, () -> finder.charts(context));
 
@@ -174,7 +176,8 @@ public class DigSessionService {
     }
 
     // 직접 고르기(장르 × 친숙도). genre가 null이면 장르 전체.
-    // 장르를 고르면 장르 인기곡을 뺀 모든 소스를 곡 장르로 거르고, 새로운 곡은 모든 소스에서 아는 아티스트를 뺌
+    // 장르를 고르면 장르 인기곡을 뺀 모든 소스를 곡 장르로 거르고, 새로운 곡은 모든 소스에서 아는 아티스트를 뺌.
+    // 친숙한 곡에는 모르는 아티스트를 소개하는 하위 장르 카드와 국내 몫을 넣지 않음
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public DigSessionResponseDto getPickSession(Long userId, PreferredGenre genre, DigFamiliarity familiarity,
             int size) {
@@ -189,7 +192,7 @@ public class DigSessionService {
 
         Sources sources = new Sources();
         sources.put(DigSource.FRIEND_RATING, () -> inGenre.apply(finder.friendRatings(context)));
-        sources.put(DigSource.GENRE_TOP, () -> unknownOnly.apply(finder.genreTop(context, genres)));
+        Supplier<List<Candidate>> genreTop = () -> unknownOnly.apply(finder.genreTop(context, genres));
         sources.put(DigSource.GENRE_CATALOG, () -> unknownOnly.apply(finder.genreCatalog(context, genres)));
         List<Slot> slots;
         List<DigSource> fallbacks;
@@ -198,6 +201,8 @@ public class DigSessionService {
                     finder.similarArtists(context, seeds, properties.featuredRatioUnknownNew()).stream()
                             .<Supplier<List<Candidate>>>map(tier -> () -> inGenre.apply(tier.get()))
                             .toList());
+            sources.put(DigSource.GENRE_TOP, genreSeats(
+                    () -> finder.subgenreArtists(context, seeds, properties.featuredRatioUnknownNew(), genre), genreTop));
             sources.put(DigSource.LIST_NEIGHBOR, () -> inGenre.apply(finder.listNeighbors(context)));
             sources.put(DigSource.TASTE_NEIGHBOR, () -> inGenre.apply(finder.tasteNeighbors(context)));
             slots = NEW_SLOTS;
@@ -205,6 +210,7 @@ public class DigSessionService {
         } else {
             sources.put(DigSource.KNOWN_ARTIST, () -> inGenre.apply(
                     finder.knownArtists(context, seeds.forKnown(), properties.featuredRatioKnownFamiliar())));
+            sources.put(DigSource.GENRE_TOP, genreTop);
             sources.put(DigSource.GENRE_CHART, () -> finder.genreCharts(context, genres));
             sources.put(DigSource.CHART, () -> finder.charts(context));
             slots = FAMILIAR_SLOTS;
@@ -213,7 +219,7 @@ public class DigSessionService {
                     : List.of(DigSource.GENRE_CATALOG);
         }
 
-        // 친숙한 곡에는 비슷한 아티스트 몫이 없어 먼저 채우는 장수도 쓰이지 않음
+        // 친숙한 곡에는 비슷한 아티스트 자리가 없어 여기서 정한 장수도 쓰이지 않음
         Reserved reserved = new Reserved(scaled(savedMinCards(), size), scaled(properties.domesticCards(), size),
                 similar -> finder.domesticPools(context, seeds, similar,
                         properties.featuredRatioUnknownNew(), genreNames));
@@ -250,8 +256,10 @@ public class DigSessionService {
         sources.put(DigSource.KNOWN_ARTIST,
                 () -> finder.knownArtists(context, seeds.forKnown(), properties.featuredRatioKnown()));
         sources.put(DigSource.LIST_NEIGHBOR, () -> finder.listNeighbors(context));
-        sources.put(DigSource.GENRE_TOP, () -> finder.restrict(
-                finder.genreTop(context, finder.preferredGenres(context)), null, seeds.known()));
+        sources.put(DigSource.GENRE_TOP, genreSeats(
+                () -> finder.subgenreArtists(context, seeds, properties.featuredRatioUnknown(), null),
+                () -> finder.restrict(finder.genreTop(context, finder.preferredGenres(context)), null,
+                        seeds.known())));
         sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
         sources.put(DigSource.TASTE_NEIGHBOR, () -> finder.tasteNeighbors(context));
         sources.put(DigSource.GENRE_CHART, () -> finder.preferredGenreCharts(context));
@@ -280,6 +288,12 @@ public class DigSessionService {
         List<Pick> picks = new ArrayList<>(deck.picked);
         Collections.shuffle(picks, context.random("weekly"));
         return picks;
+    }
+
+    // 장르 인기곡 자리. 시드와 하위 장르가 같은 아티스트를 먼저 쓰고, 모자라거나 꺼져 있으면 장르 인기곡
+    private List<Supplier<List<Candidate>>> genreSeats(Supplier<List<Candidate>> subgenreArtists,
+            Supplier<List<Candidate>> genreTop) {
+        return properties.subgenreEnabled() ? List.of(subgenreArtists, genreTop) : List.of(genreTop);
     }
 
     // 비슷한 아티스트 몫은 국내 몫 → 담은 시드의 최소 장수 → 나머지 순. 국내 몫에서 나온 담은 시드의 카드도 최소 장수에 세고,

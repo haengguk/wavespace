@@ -207,7 +207,7 @@ class DigCandidateFinderTests {
     private DigCandidateFinder finder(int similarLinkLimit) {
         return new DigCandidateFinder(repository, mock(TasteProperties.class),
                 new DigPreferenceProperties(4, 2, 90, 2, 2, 90, 30, true),
-                new DigSessionProperties(0.5, 0.2, 0.4, 0.7, List.of(), List.of(), similarLinkLimit, 2));
+                new DigSessionProperties(0.5, 0.2, 0.4, 0.7, List.of(), List.of(), similarLinkLimit, 2, true));
     }
 
     // 시드와 rank번째부터 이어진 아티스트 count명. 번호는 base + 순위

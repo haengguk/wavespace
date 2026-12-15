@@ -4,8 +4,10 @@ import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.config.DigPreferenceProperties;
 import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
+import io.github.haengguk.wavespace.dto.DigCardDto;
 import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
+import io.github.haengguk.wavespace.models.AppleSubgenre;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.PreferredGenre;
@@ -33,6 +35,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -51,7 +54,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 // 곡 풀 확장 설정을 모두 껐을 때의 구성. 기대값은 확장 전 코드(1b6a12ea)를 같은 후보로 돌려 얻은 카드 순서.
-// 켜면 쓰일 후보(11번째 뒤의 비슷한 아티스트, 국내 아티스트)도 함께 두어 끈 상태에서 끼어들지 않는지 확인.
+// 켜면 쓰일 후보(11번째 뒤의 비슷한 아티스트, 국내 아티스트, 하위 장르)도 함께 두어 끈 상태에서 끼어들지 않는지 확인.
 // 곡 번호는 아티스트 번호 × 10 + 대표곡 순위
 class DigExpansionOffTests {
 
@@ -86,7 +89,7 @@ class DigExpansionOffTests {
         when(repository.findPreferredGenres(anyLong())).thenReturn(List.of("ROCK"));
         when(repository.findGenreTopSongs(anyLong(), anyCollection(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(5001, 5030).mapToObj(id -> new ChartRow(song(id, 1), "ROCK")).toList());
-        when(repository.findGenreSongs(anyLong(), anyCollection(), any(), any(), any(), anyInt())).thenReturn(
+        when(repository.findGenreSongs(anyLong(), anyCollection(), any(), any(), any(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(6001, 6030).mapToObj(id -> new ChartRow(song(id, 1), "Rock")).toList());
         when(repository.findChartSongs(anyLong(), anyCollection(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(7001, 7030).mapToObj(id -> new ChartRow(song(id, 1), "Rock")).toList());
@@ -102,6 +105,11 @@ class DigExpansionOffTests {
             Collection<Long> seeds = invocation.getArgument(1);
             return seeds.stream().map(seed -> new DomesticMateRow(seed, 9000 + seed, "레이블", "LABEL")).toList();
         });
+        when(repository.findSubgenres(anyCollection())).thenAnswer(invocation -> invocation
+                .<Collection<Long>>getArgument(0).stream()
+                .collect(Collectors.toMap(id -> id, id -> List.of(AppleSubgenre.INDIE_ROCK.getId()))));
+        when(repository.findSubgenreArtists(anyLong(), anyCollection(), anyCollection(), any(), anyString(), anyInt()))
+                .thenReturn(Map.of(AppleSubgenre.INDIE_ROCK.getId(), List.of(9501L, 9502L, 9503L)));
         when(songRepository.findAllById(any())).thenAnswer(invocation -> {
             Iterable<Long> ids = invocation.getArgument(0);
             return StreamSupport.stream(ids.spliterator(), false).map(id -> {
@@ -145,21 +153,21 @@ class DigExpansionOffTests {
     }
 
     @Test
-    void 같은_후보라도_설정을_켜면_국내_몫이_들어간다() {
-        assertThat(service(30, 2).getTasteSession(USER_ID, 12).cards())
-                .filteredOn(card -> card.source() == DigSource.LABEL_MATE).hasSize(2);
+    void 같은_후보라도_설정을_켜면_국내_몫과_하위_장르_카드가_들어간다() {
+        assertThat(service(30, 2, true).getTasteSession(USER_ID, 12).cards())
+                .extracting(DigCardDto::source).contains(DigSource.LABEL_MATE, DigSource.SUBGENRE_ARTIST);
     }
 
     private DigSessionService service() {
-        return service(10, 0);
+        return service(10, 0, false);
     }
 
-    private DigSessionService service(int similarLinkLimit, int domesticCards) {
+    private DigSessionService service(int similarLinkLimit, int domesticCards, boolean subgenreEnabled) {
         DigPreferenceProperties preferences = new DigPreferenceProperties(4, 2, 90, 2, 2, 90, 30, true);
         TasteProperties taste = mock(TasteProperties.class);
         when(taste.digMinRating()).thenReturn(new BigDecimal("4.5"));
         DigSessionProperties properties = new DigSessionProperties(0.5, 0.2, 0.4, 0.7, List.of(), List.of(),
-                similarLinkLimit, domesticCards);
+                similarLinkLimit, domesticCards, subgenreEnabled);
         DigCandidateFinder finder = new DigCandidateFinder(repository, taste, preferences, properties);
         return new DigSessionService(finder, songRepository, mock(ArtistRepository.class),
                 previewService, mock(ArtistDigTrackOnDemandService.class), mock(ArtistSimilarSyncService.class),

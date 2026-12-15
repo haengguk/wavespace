@@ -1103,7 +1103,7 @@ class DigSessionApiIntegrationTests {
         long seedOther = songWithGenre(seedItunes, "시드의 다른 곡", "Classical");
         digTrack(seedArtist, seedOther, 1);
         long chartInGenre = songWithGenre(IDS.incrementAndGet(), "클래식 차트 곡", "Classical");
-        long chartOffGenre = songWithGenre(IDS.incrementAndGet(), "명절 차트 곡", "Holiday");
+        long chartOffGenre = songWithGenre(IDS.incrementAndGet(), "코미디 차트 곡", "Comedy");
         chart(chartInGenre);
         chart(chartOffGenre);
 

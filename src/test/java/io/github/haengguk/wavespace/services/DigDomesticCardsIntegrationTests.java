@@ -1,105 +1,40 @@
 package io.github.haengguk.wavespace.services;
 
-import io.github.haengguk.wavespace.config.DigPreferenceProperties;
-import io.github.haengguk.wavespace.config.DigSessionProperties;
-import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigCardDto;
-import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto.LabelRef;
-import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
 import io.github.haengguk.wavespace.models.AppleSubgenre;
-import io.github.haengguk.wavespace.models.DigAction;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
 import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.PreferredGenre;
-import io.github.haengguk.wavespace.models.Song;
-import io.github.haengguk.wavespace.repositories.ArtistRepository;
-import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
-import io.github.haengguk.wavespace.repositories.SongRepository;
-import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.DigContext;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.Seed;
 import io.github.haengguk.wavespace.services.DigSessionService.Pick;
-import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
-import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
-import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
 import io.github.haengguk.wavespace.support.DigFixture;
 import io.github.haengguk.wavespace.support.DigFixture.TestArtist;
-import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 // 국내 시드 몫을 실제 PostgreSQL에서 확인. 해외 아티스트는 영문 이름에 이름 없는 장르라 국내 판정과 같은 장르에 걸리지 않음
-@PostgreSqlIntegrationTest
-class DigDomesticCardsIntegrationTests {
+class DigDomesticCardsIntegrationTests extends DigCardsTestBase {
 
     private static final String FOLK = AppleSubgenre.KOREAN_FOLK_POP.getItunesName();
     private static final String TROT = AppleSubgenre.TROT.getItunesName();
 
-    // 쓰지는 않지만 DigSessionApiIntegrationTests와 같은 모의 객체를 둬 컨텍스트를 함께 씀
-    @MockitoBean
-    private ItunesClient itunesClient;
-    @MockitoBean
-    private ArtistDigTrackOnDemandService digOnDemand;
-
-    @Autowired
-    private JdbcTemplate jdbc;
-    @Autowired
-    private UserRepository userRepository;
-    @Autowired
-    private SongRepository songRepository;
-    @Autowired
-    private ArtistRepository artistRepository;
-    @Autowired
-    private DigCandidateRepository repository;
-    @Autowired
-    private ArtistSimilarSyncService similarSync;
-    @Autowired
-    private DigFeedbackService feedbackService;
-    @Autowired
-    private DigSessionProperties defaults;
-    @Autowired
-    private DigPreferenceProperties preferences;
-    @Autowired
-    private TasteProperties tasteProperties;
-    @Autowired
-    private Clock clock;
-
-    private final PreviewService previewService = mock(PreviewService.class);
-    private DigFixture fixture;
-
     @BeforeEach
     void setUp() {
-        fixture = new DigFixture(jdbc, userRepository);
         fixture.clearGenres(List.of(FOLK, TROT));
-        jdbc.update("DELETE FROM chart_entries");
-        jdbc.update("DELETE FROM genre_top_tracks");
-        when(previewService.songPreviews(anyList())).thenAnswer(invocation -> {
-            List<Song> songs = invocation.getArgument(0);
-            return new SongPreviews(songs.stream().collect(Collectors.toMap(Song::getItunesTrackId,
-                    song -> new PreviewTrackResponseDto(song.getItunesTrackId(), null, null, null, "preview"))), false);
-        });
     }
 
     @ParameterizedTest
@@ -115,7 +50,7 @@ class DigDomesticCardsIntegrationTests {
             fixture.artist("Folk " + index, FOLK);
         }
 
-        List<DigCardDto> cards = service(2).getTasteSession(me, size).cards();
+        List<DigCardDto> cards = service(2, false).getTasteSession(me, size).cards();
 
         assertThat(cards).hasSize(size);
         assertThat(cards).filteredOn(card -> card.source() == DigSource.GENRE_CATALOG).hasSize(expected)
@@ -142,7 +77,7 @@ class DigDomesticCardsIntegrationTests {
         fixture.save(me, byGenre, 2);
         TestArtist folk = fixture.artist("Folk", FOLK);
 
-        Map<Long, DigCardDto> cards = byArtist(service(2).getTasteSession(me, 12).cards());
+        Map<Long, DigCardDto> cards = byArtist(service(2, false).getTasteSession(me, 12).cards());
 
         DigCardDto labelCard = cards.get(mate.itunesId());
         assertThat(labelCard.source()).isEqualTo(DigSource.LABEL_MATE);
@@ -198,12 +133,12 @@ class DigDomesticCardsIntegrationTests {
         TestArtist knownFolk = fixture.artist("Known Folk", FOLK);
         fixture.rate(me, fixture.song(knownFolk.itunesId(), FOLK), 4, 3);
 
-        assertThat(service(2).getTasteSession(me, 12).cards())
+        assertThat(service(2, false).getTasteSession(me, 12).cards())
                 .noneMatch(card -> card.source() == DigSource.LABEL_MATE || card.source() == DigSource.GENRE_CATALOG);
 
         TestArtist newFolk = fixture.artist("New Folk", FOLK);
 
-        assertThat(byArtist(service(2).getTasteSession(me, 12).cards())).containsKey(newFolk.itunesId())
+        assertThat(byArtist(service(2, false).getTasteSession(me, 12).cards())).containsKey(newFolk.itunesId())
                 .doesNotContainKeys(knownMate.itunesId(), knownFolk.itunesId());
     }
 
@@ -219,7 +154,7 @@ class DigDomesticCardsIntegrationTests {
         TestArtist rated = fixture.artist("Rated Seed", FOLK);
         fixture.rate(me, rated, 1);
         TestArtist folk = fixture.artist("Folk", FOLK);
-        Map<Long, DigCardDto> cards = byArtist(service(2).getTasteSession(me, 12).cards());
+        Map<Long, DigCardDto> cards = byArtist(service(2, false).getTasteSession(me, 12).cards());
 
         judge(me, cards.get(mate.itunesId()));
         judge(me, cards.get(folk.itunesId()));
@@ -244,9 +179,9 @@ class DigDomesticCardsIntegrationTests {
         TestArtist rapMate = fixture.artist("Rap Mate", "Hip-Hop/Rap");
         fixture.label(rapMate, "LABEL", labelName);
 
-        List<DigCardDto> picked = service(2).getPickSession(me, PreferredGenre.HIPHOP, DigFamiliarity.NEW, 12).cards();
-        List<DigCardDto> all = service(2).getPickSession(me, null, DigFamiliarity.NEW, 12).cards();
-        List<DigCardDto> familiar = service(2).getPickSession(me, null, DigFamiliarity.FAMILIAR, 12).cards();
+        List<DigCardDto> picked = service(2, false).getPickSession(me, PreferredGenre.HIPHOP, DigFamiliarity.NEW, 12).cards();
+        List<DigCardDto> all = service(2, false).getPickSession(me, null, DigFamiliarity.NEW, 12).cards();
+        List<DigCardDto> familiar = service(2, false).getPickSession(me, null, DigFamiliarity.FAMILIAR, 12).cards();
 
         assertThat(byArtist(picked)).containsKey(rapMate.itunesId()).doesNotContainKey(folkMate.itunesId());
         assertThat(byArtist(picked).get(rapMate.itunesId()).source()).isEqualTo(DigSource.LABEL_MATE);
@@ -264,7 +199,7 @@ class DigDomesticCardsIntegrationTests {
             fixture.artist("Folk " + index, FOLK);
         }
 
-        List<Pick> picks = service(2).pickWeekly(me, LocalDate.now(clock), Set.of(), 15);
+        List<Pick> picks = service(2, false).pickWeekly(me, LocalDate.now(clock), Set.of(), 15);
 
         assertThat(picks).hasSize(15);
         assertThat(picks).filteredOn(pick -> pick.source() == DigSource.GENRE_CATALOG).hasSize(2)
@@ -281,7 +216,7 @@ class DigDomesticCardsIntegrationTests {
             fixture.artist("Folk " + index, FOLK);
         }
 
-        assertThat(service(0).getTasteSession(me, 12).cards()).hasSize(12)
+        assertThat(service(0, false).getTasteSession(me, 12).cards()).hasSize(12)
                 .allMatch(card -> card.source() == DigSource.SIMILAR_ARTIST);
     }
 
@@ -306,39 +241,8 @@ class DigDomesticCardsIntegrationTests {
         }
     }
 
-    private void judge(long userId, DigCardDto card) {
-        feedbackService.save(userId, card.song().itunesTrackId(), new DigFeedbackRequestDto(DigAction.SKIP,
-                card.source(), card.reason().seedArtist().itunesArtistId(), card.reason().seedKind(), null, null));
-    }
-
-    private Map<String, Object> origin(long userId, TestArtist artist) {
-        return jdbc.queryForMap("SELECT source, seed_kind, seed_artist_id FROM dig_feedback WHERE user_id = ? "
-                + "AND song_id = ?", userId, artist.songId());
-    }
-
     private List<Seed> seeds(long userId, int domesticCards) {
-        return finder(properties(domesticCards)).seeds(new DigContext(userId, LocalDateTime.now(clock))).forSimilar()
+        return finder(properties(domesticCards, true), clock).seeds(new DigContext(userId, LocalDateTime.now(clock))).forSimilar()
                 .stream().filter(seed -> seed.kind() == DigSeedKind.DIG_SAVE).toList();
-    }
-
-    private DigSessionService service(int domesticCards) {
-        DigSessionProperties properties = properties(domesticCards);
-        return new DigSessionService(finder(properties), songRepository, artistRepository, previewService, digOnDemand,
-                similarSync, properties, preferences, clock);
-    }
-
-    private DigCandidateFinder finder(DigSessionProperties properties) {
-        return new DigCandidateFinder(repository, tasteProperties, preferences, properties);
-    }
-
-    private DigSessionProperties properties(int domesticCards) {
-        return new DigSessionProperties(0.5, 0.2, 0.4, 0.7, defaults.indieDistributors(), defaults.domesticLabels(), 30,
-                domesticCards);
-    }
-
-    private static Map<Long, DigCardDto> byArtist(List<DigCardDto> cards) {
-        Map<Long, DigCardDto> byArtist = new HashMap<>();
-        cards.forEach(card -> byArtist.put(card.song().itunesArtistId(), card));
-        return byArtist;
     }
 }

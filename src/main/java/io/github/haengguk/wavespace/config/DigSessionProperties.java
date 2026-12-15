@@ -26,7 +26,9 @@ public record DigSessionProperties(
         // 쓸 곡 없는 아티스트가 시드 자리를 차지하지 않음
         @DefaultValue("30") int similarLinkLimit,
         // 비슷한 아티스트 몫 안에서 국내 시드로 먼저 채울 장수(12장 기준). 국내 시드가 더 적으면 그 수까지만. 0이면 끔
-        @DefaultValue("2") int domesticCards) {
+        @DefaultValue("2") int domesticCards,
+        // 장르 인기곡 자리에 시드와 하위 장르가 같은 아티스트를 먼저 쓸지. false면 장르 인기곡만
+        @DefaultValue("true") boolean subgenreEnabled) {
 
     // artist_similars에 저장하는 순위 상한
     public static final int MAX_SIMILAR_LINKS = 30;

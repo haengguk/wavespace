@@ -148,6 +148,31 @@ class DigSessionServiceTests {
         verify(finder, never()).domesticPools(any(), any(), anyList(), anyDouble(), any());
     }
 
+    @ParameterizedTest
+    @CsvSource({"0,3", "2,1", "9,0"})
+    void 하위_장르가_같은_아티스트는_장르_인기곡_자리를_먼저_쓰고_모자란_만큼_장르_인기곡이_채운다(int subgenreArtists,
+            int genreTop) {
+        when(properties.subgenreEnabled()).thenReturn(true);
+        // 취향 이웃이 없어 장르 자리는 원래 한 장에 넘겨받은 두 장을 더해 세 장
+        when(finder.tasteNeighbors(any())).thenReturn(List.of());
+        when(finder.subgenreArtists(any(), any(), anyDouble(), any()))
+                .thenReturn(plain(DigSource.SUBGENRE_ARTIST, 2000, subgenreArtists));
+
+        List<Pick> picks = pickWeekly(preferences(4, 2));
+
+        assertThat(picks).hasSize(15);
+        assertThat(count(picks, DigSource.SUBGENRE_ARTIST)).isEqualTo(3 - genreTop);
+        assertThat(count(picks, DigSource.GENRE_TOP)).isEqualTo(genreTop);
+        assertThat(count(picks, DigSource.SIMILAR_ARTIST)).isEqualTo(5);
+    }
+
+    @Test
+    void 하위_장르_카드를_끄면_후보를_찾지_않는다() {
+        pickWeekly(preferences(4, 2));
+
+        verify(finder, never()).subgenreArtists(any(), any(), anyDouble(), any());
+    }
+
     @Test
     void 쉬는_아티스트는_어느_출처에서도_건너뛰고_그_몫은_같은_출처의_다른_아티스트가_채운다() {
         when(finder.restingArtistIds(any())).thenReturn(Set.of(100L, 200L, 300L, 400L));
