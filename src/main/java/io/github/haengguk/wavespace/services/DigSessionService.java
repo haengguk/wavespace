@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.config.DigPreferenceProperties;
 import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.DigCardDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
@@ -12,6 +13,7 @@ import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.ArtistImageStatus;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
+import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSessionStatus;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.PreferredGenre;
@@ -21,8 +23,8 @@ import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SongRef;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.Candidate;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.DigContext;
-import io.github.haengguk.wavespace.services.DigCandidateFinder.Seed;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.SeedArtistCandidates;
+import io.github.haengguk.wavespace.services.DigCandidateFinder.SeedSet;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
@@ -88,6 +90,8 @@ public class DigSessionService {
             new Slot(DigSource.GENRE_CHART, 3),
             new Slot(DigSource.FRIEND_RATING, 2),
             new Slot(DigSource.GENRE_TOP, 2));
+    // 비슷한 아티스트 후보 가운데 디깅에서 담은 시드의 것만 모은 풀. 섞어 뽑으면 한 장도 안 나올 수 있어 몫의 일부를 먼저 채움
+    private static final String SAVED_SIMILAR_POOL = "saved-similar";
     // 아티스트 시드에서 비슷한 아티스트가 모자랄 때 채우는 순서
     private static final List<DigSource> SEED_FALLBACKS = List.of(DigSource.LABEL_MATE, DigSource.FAN_RATING,
             DigSource.GENRE_CATALOG);
@@ -115,12 +119,13 @@ public class DigSessionService {
     private final ArtistDigTrackOnDemandService digTrackOnDemand;
     private final ArtistSimilarSyncService similarSync;
     private final DigSessionProperties properties;
+    private final DigPreferenceProperties preferences;
     private final Clock clock;
 
     public DigSessionService(DigCandidateFinder finder, SongRepository songRepository,
             ArtistRepository artistRepository, PreviewService previewService,
             ArtistDigTrackOnDemandService digTrackOnDemand, ArtistSimilarSyncService similarSync,
-            DigSessionProperties properties, Clock clock) {
+            DigSessionProperties properties, DigPreferenceProperties preferences, Clock clock) {
         this.finder = finder;
         this.songRepository = songRepository;
         this.artistRepository = artistRepository;
@@ -128,6 +133,7 @@ public class DigSessionService {
         this.digTrackOnDemand = digTrackOnDemand;
         this.similarSync = similarSync;
         this.properties = properties;
+        this.preferences = preferences;
         this.clock = clock;
     }
 
@@ -135,15 +141,15 @@ public class DigSessionService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public DigSessionResponseDto getTasteSession(Long userId, int size) {
         DigContext context = new DigContext(userId, LocalDateTime.now(clock));
-        List<Seed> seeds = finder.seeds(context);
+        SeedSet seeds = finder.seeds(context);
         Map<DigSource, Supplier<List<Candidate>>> sources = new EnumMap<>(DigSource.class);
         sources.put(DigSource.SIMILAR_ARTIST,
-                () -> finder.similarArtists(context, seeds, properties.featuredRatioUnknown()));
+                () -> finder.similarArtists(context, seeds.forSimilar(), properties.featuredRatioUnknown()));
         sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
         sources.put(DigSource.TASTE_NEIGHBOR, () -> finder.tasteNeighbors(context));
         sources.put(DigSource.LIST_NEIGHBOR, () -> finder.listNeighbors(context));
         sources.put(DigSource.KNOWN_ARTIST,
-                () -> finder.knownArtists(context, seeds, properties.featuredRatioKnown()));
+                () -> finder.knownArtists(context, seeds.forKnown(), properties.featuredRatioKnown()));
         // 선호 장르 인기곡도 비슷한 아티스트처럼 모르는 아티스트의 곡만
         sources.put(DigSource.GENRE_TOP, () -> finder.restrict(
                 finder.genreTop(context, finder.preferredGenres(context)), null, finder.knownArtistIds(context)));
@@ -161,7 +167,7 @@ public class DigSessionService {
     public DigSessionResponseDto getPickSession(Long userId, PreferredGenre genre, DigFamiliarity familiarity,
             int size) {
         DigContext context = new DigContext(userId, LocalDateTime.now(clock));
-        List<Seed> seeds = finder.seeds(context);
+        SeedSet seeds = finder.seeds(context);
         List<PreferredGenre> genres = genre == null ? List.of(PreferredGenre.values()) : List.of(genre);
         Set<String> genreNames = genre == null ? null : Set.copyOf(CatalogFilters.itunesGenreNames(genre));
         boolean fresh = familiarity == DigFamiliarity.NEW;
@@ -178,14 +184,14 @@ public class DigSessionService {
         List<DigSource> fallbacks;
         if (fresh) {
             sources.put(DigSource.SIMILAR_ARTIST, () -> inGenre.apply(
-                    finder.similarArtists(context, seeds, properties.featuredRatioUnknownNew())));
+                    finder.similarArtists(context, seeds.forSimilar(), properties.featuredRatioUnknownNew())));
             sources.put(DigSource.LIST_NEIGHBOR, () -> inGenre.apply(finder.listNeighbors(context)));
             sources.put(DigSource.TASTE_NEIGHBOR, () -> inGenre.apply(finder.tasteNeighbors(context)));
             slots = NEW_SLOTS;
             fallbacks = List.of(DigSource.GENRE_CATALOG);
         } else {
             sources.put(DigSource.KNOWN_ARTIST, () -> inGenre.apply(
-                    finder.knownArtists(context, seeds, properties.featuredRatioKnownFamiliar())));
+                    finder.knownArtists(context, seeds.forKnown(), properties.featuredRatioKnownFamiliar())));
             sources.put(DigSource.GENRE_CHART, () -> finder.genreCharts(context, genres));
             sources.put(DigSource.CHART, () -> finder.charts(context));
             slots = FAMILIAR_SLOTS;
@@ -204,7 +210,7 @@ public class DigSessionService {
             List<Slot> slots, List<DigSource> fallbacks, int size) {
         Deck deck = new Deck(size + SPARE_CARDS, finder.judgedKeys(context), sources);
         for (Slot slot : slots) {
-            fillQuota(deck, slot, scaled(slot.quota(), size));
+            fillQuota(deck, slot, scaled(slot.quota(), size), scaled(savedMinCards(), size));
         }
         for (Slot slot : slots) {
             deck.fill(slot.source(), Integer.MAX_VALUE);
@@ -219,12 +225,12 @@ public class DigSessionService {
     // 섞기 기준이 그 주 월요일이라 같은 주에 다시 골라도 같은 결과. excludedKeys는 지난 묶음 곡처럼 더 뺄 곡의 판본 키
     public List<Pick> pickWeekly(Long userId, LocalDate weekStart, Set<String> excludedKeys, int size) {
         DigContext context = new DigContext(userId, LocalDateTime.now(clock), weekStart);
-        List<Seed> seeds = finder.seeds(context);
+        SeedSet seeds = finder.seeds(context);
         Map<DigSource, Supplier<List<Candidate>>> sources = new EnumMap<>(DigSource.class);
         sources.put(DigSource.SIMILAR_ARTIST,
-                () -> finder.similarArtists(context, seeds, properties.featuredRatioUnknown()));
+                () -> finder.similarArtists(context, seeds.forSimilar(), properties.featuredRatioUnknown()));
         sources.put(DigSource.KNOWN_ARTIST,
-                () -> finder.knownArtists(context, seeds, properties.featuredRatioKnown()));
+                () -> finder.knownArtists(context, seeds.forKnown(), properties.featuredRatioKnown()));
         sources.put(DigSource.LIST_NEIGHBOR, () -> finder.listNeighbors(context));
         sources.put(DigSource.GENRE_TOP, () -> finder.restrict(
                 finder.genreTop(context, finder.preferredGenres(context)), null, finder.knownArtistIds(context)));
@@ -239,7 +245,7 @@ public class DigSessionService {
         Deck deck = new Deck(size, blocked, sources);
         deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, WEEKLY_FRIEND_QUOTA);
         for (Slot slot : WEEKLY_SLOTS) {
-            fillQuota(deck, slot, slot.quota());
+            fillQuota(deck, slot, slot.quota(), savedMinCards());
         }
         deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, Integer.MAX_VALUE);
         for (Slot slot : WEEKLY_SLOTS) {
@@ -254,11 +260,23 @@ public class DigSessionService {
         return picks;
     }
 
-    private static void fillQuota(Deck deck, Slot slot, int quota) {
-        int taken = deck.fill(slot.source(), quota);
+    // 비슷한 아티스트 몫에서는 담은 시드의 후보를 savedMin장까지 먼저 채움. 몫 자체는 늘지 않음
+    private static void fillQuota(Deck deck, Slot slot, int quota, int savedMin) {
+        int taken = 0;
+        if (slot.source() == DigSource.SIMILAR_ARTIST) {
+            taken = deck.fill(SAVED_SIMILAR_POOL, () -> deck.candidates(DigSource.SIMILAR_ARTIST).stream()
+                    .filter(candidate -> candidate.reason().seedKind() == DigSeedKind.DIG_SAVE)
+                    .toList(), Math.min(savedMin, quota));
+        }
+        taken += deck.fill(slot.source(), quota - taken);
         if (slot.standIn() != null && taken < quota) {
             deck.fill(slot.standIn(), quota - taken);
         }
+    }
+
+    // 담기 전용 자리를 끄면 최소 장수도 없이 예전 구성 그대로
+    private int savedMinCards() {
+        return preferences.savedSeeds() == 0 ? 0 : preferences.savedMinCards();
     }
 
     private static <T> Supplier<T> memoized(Supplier<T> supplier) {
@@ -386,6 +404,7 @@ public class DigSessionService {
         private final int target;
         private final Set<String> blockedKeys;
         private final Map<DigSource, Supplier<List<Candidate>>> sources;
+        private final Map<DigSource, List<Candidate>> candidates = new EnumMap<>(DigSource.class);
         private final Map<String, Iterator<Candidate>> cursors = new HashMap<>();
         private final Set<Long> songIds = new HashSet<>();
         private final Set<String> artists = new HashSet<>();
@@ -398,12 +417,17 @@ public class DigSessionService {
         }
 
         private int fill(DigSource source, int limit) {
-            return fill(source.name(), sources.getOrDefault(source, List::of), limit);
+            return fill(source.name(), () -> candidates(source), limit);
         }
 
-        // 후보 목록은 처음 필요할 때 한 번만 조회. 같은 이름으로 다시 채우면 남은 후보부터 이어 감. 채운 장수를 돌려줌
-        private int fill(String name, Supplier<List<Candidate>> candidates, int limit) {
-            Iterator<Candidate> cursor = cursors.computeIfAbsent(name, key -> candidates.get().iterator());
+        // 후보 목록은 처음 필요할 때 한 번만 조회
+        private List<Candidate> candidates(DigSource source) {
+            return candidates.computeIfAbsent(source, key -> sources.getOrDefault(key, List::of).get());
+        }
+
+        // 같은 이름으로 다시 채우면 남은 후보부터 이어 감. 채운 장수를 돌려줌
+        private int fill(String name, Supplier<List<Candidate>> pool, int limit) {
+            Iterator<Candidate> cursor = cursors.computeIfAbsent(name, key -> pool.get().iterator());
             int taken = 0;
             while (taken < limit && picked.size() < target && cursor.hasNext()) {
                 if (take(cursor.next())) {

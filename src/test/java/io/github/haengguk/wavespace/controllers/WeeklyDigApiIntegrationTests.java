@@ -549,6 +549,37 @@ class WeeklyDigApiIntegrationTests {
     }
 
     @Test
+    void 묶음에는_담은_아티스트와_비슷한_아티스트가_2곡_들고_주중에_담아도_이번_주_묶음은_그대로다() throws Exception {
+        User me = user("weekly-saved");
+        for (int index = 1; index <= 6; index++) {
+            long itunesArtistId = IDS.incrementAndGet();
+            long artistId = artist(itunesArtistId, "평가한 가수 " + index);
+            review(me, song(itunesArtistId, "평가한 곡 " + index), 9, now().minusDays(index));
+            similarSongs(artistId, 10);
+        }
+        long savedItunes = IDS.incrementAndGet();
+        long savedArtist = artist(savedItunes, "담은 가수");
+        feedback(me, song(savedItunes, "담은 곡"), "SAVE", now().minusDays(1));
+        List<Long> fromSaved = similarSongs(savedArtist, 2);
+
+        create(me);
+
+        Map<Long, Map<String, Object>> items = itemsBySong(me);
+        assertThat(items).hasSize(15).containsKeys(fromSaved.toArray(Long[]::new));
+        assertThat(items.get(fromSaved.get(0))).containsEntry("seed_kind", "DIG_SAVE")
+                .containsEntry("seed_artist_id", savedArtist);
+
+        List<Long> before = orderedSongs(me);
+        long laterItunes = IDS.incrementAndGet();
+        long laterArtist = artist(laterItunes, "주중에 담은 가수");
+        similarSongs(laterArtist, 2);
+        feedback(me, song(laterItunes, "주중에 담은 곡"), "SAVE", now());
+        create(me);
+
+        assertThat(orderedSongs(me)).isEqualTo(before);
+    }
+
+    @Test
     void 카드_근거는_지금_이름으로_복원하고_탈퇴한_사람과_비공개가_된_리스트는_비운다() throws Exception {
         User me = user("weekly-reason");
         Fixture fixture = tasteFixture(me);
@@ -815,10 +846,28 @@ class WeeklyDigApiIntegrationTests {
     }
 
     private void link(long seedArtistId, long similarArtistId) {
+        link(seedArtistId, similarArtistId, 1);
+    }
+
+    private void link(long seedArtistId, long similarArtistId, int position) {
         jdbc.update("""
                 INSERT INTO artist_similars (artist_id, position, similar_mbid, similar_name, score, similar_artist_id)
-                VALUES (?, 1, ?, '비슷한 가수', 50, ?)
-                """, seedArtistId, "mbid-" + similarArtistId, similarArtistId);
+                VALUES (?, ?, ?, '비슷한 가수', 50, ?)
+                """, seedArtistId, position, "mbid-" + similarArtistId, similarArtistId);
+    }
+
+    // 시드와 이어진, 대표곡이 하나씩 있는 아티스트들의 곡
+    private List<Long> similarSongs(long seedArtistId, int count) {
+        List<Long> songs = new ArrayList<>();
+        for (int position = 1; position <= count; position++) {
+            long itunesArtistId = IDS.incrementAndGet();
+            long similar = artist(itunesArtistId, "비슷한 가수 " + itunesArtistId);
+            link(seedArtistId, similar, position);
+            long songId = song(itunesArtistId, "비슷한 곡 " + itunesArtistId);
+            digTrack(similar, songId, 1);
+            songs.add(songId);
+        }
+        return songs;
     }
 
     private void review(User user, long songId, int ratingHalf, LocalDateTime createdAt) {

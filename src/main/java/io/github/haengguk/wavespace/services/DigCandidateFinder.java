@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.config.DigPreferenceProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto.ArtistRef;
@@ -19,6 +20,7 @@ import io.github.haengguk.wavespace.repositories.DigCandidateRepository.FriendRa
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LabelMateRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.NeighborRatingRow;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SavedSeedRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SeedRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SongRef;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
@@ -33,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -54,7 +57,9 @@ public class DigCandidateFinder {
     static final int HIGH_RATING_HALF = ArtistDigTrackSyncService.SEED_MIN_RATING_HALF;
     // 넘긴 곡이 다시 후보가 되기까지의 기간
     static final int SKIP_DAYS = 90;
-    private static final int MAX_SEEDS = 10;
+    private static final int MAX_SEEDS = DigPreferenceProperties.MAX_SEEDS;
+    // 이만큼 담으면 여러 곡을 담은 아티스트
+    private static final int REPEATED_SAVES = 2;
     private static final int FRIEND_DAYS = 90;
     // 대표곡 수집 순위 1~2위는 대표곡, 3~10위는 수록곡
     private static final int FEATURED_LAST_POSITION = 2;
@@ -81,6 +86,10 @@ public class DigCandidateFinder {
         }
     }
 
+    // 용도별 시드. forSimilar는 비슷한 아티스트의 곡, forKnown은 시드 자신의 다른 곡을 찾을 때
+    public record SeedSet(List<Seed> forSimilar, List<Seed> forKnown) {
+    }
+
     // pending이면 이어진 아티스트 가운데 대표곡을 아직 모으지 않은 아티스트가 있음.
     // pendingNeighborIds는 그 가운데 시드의 수집 사슬이 모으지 않는 대체 출처 아티스트(artists.id)
     public record SeedArtistCandidates(List<Candidate> candidates, boolean pending, List<Long> pendingNeighborIds) {
@@ -104,16 +113,68 @@ public class DigCandidateFinder {
 
     private final DigCandidateRepository repository;
     private final TasteProperties tasteProperties;
+    private final DigPreferenceProperties preferences;
 
-    public DigCandidateFinder(DigCandidateRepository repository, TasteProperties tasteProperties) {
+    public DigCandidateFinder(DigCandidateRepository repository, TasteProperties tasteProperties,
+            DigPreferenceProperties preferences) {
         this.repository = repository;
         this.tasteProperties = tasteProperties;
+        this.preferences = preferences;
     }
 
-    public List<Seed> seeds(DigContext context) {
-        return repository.findSeeds(context.userId(), HIGH_RATING_HALF, MAX_SEEDS).stream()
+    // 평가 쪽(평가·최애·나중에 듣기)과 디깅에서 담은 쪽이 자리를 나눠 씀.
+    // 담은 쪽은 용도마다 쓸 곡이 있는 아티스트만 골라, 곡을 아직 모으지 않은 아티스트의 자리는 다음 아티스트에게 넘김
+    public SeedSet seeds(DigContext context) {
+        boolean sharedSlots = preferences.savedSeeds() == 0;
+        List<Seed> rated = repository.findSeeds(context.userId(), HIGH_RATING_HALF, sharedSlots, MAX_SEEDS).stream()
                 .map(DigCandidateFinder::seed)
                 .toList();
+        if (sharedSlots) {
+            return new SeedSet(rated, rated);
+        }
+        List<SavedSeedRow> saved = repository.findSavedSeeds(context.userId(),
+                context.now().minusDays(preferences.savedRepeatDays()), ArtistSimilarSyncService.LINKED_TARGET);
+        return new SeedSet(
+                pickSeeds(rated, saved.stream().filter(SavedSeedRow::hasSimilarTracks).toList()),
+                pickSeeds(rated, saved.stream().filter(SavedSeedRow::hasOwnTracks).toList()));
+    }
+
+    // 평가 쪽 몫 → 담은 쪽 몫(최근 담은 순, 여러 곡을 담은 순) → 남는 자리는 평가 쪽 나머지, 담은 쪽 나머지 순.
+    // 양쪽과 비슷한 아티스트는 앞선 시드가 근거가 되므로, 고른 순서와 관계없이 평가 쪽을 앞에 둠
+    private List<Seed> pickSeeds(List<Seed> rated, List<SavedSeedRow> savedRows) {
+        int savedSlots = preferences.savedSeeds();
+        List<Seed> recent = savedRows.stream().map(DigCandidateFinder::savedSeed).toList();
+        List<Seed> repeated = savedRows.stream()
+                .filter(row -> row.recentSongs() >= REPEATED_SAVES)
+                .sorted(Comparator.comparingInt(SavedSeedRow::recentSongs).reversed())
+                .map(DigCandidateFinder::savedSeed)
+                .toList();
+
+        Set<Long> used = new HashSet<>();
+        List<Seed> ratedSeeds = new ArrayList<>();
+        List<Seed> savedSeeds = new ArrayList<>();
+        fillUpTo(ratedSeeds, MAX_SEEDS - savedSlots, rated, used);
+        fillUpTo(savedSeeds, Math.min(preferences.savedRecentSeeds(), savedSlots), recent, used);
+        fillUpTo(savedSeeds, savedSlots, repeated, used);
+        fillUpTo(savedSeeds, savedSlots, recent, used);
+        fillUpTo(ratedSeeds, MAX_SEEDS - savedSeeds.size(), rated, used);
+        fillUpTo(savedSeeds, MAX_SEEDS - ratedSeeds.size(), recent, used);
+
+        List<Seed> picked = new ArrayList<>(ratedSeeds);
+        picked.addAll(savedSeeds);
+        return picked;
+    }
+
+    // 이미 고른 아티스트는 건너뛰고 size명이 될 때까지 앞에서부터
+    private static void fillUpTo(List<Seed> target, int size, List<Seed> candidates, Set<Long> used) {
+        for (Seed candidate : candidates) {
+            if (target.size() >= size) {
+                return;
+            }
+            if (used.add(candidate.artistId())) {
+                target.add(candidate);
+            }
+        }
     }
 
     // 판본만 다른 같은 곡까지 거르는 데 쓰는 이미 판단한 곡의 키. 이번 주 주간 디깅 묶음의 곡도 함께 막아
@@ -521,5 +582,9 @@ public class DigCandidateFinder {
     private static Seed seed(SeedRow row) {
         BigDecimal rating = row.ratingHalf() == null ? null : RatingScale.fromHalf(row.ratingHalf());
         return new Seed(row.artistId(), row.itunesArtistId(), row.name(), DigSeedKind.valueOf(row.kind()), rating);
+    }
+
+    private static Seed savedSeed(SavedSeedRow row) {
+        return new Seed(row.artistId(), row.itunesArtistId(), row.name(), DigSeedKind.DIG_SAVE, null);
     }
 }

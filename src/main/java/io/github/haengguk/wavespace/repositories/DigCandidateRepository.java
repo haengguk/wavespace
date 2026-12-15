@@ -30,6 +30,12 @@ public class DigCandidateRepository {
     public record SeedRow(Long artistId, Long itunesArtistId, String name, String kind, Integer ratingHalf) {
     }
 
+    // 디깅에서 담은 아티스트. recentSongs는 최근 기간 안에 담은 곡 수.
+    // hasOwnTracks는 본인 대표곡, hasSimilarTracks는 이어진 상위 아티스트의 대표곡을 모았는지
+    public record SavedSeedRow(Long artistId, Long itunesArtistId, String name, int recentSongs, boolean hasOwnTracks,
+            boolean hasSimilarTracks) {
+    }
+
     // 시드와 연결된 비슷한 아티스트. 시드마다 점수 순
     public record LinkRow(Long seedArtistId, Long artistId, Long itunesArtistId, String digStatus) {
     }
@@ -86,11 +92,12 @@ public class DigCandidateRepository {
     }
 
     // 평가(minRatingHalf 이상) → 대표 픽 → 나중에 듣기·디깅 담기 순으로 아티스트마다 하나만 남기고 최근 순.
-    // artists에 없는 아티스트는 제외
-    public List<SeedRow> findSeeds(Long userId, int minRatingHalf, int limit) {
+    // includeSaved가 false면 디깅 담기는 빼고 고름. artists에 없는 아티스트는 제외
+    public List<SeedRow> findSeeds(Long userId, int minRatingHalf, boolean includeSaved, int limit) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("userId", userId)
                 .addValue("minRatingHalf", minRatingHalf)
+                .addValue("includeSaved", includeSaved)
                 .addValue("limit", limit);
         return jdbc.query("""
                 SELECT best.artist_id, best.itunes_artist_id, best.name, best.kind, best.rating_half
@@ -139,12 +146,52 @@ public class DigCandidateRepository {
                         WHERE judged.user_id = :userId AND judged.action = 'SAVE'
                     ) seed
                     JOIN artists artist ON artist.itunes_artist_id = seed.itunes_artist_id
+                    WHERE :includeSaved OR seed.kind <> 'DIG_SAVE'
                     ORDER BY artist.id, seed.priority, seed.marked_at DESC
                 ) best
                 ORDER BY best.priority, best.marked_at DESC, best.artist_id
                 LIMIT :limit
                 """, params, (rs, row) -> new SeedRow(rs.getLong("artist_id"), rs.getLong("itunes_artist_id"),
                 rs.getString("name"), rs.getString("kind"), (Integer) rs.getObject("rating_half")));
+    }
+
+    // 디깅에서 담은 아티스트를 마지막으로 담은 순으로. recentSongs는 repeatSince 이후 담은 곡 수.
+    // 상위 perSeed명과 자기 자신 제외는 findLinks와 같은 조건. 다르면 카드를 낼 수 없는 아티스트가 시드 자리를 차지함
+    public List<SavedSeedRow> findSavedSeeds(Long userId, LocalDateTime repeatSince, int perSeed) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("repeatSince", Timestamp.valueOf(repeatSince))
+                .addValue("perSeed", perSeed);
+        return jdbc.query("""
+                SELECT artist.id AS artist_id, artist.itunes_artist_id, artist.name, saved.recent_songs,
+                       EXISTS (SELECT 1 FROM artist_dig_tracks track
+                               WHERE track.artist_id = artist.id) AS has_own_tracks,
+                       EXISTS (
+                           SELECT 1
+                           FROM (
+                               SELECT link.similar_artist_id
+                               FROM artist_similars link
+                               WHERE link.artist_id = artist.id AND link.similar_artist_id IS NOT NULL
+                                 AND link.similar_artist_id <> link.artist_id
+                               ORDER BY link.position
+                               LIMIT :perSeed
+                           ) top
+                           JOIN artist_dig_tracks track ON track.artist_id = top.similar_artist_id
+                       ) AS has_similar_tracks
+                FROM (
+                    SELECT song.itunes_artist_id,
+                           COUNT(*) FILTER (WHERE judged.updated_at >= :repeatSince) AS recent_songs,
+                           MAX(judged.updated_at) AS last_saved_at
+                    FROM dig_feedback judged
+                    JOIN songs song ON song.id = judged.song_id
+                    WHERE judged.user_id = :userId AND judged.action = 'SAVE' AND song.itunes_artist_id IS NOT NULL
+                    GROUP BY song.itunes_artist_id
+                ) saved
+                JOIN artists artist ON artist.itunes_artist_id = saved.itunes_artist_id
+                ORDER BY saved.last_saved_at DESC, artist.id
+                """, params, (rs, row) -> new SavedSeedRow(rs.getLong("artist_id"), rs.getLong("itunes_artist_id"),
+                rs.getString("name"), rs.getInt("recent_songs"), rs.getBoolean("has_own_tracks"),
+                rs.getBoolean("has_similar_tracks")));
     }
 
     // 내가 아는 아티스트: 곡·앨범·아티스트 리뷰, 들은 기록, 나중에 듣기, 디깅 담기, 프로필 픽 중 하나라도 남긴 아티스트
