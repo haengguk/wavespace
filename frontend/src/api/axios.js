@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { CanceledError } from 'axios'
 import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT } from '../utils/authChannel'
 import {
     clearAccessToken,
@@ -8,6 +8,7 @@ import {
     setAccessToken,
 } from '../utils/tokenStore'
 import { startActivity } from '../utils/pageActivity'
+import { expectsSession } from '../utils/sessionHint'
 
 // 환경변수에 등록된 백엔드 주소 사용. 끝 슬래시 정규화 뒤 /api 접미사 제거
 const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api').trim().replace(/\/+$/, '')
@@ -61,7 +62,8 @@ export const refreshSession = () => {
     return inflightRefresh
 }
 
-// 앱 시작 때 한 번. 끝나기 전에 나가는 일반 요청은 이 결과를 기다려 로그인 상태로 나감
+// 앱 시작 때 한 번. 끝나기 전에 나가는 일반 요청은 이 결과를 기다려 로그인 상태로 나감.
+// 로그인한 적 없는 기기의 조회만 먼저 보내고 응답을 이 결과까지 붙잡아 둠(sentAhead)
 export const bootstrapSession = () => {
     if (!bootstrap) {
         bootstrap = refreshSession().finally(() => { bootstrap = null })
@@ -78,6 +80,18 @@ export const expireSession = () => {
     }
 }
 
+const isGet = (config) => (config.method || 'get').toLowerCase() === 'get'
+
+// 먼저 보낸 조회가 세션 확인 결과와 어긋나는지. 단서 없이 로그인 상태였으면 좋아요·내 별점이 빠진 응답이라 다시 보내야 함
+const sentWithoutSession = async (config) => {
+    if (!config?.sentAhead) return false
+    await config.sentAhead.catch(() => {})
+    config.sentAhead = null
+    // 붙잡아 둔 사이 화면이 요청을 취소했으면 늦은 응답 대신 취소로
+    if (config.signal?.aborted) throw new CanceledError(undefined, config)
+    return Boolean(getAccessToken())
+}
+
 api.interceptors.request.use(async (config) => {
     if (usesCookie(config.url)) {
         config.withCredentials = true
@@ -86,7 +100,8 @@ api.interceptors.request.use(async (config) => {
     if (isAuthEndpoint(config.url)) return config
 
     if (bootstrap) {
-        await bootstrap.catch(() => {})
+        if (isGet(config) && !getAccessToken() && !expectsSession()) config.sentAhead = bootstrap
+        else await bootstrap.catch(() => {})
     }
     if (getAccessToken() && msUntilExpiry() < PRE_REFRESH_MS) {
         try {
@@ -105,9 +120,10 @@ api.interceptors.request.use(async (config) => {
 })
 
 api.interceptors.response.use(
-    (response) => response,
+    async (response) => (await sentWithoutSession(response.config) ? api(response.config) : response),
     async (error) => {
         const { config, response } = error
+        if (!axios.isCancel(error) && await sentWithoutSession(config)) return api(config)
         if (response?.status === 403 && response.data?.code === 'EMAIL_NOT_VERIFIED') {
             window.dispatchEvent(new Event(EMAIL_UNVERIFIED_EVENT))
             return Promise.reject(error)
@@ -138,8 +154,7 @@ api.interceptors.response.use(
 // 화면 내용을 받는 GET만 로딩 표시에 반영. background: true인 요청과 버튼에 자체 표시가 있는 변경 요청은 제외
 // 401 뒤 같은 설정으로 다시 보낼 때는 이미 시작한 표시를 그대로 이어 씀
 api.interceptors.request.use((config) => {
-    const method = (config.method || 'get').toLowerCase()
-    if (method === 'get' && !config.background && !config.endActivity) {
+    if (isGet(config) && !config.background && !config.endActivity) {
         config.endActivity = startActivity()
     }
     return config
