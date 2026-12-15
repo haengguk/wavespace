@@ -8,20 +8,20 @@ export const TOTAL_STEPS = 6
 const BAR_BUTTON = 'shrink-0 min-w-[88px] max-[359px]:min-w-0 sm:min-w-[96px]'
 
 // 단계 제목과 설명. 단계가 바뀌면 이 제목으로 초점 이동
-export function StepHeading({ title, description }) {
+export function StepHeading({ title, description, centered = false }) {
     return (
         <>
             <h1 id="onboarding-title" tabIndex={-1} className="text-headline font-bold leading-tight text-mb-text [text-wrap:balance] focus-visible:outline-none">
                 {title}
             </h1>
-            {description && <p className="mt-3 max-w-[48ch] text-body leading-relaxed text-mb-text-2">{description}</p>}
+            {description && <p className={`mt-3 max-w-[48ch] text-body leading-relaxed text-mb-text-2 ${centered ? 'mx-auto' : ''}`}>{description}</p>}
         </>
     )
 }
 
-// 단계 본문: 왼쪽에 제목·설명, 오른쪽에 콘텐츠. centered면 가운데 정렬 1열이다.
+// 단계 본문: 왼쪽에 제목·설명, 오른쪽에 콘텐츠. centered면 가운데 정렬 1열
 export function StepFrame({ title, description, aside, centered = false, children }) {
-    const heading = <StepHeading title={title} description={description} />
+    const heading = <StepHeading title={title} description={description} centered={centered} />
 
     if (centered) {
         return (
