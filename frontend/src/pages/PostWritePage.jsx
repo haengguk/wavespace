@@ -78,7 +78,7 @@ export default function PostWritePage() {
             field.style.height = 'auto'
             field.style.height = `${field.scrollHeight}px`
         })
-    }, [title, content])
+    }, [title, content, low])
 
     const errors = {
         title: !title.trim() ? '제목을 입력해 주세요.' : '',
@@ -187,7 +187,7 @@ export default function PostWritePage() {
                 </div>
 
                 {/* 종이 없이 흰 바탕에 바로 씀. 글 상세와 같은 열 폭·글자 크기라 쓰는 모습이 올라갈 모습과 같음 */}
-                <div className="mx-auto flex w-full max-w-[760px] flex-1 cursor-text flex-col px-5 pb-10 pt-8 md:px-6 md:pt-12" onClick={focusBody}>
+                <div className="mx-auto flex w-full max-w-[760px] flex-1 cursor-text flex-col px-5 pb-10 pt-8 md:px-6 md:pt-12 [@media(max-height:500px)]:pb-4 [@media(max-height:500px)]:pt-4" onClick={focusBody}>
                     {song && (
                         <AttachedSongCard
                             key={songKey}
@@ -237,14 +237,15 @@ export default function PostWritePage() {
                         onChange={(event) => setContent(event.target.value)}
                         aria-invalid={attempted && Boolean(errors.content)}
                         aria-describedby={attempted && errors.content ? 'post-content-error' : undefined}
-                        rows={8}
+                        rows={low ? 4 : 8}
                         placeholder={song ? '이 곡에 대한 이야기를 자유롭게 적어 보세요.' : '요즘 듣는 음악, 추천하고 싶은 앨범을 자유롭게 적어 보세요.'}
-                        className="mt-4 min-h-[200px] w-full resize-none overflow-hidden bg-transparent text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus:outline-none"
+                        className="mt-4 min-h-[200px] [@media(max-height:500px)]:min-h-[120px] w-full resize-none overflow-hidden bg-transparent text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus:outline-none"
                     />
                     <ErrorNotice className="mt-4">{submitError}</ErrorNotice>
                 </div>
 
-                {/* 확대하거나 가로로 든 낮은 화면(높이 500px 이하)에서는 쓰는 자리를 남기려고 고정을 풀고 본문 끝에 둠. 스크롤 여백 표시도 함께 뺌 */}
+                {/* 확대하거나 가로로 든 낮은 화면(높이 500px 이하)에서는 쓰는 자리를 남기려고 고정을 풀고 본문 끝에 둠. 스크롤 여백 표시도 함께 빼고,
+                    빈 글에서는 첫 화면 안에 보이도록 본문 칸을 네 줄로 줄임 */}
                 <div data-scroll-inset={low ? undefined : 'write-tools'} className="sticky bottom-[var(--mb-player-h)] z-20 border-t border-mb-border bg-mb-surface py-2 [@media(max-height:500px)]:static">
                     <div className="mx-auto flex max-w-[760px] items-center justify-between gap-3 px-3 md:px-6">
                         <Button ref={attachRef} variant="secondary" onClick={openPicker} aria-haspopup="dialog">
