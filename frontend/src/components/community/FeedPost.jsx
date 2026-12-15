@@ -176,7 +176,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
         <li>
             <article
                 onClick={editing ? undefined : openPost}
-                className={`${ITEM} ${editing ? '' : 'cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-[#fafafa]'}`}
+                className={`${ITEM} ${editing ? '' : 'cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-[color-mix(in_srgb,var(--mb-surface-2)_50%,var(--mb-surface))]'}`}
             >
                 <UserLink decorative userId={post.userId} username={post.username} className="shrink-0 self-start rounded-full">
                     <Avatar name={author} path={post.avatarPath} size={40} />

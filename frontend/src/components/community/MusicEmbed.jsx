@@ -5,7 +5,7 @@ import { reviewSubject } from '../../utils/reviewSubject'
 import PreviewButton from '../review/PreviewButton'
 import { CoverArt, RoundButton, SubjectSubline } from '../ui'
 
-const TITLE = 'block truncate text-[15px] font-semibold leading-snug text-mb-text'
+const TITLE = 'block truncate text-title font-semibold leading-snug text-mb-text'
 
 // 글에 첨부한 곡 한 장. 경계선 없는 회색 면(mb-tile이라 안쪽 단추 채움은 한 단계 진하게)에 커버 · 곡 · '아티스트 · 곡' · 미리듣기.
 // 피드에서는 곡 이름 링크가 면 전체를 덮고 아티스트 링크와 미리듣기만 그 위층.
