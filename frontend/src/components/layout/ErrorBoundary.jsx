@@ -1,29 +1,9 @@
 import { Component } from 'react'
 import { hideBootSplash } from '../../utils/bootSplash'
+import { forgetChunkReload, isChunkLoadError, reloadOncePerPath } from '../../utils/chunkError'
 import { logError } from '../../utils/logError'
+import { reloadPage } from '../../utils/reloadPage'
 import { Button } from '../ui'
-
-const CHUNK_RELOAD_KEY = 'mb-chunk-reload'
-const CHUNK_ERROR_PATTERN = /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i
-
-export function isChunkLoadError(error) {
-    if (!error) return false
-    return error.name === 'ChunkLoadError' || CHUNK_ERROR_PATTERN.test(error.message || '')
-}
-
-// 같은 경로에서 한 번만 새로고침. 새로고침을 시작했으면 true
-function reloadOncePerPath() {
-    try {
-        const path = window.location.pathname
-        if (window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === path) return false
-        window.sessionStorage.setItem(CHUNK_RELOAD_KEY, path)
-        window.location.reload()
-        return true
-    } catch {
-        // sessionStorage 사용 불가 시 안내 화면으로 폴백
-        return false
-    }
-}
 
 // 렌더링·지연 로딩 청크 오류를 잡아 흰 화면 방지. 배포 직후 구버전 청크 실패는 경로당 1회 자동 새로고침
 export default class ErrorBoundary extends Component {
@@ -44,15 +24,15 @@ export default class ErrorBoundary extends Component {
     }
 
     componentDidUpdate(prevProps) {
-        if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
-            this.setState({ error: null })
-        }
+        if (prevProps.resetKey === this.props.resetKey) return
+        forgetChunkReload()
+        if (this.state.error) this.setState({ error: null })
     }
 
     handleRetry = () => {
-        const chunkError = isChunkLoadError(this.state.error)
-        if (chunkError) {
-            window.location.reload()
+        // 지연 로딩은 실패를 기억하므로 청크 오류는 상태만 비워서는 같은 오류가 되풀이됨
+        if (isChunkLoadError(this.state.error)) {
+            reloadPage()
             return
         }
         this.setState({ error: null })
