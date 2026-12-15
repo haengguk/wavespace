@@ -332,7 +332,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                         ref={newCommentRef}
                         id="new-comment"
                         className={`${COMPOSER_FIELD} h-20 resize-none`}
-                        placeholder="댓글을 입력하세요."
+                        placeholder="댓글을 입력해 주세요"
                         value={newComment}
                         onChange={(e) => setNewComment(e.target.value)}
                         disabled={commentLoading}
@@ -386,7 +386,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                 </ul>
             ) : (
                 // 입력 타일 바로 아래라 타일을 하나 더 쌓지 않고 한 줄 안내
-                !commentsFailed && <p className="mt-4 text-body text-mb-text-2">아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.</p>
+                !commentsFailed && <p className="mt-4 text-body text-mb-text-2">{user ? '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.' : '아직 댓글이 없습니다.'}</p>
             )}
             {(folded || !commentsLast) && (
                 <div className="mt-4 flex justify-center">

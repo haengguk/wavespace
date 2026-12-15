@@ -103,6 +103,19 @@ describe('CommentSection 댓글 작성 실패', () => {
     })
 })
 
+describe('CommentSection 댓글 없음', () => {
+    it.each([
+        ['회원에게는 첫 댓글을 권하고', { id: 1, username: 'me' }, '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.'],
+        ['남길 수 없는 비로그인에게는 없다고만 알림', null, '아직 댓글이 없습니다.'],
+    ])('%s', async (_name, user, copy) => {
+        api.get.mockResolvedValue({ data: { content: [], last: true } })
+        renderWithProviders(<CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" />, { user })
+        await waitFor(() => expect(api.get).toHaveBeenCalled())
+
+        expect(screen.getByText(/아직 댓글이 없습니다/).textContent).toBe(copy)
+    })
+})
+
 describe('CommentSection 댓글 접기', () => {
     const MANY = Array.from({ length: 7 }, (_, index) => ({ ...COMMENTS[0], id: index + 1, content: `댓글 본문 ${index + 1}` }))
     const renderFolded = (options) => {
