@@ -41,6 +41,13 @@ export const DIG_SOURCE_LABELS = {
     CONCERT_ARTIST: '공연 아티스트',
 }
 
+// 비슷한 아티스트 카드가 무엇에서 출발했는지. 담음률 목록은 이 순서로 붙여 둠
+export const DIG_SEED_GROUP_LABELS = {
+    SAVED: '담기에서',
+    RATED: '평가·최애 등에서',
+    ETC: '구분 없음',
+}
+
 // LocalDate 문자열은 UTC로 읽으면 하루 밀리므로 숫자만 떼어 씀
 const dateParts = (value) => {
     const [year, month, day] = String(value).slice(0, 10).split('-').map(Number)

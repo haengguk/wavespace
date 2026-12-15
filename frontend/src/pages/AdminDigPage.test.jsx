@@ -77,6 +77,26 @@ describe('AdminDigPage', () => {
         expect(within(judgements).getByText('18건 중 5건')).toBeInTheDocument()
     })
 
+    it('비슷한 아티스트는 담기에서 온 카드와 평가에서 온 카드의 담음률을 나눠 보인다', async () => {
+        api.get.mockResolvedValue({
+            data: dig({
+                sources: [
+                    { source: 'CHART', seedGroup: null, total: 30, saved: 12 },
+                    { source: 'SIMILAR_ARTIST', seedGroup: 'RATED', total: 20, saved: 5 },
+                    { source: 'SIMILAR_ARTIST', seedGroup: 'SAVED', total: 10, saved: 4 },
+                ],
+            }),
+        })
+        renderWithProviders(<AdminDigPage />, { route: '/admin/dig', user: ADMIN })
+
+        const judgements = await screen.findByRole('region', { name: '판단' })
+        const row = (detail) => within(judgements).getByText(detail).closest('li')
+        expect(row('담기에서')).toHaveTextContent('비슷한 아티스트')
+        expect(row('담기에서')).toHaveTextContent('40%')
+        expect(row('평가·최애 등에서')).toHaveTextContent('비슷한 아티스트')
+        expect(row('평가·최애 등에서')).toHaveTextContent('25%')
+    })
+
     it('기간을 바꾸면 그 기간으로 다시 부르고 실패하면 다시 시도할 수 있다', async () => {
         api.get.mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ data: dig() })
         const { events } = renderWithProviders(<AdminDigPage />, { route: '/admin/dig', user: ADMIN })

@@ -263,7 +263,7 @@ describe('DigPage', () => {
         await events.click(screen.getByRole('button', { name: '담기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/101', {
-            action: 'SAVE', source: 'SIMILAR_ARTIST', seedArtistId: 555, viaUserId: null, viaListId: null,
+            action: 'SAVE', source: 'SIMILAR_ARTIST', seedArtistId: 555, seedKind: 'RATING', viaUserId: null, viaListId: null,
         })
         expect(playedIds(player)).toEqual([['101', true], ['102', true]])
         expect(await screen.findByText('2 / 2')).toBeInTheDocument()
@@ -276,6 +276,30 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
         expect(within(summary).getByRole('link', { name: '담은 곡 보기' })).toHaveAttribute('href', '/dig/saved')
+        expect(within(summary).getByText('담은 곡을 다음 디깅에 반영합니다.')).toBeInTheDocument()
+    })
+
+    it('모두 넘겼으면 담은 곡을 반영한다는 안내 대신 넘긴 곡을 뺀다고 알림', async () => {
+        mockSession({ ...READY, cards: [CHART] })
+        const { events } = renderDig()
+
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+        await events.click(screen.getByRole('button', { name: '넘기기' }))
+
+        const summary = await screen.findByRole('region', { name: '1곡을 모두 넘겼습니다.' })
+        expect(within(summary).getByText('다시 시작하면 지금 넘긴 곡을 빼고 새로 추천합니다.')).toBeInTheDocument()
+        expect(within(summary).queryByText('담은 곡을 다음 디깅에 반영합니다.')).toBeNull()
+    })
+
+    it('아티스트 화면에서 시작한 디깅은 담아도 다음 판이 바뀌지 않아 반영한다는 안내가 없음', async () => {
+        mockSession({ ...READY, seedArtist: { name: '검정치마', itunesArtistId: 555 }, cards: [SIMILAR] })
+        const { events } = renderDig({ route: '/dig?seed=555' })
+
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+        await events.click(screen.getByRole('button', { name: '담기' }))
+
+        const summary = await screen.findByRole('region', { name: '1곡 중 1곡을 담았습니다.' })
+        expect(within(summary).queryByText('담은 곡을 다음 디깅에 반영합니다.')).toBeNull()
     })
 
     it('앞 카드의 Apple Music 배지는 그 곡의 스토어 화면을 새 창으로 열고, 주소가 없는 곡에는 배지가 없음', async () => {
@@ -340,7 +364,7 @@ describe('DigPage', () => {
         await events.click(screen.getByRole('button', { name: '담기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/201', {
-            action: 'SAVE', source: 'TASTE_NEIGHBOR', seedArtistId: null, viaUserId: 77, viaListId: null,
+            action: 'SAVE', source: 'TASTE_NEIGHBOR', seedArtistId: null, seedKind: null, viaUserId: 77, viaListId: null,
         })
     })
 

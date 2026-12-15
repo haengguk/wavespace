@@ -41,6 +41,7 @@ export function feedbackBody(card, action) {
         action,
         source: card.source || null,
         seedArtistId: reason.seedArtist?.itunesArtistId ?? null,
+        seedKind: reason.seedKind ?? null,
         viaUserId: reason.users?.[0]?.id ?? null,
         viaListId: reason.list?.id ?? null,
     }

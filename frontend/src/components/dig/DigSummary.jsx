@@ -50,8 +50,9 @@ function DigSummaryRow({ entry }) {
 }
 
 // 한 판이 끝난 뒤 결과. 담은 곡과 평가한 곡만 다시 들어 볼 수 있게 모음.
-// onChangePick이 있으면 같은 조건으로 한 번 더 듣는 대신 조건 선택 화면으로 돌아가는 길
-export default function DigSummary({ total, judgments, onAgain, onChangePick = null }) {
+// onChangePick이 있으면 같은 조건으로 한 번 더 듣는 대신 조건 선택 화면으로 돌아가는 길.
+// reflectsSaves는 담은 곡이 [한 번 더]에 반영되는 판인지. 아티스트 화면에서 시작한 판은 고른 아티스트가 기준이라 제외
+export default function DigSummary({ total, judgments, reflectsSaves = false, onAgain, onChangePick = null }) {
     const kept = judgments.filter((entry) => entry.action !== 'SKIP')
     const saved = kept.filter((entry) => entry.action === 'SAVE').length
     const rated = kept.length - saved
@@ -62,6 +63,9 @@ export default function DigSummary({ total, judgments, onAgain, onChangePick = n
                 <h2 id="dig-summary-title" ref={focusOnMount} tabIndex={-1} className="text-section font-bold text-mb-text focus:outline-none">{summaryLine(total, saved, rated)}</h2>
                 {kept.length === 0 && (
                     <p className="mt-1 text-body text-mb-text-2">다시 시작하면 지금 넘긴 곡을 빼고 새로 추천합니다.</p>
+                )}
+                {reflectsSaves && saved > 0 && (
+                    <p className="mt-1 text-body text-mb-text-2">담은 곡을 다음 디깅에 반영합니다.</p>
                 )}
             </div>
             {kept.length > 0 && (

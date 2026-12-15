@@ -618,7 +618,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             />
         )
     } else if (finished) {
-        body = <DigSummary total={total} judgments={judgments} onAgain={again} onChangePick={changePick ? backToPick : null} />
+        body = <DigSummary total={total} judgments={judgments} reflectsSaves={!seed} onAgain={again} onChangePick={changePick ? backToPick : null} />
     } else {
         body = deckView
     }
