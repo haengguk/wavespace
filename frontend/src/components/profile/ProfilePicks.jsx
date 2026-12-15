@@ -200,6 +200,8 @@ export default function ProfilePicks({ picks, editable = false }) {
         const next = [...slots]
         next[index] = null
         if (next.every((pick) => !pick)) setEditing(false)
+        // 시트가 닫힘 알림 전에 사라져 되돌리거나 저장에 실패하면 다시 열리던 것 방지
+        setSheetIndex(null)
         save(next, `[data-slot="${index}"] [data-act="add"]`, `[data-slot="${index}"] [data-act="remove"]`).then((ok) => {
             if (!ok) return
             toast('최애에서 뺐습니다.', {

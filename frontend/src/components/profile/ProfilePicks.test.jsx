@@ -73,6 +73,32 @@ describe('ProfilePicks 편집 모드 토글', () => {
     })
 })
 
+describe('휴대폰 편집 시트', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.put.mockReset()
+        api.put.mockImplementation((url, body) => Promise.resolve({ data: body.map((pick) => ({ ...PICKS[1], ...pick })) }))
+    })
+
+    it('휴대폰 시트에서 뺀 뒤 되돌려도 시트가 다시 열리지 않음', async () => {
+        // 브라우저는 닫힘 이벤트를 한 박자 늦게 보냄. 그 전에 시트가 사라지는 순서 재현
+        const close = vi.spyOn(window.HTMLDialogElement.prototype, 'close').mockImplementation(function closeLater() {
+            this.removeAttribute('open')
+            setTimeout(() => this.dispatchEvent(new Event('close')))
+        })
+        api.get.mockResolvedValue({ data: [PICKS[1]] })
+        const { events } = renderWithProviders(<Picks userId={1} editable />)
+        await events.click(await screen.findByRole('button', { name: '편집' }))
+        await events.click(screen.getByRole('button', { name: 'Yellow 편집 옵션 열기' }))
+        await events.click(within(screen.getByRole('dialog', { name: 'Yellow' })).getByRole('button', { name: '최애에서 빼기' }))
+
+        await events.click(await screen.findByRole('button', { name: '되돌리기' }))
+        expect(await screen.findByRole('link', { name: /^2번째 최애/ })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).toBeNull()
+        close.mockRestore()
+    })
+})
+
 describe('프로필 머리 커버', () => {
     const FIRST = 'https://example.test/parachutes.jpg'
     const SECOND = 'https://example.test/yellow.jpg'
