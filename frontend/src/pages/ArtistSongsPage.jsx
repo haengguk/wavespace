@@ -163,7 +163,12 @@ export default function ArtistSongsPage() {
                 />
             )}
             {listSong && (
-                <AddToListDialog type="SONG" itunesId={listSong.itunesTrackId} targetTitle={listSong.title} onClose={() => setListSong(null)} />
+                <AddToListDialog
+                    type="SONG"
+                    itunesId={listSong.itunesTrackId}
+                    target={{ title: listSong.title, sub: listSong.artist, cover: listSong.imageUrl }}
+                    onClose={() => setListSong(null)}
+                />
             )}
             {picked && <MusicReviewDialog picked={picked} onSaved={request.retry} onClose={() => setPicked(null)} />}
         </div>

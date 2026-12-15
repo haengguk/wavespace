@@ -352,7 +352,7 @@ function ArtistContent({ artistName, artistId }) {
                         )}
                     </div>
                 )}
-                actions={<ArtistHeadActions artistName={artistName} artistId={ratingArtistId} idSettled={profileSettled} preview={preview} reviews={reviews} />}
+                actions={<ArtistHeadActions artistName={artistName} artistId={ratingArtistId} photo={profile?.image} idSettled={profileSettled} preview={preview} reviews={reviews} />}
             />
 
             <div className="mx-auto max-w-[1200px] px-5 md:px-10">

@@ -781,7 +781,7 @@ export default function AlbumDetailPage() {
                 <AddToListDialog
                     type="ALBUM"
                     itunesId={Number(itunesCollectionId)}
-                    targetTitle={data.title}
+                    target={{ title: releaseName.title, sub: data.artist, cover: data.imageUrl }}
                     onClose={() => setListDialogOpen(false)}
                 />
             )}

@@ -17,9 +17,9 @@ const artistShareUrl = (artistName, artistId) =>
     `${window.location.origin}/artists/${encodeURIComponent(artistName)}${artistId ? `?id=${artistId}` : ''}`
 
 // 아티스트 머리의 버튼 줄: 평가(주) · 미리듣기(선) · 리스트에 담기 · 나중에 듣기 · 동작 더 보기(디깅·복사·공유).
-// artistId: 확인된 iTunes 아티스트 ID, idSettled: 프로필 조회가 끝나 ID 확인 여부가 정해진 상태,
+// artistId: 확인된 iTunes 아티스트 ID, photo: 리스트 담기 창에 보일 아티스트 사진, idSettled: 프로필 조회가 끝나 ID 확인 여부가 정해진 상태,
 // preview: useArtistPreview 결과. 미리듣기 출처를 표기하는 정보 카드와 공유
-export default function ArtistHeadActions({ artistName, artistId, idSettled, preview, reviews }) {
+export default function ArtistHeadActions({ artistName, artistId, photo, idSettled, preview, reviews }) {
     const { user } = useAuth()
     const player = usePlayer()
     const toast = useToast()
@@ -173,7 +173,7 @@ export default function ArtistHeadActions({ artistName, artistId, idSettled, pre
                 <AddToListDialog
                     type="ARTIST"
                     itunesId={Number(artistId)}
-                    targetTitle={artistName}
+                    target={{ title: artistName, photo }}
                     onClose={() => setListDialogOpen(false)}
                 />
             )}

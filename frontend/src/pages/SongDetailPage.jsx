@@ -1198,7 +1198,7 @@ export default function SongDetailPage() {
                 <AddToListDialog
                     type="SONG"
                     itunesId={listenTargetId}
-                    targetTitle={songInfo.trackName}
+                    target={{ title: songInfo.trackName, sub: songInfo.artistName, cover: songInfo.artworkUrl100 }}
                     onClose={() => setListDialogOpen(false)}
                 />
             )}

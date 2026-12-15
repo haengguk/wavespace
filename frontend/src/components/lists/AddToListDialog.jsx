@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import api from '../../api/axios'
+import { artistPhotoUrl } from '../../utils/commons'
 import { logError } from '../../utils/logError'
-import { Button, DialogShell, ErrorNotice, Skeleton, FIELD_CLASS } from '../ui'
+import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt, FIELD_CLASS } from '../ui'
+import ListThumb from './ListThumb'
 
 const MAX_TITLE = 100
 const FIELD = `${FIELD_CLASS} py-2`
 
 // 곡·앨범 상세와 아티스트 화면에서 여는 "리스트에 담기" 대화상자. 열 때마다 새로 마운트.
 // 이미 담긴 리스트는 서버가 contains 로 알려 주며, 항목 삭제 API가 없어 여기서는 담기만 지원.
-export default function AddToListDialog({ type, itunesId, targetTitle, onClose }) {
+// target: { title, sub, cover(곡·앨범), photo(아티스트) }
+export default function AddToListDialog({ type, itunesId, target, onClose }) {
+    const isArtist = type === 'ARTIST'
+    const targetImage = isArtist ? artistPhotoUrl(target.photo, 120) : target.cover
     const dialogRef = useRef(null)
     const titleInputRef = useRef(null)
     const openCreateRef = useRef(null)
@@ -57,7 +62,12 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
         setError('')
         try {
             await api.post(`/api/lists/${list.id}/items`, { type, itunesId })
-            setLists((prev) => prev.map((entry) => (entry.id === list.id ? { ...entry, contains: true, itemCount: entry.itemCount + 1 } : entry)))
+            setLists((prev) => prev.map((entry) => (entry.id === list.id ? {
+                ...entry,
+                contains: true,
+                itemCount: entry.itemCount + 1,
+                previewImages: [...(entry.previewImages ?? []), targetImage].filter(Boolean),
+            } : entry)))
             setAnnouncement(`${list.title}에 담았습니다.`)
         } catch (err) {
             logError('리스트에 담지 못했습니다.', err)
@@ -78,7 +88,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             const res = await api.post('/api/lists', { title, description: '', ranked: false, private: newPrivate })
             created = res.data
             await api.post(`/api/lists/${created.id}/items`, { type, itunesId })
-            setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 1, contains: true }, ...prev])
+            setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 1, contains: true, previewImages: targetImage ? [targetImage] : [] }, ...prev])
             setAnnouncement(`새 리스트 ${created.title}에 담았습니다.`)
             setNewTitle('')
             setNewPrivate(false)
@@ -89,7 +99,7 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             const reason = err.response?.data?.message || '새 리스트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'
             if (created) {
                 // 리스트만 만들어지고 담기에서 실패. 목록에 올려 다시 담을 수 있게 둠.
-                setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 0, contains: false }, ...prev])
+                setLists((prev) => [{ id: created.id, title: created.title, ranked: false, private: newPrivate, itemCount: 0, contains: false, previewImages: [] }, ...prev])
                 setNewTitle('')
                 restoreFocusRef.current = true
                 setCreating(false)
@@ -111,16 +121,17 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
             aria-labelledby="add-to-list-title"
         >
             <div className="flex max-h-[min(560px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
-                <div className="flex items-start justify-between gap-2 pl-5 pr-2 pt-3">
-                    <div className="min-w-0 pt-1">
+                <div className="flex items-center gap-3 pb-1 pl-5 pr-2 pt-4">
+                    <SubjectArt shape={isArtist ? 'round' : 'square'} name={target.title} src={target.cover?.replace('100x100', '200x200')} photo={target.photo} size={56} />
+                    <div className="min-w-0 flex-1">
                         <h2 id="add-to-list-title" className="text-xl font-semibold">리스트에 담기</h2>
-                        <p className="truncate text-sm text-mb-text-2">{targetTitle}</p>
+                        <p className="truncate text-sm text-mb-text-2">{[target.title, target.sub].filter(Boolean).join(' · ')}</p>
                     </div>
                     <button
                         type="button"
                         onClick={() => dialogRef.current?.close()}
                         aria-label="닫기"
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
@@ -131,8 +142,16 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                     <p className="sr-only" role="status">{announcement}</p>
 
                     {state === 'loading' && (
-                        <div className="space-y-3 px-4 py-4" aria-hidden="true">
-                            {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={44} borderRadius={4} />)}
+                        <div className="pt-2" aria-hidden="true">
+                            {Array.from({ length: 3 }, (_, i) => (
+                                <div key={i} className="flex min-h-20 items-center gap-3 px-5 py-3">
+                                    <Skeleton width={104} height={56} borderRadius={6} />
+                                    <div className="min-w-0 flex-1">
+                                        <Skeleton height={18} width="60%" />
+                                        <Skeleton height={14} width="25%" />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     )}
                     {state === 'error' && (
@@ -152,11 +171,12 @@ export default function AddToListDialog({ type, itunesId, targetTitle, onClose }
                                         type="button"
                                         disabled={list.contains || busyId !== null}
                                         onClick={() => addTo(list)}
-                                        className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left hover:bg-mb-surface-2 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                        className="flex min-h-20 w-full items-center gap-3 px-5 py-3 text-left enabled:hover:bg-mb-surface-2 enabled:hover:[--fan-gap:var(--mb-surface-2)] disabled:cursor-not-allowed"
                                     >
+                                        <ListThumb bannerPath={list.bannerPath} covers={list.previewImages} />
                                         <span className={`min-w-0 flex-1 ${list.contains ? 'opacity-60' : ''}`}>
-                                            <span className="block truncate font-semibold text-mb-text">{list.title}</span>
-                                            <span className="block truncate text-sm text-mb-text-2">{list.private ? '비공개 · ' : ''}{list.ranked ? '순위 · ' : ''}{list.itemCount}개</span>
+                                            <span className="line-clamp-2 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{list.title}</span>
+                                            <span className="mt-0.5 block truncate text-sm text-mb-text-2">{list.private ? '비공개 · ' : ''}{list.ranked ? '순위 · ' : ''}{list.itemCount}개</span>
                                         </span>
                                         <span className={`shrink-0 text-sm ${list.contains ? 'text-mb-text-2' : 'font-semibold text-mb-accent-text'}`}>
                                             {list.contains ? '담김' : busyId === list.id ? '담는 중' : '담기'}
