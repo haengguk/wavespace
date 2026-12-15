@@ -44,13 +44,36 @@ describe('index.css 들은 날 달력', () => {
 })
 
 describe('index.css 아티스트 사진 머리 막', () => {
-    it('상단 막대·뒤로 줄(120px)과 이름 ~ 버튼 줄(290px) 높이까지 흰 글자 4.5:1이 되는 검정 0.56 이상', () => {
+    const px = (rule, name) => Number(rule.match(new RegExp(`${name}: (\\d+)px`))[1])
+    // [검정 불투명도, 끝에서의 거리] 목록에서 그 자리의 값
+    const alphaAt = (stops, at) => {
+        const next = stops.findIndex(([, stop]) => stop >= at)
+        if (next <= 0) return stops.at(next)[0]
+        const [[a, from], [b, to]] = [stops[next - 1], stops[next]]
+        return a + ((b - a) * (at - from)) / (to - from)
+    }
+
+    it('휴대폰은 상단 막대·뒤로 줄(120px)까지 검정 0.56 이상이고 아래 끝은 이어지는 머리 색', () => {
         const base = block(/\n\.mb-banner-scrim \{([^}]*)\}/)
         expect(base).toMatch(/rgb\(0 0 0 \/ 0\.56\) 120px/)
-        // 사진 아래 끝은 이어지는 머리 색과 같은 색
         expect(base).toMatch(/var\(--mb-cover\) 100%/)
-        const md = block(/@media \(min-width: 768px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
-        expect(md).toMatch(/rgb\(0 0 0 \/ 0\.56\) 120px/)
-        expect(md).toMatch(/rgb\(0 0 0 \/ 0\.6\) calc\(100% - 290px\)/)
+    })
+
+    it('md부터는 위아래 막을 겹쳐, 낮은 태블릿 머리에서도 글 구간이 0.56 이상이고 값이 갑자기 바뀌는 경계가 없음', () => {
+        const md = block(/@media \(min-width: 768px\), \(max-height: 500px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
+        const lg = block(/@media \(min-width: 1024px\) and \(min-height: 501px\) \{\s*\.mb-banner-scrim \{([^}]*)\}/)
+        expect(md).toContain('rgb(0 0 0 / 0.655) 0, rgb(0 0 0 / 0.31) var(--scrim-text), transparent calc(var(--scrim-text) + var(--scrim-fade))')
+        expect(md).toContain('rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.56) 120px, rgb(0 0 0 / 0.42) 195px')
+
+        // 머리 높이와 이름이 시작하는 자리(상단 막대 포함)
+        for (const [rule, height, textTop] of [[md, 486, 133], [lg, 537, 247]]) {
+            const text = px(rule, '--scrim-text')
+            const bottom = [[0.655, 0], [0.31, text], [0, text + px(rule, '--scrim-fade')]]
+            const top = [[0.68, 0], [0.64, 64], [0.56, 120], [0.42, 195]]
+            const alpha = Array.from({ length: height + 1 }, (_, y) => 1 - (1 - alphaAt(top, y)) * (1 - alphaAt(bottom, height - y)))
+            expect(Math.min(...alpha.slice(0, 121))).toBeGreaterThanOrEqual(0.56)
+            expect(Math.min(...alpha.slice(textTop))).toBeGreaterThanOrEqual(0.59)
+            expect(Math.max(...alpha.slice(1).map((value, index) => Math.abs(value - alpha[index])))).toBeLessThan(0.006)
+        }
     })
 })

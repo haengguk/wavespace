@@ -20,6 +20,8 @@ import ArtistInfoCard from '../components/artist/ArtistInfoCard'
 import SimilarArtists from '../components/artist/SimilarArtists'
 import useSimilarArtists from '../components/artist/useSimilarArtists'
 import ArtistHeadActions from '../components/artist/ArtistHeadActions'
+import MetaParts from '../components/song/MetaParts'
+import { HEAD_SCORE } from '../components/song/headClass'
 import { MyRating } from '../components/song/RatingSummary'
 import { useAuth } from '../context/authState'
 import useArtistPreview from '../components/artist/useArtistPreview'
@@ -305,11 +307,11 @@ function ArtistContent({ artistName, artistId }) {
     const { user } = useAuth()
     // 머리 메타 줄: 정보 카드의 iTunes 값 가운데 짧은 것만
     const valueOf = (label) => info.find((item) => item.label === label)?.value
-    const metaLine = [
+    const metaParts = [
         valueOf('장르'),
         valueOf('첫 발매') && `${valueOf('첫 발매')} 첫 발매`,
         valueOf('앨범') && `앨범 ${valueOf('앨범')}`,
-    ].filter(Boolean).join(' · ')
+    ].filter(Boolean)
     const location = useLocation()
     const navigate = useNavigate()
     const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/songs'))
@@ -323,9 +325,9 @@ function ArtistContent({ artistName, artistId }) {
                 toneSource={headTone}
                 top={<BackButton onClick={goBack} label={location.key === 'default' ? '음악' : '뒤로'} />}
                 // 정보가 늦게 와도 버튼 줄이 밀리지 않도록 불러오는 동안 한 줄 자리 유지
-                meta={metaLine || (state === 'loading' ? '\u00a0' : '')}
+                meta={metaParts.length > 0 ? <MetaParts parts={metaParts} /> : state === 'loading' ? '\u00a0' : ''}
                 score={!ratingUnavailable && (
-                    <div className="mt-5 flex min-h-8 flex-wrap items-center justify-center gap-x-3 gap-y-1 md:justify-start">
+                    <div className={HEAD_SCORE}>
                         {rated && (
                             <>
                                 <RatingStars value={summary.averageRating} />

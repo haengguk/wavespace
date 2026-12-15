@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import ArtistHero from './ArtistHero'
 import useArtistMedia from './useArtistMedia'
 
@@ -83,6 +83,30 @@ describe('ArtistHero', () => {
 
         expect(container.querySelector('img')).toBeNull()
         expect(screen.getByRole('heading', { name: 'Frank Ocean' })).toBeInTheDocument()
+    })
+
+    it('프로필 확인 전에는 사진 자리를 잡고 글과 단추를 가리되, 오래 걸리면 이름부터 보임', () => {
+        vi.useFakeTimers()
+        const { container, rerender } = render(<Hero profile={null} pending />)
+        const text = () => screen.getByRole('heading', { name: 'Frank Ocean', hidden: true }).parentElement
+        const circle = () => container.querySelector('.rounded-full')
+        const size = circle().className
+        expect(text()).toHaveClass('opacity-0')
+        expect(screen.getByTestId('actions').parentElement).toHaveAttribute('inert')
+
+        rerender(<Hero profile={{ image: fanartPhoto }} pending={false} />)
+        expect(circle()).toBe(screen.getByAltText('Frank Ocean 사진'))
+        expect(circle().className).toContain(size)
+        expect(text()).not.toHaveClass('opacity-0')
+        expect(screen.getByTestId('actions').parentElement).not.toHaveAttribute('inert')
+
+        rerender(<Hero profile={{}} pending={false} />)
+        expect(circle()).toBeNull()
+
+        const slow = render(<Hero profile={null} pending />)
+        act(() => vi.advanceTimersByTime(800))
+        expect(slow.container.querySelector('h1').parentElement).not.toHaveClass('opacity-0')
+        vi.useRealTimers()
     })
 
     it('배경이 없다고 정해지면 사진 머리용 최소 높이를 풀어 내용 높이로 줄이고, 확인 전에는 자리를 잡아 둠', () => {

@@ -550,26 +550,30 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-poster-img { opacity: 0; transition: opacity var(--mb-dur-3) var(--mb-ease-enter); }
 .mb-poster-img[data-loaded] { opacity: 1; }
 
-/* 사진 머리 전체를 덮는 어두운 막 한 장. 글자가 놓이는 위(상단 막대 + 뒤로 줄 약 120px)와 아래(이름 ~ 버튼 줄 약 290px)는
+/* 사진 머리 전체를 덮는 어두운 막. 글자가 놓이는 위(상단 막대 + 뒤로 줄 약 120px)와 아래(이름 ~ 버튼 줄 약 290px)는
    흰 사진 위에서도 흰 글자가 4.5:1이 되는 검정 0.56 이상(반투명 흰 칸이 겹치는 막대는 0.64 이상), 글자 없는 가운데만 0.42로 풀어 얼굴을 덜 가림.
-   글자가 머리 높이와 상관없이 위·아래 끝에 붙으므로 비율이 아닌 px 고정 */
+   글자가 머리 높이와 상관없이 위·아래 끝에 붙으므로 비율이 아닌 px 고정.
+   md부터는 위쪽 막과 아래쪽 막을 따로 겹침. 한 장에 정지점을 이으면 낮은 머리에서 위아래 정지점 순서가 뒤집혀 가로 경계선이 생김.
+   겹친 값은 아래에서 290px 0.6, 맨 아래 0.8. 머리가 낮아 글자 없는 가운데가 없는 lg 미만은 아래 막을 60px 더 올리고 넓게 풀어 전체를 0.65 이상으로 고르게 */
 .mb-banner-scrim {
   background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.56) 120px, rgb(0 0 0 / 0.42) 200px,
     rgb(0 0 0 / 0.62) calc(100% - 120px), var(--mb-cover) 100%);
 }
-@media (min-width: 768px) {
+@media (min-width: 768px), (max-height: 500px) {
   .mb-banner-scrim {
-    background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.56) 120px, rgb(0 0 0 / 0.42) 195px,
-      rgb(0 0 0 / 0.6) calc(100% - 290px), rgb(0 0 0 / 0.8) 100%);
+    --scrim-text: 350px;
+    --scrim-fade: 120px;
+    background-image:
+      linear-gradient(to top, rgb(0 0 0 / 0.655) 0, rgb(0 0 0 / 0.31) var(--scrim-text), transparent calc(var(--scrim-text) + var(--scrim-fade))),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.68) 0, rgb(0 0 0 / 0.64) 64px, rgb(0 0 0 / 0.56) 120px, rgb(0 0 0 / 0.42) 195px);
   }
 }
-
-/* 상단 막대(64px + 아래 선 1px) 밑까지 올린 머리. 사진 아래 끝이 머리 색과 이어지므로 색 전환 중 경계가 보이지 않게 바로 바꿈 */
-.mb-under-bar {
-  margin-top: -65px;
-  padding-top: 65px;
-  transition: none;
+@media (min-width: 1024px) and (min-height: 501px) {
+  .mb-banner-scrim { --scrim-text: 290px; --scrim-fade: 52px; }
 }
+
+/* 사진을 상단 막대 밑까지 깐 머리. 사진 아래 끝이 머리 색과 이어지므로 색 전환 중 경계가 보이지 않게 바로 바꿈 */
+.mb-under-bar { transition: none; }
 
 /* 필터 칩은 색만 바뀜. SEED 필터 칩과 같은 150ms 표준 곡선 */
 .mb-chip { transition: background-color var(--mb-dur-2) var(--mb-ease-standard), color var(--mb-dur-2) var(--mb-ease-standard); }
