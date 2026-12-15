@@ -137,7 +137,8 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                 onPointerLeave={(event) => { if (event.pointerType !== 'touch') hide() }}
                 onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide() }}
             >
-                <div className="flex h-24 items-end gap-1" role="list" aria-label={summary}>
+                {/* 막대 사이 4px는 칸 사이 간격이 아니라 칸 안쪽 여백. 빈틈 없이 눌리고, 양 끝 막대는 바깥으로 2px 넓힌 만큼 제자리 */}
+                <div className="-mx-0.5 flex h-24 items-end" role="list" aria-label={summary}>
                     {counts.map((count, i) => {
                         const ratingValue = RATING_VALUES[i]
                         const selectable = Boolean(onSelectRating) && count > 0
@@ -152,7 +153,7 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                         )
                         if (selectable) {
                             return (
-                                <div key={i} role="listitem" className="flex h-full flex-1">
+                                <div key={i} role="listitem" className="flex h-full w-[10%]">
                                     <button
                                         ref={(node) => { columnRefs.current[i] = node }}
                                         type="button"
@@ -164,7 +165,7 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                                         onClick={() => handleClick(i)}
                                         onFocus={() => { setTabIndex(i); show(i) }}
                                         onKeyDown={(event) => handleKeyDown(event, i)}
-                                        className="flex h-full w-full cursor-pointer items-end rounded-t focus-visible:outline-offset-[-2px]"
+                                        className="flex h-full w-full cursor-pointer items-end rounded-t px-0.5 focus-visible:outline-offset-[-2px]"
                                     >
                                         {bar}
                                     </button>
@@ -183,7 +184,7 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                                 onClick={() => handleClick(i)}
                                 onFocus={() => { setTabIndex(i); show(i) }}
                                 onKeyDown={(event) => handleKeyDown(event, i)}
-                                className="flex h-full flex-1 items-end rounded-t"
+                                className="flex h-full w-[10%] items-end rounded-t px-0.5"
                             >
                                 {bar}
                             </div>

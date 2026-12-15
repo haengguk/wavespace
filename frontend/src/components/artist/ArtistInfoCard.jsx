@@ -8,6 +8,8 @@ import {
 
 const MEMBER_PREVIEW = 6
 const INLINE_LINK = 'rounded text-mb-text hover:underline'
+// 쉼표로 이어져 여러 줄이 되는 링크. 줄마다 28px을 통째로 눌림 영역으로 쓰되 위아래 줄과 겹치지 않고, 좌우는 쉼표 절반까지만
+const LIST_LINK = `${INLINE_LINK} -mx-[3px] inline-block max-w-full px-[3px] leading-7`
 
 // 'YYYY-MM-DD'를 시간대 변환 없이 정밀도까지만 표기
 function formatBeginDate(value, precision) {
@@ -46,7 +48,7 @@ function ArtistNames({ artists, total = artists.length, max = artists.length }) 
                 <Fragment key={`${artist.name}-${index}`}>
                     {index > 0 && ', '}
                     {artist.itunesArtistId
-                        ? <Link to={artistSubjectPath(artist.name, artist.itunesArtistId)} className={INLINE_LINK}>{artist.name}</Link>
+                        ? <Link to={artistSubjectPath(artist.name, artist.itunesArtistId)} className={LIST_LINK}>{artist.name}</Link>
                         : artist.name}
                 </Fragment>
             ))}

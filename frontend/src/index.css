@@ -1003,10 +1003,10 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 .mb-exit { grid-template-rows: 1fr; }
 .mb-exit[data-leaving] { grid-template-rows: 0fr; opacity: 0; }
 
-/* 수록곡 접힘 안개: 색이 아닌 불투명도 마스크라 행 hover 색·다크 모드와 무관. 아래 80px, 끝으로 갈수록 빨리 흐려지는 곡선 */
+/* 수록곡 접힘 안개: 색이 아닌 불투명도 마스크라 행 hover 색·다크 모드와 무관. 한 줄 높이인 아래 48px, 끝으로 갈수록 빨리 흐려지는 곡선 */
 .mb-fog-bottom {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), rgb(0 0 0 / 0.85) calc(100% - 56px), rgb(0 0 0 / 0.5) calc(100% - 32px), rgb(0 0 0 / 0.15) calc(100% - 12px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), rgb(0 0 0 / 0.85) calc(100% - 56px), rgb(0 0 0 / 0.5) calc(100% - 32px), rgb(0 0 0 / 0.15) calc(100% - 12px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), rgb(0 0 0 / 0.85) calc(100% - 34px), rgb(0 0 0 / 0.5) calc(100% - 19px), rgb(0 0 0 / 0.15) calc(100% - 7px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), rgb(0 0 0 / 0.85) calc(100% - 34px), rgb(0 0 0 / 0.5) calc(100% - 19px), rgb(0 0 0 / 0.15) calc(100% - 7px), transparent);
 }
 
 /* 펼침 단추 화살표 뒤집기 */
