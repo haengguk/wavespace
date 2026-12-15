@@ -260,7 +260,7 @@ public class ReviewService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 리뷰가 없습니다."));
         boolean liked = findLikedReviewIds(viewerId, List.of(review)).contains(id);
         return ReviewDetailResponseDto.from(review, liked, listeningOf(review), artistStatsOf(review),
-                artistMedia.image(review.getArtist()));
+                artistMedia.image(review.getArtist()), artistMedia.banner(review.getArtist()));
     }
 
     // 곡·앨범은 대상 행에 저장된 집계를 쓰므로 null

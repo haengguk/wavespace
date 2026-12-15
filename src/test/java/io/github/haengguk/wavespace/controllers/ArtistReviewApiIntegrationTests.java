@@ -309,6 +309,27 @@ class ArtistReviewApiIntegrationTests {
     }
 
     @Test
+    void 리뷰_상세는_아티스트의_머리_배경을_싣고_배경이_없거나_곡_리뷰면_null() throws Exception {
+        Artist withBanner = artist("배경 가수");
+        withBanner.applyFoundBanner("Stage wide.jpg", "이무대", "CC BY 2.0",
+                "https://creativecommons.org/licenses/by/2.0", LocalDateTime.now());
+        artistRepository.saveAndFlush(withBanner);
+        long bannerReviewId = createReview(withBanner, aliceToken, "배경 있는 평");
+        long plainReviewId = createReview(artist("배경 없는 가수"), aliceToken, "배경 없는 평");
+        long songReviewId = songReview(song("배경 가수의 곡", withBanner), alice, "4");
+
+        JsonNode banner = reviewTarget(bannerReviewId).get("artistBanner");
+        assertThat(banner.get("source").asText()).isEqualTo("WIKIMEDIA");
+        assertThat(banner.get("fileName").asText()).isEqualTo("Stage wide.jpg");
+        assertThat(banner.get("author").asText()).isEqualTo("이무대");
+        assertThat(banner.get("license").asText()).isEqualTo("CC BY 2.0");
+        assertThat(banner.get("focusY").asInt()).isEqualTo(Artist.DEFAULT_BANNER_FOCUS_Y);
+
+        assertThat(reviewTarget(plainReviewId).get("artistBanner").isNull()).isTrue();
+        assertThat(reviewTarget(songReviewId).get("artistBanner").isNull()).isTrue();
+    }
+
+    @Test
     void 평가_기록은_종류로_거르고_별점순으로_정렬하며_모르는_정렬은_최근순() throws Exception {
         Artist artist = artist("기록 가수");
         long artistReviewId = createReview(artist, aliceToken, null);
@@ -505,6 +526,10 @@ class ArtistReviewApiIntegrationTests {
             }
         }
         throw new AssertionError("목록에 " + id + "가 없음");
+    }
+
+    private JsonNode reviewTarget(long reviewId) throws Exception {
+        return readJson(mockMvc.perform(get("/api/reviews/{id}", reviewId)).andExpect(status().isOk())).get("target");
     }
 
     private JsonNode readJson(ResultActions result) throws Exception {
