@@ -269,6 +269,25 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         expect(listCalls('latest')[0]).toEqual({ page: 0, size: 20 })
     })
 
+    it('홈 탭에서는 리뷰 탭 목록을 받지 않고 탭을 열 때 받음', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        expect(await screen.findByText('명곡')).toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([])
+        await openReviewsTab(events)
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }])
+    })
+
+    it('리뷰 탭 주소로 바로 들어오면 목록을 받음', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        renderSong({ route: '/songs/1001?tab=reviews' })
+
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+    })
+
     it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
         const second = deferred()
         mockReviewPages((sort, pageNumber) => (pageNumber === 0

@@ -143,6 +143,8 @@ export default function SongDetailPage() {
     const location = useLocation()
     const navigate = useNavigate()
     const { user } = useAuth()
+    const [searchParams, setSearchParams] = useSearchParams()
+    const tab = searchParams.get('tab') === 'reviews' ? 'reviews' : 'home'
 
     const [songInfo, setSongInfo] = useState(() =>
         location.state?.track ? mapSongData(location.state.track) : null
@@ -169,11 +171,11 @@ export default function SongDetailPage() {
     const [videoId, setVideoId] = useState(null)
     const [reviewSort, setReviewSort] = useState('latest')
     const [ratingFilter, setRatingFilter] = useState(null)
-    // 리뷰 탭은 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
+    // 리뷰 탭은 열 때 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
     // 별점 필터는 서버가 거르므로 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
     // 리뷰 탭과 인기 리뷰는 글이 있는 것만(hasText). 별점만 남긴 평가는 분포와 평가 수에만 모임
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
-    const reviewList = usePagedList(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
+    const reviewList = usePagedList(resolvedSongId && tab === 'reviews' ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
     const popular = useApiData(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=likes&size=${POPULAR_POOL}` : null)
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
@@ -189,8 +191,6 @@ export default function SongDetailPage() {
     const [quickRatingError, setQuickRatingError] = useState('')
     const copiedTimerRef = useRef(null)
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
-    const [searchParams, setSearchParams] = useSearchParams()
-    const tab = searchParams.get('tab') === 'reviews' ? 'reviews' : 'home'
     const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
     const tabItems = useMemo(() => [
         { key: 'home', label: '홈' },
