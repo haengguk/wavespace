@@ -276,7 +276,7 @@ describe('DigPage', () => {
         expect(within(summary).getByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
         expect(within(summary).queryByRole('link', { name: '두 번째 곡' })).toBeNull()
         expect(within(summary).getByRole('link', { name: '담은 곡 보기' })).toHaveAttribute('href', '/dig/saved')
-        expect(within(summary).getByText('담은 곡을 다음 디깅에 반영합니다.')).toBeInTheDocument()
+        expect(within(summary).getByText('담은 곡을 앞으로의 디깅에 반영합니다.')).toBeInTheDocument()
     })
 
     it('모두 넘겼으면 담은 곡을 반영한다는 안내 대신 넘긴 곡을 뺀다고 알림', async () => {
@@ -288,7 +288,7 @@ describe('DigPage', () => {
 
         const summary = await screen.findByRole('region', { name: '1곡을 모두 넘겼습니다.' })
         expect(within(summary).getByText('다시 시작하면 지금 넘긴 곡을 빼고 새로 추천합니다.')).toBeInTheDocument()
-        expect(within(summary).queryByText('담은 곡을 다음 디깅에 반영합니다.')).toBeNull()
+        expect(within(summary).queryByText('담은 곡을 앞으로의 디깅에 반영합니다.')).toBeNull()
     })
 
     it('아티스트 화면에서 시작한 디깅은 담아도 다음 판이 바뀌지 않아 반영한다는 안내가 없음', async () => {
@@ -299,7 +299,7 @@ describe('DigPage', () => {
         await events.click(screen.getByRole('button', { name: '담기' }))
 
         const summary = await screen.findByRole('region', { name: '1곡 중 1곡을 담았습니다.' })
-        expect(within(summary).queryByText('담은 곡을 다음 디깅에 반영합니다.')).toBeNull()
+        expect(within(summary).queryByText('담은 곡을 앞으로의 디깅에 반영합니다.')).toBeNull()
     })
 
     it('앞 카드의 Apple Music 배지는 그 곡의 스토어 화면을 새 창으로 열고, 주소가 없는 곡에는 배지가 없음', async () => {
