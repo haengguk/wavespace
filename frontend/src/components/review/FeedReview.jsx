@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
 import { useAuth } from '../../context/authState'
 import { useCardLink } from '../../hooks/useCardLink'
 import { formatDateTime } from '../../utils/formatDate'
@@ -10,9 +9,8 @@ import { reviewSubject } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
 import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
-import LikeButton from '../content/LikeButton'
 import { DeleteConfirm } from '../content/OwnerActions'
-import { REACTION_QUIET } from '../content/reactionClass'
+import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
 import { Avatar, ErrorNotice, ExpandableComment, OverflowMenu, RatingLine, UserLink } from '../ui'
 import SubjectRow from './SubjectRow'
@@ -28,8 +26,6 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
     const openReview = useCardLink(reviewUrl)
     const subject = reviewSubject(review)
     const comment = (review.comment || '').trim()
-    const likeCount = review.likeCount || 0
-    const commentCount = review.commentCount || 0
     const written = formatRelativeTime(review.createdAt, now)
 
     const menuItems = contentMenuItems({
@@ -90,13 +86,13 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
                     />
                 )}
 
-                <div className="mt-3.5 flex items-center gap-5 text-mb-text-2">
-                    <LikeButton quiet label="좋아요" count={likeCount} liked={review.liked} onClick={onToggleLike} />
-                    <Link to={`${reviewUrl}#comments`} aria-label={`댓글 ${commentCount}개`} className={REACTION_QUIET}>
-                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                        {commentCount}
-                    </Link>
-                </div>
+                <ReactionRow
+                    url={reviewUrl}
+                    likeCount={review.likeCount}
+                    liked={review.liked}
+                    commentCount={review.commentCount}
+                    onToggleLike={onToggleLike}
+                />
 
                 {confirming && (
                     <DeleteConfirm

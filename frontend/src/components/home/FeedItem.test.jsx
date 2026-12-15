@@ -148,11 +148,22 @@ describe('FeedItem', () => {
         const { unmount } = renderItem(reviewItem({ likeCount: 3, commentCount: 2 }))
         expect(screen.getByText(/· 곡$/)).toHaveTextContent('Radiohead · 곡')
         expect(screen.getByRole('button', { name: '좋아요 3' })).toHaveTextContent(/^3$/)
-        expect(screen.getByRole('link', { name: '댓글 2개' })).toHaveTextContent(/^2$/)
+        expect(screen.getByRole('link', { name: '댓글 2개 보기' })).toHaveTextContent(/^2$/)
         unmount()
 
         renderItem(reviewItem({ targetType: 'ALBUM', albumTitle: 'OK Computer', albumArtist: 'Radiohead', itunesCollectionId: 1 }))
         expect(screen.getByText(/· 앨범$/)).toHaveTextContent('Radiohead · 앨범')
+    })
+
+    it('링크 복사는 화면을 옮기지 않고 그 리뷰의 주소를 복사', async () => {
+        const { events, getLocation } = renderItem(reviewItem({}))
+        const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+
+        await events.click(screen.getByRole('button', { name: '링크 복사' }))
+
+        expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/reviews/411`)
+        expect(screen.getByText('링크를 복사했습니다')).toBeInTheDocument()
+        expect(getLocation().pathname).toBe('/')
     })
 
     it('대상 행은 상세 링크이고 아티스트 링크와 미리듣기 단추는 따로 눌림', () => {

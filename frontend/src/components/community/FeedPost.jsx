@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Heart, Link2, MessageCircle } from 'lucide-react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
@@ -12,46 +11,15 @@ import { logError } from '../../utils/logError'
 import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
+import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
-import { Avatar, Button, ErrorNotice, ExpandableComment, IconSwap, LikeIcon, OverflowMenu, RollingNumber, Skeleton, Tooltip, UserLink } from '../ui'
+import { Avatar, Button, ErrorNotice, ExpandableComment, OverflowMenu, Skeleton, UserLink } from '../ui'
 import MusicEmbed from './MusicEmbed'
 import { shake } from '../../utils/kick'
 
 const HOT_POST_SCORE = 10
 const ITEM = 'flex gap-3 px-5 py-5 lg:px-6'
-// 반응 단추: 아이콘 + 숫자, 올리면 옅은 알약 면. 보이는 높이 32px, 눌리는 높이 44px
-const PILL = "mb-press relative inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm tabular-nums text-mb-text-2 transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] hover:bg-black/[0.05] hover:text-mb-text"
 const EDIT_FIELD = 'block w-full border-0 bg-transparent p-0 text-base text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-body'
-
-function ShareButton({ url }) {
-    const toast = useToast()
-    const [copied, setCopied] = useState(false)
-    const timerRef = useRef(null)
-    useEffect(() => () => window.clearTimeout(timerRef.current), [])
-
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(`${window.location.origin}${url}`)
-            setCopied(true)
-            window.clearTimeout(timerRef.current)
-            timerRef.current = window.setTimeout(() => setCopied(false), 2000)
-        } catch (error) {
-            logError('Copy failed', error)
-            toast('링크를 복사하지 못했습니다. 글을 열어 주소를 직접 복사해 주세요.', { tone: 'error' })
-        }
-    }
-
-    return (
-        <>
-            <Tooltip label={copied ? '복사됨' : '링크 복사'}>
-                <button type="button" onClick={copy} aria-label="링크 복사" className={`${PILL} min-w-11 justify-center`}>
-                    <IconSwap from={Link2} to={Check} done={copied} />
-                </button>
-            </Tooltip>
-            <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
-        </>
-    )
-}
 
 function EditForm({ post, onSaved, onCancel }) {
     const [title, setTitle] = useState(post.title || '')
@@ -133,7 +101,6 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     const relative = formatRelativeTime(post.createdAt, now)
     const isOwner = Boolean(user?.username) && user.username === post.username
     const isHot = (post.likeCount || 0) + (post.commentCount || 0) >= HOT_POST_SCORE
-    const commentCount = post.commentCount || 0
     const menuItems = editing ? [] : contentMenuItems({
         user,
         isOwner,
@@ -220,23 +187,13 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
                             )}
                             {post.songTitle && <MusicEmbed source={post} className="mt-3" />}
 
-                            <div className="-ml-2.5 mt-3 flex items-center gap-1">
-                                <button
-                                    type="button"
-                                    aria-label={`좋아요 ${like.count || 0}`}
-                                    aria-pressed={Boolean(like.liked)}
-                                    onClick={toggleLike}
-                                    className={`${PILL} ${like.liked ? 'font-semibold !text-mb-accent-text' : ''}`}
-                                >
-                                    <LikeIcon icon={Heart} liked={like.liked} className="h-4 w-4" />
-                                    <RollingNumber value={like.count || 0} />
-                                </button>
-                                <Link to={`${postUrl}#comments`} aria-label={`댓글 ${commentCount}개 보기`} className={PILL}>
-                                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                                    {commentCount}
-                                </Link>
-                                <ShareButton url={postUrl} />
-                            </div>
+                            <ReactionRow
+                                url={postUrl}
+                                likeCount={like.count}
+                                liked={like.liked}
+                                commentCount={post.commentCount}
+                                onToggleLike={toggleLike}
+                            />
                             {confirming && (
                                 <DeleteConfirm
                                     itemLabel="게시글"
