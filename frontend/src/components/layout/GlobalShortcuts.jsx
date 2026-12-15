@@ -24,7 +24,7 @@ const DIG_SHORTCUTS = [
     { keys: ['←'], label: '넘기기' },
     { keys: ['↑'], label: '평가하기' },
     { keys: ['→'], label: '담기' },
-    { keys: ['Z'], label: '방금 판단 되돌리기' },
+    { keys: ['Z'], label: '방금 넘기거나 담은 곡 되돌리기' },
 ]
 
 // 끌 수 있는 한 글자 단축키. 조합키·Space·방향키·Esc는 늘 켜 둠

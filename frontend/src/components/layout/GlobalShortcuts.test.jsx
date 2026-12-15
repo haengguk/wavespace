@@ -79,7 +79,7 @@ describe('GlobalShortcuts', () => {
             expect(control).not.toBeChecked()
             const row = (label) => screen.getByText(label).parentElement
             expect(within(row('곡·앨범 바로 평가하기')).getByText('꺼짐')).toBeInTheDocument()
-            expect(within(row('방금 판단 되돌리기')).getByText('꺼짐')).toBeInTheDocument()
+            expect(within(row('방금 넘기거나 담은 곡 되돌리기')).getByText('꺼짐')).toBeInTheDocument()
             // 조합키와 방향키는 그대로
             expect(within(row('통합 검색 열기')).getByText(/K$/)).toBeInTheDocument()
             expect(within(row('담기')).getByText('→')).toBeInTheDocument()
