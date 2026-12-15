@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { setMediaMatches } from '../test/browserMocks'
 import { renderWithProviders } from '../test/render'
 import PostWritePage from './PostWritePage'
 
@@ -19,6 +20,15 @@ describe('PostWritePage', () => {
         const tools = screen.getByRole('button', { name: '곡 첨부' }).closest('[data-scroll-inset]')
         expect(tools).toHaveAttribute('data-scroll-inset', 'write-tools')
         expect(tools).toHaveClass('sticky', 'py-2', 'border-t')
+    })
+
+    it('높이 500px 이하에서는 도구줄 고정을 풀고 그 높이만큼의 스크롤 여백도 뺌', () => {
+        setMediaMatches('(max-height: 500px)', true)
+        renderWithProviders(<PostWritePage />, { route: '/board/write', user: { id: 1, username: 'writer' } })
+
+        expect(screen.getByRole('button', { name: '곡 첨부' }).closest('[data-scroll-inset]')).toBeNull()
+        expect(document.querySelector('[class~="[@media(max-height:500px)]:static"]')).toContainElement(screen.getByRole('button', { name: '곡 첨부' }))
+        expect(screen.getByRole('heading', { level: 1, name: '새 글' }).closest('[data-scroll-inset]')).toHaveAttribute('data-scroll-inset', 'write-bar')
     })
 })
 

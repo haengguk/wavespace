@@ -19,6 +19,7 @@ const LOAD_AHEAD = '800px 0px'
 export default function CommunityPage() {
     useDocumentTitle('커뮤니티')
     const isDesktop = useMediaQuery('(min-width: 1024px)', true)
+    const low = useMediaQuery('(max-height: 500px)')
     // 글을 보고 돌아와도 고른 정렬 유지
     const [sort, setSort] = useState(readSavedSort)
     const [now] = useState(() => Date.now())
@@ -61,7 +62,8 @@ export default function CommunityPage() {
         <div className="mx-auto flex w-full max-w-[941px] justify-center">
             <section aria-labelledby="community-title" className="min-h-[calc(100dvh-4rem)] min-w-0 flex-1 lg:max-w-[640px] lg:border-r lg:border-mb-border">
                 <h1 id="community-title" className="sr-only">커뮤니티</h1>
-                <div data-scroll-inset="community-sort" className="sticky top-16 z-20 flex justify-center border-b border-mb-border bg-white/95 py-3 backdrop-blur-sm">
+                {/* 확대하거나 가로로 든 낮은 화면(높이 500px 이하)에서는 글이 보일 자리를 남기려고 고정 해제 */}
+                <div data-scroll-inset={low ? undefined : 'community-sort'} className="sticky top-16 z-20 flex justify-center border-b border-mb-border bg-white/95 py-3 backdrop-blur-sm [@media(max-height:500px)]:static">
                     <SplitToggle items={SORT_ITEMS} value={sort} onChange={changeSort} label="게시글 정렬" idBase={TABS_ID} />
                 </div>
 

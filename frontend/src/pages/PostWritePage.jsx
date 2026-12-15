@@ -8,6 +8,7 @@ import PickDialog from '../components/profile/PickDialog'
 import { useToast } from '../context/toastState'
 import { BackButton, Button, ErrorNotice, SubmitButton, Tooltip } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery from '../hooks/useMediaQuery'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { kick } from '../utils/kick'
 import { logError } from '../utils/logError'
@@ -46,6 +47,7 @@ export default function PostWritePage() {
     useDocumentTitle('글쓰기')
     const toast = useToast()
     const location = useLocation()
+    const low = useMediaQuery('(max-height: 500px)')
 
     const [title, setTitle] = useState('')
     const [content, setContent] = useState('')
@@ -242,7 +244,8 @@ export default function PostWritePage() {
                     <ErrorNotice className="mt-4">{submitError}</ErrorNotice>
                 </div>
 
-                <div data-scroll-inset="write-tools" className="sticky bottom-[var(--mb-player-h)] z-20 border-t border-mb-border bg-mb-surface py-2">
+                {/* 확대하거나 가로로 든 낮은 화면(높이 500px 이하)에서는 쓰는 자리를 남기려고 고정을 풀고 본문 끝에 둠. 스크롤 여백 표시도 함께 뺌 */}
+                <div data-scroll-inset={low ? undefined : 'write-tools'} className="sticky bottom-[var(--mb-player-h)] z-20 border-t border-mb-border bg-mb-surface py-2 [@media(max-height:500px)]:static">
                     <div className="mx-auto flex max-w-[760px] items-center justify-between gap-3 px-3 md:px-6">
                         <Button ref={attachRef} variant="secondary" onClick={openPicker} aria-haspopup="dialog">
                             <Music className="h-4 w-4" aria-hidden="true" />
