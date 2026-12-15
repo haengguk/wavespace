@@ -12,6 +12,8 @@ import { SLOT_COUNT, toSlots } from './useProfilePicks'
 
 const GRID = PROFILE_PICKS_GRID
 const TYPE_LABEL = { SONG: '곡', ALBUM: '앨범' }
+const PICKS_NOTE = '프로필 맨 위에 걸리는 곡·앨범 4개입니다.'
+const ADD_BUTTON = '[data-act="add"]'
 
 const toBody = (slots) => slots
     .map((pick, index) => (pick ? { position: index + 1, type: pick.type, itunesId: Number(pick.itunesId) } : null))
@@ -41,6 +43,7 @@ function PickCover({ pick, slot, onMobileEdit }) {
             {onMobileEdit && (
                 <button
                     type="button"
+                    data-act="sheet"
                     onClick={onMobileEdit}
                     aria-label={`${pick.title} 편집 옵션 열기`}
                     className="group block w-full min-w-0 rounded text-left sm:hidden"
@@ -152,10 +155,13 @@ export default function ProfilePicks({ picks, editable = false }) {
     const focusRef = useRef(null)
     const sectionRef = useRef(null)
 
-    // 눌렀던 버튼이 사라지거나 자리가 바뀌므로 저장 뒤 지정한 요소로 포커스를 옮긴다.
+    // 눌렀던 버튼이 사라지거나 자리가 바뀌므로 저장 뒤 지정한 요소로 포커스 이동. 폭에 따라 숨은 단추는 포커스를 받지 않아 보이는 쪽에만 감.
+    // 네 칸이 모두 비면 칸 대신 안내 타일의 추가 단추로
     useEffect(() => {
         if (!focusRef.current || saving) return
-        sectionRef.current?.querySelector(focusRef.current)?.focus()
+        const targets = sectionRef.current.querySelectorAll(focusRef.current)
+        targets.forEach((target) => target.focus())
+        if (targets.length === 0) sectionRef.current.querySelector(ADD_BUTTON)?.focus()
         focusRef.current = null
     }, [slots, saving])
 
@@ -199,11 +205,11 @@ export default function ProfilePicks({ picks, editable = false }) {
         const previous = slots
         const next = [...slots]
         next[index] = null
-        if (next.every((pick) => !pick)) setEditing(false)
         // 시트가 닫힘 알림 전에 사라져 되돌리거나 저장에 실패하면 다시 열리던 것 방지
         setSheetIndex(null)
-        save(next, `[data-slot="${index}"] [data-act="add"]`, `[data-slot="${index}"] [data-act="remove"]`).then((ok) => {
+        save(next, `[data-slot="${index}"] [data-act="add"]`, `[data-slot="${index}"] :is([data-act="sheet"], [data-act="remove"])`).then((ok) => {
             if (!ok) return
+            if (next.every((pick) => !pick)) setEditing(false)
             toast('최애에서 뺐습니다.', {
                 action: {
                     label: '되돌리기',
@@ -266,7 +272,16 @@ export default function ProfilePicks({ picks, editable = false }) {
                     <Button variant="ghost" className="h-11 px-3" onClick={retry}>다시 시도</Button>
                 </div>
             )}
-            {state === 'ready' && (
+            {state === 'ready' && editable && filled.length > 0 && filled.length < SLOT_COUNT && (
+                <p className="-mt-2 mb-4 text-sm text-mb-text-2">{PICKS_NOTE}</p>
+            )}
+            {state === 'ready' && filled.length === 0 && (
+                <div className="mb-tile flex flex-col items-center px-4 py-10 text-center">
+                    <p className="text-mb-text">{PICKS_NOTE}</p>
+                    <Button data-act="add" className="mt-4" disabled={saving} onClick={() => setDialogIndex(0)}>최애 추가</Button>
+                </div>
+            )}
+            {state === 'ready' && filled.length > 0 && (
                 <ol className={GRID}>
                     {editable
                         ? slots.map((pick, index) => (

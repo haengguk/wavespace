@@ -73,6 +73,87 @@ describe('ProfilePicks 편집 모드 토글', () => {
     })
 })
 
+describe('빈 최애 안내', () => {
+    const NOTE = '프로필 맨 위에 걸리는 곡·앨범 4개입니다.'
+    const saved = (url, body) => Promise.resolve({ data: body.map((pick) => ({ title: 'Parachutes', artist: 'Coldplay', imageUrl: null, ...pick })) })
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.put.mockReset()
+        api.put.mockImplementation(saved)
+    })
+
+    const removeLast = async (events) => {
+        await events.click(await screen.findByRole('button', { name: '편집' }))
+        await events.click(screen.getByRole('button', { name: 'Yellow 빼기' }))
+    }
+
+    it('내 프로필에서 네 칸이 모두 비면 안내 타일 하나만 두고, 추가는 첫 칸을 고르는 창을 엶', async () => {
+        api.get.mockResolvedValue({ data: [] })
+        const { events } = renderWithProviders(<Picks userId={1} editable />)
+
+        const add = await screen.findByRole('button', { name: '최애 추가' })
+        expect(screen.getAllByText(NOTE)).toHaveLength(1)
+        expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+        expect(screen.queryByRole('button', { name: '편집' })).toBeNull()
+
+        await events.click(add)
+        expect(screen.getByRole('dialog', { name: '1번째 최애 추가' })).toBeInTheDocument()
+    })
+
+    it('하나라도 채우면 네 칸과 설명 한 줄, 다 채우면 설명을 뺌', async () => {
+        api.get.mockResolvedValue({ data: PICKS })
+        const partial = renderWithProviders(<Picks userId={1} editable />)
+        expect(await screen.findByText('Parachutes')).toBeInTheDocument()
+        expect(screen.getAllByText(NOTE)).toHaveLength(1)
+        expect(screen.getAllByRole('listitem')).toHaveLength(4)
+        expect(screen.getByRole('button', { name: '3번째 최애 추가' })).toBeInTheDocument()
+        partial.unmount()
+
+        api.get.mockResolvedValue({ data: [...PICKS, { ...PICKS[0], position: 3, itunesId: 303, title: 'X&Y' }, { ...PICKS[1], position: 4, itunesId: 404, title: 'Fix You' }] })
+        renderWithProviders(<Picks userId={1} editable />)
+        expect(await screen.findByText('Fix You')).toBeInTheDocument()
+        expect(screen.queryByText(NOTE)).toBeNull()
+    })
+
+    it('다른 회원 프로필에는 설명도 빈 안내도 보이지 않음', async () => {
+        api.get.mockResolvedValue({ data: PICKS })
+        const other = renderWithProviders(<Picks userId={2} />)
+        expect(await screen.findByText('Parachutes')).toBeInTheDocument()
+        expect(screen.queryByText(NOTE)).toBeNull()
+        other.unmount()
+
+        api.get.mockResolvedValue({ data: [] })
+        renderWithProviders(<Picks userId={2} />)
+        await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+        expect(screen.queryByRole('region', { name: '최애' })).toBeNull()
+    })
+
+    it('마지막 하나를 빼면 안내 타일의 추가 단추로, 되돌리면 그 칸으로 초점 이동', async () => {
+        api.get.mockResolvedValue({ data: [PICKS[1]] })
+        const { events } = renderWithProviders(<Picks userId={1} editable />)
+        await removeLast(events)
+
+        await waitFor(() => expect(screen.getByRole('button', { name: '최애 추가' })).toHaveFocus())
+        expect(screen.queryByRole('button', { name: '완료' })).toBeNull()
+
+        await events.click(await screen.findByRole('button', { name: '되돌리기' }))
+        await waitFor(() => expect(screen.getByRole('link', { name: /^2번째 최애/ })).toHaveFocus())
+        expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument()
+    })
+
+    it('마지막 하나를 빼지 못하면 편집 상태와 빼기 단추로 되돌아옴', async () => {
+        api.get.mockResolvedValue({ data: [PICKS[1]] })
+        api.put.mockRejectedValue(new Error('network'))
+        const { events } = renderWithProviders(<Picks userId={1} editable />)
+        await removeLast(events)
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Yellow 빼기' })).toHaveFocus())
+        expect(screen.getByRole('button', { name: '완료' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '최애 추가' })).toBeNull()
+    })
+})
+
 describe('휴대폰 편집 시트', () => {
     beforeEach(() => {
         api.get.mockReset()
