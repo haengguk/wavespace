@@ -190,6 +190,9 @@ public enum AppleSubgenre {
     private static final Map<Integer, AppleSubgenre> BY_ID = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(AppleSubgenre::getId, Function.identity()));
 
+    private static final Map<String, AppleSubgenre> BY_LABEL = Arrays.stream(values())
+            .collect(Collectors.toUnmodifiableMap(AppleSubgenre::getLabel, Function.identity()));
+
     private final int id;
     private final PreferredGenre preferredGenre;
     private final String itunesName;
@@ -210,6 +213,11 @@ public enum AppleSubgenre {
 
     public static Optional<AppleSubgenre> findById(int id) {
         return Optional.ofNullable(BY_ID.get(id));
+    }
+
+    // 근거에 쓴 화면 이름으로. 화면 이름은 서로 겹치지 않음
+    public static Optional<AppleSubgenre> findByLabel(String label) {
+        return label == null ? Optional.empty() : Optional.ofNullable(BY_LABEL.get(label));
     }
 
     // 곡의 장르 이름이 하위 장르 하나로 정해질 때만. 한국 스토어의 "펑크"는 Funk와 Punk 둘 다라 빈 값

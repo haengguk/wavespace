@@ -18,8 +18,11 @@ class AppleSubgenreTests {
         assertThat(Arrays.stream(AppleSubgenre.values()).map(AppleSubgenre::getLabel)).doesNotHaveDuplicates();
         for (AppleSubgenre subgenre : AppleSubgenre.values()) {
             assertThat(AppleSubgenre.findById(subgenre.getId())).contains(subgenre);
+            assertThat(AppleSubgenre.findByLabel(subgenre.getLabel())).contains(subgenre);
         }
         assertThat(AppleSubgenre.findById(14)).isEmpty();
+        assertThat(AppleSubgenre.findByLabel("록")).isEmpty();
+        assertThat(AppleSubgenre.findByLabel(null)).isEmpty();
     }
 
     @Test

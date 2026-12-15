@@ -22,15 +22,18 @@ public class WeeklyDigRepository {
     public record WeeklyDigRow(Long id, LocalDate weekStart, int total) {
     }
 
-    // 항목 한 줄. 시드 아티스트는 iTunes 아티스트 ID로 받아 저장 때 artists.id로 바꿈
+    // 항목 한 줄. 시드 아티스트는 iTunes 아티스트 ID로 받아 저장 때 artists.id로 바꿈.
+    // 레이블 종류와 이름은 함께 있거나 함께 비어 있음
     public record ItemRow(int position, Long songId, String source, Long seedItunesArtistId, String seedKind,
-            Integer ratingHalf, Long viaUserId, Integer viaUserCount, Long viaListId, String genre) {
+            Integer ratingHalf, Long viaUserId, Integer viaUserCount, Long viaListId, String genre,
+            Integer subgenreId, String labelKind, String labelName) {
     }
 
     // 조회용 항목 한 줄. 근거의 이름·제목은 지금 값이고, 탈퇴한 사람·지워졌거나 비공개가 된 리스트·지워진 아티스트는 비어 있음.
     // rated는 내 리뷰가 있는지, action은 묶음이 만들어진 뒤에 남긴 디깅 판단(없으면 null)
     public record ItemStateRow(int position, Long songId, String source, String seedKind, Integer ratingHalf,
-            Integer viaUserCount, String genre, String seedName, Long seedItunesArtistId, Long viaUserId,
+            Integer viaUserCount, String genre, Integer subgenreId, String labelKind, String labelName,
+            String seedName, Long seedItunesArtistId, Long viaUserId,
             String viaUsername, Integer viaMatchPercent, Long viaListId, String viaListTitle, boolean rated,
             String action) {
     }
@@ -82,7 +85,7 @@ public class WeeklyDigRepository {
     public List<ItemStateRow> findItems(Long weeklyDigId) {
         return jdbc.query("""
                 SELECT item.position, item.song_id, item.source, item.seed_kind, item.rating_half, item.via_user_count,
-                       item.genre, seed.name AS seed_name, seed.itunes_artist_id AS seed_itunes_artist_id,
+                       item.genre, item.subgenre_id, item.label_kind, item.label_name, seed.name AS seed_name, seed.itunes_artist_id AS seed_itunes_artist_id,
                        via.id AS via_user_id, via.username AS via_username, neighbor.match_percent AS via_match_percent,
                        list.id AS via_list_id, list.title AS via_list_title,
                        EXISTS (SELECT 1 FROM reviews mine
@@ -105,6 +108,7 @@ public class WeeklyDigRepository {
                 rs.getInt("position"), rs.getLong("song_id"), rs.getString("source"), rs.getString("seed_kind"),
                 rs.getObject("rating_half", Integer.class),
                 rs.getObject("via_user_count", Integer.class), rs.getString("genre"),
+                rs.getObject("subgenre_id", Integer.class), rs.getString("label_kind"), rs.getString("label_name"),
                 rs.getString("seed_name"), rs.getObject("seed_itunes_artist_id", Long.class),
                 rs.getObject("via_user_id", Long.class), rs.getString("via_username"),
                 rs.getObject("via_match_percent", Integer.class),
@@ -171,14 +175,19 @@ public class WeeklyDigRepository {
                         .addValue("viaUserId", item.viaUserId(), Types.BIGINT)
                         .addValue("viaUserCount", item.viaUserCount(), Types.SMALLINT)
                         .addValue("viaListId", item.viaListId(), Types.BIGINT)
-                        .addValue("genre", item.genre(), Types.VARCHAR))
+                        .addValue("genre", item.genre(), Types.VARCHAR)
+                        .addValue("subgenreId", item.subgenreId(), Types.INTEGER)
+                        .addValue("labelKind", item.labelKind(), Types.VARCHAR)
+                        .addValue("labelName", item.labelName(), Types.VARCHAR))
                 .toArray(SqlParameterSource[]::new);
         jdbc.batchUpdate("""
                 INSERT INTO weekly_dig_items (weekly_dig_id, position, song_id, source, seed_artist_id, seed_kind,
-                                              rating_half, via_user_id, via_user_count, via_list_id, genre)
+                                              rating_half, via_user_id, via_user_count, via_list_id, genre, subgenre_id,
+                                              label_kind, label_name)
                 VALUES (:digId, :position, :songId, :source,
                         (SELECT artist.id FROM artists artist WHERE artist.itunes_artist_id = :seedItunesArtistId),
-                        :seedKind, :ratingHalf, :viaUserId, :viaUserCount, :viaListId, :genre)
+                        :seedKind, :ratingHalf, :viaUserId, :viaUserCount, :viaListId, :genre, :subgenreId,
+                        :labelKind, :labelName)
                 """, batch);
     }
 }
