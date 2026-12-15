@@ -744,9 +744,11 @@ export default function SongDetailPage() {
         seenReviewIds.add(review.id)
         return true
     })
-    // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
-    const showMyReview = Boolean(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+    // 목록은 서버가 글 유무와 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
+    const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
     const hasLoadedReviews = reviewList.items.length > 0
+    // 별점만 남긴 평가는 카드가 없어 삭제 실패를 '내 별점'에서 알림
+    const ratingDeleteError = myReview && !hasReviewText(myReview) && actionError?.key === myReview.id ? actionError.message : ''
     // 아직 리뷰가 없어 DB에 저장되지 않은 곡은 조회할 평점·리뷰가 없으므로 0건으로 확정한다.
     const isUnsavedSong = !songLoading && !resolvedSongId && !songLoadError
     const summaryFailed = summaryError || songLoadError
@@ -832,6 +834,7 @@ export default function SongDetailPage() {
             id={id}
             review={review}
             isOwner={Boolean(user) && user.username === review.username}
+            mine={review.id === myReview?.id}
             reportable
             busy={reviewActionLoadingId === review.id}
             error={actionError?.key === review.id ? actionError.message : ''}
@@ -1012,7 +1015,7 @@ export default function SongDetailPage() {
                                 myRating={myReview ? Number(myReview.rating) : 0}
                                 onQuickRate={handleQuickRate}
                                 ratingBusy={quickRatingBusy}
-                                ratingError={quickRatingError}
+                                ratingError={quickRatingError || ratingDeleteError}
                                 locked={statusPending}
                                 onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
                                 deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
@@ -1112,14 +1115,9 @@ export default function SongDetailPage() {
                                 )}
                             </div>
 
-                            {showMyReview && (
-                                <section className="mt-6">
-                                    <h2 className="mb-3 text-headline-sm font-bold tracking-[-0.02em]">내 리뷰</h2>
-                                    {renderReview(myReview, 'my-review')}
-                                </section>
-                            )}
-
                             <div className="mt-6 grid gap-4">
+                                {/* 내 리뷰는 정렬과 상관없이 맨 앞 */}
+                                {showMyReview && renderReview(myReview, 'my-review')}
                                 {listLoading && !hasLoadedReviews && <Skeleton height={160} borderRadius={18} />}
                                 {listFailed && !hasLoadedReviews && reviewsError(reviewList.reload)}
                                 {!listLoading && !listFailed && otherReviews.length === 0 && !showMyReview && (
@@ -1166,7 +1164,7 @@ export default function SongDetailPage() {
                                     myRating={myReview ? Number(myReview.rating) : 0}
                                     onQuickRate={handleQuickRate}
                                     ratingBusy={quickRatingBusy}
-                                    ratingError={quickRatingError}
+                                    ratingError={quickRatingError || ratingDeleteError}
                                     locked={statusPending}
                                     onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
                                     deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}

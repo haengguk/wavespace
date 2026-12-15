@@ -29,6 +29,7 @@ import useArtistPreview from '../components/artist/useArtistPreview'
 import useArtistMedia from '../components/artist/useArtistMedia'
 import { useArtistReviews } from '../components/artist/useArtistReviews'
 import { genreLabel } from '../utils/genreLabel'
+import { hasReviewText } from '../utils/reviewText'
 
 const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
 const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6'
@@ -459,6 +460,9 @@ function ArtistContent({ artistName, artistId }) {
                                             ratingBusy={reviews.quickRatingBusy}
                                             ratingError={reviews.quickRatingError}
                                             locked={reviews.myReviewPending}
+                                            onDelete={reviews.deleteMyReview}
+                                            deleting={reviews.myReviewDeleting}
+                                            withText={hasReviewText(myReview)}
                                             signedIn={Boolean(user)}
                                         />
                                     </Card>

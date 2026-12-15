@@ -132,6 +132,23 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(screen.queryByText('아티스트 평가')).toBeNull()
     })
 
+    it('별점만 남긴 평가는 리뷰 탭에 카드가 없어도 내 별점에서 지우고, 실패하면 그 자리에 알림', async () => {
+        mockApi({ '/ratings': { data: { reviewCount: 1, writtenReviewCount: 0, averageRating: 4, distribution, myReview: { id: 7, rating: 4, headline: '', comment: '' } } } })
+        api.delete.mockRejectedValueOnce({ response: { data: { message: '잠시 지울 수 없습니다.' } } })
+        const { events } = renderArtist('가수 셋', { user: { username: 'me' } })
+
+        await waitFor(() => expect(screen.getByText('4점으로 평가했습니다.')).toBeInTheDocument())
+        await events.click(screen.getByRole('tab', { name: '리뷰 0' }))
+        expect(await screen.findByText('아직 글로 남긴 리뷰가 없습니다')).toBeInTheDocument()
+        expect(screen.queryByRole('article')).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+        const confirm = screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })
+        await events.click(within(confirm).getByRole('button', { name: '삭제' }))
+        expect(await screen.findByText('잠시 지울 수 없습니다.')).toBeInTheDocument()
+        expect(api.delete).toHaveBeenCalledWith('/api/reviews/7')
+    })
+
     it('내 평점 별을 누르면 1탭으로 즉시 평점을 남기고 되돌리기 토스트를 보임', async () => {
         mockApi()
         api.post.mockResolvedValueOnce({ data: { id: 91, rating: 4.5, headline: '', comment: '' } })

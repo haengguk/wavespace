@@ -475,6 +475,7 @@ export default function AlbumDetailPage() {
             id={id}
             review={review}
             isOwner={Boolean(user) && user.username === review.username}
+            mine={review.id === myReview?.id}
             reportable
             busy={busyId === review.id}
             error={actionError?.key === review.id ? actionError.message : ''}
@@ -494,13 +495,15 @@ export default function AlbumDetailPage() {
     )
 
     const otherReviews = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
-    // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
-    const showMyReview = Boolean(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+    // 목록은 서버가 글 유무와 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
+    const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
     const myRatingProps = {
         myRating: myReview ? Number(myReview.rating) : 0,
         onQuickRate: handleQuickRate,
         ratingBusy: quickRatingBusy,
-        ratingError: quickRatingError,
+        // 별점만 남긴 평가는 카드가 없어 삭제 실패를 '내 별점'에서 알림
+        ratingError: quickRatingError
+            || (myReview && !hasReviewText(myReview) && actionError?.key === myReview.id ? actionError.message : ''),
         // 저장 뒤 내 평가를 다시 받는 동안에도 잠금. 새 평가 번호를 모른 채 한 번 더 만들지 않게 함
         locked: Boolean(user) && status.state === 'loading',
         onDelete: myReview ? () => handleDelete(myReview.id) : undefined,
@@ -709,14 +712,9 @@ export default function AlbumDetailPage() {
                                 )}
                             </div>
 
-                            {showMyReview && (
-                                <section className="mt-6">
-                                    <h2 className="mb-3 text-headline-sm font-bold tracking-[-0.02em]">내 리뷰</h2>
-                                    {renderReview(myReview, 'my-review')}
-                                </section>
-                            )}
-
                             <div className="mt-6 grid gap-4">
+                                {/* 내 리뷰는 정렬과 상관없이 맨 앞 */}
+                                {showMyReview && renderReview(myReview, 'my-review')}
                                 {list.loading && list.items.length === 0 && <Skeleton height={160} borderRadius={18} />}
                                 {list.error && reviewError(list.items.length === 0 ? list.reload : list.loadMore)}
                                 {!list.loading && !list.error && otherReviews.length === 0 && !showMyReview && (

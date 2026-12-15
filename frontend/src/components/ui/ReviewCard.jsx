@@ -49,6 +49,7 @@ function SubjectHeader({ subject, previewTarget }) {
 }
 
 // review: { id, username, rating, comment, likeCount, liked, createdAt, song 정보(showSong일 때) }
+// mine: 여러 사람의 리뷰가 섞인 목록에서 내 것을 알리는 '내 리뷰' 표시. 내 리뷰만 모인 목록에서는 넘기지 않음
 export default function ReviewCard({
     review,
     showSong = false,
@@ -57,6 +58,7 @@ export default function ReviewCard({
     songArtist,
     songCover,
     isOwner = false,
+    mine = false,
     reportable = false,
     busy = false,
     error = '',
@@ -101,6 +103,7 @@ export default function ReviewCard({
                             {authorName(review.username)}
                         </UserLink>
                     </span>
+                    {mine && <span className="shrink-0 rounded-md bg-mb-surface-2 px-1.5 py-0.5 text-sm font-semibold leading-tight text-mb-text">내 리뷰</span>}
                     {written && (
                         <>
                             <span aria-hidden="true">·</span>

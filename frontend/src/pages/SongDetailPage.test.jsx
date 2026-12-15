@@ -386,6 +386,35 @@ describe('SongDetailPage 리뷰 탭 페이지', () => {
         expect(listCalls('latest')).toEqual([{ page: 0, size: 20 }, { page: 1, size: 20 }, { page: 1, size: 20 }])
     })
 
+    const withMine = (myReview) => ({
+        '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview, listenCount: 0 } },
+    })
+
+    it('별점만 남긴 평가는 리뷰 탭에 카드로 세우지 않고 감상을 더하라고 안내', async () => {
+        mockReviewPages(() => page([], true), withMine({ id: 9, rating: 4, headline: '', comment: '', username: 'me' }))
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        await openReviewsTab(events)
+        expect(await screen.findByText('남긴 별점에 감상을 더하면 첫 리뷰가 됩니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('article')).toBeNull()
+        expect(screen.queryByText('내 리뷰')).toBeNull()
+        expect(screen.getByText('4점으로 평가했습니다.')).toBeInTheDocument()
+    })
+
+    it('글이 있는 내 리뷰는 정렬과 상관없이 맨 앞에 한 번만, 이름 옆 표시로 구분', async () => {
+        const mine = { ...pageReview(9, '내가 쓴 리뷰'), username: 'me' }
+        mockReviewPages(() => page([pageReview(31, '남이 쓴 리뷰'), mine], true), withMine(mine))
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        await openReviewsTab(events)
+        await screen.findByText('남이 쓴 리뷰')
+        const cards = screen.getAllByRole('article')
+        expect(cards).toHaveLength(2)
+        expect(within(cards[0]).getByText('내가 쓴 리뷰')).toBeInTheDocument()
+        expect(within(cards[0]).getByText('내 리뷰')).toBeInTheDocument()
+        expect(within(cards[1]).queryByText('내 리뷰')).toBeNull()
+    })
+
     it('평점을 새로 남기면 더 보기로 읽은 범위를 처음부터 다시 받아 경계가 밀려도 중복·누락 없음', async () => {
         let created = false
         mockReviewPages((sort, pageNumber) => {

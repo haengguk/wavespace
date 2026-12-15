@@ -219,6 +219,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
             id={id}
             review={review}
             isOwner={Boolean(user) && user.username === review.username}
+            mine={review.id === myReview?.id}
             reportable
             busy={busyId === review.id}
             error={actionError?.key === review.id ? actionError.message : ''}
@@ -262,7 +263,11 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         openDialog,
         handleQuickRate,
         quickRatingBusy,
-        quickRatingError,
+        // 별점만 남긴 평가는 카드가 없어 삭제 실패를 '내 별점'에서 알림
+        quickRatingError: quickRatingError
+            || (myReview && !hasReviewText(myReview) && actionError?.key === myReview.id ? actionError.message : ''),
+        deleteMyReview: myReview ? () => handleDelete(myReview.id) : undefined,
+        myReviewDeleting: Boolean(myReview && busyId === myReview.id),
         sort,
         setSort,
         popular,
