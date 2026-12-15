@@ -23,6 +23,8 @@ const RESULTS = {
 
 const results = (overrides = {}) => useSearchResults.mockReturnValue({ ...RESULTS, ...overrides })
 const input = () => screen.getByRole('combobox')
+// 토스트 자리와 구분되는 검색 창 안의 안내
+const announcement = () => within(screen.getByRole('dialog')).getByRole('status')
 const activeOption = () => document.getElementById(input().getAttribute('aria-activedescendant'))
 
 // jsdom은 미디어 쿼리를 계산하지 않아 그 폭에서 숨는 규칙만 직접 넣어 접근 이름 확인
@@ -196,5 +198,51 @@ describe('CommandPalette', () => {
         await events.click(screen.getByRole('button', { name: '다시 시도' }))
 
         expect(retry).toHaveBeenCalledTimes(1)
+    })
+
+    it('검색어와 이름이 같은 아티스트는 맨 위 한 줄로 올리고 아래 묶음에서는 빼며, 안내 순서도 보이는 순서와 같음', async () => {
+        results({ query: 'A E-spa', artists: ['NCT', 'aespa'] })
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'A E-spa')
+
+        const listbox = screen.getByRole('listbox', { name: '전체 검색 결과' })
+        expect(within(listbox).getAllByRole('group').map((group) => document.getElementById(group.getAttribute('aria-labelledby'))?.textContent ?? group.getAttribute('aria-label')))
+            .toEqual(['아티스트', '앨범', '곡', '다른 아티스트', '회원', '더 보기'])
+        expect(within(listbox).getAllByRole('option', { name: 'aespa' })).toHaveLength(1)
+        expect(activeOption()).toBe(within(within(listbox).getByRole('group', { name: '아티스트' })).getByRole('option', { name: 'aespa' }))
+        expect(announcement()).toHaveTextContent('전체 탭: 아티스트 1명, 앨범 1개, 곡 2개, 다른 아티스트 1명, 회원 1명')
+
+        await events.keyboard('{ArrowDown}')
+        expect(activeOption()).toHaveTextContent('Armageddon')
+        await events.keyboard('{ArrowUp}{Enter}')
+        expect(getLocation().pathname).toBe('/artists/aespa')
+    })
+
+    it('아티스트 묶음에 없어도 보이는 곡의 아티스트와 이름이 같으면 올리고, 회원 탭에는 올리지 않음', async () => {
+        results({ query: 'aespa', artists: ['Nirvana', 'Queen'] })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), 'aespa')
+        expect(activeOption()).toHaveTextContent('aespa')
+        expect(within(screen.getByRole('group', { name: '다른 아티스트' })).getAllByRole('option')).toHaveLength(2)
+
+        await events.click(screen.getByRole('tab', { name: /^회원/ }))
+        expect(screen.queryByRole('option', { name: 'aespa' })).toBeNull()
+    })
+
+    it('이름 일부만 같거나 새 검색어의 결과가 아직 오지 않았으면 아티스트를 올리지 않음', async () => {
+        results({ query: 'aesp', stale: true })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'aespa')
+
+        expect(activeOption()).toHaveTextContent('Armageddon')
+        expect(screen.getByRole('group', { name: '곡' }).compareDocumentPosition(screen.getByRole('group', { name: '아티스트' })))
+            .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+        // 새 결과가 도착하면 그때 올림
+        results({ query: 'aespa!' })
+        await events.type(input(), '!')
+        expect(activeOption()).toHaveTextContent('aespa')
     })
 })
