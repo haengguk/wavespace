@@ -233,6 +233,22 @@ describe('DigPage', () => {
         expect(sessionCalls()).toHaveLength(2)
     })
 
+    it('마지막 곡의 저장이 끝나기 전에는 다음 판을 미리 받지 않음', async () => {
+        mockSession(READY)
+        const { events } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+        await events.click(screen.getByRole('button', { name: '넘기기' }))
+        let finishSaving
+        api.put.mockImplementation(() => new Promise((resolve) => { finishSaving = resolve }))
+        await events.click(await screen.findByRole('button', { name: '넘기기' }))
+
+        expect(await screen.findByRole('region', { name: '2곡을 모두 넘겼습니다.' })).toBeInTheDocument()
+        expect(sessionCalls()).toHaveLength(1)
+
+        await act(async () => finishSaving({ data: null }))
+        await waitFor(() => expect(sessionCalls()).toHaveLength(2))
+    })
+
     it('시작하면 하단 바 없이 첫 곡을 재생하고, 버튼으로 담기·넘기기를 저장한 뒤 요약을 보여 줌', async () => {
         mockSession(READY)
         const { events, player } = renderDig()

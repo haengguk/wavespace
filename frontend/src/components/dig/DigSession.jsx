@@ -217,15 +217,16 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     // 화면을 떠나면 이 화면이 하단 바 없이 틀던 곡만 정지
     useEffect(() => () => stopHidden(), [stopHidden])
 
-    // 한 판이 끝나면 다음 판을 미리 받아 [한 번 더] 클릭 안에서 바로 첫 곡을 재생
+    // 한 판이 끝나면 다음 판을 미리 받아 [한 번 더] 클릭 안에서 바로 첫 곡을 재생.
+    // 마지막 곡이 다음 판에 다시 나오지 않도록 그 곡의 저장이 끝난 뒤에 요청
     useEffect(() => {
-        if (!finished || weekly) return undefined
+        if (!finished || weekly || saving) return undefined
         let alive = true
         fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }), { background: true })
             .then((data) => { if (alive) setNextSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } }) })
             .catch(() => {})
         return () => { alive = false }
-    }, [finished, weekly, seed, pickGenre, pickFamiliarity])
+    }, [finished, weekly, saving, seed, pickGenre, pickFamiliarity])
 
     // 시작하면 위의 선택 도구가 빠지며 카드가 올라가므로, 시작 버튼까지 내려가 있던 스크롤을 맨 위로
     const start = (nextCards) => {
