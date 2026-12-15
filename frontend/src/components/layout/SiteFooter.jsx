@@ -20,6 +20,21 @@ const NOTICES = [
     `권리 침해 신고: ${operatorValue(OPERATOR.rightsContactEmail, '연락처')}`,
 ]
 
+// 기관 이름은 '(재)' 뒤나 글자 사이에서 갈라지지 않고 통째로 다음 줄로
+const UNBROKEN = '(재)예술경영지원센터'
+
+function NoticeText({ children }) {
+    const at = children.indexOf(UNBROKEN)
+    if (at < 0) return children
+    return (
+        <>
+            {children.slice(0, at)}
+            <span className="whitespace-nowrap">{UNBROKEN}</span>
+            {children.slice(at + UNBROKEN.length)}
+        </>
+    )
+}
+
 function Divider({ className = '' }) {
     return <span aria-hidden="true" className={`mx-2.5 h-3 w-px shrink-0 bg-mb-border md:mx-3 ${className}`} />
 }
@@ -40,7 +55,7 @@ export default function SiteFooter() {
                         <Fragment key={notice}>
                             {/* 한 문단으로 이을 때 마침표 없이 끝난 문장 뒤에만 가운뎃점 */}
                             {index > 0 && <span aria-hidden="true" className="md:hidden">{NOTICES[index - 1].endsWith('.') ? ' ' : ' · '}</span>}
-                            <span>{notice}</span>
+                            <span><NoticeText>{notice}</NoticeText></span>
                         </Fragment>
                     ))}
                 </p>
