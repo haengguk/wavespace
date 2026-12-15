@@ -26,7 +26,7 @@ import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import { SUBJECT_KIND_LABEL, reviewTargetPath } from '../utils/reviewSubject'
 
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
+const SHELL = 'mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16'
 const WITHDRAWN_NAME = '탈퇴한 사용자'
 
 // 리뷰가 바뀌면 상태를 새로 시작하도록 번호를 key로 씀.

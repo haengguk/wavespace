@@ -515,6 +515,47 @@ describe('SongDetailPage 상태 조회 분리', () => {
     })
 })
 
+describe('SongDetailPage 머리 자리', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    it('앨범을 받기 전에는 미리듣기 단추가 비활성으로 자리를 잡고, 들을 곡이 있으면 켜짐', async () => {
+        const album = deferred()
+        mockSongApi({ '/api/albums/2001': album.promise })
+        renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        expect(screen.getByRole('button', { name: 'Yellow 미리듣기' })).toBeDisabled()
+
+        album.resolve({ data: { collectionId: 2001, title: 'Parachutes', tracks: [{ itunesTrackId: 1001, trackNumber: 5, title: 'Yellow', previewUrl: 'https://example.test/y.m4a' }] } })
+        // 수록곡 줄에도 같은 이름의 단추가 있어 머리 안에서 찾음
+        const head = within(screen.getByRole('region', { name: '곡 정보' }))
+        await waitFor(() => expect(head.getByRole('button', { name: 'Yellow 미리듣기' })).toBeEnabled())
+    })
+
+    it('앨범에도 미리듣기가 없으면 단추를 뺌', async () => {
+        mockSongApi()
+        renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Yellow 미리듣기' })).toBeNull())
+    })
+
+    it('평점이 오기 전에도 평점 줄의 높이를 잡아 둠', async () => {
+        const ratings = deferred()
+        mockSongApi({ '/api/songs/42/ratings': ratings.promise })
+        renderSong()
+
+        const title = await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        const row = title.parentElement.querySelector('.min-h-8')
+        expect(row).toBeEmptyDOMElement()
+
+        ratings.resolve({ data: { reviewCount: 1, averageRating: 4.5, distribution: [] } })
+        await waitFor(() => expect(row).toHaveTextContent('평가 1개'))
+    })
+})
+
 describe('SongDetailPage 오류·없음 상태', () => {
     beforeEach(() => {
         api.get.mockReset()

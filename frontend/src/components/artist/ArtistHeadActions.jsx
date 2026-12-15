@@ -8,6 +8,8 @@ import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
 import AddToListDialog from '../lists/AddToListDialog'
+import HeadActionRow from '../song/HeadActionRow'
+import { HEAD_PILL } from '../song/headClass'
 import { ActionSheet, Button, ErrorNotice, NowPlayingBars, RoundButton } from '../ui'
 
 // 같은 이름의 다른 아티스트와 섞이지 않고 OG 미리보기가 붙도록 주소창 값 대신 ID가 든 주소로 공유
@@ -113,50 +115,51 @@ export default function ArtistHeadActions({ artistName, artistId, idSettled, pre
 
     return (
         <>
-            <div className="flex flex-col items-center gap-3 md:flex-row md:flex-wrap">
-                <div className="flex w-full gap-2.5 md:w-auto">
-                    <Button
-                        variant="cover"
-                        size="lg"
-                        className="flex-1 md:min-w-[132px] md:flex-none"
-                        onClick={reviews.openDialog}
-                        disabled={unavailable}
-                    >
-                        <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-                        {reviews.writeLabel}
-                    </Button>
-                    {preview !== null && (
-                        <Button
-                            variant="coverLine"
-                            size="lg"
-                            className="flex-1 md:min-w-[132px] md:flex-none"
-                            onClick={togglePreview}
-                            disabled={preview === undefined}
-                            aria-label={previewPlaying ? '대표곡 미리듣기 일시정지' : '대표곡 미리듣기'}
+            <HeadActionRow
+                tools={(
+                    <>
+                        <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog} disabled={!artistId}>
+                            <ListPlus aria-hidden="true" />
+                        </RoundButton>
+                        <RoundButton
+                            tone="cover"
+                            label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                            active={listenLater}
+                            onClick={toggleListenLater}
+                            disabled={!artistId || listenLaterBusy}
                         >
-                            {previewPlaying ? <NowPlayingBars /> : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-                            {previewPlaying ? '일시정지' : '미리듣기'}
-                        </Button>
-                    )}
-                </div>
-                <div className="flex gap-2.5">
-                    <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog} disabled={!artistId}>
-                        <ListPlus aria-hidden="true" />
-                    </RoundButton>
-                    <RoundButton
-                        tone="cover"
-                        label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
-                        active={listenLater}
-                        onClick={toggleListenLater}
-                        disabled={!artistId || listenLaterBusy}
+                            <Clock aria-hidden="true" />
+                        </RoundButton>
+                        <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
+                            <MoreHorizontal aria-hidden="true" />
+                        </RoundButton>
+                    </>
+                )}
+            >
+                <Button
+                    variant="cover"
+                    size="lg"
+                    className={HEAD_PILL}
+                    onClick={reviews.openDialog}
+                    disabled={unavailable}
+                >
+                    <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                    {reviews.writeLabel}
+                </Button>
+                {preview !== null && (
+                    <Button
+                        variant="coverLine"
+                        size="lg"
+                        className={HEAD_PILL}
+                        onClick={togglePreview}
+                        disabled={preview === undefined}
+                        aria-label={previewPlaying ? '대표곡 미리듣기 일시정지' : '대표곡 미리듣기'}
                     >
-                        <Clock aria-hidden="true" />
-                    </RoundButton>
-                    <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
-                        <MoreHorizontal aria-hidden="true" />
-                    </RoundButton>
-                </div>
-            </div>
+                        {previewPlaying ? <NowPlayingBars /> : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
+                        {previewPlaying ? '일시정지' : '미리듣기'}
+                    </Button>
+                )}
+            </HeadActionRow>
             {unavailable && (
                 <p className="mt-3 text-sm text-mb-text-2">아티스트를 확인하지 못해 리뷰를 쓰거나 담을 수 없습니다.</p>
             )}

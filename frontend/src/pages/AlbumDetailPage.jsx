@@ -38,6 +38,10 @@ import {
 } from '../components/ui'
 import AlbumTracklist from '../components/song/AlbumTracklist'
 import DetailCoverHead from '../components/song/DetailCoverHead'
+import DetailSkeleton from '../components/song/DetailSkeleton'
+import HeadActionRow from '../components/song/HeadActionRow'
+import MetaParts from '../components/song/MetaParts'
+import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import AddToListDialog from '../components/lists/AddToListDialog'
@@ -62,7 +66,7 @@ const REVIEW_PAGE_SIZE = 10
 const OTHER_ALBUM_COUNT = 6
 
 function PageShell({ children }) {
-    return <div className="mx-auto max-w-[1200px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">{children}</div>
+    return <div className="mx-auto max-w-[1200px] px-5 pb-8 pt-2 md:px-10 md:pb-16 md:pt-6">{children}</div>
 }
 
 // 같은 아티스트의 다른 앨범 선반. 불러오지 못하면 조용히 뺌
@@ -344,18 +348,10 @@ export default function AlbumDetailPage() {
         }
     }
 
+    const backButton = <BackButton onClick={goBack} label={location.key === 'default' ? '음악' : '뒤로'} />
+
     if (album.state === 'loading' && !data) {
-        return (
-            <PageShell>
-                <div className="flex gap-5" aria-busy="true">
-                    <Skeleton width={200} height={200} />
-                    <div className="flex-1">
-                        <Skeleton height={40} width="60%" />
-                        <Skeleton height={20} width="30%" className="mt-2" />
-                    </div>
-                </div>
-            </PageShell>
-        )
+        return <DetailSkeleton label="앨범 정보" top={backButton} />
     }
 
     if (album.state === 'error' && !data) {
@@ -395,7 +391,7 @@ export default function AlbumDetailPage() {
     const releaseName = splitReleaseName(data.title)
     const releaseKind = recordTypeLabel(data.recordType) ?? releaseName.kind
     const year = releaseYear(data.releaseDate) ?? data.releaseYear
-    const metaLine = [releaseKind, year, data.trackCount ? `${data.trackCount}곡` : null, totalLength, genreLabel(data.genre)].filter(Boolean).join(' · ')
+    const metaParts = [releaseKind, year, data.trackCount ? `${data.trackCount}곡` : null, totalLength, genreLabel(data.genre)].filter(Boolean)
 
     const openListDialog = () => {
         if (!user) {
@@ -513,82 +509,85 @@ export default function AlbumDetailPage() {
             <DetailCoverHead
                 cover={headCover}
                 label="앨범 정보"
-                top={<BackButton onClick={goBack} label={location.key === 'default' ? '음악' : '뒤로'} />}
+                top={backButton}
                 art={<CoverArt src={headCover} alt={`${releaseName.title} 커버`} priority shadow="mb-cover-lift-head" className="w-full" />}
                 actions={(
-                    <div className="flex flex-col items-center gap-3 md:flex-row md:flex-wrap">
-                        <div className="flex w-full gap-2.5 md:w-auto">
-                            <Button
-                                variant="cover"
-                                size="lg"
-                                className="flex-1 md:min-w-[132px] md:flex-none"
-                                // 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 잠금
-                                disabled={statusPending || Boolean(myReview && busyId === myReview.id)}
-                                onClick={openReviewDialog}
-                            >
-                                <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-                                {writeLabel}
-                            </Button>
-                            {albumQueue.length > 0 && (
-                                <Button
-                                    variant="coverLine"
-                                    size="lg"
-                                    className="flex-1 md:min-w-[132px] md:flex-none"
-                                    onClick={toggleAlbumPreview}
-                                    aria-label={albumPlaying ? `${releaseName.title} 미리듣기 일시정지` : `${releaseName.title} 미리듣기`}
+                    <HeadActionRow
+                        tools={(
+                            <>
+                                <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog}>
+                                    <ListPlus aria-hidden="true" />
+                                </RoundButton>
+                                <RoundButton
+                                    tone="cover"
+                                    label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                                    active={listenLater}
+                                    disabled={listenLaterBusy || statusPending}
+                                    onClick={handleToggleListenLater}
                                 >
-                                    {albumPlaying
-                                        ? <NowPlayingBars />
-                                        : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-                                    {albumPlaying ? '일시정지' : '미리듣기'}
-                                </Button>
-                            )}
-                        </div>
-                        <div className="flex gap-2.5">
-                            <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog}>
-                                <ListPlus aria-hidden="true" />
-                            </RoundButton>
-                            <RoundButton
-                                tone="cover"
-                                label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
-                                active={listenLater}
-                                disabled={listenLaterBusy || statusPending}
-                                onClick={handleToggleListenLater}
+                                    <Clock aria-hidden="true" />
+                                </RoundButton>
+                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setActionSheetOpen(true)}>
+                                    <MoreHorizontal aria-hidden="true" />
+                                </RoundButton>
+                            </>
+                        )}
+                    >
+                        <Button
+                            variant="cover"
+                            size="lg"
+                            className={HEAD_PILL}
+                            // 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 잠금
+                            disabled={statusPending || Boolean(myReview && busyId === myReview.id)}
+                            onClick={openReviewDialog}
+                        >
+                            <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                            {writeLabel}
+                        </Button>
+                        {albumQueue.length > 0 && (
+                            <Button
+                                variant="coverLine"
+                                size="lg"
+                                className={HEAD_PILL}
+                                onClick={toggleAlbumPreview}
+                                aria-label={albumPlaying ? `${releaseName.title} 미리듣기 일시정지` : `${releaseName.title} 미리듣기`}
                             >
-                                <Clock aria-hidden="true" />
-                            </RoundButton>
-                            <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={() => setActionSheetOpen(true)}>
-                                <MoreHorizontal aria-hidden="true" />
-                            </RoundButton>
-                        </div>
-                    </div>
+                                {albumPlaying
+                                    ? <NowPlayingBars />
+                                    : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
+                                {albumPlaying ? '일시정지' : '미리듣기'}
+                            </Button>
+                        )}
+                    </HeadActionRow>
                 )}
             >
-                <h1 className="text-display-md font-extrabold leading-[1.06] tracking-[-0.04em] text-mb-text [text-wrap:balance] md:text-display-xl">
+                <h1 className={HEAD_TITLE}>
                     {releaseName.title}
                 </h1>
                 <Link
                     to={artistPath}
-                    className="mb-more mt-3 inline-flex items-center gap-1 rounded text-section font-bold text-mb-text hover:underline md:text-headline-sm"
+                    className={HEAD_ARTIST}
                 >
                     {data.artist}
                     <ChevronRight className="mb-more-arrow h-5 w-5" aria-hidden="true" />
                 </Link>
-                {metaLine && <p className="mt-2 text-body text-mb-text-2 md:text-lead">{metaLine}</p>}
-                {summary && (
-                    <p className="mt-5 flex min-h-8 flex-wrap items-center justify-center gap-x-3 gap-y-1 md:justify-start">
-                        {summary.reviewCount > 0 && (
-                            <>
-                                <RatingStars value={summary.averageRating} />
-                                <span className="text-headline font-bold leading-none tracking-[-0.02em] text-mb-text">{formatAverage(summary.averageRating)}</span>
-                            </>
-                        )}
-                        {/* 별점만 남긴 평가도 세는 수라 '평가' */}
-                        <span className="text-sm text-mb-text-2">
-                            {summary.reviewCount > 0 ? `평가 ${summary.reviewCount}개` : '아직 평가가 없습니다'}
-                        </span>
-                    </p>
-                )}
+                {metaParts.length > 0 && <p className={HEAD_META}><MetaParts parts={metaParts} /></p>}
+                <p className={HEAD_SCORE}>
+                    {summary && (
+                        <>
+                            {summary.reviewCount > 0 && (
+                                <>
+                                    <RatingStars value={summary.averageRating} />
+                                    <span className="text-headline font-bold leading-none tracking-[-0.02em] text-mb-text">{formatAverage(summary.averageRating)}</span>
+                                </>
+                            )}
+                            {/* 별점만 남긴 평가도 세는 수라 '평가' */}
+                            <span className="text-sm text-mb-text-2">
+                                {summary.reviewCount > 0 ? `평가 ${summary.reviewCount}개` : '아직 평가가 없습니다'}
+                            </span>
+                        </>
+                    )}
+                </p>
             </DetailCoverHead>
 
             <div className="mx-auto max-w-[1200px] px-5 md:px-10">
