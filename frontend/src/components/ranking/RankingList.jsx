@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import useNearViewport from '../../hooks/useNearViewport'
 import useSongListPreviews, { PREVIEW_CHUNK } from '../../hooks/useSongListPreviews'
+import { genreLabel } from '../../utils/genreLabel'
 import { formatAverage } from '../../utils/rating'
 import { releaseTitle } from '../../utils/release'
 import { previewTargetOf } from '../../utils/reviewPreview'
@@ -83,13 +84,13 @@ function Columns({ item }) {
                         ? <Link to={`/albums/${item.itunesCollectionId}`} className="mb-hit z-10 rounded hover:text-mb-text hover:underline">{releaseTitle(item.album)}</Link>
                         : releaseTitle(item.album))}
                 </Column>
-                <Column label="장르">{item.genre}</Column>
+                <Column label="장르">{genreLabel(item.genre)}</Column>
             </>
         )
     }
     return (
         <>
-            <Column label="장르">{item.genre}</Column>
+            <Column label="장르">{genreLabel(item.genre)}</Column>
             {item.type === 'ALBUM' && <Column label="발매 연도">{item.releaseYear}</Column>}
         </>
     )

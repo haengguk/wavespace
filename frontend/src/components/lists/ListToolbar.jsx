@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { LayoutGrid, List, SlidersHorizontal, X } from 'lucide-react'
 import { Button, DialogShell, OptionList, Select } from '../ui'
-import { ITEM_SORTS, ITEM_TYPES } from './listItemUtils'
+import { ITEM_SORTS, ITEM_TYPES, genreValueOf } from './listItemUtils'
 
 const yearLabel = (year) => (year === 'all' ? '전체' : year.endsWith('s') ? `${year.slice(0, -1)}년대` : year)
 
@@ -16,7 +16,7 @@ const yearOptionsOf = (years) => [
     ]),
 ]
 
-const genreOptionsOf = (genres) => [{ value: 'all', label: '전체' }, ...genres.map((genre) => ({ value: genre, label: genre }))]
+const genreOptionsOf = (genres) => [{ value: 'all', label: '전체' }, ...genres]
 
 const FILTER_KEYS = ['type', 'genre', 'year']
 
@@ -77,6 +77,7 @@ function FilterSheet({ filters, genres, years, activeCount, resultCount, onChang
 export default function ListToolbar({ filters, genres, years, resultCount, onChange, onReset, view, onView }) {
     const [sheetOpen, setSheetOpen] = useState(false)
     const activeCount = FILTER_KEYS.filter((key) => filters[key] !== 'all').length
+    const genre = genreValueOf(genres, filters.genre)
 
     return (
         <>
@@ -87,7 +88,7 @@ export default function ListToolbar({ filters, genres, years, resultCount, onCha
                         <Select label="종류" value={filters.type} options={toOptions(ITEM_TYPES)} onChange={(value) => onChange('type', value)} />
                         <Select
                             label="장르"
-                            value={filters.genre}
+                            value={genre}
                             options={genreOptionsOf(genres)}
                             onChange={(value) => onChange('genre', value)}
                             disabled={genres.length === 0}
@@ -141,7 +142,7 @@ export default function ListToolbar({ filters, genres, years, resultCount, onCha
 
             {sheetOpen && (
                 <FilterSheet
-                    filters={filters}
+                    filters={{ ...filters, genre }}
                     genres={genres}
                     years={years}
                     activeCount={activeCount}

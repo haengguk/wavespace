@@ -1,3 +1,5 @@
+import { genreLabel } from '../../utils/genreLabel'
+
 export const TYPE_LABEL = { SONG: '곡', ALBUM: '앨범', ARTIST: '아티스트' }
 
 // 아티스트는 이름이 title이고 같은 이름의 다른 아티스트와 섞이지 않도록 ID를 함께 넘김
@@ -74,23 +76,32 @@ const matchesYear = (releaseYear, year) => {
 // 화면에서 고른 정렬·필터를 적용. 같은 값끼리는 리스트 순서를 유지
 export function arrangeItems(items, { sort, type, genre, year }) {
     const compare = COMPARE[sort] || COMPARE.order
+    const wantedGenre = genreLabel(genre)
     return items
         .filter((item) => (type === 'all' || item.type === type)
-            && (genre === 'all' || item.genre === genre)
+            && (genre === 'all' || genreLabel(item.genre) === wantedGenre)
             && matchesYear(item.releaseYear, year))
         .sort((a, b) => compare(a, b) || a.position - b.position)
 }
 
-// 이 리스트에 실제로 있는 장르만 많은 순으로 정렬
+// 이 리스트에 실제로 있는 장르만 많은 순으로 정렬. 같은 이름으로 보이는 장르(Alternative·Indie Rock)는 한 줄로 합치고,
+// 주소에 남는 값은 그중 먼저 나온 원래 이름
 export function genreOptions(items) {
-    const counts = new Map()
+    const groups = new Map()
     items.forEach((item) => {
-        if (item.genre) counts.set(item.genre, (counts.get(item.genre) || 0) + 1)
+        if (!item.genre) return
+        const label = genreLabel(item.genre)
+        const group = groups.get(label) ?? { value: item.genre, label, count: 0 }
+        group.count += 1
+        groups.set(label, group)
     })
-    return [...counts.entries()]
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
-        .map(([genre]) => genre)
+    return [...groups.values()]
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'ko'))
+        .map(({ value, label }) => ({ value, label }))
 }
+
+// 주소의 장르가 합쳐진 줄의 다른 이름이어도 그 줄이 골라진 것으로 보이게
+export const genreValueOf = (options, genre) => options.find((option) => option.label === genreLabel(genre))?.value ?? genre
 
 // 이 리스트에 있는 연대와 그 안의 연도, 최근 순
 export function yearOptions(items) {

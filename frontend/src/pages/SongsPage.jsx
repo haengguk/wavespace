@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Clock, Disc3, Users, X } from 'lucide-react'
 import api from '../api/axios'
 import GenreBrowser from '../components/song/GenreBrowser'
+import { genreLabel } from '../utils/genreLabel'
 import { artistSubjectPath } from '../utils/reviewSubject'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../utils/recentSearches'
 import { Avatar, Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, PageHead, SearchInput, SectionHeader, Shelf, ShelfSkeleton, SubjectArt, Tabs, tabPanelProps } from '../components/ui'
@@ -37,7 +38,7 @@ const RECENT = {
 
 const toSearchTrack = (track) => {
     const year = track.releaseDate ? track.releaseDate.slice(0, 4) : null
-    const meta = [year, track.primaryGenreName].filter(Boolean).join(' · ')
+    const meta = [year, genreLabel(track.primaryGenreName)].filter(Boolean).join(' · ')
     return {
         key: track.trackId,
         to: `/songs/${track.itunesTrackId || track.trackId}`,
@@ -54,7 +55,7 @@ const toSearchTrack = (track) => {
 
 const toSearchAlbum = (album) => {
     const year = album.releaseDate ? album.releaseDate.slice(0, 4) : null
-    const meta = [year, album.primaryGenreName].filter(Boolean).join(' · ')
+    const meta = [year, genreLabel(album.primaryGenreName)].filter(Boolean).join(' · ')
     return {
         key: album.collectionId || album.itunesCollectionId,
         to: `/albums/${album.itunesCollectionId || album.collectionId}`,
