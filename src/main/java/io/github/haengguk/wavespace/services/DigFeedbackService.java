@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.config.DigPreferenceProperties;
 import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigFeedbackRequestDto;
@@ -85,13 +86,14 @@ public class DigFeedbackService {
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
     private final ArtistDigTrackOnDemandService digTrackOnDemand;
+    private final DigPreferenceProperties preferences;
 
     public DigFeedbackService(DigFeedbackRepository feedbackRepository, SongRepository songRepository,
             ArtistRepository artistRepository, ReviewRepository reviewRepository, FollowRepository followRepository,
             ListenLaterRepository listenLaterRepository, DigCandidateRepository candidateRepository,
             TasteMatchRepository tasteMatchRepository, DigSessionProperties sessionProperties,
             TasteProperties tasteProperties, Clock clock, TransactionTemplate transactionTemplate,
-            ArtistDigTrackOnDemandService digTrackOnDemand) {
+            ArtistDigTrackOnDemandService digTrackOnDemand, DigPreferenceProperties preferences) {
         this.feedbackRepository = feedbackRepository;
         this.songRepository = songRepository;
         this.artistRepository = artistRepository;
@@ -105,6 +107,7 @@ public class DigFeedbackService {
         this.clock = clock;
         this.transactionTemplate = transactionTemplate;
         this.digTrackOnDemand = digTrackOnDemand;
+        this.preferences = preferences;
     }
 
     // 담은 곡의 아티스트는 다음 판에 바로 쓰도록 주변 곡 수집을 요청. 저장이 되돌려졌는데 수집만 도는 일이 없게
@@ -112,7 +115,7 @@ public class DigFeedbackService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public DigFeedbackResponseDto save(Long userId, Long itunesTrackId, DigFeedbackRequestDto request) {
         Song song = transactionTemplate.execute(status -> saveFeedback(userId, itunesTrackId, request));
-        if (request.action() == DigAction.SAVE) {
+        if (request.action() == DigAction.SAVE && preferences.collectOnSave()) {
             digTrackOnDemand.requestInBackground(song.getItunesArtistId(), song.getArtist());
         }
         return new DigFeedbackResponseDto(itunesTrackId, request.action());

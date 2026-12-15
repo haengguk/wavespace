@@ -128,6 +128,7 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `APP_CATALOG_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다 |
 | `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
 | `APP_DIG_POOL_BACKGROUND_INTERVAL`, `APP_DIG_POOL_BACKGROUND_CAPACITY` | 기본 `6s`, `20`. 높은 평가·디깅 담기 직후 수집의 iTunes 호출 간격과 대기 상한. 검색·미리듣기가 429로 자주 막힐 때만 간격을 늘린다 |
+| `APP_DIG_PREFERENCE_*` | 디깅 담기·넘기기를 다음 판에 반영하는 설정 8개. 비우면 기본값. `SAVED_SEEDS=0`은 담기 반영, `SKIP_REST_COUNT=0`은 쉬기, `COLLECT_ON_SAVE=false`는 담기 직후 수집만 끈다 |
 | `WIKIMEDIA_USER_AGENT` | `Wavespace/1.0 (https://wavespace.site)`. 비우면 사진 수집을 건너뛴다 |
 | `MUSICBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 MBID는 위키데이터 값만 쓴다 |
 | `LISTENBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 화면의 비슷한 아티스트를 수집하지 않는다 |
