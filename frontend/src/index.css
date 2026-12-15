@@ -1,5 +1,3 @@
-@import './pretendard.css';
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -244,12 +242,6 @@ h1[tabindex='-1']:focus-visible {
 /* 하단 탭바 아이콘 눌림: 라벨 글자는 번지지 않게 아이콘만 살짝 축소 */
 .mb-nav-icon { transition: transform var(--mb-dur-2) var(--mb-ease-enter); }
 .mb-nav-tab:active .mb-nav-icon { transform: scale(0.86); }
-
-/* 랜딩 카드: 포인터 기기에서만 2px 올라가고 바탕이 surface-2로 바뀐다 */
-.mb-lift { transition: transform var(--mb-dur-2) var(--mb-ease-standard), background-color var(--mb-dur-2) var(--mb-ease-standard); }
-@media (hover: hover) {
-  .mb-lift:hover { transform: translateY(-2px); background-color: var(--mb-surface-2); }
-}
 
 /* 리뷰 카드: 카드 전체가 리뷰 상세 링크. 흰 카드는 포인터를 올리면 바탕만 surface-2로.
    카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg.
@@ -1027,8 +1019,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-drum-out, .mb-tip-out { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
   .mb-drum-grow { animation: none; }
   .mb-press:active:not(:disabled) { transform: none; }
-  .mb-lift:hover, .mb-more:hover .mb-more-arrow, .mb-more:focus-visible .mb-more-arrow { transform: none; }
-  .mb-lift, .mb-more-arrow { transition: none; }
+  .mb-more:hover .mb-more-arrow, .mb-more:focus-visible .mb-more-arrow { transform: none; }
+  .mb-more-arrow { transition: none; }
   .mb-cover-lift, .group:hover .mb-cover-lift { transition: none; transform: none; }
   .mb-ext:hover .mb-ext-arrow, .mb-ext:focus-visible .mb-ext-arrow { transform: none; }
   .mb-ext-arrow { transition: none; }

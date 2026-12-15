@@ -193,6 +193,14 @@ iTunes 호출은 하루 10회 안팎이고, 4.0점 이상 리뷰를 저장하면
 cd frontend && npm ci && npm run lint && npm run test:functions && npm run build
 ```
 
+빌드 출력의 gzip 크기를 아래 상한과 비교한다. 넘으면 새로 들어온 것이 첫 화면에 정말 필요한지 먼저 확인한다.
+
+| 파일 | 2026-12-15 | 상한 |
+| --- | --- | --- |
+| 화면 CSS `index-*.css` | 26.6kB | 30kB |
+| 글꼴 선언 `pretendard-*.css` | 12.9kB | 글꼴을 바꿀 때만 변함 |
+| 첫 진입 JS(`index` + `vendor-*`) | 136KiB | 145KiB |
+
 ```bash
 docker build -t wavespace-backend:local .
 bash scripts/ci/verify-image.sh wavespace-backend:local

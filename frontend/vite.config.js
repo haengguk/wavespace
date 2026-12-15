@@ -23,10 +23,13 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // 4KB 미만 마이크로 청크만 상위 공용 청크로 병합해 HTTP 요청 팬아웃 완화.
-        // 8KB는 공용 모듈이 페이지 청크에 실려 첫 화면이 다른 화면 코드까지 받음(랜딩 진입 gzip 76→32KiB, 2KB 미만 청크는 둘 다 1개)
-        experimentalMinChunkSize: 4000,
+        // 1.5KB 미만 마이크로 청크만 상위 공용 청크로 병합해 요청 팬아웃 완화. 높일수록 공용 모듈이 다른 화면 청크에 실려
+        // 첫 화면이 쓰지 않는 코드까지 받음(4KB → 1.5KB: 주요 14화면 첫 진입 JS gzip 평균 190 → 176KiB, 랜딩 173 → 153KiB).
+        // components/ui·hooks·utils를 통째로 한 청크에 묶으면 랜딩이 230KiB로 늘어 쓰지 않음
+        experimentalMinChunkSize: 1500,
         manualChunks(id) {
+          // 글꼴 조각 92개의 선언(gzip 12KiB)은 거의 바뀌지 않으므로 화면 CSS와 파일을 나눠, 배포 뒤 다시 온 사용자가 새로 받지 않게 함
+          if (id.endsWith('/src/pretendard.css')) return 'pretendard'
           if (!id.includes('node_modules')) return undefined
           if (id.includes('lucide-react')) return 'vendor-icons'
           if (id.includes('axios')) return 'vendor-axios'
