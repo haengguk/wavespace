@@ -310,11 +310,11 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "필터 칩, 세그먼트 칸, 하단 탭 이름."
+        "purpose": "필터 칩, 세그먼트 칸. 하단 탭 이름만 12px."
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "날짜·아티스트·통계·툴팁. 14px 하한."
+        "purpose": "날짜·아티스트·통계·툴팁. 14px 하한(푸터와 하단 탭 이름만 예외)."
       }
     },
     "shadows": [
