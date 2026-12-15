@@ -638,7 +638,7 @@ describe('SongDetailPage 오류·없음 상태', () => {
         failSong(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
         renderSong()
 
-        const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 찾을 수 없습니다.' })
+        const heading = await screen.findByRole('heading', { level: 1, name: '곡 정보를 찾을 수 없습니다' })
         expect(heading.closest('[role="alert"]')).toBeNull()
         expect(screen.getByRole('link', { name: '음악 찾기' })).toBeInTheDocument()
     })

@@ -303,7 +303,7 @@ export default function SongDetailPage() {
             setSongLoadError(false)
 
             if (!dbSong) {
-                setSongError('곡 정보를 찾을 수 없습니다.')
+                setSongError('곡 정보를 찾을 수 없습니다')
                 setSongLoading(false)
                 return
             }
@@ -736,7 +736,7 @@ export default function SongDetailPage() {
         }
         return (
             <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-10 md:px-10">
-                <EmptyState titleAs="h1" title={songError || '곡 정보를 찾을 수 없습니다.'} description="주소를 확인하거나 곡을 다시 검색해 주세요." actionLabel="음악 찾기" actionTo="/songs" />
+                <EmptyState titleAs="h1" title={songError || '곡 정보를 찾을 수 없습니다'} description="주소를 확인하거나 곡을 다시 검색해 주세요." actionLabel="음악 찾기" actionTo="/songs" />
             </div>
         )
     }

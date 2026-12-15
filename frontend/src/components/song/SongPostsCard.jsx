@@ -36,7 +36,7 @@ export default function SongPostsCard({ songId, song, className = '' }) {
     return (
         // 제목은 다른 본문 섹션과 같은 단계로 타일 밖에
         <section aria-labelledby="song-posts-title" className={className}>
-            <h2 id="song-posts-title" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">커뮤니티에서 이 곡 이야기</h2>
+            <h2 id="song-posts-title" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">이 곡을 다룬 커뮤니티 글</h2>
             <Card>
 
             {status === 'loading' && <Skeleton height={40} count={2} />}
@@ -49,7 +49,7 @@ export default function SongPostsCard({ songId, song, className = '' }) {
                         className="mt-1 px-2"
                         onClick={() => { setState({ status: 'loading', posts: [] }); setRetryKey((key) => key + 1) }}
                     >
-                        다시 불러오기
+                        다시 시도
                     </Button>
                 </div>
             )}
