@@ -95,7 +95,8 @@ export default function OnboardingLayout({ step, singleStep = false, onPrev, onN
                     </button>
                 )}
             </OnboardingTopBar>
-            <div className="relative z-[1] mx-auto max-w-[1120px] px-4 pt-6 md:px-6 md:pt-10">
+            {/* 단계가 옆에서 미끄러져 들어오는 동안 가로 스크롤 방지. 안쪽 여백까지는 보이므로 초점 고리는 잘리지 않음 */}
+            <div className="relative z-[1] mx-auto max-w-[1120px] overflow-x-clip px-4 pt-6 md:px-6 md:pt-10">
                 {children}
             </div>
 
