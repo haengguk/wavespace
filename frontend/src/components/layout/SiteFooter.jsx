@@ -1,64 +1,50 @@
 import { Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../../context/authState'
 import { SITE_NAME } from '../../brand'
 import { OPERATOR, operatorValue } from '../../legal/operator'
-import BrandLogo from './BrandLogo'
 import { openShortcutsDialog } from '../../utils/shortcuts'
 import { KOPIS_ATTRIBUTION } from '../../utils/concert'
 
-const LINKS = [
-    { name: '음악', to: '/songs' },
-    { name: '공연', to: '/concerts' },
-    { name: '커뮤니티', to: '/community' },
-    { name: '회원', to: '/members' },
-]
-const LOGIN_LINK = { name: '로그인', to: '/login' }
 const LEGAL_LINKS = [
     { name: '개인정보처리방침', to: '/privacy' },
     { name: '이용약관', to: '/terms' },
 ]
-const LINK_CLASS = 'inline-flex h-11 min-w-11 items-center justify-center rounded px-2 font-semibold hover:text-mb-text'
+// 보이는 글자는 12px, 눌림 영역은 가상 요소로 위아래 10px씩 넓혀 40px
+const LINK_CLASS = "relative inline-flex items-center text-mb-text underline-offset-2 hover:underline before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-['']"
 
+function Divider() {
+    return <span aria-hidden="true" className="mx-3 h-3 w-px shrink-0 bg-mb-border" />
+}
+
+// 작은 글자 세 줄. 저작권·출처·권리 신고 문장은 고지라 문구 그대로, 음악·공연 같은 바로가기는 머리·하단 탭과 겹쳐 두지 않음.
+// 메타 글자 14px 하한에서 푸터만 예외
 export default function SiteFooter() {
     const { pathname } = useLocation()
-    const { user } = useAuth()
     if (pathname.startsWith('/welcome')) return null
-    const links = user ? LINKS : [...LINKS, LOGIN_LINK]
 
     return (
         <footer className="border-t border-mb-border">
             {/* 1024px 미만은 하단 탭 막대가 바로 밑에 붙으므로 마지막 줄(약관 링크)과의 사이 여유 확보 */}
-            <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pb-14 pt-8 text-sm text-mb-text-2 lg:pb-8 md:flex-row md:items-start md:justify-between md:px-6">
-                <div>
-                    <BrandLogo height={22} />
-                    <p className="mt-1">곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.</p>
-                    <p>공연 정보 {KOPIS_ATTRIBUTION}</p>
-                    <p>세트리스트는 setlist.fm에서 제공합니다.</p>
-                    <p>권리 침해 신고: {operatorValue(OPERATOR.rightsContactEmail, '연락처')}</p>
-                    <p>&copy; 2026 {SITE_NAME}</p>
-                </div>
-                <nav aria-label="바로가기">
-                    <ul className="flex flex-wrap gap-x-2">
-                        {links.map((link) => (
-                            <li key={link.to}>
-                                <Link to={link.to} className={LINK_CLASS}>{link.name}</Link>
-                            </li>
-                        ))}
-                    </ul>
-                    <ul className="flex flex-wrap gap-x-2">
-                        {LEGAL_LINKS.map((link) => (
-                            <li key={link.to}>
-                                <Link to={link.to} className={LINK_CLASS}>{link.name}</Link>
-                            </li>
-                        ))}
-                        <li className="hidden md:block">
-                            <button type="button" onClick={openShortcutsDialog} className={LINK_CLASS}>
-                                단축키
-                                <kbd className="mb-kbd ml-1.5 bg-mb-surface">?</kbd>
-                            </button>
+            <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-5 text-xs leading-5 text-mb-text-2 md:px-6 lg:pb-6">
+                <p>&copy; 2026 <span className="font-semibold text-mb-text">{SITE_NAME}</span></p>
+                {/* 넓은 화면은 한두 줄로 이어지고 좁은 화면은 문장 덩어리째 줄바꿈 */}
+                <p className="mt-1 flex flex-wrap gap-x-3 break-keep">
+                    <span>곡 정보·앨범 이미지·미리듣기는 Apple에서 제공합니다.</span>
+                    <span>공연 정보 {KOPIS_ATTRIBUTION}</span>
+                    <span>세트리스트는 setlist.fm에서 제공합니다.</span>
+                    <span>권리 침해 신고: {operatorValue(OPERATOR.rightsContactEmail, '연락처')}</span>
+                </p>
+                <ul className="mt-2.5 flex flex-wrap items-center gap-y-2">
+                    {LEGAL_LINKS.map((link, index) => (
+                        <li key={link.to} className="flex items-center">
+                            {index > 0 && <Divider />}
+                            <Link to={link.to} className={LINK_CLASS}>{link.name}</Link>
                         </li>
-                    </ul>
-                </nav>
+                    ))}
+                    <li className="hidden items-center md:flex">
+                        <Divider />
+                        <button type="button" onClick={openShortcutsDialog} className={LINK_CLASS}>단축키</button>
+                    </li>
+                </ul>
             </div>
         </footer>
     )
