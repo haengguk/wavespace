@@ -36,6 +36,7 @@ function GenreTile({ genre, on, covers, onToggle }) {
                                 src={back.replace('100x100', '200x200')}
                                 alt=""
                                 loading="lazy"
+                                decoding="async"
                                 className="h-12 w-12 -rotate-6 translate-x-5 rounded-lg object-cover shadow-lg sm:h-14 sm:w-14"
                             />
                         )}
@@ -43,6 +44,7 @@ function GenreTile({ genre, on, covers, onToggle }) {
                             src={front.replace('100x100', '200x200')}
                             alt=""
                             loading="lazy"
+                            decoding="async"
                             className="relative h-14 w-14 rotate-6 rounded-lg object-cover shadow-lg sm:h-16 sm:w-16"
                         />
                     </span>

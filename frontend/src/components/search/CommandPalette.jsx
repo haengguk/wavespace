@@ -51,7 +51,7 @@ function ListThumb({ covers = [] }) {
         <span className="grid h-10 w-10 shrink-0 grid-cols-2 gap-px overflow-hidden rounded bg-mb-surface" aria-hidden="true">
             {Array.from({ length: 4 }, (_, index) => (
                 covers[index]
-                    ? <img key={index} src={covers[index]} alt="" loading="lazy" className="h-full w-full bg-mb-surface-2 object-cover" />
+                    ? <img key={index} src={covers[index]} alt="" loading="lazy" decoding="async" className="h-full w-full bg-mb-surface-2 object-cover" />
                     : <span key={index} className="bg-mb-surface-2" />
             ))}
         </span>

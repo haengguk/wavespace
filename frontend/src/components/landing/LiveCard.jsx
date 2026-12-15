@@ -35,7 +35,7 @@ function ConcertRow({ concert }) {
             className="group -m-2 flex gap-4 rounded-[20px] p-2 transition-colors hover:bg-mb-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mb-text"
         >
             <span className="flex h-[124px] w-[92px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-mb-surface-2">
-                {concert.posterUrl && <img src={concert.posterUrl} alt="" loading="lazy" className="h-full w-full object-contain" />}
+                {concert.posterUrl && <img src={concert.posterUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
             </span>
             <span className="min-w-0 flex-1 py-1">
                 <span className="block text-sm font-semibold text-mb-text-2">다가오는 공연</span>

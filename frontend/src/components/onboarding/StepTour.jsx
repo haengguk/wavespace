@@ -123,6 +123,7 @@ function ListShowcase({ covers }) {
                         src={big(cover)}
                         alt=""
                         loading="lazy"
+                        decoding="async"
                         style={{ left: `calc(${index} * (100% - var(--cover)) / ${last})`, zIndex: shown.length - index }}
                         className="absolute top-0 h-[var(--cover)] w-[var(--cover)] rounded-lg bg-mb-surface-2 object-cover shadow-md ring-2 ring-mb-surface"
                     />

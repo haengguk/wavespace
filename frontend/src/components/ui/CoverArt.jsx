@@ -30,6 +30,7 @@ export default function CoverArt({ src, alt = '', size, priority = false, shadow
             style={style}
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : undefined}
+            decoding={priority ? undefined : 'async'}
             onError={() => setFailedSrc(src)}
             className={`aspect-square shrink-0 ${shape} bg-mb-surface-2 object-cover ring-1 ring-black/[0.06] ${EDGE} ${shadow ?? (small ? 'shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_36px_-10px_rgba(0,0,0,0.28)]')} ${className}`}
         />

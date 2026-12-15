@@ -47,7 +47,7 @@ function PopularLists() {
                             {Array.from({ length: 4 }, (_, index) => {
                                 const cover = list.previewImages?.[index]
                                 return cover
-                                    ? <img key={index} src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                    ? <img key={index} src={cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                                     : <span key={index} className="bg-mb-surface-2" />
                             })}
                         </span>

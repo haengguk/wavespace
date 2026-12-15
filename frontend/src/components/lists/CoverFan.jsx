@@ -23,6 +23,7 @@ export default function CoverFan({ covers = [] }) {
                     src={cover.replace('100x100', '200x200')}
                     alt=""
                     loading="lazy"
+                    decoding="async"
                     style={{ '--fan-i': index, zIndex: covers.length - index }}
                     className="mb-fan-item bg-mb-surface-2 object-cover"
                 />
