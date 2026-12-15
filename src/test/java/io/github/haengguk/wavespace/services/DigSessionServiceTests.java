@@ -5,6 +5,7 @@ import io.github.haengguk.wavespace.config.DigPreferenceProperties;
 import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto.ArtistRef;
+import io.github.haengguk.wavespace.dto.DigReasonDto.LabelRef;
 import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
@@ -17,6 +18,8 @@ import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandServi
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -24,6 +27,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,16 +49,17 @@ class DigSessionServiceTests {
     private static final LocalDate WEEK = LocalDate.of(2026, 12, 14);
 
     private final DigCandidateFinder finder = mock(DigCandidateFinder.class);
+    private final DigSessionProperties properties = mock(DigSessionProperties.class);
 
     // 비슷한 아티스트는 평가 쪽 10장 뒤에 담기 쪽 3장. 다른 출처는 자기 몫을 채울 만큼 넉넉함
     @BeforeEach
     void setUp() {
-        when(finder.seeds(any())).thenReturn(new SeedSet(List.of(), List.of()));
+        when(finder.seeds(any())).thenReturn(new SeedSet(List.of(), List.of(), Set.of()));
         when(finder.judgedKeys(any())).thenReturn(Set.of());
         when(finder.restingArtistIds(any())).thenReturn(Set.of());
         List<Candidate> similar = new ArrayList<>(seeded(100, 10, DigSeedKind.RATING));
         similar.addAll(seeded(200, 3, DigSeedKind.DIG_SAVE));
-        when(finder.similarArtists(any(), anyList(), anyDouble())).thenReturn(similar);
+        when(finder.similarArtists(any(), any(), anyDouble())).thenReturn(List.of(() -> similar));
         when(finder.recentFriendRatings(any(), anyInt())).thenReturn(plain(DigSource.FRIEND_RATING, 300, 10));
         when(finder.knownArtists(any(), anyList(), anyDouble())).thenReturn(plain(DigSource.KNOWN_ARTIST, 400, 10));
         when(finder.listNeighbors(any())).thenReturn(plain(DigSource.LIST_NEIGHBOR, 500, 10));
@@ -69,7 +75,7 @@ class DigSessionServiceTests {
         assertThat(count(picks, DigSource.SIMILAR_ARTIST)).isEqualTo(5);
         assertThat(savedSongs(picks)).containsExactlyInAnyOrder(200L, 201L);
         // 담기 쪽 풀은 같은 목록에서 걸러 쓰므로 후보 조회는 한 번
-        verify(finder, times(1)).similarArtists(any(), anyList(), anyDouble());
+        verify(finder, times(1)).similarArtists(any(), any(), anyDouble());
     }
 
     @Test
@@ -89,6 +95,59 @@ class DigSessionServiceTests {
         assertThat(savedSongs(picks)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({"0,0", "1,1", "2,2", "10,2"})
+    void 국내_몫은_국내_시드_수와_설정값_중_작은_만큼이고_비슷한_아티스트_자리를_늘리지_않는다(int domesticSeeds, int expected) {
+        when(properties.domesticCards()).thenReturn(2);
+        domesticPools(IntStream.range(0, domesticSeeds)
+                .mapToObj(index -> domestic(1000 + index * 10L, 5, DigSeedKind.RATING)).toList());
+
+        List<Pick> picks = pickWeekly(preferences(4, 2));
+
+        assertThat(picks).hasSize(15);
+        assertThat(count(picks, DigSource.LABEL_MATE)).isEqualTo(expected);
+        assertThat(count(picks, DigSource.SIMILAR_ARTIST)).isEqualTo(5 - expected);
+        // 국내 몫이 평가 쪽 카드뿐이면 담기 쪽 두 장은 비슷한 아티스트에서 그대로 채움
+        assertThat(savedSongs(picks)).containsExactlyInAnyOrder(200L, 201L);
+    }
+
+    @Test
+    void 국내_몫은_시드마다_한_장씩_먼저_쓰고_후보가_없는_시드의_자리만_다른_시드가_더_쓴다() {
+        when(properties.domesticCards()).thenReturn(2);
+        domesticPools(List.of(domestic(1000, 5, DigSeedKind.RATING), domestic(1010, 5, DigSeedKind.RATING)));
+        assertThat(songs(pickWeekly(preferences(4, 2)))).contains(1000L, 1010L).doesNotContain(1001L, 1011L);
+
+        domesticPools(List.of(List.of(), domestic(1010, 5, DigSeedKind.RATING)));
+        assertThat(songs(pickWeekly(preferences(4, 2)))).contains(1010L, 1011L);
+
+        // 국내 후보가 하나도 없으면 자리는 비슷한 아티스트에게 돌아감
+        domesticPools(List.of(List.of(), List.of()));
+        assertThat(count(pickWeekly(preferences(4, 2)), DigSource.SIMILAR_ARTIST)).isEqualTo(5);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,1", "2,0"})
+    void 국내_몫에서_나온_담은_시드의_카드도_담기_쪽_최소_장수에_센다(int savedPools, int savedSimilar) {
+        when(properties.domesticCards()).thenReturn(2);
+        domesticPools(IntStream.range(0, 2).mapToObj(index -> domestic(1000 + index * 10L, 1,
+                index < savedPools ? DigSeedKind.DIG_SAVE : DigSeedKind.RATING)).toList());
+
+        List<Pick> picks = pickWeekly(preferences(4, 2));
+
+        assertThat(count(picks, DigSource.LABEL_MATE)).isEqualTo(2);
+        assertThat(savedSongs(picks)).hasSize(2);
+        assertThat(savedSongs(picks)).filteredOn(id -> id >= 200 && id < 300).hasSize(savedSimilar);
+    }
+
+    @Test
+    void 국내_몫이_0이면_국내_시드를_찾지_않는다() {
+        when(properties.domesticCards()).thenReturn(0);
+
+        pickWeekly(preferences(4, 2));
+
+        verify(finder, never()).domesticPools(any(), any(), anyList(), anyDouble(), any());
+    }
+
     @Test
     void 쉬는_아티스트는_어느_출처에서도_건너뛰고_그_몫은_같은_출처의_다른_아티스트가_채운다() {
         when(finder.restingArtistIds(any())).thenReturn(Set.of(100L, 200L, 300L, 400L));
@@ -105,8 +164,8 @@ class DigSessionServiceTests {
     @Test
     void 폴백까지_채워도_모자라면_쉬는_아티스트를_쓰되_여러_출처에_겹친_아티스트는_한_번만_넣는다() {
         // 나올 수 있는 곡은 친구 평가 10곡뿐이고 그중 둘은 쉬는 아티스트. 300번은 비슷한 아티스트로도 나옴
-        when(finder.similarArtists(any(), anyList(), anyDouble()))
-                .thenReturn(seeded(300, 1, DigSeedKind.DIG_SAVE));
+        when(finder.similarArtists(any(), any(), anyDouble()))
+                .thenReturn(List.of(() -> seeded(300, 1, DigSeedKind.DIG_SAVE)));
         when(finder.knownArtists(any(), anyList(), anyDouble())).thenReturn(List.of());
         when(finder.listNeighbors(any())).thenReturn(List.of());
         when(finder.tasteNeighbors(any())).thenReturn(List.of());
@@ -127,8 +186,17 @@ class DigSessionServiceTests {
     private List<Pick> pickWeekly(DigPreferenceProperties preferences, int size) {
         return new DigSessionService(finder, mock(SongRepository.class), mock(ArtistRepository.class),
                 mock(PreviewService.class), mock(ArtistDigTrackOnDemandService.class),
-                mock(ArtistSimilarSyncService.class), mock(DigSessionProperties.class), preferences, CLOCK)
+                mock(ArtistSimilarSyncService.class), properties, preferences, CLOCK)
                 .pickWeekly(USER_ID, WEEK, Set.of(), size);
+    }
+
+    private void domesticPools(List<List<Candidate>> pools) {
+        when(finder.domesticPools(any(), any(), anyList(), anyDouble(), any())).thenReturn(List.copyOf(pools));
+    }
+
+    private static List<Candidate> domestic(long firstId, int count, DigSeedKind kind) {
+        return candidates(DigSource.LABEL_MATE, firstId, count,
+                DigReasonDto.ofSeedLabel(new ArtistRef("국내 시드", 2L), kind, null, new LabelRef("레이블", "LABEL")));
     }
 
     private static DigPreferenceProperties preferences(int savedSeeds, int savedMinCards) {
@@ -151,7 +219,7 @@ class DigSessionServiceTests {
     }
 
     private static SongRef song(long id) {
-        return new SongRef(id, "곡 " + id, "가수 " + id, id);
+        return new SongRef(id, "곡 " + id, "가수 " + id, id, "Rock");
     }
 
     private static long count(List<Pick> picks, DigSource source) {

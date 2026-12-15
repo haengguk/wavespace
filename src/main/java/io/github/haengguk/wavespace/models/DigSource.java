@@ -11,7 +11,7 @@ public enum DigSource {
     GENRE_CHART,
     GENRE_CATALOG,
     CHART,
-    // 아티스트 시드 전용 대체 출처. 시드와 같은 레이블·유통사 아티스트
+    // 시드와 같은 레이블·유통사 아티스트. 아티스트 시드의 대체 출처와 국내 몫에서 나옴
     LABEL_MATE,
     // 아티스트 시드 전용 대체 출처. 시드의 곡을 높게 평가한 다른 사람들이 높게 평가한 곡
     FAN_RATING,

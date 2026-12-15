@@ -114,7 +114,7 @@ class WeeklyDigBatchTests {
 
     private static List<Pick> picks(int count) {
         return LongStream.rangeClosed(1, count)
-                .mapToObj(id -> new Pick(new SongRef(id, "곡 " + id, "가수 " + id, id), DigSource.CHART,
+                .mapToObj(id -> new Pick(new SongRef(id, "곡 " + id, "가수 " + id, id, null), DigSource.CHART,
                         DigReasonDto.ofGenre(null)))
                 .toList();
     }

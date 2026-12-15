@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static io.github.haengguk.wavespace.models.PreferredGenre.ALTERNATIVE;
 import static io.github.haengguk.wavespace.models.PreferredGenre.CLASSICAL;
@@ -181,6 +182,11 @@ public enum AppleSubgenre {
     // 상위 장르에도 같은 이름이 있어 곡의 장르 이름만으로는 하위 장르로 볼 수 없는 것
     private static final Set<String> TOP_LEVEL_NAMES = Set.of("soundtrack", "ost", "singer/songwriter", "싱어송라이터");
 
+    private static final Set<String> KOREAN_ITUNES_NAMES = KOREAN_GENRES.stream()
+            .flatMap(genre -> Stream.of(genre.itunesName, genre.koreanItunesName))
+            .map(name -> name.toLowerCase(Locale.ROOT))
+            .collect(Collectors.toUnmodifiableSet());
+
     private static final Map<Integer, AppleSubgenre> BY_ID = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(AppleSubgenre::getId, Function.identity()));
 
@@ -222,6 +228,11 @@ public enum AppleSubgenre {
             found = subgenre;
         }
         return Optional.ofNullable(found);
+    }
+
+    // 한국 장르의 이름(소문자, 두 스토어 표기). 곡의 장르 이름으로 국내 곡을 가릴 때
+    public static Set<String> koreanItunesNames() {
+        return KOREAN_ITUNES_NAMES;
     }
 
     // 이 장르의 인기곡에 나온 아티스트를 국내로 볼 수 있는지

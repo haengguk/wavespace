@@ -451,7 +451,8 @@ class DigSessionApiIntegrationTests {
         List<Long> tracks = similarTracks(partly.artistId(), 2, 1);
         feedback(me, songIdOf(tracks.get(0)), "SKIP", now.minusDays(3));
 
-        assertThat(candidateRepository.findSavedSeeds(me.getId(), now.minusDays(90), now.minusDays(90), 10))
+        assertThat(candidateRepository.findSavedSeeds(me.getId(),
+                candidateRepository.findKnownItunesArtistIds(me.getId()), now.minusDays(90), now.minusDays(90), 10))
                 .extracting(SavedSeedRow::name, SavedSeedRow::hasOwnTracks, SavedSeedRow::hasSimilarTracks)
                 .containsExactly(tuple("본인 곡을 다 판단한 가수", false, false),
                         tuple("넘긴 지 90일이 지난 가수", true, false),
@@ -518,7 +519,8 @@ class DigSessionApiIntegrationTests {
 
         // 자기 자신으로 이어진 연결은 상위 순위에서 빠지므로, 한 명만 봐도 두 번째 연결이 잡힘
         LocalDateTime since = LocalDateTime.now().minusDays(90);
-        assertThat(candidateRepository.findSavedSeeds(me.getId(), since, since, 1))
+        assertThat(candidateRepository.findSavedSeeds(me.getId(),
+                candidateRepository.findKnownItunesArtistIds(me.getId()), since, since, 1))
                 .containsExactly(
                         new SavedSeedRow(newer.artistId(), newer.itunesArtistId(), "비슷한 가수의 곡만 있는 가수", 1,
                                 false, true),
@@ -1298,12 +1300,14 @@ class DigSessionApiIntegrationTests {
                 name, ArtistNames.normalize(name));
     }
 
+    // 기본 장르는 화면 이름이 없는 장르. 한글 표기라 모두 국내 아티스트로 보는데, 이름 있는 장르면 다른 테스트의 곡이
+    // 담은 국내 아티스트와 같은 장르로 이어져 국내 몫에 끼어듦.
     // 곡 ID와 iTunes 곡 번호를 같게 맞추지 않으므로 trackIdOf로 읽음
     private long songWithArtist(long itunesArtistId, String title, String artistName) {
         return jdbc.queryForObject("""
                 INSERT INTO songs (itunes_track_id, title, artist, itunes_artist_id, release_year, like_count,
                                    average_rating, review_count, genre)
-                VALUES (?, ?, ?, ?, 2020, 0, 0, 0, 'Alternative') RETURNING id
+                VALUES (?, ?, ?, ?, 2020, 0, 0, 0, 'Worldwide') RETURNING id
                 """, Long.class, IDS.incrementAndGet(), title, artistName, itunesArtistId);
     }
 

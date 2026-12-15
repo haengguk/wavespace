@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.repositories;
 
+import io.github.haengguk.wavespace.models.AppleSubgenre;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -11,19 +12,21 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 // 디깅 세션 후보 조회. 개인별 후보 테이블 없이 요청 때마다 최신 평가·팔로우·리스트 상태로 조립하는 집계라 네이티브 SQL
 @Repository
 public class DigCandidateRepository {
 
-    // 후보 곡 한 곡. 판본 묶기와 아티스트 한 곡 제한에 쓰는 값만
-    public record SongRef(Long songId, String title, String artist, Long itunesArtistId) {
+    // 후보 곡 한 곡. 판본 묶기, 아티스트 한 곡 제한, 장르 거르기에 쓰는 값만
+    public record SongRef(Long songId, String title, String artist, Long itunesArtistId, String genre) {
     }
 
     // 내 시드 아티스트. kind는 RATING·PICK·LISTEN_LATER·DIG_SAVE이고 평가가 아니면 ratingHalf는 null
@@ -57,6 +60,10 @@ public class DigCandidateRepository {
 
     // 시드와 같은 레이블·유통사 아티스트. kind는 LABEL·DISTRIBUTOR이고 labelName은 시드 쪽 표기
     public record LabelMateRow(Long artistId, Long itunesArtistId, String digStatus, String labelName, String kind) {
+    }
+
+    // 국내 시드와 같은 레이블·유통사를 쓰는 모르는 국내 아티스트. labelName은 시드 쪽 표기
+    public record DomesticMateRow(Long seedArtistId, Long artistId, String labelName, String kind) {
     }
 
     // fans는 시드를 높게 평가하고 이 곡도 높게 평가한 사람 수
@@ -152,16 +159,45 @@ public class DigCandidateRepository {
             SELECT album.itunes_artist_id FROM profile_picks pick JOIN albums album ON album.id = pick.album_id
             WHERE pick.user_id = :userId
             """;
-    private static final String SONG_COLUMNS = "song.id AS song_id, song.title, song.artist, song.itunes_artist_id";
+    private static final String SONG_COLUMNS =
+            "song.id AS song_id, song.title, song.artist, song.itunes_artist_id, song.genre";
+    // 곡 ID를 이미 아는 조회용. 곡이 많아지면 플래너가 songs 전체를 읽어, 한 곡씩 기본 키로 찾도록 OFFSET 0으로 펼치기를 막음
+    private static final String SONG_BY_ID = """
+            CROSS JOIN LATERAL (SELECT id, title, artist, itunes_artist_id, genre, catalog_status FROM songs
+                                WHERE id = %s OFFSET 0) song
+            """;
+    // findKnownItunesArtistIds의 결과를 배열로 받아 비교. 세션 한 번에 여러 조회가 같은 집계를 되풀이하지 않게 함
+    private static final String KNOWN_IDS = "(SELECT UNNEST(CAST(:known AS BIGINT[])))";
     // 국내 레이블: 한글 표기이거나 국내 아티스트로 보는 레이블·유통사(정규화 이름)
     private static final String DOMESTIC_LABEL =
             "(label.name ~ '[가-힣]' OR label.normalized IN (:domesticLabels))";
-    // 국내 곡: 한국 장르(K-Pop·Korean …·한국 …), 한글 제목·아티스트 표기, 국내 레이블을 쓰는 아티스트의 곡
-    private static final String DOMESTIC_SONG = """
-            (LOWER(song.genre) IN ('k-pop', '케이팝') OR LOWER(song.genre) LIKE 'korean %' OR song.genre LIKE '한국 %'
-             OR song.title ~ '[가-힣]' OR song.artist ~ '[가-힣]'
+    // 한국 장르의 iTunes 이름. 하위 장르 목록에서 가져와 Trot·Korean처럼 'Korean …' 꼴이 아닌 장르도 같은 기준
+    private static final String KOREAN_GENRES = AppleSubgenre.koreanItunesNames().stream().sorted()
+            .map(name -> "'" + name + "'")
+            .collect(Collectors.joining(", "));
+    // 국내 곡: 한국 장르(목록에 없는 Korean …·한국 … 포함), 한글 제목·아티스트 표기, 국내 레이블을 쓰는 아티스트의 곡
+    private static final String DOMESTIC_SONG_TEXT = "(LOWER(song.genre) IN ('케이팝', " + KOREAN_GENRES + """
+            ) OR LOWER(song.genre) LIKE 'korean %' OR song.genre LIKE '한국 %'
+             OR song.title ~ '[가-힣]' OR song.artist ~ '[가-힣]')
+            """;
+    private static final String DOMESTIC_SONG = "(" + DOMESTIC_SONG_TEXT + """
              OR EXISTS (SELECT 1 FROM artists owner JOIN artist_labels label ON label.artist_id = owner.id
                         WHERE owner.itunes_artist_id = song.itunes_artist_id AND\s""" + DOMESTIC_LABEL + "))";
+    // 국내 아티스트. OFFSET 0은 아티스트 몇 명을 보려고 레이블 표 전체를 미리 읽어 두는 계획 방지
+    private static final String DOMESTIC_ARTIST =
+            "(EXISTS (SELECT 1 FROM artist_labels label WHERE label.artist_id = artist.id AND " + DOMESTIC_LABEL + """
+             OFFSET 0)
+             OR EXISTS (SELECT 1 FROM songs song WHERE song.itunes_artist_id = artist.itunes_artist_id
+                        AND\s""" + DOMESTIC_SONG_TEXT + " OFFSET 0))";
+    // 같은 레이블의 근거로 쓰는 이름. 레이블 칸에 적혀도 큰 유통사(largeDistributors)는 장르가 섞여
+    // 허용한 유통사(distributors)가 아니면 쓰지 않음
+    private static final String SHARED_LABEL = """
+            ((label.kind = 'LABEL' AND label.normalized NOT IN (:largeDistributors))
+             OR label.normalized IN (:distributors))
+            """;
+    // 모르는 아티스트의 아직 판단하지 않은 곡. 아티스트 ID가 없는 예전 곡은 모르는 아티스트인지 알 수 없어 제외
+    private static final String UNKNOWN_SONG = "song.itunes_artist_id IS NOT NULL AND song.itunes_artist_id NOT IN "
+            + KNOWN_IDS + " AND " + NOT_JUDGED;
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -198,15 +234,12 @@ public class DigCandidateRepository {
     // 디깅에서 담은 아티스트를 마지막으로 담은 순으로. recentSongs는 repeatSince 이후 담은 곡 수.
     // 상위 perSeed명, 자기 자신·아는 아티스트·판단한 곡 제외는 카드 후보를 찾을 때와 같은 조건.
     // 다르면 카드를 낼 수 없는 아티스트가 시드 자리를 차지함
-    public List<SavedSeedRow> findSavedSeeds(Long userId, LocalDateTime repeatSince, LocalDateTime skipSince,
-            int perSeed) {
-        MapSqlParameterSource params = judged(userId, skipSince)
+    public List<SavedSeedRow> findSavedSeeds(Long userId, Collection<Long> knownItunesArtistIds,
+            LocalDateTime repeatSince, LocalDateTime skipSince, int perSeed) {
+        MapSqlParameterSource params = judged(userId, skipSince, knownItunesArtistIds)
                 .addValue("repeatSince", Timestamp.valueOf(repeatSince))
                 .addValue("perSeed", perSeed);
         return jdbc.query("""
-                WITH known AS MATERIALIZED (
-                """ + KNOWN_ARTISTS + """
-                )
                 SELECT artist.id AS artist_id, artist.itunes_artist_id, artist.name, saved.recent_songs,
                        EXISTS (
                            SELECT 1
@@ -228,9 +261,7 @@ public class DigCandidateRepository {
                            JOIN artists similar_artist ON similar_artist.id = top.similar_artist_id
                            JOIN artist_dig_tracks track ON track.artist_id = similar_artist.id
                            JOIN songs song ON song.id = track.song_id
-                           WHERE NOT EXISTS (SELECT 1 FROM known
-                                             WHERE known.itunes_artist_id = similar_artist.itunes_artist_id) AND
-                """ + NOT_JUDGED + """
+                           WHERE similar_artist.itunes_artist_id NOT IN\s""" + KNOWN_IDS + " AND " + NOT_JUDGED + """
                        ) AS has_similar_tracks
                 FROM (
                     SELECT song.itunes_artist_id,
@@ -333,8 +364,7 @@ public class DigCandidateRepository {
     }
 
     // 시드와 같은 레이블(자체 발매는 수집 때 제외)이나 허용한 유통사를 쓰는 아티스트. 아티스트마다 가장 가까운 이름 하나.
-    // 레이블이 유통사보다 먼저이고, 쓰는 아티스트가 적은(작은) 레이블부터. 같은 순위 안에서는 salt로 날마다 다르게.
-    // 레이블 칸에 적혀도 큰 유통사(largeDistributors)는 장르가 섞여 허용한 유통사가 아니면 쓰지 않음
+    // 레이블이 유통사보다 먼저이고, 쓰는 아티스트가 적은(작은) 레이블부터. 같은 순위 안에서는 salt로 날마다 다르게
     public List<LabelMateRow> findLabelMates(Long seedArtistId, Collection<String> distributors,
             Collection<String> largeDistributors, String salt, int limit) {
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -347,9 +377,8 @@ public class DigCandidateRepository {
                 WITH seed_labels AS (
                     SELECT label.kind, label.normalized, label.name
                     FROM artist_labels label
-                    WHERE label.artist_id = :seedId
-                      AND ((label.kind = 'LABEL' AND label.normalized NOT IN (:largeDistributors))
-                           OR label.normalized IN (:distributors))
+                    WHERE label.artist_id = :seedId AND
+                """ + SHARED_LABEL + """
                 ), sizes AS (
                     SELECT shared.kind, shared.normalized, COUNT(*) AS artists
                     FROM artist_labels shared
@@ -374,6 +403,63 @@ public class DigCandidateRepository {
                 rs.getString("dig_status"), rs.getString("label_name"), rs.getString("kind")));
     }
 
+    // 여러 국내 시드와 같은 레이블·유통사를 쓰는 모르는 국내 아티스트. 낼 곡이 남은 아티스트만 이름마다 perLabel명까지 salt로 날마다 다르게.
+    // 시드마다 레이블이 유통사보다 먼저이고, 쓰는 아티스트가 적은(작은) 이름부터.
+    // 큰 이름은 수백 명이 쓰므로 먼저 섞어 놓고 perLabel명이 찰 때까지만 국내인지와 남은 곡을 확인
+    public List<DomesticMateRow> findDomesticLabelMates(Long userId, Collection<Long> seedArtistIds,
+            Collection<Long> knownItunesArtistIds, Collection<String> distributors, Collection<String> domesticLabels,
+            LocalDateTime skipSince, String salt, int perLabel) {
+        if (seedArtistIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = judged(userId, skipSince, knownItunesArtistIds)
+                .addValue("seedIds", seedArtistIds)
+                .addValue("distributors", orBlank(distributors))
+                .addValue("largeDistributors", orBlank(domesticLabels))
+                .addValue("domesticLabels", orBlank(domesticLabels))
+                .addValue("salt", salt)
+                .addValue("perLabel", perLabel);
+        return jdbc.query("""
+                WITH seed_labels AS MATERIALIZED (
+                    SELECT label.artist_id AS seed_artist_id, label.kind, label.normalized, label.name
+                    FROM artist_labels label
+                    WHERE label.artist_id IN (:seedIds) AND
+                """ + SHARED_LABEL + """
+                ), mates AS MATERIALIZED (
+                    SELECT names.kind, names.normalized, names.artists, mate.id AS artist_id,
+                           ROW_NUMBER() OVER () AS nth
+                    FROM (
+                        SELECT seed.kind, seed.normalized,
+                               (SELECT COUNT(*) FROM artist_labels shared
+                                WHERE shared.kind = seed.kind AND shared.normalized = seed.normalized) AS artists
+                        FROM (SELECT DISTINCT kind, normalized FROM seed_labels) seed
+                    ) names
+                    CROSS JOIN LATERAL (
+                        SELECT artist.id
+                        FROM (
+                            SELECT owner.id, owner.itunes_artist_id
+                            FROM artist_labels shared
+                            JOIN artists owner ON owner.id = shared.artist_id
+                            WHERE shared.kind = names.kind AND shared.normalized = names.normalized
+                            ORDER BY MD5(owner.id || :salt)
+                        ) artist
+                        WHERE artist.itunes_artist_id NOT IN\s""" + KNOWN_IDS + " AND " + DOMESTIC_ARTIST + """
+
+                          AND EXISTS (SELECT 1 FROM artist_dig_tracks track JOIN songs song ON song.id = track.song_id
+                                      WHERE track.artist_id = artist.id AND
+                """ + NOT_JUDGED + """
+                                      OFFSET 0)
+                        LIMIT :perLabel
+                    ) mate
+                )
+                SELECT seed.seed_artist_id, mates.artist_id, seed.name AS label_name, seed.kind
+                FROM seed_labels seed
+                JOIN mates ON mates.kind = seed.kind AND mates.normalized = seed.normalized
+                ORDER BY seed.seed_artist_id, CASE WHEN seed.kind = 'LABEL' THEN 0 ELSE 1 END, mates.artists, mates.nth
+                """, params, (rs, row) -> new DomesticMateRow(rs.getLong("seed_artist_id"), rs.getLong("artist_id"),
+                rs.getString("label_name"), rs.getString("kind")));
+    }
+
     // 주어진 아티스트 가운데 국내 아티스트. 레이블이나 그 아티스트 곡의 장르·표기 가운데 하나라도 국내면 국내
     public Set<Long> findDomesticItunesArtistIds(Collection<Long> itunesArtistIds, Collection<String> domesticLabels) {
         if (itunesArtistIds.isEmpty()) {
@@ -384,12 +470,7 @@ public class DigCandidateRepository {
                 .addValue("domesticLabels", orBlank(domesticLabels));
         return new HashSet<>(jdbc.queryForList("""
                 SELECT artist.itunes_artist_id FROM artists artist
-                WHERE artist.itunes_artist_id IN (:itunesArtistIds)
-                  AND (EXISTS (SELECT 1 FROM artist_labels label WHERE label.artist_id = artist.id AND\s"""
-                + DOMESTIC_LABEL + """
-                )
-                       OR EXISTS (SELECT 1 FROM songs song WHERE song.itunes_artist_id = artist.itunes_artist_id
-                                  AND\s""" + DOMESTIC_SONG + "))", params, Long.class));
+                WHERE artist.itunes_artist_id IN (:itunesArtistIds) AND\s""" + DOMESTIC_ARTIST, params, Long.class));
     }
 
     // 시드 아티스트 곡을 높게 평가했거나 디깅에서 담은 다른 사람(fans)이 높게 평가한 다른 아티스트의 곡.
@@ -421,7 +502,7 @@ public class DigCandidateRepository {
                 WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf
                   AND (song.itunes_artist_id IS NULL OR song.itunes_artist_id <> :seedItunesArtistId) AND
                 """ + domesticOnly(domesticLabels) + NOT_JUDGED + """
-                GROUP BY song.id, song.title, song.artist, song.itunes_artist_id
+                GROUP BY song.id, song.title, song.artist, song.itunes_artist_id, song.genre
                 ORDER BY fans DESC, MAX(review.created_at) DESC, song.id
                 LIMIT :limit
                 """, params, (rs, row) -> new FanRatingRow(song(rs), rs.getInt("fans")));
@@ -429,12 +510,25 @@ public class DigCandidateRepository {
 
     // 시드 아티스트 곡에 붙은 iTunes 장르. 곡이 많이 붙은 장르부터
     public List<String> findGenres(Long seedItunesArtistId) {
-        return jdbc.queryForList("""
-                SELECT song.genre FROM songs song
-                WHERE song.itunes_artist_id = :seedItunesArtistId AND song.genre IS NOT NULL AND song.genre <> ''
-                GROUP BY song.genre
-                ORDER BY COUNT(*) DESC, song.genre
-                """, new MapSqlParameterSource("seedItunesArtistId", seedItunesArtistId), String.class);
+        return findGenresByArtist(List.of(seedItunesArtistId)).getOrDefault(seedItunesArtistId, List.of());
+    }
+
+    // 여러 아티스트의 장르를 한 번에. 장르가 없는 아티스트는 빠짐
+    public Map<Long, List<String>> findGenresByArtist(Collection<Long> itunesArtistIds) {
+        if (itunesArtistIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<String>> genres = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT song.itunes_artist_id, song.genre FROM songs song
+                WHERE song.itunes_artist_id IN (:itunesArtistIds) AND song.genre IS NOT NULL AND song.genre <> ''
+                GROUP BY song.itunes_artist_id, song.genre
+                ORDER BY song.itunes_artist_id, COUNT(*) DESC, song.genre
+                """, new MapSqlParameterSource("itunesArtistIds", itunesArtistIds), (ResultSet rs) -> {
+            genres.computeIfAbsent(rs.getLong("itunes_artist_id"), key -> new ArrayList<>())
+                    .add(rs.getString("genre"));
+        });
+        return genres;
     }
 
     // 장르(소문자 iTunes 장르명 가운데 하나)가 같은 곡. excludedItunesArtistId가 있으면 그 아티스트는 빼고,
@@ -449,7 +543,7 @@ public class DigCandidateRepository {
                 .addValue("excluded", excludedItunesArtistId, Types.BIGINT)
                 .addValue("domesticLabels", orBlank(domesticLabels))
                 .addValue("limit", limit);
-        return jdbc.query("SELECT song.genre, " + SONG_COLUMNS + """
+        return jdbc.query("SELECT " + SONG_COLUMNS + """
 
                 FROM songs song
                 WHERE LOWER(song.genre) IN (:genres)
@@ -461,18 +555,78 @@ public class DigCandidateRepository {
                 """, params, (rs, row) -> new ChartRow(song(rs), rs.getString("genre")));
     }
 
+    // 주어진 장르(소문자) 가운데 모르는 국내 아티스트의 곡이 하나라도 남은 장르. 아래 조회와 같은 조건
+    public Set<String> findUsableDomesticGenres(Long userId, Collection<String> lowerGenres,
+            Collection<Long> knownItunesArtistIds, Collection<String> domesticLabels, LocalDateTime skipSince) {
+        if (lowerGenres.isEmpty()) {
+            return Set.of();
+        }
+        MapSqlParameterSource params = judged(userId, skipSince, knownItunesArtistIds)
+                .addValue("genres", lowerGenres)
+                .addValue("domesticLabels", orBlank(domesticLabels));
+        return new HashSet<>(jdbc.queryForList("""
+                SELECT genres.name
+                FROM UNNEST(CAST(ARRAY[:genres] AS TEXT[])) AS genres(name)
+                CROSS JOIN LATERAL (
+                    SELECT 1 FROM songs song WHERE LOWER(song.genre) = genres.name AND
+                """ + DOMESTIC_SONG + " AND " + UNKNOWN_SONG + """
+                    LIMIT 1
+                ) usable
+                """, params, String.class));
+    }
+
+    // 주어진 장르(소문자)마다 모르는 국내 아티스트의 곡을 아티스트당 한 곡(평가가 많고 높은 곡부터).
+    // 장르에 곡이 많으면 전부 확인하기 느려, salt로 날마다 다르게 고른 아티스트들의 sampleSongs곡만 보고 거름(MD5보다 빠른 HASHTEXT).
+    // 장르마다 따로 골라, 곡이 많은 장르가 다른 시드의 장르를 밀어내지 않음
+    public List<ChartRow> findUnknownDomesticGenreSongs(Long userId, Collection<String> lowerGenres,
+            Collection<Long> knownItunesArtistIds, Collection<String> domesticLabels, LocalDateTime skipSince,
+            String salt, int sampleSongs) {
+        if (lowerGenres.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = judged(userId, skipSince, knownItunesArtistIds)
+                .addValue("genres", lowerGenres)
+                .addValue("domesticLabels", orBlank(domesticLabels))
+                .addValue("salt", salt)
+                .addValue("sampleSongs", sampleSongs);
+        return jdbc.query("""
+                SELECT song.*
+                FROM UNNEST(CAST(ARRAY[:genres] AS TEXT[])) AS genres(name)
+                CROSS JOIN LATERAL (
+                    SELECT DISTINCT ON (song.itunes_artist_id)\s""" + SONG_COLUMNS + """
+
+                    FROM (
+                        SELECT * FROM songs
+                        WHERE LOWER(genre) = genres.name AND itunes_artist_id IS NOT NULL
+                        ORDER BY HASHTEXT(itunes_artist_id || :salt), itunes_artist_id
+                        LIMIT :sampleSongs
+                    ) song
+                    WHERE\s""" + UNKNOWN_SONG + """
+                    ORDER BY song.itunes_artist_id, song.review_count DESC, song.average_rating DESC, song.id
+                ) song
+                WHERE\s""" + DOMESTIC_SONG + """
+                ORDER BY song.song_id
+                """, params, (rs, row) -> new ChartRow(song(rs), rs.getString("genre")));
+    }
+
     public List<DigTrackRow> findDigTracks(Collection<Long> artistIds, Long userId, LocalDateTime skipSince) {
         if (artistIds.isEmpty()) {
             return List.of();
         }
         MapSqlParameterSource params = judged(userId, skipSince).addValue("artistIds", artistIds);
-        return jdbc.query("SELECT track.artist_id, track.position, " + SONG_COLUMNS + """
+        return jdbc.query("""
+                WITH tracks AS MATERIALIZED (
+                    SELECT track.artist_id, track.position, song.*
+                    FROM artist_dig_tracks track
+                """ + SONG_BY_ID.formatted("track.song_id") + """
+                    WHERE track.artist_id IN (:artistIds)
+                )
+                SELECT song.artist_id, song.position,\s""" + SONG_COLUMNS + """
 
-                FROM artist_dig_tracks track
-                JOIN songs song ON song.id = track.song_id
-                WHERE track.artist_id IN (:artistIds) AND
+                FROM tracks song
+                WHERE
                 """ + NOT_JUDGED + """
-                ORDER BY track.artist_id, track.position
+                ORDER BY song.artist_id, song.position
                 """, params, (rs, row) -> new DigTrackRow(rs.getLong("artist_id"), rs.getInt("position"), song(rs)));
     }
 
@@ -579,7 +733,7 @@ public class DigCandidateRepository {
                 .addValue("genres", lowerGenres.isEmpty() ? List.of("") : lowerGenres)
                 .addValue("anyGenre", lowerGenres.isEmpty())
                 .addValue("limit", limit);
-        return jdbc.query("SELECT DISTINCT ON (song.id) song.genre, " + SONG_COLUMNS + """
+        return jdbc.query("SELECT DISTINCT ON (song.id) " + SONG_COLUMNS + """
 
                 FROM chart_entries entry
                 JOIN songs song ON song.id = entry.song_id
@@ -611,20 +765,6 @@ public class DigCandidateRepository {
                 """, params, (rs, row) -> new ChartRow(song(rs), rs.getString("top_genre")));
     }
 
-    // 직접 고르기의 장르 거르기용 곡 장르. 장르가 비어 있는 곡은 빠짐
-    public Map<Long, String> findSongGenres(Collection<Long> songIds) {
-        if (songIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, String> genres = new HashMap<>();
-        jdbc.query("SELECT id, genre FROM songs WHERE id IN (:ids) AND genre IS NOT NULL",
-                new MapSqlParameterSource("ids", songIds),
-                (ResultSet rs) -> {
-                    genres.put(rs.getLong("id"), rs.getString("genre"));
-                });
-        return genres;
-    }
-
     public List<String> findPreferredGenres(Long userId) {
         return jdbc.queryForList("SELECT genre FROM user_preferred_genres WHERE user_id = :userId ORDER BY genre",
                 new MapSqlParameterSource("userId", userId), String.class);
@@ -634,8 +774,7 @@ public class DigCandidateRepository {
     public List<SongRef> findJudgedSongs(Long userId, LocalDateTime skipSince) {
         return jdbc.query("SELECT " + SONG_COLUMNS + """
 
-                FROM songs song
-                WHERE song.id IN (
+                FROM (
                     SELECT mine.song_id FROM reviews mine
                     WHERE mine.user_id = :userId AND mine.deleted_at IS NULL AND mine.song_id IS NOT NULL
                     UNION
@@ -645,8 +784,9 @@ public class DigCandidateRepository {
                     WHERE saved.user_id = :userId AND saved.song_id IS NOT NULL
                     UNION
                     SELECT judged.song_id FROM dig_feedback judged
-                    WHERE judged.user_id = :userId AND (judged.action <> 'SKIP' OR judged.updated_at >= :skipSince))
-                """, judged(userId, skipSince), (rs, row) -> song(rs));
+                    WHERE judged.user_id = :userId AND (judged.action <> 'SKIP' OR judged.updated_at >= :skipSince)
+                ) marked
+                """ + SONG_BY_ID.formatted("marked.song_id"), judged(userId, skipSince), (rs, row) -> song(rs));
     }
 
     // 주간 디깅 묶음(week_start가 since 이상 until 미만)에 있던 곡. 판단 여부와 관계없음
@@ -671,6 +811,10 @@ public class DigCandidateRepository {
                 .addValue("skipSince", Timestamp.valueOf(skipSince));
     }
 
+    private static MapSqlParameterSource judged(Long userId, LocalDateTime skipSince, Collection<Long> known) {
+        return judged(userId, skipSince).addValue("known", known.toArray(Long[]::new), Types.ARRAY);
+    }
+
     // 빈 목록의 IN ()은 문법 오류라 빈 문자열 하나로 갈음
     private static Collection<String> orBlank(Collection<String> values) {
         return values == null || values.isEmpty() ? List.of("") : values;
@@ -682,6 +826,6 @@ public class DigCandidateRepository {
 
     private static SongRef song(ResultSet rs) throws SQLException {
         return new SongRef(rs.getLong("song_id"), rs.getString("title"), rs.getString("artist"),
-                (Long) rs.getObject("itunes_artist_id"));
+                (Long) rs.getObject("itunes_artist_id"), rs.getString("genre"));
     }
 }

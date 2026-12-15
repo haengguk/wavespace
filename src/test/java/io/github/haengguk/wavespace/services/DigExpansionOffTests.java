@@ -7,12 +7,14 @@ import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
+import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.ChartRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DigTrackRow;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DomesticMateRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.FriendRatingRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SavedSeedRow;
@@ -32,7 +34,6 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -45,10 +46,12 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 // 곡 풀 확장 설정을 모두 껐을 때의 구성. 기대값은 확장 전 코드(1b6a12ea)를 같은 후보로 돌려 얻은 카드 순서.
+// 켜면 쓰일 후보(11번째 뒤의 비슷한 아티스트, 국내 아티스트)도 함께 두어 끈 상태에서 끼어들지 않는지 확인.
 // 곡 번호는 아티스트 번호 × 10 + 대표곡 순위
 class DigExpansionOffTests {
 
@@ -63,7 +66,7 @@ class DigExpansionOffTests {
     void setUp() {
         when(repository.findSeeds(anyLong(), anyInt(), anyBoolean(), anyInt())).thenReturn(LongStream.rangeClosed(1, 8)
                 .mapToObj(id -> new SeedRow(id, id, "평가 " + id, "RATING", 9)).toList());
-        when(repository.findSavedSeeds(anyLong(), any(), any(), anyInt())).thenReturn(LongStream.rangeClosed(11, 16)
+        when(repository.findSavedSeeds(anyLong(), any(), any(), any(), anyInt())).thenReturn(LongStream.rangeClosed(11, 16)
                 .mapToObj(id -> new SavedSeedRow(id, id, "담기 " + id, 1, true, id != 12)).toList());
         when(repository.findLinks(anyCollection(), anyInt())).thenAnswer(invocation -> {
             Collection<Long> seeds = invocation.getArgument(0);
@@ -90,9 +93,14 @@ class DigExpansionOffTests {
         when(repository.findFriendRatings(anyLong(), anyInt(), any(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(8001, 8010)
                         .mapToObj(id -> new FriendRatingRow(song(id, 1), 9L, "친구", 9)).toList());
-        when(repository.findSongGenres(anyCollection())).thenAnswer(invocation -> {
-            Collection<Long> ids = invocation.getArgument(0);
-            return ids.stream().collect(Collectors.toMap(Function.identity(), id -> id % 3 == 0 ? "Pop" : "Rock"));
+        // 시드는 모두 국내, 이어진 아티스트(세 자리 이상 번호)는 모두 해외
+        when(repository.findDomesticItunesArtistIds(anyCollection(), anyCollection()))
+                .thenAnswer(invocation -> invocation.<Collection<Long>>getArgument(0).stream()
+                        .filter(id -> id < 100).collect(Collectors.toSet()));
+        when(repository.findDomesticLabelMates(anyLong(), anyCollection(), anyCollection(), anyCollection(),
+                anyCollection(), any(), anyString(), anyInt())).thenAnswer(invocation -> {
+            Collection<Long> seeds = invocation.getArgument(1);
+            return seeds.stream().map(seed -> new DomesticMateRow(seed, 9000 + seed, "레이블", "LABEL")).toList();
         });
         when(songRepository.findAllById(any())).thenAnswer(invocation -> {
             Iterable<Long> ids = invocation.getArgument(0);
@@ -136,11 +144,22 @@ class DigExpansionOffTests {
                         80011L, 80051L, 3101L, 11032L);
     }
 
+    @Test
+    void 같은_후보라도_설정을_켜면_국내_몫이_들어간다() {
+        assertThat(service(30, 2).getTasteSession(USER_ID, 12).cards())
+                .filteredOn(card -> card.source() == DigSource.LABEL_MATE).hasSize(2);
+    }
+
     private DigSessionService service() {
+        return service(10, 0);
+    }
+
+    private DigSessionService service(int similarLinkLimit, int domesticCards) {
         DigPreferenceProperties preferences = new DigPreferenceProperties(4, 2, 90, 2, 2, 90, 30, true);
         TasteProperties taste = mock(TasteProperties.class);
         when(taste.digMinRating()).thenReturn(new BigDecimal("4.5"));
-        DigSessionProperties properties = new DigSessionProperties(0.5, 0.2, 0.4, 0.7, List.of(), List.of(), 10);
+        DigSessionProperties properties = new DigSessionProperties(0.5, 0.2, 0.4, 0.7, List.of(), List.of(),
+                similarLinkLimit, domesticCards);
         DigCandidateFinder finder = new DigCandidateFinder(repository, taste, preferences, properties);
         return new DigSessionService(finder, songRepository, mock(ArtistRepository.class),
                 previewService, mock(ArtistDigTrackOnDemandService.class), mock(ArtistSimilarSyncService.class),
@@ -152,6 +171,7 @@ class DigExpansionOffTests {
     }
 
     private static SongRef song(long artist, int position) {
-        return new SongRef(artist * 10 + position, "곡 " + artist + " " + position, "가수 " + artist, artist);
+        long id = artist * 10 + position;
+        return new SongRef(id, "곡 " + artist + " " + position, "가수 " + artist, artist, id % 3 == 0 ? "Pop" : "Rock");
     }
 }

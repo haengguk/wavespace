@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,7 +124,7 @@ class DigSeedSelectionTests {
         assertThat(ids(seeds.forSimilar())).contains(102L, 104L).doesNotContain(101L, 103L).hasSize(10);
         assertThat(ids(seeds.forKnown())).contains(101L, 104L).doesNotContain(102L, 103L).hasSize(10);
         // 용도가 둘이어도 담은 쪽 조회는 한 번. 상위 몇 명까지 볼지는 카드 후보를 찾을 때와 같은 설정
-        verify(repository, times(1)).findSavedSeeds(USER_ID, NOW.minusDays(90),
+        verify(repository, times(1)).findSavedSeeds(USER_ID, Set.of(), NOW.minusDays(90),
                 NOW.minusDays(DigCandidateFinder.SKIP_DAYS), SIMILAR_LINK_LIMIT);
     }
 
@@ -138,7 +139,7 @@ class DigSeedSelectionTests {
 
         assertThat(ids(seeds.forSimilar())).containsExactly(1L, 101L, 2L);
         assertThat(seeds.forKnown()).isEqualTo(seeds.forSimilar());
-        verify(repository, never()).findSavedSeeds(anyLong(), any(), any(), anyInt());
+        verify(repository, never()).findSavedSeeds(anyLong(), any(), any(), any(), anyInt());
     }
 
     @Test
@@ -183,7 +184,7 @@ class DigSeedSelectionTests {
     }
 
     private void saved(SavedSeedRow... rows) {
-        when(repository.findSavedSeeds(anyLong(), any(), any(), anyInt())).thenReturn(List.of(rows));
+        when(repository.findSavedSeeds(anyLong(), any(), any(), any(), anyInt())).thenReturn(List.of(rows));
     }
 
     private static SavedSeedRow usable(long artistId, int recentSongs) {
