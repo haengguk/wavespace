@@ -21,6 +21,12 @@ public class DigPoolRepository {
     private static final int TEXT_LIMIT = 255;
     private static final int URL_LIMIT = 512;
 
+    public record UncollectedArtist(long id, long itunesArtistId) {
+    }
+
+    public record SongGenre(long itunesArtistId, String genre) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public DigPoolRepository(NamedParameterJdbcTemplate jdbc) {
@@ -83,35 +89,95 @@ public class DigPoolRepository {
     }
 
     // 시드 자신과, 시드마다 점수 순 linkedPerSeed명까지의 연결된 비슷한 아티스트 가운데 대표곡을 다시 볼 차례인 아티스트.
-    // 한 번도 보지 않은 아티스트가 먼저
-    public List<Long> findDueArtistIds(Collection<Long> seedArtistIds, int linkedPerSeed, LocalDateTime foundBefore,
-            LocalDateTime noneBefore, int limit) {
+    // 시드와 앞쪽 firstPerSeed명이 먼저, 그 안에서는 한 번도 보지 않은 아티스트가 먼저
+    public List<Long> findDueArtistIds(Collection<Long> seedArtistIds, int firstPerSeed, int linkedPerSeed,
+            LocalDateTime foundBefore, LocalDateTime noneBefore, int limit) {
         if (seedArtistIds.isEmpty() || limit <= 0) {
             return List.of();
         }
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("seedIds", seedArtistIds)
+                .addValue("firstPerSeed", firstPerSeed)
                 .addValue("linkedPerSeed", linkedPerSeed)
                 .addValue("foundBefore", Timestamp.valueOf(foundBefore))
                 .addValue("noneBefore", Timestamp.valueOf(noneBefore))
                 .addValue("limit", limit);
         return jdbc.queryForList("""
-                WITH linked AS (
+                WITH ranked AS (
                     SELECT link.similar_artist_id AS artist_id,
                            ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY link.position) AS rank
                     FROM artist_similars link
                     WHERE link.artist_id IN (:seedIds) AND link.similar_artist_id IS NOT NULL
+                ), linked AS (
+                    SELECT ranked.artist_id, MIN(ranked.rank) AS rank
+                    FROM ranked WHERE ranked.rank <= :linkedPerSeed
+                    GROUP BY ranked.artist_id
                 )
                 SELECT artist.id
                 FROM artists artist
-                WHERE (artist.id IN (:seedIds)
-                       OR artist.id IN (SELECT linked.artist_id FROM linked WHERE linked.rank <= :linkedPerSeed))
+                LEFT JOIN linked ON linked.artist_id = artist.id
+                WHERE (artist.id IN (:seedIds) OR linked.artist_id IS NOT NULL)
                   AND (artist.dig_status = 'PENDING'
                        OR (artist.dig_status = 'FOUND' AND artist.dig_checked_at < :foundBefore)
                        OR (artist.dig_status = 'NONE' AND artist.dig_checked_at < :noneBefore))
-                ORDER BY artist.dig_checked_at ASC NULLS FIRST, artist.id
+                ORDER BY CASE WHEN artist.id IN (:seedIds) OR linked.rank <= :firstPerSeed THEN 0 ELSE 1 END,
+                         artist.dig_checked_at ASC NULLS FIRST, artist.id
                 LIMIT :limit
                 """, params, Long.class);
+    }
+
+    // 이름만 저장해 둔 비슷한 아티스트 가운데 그 뒤에 등록돼 MBID로 알아볼 수 있게 된 아티스트 연결. 외부 호출 없음.
+    // 자기 자신과는 잇지 않음. 반환값은 채운 연결 수
+    public int fillSimilarLinks() {
+        return jdbc.update("""
+                UPDATE artist_similars link
+                SET similar_artist_id = known.id
+                FROM (SELECT artist.musicbrainz_id, MIN(artist.id) AS id FROM artists artist
+                      WHERE artist.musicbrainz_id IS NOT NULL
+                      GROUP BY artist.musicbrainz_id) known
+                WHERE link.similar_artist_id IS NULL AND link.similar_mbid = known.musicbrainz_id
+                  AND link.artist_id <> known.id
+                """, new MapSqlParameterSource());
+    }
+
+    // MBID는 알지만 비슷한 아티스트를 모은 적 없는 아티스트. 등록한 순
+    public List<Long> findArtistIdsWithoutSimilars(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        return jdbc.queryForList("""
+                SELECT artist.id FROM artists artist
+                WHERE artist.musicbrainz_id IS NOT NULL AND artist.similar_status = 'PENDING'
+                ORDER BY artist.id
+                LIMIT :limit
+                """, new MapSqlParameterSource("limit", limit), Long.class);
+    }
+
+    public long countCollectedArtists() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM artists WHERE dig_status = 'FOUND'",
+                new MapSqlParameterSource(), Long.class);
+    }
+
+    // 등록됐지만 대표곡을 모은 적 없는 아티스트. 응답에서 빠져 미룬 아티스트는 뒤로
+    public List<UncollectedArtist> findUncollectedArtists() {
+        return jdbc.query("""
+                SELECT artist.id, artist.itunes_artist_id FROM artists artist
+                WHERE artist.dig_status = 'PENDING'
+                ORDER BY artist.dig_checked_at ASC NULLS FIRST, artist.id
+                """, (rs, row) -> new UncollectedArtist(rs.getLong("id"), rs.getLong("itunes_artist_id")));
+    }
+
+    // 곡에서 읽은 하위 장르가 하나도 없는 아티스트의 대표곡 장르 이름
+    public List<SongGenre> findSongGenresWithoutSubgenre() {
+        return jdbc.query("""
+                SELECT DISTINCT artist.itunes_artist_id, song.genre
+                FROM artist_dig_tracks track
+                JOIN artists artist ON artist.id = track.artist_id
+                JOIN songs song ON song.id = track.song_id
+                WHERE song.genre IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM artist_subgenres known
+                                  WHERE known.itunes_artist_id = artist.itunes_artist_id AND known.origin = 'SONG')
+                """, (rs, row) -> new SongGenre(rs.getLong("itunes_artist_id"), rs.getString("genre")));
     }
 
     // 장르 단위로 통째 교체. songIds 순서가 순위. 호출자 트랜잭션 안에서 실행

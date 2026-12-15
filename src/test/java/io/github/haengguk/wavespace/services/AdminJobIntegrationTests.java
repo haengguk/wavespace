@@ -156,6 +156,12 @@ class AdminJobIntegrationTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].manual.allowed").value(false))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'AVATAR_ORPHAN_CLEANUP')].gauges[0].label").value("사진이 있는 회원"))
                 // 주간 디깅은 외부 호출 없는 생성 작업이라 카탈로그 배치와 따로 켜지고 수동 실행 가능
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].group").value("EXTERNAL"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].schedule").value("매일 02:00"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].enabled").value(false))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].manual.allowed").value(false))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].gauges[0].hint").value("상한 3000명"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].gauges[1].label").value("판단을 기다리는 후보"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].group").value("GENERATE"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].schedule").value("매주 월요일 06:00"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].enabled").value(true))

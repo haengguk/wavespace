@@ -35,9 +35,21 @@ public class ArtistSimilarWriter {
         this.similarRepository = similarRepository;
     }
 
-    // 목록은 아티스트 단위로 통째 교체. 빈 목록이면 NONE
+    // MusicBrainz 링크까지 써서 이은 목록
     @Transactional
     public void replace(Long artistId, List<SimilarLookup> similars, List<LearnedMbid> learned,
+            LocalDateTime checkedAt) {
+        replace(artistId, similars, learned, true, checkedAt);
+    }
+
+    // 이미 아는 MBID로만 이은 목록
+    @Transactional
+    public void replaceKnownLinks(Long artistId, List<SimilarLookup> similars, LocalDateTime checkedAt) {
+        replace(artistId, similars, List.of(), false, checkedAt);
+    }
+
+    // 목록은 아티스트 단위로 통째 교체. 빈 목록이면 NONE
+    private void replace(Long artistId, List<SimilarLookup> similars, List<LearnedMbid> learned, boolean linkedAll,
             LocalDateTime checkedAt) {
         Artist artist = artistRepository.findById(artistId).orElse(null);
         if (artist == null) {
@@ -58,7 +70,7 @@ public class ArtistSimilarWriter {
             similarRepository.save(new ArtistSimilar(artist, (short) (i + 1), similar.mbid(),
                     truncate(similar.name()), similar.score(), target));
         }
-        artist.applySimilarChecked(!kept.isEmpty(), checkedAt);
+        artist.applySimilarChecked(!kept.isEmpty(), linkedAll, checkedAt);
     }
 
     private static String truncate(String name) {

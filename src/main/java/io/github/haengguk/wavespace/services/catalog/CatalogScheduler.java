@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services.catalog;
 
+import io.github.haengguk.wavespace.config.CatalogExpandProperties;
 import io.github.haengguk.wavespace.config.ReleaseSyncProperties;
 import io.github.haengguk.wavespace.models.Job;
 import io.github.haengguk.wavespace.models.JobTrigger;
@@ -18,11 +19,23 @@ public class CatalogScheduler {
     private final JobRunRecorder recorder;
     private final JobRunners runners;
     private final ReleaseSyncProperties releaseProperties;
+    private final CatalogExpandProperties expandProperties;
 
-    public CatalogScheduler(JobRunRecorder recorder, JobRunners runners, ReleaseSyncProperties releaseProperties) {
+    public CatalogScheduler(JobRunRecorder recorder, JobRunners runners, ReleaseSyncProperties releaseProperties,
+            CatalogExpandProperties expandProperties) {
         this.recorder = recorder;
         this.runners = runners;
         this.releaseProperties = releaseProperties;
+        this.expandProperties = expandProperties;
+    }
+
+    // 03:00 DB 백업 전에 끝나도록 새벽 작업 가운데 가장 먼저
+    @Scheduled(cron = "${app.catalog.expand.cron:0 0 2 * * *}", zone = "${app.catalog.sync.zone:Asia/Seoul}")
+    public void expandCatalog() {
+        if (!expandProperties.enabled()) {
+            return;
+        }
+        run(Job.CATALOG_EXPAND);
     }
 
     @Scheduled(cron = "${app.catalog.sync.chart-cron:0 0 4 * * *}", zone = "${app.catalog.sync.zone:Asia/Seoul}")

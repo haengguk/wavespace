@@ -1,19 +1,26 @@
 package io.github.haengguk.wavespace.services.catalog;
 
+import io.github.haengguk.wavespace.models.AppleSubgenre;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.ArtistDigTrack;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.models.SubgenreOrigin;
+import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository;
 import io.github.haengguk.wavespace.repositories.ArtistDigTrackRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
+import io.github.haengguk.wavespace.repositories.DigPoolRepository.SongGenre;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.catalog.ArtistLabelParser.ParsedLabel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -26,16 +33,20 @@ public class ArtistDigTrackWriter {
     private final ArtistDigTrackRepository digTrackRepository;
     private final SongRepository songRepository;
     private final DigPoolRepository poolRepository;
+    private final ArtistCandidateRepository candidateRepository;
 
     public ArtistDigTrackWriter(ArtistRepository artistRepository, ArtistDigTrackRepository digTrackRepository,
-            SongRepository songRepository, DigPoolRepository poolRepository) {
+            SongRepository songRepository, DigPoolRepository poolRepository,
+            ArtistCandidateRepository candidateRepository) {
         this.artistRepository = artistRepository;
         this.digTrackRepository = digTrackRepository;
         this.songRepository = songRepository;
         this.poolRepository = poolRepository;
+        this.candidateRepository = candidateRepository;
     }
 
-    // tracks 순서가 대표곡 순위. 목록은 아티스트 단위로 통째 교체하고, 담긴 곡이 없으면 NONE. 반환값은 담은 곡 수
+    // tracks 순서가 대표곡 순위. 목록은 아티스트 단위로 통째 교체하고, 담긴 곡이 없으면 NONE.
+    // 곡의 장르 이름이 하위 장르 하나로 정해지면 아티스트의 하위 장르로도 남김. 반환값은 담은 곡 수
     @Transactional
     public int replace(Long artistId, List<Song> tracks, LocalDateTime checkedAt) {
         Artist artist = artistRepository.findById(artistId).orElse(null);
@@ -49,6 +60,7 @@ public class ArtistDigTrackWriter {
                 .stream().collect(Collectors.toMap(Song::getItunesTrackId, Function.identity()));
 
         digTrackRepository.deleteByArtistId(artistId);
+        Set<Integer> subgenreIds = new LinkedHashSet<>();
         short position = 0;
         for (Song track : limited) {
             Song song = stored.get(track.getItunesTrackId());
@@ -57,9 +69,30 @@ public class ArtistDigTrackWriter {
                 continue;
             }
             digTrackRepository.save(new ArtistDigTrack(artist, song, ++position));
+            AppleSubgenre.findByItunesName(song.getGenre()).map(AppleSubgenre::getId).ifPresent(subgenreIds::add);
         }
+        candidateRepository.addSubgenres(List.of(artist.getItunesArtistId()), subgenreIds, SubgenreOrigin.SONG);
         artist.applyDigChecked(position > 0, checkedAt);
         return position;
+    }
+
+    // 조회 응답에서 통째로 빠진 아티스트. 기존 대표곡은 그대로
+    @Transactional
+    public void postpone(Long artistId, LocalDateTime checkedAt) {
+        artistRepository.findById(artistId).ifPresent(artist -> artist.applyDigMissing(checkedAt));
+    }
+
+    // 하위 장르를 남기기 전에 모은 대표곡의 장르 이름에서 빠진 하위 장르 보충. 외부 호출 없음
+    @Transactional
+    public void fillSongSubgenres() {
+        Map<Integer, Set<Long>> artistsBySubgenre = new HashMap<>();
+        for (SongGenre song : poolRepository.findSongGenresWithoutSubgenre()) {
+            AppleSubgenre.findByItunesName(song.genre()).ifPresent(subgenre -> artistsBySubgenre
+                    .computeIfAbsent(subgenre.getId(), id -> new LinkedHashSet<>())
+                    .add(song.itunesArtistId()));
+        }
+        artistsBySubgenre.forEach((subgenreId, itunesArtistIds) ->
+                candidateRepository.addSubgenres(itunesArtistIds, List.of(subgenreId), SubgenreOrigin.SONG));
     }
 
     // 레이블·유통사 목록을 아티스트 단위로 통째 교체

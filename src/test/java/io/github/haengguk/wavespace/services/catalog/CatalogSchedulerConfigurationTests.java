@@ -28,6 +28,7 @@ class CatalogSchedulerConfigurationTests {
             .withBean(CatalogSyncService.class, () -> mock(CatalogSyncService.class))
             .withBean(ArtistImageSyncService.class, () -> mock(ArtistImageSyncService.class))
             .withBean(ArtistDigTrackSyncService.class, () -> mock(ArtistDigTrackSyncService.class))
+            .withBean(CatalogExpandService.class, () -> mock(CatalogExpandService.class))
             .withBean(ReleaseSyncService.class, () -> mock(ReleaseSyncService.class))
             .withBean(ConcertSyncService.class, () -> mock(ConcertSyncService.class))
             .withBean(AvatarOrphanCleanupService.class, () -> mock(AvatarOrphanCleanupService.class))
@@ -94,6 +95,26 @@ class CatalogSchedulerConfigurationTests {
 
                     verify(context.getBean(ReleaseSyncService.class)).sync();
                 });
+    }
+
+    @Test
+    void 곡_풀_확장은_카탈로그_배치와_함께_켰을_때만_예약_실행이_수집을_부른다() {
+        runner.withPropertyValues("app.catalog.sync.enabled=true")
+                .run(context -> {
+                    context.getBean(CatalogScheduler.class).expandCatalog();
+
+                    verify(context.getBean(CatalogExpandService.class), never()).expand();
+                });
+        runner.withPropertyValues("app.catalog.sync.enabled=true", "app.catalog.expand.enabled=true")
+                .run(context -> {
+                    context.getBean(CatalogScheduler.class).expandCatalog();
+
+                    verify(context.getBean(CatalogExpandService.class)).expand();
+                });
+        runner.withPropertyValues("app.catalog.expand.enabled=true")
+                .run(context -> assertThat(context).doesNotHaveBean(CatalogScheduler.class));
+        runner.withPropertyValues("app.catalog.expand.max-artists=20000")
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

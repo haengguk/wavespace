@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services.jobs;
 
+import io.github.haengguk.wavespace.config.CatalogExpandProperties;
 import io.github.haengguk.wavespace.config.CatalogSyncProperties;
 import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.config.ConcertSyncProperties;
@@ -28,6 +29,7 @@ public class JobSchedules {
     private static final ZoneId CLEANUP_ZONE = ZoneId.of("Asia/Seoul");
     private static final String CATALOG_OFF = "이 서버에서는 카탈로그 동기화가 꺼져 있습니다(app.catalog.sync.enabled).";
     private static final String RELEASES_OFF = "이 서버에서는 신보 수집이 꺼져 있습니다(app.catalog.releases.enabled).";
+    private static final String EXPAND_OFF = "이 서버에서는 곡 풀 확장이 꺼져 있습니다(app.catalog.expand.enabled).";
     private static final String CONCERT_OFF = "이 서버에서는 공연 동기화가 꺼져 있습니다(app.concert.sync.enabled).";
     private static final String MEDIA_OFF = "이 서버에서는 사진 저장소가 꺼져 있습니다(app.media.enabled).";
     private static final String WEEKLY_DIG_OFF = "이 서버에서는 주간 디깅 배치가 꺼져 있습니다(app.dig.weekly.enabled).";
@@ -97,6 +99,7 @@ public class JobSchedules {
             ReleaseSyncProperties releases,
             ConcertSyncProperties concert,
             DigPoolProperties dig,
+            CatalogExpandProperties expand,
             DigWeeklyProperties weeklyDig,
             TasteProperties taste,
             MediaProperties media,
@@ -112,6 +115,8 @@ public class JobSchedules {
                 catalogOff != null ? catalogOff : releases.enabled() ? null : RELEASES_OFF));
         schedules.put(Job.ARTIST_IMAGE_SYNC, JobSchedule.of(catalog.artistImageCron(), catalogZone, catalogOff));
         schedules.put(Job.DIG_POOL_SYNC, JobSchedule.of(dig.cron(), catalogZone, catalogOff));
+        schedules.put(Job.CATALOG_EXPAND, JobSchedule.of(expand.cron(), catalogZone,
+                catalogOff != null ? catalogOff : expand.enabled() ? null : EXPAND_OFF));
         schedules.put(Job.CONCERT_SYNC, JobSchedule.of(concert.cron(), ZoneId.of(concert.zone()),
                 concert.enabled() ? null : CONCERT_OFF));
         // WeeklyDigJob의 @Scheduled zone과 같은 서비스 시간대

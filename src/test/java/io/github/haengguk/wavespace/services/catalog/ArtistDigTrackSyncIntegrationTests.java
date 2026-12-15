@@ -275,6 +275,36 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
+    void 이어진_30명까지_모으되_앞의_10명을_먼저_보고_화면에서_부른_수집은_10명에서_멈춘다() {
+        long seed = registered("연결 많은 가수");
+        List<Long> linked = new ArrayList<>();
+        for (int position = 1; position <= 14; position++) {
+            long similar = registered("이어진 가수 " + position);
+            link(seed, similar, position);
+            linked.add(similar);
+        }
+        collectedAt(seed, "2026-12-01");
+        // 앞쪽에서 이미 한 번 본 아티스트도 처음 보는 뒤쪽 아티스트보다 먼저
+        jdbc.update("UPDATE artists SET dig_status = 'NONE', dig_checked_at = DATE '2026-01-01' WHERE itunes_artist_id = ?",
+                linked.get(9));
+        List<Long> expected = new ArrayList<>(linked.subList(0, 9));
+        expected.add(linked.get(9));
+        expected.addAll(linked.subList(10, 13));
+
+        assertThat(poolRepository.findDueArtistIds(List.of(artistId(seed)), 10, 13,
+                LocalDateTime.of(2026, 11, 20, 0, 0), LocalDateTime.of(2026, 11, 20, 0, 0), 60))
+                .containsExactlyElementsOf(expected.stream().map(this::artistId).toList());
+
+        syncService.collectForSeed(seed, "연결 많은 가수");
+        verify(itunesClient).lookupArtistTopTracks(expected.subList(0, 10), null);
+        syncService.collectForSeed(seed, "연결 많은 가수");
+        verify(itunesClient, times(1)).lookupArtistTopTracks(anyList(), isNull());
+
+        syncService.collectInBackground(seed, "연결 많은 가수", () -> false);
+        verify(itunesClient).lookupArtistTopTracks(linked.subList(10, 14), null);
+    }
+
+    @Test
     void 대표곡을_모을_때_앨범_저작권_표기에서_레이블과_유통사를_읽고_대체_출처_이웃의_대표곡도_모은다() {
         long seed = registered("레이블 가수");
         long neighbor = registered("이웃 가수");
