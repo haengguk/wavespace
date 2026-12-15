@@ -49,7 +49,7 @@ export default function ListenDialog({ type, itunesId, targetTitle, listen = nul
         <DialogShell
             ref={dialogRef}
             variant="sheet"
-            preventClose={submitting}
+            preventClose={status === 'loading'}
             onClose={onClose}
             aria-labelledby="listen-dialog-title"
         >
