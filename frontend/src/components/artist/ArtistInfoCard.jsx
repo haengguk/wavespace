@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { artistSubjectPath } from '../../utils/reviewSubject'
 import {
-    AppleMusicLink, ArtistPhotoCredit, Card, ErrorNotice, InfoGrid, PreviewCredit, RatingHistogram, Skeleton,
+    ArtistPhotoCredit, Card, ErrorNotice, InfoGrid, ListenLinks, PreviewCredit, RatingHistogram, Skeleton,
 } from '../ui'
 
 const MEMBER_PREVIEW = 6
@@ -102,7 +102,7 @@ function artistInfoItems(info, itunes) {
 // 아티스트 사이드의 정보 카드: 별점 분포 → 정보 행 → 듣는 곳과 출처.
 // info: 프로필의 위키데이터 정보(없으면 iTunes 행만), itunesItems: 장르·첫 발매·앨범 행,
 // unavailable: iTunes 아티스트 ID를 확인하지 못해 분포를 그릴 수 없는 상태
-export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, info, itunesItems, artistId, preview, media }) {
+export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, info, itunesItems, artistName, artistId, preview, media }) {
     return (
         <section aria-labelledby="artist-info-heading">
             <Card>
@@ -117,7 +117,7 @@ export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, in
                 <InfoGrid items={artistInfoItems(info, itunesItems)} single className={unavailable ? 'text-sm' : 'mt-3 text-sm'} />
                 {/* 듣는 곳과 출처는 카드 맨 아래 한 묶음. 정보 행마다 아래 선이 있어 마지막 행의 선이 구분선 */}
                 <div className="mt-2 flex flex-col items-start gap-1">
-                    <AppleMusicLink href={artistId ? `https://music.apple.com/kr/artist/${artistId}` : null} />
+                    <ListenLinks appleMusicUrl={artistId ? `https://music.apple.com/kr/artist/${artistId}` : null} artist={artistName} />
                     {preview && <PreviewCredit />}
                     <ArtistPhotoCredit image={media.photo} banner={media.banner} />
                 </div>

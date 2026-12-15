@@ -23,7 +23,6 @@ import { isCanceled, useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import {
     ActionSheet,
-    AppleMusicLink,
     AvatarStack,
     BackButton,
     Button,
@@ -32,6 +31,7 @@ import {
     EmptyState,
     ErrorNotice,
     InfoGrid,
+    ListenLinks,
     NowPlayingBars,
     RatingStars,
     PreviewCredit,
@@ -1074,7 +1074,7 @@ export default function SongDetailPage() {
                                     ]}
                                 />
                                 <div className="mt-5 flex flex-col items-start gap-1">
-                                    <AppleMusicLink href={songInfo.storeUrl} />
+                                    <ListenLinks appleMusicUrl={songInfo.storeUrl} artist={songInfo.artistName} title={songInfo.trackName} />
                                     {previewUrl && albumQueue.length === 0 && <PreviewCredit />}
                                 </div>
                                 {actionError?.key === 'panel' && <ErrorNotice className="mt-2">{actionError.message}</ErrorNotice>}
@@ -1186,7 +1186,7 @@ export default function SongDetailPage() {
                     items={moreItems}
                     footer={(
                         <>
-                            <AppleMusicLink href={songInfo.storeUrl} />
+                            <ListenLinks appleMusicUrl={songInfo.storeUrl} artist={songInfo.artistName} title={songInfo.trackName} />
                             {actionError?.key === 'panel' && <ErrorNotice>{actionError.message}</ErrorNotice>}
                         </>
                     )}

@@ -14,7 +14,6 @@ import { rateLoginState } from '../utils/resumeRating'
 import {
     ActionSheet,
     AvatarStack,
-    AppleMusicLink,
     BackButton,
     Button,
     Card,
@@ -23,6 +22,7 @@ import {
     EmptyState,
     ErrorNotice,
     InfoGrid,
+    ListenLinks,
     NowPlayingBars,
     RatingHistogram,
     RatingStars,
@@ -684,7 +684,7 @@ export default function AlbumDetailPage() {
                                     ]}
                                 />
                                 <div className="mt-5 flex flex-col items-start gap-1">
-                                    <AppleMusicLink href={data.storeUrl} />
+                                    <ListenLinks appleMusicUrl={data.storeUrl} artist={data.artist} title={releaseName.title} />
                                 </div>
                                 {actionError?.key === 'panel' && <ErrorNotice className="mt-2">{actionError.message}</ErrorNotice>}
                             </section>
@@ -769,7 +769,7 @@ export default function AlbumDetailPage() {
                     items={moreItems}
                     footer={(
                         <>
-                            <AppleMusicLink href={data.storeUrl} />
+                            <ListenLinks appleMusicUrl={data.storeUrl} artist={data.artist} title={releaseName.title} />
                             {actionError?.key === 'panel' && <ErrorNotice>{actionError.message}</ErrorNotice>}
                         </>
                     )}

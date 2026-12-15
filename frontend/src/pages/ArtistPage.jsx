@@ -475,6 +475,7 @@ function ArtistContent({ artistName, artistId }) {
                                             unavailable={ratingUnavailable}
                                             info={profile?.info}
                                             itunesItems={info}
+                                            artistName={artistName}
                                             artistId={ratingArtistId}
                                             preview={preview}
                                             media={media}

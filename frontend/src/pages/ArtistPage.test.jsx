@@ -383,7 +383,7 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(within(card).getByRole('link', { name: /example\.com/ })).toHaveAttribute('href', 'https://www.example.com/home')
         expect(within(card).getByRole('link', { name: /Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/group.official/')
         expect(within(card).getByRole('link', { name: /^X/ })).toHaveAttribute('href', 'https://x.com/group_x')
-        expect(within(card).queryByRole('link', { name: /YouTube/ })).toBeNull()
+        expect(within(card).queryByRole('link', { name: /^YouTube(?! Music)/ })).toBeNull()
         expect(within(card).getByRole('link', { name: /Wikidata/ })).toHaveAttribute('href', 'https://www.wikidata.org/wiki/Q42')
     })
 
