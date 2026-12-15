@@ -36,7 +36,7 @@ function ProfilePreview({ me, bio, compact }) {
                 </p>
                 {/* 휴대폰은 입력칸이 첫 화면에 들도록 최애 칸 생략 */}
                 <div className={`mt-4 hidden border-t border-mb-border pt-4 ${compact ? '' : 'sm:block'}`}>
-                    <p className="text-sm font-semibold text-mb-text-2">최애 4곡</p>
+                    <p className="text-sm font-semibold text-mb-text-2">최애</p>
                     <ul aria-hidden="true" className="mt-2.5 grid grid-cols-4 gap-2">
                         {Array.from({ length: PICK_SLOTS }, (_, index) => (
                             <li key={index} className="flex aspect-square items-center justify-center rounded-lg bg-mb-surface-2 text-mb-text-2">
