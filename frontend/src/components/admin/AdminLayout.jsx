@@ -90,7 +90,7 @@ export default function AdminLayout() {
     }, [])
 
     return (
-        <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-4 md:px-6 md:pt-6">
+        <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-4 md:px-10 md:pt-6">
             <nav aria-label="관리 메뉴">
                 <ul
                     ref={listRef}

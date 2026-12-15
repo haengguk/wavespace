@@ -2,7 +2,7 @@
 // 768px 이상은 머리 아래 화면 높이 안에서 세로 가운데보다 조금 위(아래 여백이 더 큼), 긴 폼은 위에서부터 그대로
 export default function AuthCard({ title, icon: Icon, children, footer }) {
     return (
-        <div className="mx-auto flex max-w-[432px] flex-col px-4 pb-16 pt-8 sm:pt-14 md:min-h-[calc(100svh-4rem)] md:justify-center md:pb-[14vh] md:pt-12">
+        <div className="mx-auto flex max-w-[440px] flex-col px-5 pb-16 pt-8 sm:pt-14 md:min-h-[calc(100svh-4rem)] md:justify-center md:pb-[14vh] md:pt-12">
             <div>
                 {Icon && (
                     <span aria-hidden="true" className="mb-5 flex h-10 w-10 items-center justify-center rounded-full bg-mb-surface-2 text-mb-text">

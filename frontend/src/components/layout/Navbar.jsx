@@ -83,7 +83,7 @@ function SearchTrigger({ onOpen }) {
             onFocus={preloadCommandPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="hidden h-11 w-[210px] items-center gap-2 rounded-xl bg-mb-surface-2 px-3.5 text-left text-body text-mb-text-2 transition-colors hover:bg-mb-surface-3 hover:text-mb-text lg:flex xl:w-[280px]"
+            className="hidden h-11 w-[196px] items-center gap-2 rounded-xl bg-mb-surface-2 px-3.5 text-left text-body text-mb-text-2 transition-colors hover:bg-mb-surface-3 hover:text-mb-text lg:flex xl:w-[248px]"
         >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate">음악, 회원, 리스트 검색</span>
@@ -228,7 +228,7 @@ export default function Navbar() {
     if (pending || isAuthPath(location.pathname)) {
         return (
             <header className="mb-glass sticky top-0 z-50 border-b border-mb-border">
-                <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:px-6">
+                <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5 md:px-10">
                     <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded" aria-label={`${SITE_NAME} 홈`}>
                         <BrandLogo height={28} alt="" busy={pageBusy} />
                     </Link>
@@ -249,7 +249,7 @@ export default function Navbar() {
             style={onCover ? coverBarStyle(coverHead.tone) : undefined}
             data-slow={coverHead.slow || undefined}
         >
-            <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 md:px-6">
+            <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-5 md:px-10">
                 <Link to="/" onClick={closeSheetImmediate} className="inline-flex h-11 shrink-0 items-center rounded lg:mr-2" aria-label={`${SITE_NAME} 홈`}>
                     <BrandLogo height={24} alt="" busy={pageBusy} className="sm:hidden" />
                     <BrandLogo height={28} alt="" busy={pageBusy} className="hidden sm:flex" />
@@ -304,8 +304,8 @@ export default function Navbar() {
                                 <Avatar name={user.username} path={user.avatarPath} size={32} />
                                 {/* 관리 링크가 메뉴 안으로 들어가 처리 대기 수는 아바타 옆 배지로 */}
                                 {isAdmin && <CountBadge count={pendingReports} className="absolute left-7 top-0.5" />}
-                                {/* 1280px 미만은 검색칸·메뉴 링크·평가·알림 단추로 자리가 차 이름 길이만큼 헤더가 넘칠 수 있어 아바타만 */}
-                                <span className="hidden text-title font-semibold text-mb-text xl:inline">{user.username}</span>
+                                {/* 1280px 미만은 검색칸·메뉴 링크·평가·알림 단추로 자리가 차 아바타만. 그 이상도 긴 이름이 머리를 넘기지 않게 말줄임 */}
+                                <span className="hidden max-w-[104px] truncate text-title font-semibold text-mb-text xl:block">{user.username}</span>
                             </button>
                             {(userMenuOpen || userMenuClosing) && (
                                 <div

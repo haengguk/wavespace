@@ -97,7 +97,7 @@ export default function ProfileEditPage() {
     }, [loaded, focusTarget])
 
     return (
-        <div className="mx-auto max-w-[920px] px-4 pb-16 pt-6 md:px-6">
+        <div className="mx-auto max-w-[920px] px-5 pb-16 pt-6 md:px-10">
             {/* 제목 아래 선은 머리가 가짐. 불러오기 오류 화면에서도 같은 자리에 남도록 첫 칸은 위 선 없음 */}
             <header className="border-b border-mb-border pb-8">
                 <BackButton to="/profile" label="내 프로필" />

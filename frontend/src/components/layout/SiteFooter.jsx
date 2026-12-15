@@ -48,7 +48,7 @@ export default function SiteFooter() {
     return (
         <footer className="border-t border-mb-border">
             {/* 1024px 미만은 하단 탭 막대가 바로 밑에 붙으므로 마지막 줄과의 사이 여유 확보 */}
-            <div className="mx-auto grid max-w-[1200px] grid-cols-[auto_minmax(0,1fr)] gap-y-1.5 px-4 pb-14 pt-4 text-[11px] leading-4 text-mb-text-2 md:block md:px-6 md:pt-5 md:text-xs md:leading-5 lg:pb-6">
+            <div className="mx-auto grid max-w-[1200px] grid-cols-[auto_minmax(0,1fr)] gap-y-1.5 px-5 pb-14 pt-4 text-[11px] leading-4 text-mb-text-2 md:block md:px-10 md:pt-5 md:text-xs md:leading-5 lg:pb-6">
                 <p>&copy; 2026 <span className="font-semibold text-mb-text">{SITE_NAME}</span></p>
                 <p className="col-span-2 row-start-2 md:mt-1 md:break-keep">
                     {NOTICES.map((notice, index) => (

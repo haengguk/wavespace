@@ -17,7 +17,7 @@ import { logError } from '../utils/logError'
 import { mediaEnabled, mediaUrl } from '../utils/media'
 
 const ICON_BUTTON = 'mb-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
-const SHELL = 'mx-auto max-w-[1200px] px-4 pb-8 md:px-6 md:pb-16'
+const SHELL = 'mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16'
 const MAX_ITEMS = 100
 const MAX_TITLE = 100
 const MAX_DESCRIPTION = 1000
@@ -473,7 +473,7 @@ function ListEditor({ listId }) {
     return (
         <div className={`${SHELL} pt-0 lg:pt-4`}>
             {/* 모바일(<lg)에서는 항목이 길어도 언제든 저장할 수 있도록 상단 고정 막대 제공 */}
-            <div data-scroll-inset="list-bar" className="sticky top-16 z-30 -mx-4 mb-3 flex items-center justify-between gap-2 border-b border-mb-border bg-mb-bg px-4 py-2 lg:hidden">
+            <div data-scroll-inset="list-bar" className="sticky top-16 z-30 -mx-5 mb-3 flex items-center justify-between gap-2 border-b border-mb-border bg-mb-bg px-5 py-2 md:-mx-10 md:px-10 lg:hidden">
                 <BackButton to={backTo} label={listId ? '리스트로 돌아가기' : '리스트'} />
                 <SubmitButton
                     form="list-editor-form"
