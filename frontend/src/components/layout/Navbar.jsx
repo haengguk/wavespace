@@ -219,8 +219,9 @@ export default function Navbar() {
 
     // 온보딩은 자기 머리(로고 · 나중에 하기)를 씀. 검색·메뉴로 흐름을 벗어나지 않도록 전역 머리 숨김
     if (location.pathname.startsWith('/welcome')) return null
-    // 비로그인 첫 화면(브랜드 랜딩)은 앵커 링크와 가입 단추만 있는 자기 머리를 씀
-    if (showsBrandLanding(location.pathname, { user, loading, status })) return null
+    const palette = paletteOpen && <LazyCommandPalette onClose={() => setPaletteOpen(false)} />
+    // 비로그인 첫 화면(브랜드 랜딩)은 앵커 링크와 가입 단추만 있는 자기 머리를 씀. 검색칸·검색 단추 없이 단축키로만 검색 창을 엶
+    if (showsBrandLanding(location.pathname, { user, loading, status })) return palette
 
     // 이메일 인증 전에는 대기 화면 밖으로 이어지는 메뉴를 감추고 로고와 로그아웃만 남김.
     // 로그인·가입 흐름도 같은 머리에 로고만(검색·메뉴·중복 로그인 단추 없음)
@@ -391,7 +392,7 @@ export default function Navbar() {
                 </div>
             </div>
 
-            {paletteOpen && <LazyCommandPalette onClose={() => setPaletteOpen(false)} />}
+            {palette}
             {reviewOpen && (
                 <Suspense fallback={null}>
                     <QuickReviewDialog onClose={() => setReviewOpen(false)} />

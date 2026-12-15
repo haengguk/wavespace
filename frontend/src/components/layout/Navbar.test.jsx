@@ -1,11 +1,13 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
+import { openSearchPalette } from '../../utils/searchPalette'
 import { expectsSession } from '../../utils/sessionHint'
 import Navbar from './Navbar'
 
 vi.mock('../../hooks/useUnreadCount', () => ({ default: () => 0 }))
 vi.mock('../../hooks/useAdminPendingCount', () => ({ default: () => 0 }))
+vi.mock('../../hooks/useApiData', () => ({ useApiData: () => ({ data: null, state: 'error' }) }))
 vi.mock('../../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
 
 describe('Navbar', () => {
@@ -14,6 +16,32 @@ describe('Navbar', () => {
 
         expect(screen.queryByRole('banner')).toBeNull()
         expect(screen.queryByRole('link')).toBeNull()
+    })
+
+    it('랜딩에는 검색칸·검색 단추 없이 Ctrl K와 / 요청으로만 검색 창을 엶', async () => {
+        const { events } = renderWithProviders(<Navbar />, { route: '/' })
+        expect(screen.queryByRole('button')).toBeNull()
+
+        await events.keyboard('{Control>}k{/Control}')
+        // 검색 창을 받는 동안의 대체 입력칸이 아니라 검색 창이 뜰 때까지
+        expect(await screen.findByRole('combobox')).toHaveFocus()
+        expect(screen.queryByRole('banner')).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: /검색 닫기/ }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+        act(() => openSearchPalette())
+        expect(screen.getByRole('combobox')).toBeInTheDocument()
+    })
+
+    it('인증 화면과 온보딩에서는 단축키로도 검색 창을 열지 않음', async () => {
+        for (const route of ['/login', '/welcome/1']) {
+            const { events, unmount } = renderWithProviders(<Navbar />, { route })
+            await events.keyboard('{Control>}k{/Control}')
+            act(() => openSearchPalette())
+            expect(screen.queryByRole('dialog')).toBeNull()
+            unmount()
+        }
     })
 
     it('같은 첫 화면이라도 로그인했거나 세션 복구를 기다리는 기기는 전역 머리 유지', () => {
