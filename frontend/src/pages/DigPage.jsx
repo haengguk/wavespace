@@ -90,7 +90,7 @@ export default function DigPage() {
             data-quick={quick || undefined}
         >
             {/* 탭·카드·목록이 같은 400px 한 열 */}
-            <div className="mx-auto box-content max-w-[400px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6">
+            <div className="mx-auto box-content max-w-[400px] px-4 pb-8 pt-2 md:px-6 md:pb-16 md:pt-6 [@media(max-height:500px)]:pt-0">
                 {/* 로그인 후에는 첫 탭 이름이 같은 제목 역할. 노트북 높이에서도 카드와 버튼이 한 화면에 들어오도록 제목 줄 생략 */}
                 <h1 className={`text-headline font-bold leading-tight text-mb-text sm:text-display-sm ${user ? 'sr-only' : ''}`}>디깅</h1>
                 {user && (
@@ -103,7 +103,7 @@ export default function DigPage() {
                         items={TAB_ITEMS}
                     />
                 )}
-                <div {...(user ? tabPanelProps('dig', tab) : {})} className="mt-3 md:mt-5">
+                <div {...(user ? tabPanelProps('dig', tab) : {})} className="mt-3 md:mt-5 [@media(max-height:500px)]:mt-2">
                     {content}
                 </div>
             </div>
