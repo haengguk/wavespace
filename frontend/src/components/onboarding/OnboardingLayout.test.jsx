@@ -28,6 +28,20 @@ describe('OnboardingLayout', () => {
         expect(container.firstChild.className).toContain('pb-[calc(88px+env(safe-area-inset-bottom))]')
     })
 
+    it('진행을 글자로도 보이되 낭독기에는 단계 문구 한 번만 읽힘', () => {
+        renderLayout()
+
+        expect(screen.getByText('2 / 6')).toHaveAttribute('aria-hidden', 'true')
+        expect(screen.getAllByText('6단계 중 2단계')).toHaveLength(1)
+    })
+
+    it('선호 장르만 고치러 왔으면 진행 표시 없음', () => {
+        renderLayout({ step: 3, singleStep: true })
+
+        expect(screen.queryByText('3 / 6')).toBeNull()
+        expect(screen.queryByRole('list', { name: '온보딩 진행' })).toBeNull()
+    })
+
     // 하단 고정 막대가 Tab 초점을 가리지 않도록 index.css가 막대 높이(오류가 있으면 오류 두 줄까지)만큼 스크롤 여백 추가
     it('하단 고정 막대에 스크롤 여백 표시를 두고 오류가 있을 때를 구분', () => {
         const { rerender } = renderLayout()
