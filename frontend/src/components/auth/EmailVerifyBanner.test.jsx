@@ -19,7 +19,10 @@ describe('EmailVerifyBanner', () => {
     it('이메일이 없으면 등록, 미인증이면 인증을 권하고 닫으면 다시 그려도 숨김', async () => {
         const { events, unmount } = renderWithProviders(<EmailVerifyBanner email={null} verified={false} />, ME)
         expect(screen.getByText('이메일을 등록하면 비밀번호를 잊어도 다시 설정할 수 있습니다.')).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: '이메일 등록' })).toHaveAttribute('href', '/profile/edit')
+        const register = screen.getByRole('link', { name: '이메일 등록' })
+        expect(register).toHaveAttribute('href', '/profile/edit')
+        // 배너의 유일한 할 일이라 글자만이 아니라 채움 있는 보조 단추
+        expect(register).toHaveClass('bg-mb-surface-2', 'text-mb-text')
 
         await events.click(screen.getByRole('button', { name: /^안내 닫기/ }))
         expect(screen.queryByText(/비밀번호를 잊어도/)).toBeNull()
@@ -32,6 +35,16 @@ describe('EmailVerifyBanner', () => {
         localStorage.clear()
         renderBanner()
         expect(screen.getByText('이메일을 인증하면 비밀번호를 잊어도 다시 설정할 수 있습니다.')).toBeInTheDocument()
+    })
+
+    it('프로필 화면에서는 설정으로 이동하지 않고 같은 모양의 단추로 받은 동작을 실행', async () => {
+        const onRegister = vi.fn()
+        const { events } = renderWithProviders(<EmailVerifyBanner email={null} verified={false} onRegister={onRegister} />, ME)
+
+        const register = screen.getByRole('button', { name: '이메일 등록' })
+        expect(register).toHaveClass('bg-mb-surface-2', 'text-mb-text')
+        await events.click(register)
+        expect(onRegister).toHaveBeenCalledTimes(1)
     })
 
     it('다시 보내면 대기 동안 단추를 잠그고 남은 시간을 띠 안에 알림', async () => {
