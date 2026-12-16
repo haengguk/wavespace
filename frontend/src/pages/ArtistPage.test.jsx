@@ -327,6 +327,14 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(await head.findByRole('button', { name: '나중에 듣기' })).toBeEnabled()
     })
 
+    it('휴대폰에서 볼 짧은 이름이 둥근 단추마다 있음', async () => {
+        mockApi()
+        renderArtist('가수 이름표')
+        const head = await headActions()
+
+        expect(['리스트에 담기', '나중에 듣기', '동작 더 보기'].map((name) => head.getByRole('button', { name }).textContent)).toEqual(['리스트', '나중에', '더 보기'])
+    })
+
     it('비로그인으로 나중에 듣기·리스트에 담기를 누르면 로그인 화면으로 보냄', async () => {
         mockApi()
         const { events, getLocation } = renderArtist('가수 열')

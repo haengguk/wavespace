@@ -904,6 +904,7 @@ export default function SongDetailPage() {
                                 <RoundButton
                                     tone="cover"
                                     label={isUnsavedSong ? '리뷰를 남기면 좋아요를 쓸 수 있습니다' : `좋아요 ${likeCount}`}
+                                    caption="좋아요"
                                     pressed={isUnsavedSong ? undefined : status.liked}
                                     aria-disabled={isUnsavedSong || undefined}
                                     disabled={songLoadError || statusPending}
@@ -911,19 +912,20 @@ export default function SongDetailPage() {
                                 >
                                     <LikeIcon icon={Heart} liked={status.liked} />
                                 </RoundButton>
-                                <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog}>
+                                <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog}>
                                     <ListPlus aria-hidden="true" />
                                 </RoundButton>
                                 <RoundButton
                                     tone="cover"
                                     label={status.listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                                    caption="나중에"
                                     active={status.listenLater}
                                     disabled={songLoadError || statusPending}
                                     onClick={guarded(handleToggleListenLater)}
                                 >
                                     <Clock aria-hidden="true" />
                                 </RoundButton>
-                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
+                                <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
                                     <MoreHorizontal aria-hidden="true" />
                                 </RoundButton>
                             </>

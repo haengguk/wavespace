@@ -812,6 +812,18 @@ describe('SongDetailPage 머리 자리', () => {
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Yellow 미리듣기' })).toBeNull())
     })
 
+    it('휴대폰에서 볼 짧은 이름이 둥근 단추마다 있고 단추 이름에 들어 있음', async () => {
+        mockSongApi()
+        renderSong()
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+
+        const captions = [['좋아요 5', '좋아요'], ['리스트에 담기', '리스트'], ['나중에 듣기', '나중에'], ['동작 더 보기', '더 보기']]
+        captions.forEach(([name, caption]) => {
+            expect(screen.getByRole('button', { name })).toHaveTextContent(caption)
+            expect(name).toContain(caption)
+        })
+    })
+
     it('평점이 오기 전에도 평점 줄의 높이를 잡아 둠', async () => {
         const ratings = deferred()
         mockSongApi({ '/api/songs/42/ratings': ratings.promise })

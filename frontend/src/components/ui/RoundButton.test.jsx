@@ -56,6 +56,25 @@ describe('RoundButton', () => {
         expect(tipOf(button)).not.toHaveAttribute('data-open')
     })
 
+    it('caption은 768px 미만에서만 단추 안 아이콘 아래에 보이고, 단추 이름은 label 그대로', async () => {
+        const onClick = vi.fn()
+        render(<RoundButton label="나중에 듣기 해제" caption="나중에" tone="cover" active onClick={onClick}><Heart /></RoundButton>)
+        const button = screen.getByRole('button', { name: '나중에 듣기 해제' })
+        const caption = screen.getByText('나중에')
+
+        expect(button).toContainElement(caption)
+        expect(button.getAttribute('aria-label')).toContain(caption.textContent)
+        expect(caption).toHaveAttribute('aria-hidden', 'true')
+        expect(caption).toHaveClass('md:hidden', 'text-sm', 'text-mb-on-cover')
+        fireEvent.click(caption)
+        expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('caption이 없으면 아이콘만 둠', () => {
+        render(<RoundButton label="링크 복사" tone="cover"><Heart /></RoundButton>)
+        expect(screen.getByRole('button', { name: '링크 복사' })).toHaveTextContent('')
+    })
+
     it('색 머리 안에서는 머리 버튼 색으로 툴팁을 그림', () => {
         render(<RoundButton label="좋아요" tone="cover"><Heart /></RoundButton>)
         const tip = tipOf(screen.getByRole('button', { name: '좋아요' }))

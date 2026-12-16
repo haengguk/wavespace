@@ -541,19 +541,20 @@ export default function AlbumDetailPage() {
                     <HeadActionRow
                         tools={(
                             <>
-                                <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog}>
+                                <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog}>
                                     <ListPlus aria-hidden="true" />
                                 </RoundButton>
                                 <RoundButton
                                     tone="cover"
                                     label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                                    caption="나중에"
                                     active={listenLater}
                                     disabled={listenLaterBusy || statusPending}
                                     onClick={handleToggleListenLater}
                                 >
                                     <Clock aria-hidden="true" />
                                 </RoundButton>
-                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
+                                <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
                                     <MoreHorizontal aria-hidden="true" />
                                 </RoundButton>
                             </>
