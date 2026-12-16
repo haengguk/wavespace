@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import useCoverTone from '../../hooks/useCoverTone'
 import { clearCoverHead, coverScopeStyle, setCoverHead } from './coverHeadStore'
 
@@ -12,8 +12,19 @@ export default function CoverHead({ cover, tone: fixedTone, underBar = false, cl
     const { tone: coverTone } = useCoverTone(fixedTone ? null : cover)
     const tone = fixedTone ?? coverTone
     const owner = useId()
+    const sectionRef = useRef(null)
     const topRef = useRef(null)
     const endRef = useRef(null)
+
+    // 사진이 붙으면 바탕은 전환 없이 바로 어두워지므로, 안쪽 단추도 이전 글자색에서 서서히 넘어오지 않게 그 순간만 전환을 끔.
+    // 끈 채로 바뀐 색을 한 번 계산시킨 뒤 되돌려 hover 전환은 유지
+    useLayoutEffect(() => {
+        if (!underBar) return
+        const section = sectionRef.current
+        section.dataset.snap = ''
+        void section.offsetWidth
+        delete section.dataset.snap
+    }, [underBar])
 
     useEffect(() => {
         setCoverHead(owner, { tone })
@@ -46,7 +57,7 @@ export default function CoverHead({ cover, tone: fixedTone, underBar = false, cl
     }, [owner])
 
     return (
-        <section className={`mb-cover-head relative ${underBar ? 'mb-under-bar' : ''} ${className}`} style={coverScopeStyle(tone)} data-tone={tone.tone} {...rest}>
+        <section ref={sectionRef} className={`mb-cover-head relative ${underBar ? 'mb-under-bar' : ''} ${className}`} style={coverScopeStyle(tone)} data-tone={tone.tone} {...rest}>
             {underBar && <span ref={topRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-[65px] h-4" />}
             {children}
             <span ref={endRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px" />
