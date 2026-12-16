@@ -338,6 +338,37 @@ describe('CommandPalette', () => {
             expect(screen.queryByRole('group', { name: '앨범' })).toBeNull()
         })
 
+        it('평가가 없는 곡·앨범은 iTunes 검색 맨 앞이 아니면 올리지 않아 첫 줄과 Enter가 앨범 묶음 그대로', async () => {
+            const night = {
+                ...KARMA,
+                query: '밤편지',
+                albums: [
+                    { ...KARMA.albums[0], title: 'Through the Night - Single', sub: 'IU · 2017' },
+                    { ...KARMA.albums[1], title: '밤편지 - Single', sub: 'EL · 2021' },
+                ],
+                songs: [
+                    { ...KARMA.songs[0], key: 't6', title: 'Through the Night', artist: 'IU' },
+                    { ...KARMA.songs[0], key: 't7', to: '/songs/7', title: '밤편지', artist: '피아노 가이' },
+                ],
+            }
+            const { events, getLocation, unmount } = await search(night)
+            expect(groupNames()).toEqual(['앨범', '곡', '아티스트', '더 보기'])
+            expect(activeOption()).toHaveTextContent('Through the Night - SingleIU · 2017')
+            await events.keyboard('{Enter}')
+            expect(getLocation().pathname).toBe('/albums/1')
+            unmount()
+
+            // 평가가 하나라도 있으면 맨 앞이 아니어도 올림
+            await search({ ...night, songs: [night.songs[0], { ...night.songs[1], raw: { reviewCount: 1 } }] })
+            expect(best().map((option) => option.textContent)).toEqual(['밤편지곡 · 피아노 가이'])
+        })
+
+        it('서비스에 있는 곡은 평가가 없어도 같은 제목의 iTunes 곡보다 먼저 올림', async () => {
+            await search({ ...KARMA, songs: [{ ...KARMA.songs[1], raw: { reviewCount: 0 } }, KARMA.songs[0]] })
+
+            expect(best().map((option) => option.textContent)).toEqual(['Karma Police곡 · Radiohead'])
+        })
+
         it('이름이 같은 아티스트가 있거나 제목이 일부만 같으면 올리지 않고, 새 결과가 오기 전의 입력과는 비교하지 않음', async () => {
             const { unmount } = await search({ ...KARMA, artists: ['Karma Police'] })
             expect(groupNames()).toEqual(['아티스트', '앨범', '곡', '더 보기'])
