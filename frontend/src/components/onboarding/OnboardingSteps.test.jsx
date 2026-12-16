@@ -92,6 +92,42 @@ describe('온보딩 단계', () => {
         expect(onLeave).toHaveBeenCalledWith('/lists')
     })
 
+    it('마무리 화면의 평가 수는 평가 단계와 같은 전체 곡 수이고, 표지만 다섯 장까지 겹쳐 보임', async () => {
+        const song = (id, extra = {}) => ({ id, rating: 4, songItunesTrackId: id, songImageUrl: `https://img.test/${id}/100x100bb.jpg`, ...extra })
+        const reviews = [
+            ...[1, 2, 3, 4, 5, 6].map((id) => song(id)),
+            song(7, { songImageUrl: null }),
+            song(8, { id: 80 }),
+            song(8, { id: 81 }),
+            song(9, { rating: 0 }),
+            { id: 90, rating: 5, albumItunesCollectionId: 900, songItunesTrackId: null, songImageUrl: null },
+        ]
+        api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/genres') ? GENRES : url === '/api/users/me/reviews' ? reviews : { content: [], last: true } }))
+
+        const { container, unmount } = renderWithProviders(<StepTour me={me} onLeave={vi.fn()} />)
+        expect(await screen.findByText('8곡 평가')).toBeInTheDocument()
+        expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([1, 2, 3, 4, 5].map((id) => `https://img.test/${id}/300x300bb.jpg`))
+        unmount()
+
+        renderWithProviders(<StepRate me={me} />)
+        expect(await screen.findByText(/^8곡 평가함/)).toBeInTheDocument()
+    })
+
+    it('커버가 있는 곡이 없어도 평가 수는 보이고, 평가가 없으면 묶음 자체가 없음', async () => {
+        let reviews = [{ id: 1, rating: 3.5, songItunesTrackId: 11, songImageUrl: null }]
+        api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/genres') ? GENRES : url === '/api/users/me/reviews' ? reviews : { content: [] } }))
+        const { container, unmount } = renderWithProviders(<StepTour me={me} onLeave={vi.fn()} />)
+
+        expect(await screen.findByText('1곡 평가')).toBeInTheDocument()
+        expect(container.querySelector('img')).toBeNull()
+        unmount()
+
+        reviews = []
+        renderWithProviders(<StepTour me={me} onLeave={vi.fn()} />)
+        await screen.findByRole('list', { name: '고른 장르' })
+        expect(screen.queryByText(/곡 평가$/)).not.toBeInTheDocument()
+    })
+
     it('첫 평가는 세 곡까지 게이지를 채우고 다 채우면 완료로 알림', async () => {
         const rated = [1, 2, 3].map((id) => ({ id, rating: 4, songItunesTrackId: id }))
         api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/users/me/reviews') ? rated : { content: [], last: true } }))

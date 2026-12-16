@@ -16,6 +16,11 @@ const SAMPLE_LIST = { title: '출근길에 듣는 브릿팝', count: 12 }
 
 const big = (url) => url?.replace('100x100', '300x300')
 
+// 첫 평가 단계(StepRate)의 'N곡 평가함'과 같은 기준: 별점이 있는 곡 평가를 곡마다 한 번
+const ratedSongs = (reviews) => [...new Map(
+    reviews.filter((review) => review.songItunesTrackId).map((review) => [review.songItunesTrackId, review]),
+).values()].filter((review) => review.rating > 0)
+
 // 그림 칸(장식, 읽지 않음) 아래에 기능 이름·설명과 이동 단추. 이동하면 온보딩을 마치고 그 화면으로
 function BentoCard({ title, description, linkLabel, to, onLeave, tint, className = '', children }) {
     return (
@@ -138,6 +143,7 @@ function ListShowcase({ covers }) {
 // 방금 고른 장르 칩과 평가한 곡 표지를 엮은 완료 묶음
 function PersonalSummary({ genres, mine }) {
     if (genres.length === 0 && mine.length === 0) return null
+    const covers = mine.filter((review) => review.songImageUrl).slice(0, MAX_MINE)
     return (
         <div className="space-y-4">
             {genres.length > 0 && (
@@ -155,13 +161,15 @@ function PersonalSummary({ genres, mine }) {
             )}
             {mine.length > 0 && (
                 <div className="flex items-center gap-3">
-                    <ul aria-hidden="true" className="flex">
-                        {mine.map((review, index) => (
-                            <li key={review.id} className={index > 0 ? '-ml-3' : ''} style={{ zIndex: mine.length - index }}>
-                                <img src={big(review.songImageUrl)} alt="" className="h-11 w-11 rounded-md object-cover ring-2 ring-mb-surface" />
-                            </li>
-                        ))}
-                    </ul>
+                    {covers.length > 0 && (
+                        <ul aria-hidden="true" className="flex">
+                            {covers.map((review, index) => (
+                                <li key={review.id} className={index > 0 ? '-ml-3' : ''} style={{ zIndex: covers.length - index }}>
+                                    <img src={big(review.songImageUrl)} alt="" className="h-11 w-11 rounded-md object-cover ring-2 ring-mb-surface" />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                     <p className="text-sm font-semibold text-mb-text">{mine.length}곡 평가</p>
                 </div>
             )}
@@ -191,7 +199,7 @@ export default function StepTour({ me, onLeave }) {
         api.get('/api/users/me/reviews')
             .then((response) => {
                 if (!active) return
-                setMine(response.data.filter((review) => review.songImageUrl && review.rating > 0).slice(0, MAX_MINE))
+                setMine(ratedSongs(response.data))
             })
             .catch((error) => logError('내 평가를 불러오지 못했습니다.', error))
         fetchGenres()
