@@ -2,5 +2,9 @@
 // 768px 미만은 16px: iOS Safari가 16px 미만 입력칸에 포커스할 때 화면을 확대하고 되돌리지 않음
 export const FIELD_CLASS = 'w-full rounded-xl border border-mb-input-border bg-mb-surface px-3.5 text-base text-mb-text placeholder:text-mb-text-2 md:text-body'
 
-// 작성·편집 화면의 입력칸 모양: 테두리 없는 회색 면, 포커스는 옅은 고리, 오류는 빨간 고리. 높이·여백은 쓰는 곳에서 덧붙임
-export const SOFT_FIELD_CLASS = 'block w-full rounded-[12px] bg-mb-surface-2 px-3.5 text-base text-mb-text ring-1 ring-transparent transition-shadow placeholder:text-mb-text-2 focus:outline-none focus:ring-black/15 aria-[invalid=true]:ring-mb-danger md:text-body'
+// 작성·편집 화면의 입력칸 모양: 테두리 없는 회색 면, 포커스는 진한 2px 고리, 오류는 빨간 고리(포커스보다 우선). 높이·여백은 쓰는 곳에서 덧붙임.
+// 고리는 그림자라 칸 크기와 글자 위치는 그대로. 두께가 아니라 색만 전환되도록 평소에도 투명한 2px 유지
+export const SOFT_FIELD_CLASS = 'block w-full rounded-[12px] bg-mb-surface-2 px-3.5 text-base text-mb-text ring-2 ring-transparent transition-shadow placeholder:text-mb-text-2 focus:outline-none focus:ring-mb-text aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-mb-danger aria-[invalid=true]:focus:ring-2 md:text-body'
+
+// 입력칸과 단추를 함께 담은 회색 면의 초점 고리. 안쪽 단추는 자기 초점 테두리가 있어 입력칸에 초점이 있을 때만 표시
+export const SOFT_GROUP_FOCUS_CLASS = 'ring-2 ring-transparent transition-shadow has-[:is(input,textarea):focus]:ring-mb-text'

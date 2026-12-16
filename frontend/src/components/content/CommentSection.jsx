@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { Avatar, Button, ErrorNotice, OverflowMenu, UserLink } from '../ui'
+import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 import { formatDateTime } from '../../utils/formatDate'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
@@ -13,9 +14,8 @@ import LikeButton from './LikeButton'
 import { DeleteConfirm } from './OwnerActions'
 import ReportDialog from './ReportDialog'
 
-// 입력 상자는 회색 면 하나. 안쪽 입력칸은 테두리·바탕 없이 면에 녹이고, 초점은 면의 옅은 고리로 표시
+// 입력 상자는 회색 면 하나. 안쪽 입력칸은 테두리·바탕 없이 면에 녹이고, 초점은 면의 진한 고리로 표시
 const COMPOSER = 'mb-tile rounded-[14px] p-3.5'
-const COMPOSER_FOCUS = 'transition-shadow focus-within:ring-1 focus-within:ring-black/15'
 // 768px 미만 16px은 iOS Safari 확대 방지(FIELD_CLASS와 같은 기준)
 const COMPOSER_FIELD = 'block w-full border-0 bg-transparent p-0 text-base leading-relaxed text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-body'
 const COMMENT_PAGE_SIZE = 50
@@ -325,7 +325,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                 <form
                     onSubmit={handleAddComment}
                     onClick={(event) => { if (!event.target.closest('button, textarea')) newCommentRef.current?.focus() }}
-                    className={`${COMPOSER} ${COMPOSER_FOCUS} cursor-text`}
+                    className={`${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS} cursor-text`}
                 >
                     <label htmlFor="new-comment" className="sr-only">댓글</label>
                     <textarea
@@ -436,7 +436,7 @@ function CommentItem({
             </div>
 
             {editing ? (
-                <div className={`mt-2 ${COMPOSER} ${COMPOSER_FOCUS}`}>
+                <div className={`mt-2 ${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS}`}>
                     <label htmlFor={`edit-comment-${comment.id}`} className="sr-only">댓글 수정</label>
                     {/* 크기 조절 손잡이 대신 지원 브라우저에서는 글 길이만큼 늘어남(화면 절반까지) */}
                     <textarea

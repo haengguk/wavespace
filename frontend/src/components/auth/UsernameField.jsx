@@ -1,4 +1,5 @@
 import { Check, LoaderCircle } from 'lucide-react'
+import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 
 const AVAILABLE_TEXT = '사용할 수 있는 이름입니다.'
 
@@ -52,7 +53,7 @@ export default function UsernameField({
             {/* SOFT_FIELD_CLASS와 같은 회색 면. 확인 표시를 칸 안에 두려고 겉 칸이 고리를 맡음 */}
             <div
                 onMouseDown={focusInput}
-                className={`mt-2 flex h-11 cursor-text items-center rounded-[12px] bg-mb-surface-2 ring-1 transition-shadow ${shownError ? 'ring-mb-danger' : 'ring-transparent focus-within:ring-black/15'}`}
+                className={`mt-2 flex h-11 cursor-text items-center rounded-[12px] bg-mb-surface-2 ${shownError ? 'ring-1 ring-mb-danger transition-shadow focus-within:ring-2' : SOFT_GROUP_FOCUS_CLASS}`}
             >
                 <input
                     id={id}

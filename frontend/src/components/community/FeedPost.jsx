@@ -14,6 +14,7 @@ import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
 import { Avatar, Button, ErrorNotice, ExpandableComment, OverflowMenu, Skeleton, UserLink } from '../ui'
+import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 import MusicEmbed from './MusicEmbed'
 import { shake } from '../../utils/kick'
 
@@ -51,7 +52,7 @@ function EditForm({ post, onSaved, onCancel }) {
     }
 
     return (
-        <form onSubmit={save} className="mb-tile mt-2 !rounded-[14px] p-3.5 transition-shadow focus-within:ring-1 focus-within:ring-black/15">
+        <form onSubmit={save} className={`mb-tile mt-2 !rounded-[14px] p-3.5 ${SOFT_GROUP_FOCUS_CLASS}`}>
             <label htmlFor={`edit-title-${post.id}`} className="sr-only">제목</label>
             <input
                 ref={titleRef}
