@@ -67,6 +67,11 @@ export default function SignupPage() {
     }
     const agreementsComplete = Object.values(agreements).every(Boolean)
     const agreementsError = agreementsTouched && !agreementsComplete ? '필수 약관에 모두 동의해 주세요.' : ''
+    const changeAgreements = (next) => {
+        setAgreements(next)
+        // 다 채운 뒤 하나를 다시 꺼도, 묶음을 떠나거나 제출할 때까지 오류를 미룸
+        if (Object.values(next).every(Boolean)) setAgreementsTouched(false)
+    }
 
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -75,7 +80,7 @@ export default function SignupPage() {
         const invalidField = FIELDS.find((name) => fieldErrors[name])
         if (invalidField || !agreementsComplete) {
             setTouched(ALL_TOUCHED)
-            setAgreementsTouched(true)
+            setAgreementsTouched(!agreementsComplete)
             const firstMissing = Object.keys(agreements).find((key) => !agreements[key])
             document.getElementById(invalidField ? `signup-${invalidField}` : `signup-agree-${firstMissing}`)?.focus()
             return
@@ -211,7 +216,8 @@ export default function SignupPage() {
 
                 <SignupAgreements
                     value={agreements}
-                    onChange={(next) => { setAgreements(next); setAgreementsTouched(true) }}
+                    onChange={changeAgreements}
+                    onLeave={() => setAgreementsTouched(true)}
                     error={agreementsError}
                     noteId="signup-agreements-note"
                 />

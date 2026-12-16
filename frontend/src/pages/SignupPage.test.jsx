@@ -7,6 +7,7 @@ import SignupPage from './SignupPage'
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 const TAKEN = '이미 사용 중인 사용자 이름입니다.'
+const AGREEMENTS_ERROR = '필수 약관에 모두 동의해 주세요.'
 
 // 사용 가능 확인은 taken에 든 이름만 쓸 수 없다고 답함. 소셜 제공자 목록은 비워 둠
 function mockGets(taken = []) {
@@ -113,6 +114,27 @@ describe('SignupPage', () => {
         expect(api.post).not.toHaveBeenCalled()
         expect(screen.getByLabelText('아이디')).toHaveFocus()
         expect(screen.getByRole('alert')).toHaveTextContent('아이디는 4~30자')
+    })
+
+    it('필수 약관 오류는 체크하는 동안이 아니라 약관 묶음을 떠난 뒤에 보이고, 모두 동의하면 사라짐', async () => {
+        const { events } = renderWithProviders(<SignupPage />, { route: '/signup' })
+        const terms = screen.getByLabelText(/이용약관에 동의/)
+
+        await events.click(terms)
+        expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
+
+        await events.click(screen.getByRole('heading', { name: '회원가입' }))
+        expect(await screen.findByText(AGREEMENTS_ERROR)).toBeInTheDocument()
+        expect(screen.getByRole('group', { name: '약관 동의' })).toHaveAccessibleDescription(AGREEMENTS_ERROR)
+
+        await events.click(screen.getByLabelText(/개인정보 수집/))
+        expect(screen.getByText(AGREEMENTS_ERROR)).toBeInTheDocument()
+        await events.click(screen.getByLabelText(/만 14세/))
+        expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
+
+        // 다 채운 뒤 다시 꺼도 떠나기 전에는 알리지 않음
+        await events.click(terms)
+        expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
     })
 
     it('이미 쓰는 아이디라는 409는 아이디 칸에 붙이고 고치면 지움', async () => {

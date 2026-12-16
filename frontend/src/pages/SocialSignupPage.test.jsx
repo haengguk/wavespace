@@ -6,9 +6,12 @@ import SocialSignupPage from './SocialSignupPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
+const AGREEMENTS_ERROR = '필수 약관에 모두 동의해 주세요.'
+
 describe('SocialSignupPage', () => {
     beforeEach(() => {
         api.get.mockReset()
+        api.post.mockReset()
         api.get.mockImplementation((url) => Promise.resolve(url === '/api/auth/social/pending'
             ? { data: { provider: 'kakao', email: 'fan@mail.test', suggestedUsername: '파도타기' } }
             : { data: { available: true, reason: null, message: null } }))
@@ -44,6 +47,24 @@ describe('SocialSignupPage', () => {
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
         expect(auth.login).toHaveBeenCalled()
         expect(Number(sessionStorage.getItem('wavespace_verify_mail_wait_until'))).toBeGreaterThan(Date.now())
+    })
+
+    it('필수 약관 오류는 체크하는 동안이 아니라 약관 묶음을 떠난 뒤에 보이고, 모두 동의하면 사라짐', async () => {
+        const { events } = renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
+        const heading = await screen.findByRole('heading', { name: '카카오 계정으로 가입' })
+        const terms = screen.getByLabelText(/이용약관에 동의/)
+
+        await events.click(terms)
+        expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
+
+        await events.click(heading)
+        expect(await screen.findByText(AGREEMENTS_ERROR)).toBeInTheDocument()
+
+        await events.click(screen.getByLabelText('모두 동의'))
+        expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
+        // 다 채운 뒤 다시 꺼도 떠나기 전에는 알리지 않음
+        await events.click(terms)
+        expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
     })
 
     it('제한 시간이 지나 가입 정보가 없으면 같은 시간을 들어 다시 시작하도록 안내', async () => {
