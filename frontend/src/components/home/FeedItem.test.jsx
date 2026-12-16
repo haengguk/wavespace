@@ -191,7 +191,7 @@ describe('FeedItem', () => {
         expect(screen.getByRole('dialog')).toBeInTheDocument()
         expect(screen.queryByText('리뷰를 수정했습니다.')).toBeNull()
 
-        expect(await screen.findByText('리뷰를 수정했습니다.', {}, { timeout: 3000 })).toBeInTheDocument()
+        expect(await screen.findByText('리뷰를 수정했습니다.')).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
     })
 

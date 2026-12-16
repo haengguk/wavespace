@@ -132,7 +132,7 @@ describe('BrandLandingPage', () => {
         expect(panel().queryByRole('link', { name: '시작하기' })).not.toBeInTheDocument()
         expect(panel().getByRole('link', { name: '리뷰 둘러보기' })).toBeInTheDocument()
 
-        expect(await panel().findByText('평균 4.3점, 평가 3개', {}, { timeout: 5000 })).toBeInTheDocument()
+        expect(await panel().findByText('평균 4.3점, 평가 3개')).toBeInTheDocument()
         // 빈 별이 0점처럼 보이지 않도록 눌러 보는 자리라는 안내
         expect(panel().getByText('별을 눌러 매겨 보세요. 저장되지 않습니다.')).toBeInTheDocument()
         await events.click(panel().getByRole('radio', { name: '3.5점' }))
@@ -200,7 +200,7 @@ describe('BrandLandingPage', () => {
         expect(rows[1]).toHaveTextContent('Ed Sheeran4.04.50.5')
 
         expect(taste.getByText('0.3점')).toBeInTheDocument()
-        await waitFor(() => expect(taste.getByText('88%')).toBeInTheDocument(), { timeout: 4000 })
+        await waitFor(() => expect(taste.getByText('88%')).toBeInTheDocument())
         expect(taste.queryByText(/예시입니다/)).not.toBeInTheDocument()
         expect(taste.getByRole('link', { name: '회원 둘러보기' })).toHaveAttribute('href', '/members')
     })
