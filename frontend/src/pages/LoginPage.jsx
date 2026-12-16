@@ -7,7 +7,7 @@ import { Avatar, Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS, SubjectAr
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
-import { afterLoginPath } from '../utils/authRedirect'
+import { afterLoginPath, afterLoginState } from '../utils/authRedirect'
 import { loginMessage } from '../utils/loginPrompt'
 import { returnPath, returnState } from '../utils/resumeRating'
 import { oauthErrorMessage } from '../utils/socialLogin'
@@ -92,13 +92,18 @@ export default function LoginPage() {
             const auth = response.data
             if (!auth?.accessToken || !auth.user) {
                 setError('로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                setLoading(false)
                 return
             }
             login(auth)
 
-            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄
+            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄.
+            // 다음 화면을 받는 동안 이 화면이 남아 있으므로 loading은 켜 둠. 끄면 아래 Navigate가 목적지를 덮어씀
             const next = afterLoginPath(auth.user, destination)
-            navigate(next, { replace: true, state: next === destination ? destinationState : undefined })
+            const state = next === destination
+                ? destinationState
+                : afterLoginState(next, resume ? returnPath(destination, resume) : destination)
+            navigate(next, { replace: true, state })
         } catch (err) {
             logError(err)
             const status = err.response?.status
@@ -114,7 +119,6 @@ export default function LoginPage() {
                         : '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
                 )
             }
-        } finally {
             setLoading(false)
         }
     }

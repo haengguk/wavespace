@@ -10,9 +10,16 @@ const AUTH_PATHS = ['/login', '/signup', '/signup/social', '/auth/callback', '/f
 
 export const isAuthPath = (pathname) => AUTH_PATHS.includes(pathname)
 
+const ONBOARDING_PATH = '/welcome/1'
+
 // 로그인·가입 직후 갈 곳. 이메일 인증이 먼저이고, 그다음이 온보딩
 export const afterLoginPath = (user, next = '/') => {
     if (user?.emailVerificationPending) return VERIFY_PENDING_PATH
-    if (user?.onboardingCompleted === false) return '/welcome/1'
+    if (user?.onboardingCompleted === false) return ONBOARDING_PATH
     return next
 }
+
+// 온보딩을 먼저 거칠 때 넘길 state. 온보딩은 미루면 로그인할 때마다 다시 나오므로, 마치거나 미룬 뒤 원래 가려던 곳으로 이어 줌
+export const afterLoginState = (path, next = '/') => (
+    path === ONBOARDING_PATH && next !== '/' && !next.startsWith('/welcome') ? { returnTo: next } : undefined
+)

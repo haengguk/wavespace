@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import useSocialProviders from '../hooks/useSocialProviders'
@@ -187,6 +187,31 @@ describe('LoginPage', () => {
         await submit(events)
 
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
+        expect(getLocation().state).toEqual({ returnTo: '/reviews' })
+    })
+
+    // 다음 화면을 받는 동안 남아 있는 로그인 화면이 원래 목적지로 다시 보내면 온보딩이 덮임
+    it('로그인에 성공하면 화면을 떠날 때까지 진행 상태를 유지', async () => {
+        api.post.mockResolvedValue({ data: { accessToken: 'token', expiresIn: 900, user: { id: 2, username: 'new', onboardingCompleted: false } } })
+        const { events, getLocation } = renderWithProviders(<LoginPage />, { route: '/login' })
+
+        await submit(events)
+
+        await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
+        await act(async () => {})
+        expect(document.querySelector('form button[type="submit"]')).toBeDisabled()
+    })
+
+    it('평가하려다 로그인했는데 온보딩이 먼저면 고른 별점까지 돌아올 주소에 담음', async () => {
+        api.post.mockResolvedValue({ data: { accessToken: 'token', expiresIn: 900, user: { id: 2, username: 'new', onboardingCompleted: false } } })
+        const { events, getLocation } = renderWithProviders(<LoginPage />, {
+            route: { pathname: '/login', state: { from: { pathname: '/songs/7' }, resume: { title: '밤편지', cover: null, rating: 4 } } },
+        })
+
+        await submit(events)
+
+        await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
+        expect(getLocation().state).toEqual({ returnTo: '/songs/7?rate=4' })
     })
 
     it('비밀번호를 보이게 바꿔도 같은 값으로 로그인', async () => {
