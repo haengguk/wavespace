@@ -101,6 +101,14 @@ describe('index.html 부팅 실패 안내', () => {
         new Function(inline[0].textContent)()
     }
 
+    const failModule = (src) => {
+        const script = document.createElement('script')
+        script.type = 'module'
+        script.src = src
+        document.body.append(script)
+        script.dispatchEvent(new Event('error'))
+    }
+
     beforeEach(() => {
         vi.useFakeTimers()
     })
@@ -131,13 +139,20 @@ describe('index.html 부팅 실패 안내', () => {
     it('엔트리 모듈을 받지 못하면 기다리지 않고 바로 안내', () => {
         const splash = mountShell()
         runInlineScript()
-        const entry = document.createElement('script')
-        entry.type = 'module'
-        document.body.append(entry)
 
-        entry.dispatchEvent(new Event('error'))
+        failModule(`${window.location.origin}/assets/index-abc123.js`)
 
         expect(splash).toHaveAttribute('data-failed')
+    })
+
+    it('다른 출처가 끼워 넣은 모듈(Cloudflare 통계 등)이 막혀도 안내하지 않음', () => {
+        const splash = mountShell()
+        runInlineScript()
+
+        failModule('https://static.cloudflareinsights.com/beacon.min.js/v1')
+
+        expect(splash).not.toHaveAttribute('data-failed')
+        expect(document.getElementById('boot-fail-text')).toBeEmptyDOMElement()
     })
 
     it('앱이 이미 시작 화면을 걷는 중이면 안내하지 않음', async () => {
