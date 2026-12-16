@@ -1,9 +1,44 @@
 import { ListMusic, MessagesSquare, Star, Ticket } from 'lucide-react'
 
 // 랜딩 데이터 주소와 큐레이션. 곡·커버·미리듣기·평점·공연·세트리스트는 실제 공개 API, 글과 취향 표의 이름·별점은 예시
-export const SONGS_URL = '/api/rankings?type=SONG&size=20'
+const SONG_COUNT = 20
+export const SONGS_URL = `/api/rankings?type=SONG&size=${SONG_COUNT}`
+// 순위는 두 명 이상 평가한 곡만이라 초기에는 비거나 몇 곡뿐. 모자랄 때만 인기 곡 조회
+export const popularUrl = (ranked) => (ranked.length < SONG_COUNT ? `/api/songs/popular?size=${SONG_COUNT}` : null)
 export const CONCERTS_URL = '/api/concerts?size=1'
 export const previewsUrl = (ids) => (ids.length > 0 ? `/api/music/previews/songs?ids=${ids.join(',')}` : null)
+
+const fromRanking = (item) => ({
+    itunesId: item.itunesId,
+    title: item.title,
+    artist: item.artist,
+    album: item.album,
+    cover: item.imageUrl,
+    genre: item.genre ?? null,
+    releaseYear: item.releaseYear ?? null,
+    averageRating: item.averageRating ?? null,
+    ratingCount: item.ratingCount ?? 0,
+})
+
+// 평가가 없는 인기 곡은 평균이 0으로 옴. 0점으로 보이지 않게 비움
+const fromPopular = (song) => ({
+    itunesId: song.itunesTrackId,
+    title: song.title,
+    artist: song.artist,
+    album: song.album,
+    cover: song.imageUrl,
+    genre: song.genre ?? null,
+    releaseYear: song.releaseYear || null,
+    averageRating: song.reviewCount > 0 ? song.averageRating : null,
+    ratingCount: song.reviewCount ?? 0,
+})
+
+// 순위 곡 먼저, 모자란 만큼 순위에 없는 인기 곡
+export const landingSongs = (ranked, popular) => {
+    const songs = ranked.map(fromRanking)
+    const seen = new Set(songs.map((song) => song.itunesId))
+    return [...songs, ...popular.map(fromPopular).filter((song) => song.itunesId && !seen.has(song.itunesId))].slice(0, SONG_COUNT)
+}
 
 // iTunes 커버 주소의 크기 부분만 교체(100x100bb → 300x300bb)
 export const coverAt = (url, px) => (url ? url.replace(/\d+x\d+bb\./, `${px}x${px}bb.`) : null)

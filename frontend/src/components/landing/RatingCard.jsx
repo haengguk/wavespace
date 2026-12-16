@@ -45,10 +45,13 @@ export default function RatingCard({ track, className = '' }) {
                     <p className="truncate text-base font-bold text-mb-text">{track.title}</p>
                     <p className="truncate text-sm text-mb-text-2">{track.artist}</p>
                 </div>
-                <p className="flex items-center gap-1 text-display-sm font-extrabold leading-none tracking-[-0.02em] text-mb-text">
-                    <Star aria-hidden="true" className="size-6 fill-[var(--mb-star)] text-[var(--mb-star)]" />
-                    <RollingNumber value={stats.averageText} />
-                </p>
+                {/* 평가가 없는 곡이 0점으로 보이지 않도록 숨김. 별을 누르면 나타남 */}
+                {stats.hasAverage && (
+                    <p className="flex shrink-0 items-center gap-1 text-display-sm font-extrabold leading-none tracking-[-0.02em] text-mb-text">
+                        <Star aria-hidden="true" className="size-6 fill-[var(--mb-star)] text-[var(--mb-star)]" />
+                        <RollingNumber value={stats.averageText} />
+                    </p>
+                )}
             </div>
             {/* 빈 별 다섯 개가 평균과 어긋난 0점처럼 보이지 않도록, 눌러 보는 자리라는 것을 글로 */}
             <p className="mt-6 text-sm font-semibold text-mb-text-2">

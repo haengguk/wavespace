@@ -205,6 +205,41 @@ describe('BrandLandingPage', () => {
         expect(taste.getByRole('link', { name: '회원 둘러보기' })).toHaveAttribute('href', '/members')
     })
 
+    it('순위가 모자라면 인기 곡으로 채우고 평가가 없는 곡은 평균을 적지 않음', async () => {
+        const ranked = SONGS.slice(0, 2)
+        const popular = [SONGS[0], ...SONGS.slice(2)].map((item, index) => ({
+            itunesTrackId: item.itunesId,
+            title: item.title,
+            artist: item.artist,
+            imageUrl: item.imageUrl,
+            genre: 'Alternative',
+            averageRating: index === 0 ? 4 : 0,
+            reviewCount: index === 0 ? 3 : 0,
+        }))
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => {
+            if (url.startsWith('/api/rankings')) return Promise.resolve({ data: { items: ranked } })
+            if (url === '/api/songs/popular?size=20') return Promise.resolve({ data: { content: popular } })
+            if (url === '/api/songs/22/ratings') return Promise.resolve({ data: { distribution: [] } })
+            return fallback(url, config)
+        })
+        renderPage()
+
+        const stage = () => within(screen.getByRole('group', { name: '지금 인기 곡 커버. 누르면 30초 미리듣기' }))
+        await waitFor(() => expect(stage().getAllByRole('button', { name: /30초 미리듣기$/ })).toHaveLength(9))
+        expect(stage().getAllByRole('button', { name: /Karma Police/ })).toHaveLength(1)
+        expect(screen.queryByText(/· 0명/)).not.toBeInTheDocument()
+        // 기록 탭 곡(Shivers)은 평가가 없으면 0점 대신 평균을 숨김
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/22/ratings', expect.anything()))
+        const average = () => document.querySelector('.mb-drum')
+        expect((await screen.findAllByText('아직 평가가 없습니다')).length).toBeGreaterThan(0)
+        expect(average()).toBeNull()
+        // 미리듣기는 채운 뒤 한 번에
+        const previewCalls = api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/previews/songs?ids='))
+        expect(previewCalls).toHaveLength(1)
+        expect(previewCalls[0][0]).toBe('/api/music/previews/songs?ids=' + SONGS.map((item) => item.itunesId).join(','))
+    })
+
     it('순위를 못 받으면 예시 부품 대신 조용한 안내로 마감하고 0팀·1 / 0 같은 깨진 값을 보이지 않음', async () => {
         api.get.mockImplementation((url) => {
             if (url.startsWith('/api/rankings')) return Promise.reject(new Error('순위 실패'))

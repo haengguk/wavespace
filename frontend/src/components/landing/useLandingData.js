@@ -1,35 +1,32 @@
 import { useMemo } from 'react'
 import { useApiData } from '../../hooks/useApiData'
-import { CONCERTS_URL, SONGS_URL, previewsUrl } from './landingData'
+import { CONCERTS_URL, SONGS_URL, landingSongs, popularUrl, previewsUrl } from './landingData'
 
-// 순위 곡 20개와 그 미리듣기(한 번에 묶어 조회), 다가오는 공연 하나.
-// status: 순위·미리듣기 응답을 기다리는 동안 loading, 곡이 있으면 ready, 실패하거나 비면 empty(예시 부품을 숨기고 조용히 마감)
+const NONE = []
+
+// 순위 곡과 모자란 만큼의 인기 곡 20개, 그 미리듣기(한 번에 묶어 조회), 다가오는 공연 하나.
+// status: 곡·미리듣기 응답을 기다리는 동안 loading, 곡이 있으면 ready, 순위가 실패하거나 곡이 없으면 empty(예시 부품을 숨기고 조용히 마감)
 export default function useLandingData() {
-    const songs = useApiData(SONGS_URL)
-    const items = useMemo(() => songs.data?.items ?? [], [songs.data])
-    const previews = useApiData(previewsUrl(items.map((item) => item.itunesId)))
+    const ranking = useApiData(SONGS_URL)
+    const ranked = ranking.data?.items ?? NONE
+    const fillUrl = ranking.state === 'ready' ? popularUrl(ranked) : null
+    const popular = useApiData(fillUrl)
+    const filling = fillUrl !== null && popular.state === 'loading'
+
+    // 채우는 중에는 미리듣기를 두 번 묻지 않도록 곡 목록을 비워 둠
+    const songs = useMemo(() => (filling ? NONE : landingSongs(ranked, popular.data?.content ?? NONE)),
+        [filling, ranked, popular.data])
+    const previews = useApiData(previewsUrl(songs.map((song) => song.itunesId)))
     const concerts = useApiData(CONCERTS_URL)
 
     const tracks = useMemo(() => {
         const found = new Map((previews.data ?? []).map((track) => [track.itunesTrackId, track.previewUrl]))
-        return items.map((item) => ({
-            id: String(item.itunesId),
-            itunesId: item.itunesId,
-            title: item.title,
-            artist: item.artist,
-            album: item.album,
-            cover: item.imageUrl,
-            genre: item.genre ?? null,
-            releaseYear: item.releaseYear ?? null,
-            averageRating: item.averageRating ?? null,
-            ratingCount: item.ratingCount ?? 0,
-            previewUrl: found.get(item.itunesId) ?? null,
-        }))
-    }, [items, previews.data])
+        return songs.map((song) => ({ ...song, id: String(song.itunesId), previewUrl: found.get(song.itunesId) ?? null }))
+    }, [songs, previews.data])
 
-    const status = songs.state === 'loading' || (items.length > 0 && previews.state === 'loading')
+    const status = ranking.state === 'loading' || filling || (songs.length > 0 && previews.state === 'loading')
         ? 'loading'
-        : items.length > 0 ? 'ready' : 'empty'
+        : songs.length > 0 ? 'ready' : 'empty'
 
     return {
         status,
