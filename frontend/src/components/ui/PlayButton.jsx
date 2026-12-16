@@ -1,4 +1,5 @@
 import { LoaderCircle, Pause, Play } from 'lucide-react'
+import { usePlayerBuffering } from '../../context/playerState'
 import NowPlayingBars from './NowPlayingBars'
 
 // 미리듣기 공용 재생 단추.
@@ -40,7 +41,10 @@ export default function PlayButton({
         ? `group/play mb-play-btn relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${tone}`
         : `group/play mb-play-btn relative flex shrink-0 items-center justify-center rounded-full ${round ? 'h-11 w-11' : "h-9 w-9 before:absolute before:-inset-1 before:content-['']"} focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${tone}`
 
-    const iconKey = loading ? 'loading' : playing ? 'playing' : 'idle'
+    // 소리가 아직 안 온 곡은 파형 대신 회전 원. 이름은 그대로라 누르면 일시정지
+    const buffering = usePlayerBuffering() && playing
+    const waiting = loading || buffering
+    const iconKey = waiting ? 'loading' : playing ? 'playing' : 'idle'
 
     return (
         <button
@@ -57,8 +61,8 @@ export default function PlayButton({
             className={`${base} ${className}`}
         >
             <span key={iconKey} className={`mb-play-swap flex items-center justify-center ${cover ? 'h-6 w-6 rounded-full [@media(hover:none)]:bg-black/60' : 'h-4 w-4'}`}>
-                {loading ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                {waiting ? (
+                    <LoaderCircle className={`h-4 w-4 animate-spin ${buffering ? 'motion-reduce:!animate-none' : ''}`} aria-hidden="true" />
                 ) : playing ? (
                     <>
                         <NowPlayingBars className="group-hover/play:hidden" />

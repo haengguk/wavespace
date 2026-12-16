@@ -129,6 +129,49 @@ describe('PlayerBar 단추 이름표와 오류', () => {
     })
 })
 
+describe('PlayerBar 소리를 기다리는 동안', () => {
+    it('재생 단추는 이름과 크기를 유지한 채 아이콘 자리만 회전 원으로 바꿈', () => {
+        const { container } = renderBar({ buffering: true })
+
+        const buttons = screen.getAllByRole('button', { name: '일시정지' })
+        expect(buttons).toHaveLength(2)
+        buttons.forEach((button) => {
+            const icon = button.querySelector('svg')
+            expect(icon).toHaveClass('lucide-loader-circle', 'h-5', 'w-5', 'animate-spin', 'motion-reduce:!animate-none')
+            expect(button.querySelector('.lucide-pause')).toBeNull()
+        })
+        expect(buttons[0]).toHaveClass('h-11', 'w-11')
+        expect(container.querySelector('[role="status"]')).toBeEmptyDOMElement()
+    })
+
+    it('멈춘 곡은 회전 원 대신 재생 아이콘', () => {
+        renderBar({ playing: false, buffering: true })
+        screen.getAllByRole('button', { name: '재생' }).forEach((button) => {
+            expect(button.querySelector('.lucide-play')).not.toBeNull()
+            expect(button.querySelector('.animate-spin')).toBeNull()
+        })
+    })
+
+    it('오래 걸리면 축소·펼친 플레이어의 아티스트 자리에 보이고, 낭독은 열린 쪽의 알림 자리 하나가 맡음', async () => {
+        const { events } = renderBar({ buffering: true, slow: true })
+        const bar = screen.getByRole('region', { name: '미리듣기 플레이어' })
+        expect(within(bar).queryByText('가수')).toBeNull()
+        expect(within(bar).getByRole('status')).toHaveTextContent('불러오는 중입니다')
+
+        await events.click(within(bar).getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        const sheet = screen.getByRole('dialog')
+        expect(within(sheet).queryByText('가수')).toBeNull()
+        expect(within(sheet).getByRole('status')).toHaveTextContent('불러오는 중입니다')
+        expect(within(sheet).getByRole('button', { name: '일시정지' }).querySelector('.animate-spin')).not.toBeNull()
+    })
+
+    it('오류가 나면 기다리는 문구보다 오류를 보임', () => {
+        renderBar({ slow: true, error: '이 곡의 미리듣기를 불러오지 못했습니다.' })
+        expect(screen.queryByText('불러오는 중입니다')).toBeNull()
+        expect(screen.getByText('재생하지 못했습니다')).toBeInTheDocument()
+    })
+})
+
 // 테스트 설정(css: false)이 CSS 가져오기를 비우므로 원문을 직접 읽음
 const INDEX_CSS = readFileSync(resolve(import.meta.dirname, '../../index.css'), 'utf8')
 

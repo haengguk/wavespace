@@ -338,6 +338,8 @@ h1[tabindex='-1']:focus-visible {
 }
 .mb-eq i:nth-child(2) { animation-duration: 700ms; animation-delay: -200ms; }
 .mb-eq i:nth-child(3) { animation-duration: 1100ms; animation-delay: -450ms; }
+/* 소리를 기다리는 동안에는 파형도 멈춤 */
+html[data-player-buffering] .mb-eq i { animation-play-state: paused; }
 
 /* 미리듣기 막대: 아래에서 올라오고 닫을 때는 짧은 exit 곡선. 넘침이 있으면 아래 틈이 보여 넘침 없는 감속 곡선 사용 */
 .mb-player { animation: mb-player-in var(--mb-dur-5) var(--mb-ease-expressive) both; }

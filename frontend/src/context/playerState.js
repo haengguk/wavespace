@@ -20,6 +20,11 @@ export const PlayerContext = createContext({
 
 export const usePlayer = () => useContext(PlayerContext)
 
+// 재생을 눌렀지만 소리를 아직 기다리는 중인지. 잠깐씩 바뀌는 값이라 PlayerContext와 나눠 재생 단추만 다시 그림
+export const PlayerBufferingContext = createContext(false)
+
+export const usePlayerBuffering = () => useContext(PlayerBufferingContext)
+
 // 재생 위치는 컨텍스트 값에 넣지 않아 구독한 컴포넌트만 다시 그림. 초마다 앱 전체가 다시 그려지는 것 방지
 export function usePlayerProgress() {
     const { subscribeProgress, getProgress } = useContext(PlayerContext)
