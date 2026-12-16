@@ -33,7 +33,7 @@ export default function ArtistHero({ artistName, media, pending = false, toneSou
             <div className={`${CONTAINER} relative ${tall ? 'pb-10 md:pb-16' : 'pb-10 md:pb-12'} [@media(max-height:500px)]:pb-8`}>
                 <div className="flex min-h-14 items-center pt-1">{top}</div>
                 {/* 사진 머리의 최소 높이는 곡·앨범 머리의 커버(md 260px, lg 340px)와 같게 맞춤. 모바일 위 여백(56px)은 사진이 보일 자리로,
-                    첫 화면(390×844)에 인기 곡 첫 줄이 걸리는 만큼만 */}
+                    첫 화면(390×844)에 '인기 곡' 제목까지 보이는 만큼만 */}
                 <div className={`mt-2 flex flex-col items-center gap-5 text-center md:mt-3 md:flex-row md:items-end md:gap-8 md:text-left lg:gap-10 [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:min-h-0 [@media(max-height:500px)]:pt-0 [@media(max-height:500px)]:min-[480px]:flex-row [@media(max-height:500px)]:min-[480px]:items-center [@media(max-height:500px)]:min-[480px]:gap-6 [@media(max-height:500px)]:min-[480px]:text-left ${tall ? 'max-md:pt-14 md:min-h-[260px] lg:min-h-[340px]' : ''}`}>
                     {photo ? (
                         <img

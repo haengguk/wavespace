@@ -260,7 +260,7 @@ Rules:
 - The Head Button Rule. 머리 안 주 버튼(리뷰 쓰기 등)도 커버 색이 아니라 검정이다. 어두운 머리 위에서만 흰 바탕 + 검정 글자로 자동 반전한다.
 - The Achromatic Fallback Rule. 채도가 낮은 커버(OKLCH `C < 0.035`)는 색을 입히지 않는다. 밝으면 연회색 `#f3f4f6`, 어두우면 딥 차콜 `#18181b`. 추출 실패는 연회색. 홈은 다음 디깅 곡 → 지금 인기 곡 1위 → `#18181b` 순서.
 - The Tile Rule. 바탕은 순백, 카드는 `#f5f5f7` 회색 채움 타일(반경 18, 경계·그림자 없음). 1px `#e8e8ed` 선은 줄 목록에만 쓴다.
-- The Labeled Icon Rule. 글자 없는 둥근 아이콘 버튼은 `aria-label`과 같은 문구의 hover·초점 툴팁을 반드시 단다.
+- The Labeled Icon Rule. 글자 없는 둥근 아이콘 버튼은 `aria-label`과 같은 문구의 hover·초점 툴팁을 반드시 단다. 상세 머리의 둥근 단추는 휴대폰에서 원 아래 짧은 이름을 함께 보인다.
 - The Plain Label Rule. 라벨·탭·상태 글자는 보통의 한국어 문장 표기로 쓴다.
 - The Formal Tone Rule. 화면의 안내·오류·상태 문구는 합쇼체(`~습니다`/`~입니다`)로 통일한다.
 - The Tabular Numbers Rule. 개수·평점·날짜·시간 등 모든 숫자는 전역 설정의 tabular-nums로 정렬한다. 예외: 관리자 KPI 카드의 큰 값 하나는 세로로 맞출 열이 없어 비례 숫자(`proportional-nums`)로 쓴다.
@@ -280,7 +280,7 @@ Do:
 - Do 머리 색은 `useCoverTone`(64px 커버를 캔버스로 읽음)으로 정하고, 결과 변수(`--mb-cover`, `--mb-on-cover`, `--mb-on-cover-2`, `--mb-on-cover-2-fill`, `--mb-on-cover-hover`, `--mb-on-cover-line`, `--mb-head-btn`, `--mb-head-btn-ink`)를 머리 요소에만 넣는다.
 - Do 배경 사진이 있는 아티스트는 머리 색 대신 사진을 깐다. 아티스트 화면은 큰 머리(`ArtistHero`), 리뷰 상세는 작은 머리 크기 그대로(`BannerPhoto compact`, 막은 전체 검정 0.62 이상). 출처는 머리가 아니라 본문 아래에 둔다.
 - Do 상단 막대는 맨 위에서 머리 색, 머리를 지나면 흰 95% + `saturate(180%) blur(20px)` + 헤어라인으로 200ms 전환한다. `backdrop-filter`를 못 쓰는 브라우저와 `prefers-reduced-transparency: reduce`에서는 불투명 흰색.
-- Do 1024px 미만의 하단 탭은 가장자리에서 12px 띄운 알약(높이 64px, 최대 480px, 1px 헤어라인, 그림자 없음)이고 고른 탭에만 `--mb-surface-2` 둥근 바탕이 옮겨 다닌다. 미리듣기 막대는 그 8px 위에 뜨는 58px 알약. 하단 탭이 없는 화면(글쓰기·온보딩)과 1024px 이상에서는 화면 아래에 붙은 막대.
+- Do 1024px 미만의 하단 탭은 가장자리에서 12px 띄운 알약(높이 64px, 최대 480px, 1px 헤어라인, 그림자 없음)이고 고른 탭에만 `--mb-surface-2` 둥근 바탕이 옮겨 다닌다. 미리듣기 막대는 그 8px 위에 뜨는 58px 알약. 하단 탭이 없는 화면(글쓰기·온보딩)과 1024px 이상에서는 화면 아래에 붙은 막대. 세로 500px 이하는 탭(54px)과 미리듣기 막대를 한 줄에 나란히.
 - Do 버튼은 알약(본문 44px, 머리 48px). 주·보조(회색 채움)·고스트·위험 + 머리용 주·선 + 둥근 아이콘 버튼.
 - Do 작은 글자 링크는 글자 크기를 두고 눌림 영역만 넓힌다: 빈 줄은 `.mb-hit`(약 40px), 제목 바로 아래는 `.mb-hit-under`(약 31px), 말줄임 상자에는 `.mb-hit-box`·`.mb-hit-line`을 함께. 최소 24px.
 - Do 섹션 사이 56px(모바일 44px), 컨테이너 1200px, 좌우 여백 40px(모바일 20px).
