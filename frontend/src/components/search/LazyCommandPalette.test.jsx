@@ -143,6 +143,6 @@ describe('PaletteDraft', () => {
         expect(screen.getByRole('button', { name: 'Esc 검색 닫기' })).toBe(close)
         style.remove()
 
-        expect(input.parentElement).toHaveClass('has-[input:focus-visible]:outline-mb-accent', 'has-[input:focus-visible]:outline-offset-[-2px]')
+        expect(input.parentElement).toHaveClass('[[data-tabbing]_&:has(input:focus-visible)]:outline-mb-accent', '[[data-tabbing]_&:has(input:focus-visible)]:outline-offset-[-2px]')
     })
 })
