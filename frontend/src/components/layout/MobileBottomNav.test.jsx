@@ -68,6 +68,15 @@ describe('MobileBottomNav', () => {
         expect(discover.querySelector('svg.lucide-search')).toBeNull()
     })
 
+    it('낮은 화면에서는 탭을 44px로 줄이고, 아이콘만 남는 폭에서도 이름은 낭독기에 남도록 글자를 따로 묶음', () => {
+        const { container } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/songs' })
+        const tabs = [...container.querySelectorAll('.mb-nav-tab')]
+        expect(tabs).toHaveLength(5)
+        tabs.forEach((tab) => expect(tab).toHaveClass('h-[54px]', '[@media(max-height:500px)]:h-11'))
+        expect([...container.querySelectorAll('.mb-nav-label')].map((label) => label.textContent)).toEqual(['홈', '음악', '평가', '커뮤니티', '나'])
+        expect(screen.getByRole('navigation', { name: '하단 메뉴' })).toHaveClass('mb-bottom-nav')
+    })
+
     // [주소, 켜질 탭, aria-current]. 탭의 목적지 화면만 page, 같은 구역의 다른 화면은 true
     it.each([
         ['/', '홈', 'page'],

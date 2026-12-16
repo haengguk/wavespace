@@ -47,6 +47,36 @@ describe('index.css 떠 있는 하단 바', () => {
     })
 })
 
+describe('index.css 세로 500px 이하의 막대', () => {
+    const media = (query) => block(new RegExp(`\\n@media ${query.replace(/[()]/g, '\\$&')} \\{([\\s\\S]*?)\\n\\}`))
+    const bars = media('(max-height: 500px)')
+    const dock = media('(max-height: 500px) and (max-width: 1023.98px)')
+    const small = media('(max-height: 500px) and (max-width: 639.98px)')
+
+    it('상단 막대는 고정을 풀고, 그 아래에 붙던 화면 막대는 맨 위로, 스크롤 여백에서도 막대 높이를 뺌', () => {
+        expect(bars).toContain('.mb-topbar { position: relative; }')
+        expect(bars).toMatch(/\[data-scroll-inset='write-bar'\],\s*\[data-scroll-inset='list-bar'\] \{ top: 0; \}/)
+        expect(INDEX_CSS).toMatch(/@media \(max-height: 500px\) \{\s*html \{ scroll-padding-top: calc\(8px \+ var\(--mb-inset-top\)\); \}\s*\}/)
+        // 메뉴·알림이 막대에서 떨어지지 않도록 열린 동안은 고정
+        expect(dock).toContain(".mb-topbar:has([aria-expanded='true']:not(dialog *)) { position: sticky; }")
+    })
+
+    it('탭은 54px이고, 미리듣기 막대는 그 옆이라 본문·토스트 여백에 높이를 더하지 않음', () => {
+        expect(dock).toContain('html[data-bottom-nav] { --mb-bottom-nav-h: calc(54px + var(--mb-dock-gap)); }')
+        expect(dock).toContain('html[data-player][data-bottom-nav] { --mb-player-h: 0px; }')
+        expect(dock).toContain('left: calc(var(--mb-dock-left) + var(--mb-dock-nav-w) + 8px);')
+        expect(dock).toContain('bottom: var(--mb-dock-gap);')
+    })
+
+    it('좁으면 제목·다음 곡을 접고 커버 자리에서 오류를 알림. 재생과 닫기는 남김', () => {
+        const hidden = small.match(/([^{}]*)\{ display: none; \}/)[1]
+        expect(hidden).toContain('.mb-player-info')
+        expect(hidden).toContain('.mb-player-next')
+        expect(hidden).not.toMatch(/toggle|close/)
+        expect(small).toContain('.mb-player-alert { display: flex; }')
+    })
+})
+
 describe('index.css 들은 날 달력', () => {
     it('터치 기기는 날짜 단추가 44px, 좁은 화면은 7열이 화면 안에 들도록 폭만 줄임', () => {
         const rule = block(/@media \(pointer: coarse\) \{\s*\.mb-date-popover \.rdp-root \{([^}]*)\}/)

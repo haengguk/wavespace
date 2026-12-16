@@ -18,10 +18,10 @@ const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname
 const currentMark = (active, pathname, to) => (active ? (pathname === to ? 'page' : 'true') : undefined)
 
 // 둥근 끝에 '커뮤니티'가 닿지 않도록 글자는 12px(본문 메타 하한 14px의 예외)
-const TAB_BASE = 'mb-nav-tab relative flex h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-full text-xs font-semibold leading-none focus-visible:outline-offset-[-2px]'
+const TAB_BASE = 'mb-nav-tab relative flex h-[54px] min-w-0 flex-col items-center justify-center gap-1 [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:gap-0.5 rounded-full text-xs font-semibold leading-none focus-visible:outline-offset-[-2px]'
 const TAB_CLASS = (active) => `${TAB_BASE} transition-colors ${active ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`
 
-// 1024px 미만 엄지 영역의 떠 있는 5탭 알약. 높이 64px이고 가장자리 간격과 함께 index.css의 --mb-bottom-nav-h와 같은 값. 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
+// 1024px 미만 엄지 영역의 떠 있는 5탭 알약. 높이 64px(세로 500px 이하는 54px)이고 가장자리 간격과 함께 index.css의 --mb-bottom-nav-h와 같은 값. 온보딩·글쓰기·이메일 인증 대기·비로그인 첫 화면에서는 숨김
 export default function MobileBottomNav() {
     const { user, loading, status, retrySession } = useAuth()
     const toast = useToast()
@@ -72,14 +72,14 @@ export default function MobileBottomNav() {
             <span className="mb-nav-icon flex h-6 w-6 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink">
                 <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
             </span>
-            <span>평가</span>
+            <span className="mb-nav-label">평가</span>
         </>
     )
 
     return (
         <nav
             aria-label="하단 메뉴"
-            className="fixed inset-x-3 bottom-[var(--mb-dock-gap)] z-40 mx-auto max-w-[480px] rounded-full border border-mb-border p-1 mb-glass lg:hidden"
+            className="mb-bottom-nav fixed inset-x-3 bottom-[var(--mb-dock-gap)] z-40 mx-auto max-w-[480px] rounded-full border border-mb-border p-1 mb-glass lg:hidden"
         >
             <div className="relative grid grid-cols-5">
                 {activeSlot >= 0 && (
@@ -91,12 +91,12 @@ export default function MobileBottomNav() {
                 )}
                 <Link to="/" aria-current={homeActive ? 'page' : undefined} className={TAB_CLASS(homeActive)}>
                     <Home className="mb-nav-icon h-5 w-5" aria-hidden="true" />
-                    <span>홈</span>
+                    <span className="mb-nav-label">홈</span>
                 </Link>
                 <Link to="/songs" aria-current={currentMark(musicActive, pathname, '/songs')} className={TAB_CLASS(musicActive)}>
                     {/* 돋보기는 상단 검색 팔레트 몫이라 둘러보기 화면은 나침반 */}
                     <Compass className="mb-nav-icon h-5 w-5" aria-hidden="true" />
-                    <span>음악</span>
+                    <span className="mb-nav-label">음악</span>
                 </Link>
                 {/* 로그인 전에는 창이 아니라 로그인 화면으로 가므로 단추 대신 링크. 로그인하면 보던 화면으로 돌아옴 */}
                 {member ? (
@@ -118,7 +118,7 @@ export default function MobileBottomNav() {
                 )}
                 <Link to="/community" aria-current={currentMark(communityActive, pathname, '/community')} className={TAB_CLASS(communityActive)}>
                     <MessageSquare className="mb-nav-icon h-5 w-5" aria-hidden="true" />
-                    <span>커뮤니티</span>
+                    <span className="mb-nav-label">커뮤니티</span>
                 </Link>
                 <Link
                     to={member ? '/profile' : '/login'}
@@ -126,7 +126,7 @@ export default function MobileBottomNav() {
                     className={TAB_CLASS(meActive)}
                 >
                     <User className="mb-nav-icon h-5 w-5" aria-hidden="true" />
-                    <span>{member ? '나' : '로그인'}</span>
+                    <span className="mb-nav-label">{member ? '나' : '로그인'}</span>
                 </Link>
             </div>
         </nav>

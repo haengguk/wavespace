@@ -228,7 +228,7 @@ export default function Navbar() {
     const pending = Boolean(user?.emailVerificationPending)
     if (pending || isAuthPath(location.pathname)) {
         return (
-            <header className="mb-glass sticky top-0 z-50 border-b border-mb-border">
+            <header className="mb-glass sticky top-0 z-50 border-b border-mb-border [@media(max-height:500px)]:relative">
                 <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5 md:px-10">
                     <Link to="/" className="inline-flex h-11 shrink-0 items-center rounded" aria-label={`${SITE_NAME} 홈`}>
                         <BrandLogo height={28} alt="" busy={pageBusy} />

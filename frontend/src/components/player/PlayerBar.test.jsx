@@ -123,9 +123,21 @@ describe('PlayerBar 단추 이름표와 오류', () => {
         expect(alert).toHaveClass('sr-only')
         // 이름이 정해진 단추 안의 글자는 낭독기에 전해지지 않아 알림은 단추 밖
         expect(alert.closest('button')).toBeNull()
+        // 문구가 들어갈 폭이 없는 낮은 화면에서 커버 자리에 대신 보이는 아이콘
+        expect(bar.querySelector('.mb-player-alert')).toHaveClass('hidden', 'text-mb-danger')
 
         await events.click(within(bar).getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
         expect(within(screen.getByRole('dialog')).getByText(error)).toBeVisible()
+    })
+
+    it('축소 막대의 단추는 낮은 화면에서 칸을 줄이는 규칙(index.css)이 찾는 표식을 가짐', () => {
+        const { container } = renderBar({ hasNext: true })
+        const row = container.querySelector('.mb-player-row')
+        expect(within(row).getByRole('button', { name: '일시정지' })).toHaveClass('mb-player-toggle')
+        expect(within(row).getByRole('button', { name: '다음 곡' })).toHaveClass('mb-player-next')
+        expect(within(row).getByRole('button', { name: '미리듣기 닫기' })).toHaveClass('mb-player-close')
+        expect(row.querySelector('.mb-player-info')).toHaveTextContent('첫 곡')
+        expect(row.querySelector('.mb-player-alert')).toBeNull()
     })
 })
 
