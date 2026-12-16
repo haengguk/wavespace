@@ -425,8 +425,11 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 3. 전환 뒤에도 같은 화면을 한 번 더 열어 이미지·미리듣기·영상이 나오는지 확인한다. 문제가 생기면 전환 전의
    두 줄로 되돌려 배포한다.
 
-- Cloudflare Web Analytics처럼 Pages가 스크립트를 주입하는 기능을 켜면 그 주소도 `script-src`·`connect-src`에 넣어야 한다.
-  넣지 않으면 화면은 정상으로 뜨지만(첫 화면의 실패 안내는 우리 출처의 모듈에만 반응) 통계는 수집되지 않는다.
+- Cloudflare Web Analytics는 Pages가 스크립트를 주입하므로 `script-src`에 `https://static.cloudflareinsights.com`을 넣어 두었다.
+  결과는 같은 출처의 `/cdn-cgi/rum`으로 보내 `connect-src`는 `'self'`로 충분하다. 스크립트 주소에 버전 경로가 붙으므로
+  전체 주소가 아니라 호스트로 허용한다.
+- Pages가 스크립트를 주입하는 기능을 더 켜면 그 주소도 `script-src`·`connect-src`에 넣어야 한다. 넣지 않으면 화면은 정상으로
+  뜨지만(첫 화면의 실패 안내는 우리 출처의 모듈에만 반응) 그 기능은 동작하지 않는다.
 - `index.html`의 인라인 스크립트를 고치면 `script-src`의 `sha256-` 값도 바꿔야 한다. 어긋나면
   `frontend/src/utils/securityHeaders.test.js`가 실패한다.
 - `_headers`는 한 줄 2,000자 제한이 있고, Pages Functions가 만든 응답에는 적용되지 않는다. 상세 화면(곡·앨범·아티스트·리뷰·
