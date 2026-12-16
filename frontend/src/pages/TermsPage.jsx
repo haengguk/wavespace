@@ -7,7 +7,7 @@ export default function TermsPage() {
     useDocumentTitle('이용약관')
 
     return (
-        <LegalLayout title="이용약관" effectiveDate={operatorValue(OPERATOR.effectiveDate, '시행일')}>
+        <LegalLayout title="이용약관" effectiveDate={operatorValue(OPERATOR.termsEffectiveDate, '시행일')}>
             <LegalSection title="1. 서비스">
                 <p>{SITE_NAME}(이하 &lsquo;서비스&rsquo;)는 음악에 대한 평점과 리뷰, 커뮤니티 글을 나누는 서비스입니다. 운영자는 {operatorValue(OPERATOR.name, '운영자(사업자)명')}입니다.</p>
             </LegalSection>

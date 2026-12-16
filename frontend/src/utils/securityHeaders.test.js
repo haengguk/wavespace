@@ -60,6 +60,13 @@ describe('Cloudflare Pages 보안 헤더', () => {
         expect(policy['frame-src']).toBe('https://www.youtube.com')
     })
 
+    it('Pages가 끼워 넣는 방문 통계 스크립트의 호스트가 두 정책의 script-src에 있고, 결과를 보낼 우리 주소가 connect-src에 있음', () => {
+        for (const name of ['Content-Security-Policy', 'Content-Security-Policy-Report-Only']) {
+            expect(policyOf(name)['script-src'].split(' ')).toContain('https://static.cloudflareinsights.com')
+        }
+        expect(policyOf('Content-Security-Policy-Report-Only')['connect-src'].split(' ')).toContain("'self'")
+    })
+
     it('Pages 한 줄 길이 제한(2,000자) 안', () => {
         for (const line of HEADERS.split('\n')) {
             expect(line.length).toBeLessThanOrEqual(2000)
