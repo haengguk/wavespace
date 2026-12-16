@@ -20,6 +20,9 @@ const NOTICE_TEXT = {
 }
 
 const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
+const FIELD_IDS = { loginId: 'login-username', password: 'login-password' }
+const EMPTY_MESSAGES = { loginId: '아이디 또는 이메일을 입력해 주세요.', password: '비밀번호를 입력해 주세요.' }
+const NO_ERRORS = { loginId: '', password: '' }
 
 // 정지 안내 뒤에 붙이는 문의 경로. 운영자 연락처는 개인정보처리방침·푸터와 같은 값
 const SUSPENSION_CONTACT = `문의: ${operatorValue(CONTACT_EMAIL, '연락처')}`
@@ -27,6 +30,7 @@ const SUSPENSION_CONTACT = `문의: ${operatorValue(CONTACT_EMAIL, '연락처')}
 export default function LoginPage() {
     useDocumentTitle('로그인')
     const [formData, setFormData] = useState({ loginId: '', password: '' })
+    const [fieldErrors, setFieldErrors] = useState(NO_ERRORS)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
     const navigate = useNavigate()
@@ -58,13 +62,33 @@ export default function LoginPage() {
         setSearchParams(rest, { replace: true })
     }, [searchParams, setSearchParams])
 
+    const update = (name, value) => {
+        setFormData((prev) => ({ ...prev, [name]: value }))
+        setFieldErrors((prev) => ({ ...prev, [name]: '' }))
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault()
-        setLoading(true)
         setError('')
 
+        // 브라우저가 자동으로 채운 값은 입력 이벤트 없이 칸에만 있을 수 있어 실제 칸의 값을 사용
+        const fieldValue = (name) => document.getElementById(FIELD_IDS[name]).value
+        const credentials = { loginId: fieldValue('loginId'), password: fieldValue('password') }
+        setFormData(credentials)
+        const nextErrors = {
+            loginId: credentials.loginId.trim() ? '' : EMPTY_MESSAGES.loginId,
+            password: credentials.password ? '' : EMPTY_MESSAGES.password,
+        }
+        setFieldErrors(nextErrors)
+        const emptyField = Object.keys(FIELD_IDS).find((name) => nextErrors[name])
+        if (emptyField) {
+            document.getElementById(FIELD_IDS[emptyField]).focus()
+            return
+        }
+
+        setLoading(true)
         try {
-            const response = await api.post('/api/auth/login', formData)
+            const response = await api.post('/api/auth/login', credentials)
             const auth = response.data
             if (!auth?.accessToken || !auth.user) {
                 setError('로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -119,19 +143,22 @@ export default function LoginPage() {
                 </div>
             )}
             <SocialLoginButtons redirect={resume ? returnPath(destination, resume) : destination} />
-            <form onSubmit={handleSubmit} className="mt-5">
+            <form onSubmit={handleSubmit} className="mt-5" noValidate>
                 <label htmlFor="login-username" className="block text-title font-semibold">아이디 또는 이메일</label>
                 <input
                     id="login-username"
                     type="text"
                     value={formData.loginId}
-                    onChange={(e) => setFormData({ ...formData, loginId: e.target.value })}
+                    onChange={(e) => update('loginId', e.target.value)}
                     className={FIELD}
                     autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
+                    aria-invalid={Boolean(fieldErrors.loginId)}
+                    aria-describedby={fieldErrors.loginId ? 'login-username-error' : undefined}
                     required
                 />
+                <ErrorNotice id="login-username-error" className="mt-1">{fieldErrors.loginId}</ErrorNotice>
 
                 <label htmlFor="login-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <PasswordInput
@@ -139,10 +166,13 @@ export default function LoginPage() {
                     id="login-password"
                     className="mt-2"
                     value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    onChange={(e) => update('password', e.target.value)}
                     autoComplete="current-password"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
                     required
                 />
+                <ErrorNotice id="login-password-error" className="mt-1">{fieldErrors.password}</ErrorNotice>
 
                 <ErrorNotice className="mt-3">{error}</ErrorNotice>
 

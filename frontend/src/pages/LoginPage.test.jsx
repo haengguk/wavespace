@@ -48,6 +48,53 @@ describe('LoginPage', () => {
         expect(auth.login).not.toHaveBeenCalled()
     })
 
+    it('빈 칸으로 제출하면 요청 없이 칸 아래에 알리고 첫 빈 칸으로 보내며, 입력한 칸의 오류만 지움', async () => {
+        const { events } = renderWithProviders(<LoginPage />, { route: '/login' })
+        const loginId = screen.getByLabelText('아이디 또는 이메일')
+        const password = screen.getByLabelText('비밀번호')
+        // 브라우저 기본 말풍선 대신 화면의 오류 문구 사용
+        expect(loginId.form.noValidate).toBe(true)
+
+        // 칸을 지나가기만 해서는 나무라지 않음
+        await events.click(loginId)
+        await events.click(password)
+        await events.tab()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(loginId).not.toHaveAttribute('aria-describedby')
+
+        await events.click(screen.getByRole('button', { name: '로그인' }))
+        expect(api.post).not.toHaveBeenCalled()
+        expect(loginId).toHaveFocus()
+        expect(loginId).toBeInvalid()
+        expect(loginId).toHaveAccessibleDescription('아이디 또는 이메일을 입력해 주세요.')
+        expect(password).toBeInvalid()
+        expect(password).toHaveAccessibleDescription('비밀번호를 입력해 주세요.')
+
+        await events.type(loginId, 'listener')
+        expect(loginId).toHaveAttribute('aria-invalid', 'false')
+        expect(loginId).not.toHaveAttribute('aria-describedby')
+        expect(password).toHaveAttribute('aria-invalid', 'true')
+
+        await events.keyboard('{Enter}')
+        expect(api.post).not.toHaveBeenCalled()
+        expect(password).toHaveFocus()
+    })
+
+    it('브라우저가 이벤트 없이 채운 값도 빈 칸으로 보지 않고 그대로 보냄', async () => {
+        api.post.mockRejectedValue(httpError(401))
+        const { events } = renderWithProviders(<LoginPage />, { route: '/login' })
+        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+        setValue.call(screen.getByLabelText('아이디 또는 이메일'), 'listener')
+        setValue.call(screen.getByLabelText('비밀번호'), 'secret-pass')
+
+        await events.click(screen.getByRole('button', { name: '로그인' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/auth/login', { loginId: 'listener', password: 'secret-pass' })
+        expect(await screen.findByRole('alert')).toHaveTextContent('아이디 또는 비밀번호가 올바르지 않습니다.')
+        expect(screen.getByLabelText('아이디 또는 이메일')).toHaveValue('listener')
+        expect(screen.getByLabelText('비밀번호')).toHaveValue('secret-pass')
+    })
+
     it('시도가 많아 잠기면(429) 기다릴 시간을 알림', async () => {
         api.post.mockRejectedValue(httpError(429, { headers: { 'retry-after': '120' } }))
         const { events } = renderWithProviders(<LoginPage />, { route: '/login' })
