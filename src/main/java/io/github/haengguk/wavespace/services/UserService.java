@@ -262,6 +262,7 @@ public class UserService {
 
     private PreferredGenre parseGenre(String code) {
         return PreferredGenre.findByCode(code)
+                .filter(PreferredGenre::isSelectable)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BAD_REQUEST, "알 수 없는 장르입니다."));
     }
 

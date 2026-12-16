@@ -6,7 +6,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Arrays;
 import java.util.List;
 
 @RestController
@@ -15,6 +14,6 @@ public class PreferredGenreController {
 
     @GetMapping("/preferred")
     public List<PreferredGenreResponseDto> getPreferredGenres() {
-        return Arrays.stream(PreferredGenre.values()).map(PreferredGenreResponseDto::from).toList();
+        return PreferredGenre.selectable().stream().map(PreferredGenreResponseDto::from).toList();
     }
 }

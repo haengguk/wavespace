@@ -2,10 +2,11 @@ package io.github.haengguk.wavespace.models;
 
 import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-// 선호 장르 선택지. iTunes 장르명은 소문자로 비교하며 영문과 한국 스토어 표기를 함께 둔다.
+// 선호 장르. iTunes 장르명은 소문자로 비교하며 영문과 한국 스토어 표기를 함께 둔다.
 @Getter
 public enum PreferredGenre {
     KPOP("K-Pop", List.of("K-Pop", "케이팝")),
@@ -23,6 +24,16 @@ public enum PreferredGenre {
 
     private final String label;
     private final List<String> itunesGenres;
+
+    // 화면에서 고를 수 있는 장르. 발라드는 그렇게 분류된 곡이 한 곡도 없어 골라도 다른 장르 곡만 나오므로 제외.
+    // 예전에 고른 회원의 저장값을 읽을 수 있도록 상수는 유지
+    public static List<PreferredGenre> selectable() {
+        return Arrays.stream(values()).filter(PreferredGenre::isSelectable).toList();
+    }
+
+    public boolean isSelectable() {
+        return this != BALLAD;
+    }
 
     public static Optional<PreferredGenre> findByCode(String code) {
         for (PreferredGenre genre : values()) {
