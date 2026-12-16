@@ -5,7 +5,9 @@ import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.InfoClai
 import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.RelatedEntity;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.HtmlUtils;
 
@@ -26,6 +28,8 @@ public class WikimediaClient {
     static final String COMMONS_API = "https://commons.wikimedia.org/w/api.php";
     private static final int MAX_SEARCH_RESULTS = 2;
     private static final int MAX_AUTHOR_LENGTH = 255;
+    // 검색 서버 혼잡, 호출 제한, 복제 지연. 본문으로 오지만 잠시 뒤 다시 부르면 되는 오류
+    private static final Set<String> TRANSIENT_ERRORS = Set.of("cirrussearch-too-busy-error", "ratelimited", "maxlag");
 
     static final String PHOTO_PROPERTY = "P18";
     static final String MUSICBRAINZ_ARTIST_PROPERTY = "P434";
@@ -181,9 +185,15 @@ public class WikimediaClient {
         if (body == null) {
             throw new IllegalStateException("위키미디어 응답이 비어 있습니다.");
         }
-        // MediaWiki는 오류도 200으로 돌려주므로 본문의 error를 확인한다.
+        // MediaWiki는 오류도 200으로 돌려주므로 본문의 error를 확인
         if (body.has("error")) {
-            throw new IllegalStateException("위키미디어 API 오류: " + body.path("error").path("code").asText("unknown"));
+            String code = body.path("error").path("code").asText("unknown");
+            if (TRANSIENT_ERRORS.contains(code)) {
+                // 일시 오류 하나로 수집 전체가 끊기지 않도록 호출기가 다시 시도하는 503으로 바꿈
+                throw HttpServerErrorException.create(HttpStatus.SERVICE_UNAVAILABLE, code, HttpHeaders.EMPTY,
+                        new byte[0], null);
+            }
+            throw new IllegalStateException("위키미디어 API 오류: " + code);
         }
         return body;
     }

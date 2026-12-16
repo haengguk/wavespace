@@ -5,6 +5,8 @@ import io.github.haengguk.wavespace.services.catalog.WikimediaClient.CommonsFile
 import io.github.haengguk.wavespace.services.catalog.WikimediaClient.WikidataEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -12,6 +14,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -320,11 +324,28 @@ class WikimediaClientTests {
     @Test
     void 본문에_API_오류가_있으면_예외로_본다() {
         server.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(WikimediaClient.WIKIDATA_API)))
-                .andRespond(withSuccess("{\"error\":{\"code\":\"ratelimited\"}}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"error\":{\"code\":\"badvalue\"}}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.findItemByAppleMusicArtistId(1L))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ratelimited");
+                .hasMessageContaining("badvalue");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cirrussearch-too-busy-error", "ratelimited", "maxlag"})
+    void 본문으로_온_일시_오류는_호출기가_기다렸다_다시_시도한다(String code) {
+        server.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(WikimediaClient.WIKIDATA_API)))
+                .andRespond(withSuccess("{\"error\":{\"code\":\"" + code + "\"}}", MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(WikimediaClient.WIKIDATA_API)))
+                .andRespond(withSuccess("{\"query\":{\"search\":[{\"title\":\"Q1\"}]}}", MediaType.APPLICATION_JSON));
+        List<Duration> waits = new ArrayList<>();
+        ThrottledCaller caller = new ThrottledCaller("위키미디어", Duration.ZERO, Duration.ofSeconds(5), 3,
+                Duration.ofSeconds(60), waits::add, System::nanoTime);
+
+        assertThat(caller.call(() -> client.findItemByAppleMusicArtistId(1L))).contains("Q1");
+
+        assertThat(waits).containsExactly(Duration.ofSeconds(5));
+        server.verify();
     }
 
     @Test
