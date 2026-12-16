@@ -67,6 +67,19 @@ describe('SocialSignupPage', () => {
         expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
     })
 
+    it('이름을 비우고 제출하면 안내를 그대로 두고 오류를 아래에 보이며, 약관 오류도 함께 알림', async () => {
+        const { events } = renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
+        const username = await screen.findByLabelText('사용자 이름')
+
+        await events.clear(username)
+        await events.click(screen.getByRole('button', { name: '가입하기' }))
+
+        expect(api.post).not.toHaveBeenCalled()
+        expect(username).toHaveFocus()
+        expect(username).toHaveAccessibleDescription(/2~20자의 한글.*사용자 이름을 입력해 주세요\./)
+        expect(screen.getByText(AGREEMENTS_ERROR)).toBeInTheDocument()
+    })
+
     it('제한 시간이 지나 가입 정보가 없으면 같은 시간을 들어 다시 시작하도록 안내', async () => {
         api.get.mockRejectedValue({ response: { status: 404, data: {}, headers: {} } })
         renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
