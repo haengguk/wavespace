@@ -144,6 +144,7 @@ export default function DigPicker({ genre, familiarity, genres, onChange }) {
                 items={MODE_ITEMS}
                 value={picking ? 'pick' : 'taste'}
                 onChange={changeMode}
+                variant="ink"
                 className="w-full"
             />
             {picking && (
@@ -161,6 +162,7 @@ export default function DigPicker({ genre, familiarity, genres, onChange }) {
                             items={DIG_FAMILIARITY_ITEMS}
                             value={familiarity}
                             onChange={(next) => onChange({ genre, familiarity: next })}
+                            variant="ink"
                             className="w-full"
                         />
                         <p className="mt-2 text-sm text-mb-text-2">{FAMILIARITY_HINTS[familiarity]}</p>

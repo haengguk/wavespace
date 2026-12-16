@@ -12,9 +12,9 @@ const ITEMS = [
     { key: 'rating', label: '평점순' },
 ]
 
-function Segmented() {
+function Segmented(props) {
     const [value, setValue] = useState('hot')
-    return <SegmentedControl label="정렬" items={ITEMS} value={value} onChange={setValue} />
+    return <SegmentedControl label="정렬" items={ITEMS} value={value} onChange={setValue} {...props} />
 }
 
 function TabbedPanel() {
@@ -68,6 +68,26 @@ describe('SegmentedControl', () => {
 
         await user.keyboard('{ArrowRight}')
         expect(group).not.toHaveAttribute('data-pointer-focus')
+    })
+
+    it('기본은 흰 면에 옅은 그림자, ink는 선택 칩처럼 강조 면에 강조 글자이고 그림자 없음', async () => {
+        const { container, rerender } = render(<Segmented />)
+        const indicator = () => container.querySelector('.mb-seg-indicator')
+        const user = userEvent.setup()
+
+        expect(indicator()).toHaveClass('bg-mb-surface')
+        expect(indicator().className).toContain('shadow-')
+        expect(screen.getByRole('radio', { name: '화제순' })).toHaveClass('text-mb-text')
+
+        rerender(<Segmented variant="ink" />)
+        expect(indicator()).toHaveClass('bg-mb-accent')
+        expect(indicator()).not.toHaveClass('bg-mb-surface')
+        expect(indicator().className).not.toContain('shadow-')
+
+        await user.click(screen.getByRole('radio', { name: '최신순' }))
+        expect(screen.getByRole('radio', { name: '최신순' })).toHaveClass('text-mb-accent-ink', 'focus-visible:outline-mb-accent-ink')
+        expect(screen.getByRole('radio', { name: '화제순' })).toHaveClass('text-mb-text-2')
+        expect(screen.getByRole('radio', { name: '화제순' })).not.toHaveClass('text-mb-accent-ink')
     })
 })
 

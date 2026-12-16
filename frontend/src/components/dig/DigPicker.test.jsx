@@ -15,4 +15,15 @@ describe('DigPicker', () => {
             expect(chip).not.toHaveClass('border')
         })
     })
+
+    it('커버 색 바탕에서도 고른 칸이 보이도록 디깅 방식·친숙도의 선택 면을 고른 장르 칩과 같은 색으로 채움', () => {
+        render(<DigPicker genre="" familiarity="NEW" genres={GENRES} onChange={vi.fn()} />)
+
+        expect(screen.getByRole('radio', { name: '전체' })).toHaveClass('bg-mb-accent', 'text-mb-accent-ink')
+        for (const [group, selected] of [['디깅 방식', '직접 고르기'], ['친숙도', '새로운 곡']]) {
+            const segment = screen.getByRole('radiogroup', { name: group })
+            expect(segment.querySelector('.mb-seg-indicator')).toHaveClass('bg-mb-accent')
+            expect(within(segment).getByRole('radio', { name: selected })).toHaveClass('text-mb-accent-ink')
+        }
+    })
 })

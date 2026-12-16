@@ -10,9 +10,28 @@ const place = (indicator, geometry) => {
     indicator.style.transform = `translate(${geometry.x}px, ${geometry.y}px)`
 }
 
+// 고른 칸의 면과 글자. surface는 흰 바탕 위 회색 트랙용.
+// ink는 커버 색 바탕용. 반투명 트랙 위에서 흰 면이 묻히지 않도록 선택 칩(chipClass)과 같은 강조 면으로 뒤집고, 초점 테두리는 그 면 안쪽에 강조 글자색으로.
+// 진한 면은 스프링이 넘칠 때 트랙 밖으로 나온 부분이 눈에 띄어 트랙 모양으로 자름
+const VARIANTS = {
+    surface: {
+        track: '',
+        indicator: 'bg-mb-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_8px_-2px_rgba(0,0,0,0.08)]',
+        active: 'text-mb-text',
+        focus: 'focus-visible:outline-offset-[-2px]',
+    },
+    ink: {
+        track: 'overflow-hidden',
+        indicator: 'bg-mb-accent',
+        active: 'text-mb-accent-ink focus-visible:outline-mb-accent-ink',
+        focus: 'focus-visible:outline-offset-[-4px]',
+    },
+}
+
 // 화면을 바꾸지 않고 지금 목록을 다르게 보는 선택(정렬 등). 화면 전환인 탭과 구분해 radiogroup
-// 흰 면 하나가 고른 칸으로 미끄러져 내려앉음(.mb-seg-indicator, Tabs segment와 같은 방식). 동작 줄이기면 이동 없이 바로 자리
-export default function SegmentedControl({ label, items, value, onChange, className = '' }) {
+// 면 하나가 고른 칸으로 미끄러져 내려앉음(.mb-seg-indicator, Tabs segment와 같은 방식). 동작 줄이기면 이동 없이 바로 자리
+export default function SegmentedControl({ label, items, value, onChange, variant = 'surface', className = '' }) {
+    const styles = VARIANTS[variant]
     const refs = useRef([])
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
@@ -68,11 +87,9 @@ export default function SegmentedControl({ label, items, value, onChange, classN
 
     return (
         <div ref={listRef} role="radiogroup" aria-label={label} {...pointerFocusProps} className={`relative flex gap-1 rounded-[10px] bg-mb-surface-2 p-1 ${className}`}>
-            <span
-                ref={indicatorRef}
-                aria-hidden="true"
-                className="mb-seg-indicator pointer-events-none absolute left-0 top-0 rounded-lg bg-mb-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_8px_-2px_rgba(0,0,0,0.08)] opacity-0"
-            />
+            <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-[10px] ${styles.track}`}>
+                <span ref={indicatorRef} className={`mb-seg-indicator absolute left-0 top-0 rounded-lg ${styles.indicator} opacity-0`} />
+            </span>
             {items.map((item, index) => {
                 const active = item.key === value
                 return (
@@ -85,7 +102,7 @@ export default function SegmentedControl({ label, items, value, onChange, classN
                         tabIndex={active ? 0 : -1}
                         onClick={() => onChange(item.key)}
                         onKeyDown={(event) => handleKeyDown(event, index)}
-                        className={`relative flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-offset-[-2px] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? 'text-mb-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+                        className={`relative flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${styles.focus} before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${active ? styles.active : 'text-mb-text-2 hover:text-mb-text'}`}
                     >
                         {item.label}
                     </button>
