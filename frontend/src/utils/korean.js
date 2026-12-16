@@ -12,8 +12,18 @@ const UNIT_FINAL_CONSONANT = {
     cal: false, kcal: false,
 }
 
+// 묵음 e 앞의 l·m·n은 받침 소리(Adele 아델, Name 네임, Wayne 웨인, Anne 앤, Browne 브라운).
+// m·n 앞에 모음이 없으면 e가 소리 나므로(Me 미, Daphne 다프네) 제외. 악센트가 섞인 단어는 ^[a-z]*에서 걸러 대상 아님
+const SILENT_E_CONSONANT = /^[a-z]*(?:[a-z]l|[aeiouyw][mn]|nn)e$/
+
+// 철자 규칙과 소리가 다른 단어. 마지막 단어 전체가 같을 때만 적용
+const WORD_FINAL_CONSONANT = {
+    velvet: true, lavigne: true, it: true, out: true,
+    anime: false, salome: false, persephone: false, finale: false, tamale: false, reveille: false, chile: false, wale: false,
+}
+
 // 영문·숫자로 끝나는 이름의 끝소리 받침 여부.
-// 영문은 한국어 외래어 발음 기준 받침(l·m·n·ng·ck·모음+p/b), 숫자는 읽는 소리 기준(0·1·3·6·7·8). 판단 불가 시 null
+// 영문은 한국어 외래어 발음 기준 받침(l·m·n·ng·ck·모음+p/b, 묵음 e 앞 l·m·n), 숫자는 읽는 소리 기준(0·1·3·6·7·8). 판단 불가 시 null
 const latinFinalConsonant = (word) => {
     const tail = word.toLowerCase().replace(/[^a-z0-9]+$/, '')
     if (!tail) return null
@@ -22,6 +32,9 @@ const latinFinalConsonant = (word) => {
     const last = tail[tail.length - 1]
     if (/[0-9]/.test(last)) return '013678'.includes(last)
     if (!/[a-z]/.test(last)) return null
+    const lastWord = tail.split(/[^\p{L}\p{M}\p{N}]+/u).pop()
+    if (Object.hasOwn(WORD_FINAL_CONSONANT, lastWord)) return WORD_FINAL_CONSONANT[lastWord]
+    if (SILENT_E_CONSONANT.test(lastWord)) return true
     return 'lmn'.includes(last) || tail.endsWith('ng') || tail.endsWith('ck') || /[aeiou][pb]$/.test(tail)
 }
 

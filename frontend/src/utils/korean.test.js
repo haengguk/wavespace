@@ -42,4 +42,48 @@ describe('korean particles', () => {
         expect(withAndParticle('Pam')).toBe('Pam과')
         expect(withAndParticle('5G')).toBe('5G와')
     })
+
+    it('묵음 e로 끝나는 영문 이름은 그 앞 l·m·n 소리를 받침으로 봄', () => {
+        expect(withAndParticle('Adele')).toBe('Adele과')
+        expect(withAndParticle('Nicole')).toBe('Nicole과')
+        expect(withAndParticle('i-dle')).toBe('i-dle과')
+        expect(withObjectParticle('Apple')).toBe('Apple을')
+        expect(withObjectParticle('Die With A Smile')).toBe('Die With A Smile을')
+        expect(withAndParticle('Post Malone')).toBe('Post Malone과')
+        expect(withAndParticle('Lil Wayne')).toBe('Lil Wayne과')
+        expect(withObjectParticle('Call Out My Name')).toBe('Call Out My Name을')
+        expect(withObjectParticle('혼자 (Alone)')).toBe('혼자 (Alone)을')
+        expect(withAndParticle('Anne')).toBe('Anne과')
+        expect(withAndParticle('Jackson Browne')).toBe('Jackson Browne과')
+    })
+
+    it('소리 나는 e와 l·m·n이 아닌 묵음 e는 받침 없음', () => {
+        expect(withObjectParticle('Call Me')).toBe('Call Me를')
+        expect(withObjectParticle('Love Me')).toBe('Love Me를')
+        expect(withAndParticle('Daphne')).toBe('Daphne와')
+        expect(withObjectParticle('Salome')).toBe('Salome를')
+        expect(withObjectParticle('Anime')).toBe('Anime를')
+        expect(withObjectParticle('Finale')).toBe('Finale를')
+        expect(withAndParticle('Wale')).toBe('Wale와')
+        expect(withObjectParticle('Someone Like You')).toBe('Someone Like You를')
+        expect(withAndParticle('Grace')).toBe('Grace와')
+        expect(withObjectParticle('Hope')).toBe('Hope를')
+        expect(withObjectParticle('Happier Than Ever')).toBe('Happier Than Ever를')
+        expect(withAndParticle('Le')).toBe('Le와')
+    })
+
+    it('악센트가 있는 단어는 묵음 e로 보지 않음', () => {
+        expect(withAndParticle('Beyoncé')).toBe('Beyoncé와')
+        expect(withObjectParticle('Perdóname')).toBe('Perdóname를')
+        expect(withObjectParticle('Perdóname'.normalize('NFD'))).toBe(`${'Perdóname'.normalize('NFD')}를`)
+    })
+
+    it('철자 규칙과 소리가 다른 단어는 마지막 단어 전체가 같을 때만 예외 적용', () => {
+        expect(withAndParticle('Red Velvet')).toBe('Red Velvet과')
+        expect(withAndParticle('Avril Lavigne')).toBe('Avril Lavigne과')
+        expect(withObjectParticle('Beat It')).toBe('Beat It을')
+        expect(withObjectParticle('Stressed Out')).toBe('Stressed Out을')
+        expect(withObjectParticle('Edit')).toBe('Edit를')
+        expect(withObjectParticle('Tonight')).toBe('Tonight를')
+    })
 })
