@@ -113,9 +113,11 @@ describe('OnboardingPage 두 탭', () => {
         const { getLocation, auth } = renderOnboarding(1)
         await screen.findByRole('heading', { level: 1, name: /환영합니다/ })
 
-        otherTab.postMessage({ type: 'onboarding-completed' })
-
-        await waitFor(() => expect(getLocation().pathname).toBe('/'))
+        // 제목이 그려진 직후에야 알림을 듣기 시작하므로, 먼저 지나간 알림을 놓치지 않게 다시 보내며 확인
+        await waitFor(() => {
+            otherTab.postMessage({ type: 'onboarding-completed' })
+            expect(getLocation().pathname).toBe('/')
+        })
         expect(auth.updateUser).toHaveBeenCalledWith({ onboardingCompleted: true })
         expect(api.post).not.toHaveBeenCalled()
     })
