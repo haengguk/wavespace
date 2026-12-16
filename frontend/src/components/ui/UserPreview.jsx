@@ -92,6 +92,7 @@ export default function UserPreview({ anchorRef, userId, username, to, onPointer
                     <FollowButton
                         userId={userId}
                         username={username}
+                        avatarPath={summary.avatarPath}
                         followed={summary.followedByMe}
                         emphasis="quiet"
                         size="sm"

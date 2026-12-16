@@ -46,6 +46,7 @@ function FollowRows({ userId, tab, mine, onMyFollowingChange }) {
                             <FollowButton
                                 userId={person.id}
                                 username={person.username}
+                                avatarPath={person.avatarPath}
                                 followed={person.followedByMe}
                                 emphasis="quiet"
                                 size="sm"

@@ -81,9 +81,9 @@ describe('FollowButton', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent(message)
     })
 
-    it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳을 남김', async () => {
+    it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳과 누구를 팔로우하려 했는지 남김', async () => {
         const { events, getLocation } = renderWithProviders(
-            <FollowButton userId={7} username="friend" />,
+            <FollowButton userId={7} username="friend" avatarPath="/uploads/friend.webp" />,
             { route: '/users/7' },
         )
 
@@ -91,6 +91,10 @@ describe('FollowButton', () => {
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from.pathname).toBe('/users/7')
+        expect(getLocation().state.prompt).toEqual({
+            member: { username: 'friend', avatarPath: '/uploads/friend.webp' },
+            message: '로그인하면 friend님을 팔로우할 수 있습니다.',
+        })
         expect(api.put).not.toHaveBeenCalled()
     })
 

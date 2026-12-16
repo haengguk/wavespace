@@ -143,6 +143,7 @@ function UserProfileView({ userId }) {
                     <FollowButton
                         userId={profile.id}
                         username={profile.username}
+                        avatarPath={profile.avatarPath}
                         followed={profile.followedByMe}
                         onChange={handleFollowChange}
                         emphasis="head"
