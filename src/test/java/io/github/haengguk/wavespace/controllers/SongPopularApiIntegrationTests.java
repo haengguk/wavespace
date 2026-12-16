@@ -108,7 +108,7 @@ class SongPopularApiIntegrationTests {
 
     @Test
     @Transactional
-    void 평가가_같으면_국내_차트_해외_차트_장르_인기곡_순이고_새로_저장한_곡은_맨_뒤다() throws Exception {
+    void 평가가_같으면_두_차트를_번갈아_낸_뒤_장르_인기곡_순이고_새로_저장한_곡은_맨_뒤다() throws Exception {
         clearRanks();
         Song kr2 = saveTied("Jazz");
         Song kr1 = saveTied("Jazz");
@@ -123,7 +123,8 @@ class SongPopularApiIntegrationTests {
         chart("US", 2, both);
         genreTop("JAZZ", 2, top2);
         genreTop("JAZZ", 1, top1);
-        Long[] expected = {kr1.getId(), kr2.getId(), both.getId(), us1.getId(), top1.getId(), top2.getId()};
+        // 두 차트에 다 있는 곡은 한국 차트로 한 번만
+        Long[] expected = {kr1.getId(), us1.getId(), kr2.getId(), both.getId(), top1.getId(), top2.getId()};
 
         Song unranked = saveTied("Jazz");
 
@@ -133,6 +134,55 @@ class SongPopularApiIntegrationTests {
 
         saveTied("Jazz");
         assertThat(popularIds("genres=JAZZ&size=6")).containsExactly(expected);
+    }
+
+    @Test
+    @Transactional
+    void 차트_곡은_K팝과_그_밖의_한국_곡과_해외_곡이_번갈아_나온다() throws Exception {
+        clearRanks();
+        Song pop1 = saveTied("K-Pop");
+        Song pop2 = saveTied("케이팝");
+        Song pop3 = saveTied("J-Pop");
+        Song rock = saveTied("Korean Rock");
+        Song folk = saveTied("포크");
+        Song us1 = saveTied("Country");
+        Song us2 = saveTied("K-Pop");
+        chart("KR", 1, pop1);
+        chart("KR", 2, pop2);
+        chart("KR", 3, pop3);
+        chart("KR", 40, rock);
+        chart("KR", 70, folk);
+        chart("US", 1, us1);
+        chart("US", 2, us2);
+
+        assertThat(popularIds("size=7")).containsExactly(pop1.getId(), rock.getId(), us1.getId(),
+                pop2.getId(), folk.getId(), us2.getId(), pop3.getId());
+    }
+
+    @Test
+    @Transactional
+    void 같은_가수의_둘째_곡은_다른_가수_뒤로_캐럴은_장르_인기곡보다도_뒤로_간다() throws Exception {
+        clearRanks();
+        Song carol = saveTied("Holiday");
+        Song popCarol = saveTied("Pop");
+        popCarol.setAlbum("A Very Merry Christmas");
+        Song first = saveTied("Rock");
+        Song second = saveTied("Rock");
+        Song other = saveTied("Rock");
+        Song genreTop = saveTied("Rock");
+        first.setItunesArtistId(SEQUENCE.incrementAndGet());
+        second.setItunesArtistId(first.getItunesArtistId());
+        songRepository.flush();
+        chart("US", 1, carol);
+        chart("US", 2, popCarol);
+        chart("US", 3, first);
+        chart("US", 4, second);
+        chart("US", 5, other);
+        genreTop("ROCK", 1, popCarol);
+        genreTop("ROCK", 2, genreTop);
+
+        assertThat(popularIds("size=6")).startsWith(first.getId(), other.getId(), second.getId(), genreTop.getId())
+                .endsWith(popCarol.getId(), carol.getId());
     }
 
     @Test

@@ -19,30 +19,61 @@ import java.util.Optional;
 // 목록·검색·인기 조회는 스토어에 있는 곡(ACTIVE)만 돌려준다. 곡 상세와 내 리뷰 조회는 상태와 무관하게 읽는다.
 public interface SongRepository extends JpaRepository<Song, Long> {
 
-    // 인기 곡 조회의 공통 앞부분. 국내 차트가 먼저, 해외 차트가 다음(국가마다 100위까지).
-    // 장르 인기곡 순위는 차트에 거의 없는 재즈·클래식 같은 장르용
+    // 캐럴. 장르가 Pop이나 Rock인 곡도 있어 제목과 앨범까지 확인.
+    // 조인 조건에 쓰면 곡 전체에 적용돼 느려지므로, 순위에 든 곡만 남긴 안쪽 조회에서 값으로 계산(OFFSET 0)
+    String SEASONAL_TRACK = """
+            (COALESCE(LOWER(track.genre) IN ('holiday', '홀리데이'), FALSE)
+             OR LOWER(CONCAT_WS(' ', track.genre, track.title, track.album)) LIKE ANY (ARRAY[
+                '%christmas%', '%santa claus%', '%rudolph%', '%크리스마스%', '%캐럴%', '%캐롤%'])) AS seasonal
+            """;
+    // 차트 곡의 순서. 한국 차트가 대부분 K-Pop이라 순위대로면 앞쪽이 한 장르로 채워짐.
+    // 세 줄(1 한국 차트의 K-Pop·J-Pop, 2 한국 차트의 나머지, 3 해외 차트)에서 한 곡씩 번갈아 나오도록 줄마다 차례(turn)를 매기고,
+    // 한 줄 안에서는 가수마다 한 곡씩 먼저. 12월에는 해외 차트 앞쪽이 캐럴뿐이라 캐럴은 제외
+    String CHART_TURNS = """
+            SELECT charted.song_id, charted.lane,
+                   ROW_NUMBER() OVER (PARTITION BY charted.lane ORDER BY charted.artist_turn, charted.rank) AS turn
+            FROM (SELECT entry.*, ROW_NUMBER() OVER (PARTITION BY entry.artist_id
+                                                     ORDER BY entry.rank, entry.lane) AS artist_turn
+                  FROM (SELECT DISTINCT ON (track.id) track.id AS song_id, chart.rank,
+                               COALESCE(track.itunes_artist_id, -track.id) AS artist_id,
+                               CASE WHEN chart.country <> 'KR' THEN 3
+                                    WHEN LOWER(track.genre) IN ('k-pop', '케이팝', 'j-pop') THEN 1
+                                    ELSE 2 END AS lane,
+            """ + SEASONAL_TRACK + """
+                        FROM chart_entries chart
+                        JOIN songs track ON track.id = chart.song_id
+                        WHERE chart.chart_type = 'SONGS'
+                        ORDER BY track.id, chart.country <> 'KR', chart.rank
+                        OFFSET 0) entry
+                  WHERE NOT entry.seasonal) charted
+            """;
+    // 인기 곡 조회의 공통 앞부분. 장르 인기곡 순위는 차트에 거의 없는 재즈·클래식 같은 장르용
     String POPULAR_SONGS = """
             SELECT song.*
             FROM songs song
-            LEFT JOIN (SELECT entry.song_id,
-                              MIN(CASE WHEN entry.country = 'KR' THEN 0 ELSE 1000 END + entry.rank) AS rank
-                       FROM chart_entries entry
-                       WHERE entry.chart_type = 'SONGS'
-                       GROUP BY entry.song_id) chart ON chart.song_id = song.id
-            LEFT JOIN (SELECT genre_top.song_id, MIN(genre_top.position) AS rank
-                       FROM genre_top_tracks genre_top
-                       GROUP BY genre_top.song_id) genre ON genre.song_id = song.id
+            LEFT JOIN (
+            """ + CHART_TURNS + """
+            ) chart ON chart.song_id = song.id
+            LEFT JOIN (SELECT entry.song_id, MIN(entry.position) AS rank
+                       FROM (SELECT genre_top.song_id, genre_top.position,
+            """ + SEASONAL_TRACK + """
+                             FROM genre_top_tracks genre_top
+                             JOIN songs track ON track.id = genre_top.song_id
+                             OFFSET 0) entry
+                       WHERE NOT entry.seasonal
+                       GROUP BY entry.song_id) genre ON genre.song_id = song.id
             """;
     // 평가가 같은 곡끼리는 차트 → 장르 인기곡 순. 저장 순서가 먼저면 평가가 없을 때 마지막에 수집한 아티스트가 목록을 채움
     String POPULAR_ORDER = """
-            ORDER BY song.review_count DESC, song.average_rating DESC, chart.rank NULLS LAST, genre.rank NULLS LAST,
-                     song.id DESC
+            ORDER BY song.review_count DESC, song.average_rating DESC, chart.turn NULLS LAST, chart.lane,
+                     genre.rank NULLS LAST, song.id DESC
             """;
     // 삭제된 리뷰는 평가로 보지 않음
     String NOT_REVIEWED = """
             NOT EXISTS (SELECT 1 FROM reviews review
                         WHERE review.song_id = song.id AND review.user_id = :userId AND review.deleted_at IS NULL)
             """;
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select song from Song song where song.id = :id")
     Optional<Song> findByIdForUpdate(@Param("id") Long id);
