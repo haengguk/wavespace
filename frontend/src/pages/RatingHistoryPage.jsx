@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/authState'
 import { MessageSquareText } from 'lucide-react'
@@ -31,6 +32,19 @@ const oneOf = (values, value) => (values.includes(value) ? value : '')
 // 줄마다 따로인 격자라 세로선이 맞도록 날짜·커버·별점 칸은 폭을 고정. 별점 칸은 작은 별 다섯 개의 폭
 const GRID = 'grid grid-cols-[2.5rem_3.25rem_minmax(0,1fr)] items-center gap-x-3 py-2.5 sm:grid-cols-[3rem_3.25rem_minmax(0,1fr)_6rem] sm:gap-x-4 md:grid-cols-[3rem_3.25rem_minmax(0,4fr)_minmax(0,5fr)_6rem] lg:gap-x-6'
 
+const dateOf = (value) => {
+    const date = value ? new Date(value) : null
+    return date && !Number.isNaN(date.getTime()) ? date : null
+}
+
+// 줄 이름에 넣을 날짜. 같은 날 이어진 줄은 날짜 칸이 비어 이름으로만 알 수 있음. 올해가 아니면 연도까지
+const spokenDate = (value) => {
+    const date = dateOf(value)
+    if (!date) return ''
+    const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+    return date.toLocaleDateString('ko-KR', { year, month: 'long', day: 'numeric', weekday: 'long' })
+}
+
 // 순위의 숫자 칸처럼 줄 왼쪽 끝에 놓는 날짜. 위는 일, 아래는 요일이나 월
 function DateCell({ day, sub, dateTime }) {
     return (
@@ -41,12 +55,19 @@ function DateCell({ day, sub, dateTime }) {
     )
 }
 
+// 두 줄에 보이고도 남는 길이. 줄의 설명으로도 읽히므로 긴 리뷰를 끝까지 읽지 않게 자름
+const EXCERPT_MAX = 200
+const excerptOf = (comment) => {
+    const chars = Array.from(comment)
+    return chars.length > EXCERPT_MAX ? `${chars.slice(0, EXCERPT_MAX).join('')}…` : comment
+}
+
 // 넓은 화면의 가운데 칸. 제목이 있으면 제목과 본문 한 줄씩, 없으면 본문 두 줄
-function Excerpt({ headline, comment }) {
+function Excerpt({ headline, comment, headlineId, commentId }) {
     return (
         <span className="hidden min-w-0 text-sm text-mb-text-2 md:block">
-            {headline && <span className="block truncate font-semibold text-mb-text">{headline}</span>}
-            {comment && <span className={`break-words ${headline ? 'line-clamp-1' : 'line-clamp-2'}`}>{comment}</span>}
+            {headline && <span id={headlineId} className="block truncate font-semibold text-mb-text">{headline}</span>}
+            {comment && <span id={commentId} className={`break-words ${headline ? 'line-clamp-1' : 'line-clamp-2'}`}>{excerptOf(comment)}</span>}
         </span>
     )
 }
@@ -59,11 +80,21 @@ function HistoryRow({ review, cell, continued = false }) {
     const hasReview = Boolean(headline || comment)
     const kind = SUBJECT_KIND_LABEL[subject.kind] ?? '곡'
     const sub = subject.kind === 'ARTIST' ? kind : [subject.artist?.name, kind].filter(Boolean).join(' · ')
-    const label = `${kind} ${subject.title ?? ''}, ${formatRating(review.rating)}점 평가${hasReview ? ', 리뷰 있음' : ''}`
+    const label = [
+        `${kind} ${subject.title ?? ''}`,
+        subject.artist?.name,
+        spokenDate(review.createdAt),
+        `${formatRating(review.rating)}점 평가`,
+        hasReview && '리뷰 있음',
+    ].filter(Boolean).join(', ')
+    const id = useId()
+    const headlineId = headline ? `${id}headline` : undefined
+    const commentId = comment ? `${id}comment` : undefined
+    const describedBy = [headlineId, commentId].filter(Boolean).join(' ') || undefined
 
     return (
         <li className={`${ROW_LINE} ${continued ? 'before:hidden' : ''}`}>
-            <Link to={`/reviews/${review.id}`} aria-label={label} className={`${GRID} -mx-2 rounded-[10px] px-2 focus-visible:outline-offset-[-2px]`}>
+            <Link to={`/reviews/${review.id}`} aria-label={label} aria-describedby={describedBy} className={`${GRID} -mx-2 rounded-[10px] px-2 focus-visible:outline-offset-[-2px]`}>
                 {cell ? <DateCell {...cell} dateTime={review.createdAt} /> : <span aria-hidden="true" />}
                 <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover} photo={subject.photo} size={52} />
                 <span className="min-w-0" aria-hidden="true">
@@ -75,7 +106,7 @@ function HistoryRow({ review, cell, continued = false }) {
                         {hasReview && <MessageSquareText className="h-4 w-4" />}
                     </span>
                 </span>
-                <Excerpt headline={headline} comment={comment} />
+                <Excerpt headline={headline} comment={comment} headlineId={headlineId} commentId={commentId} />
                 <span className="hidden justify-end sm:flex" aria-hidden="true"><RatingStars value={review.rating} size="sm" /></span>
             </Link>
         </li>
@@ -97,11 +128,6 @@ function RowSkeletons() {
             ))}
         </div>
     )
-}
-
-const dateOf = (value) => {
-    const date = value ? new Date(value) : null
-    return date && !Number.isNaN(date.getTime()) ? date : null
 }
 
 // 최근 평가순은 달마다 묶고, 같은 날의 둘째 줄부터는 날짜와 위쪽 선을 비움. 달 제목이 있으니 날짜 아래에는 요일

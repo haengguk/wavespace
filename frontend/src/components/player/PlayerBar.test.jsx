@@ -51,7 +51,7 @@ describe('PlayerBar 모바일 시트 평가', () => {
         api.get.mockRejectedValue(Object.assign(new Error('server'), { response: { status: 500 } }))
         const { events } = renderBar()
 
-        await events.click(screen.getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(screen.getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         const sheet = screen.getByRole('dialog')
         await events.click(within(sheet).getByRole('button', { name: '이 곡 평가하기' }))
 
@@ -64,7 +64,7 @@ describe('PlayerBar 모바일 시트 평가', () => {
         api.get.mockRejectedValue(Object.assign(new Error('not found'), { response: { status: 404 } }))
         const { events } = renderBar()
 
-        await events.click(screen.getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(screen.getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         await events.click(within(screen.getByRole('dialog')).getByRole('button', { name: '이 곡 평가하기' }))
 
         expect(await screen.findByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
@@ -126,7 +126,7 @@ describe('PlayerBar 단추 이름표와 오류', () => {
         // 문구가 들어갈 폭이 없는 낮은 화면에서 커버 자리에 대신 보이는 아이콘
         expect(bar.querySelector('.mb-player-alert')).toHaveClass('hidden', 'text-mb-danger')
 
-        await events.click(within(bar).getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(within(bar).getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         expect(within(screen.getByRole('dialog')).getByText(error)).toBeVisible()
     })
 
@@ -170,7 +170,7 @@ describe('PlayerBar 소리를 기다리는 동안', () => {
         expect(within(bar).queryByText('가수')).toBeNull()
         expect(within(bar).getByRole('status')).toHaveTextContent('불러오는 중입니다')
 
-        await events.click(within(bar).getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(within(bar).getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         const sheet = screen.getByRole('dialog')
         expect(within(sheet).queryByText('가수')).toBeNull()
         expect(within(sheet).getByRole('status')).toHaveTextContent('불러오는 중입니다')

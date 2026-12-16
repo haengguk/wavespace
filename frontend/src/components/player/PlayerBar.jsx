@@ -275,7 +275,7 @@ export default function PlayerBar({
                         type="button"
                         onClick={() => setSheetOpen(true)}
                         aria-haspopup="dialog"
-                        aria-label={`${item.title} 플레이어 펼치기`}
+                        aria-label={`${[item.title, item.artist].filter(Boolean).join(' ')}, 플레이어 펼치기`}
                         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 text-left focus-visible:outline-offset-[-2px]"
                     >
                         {error && (
