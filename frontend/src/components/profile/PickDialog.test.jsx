@@ -43,11 +43,11 @@ describe('PickDialog', () => {
         expect(screen.getByText('앨범 0개, 곡 1개')).toHaveAttribute('role', 'status')
     })
 
-    it('입력칸 외곽선 없이 회색 입력 면의 옅은 고리로 포커스 표시', () => {
+    it('입력칸 외곽선 없이 회색 입력 면의 진한 고리로 포커스 표시', () => {
         renderDialog()
 
         const input = screen.getByRole('textbox', { name: '앨범, 곡 검색' })
         expect(input).toHaveClass('focus:outline-none')
-        expect(input.closest('label')).toHaveClass('rounded-[12px]', 'bg-mb-surface-2', 'ring-1', 'ring-transparent', 'focus-within:ring-black/15')
+        expect(input.closest('label')).toHaveClass('rounded-[12px]', 'bg-mb-surface-2', 'ring-2', 'ring-transparent', 'has-[:is(input,textarea):focus]:ring-mb-text')
     })
 })

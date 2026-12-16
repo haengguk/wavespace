@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { withAndParticle } from '../../utils/korean'
 import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
+import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 
 function ResultRow({ item, taken, takenLabel, pickLabel, onPick }) {
     return (
@@ -84,9 +85,9 @@ export default function PickDialog({
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
-                {/* 공용 입력 모양: 회색 면 하나에 검색 아이콘과 입력칸, 포커스는 면의 옅은 고리 */}
+                {/* 공용 입력 모양: 회색 면 하나에 검색 아이콘과 입력칸, 포커스는 면의 진한 고리 */}
                 <div className="border-b border-mb-border px-4 pb-3 pt-2">
-                    <label className="flex h-11 cursor-text items-center gap-2.5 rounded-[12px] bg-mb-surface-2 px-3.5 ring-1 ring-transparent transition-shadow focus-within:ring-black/15">
+                    <label className={`flex h-11 cursor-text items-center gap-2.5 rounded-[12px] bg-mb-surface-2 px-3.5 ${SOFT_GROUP_FOCUS_CLASS}`}>
                         <Search className="h-[18px] w-[18px] shrink-0 text-mb-text-2" aria-hidden="true" />
                         <input
                             type="text"
