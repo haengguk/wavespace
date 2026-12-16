@@ -61,6 +61,18 @@ class WikimediaClientTests {
     }
 
     @Test
+    void MusicBrainz_ID로도_위키데이터를_검색한다() {
+        server.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(WikimediaClient.WIKIDATA_API)))
+                .andExpect(queryParam("list", "search"))
+                .andExpect(queryParam("srsearch", "haswbstatement%3AP434%3D6533674b-9d30-4328-bdfe-92318e12e53a"))
+                .andRespond(withSuccess("{\"query\":{\"search\":[{\"title\":\"Q61847417\"}]}}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.findItemByMusicbrainzId("6533674b-9d30-4328-bdfe-92318e12e53a")).contains("Q61847417");
+
+        server.verify();
+    }
+
+    @Test
     void 관련_항목은_한_번에_묶어_이름_Apple_Music_ID_소속_국가를_읽고_없는_항목은_뺀다() {
         server.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(WikimediaClient.WIKIDATA_API)))
                 .andExpect(queryParam("action", "wbgetentities"))

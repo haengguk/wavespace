@@ -172,6 +172,107 @@ class ArtistImageSyncIntegrationTests {
     }
 
     @Test
+    void Apple_Music_ID로_못_찾으면_MBID로_위키데이터를_찾아_사진_배경_정보_별칭을_저장한다() {
+        long artistId = newId();
+        String name = "Say Sue Me " + artistId;
+        String item = "Q" + artistId;
+        saveSong(artistId, name);
+        when(musicBrainzClient.findArtistIdsByAppleMusicUrl("us", artistId)).thenReturn(List.of(MBID_A));
+        when(wikimediaClient.findItemByMusicbrainzId(MBID_A)).thenReturn(Optional.of(item));
+        when(wikimediaClient.findEntity(item)).thenReturn(Optional.of(new WikidataEntity(item, "Band.jpg",
+                List.of(MBID_A), List.of("세이수미 " + artistId, name), List.of(), List.of(), null, "Stage.jpg")));
+        when(wikimediaClient.findFileLicense("Band.jpg")).thenReturn(Optional.of(photo("Band.jpg", 800, 1000)));
+        when(wikimediaClient.findFileLicense("Stage.jpg")).thenReturn(Optional.of(photo("Stage.jpg", 4000, 1500)));
+
+        SyncResult result = syncService.syncImages();
+
+        assertThat(result.found()).isEqualTo(1);
+        Artist artist = artistRepository.findByItunesArtistId(artistId).orElseThrow();
+        assertThat(artist.getWikidataId()).isEqualTo(item);
+        assertThat(artist.getImageFile()).isEqualTo("Band.jpg");
+        assertThat(artist.getBannerFile()).isEqualTo("Stage.jpg");
+        assertThat(artist.getInfoStatus()).isEqualTo(ArtistImageStatus.FOUND);
+        assertThat(artist.getMusicbrainzId()).isEqualTo(MBID_A);
+        assertThat(artist.getMbidSource()).isEqualTo(MbidSource.MUSICBRAINZ_URL);
+        assertThat(aliasesOf(artist)).anyMatch(alias -> alias.startsWith("세이수미 " + artistId + ":"));
+    }
+
+    @Test
+    void MBID로_찾은_항목의_이름이_다르면_남의_사진과_정보를_쓰지_않는다() {
+        long artistId = newId();
+        saveSong(artistId, "Lainey Wilson & John Mayer");
+        when(musicBrainzClient.findArtistIdsByAppleMusicUrl("us", artistId)).thenReturn(List.of(MBID_A));
+        when(wikimediaClient.findItemByMusicbrainzId(MBID_A)).thenReturn(Optional.of("Q1"));
+        when(wikimediaClient.findEntity("Q1")).thenReturn(Optional.of(new WikidataEntity("Q1", "Lainey.jpg",
+                List.of(MBID_A), List.of("레이니 윌슨", "Lainey Wilson"), List.of("Lainey Denay Wilson"), List.of(),
+                null, null)));
+
+        syncService.syncImages();
+
+        Artist artist = artistRepository.findByItunesArtistId(artistId).orElseThrow();
+        assertThat(artist.getWikidataId()).isNull();
+        assertThat(artist.getImageStatus()).isEqualTo(ArtistImageStatus.NONE);
+        assertThat(artist.getInfoStatus()).isEqualTo(ArtistImageStatus.NONE);
+        assertThat(aliasesOf(artist)).hasSize(1);
+        verify(wikimediaClient, never()).findFileLicense(anyString());
+    }
+
+    @Test
+    void 별칭이_같아도_같은_아티스트로_본다() {
+        long artistId = newId();
+        saveSong(artistId, "Yerin Baek");
+        when(musicBrainzClient.findArtistIdsByAppleMusicUrl("us", artistId)).thenReturn(List.of(MBID_A));
+        when(wikimediaClient.findItemByMusicbrainzId(MBID_A)).thenReturn(Optional.of("Q2"));
+        when(wikimediaClient.findEntity("Q2")).thenReturn(Optional.of(new WikidataEntity("Q2", null, List.of(MBID_A),
+                List.of("백예린", "Baek Ye-rin"), List.of("Yerin Baek"), List.of(), null, null)));
+
+        syncService.syncImages();
+
+        assertThat(artistRepository.findByItunesArtistId(artistId).orElseThrow().getWikidataId()).isEqualTo("Q2");
+    }
+
+    @Test
+    void Apple_Music_ID로_항목을_찾았거나_MBID를_모르면_MBID로_다시_찾지_않는다() {
+        long linked = newId();
+        long unknown = newId();
+        saveSong(linked, "연결된 가수 " + linked);
+        saveSong(unknown, "모르는 가수 " + unknown);
+        when(wikimediaClient.findItemByAppleMusicArtistId(linked)).thenReturn(Optional.of("Q" + linked));
+        when(wikimediaClient.findEntity("Q" + linked)).thenReturn(Optional.of(entity("Q" + linked, null,
+                List.of(MBID_A))));
+
+        syncService.syncImages();
+
+        verify(wikimediaClient, never()).findItemByMusicbrainzId(anyString());
+    }
+
+    @Test
+    void 즉시_수집에서_Fanart_tv_사진이_있으면_MBID로_찾는_일은_2차로_미룬다() {
+        when(fanartClient.configured()).thenReturn(true);
+        Artist artist = savedArtist(ArtistImageStatus.PENDING, null);
+        long itunesId = artist.getItunesArtistId();
+        when(musicBrainzClient.findArtistIdsByAppleMusicUrl("us", itunesId)).thenReturn(List.of(MBID_A));
+        when(fanartClient.findArtistImages(MBID_A)).thenReturn(new ArtistImages(THUMB, null));
+        AtomicReference<Artist> duringSecond = new AtomicReference<>();
+        when(wikimediaClient.findItemByMusicbrainzId(MBID_A)).thenAnswer(invocation -> {
+            duringSecond.set(artistRepository.findById(artist.getId()).orElseThrow());
+            return Optional.of("Q3");
+        });
+        when(wikimediaClient.findEntity("Q3")).thenReturn(Optional.of(new WikidataEntity("Q3", "Band.jpg",
+                List.of(MBID_A), List.of(artist.getName()), List.of(), List.of(), null, null)));
+        when(wikimediaClient.findFileLicense("Band.jpg")).thenReturn(Optional.of(photo("Band.jpg", 800, 1000)));
+
+        assertThat(syncService.syncArtist(artist.getId())).isTrue();
+
+        assertThat(duringSecond.get().getFanartThumbUrl()).isEqualTo(THUMB);
+        Artist reloaded = artistRepository.findById(artist.getId()).orElseThrow();
+        assertThat(reloaded.getWikidataId()).isEqualTo("Q3");
+        assertThat(reloaded.getImageFile()).isEqualTo("Band.jpg");
+        assertThat(reloaded.getInfoStatus()).isEqualTo(ArtistImageStatus.FOUND);
+        verify(wikimediaClient, times(1)).findItemByMusicbrainzId(MBID_A);
+    }
+
+    @Test
     void 항목은_있지만_사진_속성이_없으면_파일_라이선스는_묻지_않는다() {
         long artistId = newId();
         saveSong(artistId, "사진 없음 " + artistId);
@@ -858,6 +959,11 @@ class ArtistImageSyncIntegrationTests {
 
     private WikidataEntity entity(String id, String imageFile, List<String> musicbrainzIds) {
         return new WikidataEntity(id, imageFile, musicbrainzIds, List.of(), List.of(), List.of(), null, null);
+    }
+
+    private CommonsFile photo(String file, int width, int height) {
+        return new CommonsFile(file, "김사진", CC_BY_SA, "https://creativecommons.org/licenses/by-sa/4.0", width, height,
+                "image/jpeg");
     }
 
     private void stubPhoto(long artistId, String wikidataId, String file, String author, String license) {

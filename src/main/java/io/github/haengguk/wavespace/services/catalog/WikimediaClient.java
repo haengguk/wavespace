@@ -19,8 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-// 위키데이터와 위키미디어 공용의 일반 API 클라이언트. 항목은 이름이 아닌 Apple Music 아티스트 ID(P2850)로만 검색
-// HTTP 오류는 호출 제한 처리를 위해 감싸지 않고 그대로 던진다.
+// 위키데이터와 위키미디어 공용의 일반 API 클라이언트.
+// 항목은 이름이 아닌 Apple Music 아티스트 ID(P2850)나 MusicBrainz 아티스트 ID(P434)로만 검색.
+// HTTP 오류는 호출 제한 처리를 위해 감싸지 않고 그대로 던짐
 @Component
 public class WikimediaClient {
 
@@ -33,6 +34,7 @@ public class WikimediaClient {
 
     static final String PHOTO_PROPERTY = "P18";
     static final String MUSICBRAINZ_ARTIST_PROPERTY = "P434";
+    static final String APPLE_MUSIC_ARTIST_PROPERTY = "P2850";
     static final String BIRTH_NAME_PROPERTY = "P1477";
     static final String COMMONS_CATEGORY_PROPERTY = "P373";
     static final String PAGE_BANNER_PROPERTY = "P948";
@@ -74,10 +76,19 @@ public class WikimediaClient {
         this.restClient = configured.build();
     }
 
-    // 같은 ID를 가진 항목이 정확히 하나일 때만 돌려준다. 없거나 둘 이상이면 비어 있다.
     public Optional<String> findItemByAppleMusicArtistId(long artistId) {
+        return findSingleItem(APPLE_MUSIC_ARTIST_PROPERTY, String.valueOf(artistId));
+    }
+
+    // Apple Music ID가 적히지 않은 항목용. 국내 인디 아티스트처럼 MusicBrainz ID만 적힌 항목이 있음
+    public Optional<String> findItemByMusicbrainzId(String musicbrainzId) {
+        return findSingleItem(MUSICBRAINZ_ARTIST_PROPERTY, musicbrainzId);
+    }
+
+    // 같은 ID를 가진 항목이 정확히 하나일 때만 사용. 없거나 둘 이상이면 빈 값
+    private Optional<String> findSingleItem(String property, String value) {
         JsonNode body = get(WIKIDATA_API + "?action=query&list=search&srsearch={query}&srlimit="
-                + MAX_SEARCH_RESULTS + "&format=json&formatversion=2", "haswbstatement:P2850=" + artistId);
+                + MAX_SEARCH_RESULTS + "&format=json&formatversion=2", "haswbstatement:" + property + "=" + value);
         List<String> items = new ArrayList<>();
         for (JsonNode hit : body.path("query").path("search")) {
             String title = hit.path("title").asText("");
