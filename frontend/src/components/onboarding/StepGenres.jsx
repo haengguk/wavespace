@@ -4,7 +4,7 @@ import api from '../../api/axios'
 import { Button, ErrorNotice, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
 import { fetchGenreCovers, fetchGenres, genreGradient, moodOf } from './genreMood'
-import { StepFrame } from './OnboardingLayout'
+import { StepFrame, StepSkip } from './OnboardingLayout'
 
 const GRID = 'grid grid-cols-2 gap-3 md:grid-cols-4'
 
@@ -60,7 +60,7 @@ function GenreTile({ genre, on, covers, onToggle }) {
     )
 }
 
-export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep = false, onGlow }) {
+export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep = false, onGlow, onSkip }) {
     const [genres, setGenres] = useState([])
     const [state, setState] = useState('loading')
     const [retryKey, setRetryKey] = useState(0)
@@ -87,10 +87,12 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep
         return () => { active = false }
     }, [retryKey])
 
+    const initial = me.preferredGenres || []
+    const changed = selected.size !== initial.length || initial.some((code) => !selected.has(code))
+
     useEffect(() => {
         if (dirtyRef) {
-            const initial = new Set(me.preferredGenres || [])
-            dirtyRef.current = selected.size !== initial.size || [...selected].some((code) => !initial.has(code))
+            dirtyRef.current = changed
         }
         saveRef.current = async () => {
             if (state !== 'ready') return
@@ -119,13 +121,20 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep
         setRetryKey((key) => key + 1)
     }
 
+    const count = <p aria-live="polite" className="text-title font-semibold text-mb-text">{selected.size}개 선택됨</p>
+
     return (
         <StepFrame
             title="좋아하는 장르를 골라 주세요"
             description={singleStep
                 ? '고른 장르는 디깅과 음악 추천에 반영됩니다. 여러 개를 고를 수 있습니다.'
                 : '고른 장르의 곡을 다음 단계에서 먼저 보여 드립니다. 여러 개를 고를 수 있습니다.'}
-            aside={<p aria-live="polite" className="text-title font-semibold text-mb-text">{selected.size}개 선택됨</p>}
+            aside={singleStep ? count : (
+                <div className="flex items-center justify-between gap-3">
+                    {count}
+                    <StepSkip onSkip={onSkip} hidden={changed} />
+                </div>
+            )}
         >
             {state === 'loading' && (
                 <div aria-busy="true" className={GRID}>

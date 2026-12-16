@@ -4,7 +4,7 @@ import api from '../../api/axios'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { avatarColors } from '../../utils/avatarTone'
 import { Avatar, SOFT_FIELD_CLASS } from '../ui'
-import { StepHeading } from './OnboardingLayout'
+import { StepHeading, StepSkip } from './OnboardingLayout'
 
 const MAX_BIO = 200
 const PICK_SLOTS = 4
@@ -50,7 +50,7 @@ function ProfilePreview({ me, bio, compact }) {
     )
 }
 
-export default function StepProfile({ me, updateMe, saveRef, dirtyRef }) {
+export default function StepProfile({ me, updateMe, saveRef, dirtyRef, onSkip }) {
     const [bio, setBio] = useState(me.bio || '')
     const compact = useMediaQuery(COMPACT_QUERY)
     const split = useMediaQuery(SPLIT_QUERY)
@@ -78,7 +78,10 @@ export default function StepProfile({ me, updateMe, saveRef, dirtyRef }) {
                 <ProfilePreview me={me} bio={bio} compact={compact} />
             </div>
             <div className={split ? 'col-start-1 row-start-2' : ''}>
-                <label htmlFor="onboarding-bio" className="mb-1.5 block text-sm font-semibold text-mb-text-2">한 줄 소개</label>
+                <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="onboarding-bio" className="text-sm font-semibold text-mb-text-2">한 줄 소개</label>
+                    <StepSkip onSkip={onSkip} hidden={bio !== (me.bio || '')} />
+                </div>
                 <textarea
                     id="onboarding-bio"
                     rows={3}

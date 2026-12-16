@@ -12,6 +12,8 @@ import StepTour from '../components/onboarding/StepTour'
 import StepWelcome from '../components/onboarding/StepWelcome'
 import { moodOf } from '../components/onboarding/genreMood'
 import { EmptyState, Skeleton } from '../components/ui'
+import { useAuth } from '../context/authState'
+import { postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
 import { avatarColors } from '../utils/avatarTone'
 import { logError } from '../utils/logError'
 
@@ -28,6 +30,7 @@ export default function OnboardingPage() {
     const step = parseStep(stepParam)
     const navigate = useNavigate()
     const location = useLocation()
+    const { updateUser } = useAuth()
     const [me, setMe] = useState(null)
     const [loadState, setLoadState] = useState('loading')
     const [retryKey, setRetryKey] = useState(0)
@@ -55,6 +58,17 @@ export default function OnboardingPage() {
             })
         return () => { active = false }
     }, [retryKey])
+
+    // 두 탭에 온보딩이 열린 채 한쪽에서 끝내면 남은 탭은 홈으로. 마친 뒤 다시 보기로 들어온 탭은 그대로
+    const firstRun = me?.onboardingCompleted === false
+    useEffect(() => {
+        if (!firstRun) return undefined
+        return subscribeAuthMessages((type) => {
+            if (type !== 'onboarding-completed') return
+            updateUser({ onboardingCompleted: true })
+            navigate('/', { replace: true })
+        })
+    }, [firstRun, navigate, updateUser])
 
     useEffect(() => {
         if (!step || loadState !== 'ready') return undefined
@@ -122,7 +136,11 @@ export default function OnboardingPage() {
         setBusy(true)
         setError('')
         try {
-            if (!revisit) await api.post('/api/users/me/onboarding/complete')
+            if (!revisit) {
+                await api.post('/api/users/me/onboarding/complete')
+                updateUser({ onboardingCompleted: true })
+                postAuthMessage('onboarding-completed')
+            }
             navigate(destination, { replace: true })
         } catch (leaveError) {
             logError('온보딩을 완료하지 못했습니다.', leaveError)
@@ -155,7 +173,11 @@ export default function OnboardingPage() {
         goTo(step + 1, 'next')
     }
 
-    const stepProps = { me, updateMe, saveRef, dirtyRef }
+    const skip = () => {
+        setError('')
+        goTo(step + 1, 'next')
+    }
+    const stepProps = { me, updateMe, saveRef, dirtyRef, onSkip: skip }
     // 기본 광원: 앞 단계는 아바타 색, 장르를 고른 뒤로는 앞의 두 장르 색
     const avatarInk = avatarColors(me.username).glow
     const [firstGenre, secondGenre] = me.preferredGenres || []
@@ -199,8 +221,8 @@ export default function OnboardingPage() {
                     {step === 1 && <StepWelcome me={me} />}
                     {step === 2 && <StepProfile {...stepProps} />}
                     {step === 3 && <StepGenres {...stepProps} singleStep={singleStepEdit} onGlow={(colors) => setGlowFor(3, colors)} />}
-                    {step === 4 && <StepRate me={me} onGlow={(colors) => setGlowFor(4, colors)} />}
-                    {step === 5 && <StepCommunity onSkip={() => goTo(step + 1, 'next')} />}
+                    {step === 4 && <StepRate me={me} onSkip={skip} onGlow={(colors) => setGlowFor(4, colors)} />}
+                    {step === 5 && <StepCommunity onSkip={skip} />}
                     {step === 6 && <StepTour me={me} onLeave={leave} />}
                 </div>
             </OnboardingLayout>
