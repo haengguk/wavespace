@@ -403,7 +403,10 @@ export default function SongDetailPage() {
         }
 
         const songId = await ensureSongId()
-        if (!songId) return
+        if (!songId) {
+            toast('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+            return
+        }
 
         setActionError(null)
         try {

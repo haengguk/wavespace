@@ -856,6 +856,33 @@ describe('SongDetailPage 별점 필터', () => {
     })
 })
 
+describe('SongDetailPage 좋아요', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('곡을 확인하는 중에 누른 좋아요가 곡 저장 실패로 멈추면 토스트로 알림', async () => {
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        let calls = 0
+        api.get.mockImplementation((url, config) => {
+            if (url !== '/api/songs/itunes/1001') return fallback(url, config)
+            calls += 1
+            return calls === 1 ? new Promise(() => {}) : Promise.reject(Object.assign(new Error('Server Error'), { response: { status: 500 } }))
+        })
+        const { events } = renderSong({
+            route: { pathname: '/songs/1001', state: { track: { trackId: 1001, trackName: 'Yellow', artistName: 'Coldplay' } } },
+            user: { id: 1, username: 'me' },
+        })
+
+        await events.click(await screen.findByRole('button', { name: /^좋아요/ }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        expect(api.post).not.toHaveBeenCalled()
+        expect(screen.getByRole('button', { name: /^좋아요/ })).toHaveAttribute('aria-pressed', 'false')
+    })
+})
+
 describe('SongDetailPage 상태 조회 분리', () => {
     beforeEach(() => {
         api.get.mockReset()
