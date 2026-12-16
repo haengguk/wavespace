@@ -161,7 +161,9 @@ export default function SongDetailPage() {
         ? resolvedSongRecord.id
         : null
     const [songLoading, setSongLoading] = useState(true)
-    useDocumentTitle(songInfo?.trackName ? `${songInfo.trackName} · ${songInfo.artistName}` : '곡 상세')
+    useDocumentTitle(songInfo?.trackName
+        ? (tab === 'reviews' ? `${songInfo.trackName} 리뷰` : `${songInfo.trackName} · ${songInfo.artistName}`)
+        : '곡 상세')
     const [songLoadError, setSongLoadError] = useState(false)
     const [retryKey, setRetryKey] = useState(0)
     const pendingRef = useRef(false)
@@ -1106,7 +1108,7 @@ export default function SongDetailPage() {
                     // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader title={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
+                            <SectionHeader title={songInfo.trackName || '제목 정보 없음'} suffix={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl
                                     label="리뷰 정렬"

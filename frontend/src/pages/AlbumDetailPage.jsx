@@ -135,7 +135,9 @@ export default function AlbumDetailPage() {
     const [quickRatingError, setQuickRatingError] = useState('')
 
     const data = album.data
-    useDocumentTitle(data ? `${data.title} · ${data.artist}` : '앨범')
+    useDocumentTitle(data
+        ? (tab === 'reviews' ? `${splitReleaseName(data.title).title} 리뷰` : `${data.title} · ${data.artist}`)
+        : '앨범')
     // 이름만으로 찾으면 제목만 같은 남의 앨범이 섞이므로 아는 경우 아티스트 ID를 함께 보냄
     const artistAlbums = useApiData(data?.artist
         ? `/api/artists/${encodeURIComponent(data.artist)}/albums${data.itunesArtistId ? `?artistId=${data.itunesArtistId}` : ''}`
@@ -707,7 +709,7 @@ export default function AlbumDetailPage() {
                     // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader title={reviewsTitle} action={<CloseReviewsButton label="앨범 정보 보기" onClick={closeReviews} />} />
+                            <SectionHeader title={releaseName.title} suffix={reviewsTitle} action={<CloseReviewsButton label="앨범 정보 보기" onClick={closeReviews} />} />
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
                                 {ratingFilter != null && (

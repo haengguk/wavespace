@@ -399,7 +399,7 @@ describe('SongDetailPage 리뷰 화면', () => {
 
         expect(await screen.findByText(/평가 25개/)).toBeInTheDocument()
         await openReviews(events)
-        expect(screen.getByRole('heading', { level: 2, name: '리뷰 4' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { level: 2, name: 'Yellow 리뷰 4' })).toBeInTheDocument()
         expect(await screen.findByText('글이 있는 리뷰')).toBeInTheDocument()
         expect(listCalls('latest')[0]).toEqual({ page: 0, size: 20 })
     })
@@ -443,18 +443,28 @@ describe('SongDetailPage 리뷰 화면', () => {
         mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true), SPLIT_RATINGS)
         const { events } = renderWithProviders(<><SongDetailPage /><HistoryButtons /></>, { route: '/songs/1001', path: '/songs/:itunesTrackId' })
         await openReviews(events)
-        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 25' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 리뷰 25' })).toHaveFocus()
 
         await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
         await waitFor(() => expect(screen.getByRole('button', { name: '인기 리뷰 모두 보기' })).toHaveFocus())
 
         await events.click(screen.getByRole('button', { name: '4점 10명' }))
-        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 25' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 리뷰 25' })).toHaveFocus()
         await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
         await waitFor(() => expect(screen.getByRole('button', { name: '4점 10명' })).toHaveFocus())
 
         await events.click(screen.getByRole('button', { name: '브라우저 앞으로' }))
-        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 25' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 리뷰 25' })).toHaveFocus()
+    })
+
+    it('리뷰 화면에서는 문서 제목도 곡 이름과 리뷰이고, 첫 화면으로 돌아오면 원래 제목', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderSong()
+        await openReviews(events)
+        await waitFor(() => expect(document.title).toBe('Yellow 리뷰 · Wavespace'))
+
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
+        await waitFor(() => expect(document.title).toBe('Yellow · Coldplay · Wavespace'))
     })
 
     it('주소로 바로 들어온 리뷰 화면은 초점을 옮기지 않고, 나갈 때는 평가 및 리뷰 제목에 초점', async () => {
@@ -761,7 +771,7 @@ describe('SongDetailPage 별점 필터', () => {
         renderSong({ route: '/songs/1001?tab=reviews&rating=4.3' })
 
         expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
-        expect(await heading('리뷰 25')).toBeInTheDocument()
+        expect(await heading('Yellow 리뷰 25')).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /필터 해제/ })).toBeNull()
     })
 

@@ -114,7 +114,7 @@ describe('AlbumDetailPage', () => {
         const { events } = renderAlbum()
 
         await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
-        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 2' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Parachutes 리뷰 2' })).toHaveFocus()
         await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
         await waitFor(() => expect(screen.getByRole('button', { name: '4.5점 2명' })).toHaveFocus())
     })
@@ -410,6 +410,18 @@ describe('AlbumDetailPage 별점 필터', () => {
             '/api/albums/2001/reviews?hasText=true&sort=createdAt&rating=3.5 page=0',
             '/api/albums/2001/reviews?hasText=true&sort=createdAt page=0',
         ])
+    })
+
+    const heading = (name) => screen.findByRole('heading', { level: 2, name })
+
+    it('제목은 형태 표시를 뗀 앨범 이름과 글 리뷰 수이고, 리뷰 화면에서는 문서 제목도 앨범 이름과 리뷰', async () => {
+        mockAlbumApi({ '/api/albums/2001': { data: { ...ALBUM, title: 'Parachutes - EP' } } })
+        const { events } = renderAlbum({ route: '/albums/2001?tab=reviews' })
+
+        expect(await heading('Parachutes 리뷰 2')).toBeInTheDocument()
+        expect(document.title).toBe('Parachutes 리뷰 · Wavespace')
+        await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
+        await waitFor(() => expect(document.title).toBe('Parachutes - EP · Coldplay · Wavespace'))
     })
 
     it('고른 별점은 주소에 남아 그대로 열리고, 바꾸거나 풀어도 닫으면 첫 화면으로 한 번에 돌아감', async () => {
