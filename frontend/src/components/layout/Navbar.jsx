@@ -23,12 +23,12 @@ import LazyCommandPalette from '../search/LazyCommandPalette'
 import { preloadCommandPalette } from '../search/paletteLoader'
 
 // 음악은 순위 바로가기 메뉴가 붙어 MusicMenu가 따로 그림.
-// also는 주소가 달라도 같은 메뉴로 볼 하위 경로(커뮤니티 글 상세·글쓰기는 /board 아래)
+// also는 주소가 달라도 같은 메뉴로 볼 하위 경로(커뮤니티 글 상세·글쓰기는 /board, 공연의 세트리스트는 /setlists 아래)
 const NAV_LINKS = [
     { name: '리뷰', path: '/reviews' },
     { name: '리스트', path: '/lists' },
     { name: '커뮤니티', path: '/community', also: '/board/' },
-    { name: '공연', path: '/concerts' },
+    { name: '공연', path: '/concerts', also: '/setlists/' },
 ]
 // 회원 목록과 관리 화면은 상단 메뉴 줄 대신 프로필 메뉴(데스크톱)와 메뉴 시트(모바일)
 const MEMBERS_LINK = { name: '회원', path: '/members' }

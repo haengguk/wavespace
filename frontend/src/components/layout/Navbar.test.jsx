@@ -190,6 +190,14 @@ describe('Navbar', () => {
         expect(within(nav).getByRole('link', { name: '리뷰' })).toHaveClass('text-mb-text-2')
     })
 
+    it('세트리스트 상세에서는 공연을 현재 메뉴로 표시', () => {
+        renderWithProviders(<Navbar />, { route: '/setlists/337c0cfd' })
+
+        const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
+        expect(within(nav).getByRole('link', { name: '공연' })).toHaveClass('text-mb-text')
+        expect(within(nav).getByRole('link', { name: '리스트' })).toHaveClass('text-mb-text-2')
+    })
+
     it('데스크톱 메뉴 링크와 검색 트리거는 44px 높이', () => {
         renderWithProviders(<Navbar />, { route: '/reviews' })
 
