@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
 import {
     BackButton, Button, Card, CoverCard, EmptyState, ErrorNotice, RatingStars, SectionHeader, Shelf, Skeleton, Tabs, TrackRow, tabPanelProps,
@@ -8,6 +8,8 @@ import { logError } from '../utils/logError'
 import { formatAverage } from '../utils/rating'
 import { releaseTitle, splitReleaseName } from '../utils/release'
 import { toneSourceUrl } from '../utils/coverTone'
+import { rememberScroll, scrollKeyOf } from '../utils/scrollPositions'
+import { focusButton, focusHeading } from '../utils/viewFocus'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -104,31 +106,66 @@ function ArtistContent({ artistName, artistId }) {
     const [searchParams, setSearchParams] = useSearchParams()
     const tabParam = searchParams.get('tab')
     const tab = TAB_KEYS.includes(tabParam) ? tabParam : 'home'
-    const setTab = (key) => setSearchParams((prev) => {
+    const location = useLocation()
+    const navigate = useNavigate()
+    const popped = useNavigationType() === 'POP'
+    const changeTab = (key, options) => setSearchParams((prev) => {
         const next = new URLSearchParams(prev)
         if (key === 'home') next.delete('tab')
         else next.set('tab', key)
         return next
-    }, { replace: true })
+    }, options)
 
-    // 홈의 '전체 보기'·'더 보기'로 들어오면 보던 위치에 그대로 두지 않고 그 탭 머리로 부드럽게 이동.
-    // 탭 줄부터 보이게 탭 위로, 싱글 및 EP만 그 구역 머리로. 탭을 직접 고를 때는 위치 유지
     const tabFocusRef = useRef(null)
     const tabsTopRef = useRef(null)
-    const openTab = (key, focus = 'top') => {
+    const panelRef = useRef(null)
+    const lastTabRef = useRef(tab)
+    const openerRef = useRef('')
+    const pickedHomeRef = useRef(false)
+
+    // 탭을 직접 고를 때는 기록을 바꾸고 위치 유지. '모두 보기'로 들어온 탭에서 홈을 고르면
+    // 첫 화면 기록이 둘이 되어 뒤로 가기가 한 번 헛돌지 않도록 떠나온 첫 화면 기록으로 돌아감
+    const setTab = (key) => {
+        const homeKey = location.state?.fromDetail
+        if (key !== 'home' || !homeKey) {
+            changeTab(key, { replace: true, state: location.state })
+            return
+        }
+        pickedHomeRef.current = true
+        rememberScroll(homeKey, Math.round(window.scrollY))
+        navigate(-1)
+    }
+
+    // 홈의 '모두 보기'로 들어오면 보던 위치에 그대로 두지 않고 그 탭 머리로 부드럽게 이동.
+    // 탭 줄부터 보이게 탭 위로, 싱글 및 EP만 그 구역 머리로. 뒤로 가기로 첫 화면에 돌아오도록 새 기록으로 엶.
+    // opener는 누른 단추의 이름, fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
+    const openTab = (key, opener, focus = 'top') => {
+        const homeKey = scrollKeyOf(location)
         tabFocusRef.current = { tab: key, focus }
-        setTab(key)
+        openerRef.current = opener
+        // 탭을 오간 뒤 스크롤하지 않았으면 이 기록의 위치가 아직 없음
+        rememberScroll(homeKey, Math.round(window.scrollY))
+        changeTab(key, { state: { fromDetail: homeKey } })
     }
     useEffect(() => {
+        if (lastTabRef.current === tab) return
+        lastTabRef.current = tab
         const pending = tabFocusRef.current
-        if (!pending || pending.tab !== tab) return
         tabFocusRef.current = null
-        const target = pending.focus === 'short'
-            ? document.getElementById('albums-short-heading')?.closest('section')
-            : tabsTopRef.current
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        target?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
-    }, [tab])
+        const pickedHome = pickedHomeRef.current
+        pickedHomeRef.current = false
+        const panel = panelRef.current
+        const shortHeading = pending?.focus === 'short' ? document.getElementById('albums-short-heading') : null
+        if (pending) {
+            const target = shortHeading?.closest('section') ?? tabsTopRef.current
+            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            target?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+        }
+        // 직접 고른 탭에는 초점이 남음. '모두 보기'와 뒤로·앞으로 가기는 누른 단추가 사라지므로 옮김
+        if (!panel || pickedHome || (!pending && !popped)) return
+        if (tab === 'home' && openerRef.current && focusButton(panel, openerRef.current)) return
+        focusHeading(shortHeading ?? panel.querySelector('h2'))
+    }, [tab, popped])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -323,8 +360,6 @@ function ArtistContent({ artistName, artistId }) {
         valueOf('첫 발매') && `${valueOf('첫 발매')} 첫 발매`,
         valueOf('앨범') && `앨범 ${valueOf('앨범')}`,
     ].filter(Boolean)
-    const location = useLocation()
-    const navigate = useNavigate()
     const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/songs'))
 
     return (
@@ -383,7 +418,7 @@ function ArtistContent({ artistName, artistId }) {
 
                         {/* 넓은 화면은 사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음.
                             좁은 화면 홈은 사이드를 풀어(contents) 내 평점은 인기 곡 바로 아래, 정보는 앨범 선반 뒤로 보냄 */}
-                        <div {...tabPanelProps('artist', tab)} className="mt-6 grid grid-cols-1 gap-y-12 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+                        <div ref={panelRef} {...tabPanelProps('artist', tab)} className="mt-6 grid grid-cols-1 gap-y-12 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
                                     <>
@@ -400,7 +435,7 @@ function ArtistContent({ artistName, artistId }) {
                                                     title="아직 리뷰된 곡이 없습니다."
                                                     description="앨범에서 곡을 골라 첫 리뷰를 남겨 주세요."
                                                     actionLabel="앨범 보기"
-                                                    onAction={() => openTab('albums')}
+                                                    onAction={() => openTab('albums', '앨범 보기')}
                                                 />
                                             ) : topTracks.length === 0 ? (
                                                 <EmptyState title="아직 리뷰된 곡이 없습니다" description="이 아티스트의 곡에 첫 리뷰를 남겨 보세요." actionLabel="음악 찾기" actionTo="/songs" />
@@ -489,14 +524,14 @@ function ArtistContent({ artistName, artistId }) {
                                 <div className="grid min-w-0 grid-cols-1 gap-12 lg:col-start-1 lg:row-start-2 lg:content-start">
                                     {previewReviews.length > 0 && (
                                         <section>
-                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews')} moreLabel="모두 보기" />
+                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews', '인기 리뷰 모두 보기')} moreLabel="모두 보기" />
                                             <div className="grid grid-cols-1 gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
                                         </section>
                                     )}
 
                                     {showConcerts && (
                                         <section>
-                                            <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts')} moreLabel="모두 보기" />
+                                            <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts', '다가오는 공연 모두 보기')} moreLabel="모두 보기" />
                                             <ul className="divide-y divide-mb-border border-y border-mb-border">
                                                 {concerts.items.slice(0, HOME_CONCERT_COUNT).map((concert) => (
                                                     <ConcertRow key={concert.kopisId} concert={concert} />
@@ -507,7 +542,7 @@ function ArtistContent({ artistName, artistId }) {
 
                                     {albumGroups.map((group) => (
                                         <section key={group.key}>
-                                            <SectionHeader title={group.title} onMore={() => openTab('albums', group.key)} moreLabel="모두 보기" />
+                                            <SectionHeader title={group.title} onMore={() => openTab('albums', `${group.title} 모두 보기`, group.key)} moreLabel="모두 보기" />
                                             <Shelf label={group.title} columns="md:grid-cols-4" itemClassName="w-[42%] sm:w-[30%]">
                                                 {group.items.slice(0, HOME_ALBUM_COUNT).map(albumCard)}
                                             </Shelf>

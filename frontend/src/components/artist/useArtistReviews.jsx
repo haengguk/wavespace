@@ -52,11 +52,12 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         ? '로그인하고 평가하기'
         : myReview ? '내 평가 수정' : reviewCount === 0 ? '첫 평가 남기기' : '평가하기'
 
-    // 로그인 후 이 아티스트 화면으로 복귀
-    const requireLogin = () => navigate('/login', { state: { from: location } })
+    // 로그인 후 이 아티스트 화면으로 복귀. 로그인하면 기록이 하나 늘어 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
+    const loginReturn = location.state?.fromDetail ? { ...location, state: null } : location
+    const requireLogin = () => navigate('/login', { state: { from: loginReturn } })
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
     const requireRateLogin = (rating) => navigate('/login', {
-        state: rateLoginState(location, { title: artistName, photo: artistImage, shape: 'round' }, rating),
+        state: rateLoginState(loginReturn, { title: artistName, photo: artistImage, shape: 'round' }, rating),
     })
 
     const refreshAll = () => {

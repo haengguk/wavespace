@@ -1,7 +1,11 @@
 ﻿import { act, screen, waitFor, within } from '@testing-library/react'
+import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import ScrollManager from '../components/layout/ScrollManager'
+import { mockPageScroll } from '../test/pageScroll'
 import { renderWithProviders } from '../test/render'
+import { clearScrollPositions } from '../utils/scrollPositions'
 import ArtistPage from './ArtistPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn(), post: vi.fn() } }))
@@ -738,5 +742,108 @@ describe('ArtistPage 오류 복구', () => {
         expect(calls('/123/songs')).toBe(2)
         expect(calls('/profile')).toBe(1)
         expect(calls('/albums')).toBe(1)
+    })
+})
+
+describe("ArtistPage '모두 보기' 기록과 초점", () => {
+    const review = { id: 1, headline: '좋다', comment: '좋다', rating: 4, username: 'a', createdAt: '2026-12-01T00:00:00' }
+    let scroll
+
+    beforeEach(() => {
+        api.get.mockReset()
+        clearScrollPositions()
+        scroll = mockPageScroll({ bodyTop: 500 })
+        mockApi({ '/reviews': { data: { content: [review], last: true } } })
+    })
+
+    afterEach(() => scroll.restore())
+
+    function HistoryButtons() {
+        const navigate = useNavigate()
+        return (
+            <>
+                <button type="button" onClick={() => navigate(-1)}>브라우저 뒤로</button>
+                <button type="button" onClick={() => navigate(1)}>브라우저 앞으로</button>
+            </>
+        )
+    }
+
+    // 다른 화면(/)에서 들어온 아티스트 첫 화면을 900px까지 내린 상태
+    const openAt900 = async (name, user) => {
+        const path = `/artists/${encodeURIComponent(name)}`
+        const result = renderWithProviders(
+            <>
+                <ScrollManager />
+                <HistoryButtons />
+                <Routes>
+                    <Route path="/" element={<Link to={path}>아티스트로</Link>} />
+                    <Route path="/artists/:artistName" element={<ArtistPage />} />
+                </Routes>
+            </>,
+            { route: '/', user },
+        )
+        await result.events.click(screen.getByRole('link', { name: '아티스트로' }))
+        const more = await screen.findByRole('button', { name: '인기 리뷰 모두 보기' })
+        act(() => window.scrollTo(0, 900))
+        return { ...result, path, more }
+    }
+    const moveScroll = (y) => act(() => window.scrollTo(0, y))
+    const selected = (name) => screen.findByRole('tab', { name, selected: true })
+
+    it('뒤로 가면 아티스트 첫 화면의 보던 위치와 눌렀던 단추로, 앞으로 가면 다시 그 탭 제목으로', async () => {
+        const { events, more, path, getLocation } = await openAt900('기록 하나')
+
+        await events.click(more)
+        await selected('리뷰 0')
+        await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: '아티스트 리뷰' })).toHaveFocus())
+        moveScroll(420)
+
+        await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+        await selected('홈')
+        expect(getLocation().pathname).toBe(path)
+        expect(getLocation().search).toBe('')
+        expect(window.scrollY).toBe(900)
+        expect(screen.getByRole('button', { name: '인기 리뷰 모두 보기' })).toHaveFocus()
+
+        await events.click(screen.getByRole('button', { name: '브라우저 앞으로' }))
+        await selected('리뷰 0')
+        expect(window.scrollY).toBe(420)
+        expect(screen.getByRole('heading', { level: 2, name: '아티스트 리뷰' })).toHaveFocus()
+    })
+
+    it('탭을 직접 고르면 기록을 늘리지 않고 초점은 탭에 남음', async () => {
+        const { events, getLocation } = await openAt900('기록 둘')
+
+        await events.click(screen.getByRole('tab', { name: '공연' }))
+        expect(await selected('공연')).toHaveFocus()
+        await events.click(screen.getByRole('tab', { name: '리뷰 0' }))
+        expect(await selected('리뷰 0')).toHaveFocus()
+
+        await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+        expect(getLocation().pathname).toBe('/')
+    })
+
+    it("'모두 보기'로 들어온 뒤 홈 탭을 고르면 첫 화면이 겹쳐 쌓이지 않고 위치와 초점이 그대로", async () => {
+        const { events, more, getLocation } = await openAt900('기록 셋')
+
+        await events.click(more)
+        await events.click(await screen.findByRole('tab', { name: '앨범' }))
+        moveScroll(420)
+        await events.click(screen.getByRole('tab', { name: '홈' }))
+        expect(await selected('홈')).toHaveFocus()
+        expect(window.scrollY).toBe(420)
+
+        await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+        expect(getLocation().pathname).toBe('/')
+    })
+
+    it('리뷰 탭에서 평가하러 로그인하면 첫 화면에서 열었다는 표시는 넘기지 않음', async () => {
+        const { events, more, getLocation } = await openAt900('기록 넷')
+
+        await events.click(more)
+        await selected('리뷰 0')
+        await events.click(screen.getByRole('button', { name: '로그인하고 평가하기' }))
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from).toMatchObject({ search: '?tab=reviews', state: null })
     })
 })
