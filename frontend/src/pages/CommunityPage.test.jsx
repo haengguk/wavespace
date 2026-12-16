@@ -148,7 +148,7 @@ describe('CommunityPage 인라인 글쓰기', () => {
         expect(title.closest('[inert]')).toBeNull()
         await waitFor(() => expect(title).toHaveFocus())
         expect(screen.getByRole('button', { name: '곡 첨부' })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: '게시' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: '게시' })).toBeEnabled()
         await events.type(screen.getByRole('textbox', { name: '본문' }), '후렴이 좋아요')
         shake.mockClear()
         await events.click(screen.getByRole('button', { name: '게시' }))

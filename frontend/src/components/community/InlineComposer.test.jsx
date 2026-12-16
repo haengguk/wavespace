@@ -47,15 +47,61 @@ describe('InlineComposer', () => {
         expect(contentField()).toHaveValue(CREATED.content)
     })
 
-    it('본문이 비어 있으면 단추가 꺼져 있고 단축키로도 보내지 않음', async () => {
+    it('접혀 있을 때는 단추가 꺼져 있고, 펼치면 빈 글이어도 켜짐', async () => {
         const { events } = renderComposer()
-        await write(events, { title: CREATED.title })
+        expect(screen.getAllByText('게시').find((node) => !node.closest('[inert]'))).toBeDisabled()
 
-        expect(submitButton()).toBeDisabled()
-        await events.keyboard('{Control>}{Enter}{/Control}')
+        await write(events, {})
+
+        expect(submitButton()).toBeEnabled()
+    })
+
+    it.each([
+        ['단추', (events) => events.click(submitButton())],
+        ['단축키', (events) => events.keyboard('{Control>}{Enter}{/Control}')],
+    ])('본문이 비었거나 공백뿐이면 %s로도 보내지 않고 본문 칸에서 이유를 알림', async (_, send) => {
+        const { events } = renderComposer()
+        await write(events, { title: CREATED.title, content: '  ' })
+
+        await send(events)
 
         expect(api.post).not.toHaveBeenCalled()
         expect(shake).not.toHaveBeenCalled()
+        expect(contentField()).toHaveFocus()
+        expect(contentField()).toHaveAttribute('placeholder', '본문을 입력해 주세요')
+        expect(contentField()).toHaveValue('')
+        expect(contentField()).toBeInvalid()
+        expect(contentField()).toHaveAccessibleDescription('본문을 입력해 주세요.')
+        expect(screen.getByRole('alert')).toHaveTextContent('본문을 입력해 주세요.')
+        expect(titleField()).toHaveValue(CREATED.title)
+
+        await events.type(contentField(), '후')
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(contentField()).toBeValid()
+    })
+
+    it('둘 다 비었으면 두 칸 모두 알리고 초점은 제목으로 옮김', async () => {
+        const { events } = renderComposer()
+        await write(events, {})
+
+        await events.click(submitButton())
+
+        expect(api.post).not.toHaveBeenCalled()
+        expect(titleField()).toHaveFocus()
+        expect(screen.getAllByRole('alert').map((node) => node.textContent)).toEqual(['제목을 입력해 주세요.', '본문을 입력해 주세요.'])
+    })
+
+    it('빈 채로 빠져나가 접으면 다시 펼쳤을 때 이전 안내를 남기지 않음', async () => {
+        const { events } = renderComposer()
+        await write(events, {})
+        await events.click(submitButton())
+
+        await events.click(document.body)
+        expect(titleField().closest('[inert]')).not.toBeNull()
+        await write(events, {})
+
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(contentField()).toHaveAttribute('placeholder', PLACEHOLDER)
     })
 
     it('게시하는 동안 다시 보내지 않고, 성공하면 두 칸을 비우고 접은 뒤 만든 글을 넘김', async () => {

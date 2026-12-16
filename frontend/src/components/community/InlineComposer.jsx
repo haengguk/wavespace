@@ -33,7 +33,7 @@ function fromPicked(item) {
 }
 
 // 피드 맨 위의 글쓰기. 접혀 있을 때는 아바타 · 안내 문구 · 비활성 '게시' 한 줄이고,
-// 입력칸에 들어오면 제목 · 본문 · 도구줄('곡 첨부' | '취소' · '게시')이 펼쳐짐. 본문이 있으면 게시가 켜지고, 제목이 비었으면 제목 줄을 흔들어 알림. 로그인 전에는 누르면 로그인으로
+// 입력칸에 들어오면 제목 · 본문 · 도구줄('곡 첨부' | '취소' · '게시')이 펼쳐짐. 펼친 뒤의 게시는 늘 켜 두고, 빈 칸이 있으면 보내지 않고 그 칸에서 알림(제목이 비었으면 제목 줄 흔듦). 로그인 전에는 누르면 로그인으로
 export default function InlineComposer({ onPosted }) {
     const { user } = useAuth()
     const navigate = useNavigate()
@@ -47,6 +47,7 @@ export default function InlineComposer({ onPosted }) {
     const [posting, setPosting] = useState(false)
     const [error, setError] = useState('')
     const [titleMissing, setTitleMissing] = useState(false)
+    const [contentMissing, setContentMissing] = useState(false)
     const titleRowRef = useRef(null)
     const titleRef = useRef(null)
     const contentRef = useRef(null)
@@ -79,6 +80,7 @@ export default function InlineComposer({ onPosted }) {
         setSong(null)
         setError('')
         setTitleMissing(false)
+        setContentMissing(false)
     }
 
     // 접힌 줄을 눌러 처음 펼칠 때는 제목부터 쓰도록 초점 이동. 제목 칸은 펼친 뒤에야 inert가 풀려 다음 프레임에 옮김
@@ -91,6 +93,7 @@ export default function InlineComposer({ onPosted }) {
     // 펼친 곳에서 빠져나가도 쓴 것이 없으면 접음. 곡 고르는 창으로 옮겨 간 경우는 그대로
     const handleBlur = (event) => {
         if (event.currentTarget.contains(event.relatedTarget) || pickerOpen || dirty) return
+        reset()
         setOpen(false)
     }
 
@@ -102,12 +105,22 @@ export default function InlineComposer({ onPosted }) {
 
     const submit = async (event) => {
         event.preventDefault()
-        if (!content.trim() || posting) return
-        if (!title.trim()) {
-            setTitleMissing(true)
-            titleRef.current?.focus()
-            // 제목 칸은 넘친 부분을 자르는 상자 안이라 칸 대신 줄째 흔듦
-            shake(titleRowRef.current)
+        if (posting) return
+        const noTitle = !title.trim()
+        const noContent = !content.trim()
+        if (noTitle || noContent) {
+            // 공백만 남아 있으면 빨간 자리 문구가 가려지므로 함께 비움
+            if (noTitle) setTitle('')
+            if (noContent) setContent('')
+            setTitleMissing(noTitle)
+            setContentMissing(noContent)
+            if (noTitle) {
+                titleRef.current?.focus()
+                // 제목 칸은 넘친 부분을 자르는 상자 안이라 칸 대신 줄째 흔듦
+                shake(titleRowRef.current)
+            } else {
+                contentRef.current?.focus()
+            }
             return
         }
         setPosting(true)
@@ -192,11 +205,14 @@ export default function InlineComposer({ onPosted }) {
                                     id="composer-content"
                                     rows={1}
                                     value={content}
-                                    onChange={(e) => setContent(e.target.value)}
-                                    placeholder={open ? PLACEHOLDER : ''}
+                                    onChange={(e) => { setContent(e.target.value); setContentMissing(false) }}
+                                    placeholder={!open ? '' : contentMissing ? '본문을 입력해 주세요' : PLACEHOLDER}
                                     aria-description={open ? undefined : PLACEHOLDER}
-                                    className={`${FIELD} resize-none py-2 leading-6 transition-[min-height] duration-300 ease-[var(--mb-ease-expressive)] motion-reduce:transition-none ${open ? 'max-h-[50dvh] min-h-24 [field-sizing:content]' : 'min-h-10 overflow-hidden'}`}
+                                    aria-invalid={contentMissing || undefined}
+                                    aria-describedby={contentMissing ? 'composer-content-error' : undefined}
+                                    className={`${FIELD} ${contentMissing ? 'placeholder:!text-mb-danger' : ''} resize-none py-2 leading-6 transition-[min-height] duration-300 ease-[var(--mb-ease-expressive)] motion-reduce:transition-none ${open ? 'max-h-[50dvh] min-h-24 [field-sizing:content]' : 'min-h-10 overflow-hidden'}`}
                                 />
+                                {contentMissing && <p id="composer-content-error" role="alert" className="sr-only">본문을 입력해 주세요.</p>}
                             </div>
                             {!open && <Button size="sm" disabled aria-hidden="true" tabIndex={-1} className="mt-0.5">게시</Button>}
                         </div>
@@ -217,7 +233,8 @@ export default function InlineComposer({ onPosted }) {
                                     </Button>
                                     <div className="flex items-center gap-1.5">
                                         <Button variant="ghost" size="sm" onClick={cancel} disabled={posting}>취소</Button>
-                                        <Button type="submit" size="sm" loading={posting} disabled={!content.trim()} className="px-4">
+                                        {/* Safari는 누른 단추에 초점을 주지 않아, 빈 작성칸이 빠져나간 것으로 보고 접히면서 누름이 사라지는 일 방지 */}
+                                        <Button type="submit" size="sm" loading={posting} onMouseDown={(event) => event.preventDefault()} className="px-4">
                                             {posting ? '게시 중' : '게시'}
                                         </Button>
                                     </div>
