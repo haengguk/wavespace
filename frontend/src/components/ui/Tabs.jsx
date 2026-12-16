@@ -86,7 +86,9 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 setFadeRight(false)
                 return
             }
-            setFadeRight(list.scrollWidth - list.clientWidth - list.scrollLeft > 4)
+            // 폭이 막 바뀐 순간의 옛 밑줄이나 끝을 넘는 스프링도 scrollWidth를 늘리므로, 밑줄을 뺀 마지막 탭의 끝으로 판단
+            const last = refs.current[items.length - 1]
+            setFadeRight(Boolean(last) && last.offsetLeft + last.offsetWidth - list.clientWidth - list.scrollLeft > 4)
         }
         updateFade()
         const observer = new ResizeObserver(() => {
