@@ -24,7 +24,7 @@ export default function PrivacyPage() {
     useDocumentTitle('개인정보처리방침')
 
     return (
-        <LegalLayout title="개인정보처리방침" effectiveDate={operatorValue(OPERATOR.effectiveDate, '시행일')}>
+        <LegalLayout title="개인정보처리방침" effectiveDate={operatorValue(OPERATOR.privacyEffectiveDate, '시행일')}>
             <LegalSection title="1. 처리하는 개인정보">
                 <p>{SITE_NAME}(이하 &lsquo;서비스&rsquo;)는 회원가입과 서비스 제공에 필요한 최소한의 정보만 처리합니다.</p>
                 <ul className="list-disc pl-5">
