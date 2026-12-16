@@ -26,7 +26,7 @@ export default function HomeComposer({ username }) {
                 // 머리 색과 상관없이 흰 입력칸이라 안쪽은 본문 색(mb-paper), 초점 고리만 머리 글자색
                 className="mb-paper mb-tap group mt-5 flex h-14 w-full max-w-[520px] items-center gap-3 rounded-full bg-mb-surface pl-[18px] pr-1.5 text-left shadow-[inset_0_0_0_1px_rgba(17,17,17,0.08)] focus-visible:outline-mb-on-cover lg:mt-8 lg:h-[60px] lg:pl-[22px] lg:pr-2"
             >
-                <span className="min-w-0 flex-1 truncate text-body font-medium text-mb-text-2">곡이나 앨범 이름으로 찾기</span>{' '}
+                <span className="min-w-0 flex-1 truncate text-body font-medium text-mb-text-2">방금 들은 곡 평가하기</span>{' '}
                 <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-mb-accent px-4 text-title font-semibold text-mb-accent-ink transition-colors group-hover:bg-[color-mix(in_srgb,var(--mb-accent)_88%,var(--mb-accent-ink))]">
                     <Star className="h-4 w-4 fill-current max-[379px]:hidden" aria-hidden="true" />
                     바로 평가하기
