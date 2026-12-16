@@ -7,6 +7,8 @@ import { fetchGenres, genreGradient } from './genreMood'
 import { StepFrame } from './OnboardingLayout'
 
 const MAX_MINE = 5
+// 커버 부채에서 가운데부터 좌우로 번갈아 채우는 칸
+const ARC_SLOTS = [0, -1, 1, -2, 2]
 // 쇼케이스 그림은 실제 글·평가를 긁어오지 않는 정해진 예시. 표지만 공개 인기 곡에서 빌림
 // 0.5점부터 5점까지 열 칸. 평균 약 4.3, 0표 칸(0.5·1·2점)은 회색 바닥선으로 보임
 const SAMPLE_DISTRIBUTION = [0, 0, 1, 0, 2, 3, 9, 14, 24, 22]
@@ -67,6 +69,39 @@ function SampleHistogram() {
             <div className="mt-1 flex justify-between text-sm text-mb-text-2">
                 <span className="inline-flex items-center gap-0.5">0.5<Star className="h-3 w-3 fill-current" /></span>
                 <span className="inline-flex items-center gap-0.5">5<Star className="h-3 w-3 fill-current" /></span>
+            </div>
+        </div>
+    )
+}
+
+// 디깅: 커버 부채(모양은 index.css .mb-cover-arc)와 가운데 곡을 30초 듣는 모습. 휴대폰은 위아래, 768px부터 가로
+function DigShowcase({ songs }) {
+    const current = songs[0]
+    if (!current) return null
+    return (
+        <div className="flex flex-col gap-5 md:flex-row md:items-center">
+            <div className="mb-cover-arc w-full md:w-[54%]">
+                {ARC_SLOTS.slice(0, songs.length).map((slot, index) => (
+                    <img
+                        key={slot}
+                        src={big(songs[index].imageUrl)}
+                        alt=""
+                        decoding="async"
+                        style={{ '--i': slot, '--d': Math.abs(slot), zIndex: 10 - Math.abs(slot) }}
+                        className="rounded-xl bg-mb-surface-2 object-cover shadow-md outline outline-1 outline-offset-[-1px] outline-black/[0.08]"
+                    />
+                ))}
+            </div>
+            <div className="min-w-0 flex-1 rounded-xl bg-mb-surface p-3.5 shadow-[0_6px_18px_-10px_rgba(17,17,17,0.25)] ring-1 ring-black/[0.05]">
+                <p className="truncate text-title font-semibold text-mb-text">{current.title}</p>
+                <p className="truncate text-sm text-mb-text-2">{current.artist}</p>
+                <div className="mt-3 h-1 overflow-hidden rounded-full bg-mb-surface-3">
+                    <div className="h-full w-[40%] rounded-full bg-mb-text" />
+                </div>
+                <div className="mt-1.5 flex justify-between text-sm tabular-nums text-mb-text-2">
+                    <span>0:12</span>
+                    <span>0:30</span>
+                </div>
             </div>
         </div>
     )
@@ -184,7 +219,7 @@ export default function StepTour({ me, onLeave }) {
 
     useEffect(() => {
         let active = true
-        api.get('/api/songs/popular?size=12')
+        api.get('/api/songs/popular?size=16')
             .then((response) => {
                 if (!active) return
                 // 같은 앨범의 곡은 표지가 같아 부채에 같은 그림이 겹치지 않도록 표지 주소로 거름
@@ -219,6 +254,17 @@ export default function StepTour({ me, onLeave }) {
             aside={<PersonalSummary genres={genreLabels} mine={mine} />}
         >
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <BentoCard
+                    title="디깅"
+                    description="모르는 곡을 30초씩 듣고 골라 보세요"
+                    linkLabel="디깅 시작"
+                    to="/dig"
+                    onLeave={onLeave}
+                    tint="linear-gradient(160deg, #d9f5ea 0%, #ffffff 75%)"
+                    className="md:col-span-2"
+                >
+                    <DigShowcase songs={popular.slice(7, 7 + ARC_SLOTS.length)} />
+                </BentoCard>
                 <BentoCard
                     title="곡 리뷰와 별점"
                     description="별점 분포와 한 줄 평을 한눈에"

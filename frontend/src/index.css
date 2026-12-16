@@ -1075,26 +1075,19 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 .mb-step-in-next { animation: mb-step-in-next 380ms var(--mb-spring-fade) both; }
 .mb-step-in-prev { animation: mb-step-in-prev 380ms var(--mb-spring-fade) both; }
 
-/* 온보딩 첫 화면 표지 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리.
-   멀수록 작고 낮고 더 기울어짐. 휴대폰은 바깥 두 장(data-outer) 숨김 */
-.mb-cover-arc { position: relative; height: 104px; }
+/* 온보딩 마무리 화면 디깅 카드의 표지 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리.
+   멀수록 작고 낮고 더 기울어짐. 768px부터는 옆에 곡 정보 칸이 있어 1024px(칸 약 310px)에서도 닿지 않는 간격 */
+.mb-cover-arc { --size: 104px; --step: 50px; position: relative; height: var(--size); }
 .mb-cover-arc > * {
   position: absolute;
   top: 0;
   left: 50%;
-  width: calc(104px - var(--d) * 17px);
-  height: calc(104px - var(--d) * 17px);
-  transform: translateX(calc(-50% + var(--i) * 50px)) translateY(calc(var(--d) * var(--d) * 3px)) rotate(calc(var(--i) * 4deg));
+  width: calc(var(--size) - var(--d) * 17px);
+  height: calc(var(--size) - var(--d) * 17px);
+  transform: translateX(calc(-50% + var(--i) * var(--step))) translateY(calc(var(--d) * var(--d) * 3px)) rotate(calc(var(--i) * 4deg));
 }
-.mb-cover-arc > [data-outer] { display: none; }
-@media (min-width: 640px) {
-  .mb-cover-arc { height: 132px; }
-  .mb-cover-arc > * {
-    width: calc(132px - var(--d) * 18px);
-    height: calc(132px - var(--d) * 18px);
-    transform: translateX(calc(-50% + var(--i) * 66px)) translateY(calc(var(--d) * var(--d) * 4px)) rotate(calc(var(--i) * 4deg));
-  }
-  .mb-cover-arc > [data-outer] { display: block; }
+@media (min-width: 768px) {
+  .mb-cover-arc { --size: 120px; --step: 54px; }
 }
 
 .mb-progress-fill {

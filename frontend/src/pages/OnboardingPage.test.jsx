@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { resetGenreCache } from '../components/onboarding/genreMood'
 import { renderWithProviders } from '../test/render'
 import OnboardingPage from './OnboardingPage'
 
@@ -45,52 +46,155 @@ describe('OnboardingPage 불러오기 오류', () => {
     })
 })
 
-describe('OnboardingPage 건너뛰기', () => {
-    const GENRES = [{ code: 'KPOP', label: 'K-Pop' }, { code: 'ROCK', label: '록' }]
+const GENRES = [{ code: 'KPOP', label: 'K-Pop' }, { code: 'ROCK', label: '록' }]
+const SONG = { itunesTrackId: 11, title: '밤편지', artist: '아이유', album: '앨범', imageUrl: null, releaseYear: 2017, genre: 'K-Pop' }
+const PERSON = { id: 9, username: '새벽산책', avatarPath: null, bio: '', overlappingGenres: ['K-Pop'], recentSongs: [], matchPercent: null }
+
+const answerAll = (me = ME) => api.get.mockImplementation((url) => Promise.resolve({
+    data: url === '/api/users/me' ? me
+        : url === '/api/users/me/reviews' ? []
+            : url.startsWith('/api/users/me/follow-suggestions') ? [PERSON]
+                : url.startsWith('/api/genres') ? GENRES
+                    : { content: [SONG], last: true },
+}))
+
+describe('OnboardingPage 건너뛰기와 다음', () => {
     const skipButton = () => screen.queryByRole('button', { name: '건너뛰기' })
+    const nextButton = () => screen.queryByRole('button', { name: '다음' })
 
     beforeEach(() => {
+        resetGenreCache()
         api.get.mockReset()
         api.put.mockReset()
-        api.get.mockImplementation((url) => Promise.resolve({
-            data: url === '/api/users/me' ? ME : /genres/.test(url) ? GENRES : { content: [], last: true },
-        }))
+        api.post.mockReset()
+        api.delete.mockReset()
+        answerAll()
     })
 
-    it('2~5단계는 저장 없이 다음 단계로 건너뛰고, 환영·마지막 단계에는 없음', async () => {
+    it('아무것도 고르지 않으면 저장 없이 네 단계를 건너뛰고, 마지막 단계에는 건너뛰기와 나중에 하기가 없음', async () => {
         const { events, getLocation } = renderOnboarding(1)
-        expect(await screen.findByRole('heading', { level: 1, name: /환영합니다/ })).toBeInTheDocument()
-        expect(skipButton()).toBeNull()
+        expect(await screen.findByRole('heading', { level: 1, name: 'june님, 환영합니다. 좋아하는 장르부터 골라 주세요' })).toBeInTheDocument()
 
-        await events.click(screen.getByRole('button', { name: '다음' }))
-        for (const step of [2, 3, 4, 5]) {
+        for (const step of [1, 2, 3]) {
             await waitFor(() => expect(getLocation().pathname).toBe(`/welcome/${step}`))
+            expect(nextButton()).toBeNull()
+            expect(screen.getByRole('button', { name: '나중에 하기' })).toBeInTheDocument()
             await events.click(await screen.findByRole('button', { name: '건너뛰기' }))
         }
 
-        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/6'))
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/4'))
         expect(skipButton()).toBeNull()
+        expect(screen.queryByRole('button', { name: '나중에 하기' })).toBeNull()
+        expect(screen.getByRole('button', { name: '시작하기' })).toBeInTheDocument()
         expect(api.put).not.toHaveBeenCalled()
     })
 
-    it('소개를 적으면 다음이 저장하므로 건너뛰기를 감추고, 지우면 다시 보임', async () => {
-        const { events } = renderOnboarding(2)
-        const bio = await screen.findByRole('textbox', { name: '한 줄 소개' })
-        expect(skipButton()).not.toHaveClass('invisible')
+    it('장르를 하나라도 고르면 다음, 모두 풀면 다시 건너뛰기', async () => {
+        api.put.mockResolvedValue({ data: { genres: ['KPOP'] } })
+        const { events, getLocation } = renderOnboarding(1)
+        const kpop = await screen.findByRole('checkbox', { name: 'K-Pop' })
 
-        await events.type(bio, '재즈')
-        expect(screen.getByText('건너뛰기')).toHaveClass('invisible')
+        await events.click(kpop)
+        expect(skipButton()).toBeNull()
+        await events.click(kpop)
+        expect(nextButton()).toBeNull()
+        expect(skipButton()).toBeInTheDocument()
 
-        await events.clear(bio)
-        expect(screen.getByText('건너뛰기')).not.toHaveClass('invisible')
+        await events.click(kpop)
+        await events.click(nextButton())
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/2'))
+        expect(api.put).toHaveBeenCalledWith('/api/users/me/genres', { genres: ['KPOP'] })
     })
 
-    it('장르를 고르면 감춤', async () => {
-        const { events } = renderOnboarding(3)
-        await events.click(await screen.findByRole('checkbox', { name: 'K-Pop' }))
+    it('저장해 둔 장르를 모두 풀고 건너뛰면 빈 선택으로 저장', async () => {
+        answerAll({ ...ME, preferredGenres: ['ROCK'] })
+        api.put.mockResolvedValue({ data: { genres: [] } })
+        const { events, getLocation } = renderOnboarding(1)
 
-        expect(screen.getByText('건너뛰기')).toHaveClass('invisible')
-        expect(screen.getByText('1개 선택됨')).toBeInTheDocument()
+        await events.click(await screen.findByRole('checkbox', { name: '록' }))
+        await events.click(screen.getByRole('button', { name: '건너뛰기' }))
+
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/2'))
+        expect(api.put).toHaveBeenCalledWith('/api/users/me/genres', { genres: [] })
+    })
+
+    it('곡을 평가하거나 사람을 팔로우하면 다음으로 바뀌고, 되돌리면 건너뛰기', async () => {
+        api.post.mockResolvedValue({ data: { id: 5, rating: 4 } })
+        api.put.mockResolvedValue({ data: null })
+        api.delete.mockResolvedValue({ data: null })
+        const { events, getLocation } = renderOnboarding(2)
+
+        const stars = await screen.findByRole('radiogroup', { name: '밤편지 별점' })
+        expect(skipButton()).toBeInTheDocument()
+        await events.click(within(stars).getAllByRole('radio')[3])
+        await waitFor(() => expect(nextButton()).toBeInTheDocument())
+        await events.click(nextButton())
+
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/3'))
+        expect(skipButton()).toBeInTheDocument()
+        await events.click(await screen.findByRole('button', { name: /^팔로우/ }))
+        expect(nextButton()).toBeInTheDocument()
+        await events.click(await screen.findByRole('button', { name: /^팔로잉/ }))
+        expect(skipButton()).toBeInTheDocument()
+    })
+})
+
+describe('OnboardingPage 나가기', () => {
+    const at = (path, me, state) => {
+        answerAll(me)
+        return renderWithProviders(<OnboardingPage />, {
+            route: state ? { pathname: path, state } : path,
+            path: '/welcome/:step',
+            user: { id: 1, username: 'june' },
+        })
+    }
+
+    beforeEach(() => {
+        resetGenreCache()
+        api.get.mockReset()
+        api.put.mockReset()
+        api.post.mockReset()
+        api.post.mockResolvedValue({ data: null })
+    })
+
+    it('나중에 하기는 완료로 남기지 않고 홈으로 나감', async () => {
+        const { events, getLocation, auth } = at('/welcome/1')
+        await events.click(await screen.findByRole('button', { name: '나중에 하기' }))
+
+        await waitFor(() => expect(getLocation().pathname).toBe('/'))
+        expect(api.post).not.toHaveBeenCalled()
+        expect(auth.updateUser).not.toHaveBeenCalled()
+    })
+
+    it('로그인 전에 보던 화면이 있으면 단계를 오가도 잊지 않고 그곳으로 나감', async () => {
+        const { events, getLocation } = at('/welcome/1', ME, { returnTo: '/songs/7' })
+        await events.click(await screen.findByRole('button', { name: '건너뛰기' }))
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/2'))
+        await events.click(screen.getByRole('button', { name: '나중에 하기' }))
+
+        await waitFor(() => expect(getLocation().pathname).toBe('/songs/7'))
+    })
+
+    it('마무리 화면의 디깅 시작은 온보딩을 완료하고 디깅으로 감', async () => {
+        const { events, getLocation, auth } = at('/welcome/4')
+        await events.click(await screen.findByRole('link', { name: '디깅 시작' }))
+
+        await waitFor(() => expect(getLocation().pathname).toBe('/dig'))
+        expect(api.post).toHaveBeenCalledWith('/api/users/me/onboarding/complete')
+        expect(auth.updateUser).toHaveBeenCalledWith({ onboardingCompleted: true })
+    })
+
+    it('온보딩을 미룬 사람도 선호 장르 바꾸기는 장르 한 화면만 열고 저장하면 돌아감', async () => {
+        api.put.mockResolvedValue({ data: { genres: ['KPOP'] } })
+        const { events, getLocation } = at('/welcome/genres', ME, { returnTo: '/dig' })
+
+        expect(await screen.findByRole('heading', { level: 1, name: '좋아하는 장르를 골라 주세요' })).toBeInTheDocument()
+        expect(screen.queryByRole('list', { name: '온보딩 진행' })).toBeNull()
+        await events.click(await screen.findByRole('checkbox', { name: 'K-Pop' }))
+        await events.click(screen.getByRole('button', { name: '저장' }))
+
+        await waitFor(() => expect(getLocation().pathname).toBe('/dig'))
+        expect(api.post).not.toHaveBeenCalled()
     })
 })
 
@@ -126,9 +230,9 @@ describe('OnboardingPage 두 탭', () => {
         answerMe(ME)
         const heard = vi.fn()
         otherTab.addEventListener('message', (event) => heard(event.data.type))
-        const { events, getLocation } = renderOnboarding(1)
+        const { events, getLocation } = renderOnboarding(4)
 
-        await events.click(await screen.findByRole('button', { name: '나중에 하기' }))
+        await events.click(await screen.findByRole('button', { name: '시작하기' }))
 
         await waitFor(() => expect(getLocation().pathname).toBe('/'))
         expect(api.post).toHaveBeenCalledWith('/api/users/me/onboarding/complete')
@@ -138,7 +242,7 @@ describe('OnboardingPage 두 탭', () => {
     it('마친 뒤 다시 보러 온 탭은 다른 탭의 완료에 움직이지 않음', async () => {
         answerMe({ ...ME, onboardingCompleted: true })
         const { getLocation, auth } = renderOnboarding(1)
-        await screen.findByRole('heading', { level: 1, name: /환영합니다/ })
+        await screen.findByRole('heading', { level: 1, name: '좋아하는 장르를 골라 주세요' })
 
         otherTab.postMessage({ type: 'onboarding-completed' })
         await new Promise((resolve) => { setTimeout(resolve, 50) })

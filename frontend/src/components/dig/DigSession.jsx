@@ -607,7 +607,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 action={(
                     <div className="flex flex-col gap-2 sm:flex-row">
                         <Button to="/songs" className="sm:flex-1">음악 찾기</Button>
-                        <Button variant="secondary" to="/welcome/3" state={{ returnTo: '/dig' }} className="sm:flex-1">선호 장르 설정</Button>
+                        <Button variant="secondary" to="/welcome/genres" state={{ returnTo: '/dig' }} className="sm:flex-1">선호 장르 설정</Button>
                     </div>
                 )}
             />

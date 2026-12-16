@@ -4,7 +4,7 @@ import api from '../../api/axios'
 import { Button, ErrorNotice, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
 import { fetchGenreCovers, fetchGenres, genreGradient, moodOf } from './genreMood'
-import { StepFrame, StepSkip } from './OnboardingLayout'
+import { StepFrame } from './OnboardingLayout'
 
 const GRID = 'grid grid-cols-2 gap-3 md:grid-cols-4'
 
@@ -14,7 +14,8 @@ function GenreTile({ genre, on, covers, onToggle }) {
     const { icon: Icon } = moodOf(genre.code)
     const [front, back] = covers
     return (
-        <li>
+        // 장르 수가 홀수면 마지막 타일이 두 칸을 채워 두 열·네 열 모두 줄 끝이 비지 않음(11개 기준)
+        <li className="last:odd:col-span-2">
             <button
                 type="button"
                 role="checkbox"
@@ -60,7 +61,7 @@ function GenreTile({ genre, on, covers, onToggle }) {
     )
 }
 
-export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep = false, onGlow, onSkip }) {
+export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep = false, onGlow, onCount }) {
     const [genres, setGenres] = useState([])
     const [state, setState] = useState('loading')
     const [retryKey, setRetryKey] = useState(0)
@@ -95,7 +96,7 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep
             dirtyRef.current = changed
         }
         saveRef.current = async () => {
-            if (state !== 'ready') return
+            if (state !== 'ready' || !changed) return
             const codes = genres.map((genre) => genre.code).filter((code) => selected.has(code))
             const response = await api.put('/api/users/me/genres', { genres: codes })
             updateMe({ preferredGenres: response.data.genres })
@@ -112,6 +113,7 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep
         if (next.has(code)) next.delete(code)
         else next.add(code)
         setSelected(next)
+        onCount?.(next.size)
         const order = [...next].reverse()
         onGlow?.(order.length > 0 ? [moodOf(order[0]).glow, moodOf(order[1] ?? order[0]).glow] : null)
     }
@@ -125,20 +127,17 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep
 
     return (
         <StepFrame
-            title="좋아하는 장르를 골라 주세요"
+            title={me.onboardingCompleted || singleStep
+                ? '좋아하는 장르를 골라 주세요'
+                : <><span className="block [text-wrap:balance]">{me.username}님, 환영합니다.</span> <span className="block [text-wrap:balance]">좋아하는 장르부터 골라 주세요</span></>}
             description={singleStep
                 ? '고른 장르는 디깅과 음악 추천에 반영됩니다. 여러 개를 고를 수 있습니다.'
                 : '고른 장르의 곡을 다음 단계에서 먼저 보여 드립니다. 여러 개를 고를 수 있습니다.'}
-            aside={singleStep ? count : (
-                <div className="flex items-center justify-between gap-3">
-                    {count}
-                    <StepSkip onSkip={onSkip} hidden={changed} />
-                </div>
-            )}
+            aside={count}
         >
             {state === 'loading' && (
                 <div aria-busy="true" className={GRID}>
-                    {Array.from({ length: 12 }, (_, index) => <Skeleton key={index} height={112} borderRadius={16} />)}
+                    {Array.from({ length: 11 }, (_, index) => <Skeleton key={index} height={112} borderRadius={16} />)}
                 </div>
             )}
             {state === 'error' && (

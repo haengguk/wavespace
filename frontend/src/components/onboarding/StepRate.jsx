@@ -8,7 +8,7 @@ import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } 
 import { logError } from '../../utils/logError'
 import { moodOf } from './genreMood'
 import OnboardingRateCard from './OnboardingRateCard'
-import { StepFrame, StepSkip } from './OnboardingLayout'
+import { StepFrame } from './OnboardingLayout'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
@@ -22,25 +22,22 @@ const SAVE_ERROR = '저장하지 못했습니다. 잠시 후 다시 시도해 �
 const GOAL = 3
 
 // 첫 세 곡까지 채워지는 금빛 게이지. 다 채우면 문구가 완료로 바뀜
-function RateGauge({ count, skip }) {
+function RateGauge({ count }) {
     const done = count >= GOAL
     const filled = Math.min(count, GOAL)
     return (
         <div>
-            <div className="flex items-center justify-between gap-3">
-                <p aria-live="polite" className="flex items-center gap-1.5 text-title font-semibold text-mb-text">
-                    {done && <Sparkles key="done" className="mb-pop h-4 w-4 text-mb-star-edge" aria-hidden="true" />}
-                    {done ? '취향 분석 준비 완료!' : `${count}/${GOAL}곡 평가됨`}
-                </p>
-                {skip}
-            </div>
+            <p aria-live="polite" className="flex items-center gap-1.5 text-title font-semibold text-mb-text">
+                {done && <Sparkles key="done" className="mb-pop h-4 w-4 text-mb-star-edge" aria-hidden="true" />}
+                {done ? '취향 분석 준비 완료!' : `${count}/${GOAL}곡 평가됨`}
+            </p>
             <div
                 role="progressbar"
                 aria-label="첫 평가 진행"
                 aria-valuemin={0}
                 aria-valuemax={GOAL}
                 aria-valuenow={filled}
-                className="mt-1 h-2 overflow-hidden rounded-full bg-mb-surface-2"
+                className="mt-2 h-2 overflow-hidden rounded-full bg-mb-surface-2"
             >
                 <div
                     className="h-full rounded-full bg-mb-star transition-[width] duration-500 ease-[var(--mb-spring-soft)] motion-reduce:transition-none"
@@ -87,7 +84,7 @@ const dedupe = (items) => {
     return items.filter((item) => item.trackId && !seen.has(item.trackId) && seen.add(item.trackId))
 }
 
-export default function StepRate({ me, onGlow, onSkip }) {
+export default function StepRate({ me, onGlow, onCount }) {
     const genreKey = (me.preferredGenres || []).join(',')
     const [entries, setEntries] = useState({})
     const [entriesState, setEntriesState] = useState('loading')
@@ -258,6 +255,9 @@ export default function StepRate({ me, onGlow, onSkip }) {
     }
 
     const ratedCount = Object.values(entries).filter((entry) => entry.rating > 0).length
+    useEffect(() => {
+        if (entriesState !== 'loading') onCount?.(ratedCount)
+    }, [entriesState, ratedCount, onCount])
     const searching = term !== ''
     const searchReady = searching && search.term === term && search.state !== 'idle'
     const searchLoading = searching && (!searchReady || search.state === 'loading')
@@ -271,7 +271,7 @@ export default function StepRate({ me, onGlow, onSkip }) {
         <StepFrame
             title="첫 곡을 평가해 보세요"
             description="곡 아래 별을 눌러 바로 평가하고, 커버를 누르면 리뷰 글도 남길 수 있습니다. 인기 곡을 둘러보거나 좋아하는 곡을 검색해 보세요."
-            aside={<RateGauge count={ratedCount} skip={<StepSkip onSkip={onSkip} hidden={ratedCount > 0} />} />}
+            aside={<RateGauge count={ratedCount} />}
         >
             <SearchInput
                 value={query}

@@ -4,10 +4,8 @@ import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
 import { resetGenreCache } from './genreMood'
 import StepGenres from './StepGenres'
-import StepProfile from './StepProfile'
 import StepRate from './StepRate'
 import StepTour from './StepTour'
-import StepWelcome from './StepWelcome'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 
@@ -19,23 +17,6 @@ describe('온보딩 단계', () => {
         api.get.mockReset()
         api.put.mockReset()
         resetGenreCache()
-    })
-
-    it('환영 화면은 인기 곡 표지를 겹치지 않게 최대 일곱 장 부채로 펼치고, 못 받으면 아바타만 보임', async () => {
-        const songs = [1, 1, 2, 3, 4, 4, 5, 6, 7, 8].map((n) => ({ imageUrl: `https://img.test/${n}/100x100bb.jpg` }))
-        api.get.mockResolvedValue({ data: { content: songs } })
-        const { container, unmount } = renderWithProviders(<StepWelcome me={me} />)
-
-        await waitFor(() => expect(container.querySelectorAll('.mb-cover-arc img')).toHaveLength(7))
-        const sources = [...container.querySelectorAll('.mb-cover-arc img')].map((img) => img.getAttribute('src'))
-        expect(new Set(sources).size).toBe(7)
-        expect(sources[0]).toBe('https://img.test/1/300x300bb.jpg')
-        unmount()
-
-        api.get.mockRejectedValue(new Error('Network Error'))
-        const failed = renderWithProviders(<StepWelcome me={me} />)
-        await waitFor(() => expect(failed.container.querySelector('.mb-cover-arc')).toBeNull())
-        expect(screen.getByRole('heading', { level: 1, name: /환영합니다/ })).toBeInTheDocument()
     })
 
     it('장르 타일은 누를 때마다 켜고 끄며, 광원을 방금 고른 장르 색으로 옮기고 저장할 때 목록 순서대로 보냄', async () => {
@@ -62,22 +43,25 @@ describe('온보딩 단계', () => {
         expect(api.put).toHaveBeenCalledWith('/api/users/me/genres', { genres: ['KPOP', 'POP'] })
     })
 
-    it('프로필 단계는 한 줄 소개만 받고, 입력하는 소개를 미리보기 카드에 바로 보임', async () => {
-        api.put.mockResolvedValue({ data: { bio: '시티팝' } })
+    it('바꾼 장르가 없으면 저장 요청을 보내지 않음', async () => {
+        api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/genres') ? GENRES : { content: [] } }))
         const saveRef = { current: null }
-        const updateMe = vi.fn()
-        const { events } = renderWithProviders(<StepProfile me={me} updateMe={updateMe} saveRef={saveRef} dirtyRef={{ current: false }} />)
-
-        const preview = screen.getByRole('figure', { name: '내 프로필 미리보기' })
-        expect(preview).toHaveTextContent('파도')
-        expect(screen.getAllByRole('textbox')).toHaveLength(1)
-        await events.type(screen.getByLabelText('한 줄 소개'), '시티팝')
-        expect(screen.getByText('3/200')).toBeInTheDocument()
-        expect(preview).toHaveTextContent('시티팝')
+        renderWithProviders(<StepGenres me={me} updateMe={vi.fn()} saveRef={saveRef} dirtyRef={{ current: false }} />)
+        await screen.findByRole('checkbox', { name: '팝' })
 
         await saveRef.current()
-        expect(api.put).toHaveBeenCalledWith('/api/users/me', { bio: '시티팝' })
-        expect(updateMe).toHaveBeenCalledWith({ bio: '시티팝' })
+        expect(api.put).not.toHaveBeenCalled()
+    })
+
+    it('디깅 카드는 다른 카드와 겹치지 않는 커버 다섯 장을 펼치고 가운데 곡을 듣는 모습을 보임', async () => {
+        const songs = Array.from({ length: 16 }, (_, index) => ({ id: index, title: `곡 ${index}`, artist: '가수', imageUrl: `https://img.test/${index}/100x100bb.jpg` }))
+        api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/genres') ? GENRES : url.startsWith('/api/songs') ? { content: songs } : [] }))
+        const { container } = renderWithProviders(<StepTour me={me} onLeave={vi.fn()} />)
+
+        await waitFor(() => expect(container.querySelectorAll('.mb-cover-arc img')).toHaveLength(5))
+        expect([...container.querySelectorAll('.mb-cover-arc img')].map((img) => img.getAttribute('src')))
+            .toEqual([7, 8, 9, 10, 11].map((index) => `https://img.test/${index}/300x300bb.jpg`))
+        expect(screen.getByText('곡 7')).toBeInTheDocument()
     })
 
     it('둘러보기는 실제 글을 긁어오지 않고 고른 장르를 엮어 보이며, 이동 단추는 온보딩을 마치는 흐름으로 감', async () => {

@@ -278,7 +278,7 @@ function MyProfile() {
     ]
     const settings = [
         { key: 'bio', label: '소개 수정', icon: Pencil, onSelect: () => navigate('/profile/edit', { state: { focus: 'bio' } }) },
-        { key: 'genres', label: '선호 장르 바꾸기', icon: Music, onSelect: () => navigate('/welcome/3', { state: { returnTo: '/profile' } }) },
+        { key: 'genres', label: '선호 장르 바꾸기', icon: Music, onSelect: () => navigate('/welcome/genres', { state: { returnTo: '/profile' } }) },
         { key: 'account', label: '계정 설정', icon: Settings, onSelect: () => navigate('/profile/edit') },
     ]
     const tabCounts = {

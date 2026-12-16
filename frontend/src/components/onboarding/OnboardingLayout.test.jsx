@@ -31,14 +31,14 @@ describe('OnboardingLayout', () => {
     it('진행을 글자로도 보이되 낭독기에는 단계 문구 한 번만 읽힘', () => {
         renderLayout()
 
-        expect(screen.getByText('2 / 6')).toHaveAttribute('aria-hidden', 'true')
-        expect(screen.getAllByText('6단계 중 2단계')).toHaveLength(1)
+        expect(screen.getByText('2 / 4')).toHaveAttribute('aria-hidden', 'true')
+        expect(screen.getAllByText('4단계 중 2단계')).toHaveLength(1)
     })
 
     it('선호 장르만 고치러 왔으면 진행 표시 없음', () => {
-        renderLayout({ step: 3, singleStep: true })
+        renderLayout({ step: 1, singleStep: true })
 
-        expect(screen.queryByText('3 / 6')).toBeNull()
+        expect(screen.queryByText('1 / 4')).toBeNull()
         expect(screen.queryByRole('list', { name: '온보딩 진행' })).toBeNull()
     })
 

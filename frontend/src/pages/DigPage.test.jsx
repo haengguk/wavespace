@@ -475,7 +475,7 @@ describe('DigPage', () => {
         renderDig()
 
         expect(await screen.findByRole('heading', { name: '지금은 새로 추천할 곡이 없습니다' })).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/3')
+        expect(screen.getByRole('link', { name: '선호 장르 설정' })).toHaveAttribute('href', '/welcome/genres')
         // 직접 고르기로 옮겨 갈 수 있도록 조건 도구는 그대로 둠
         expect(await screen.findByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
     })
