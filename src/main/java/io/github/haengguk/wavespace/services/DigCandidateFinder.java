@@ -317,11 +317,12 @@ public class DigCandidateFinder {
 
     // 국내 몫의 후보. 시드 가운데 국내 아티스트마다 한 벌씩이고 담은 쪽 시드가 앞, 그 안의 순서는 날마다 다름.
     // 한 벌의 순서는 관계가 가까운 국내 비슷한 아티스트 → 같은 레이블의 국내 아티스트 → 국내 같은 장르이고 모두 모르는 아티스트.
-    // similar는 이미 고른 장르와 아는 아티스트로 거른 가까운 순위의 비슷한 아티스트 후보, lowerGenres는 직접 고르기에서 고른
-    // 장르(없으면 null). 조회는 시드 전체를 한 번에 하되, 앞 단계에서 자리가 다 차면 뒤 단계는 조회하지 않음.
+    // similar는 이미 고른 장르와 아는 아티스트로 거른 가까운 순위의 비슷한 아티스트 후보, genre는 직접 고르기에서 고른
+    // 장르(없으면 null). 레이블과 같은 장르 후보는 하위 장르 카드처럼 그 장르의 하위 장르까지(록이면 한국 록도).
+    // 조회는 시드 전체를 한 번에 하되, 앞 단계에서 자리가 다 차면 뒤 단계는 조회하지 않음.
     // 쓰는 시드는 국내 몫 장수의 두 배까지. 나머지는 앞선 시드에 낼 곡이 하나도 없을 때만 필요한데 조회는 시드 수만큼 느려짐
     public List<Iterable<Candidate>> domesticPools(DigContext context, SeedSet seeds, List<Candidate> similar,
-            double featuredRatio, Set<String> lowerGenres) {
+            double featuredRatio, PreferredGenre genre) {
         Set<Long> domestic = domesticOf(seeds.forSimilar().stream().map(Seed::itunesArtistId).toList());
         List<Seed> domesticSeeds = new ArrayList<>(seeds.forSimilar().stream()
                 .filter(seed -> domestic.contains(seed.itunesArtistId()))
@@ -332,6 +333,7 @@ public class DigCandidateFinder {
         Collections.shuffle(domesticSeeds, context.random("domestic-seeds"));
         domesticSeeds.sort(Comparator.comparing(seed -> seed.kind() != DigSeedKind.DIG_SAVE));
         List<Seed> used = domesticSeeds.stream().limit(2L * properties.domesticCards()).toList();
+        Set<String> lowerGenres = genre == null ? null : lowerNames(genre);
 
         List<Supplier<Map<Long, List<Candidate>>>> stages = List.of(
                 memoized(() -> bySeed(domesticArtists(similar.stream()

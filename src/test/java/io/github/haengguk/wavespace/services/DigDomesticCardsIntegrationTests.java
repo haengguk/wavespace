@@ -31,10 +31,11 @@ class DigDomesticCardsIntegrationTests extends DigCardsTestBase {
 
     private static final String FOLK = AppleSubgenre.KOREAN_FOLK_POP.getItunesName();
     private static final String TROT = AppleSubgenre.TROT.getItunesName();
+    private static final String KOREAN_ROCK = AppleSubgenre.KOREAN_ROCK.getItunesName();
 
     @BeforeEach
     void setUp() {
-        fixture.clearGenres(List.of(FOLK, TROT));
+        fixture.clearGenres(List.of(FOLK, TROT, KOREAN_ROCK));
     }
 
     @ParameterizedTest
@@ -188,6 +189,34 @@ class DigDomesticCardsIntegrationTests extends DigCardsTestBase {
         assertThat(all).filteredOn(card -> card.source() == DigSource.LABEL_MATE).hasSize(1);
         assertThat(familiar).noneMatch(card -> card.reason().seedKind() != null
                 && card.source() != DigSource.KNOWN_ARTIST);
+    }
+
+    @Test
+    void 록을_고른_판의_국내_몫에는_한국_록도_들어간다() {
+        long byLabel = fixture.user("domestic-pick-label");
+        TestArtist labelSeed = fixture.artist("Label Seed", KOREAN_ROCK);
+        String labelName = "작은 레이블 " + labelSeed.id();
+        fixture.label(labelSeed, "LABEL", labelName);
+        fixture.rate(byLabel, labelSeed, 1);
+        TestArtist mate = fixture.artist("Rock Mate", KOREAN_ROCK);
+        fixture.label(mate, "LABEL", labelName);
+        long byGenre = fixture.user("domestic-pick-genre");
+        fixture.rate(byGenre, fixture.artist("Genre Seed", KOREAN_ROCK), 1);
+
+        DigCardDto labelCard = byArtist(pick(byLabel, PreferredGenre.ROCK)).get(mate.itunesId());
+        List<DigCardDto> genreCards = pick(byGenre, PreferredGenre.ROCK).stream()
+                .filter(card -> KOREAN_ROCK.equals(card.song().genre())).toList();
+
+        assertThat(labelCard.source()).isEqualTo(DigSource.LABEL_MATE);
+        assertThat(genreCards).singleElement().satisfies(card -> {
+            assertThat(card.source()).isEqualTo(DigSource.GENRE_CATALOG);
+            assertThat(card.reason().genreLabel()).isEqualTo("한국 록");
+        });
+        assertThat(pick(byGenre, PreferredGenre.JAZZ)).noneMatch(card -> KOREAN_ROCK.equals(card.song().genre()));
+    }
+
+    private List<DigCardDto> pick(long userId, PreferredGenre genre) {
+        return service(2, false).getPickSession(userId, genre, DigFamiliarity.NEW, 12).cards();
     }
 
     @Test

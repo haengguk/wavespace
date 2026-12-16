@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
 import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSource;
+import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.ChartRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DigTrackRow;
@@ -164,15 +165,20 @@ class DigCandidateFinderTests {
 
         finder(30).domesticPools(CONTEXT, seeds(RATED), List.of(), 0.5, null)
                 .forEach(DigCandidateFinderTests::candidates);
-        finder(30).domesticPools(CONTEXT, seeds(RATED), List.of(), 0.5, Set.of("rock", "록"))
+        finder(30).domesticPools(CONTEXT, seeds(RATED), List.of(), 0.5, PreferredGenre.ROCK)
+                .forEach(DigCandidateFinderTests::candidates);
+        finder(30).domesticPools(CONTEXT, seeds(RATED), List.of(), 0.5, PreferredGenre.HIPHOP)
                 .forEach(DigCandidateFinderTests::candidates);
 
         ArgumentCaptor<Collection<String>> names = ArgumentCaptor.captor();
-        verify(repository, times(2)).findUnknownDomesticGenreSongs(anyLong(), names.capture(), anyCollection(),
+        verify(repository, times(3)).findUnknownDomesticGenreSongs(anyLong(), names.capture(), anyCollection(),
                 anyCollection(), any(), anyString(), anyInt());
         assertThat(names.getAllValues().get(0)).contains("korean rock", "rock", "록")
                 .doesNotContain("holiday", "worldwide");
-        assertThat(names.getAllValues().get(1)).containsExactlyInAnyOrder("rock", "록");
+        // 한국 록은 록의 하위 장르라 록을 고른 판에도 남음
+        assertThat(names.getAllValues().get(1)).contains("korean rock", "rock", "록")
+                .doesNotContain("holiday", "worldwide");
+        assertThat(names.getAllValues().get(2)).isEmpty();
     }
 
     private static SeedSet seeds(Seed... forSimilar) {

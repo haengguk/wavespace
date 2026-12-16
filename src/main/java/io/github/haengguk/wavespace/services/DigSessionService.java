@@ -222,7 +222,7 @@ public class DigSessionService {
         // 친숙한 곡에는 비슷한 아티스트 자리가 없어 여기서 정한 장수도 쓰이지 않음
         Reserved reserved = new Reserved(scaled(savedMinCards(), size), scaled(properties.domesticCards(), size),
                 similar -> finder.domesticPools(context, seeds, similar,
-                        properties.featuredRatioUnknownNew(), genreNames));
+                        properties.featuredRatioUnknownNew(), genre));
         List<DigCardDto> cards = assemble(context, sources, slots, fallbacks, reserved, size);
         return new DigSessionResponseDto(cards.isEmpty() ? DigSessionStatus.EMPTY : DigSessionStatus.READY, null,
                 genre == null ? null : genre.name(), familiarity.name(), cards);
