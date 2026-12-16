@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import RatingHistogram from './RatingHistogram'
@@ -52,5 +52,42 @@ describe('RatingHistogram', () => {
         expect(activeButton).toHaveAttribute('aria-pressed', 'true')
         await user.click(activeButton)
         expect(onSelectRating).toHaveBeenLastCalledWith(null)
+    })
+    const tap = (element) => {
+        fireEvent.pointerDown(element, { pointerType: 'touch' })
+        fireEvent.click(element)
+    }
+    const tip = (container) => container.querySelector('.mb-tip')
+
+    it('누를 수 있는 막대는 터치에서도 첫 탭에 바로 선택하고 인원을 함께 보임', () => {
+        const onSelectRating = vi.fn()
+        const { container, rerender } = render(<RatingHistogram distribution={distribution} onSelectRating={onSelectRating} />)
+
+        tap(screen.getByRole('button', { name: '4.5점 2명' }))
+        expect(onSelectRating.mock.calls).toEqual([[4.5]])
+        expect(tip(container)).toHaveClass('opacity-100')
+        expect(tip(container)).toHaveTextContent('4.5점 · 2명')
+
+        rerender(<RatingHistogram distribution={distribution} selectedRating={4.5} onSelectRating={onSelectRating} />)
+        tap(screen.getByRole('button', { name: '4.5점 2명' }))
+        expect(onSelectRating).toHaveBeenLastCalledWith(null)
+        expect(tip(container)).toHaveClass('opacity-0')
+    })
+
+    it('누를 수 없는 막대는 터치 첫 탭에 인원 툴팁, 두 번째 탭에 숨김', () => {
+        const { container } = render(<RatingHistogram distribution={distribution} />)
+        const bar = screen.getByRole('listitem', { name: '4.5점 2명' })
+
+        tap(bar)
+        expect(tip(container)).toHaveClass('opacity-100')
+        tap(bar)
+        expect(tip(container)).toHaveClass('opacity-0')
+    })
+
+    it('툴팁이 없는 터치 기기에서는 고른 막대의 인원을 막대 아래 글에도 남김', () => {
+        render(<RatingHistogram distribution={distribution} selectedRating={4.5} onSelectRating={vi.fn()} />)
+
+        expect(screen.getByText(/리뷰 필터 적용 중/)).toHaveTextContent('4.5점 · 2명 · 리뷰 필터 적용 중')
+        expect(screen.getByText('· 2명 ·')).toHaveClass('[@media(hover:hover)]:hidden')
     })
 })

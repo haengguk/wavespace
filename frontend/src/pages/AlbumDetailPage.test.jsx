@@ -393,6 +393,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         await events.click(screen.getByRole('button', { name: '4.5점 2명' }))
         expect(await screen.findByText('4.5점 첫 리뷰')).toBeInTheDocument()
         expect(screen.queryByText('전체 리뷰')).not.toBeInTheDocument()
+        expect(screen.getByText('4.5점을 준 사람은 2명입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('4.5점 둘째 리뷰')).toBeInTheDocument()
 

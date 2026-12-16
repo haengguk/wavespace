@@ -43,6 +43,7 @@ import DetailSkeleton from '../components/song/DetailSkeleton'
 import HeadActionRow from '../components/song/HeadActionRow'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
+import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useBodyStart from '../components/song/useBodyStart'
@@ -722,6 +723,7 @@ export default function AlbumDetailPage() {
                                     </button>
                                 )}
                             </div>
+                            <RatingFilterCount distribution={summary?.distribution} rating={ratingFilter} />
 
                             <div className="mt-6 grid gap-4">
                                 {/* 내 리뷰는 정렬과 상관없이 맨 앞 */}

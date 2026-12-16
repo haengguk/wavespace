@@ -671,6 +671,7 @@ describe('SongDetailPage 별점 필터', () => {
         await events.click(await screen.findByRole('button', { name: '4점 10명' }))
 
         expect(await screen.findByText('4점 첫 리뷰')).toBeInTheDocument()
+        expect(screen.getByText('4점을 준 사람은 10명입니다.')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '곡 정보 보기' })).toBeInTheDocument()
         expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
@@ -679,6 +680,7 @@ describe('SongDetailPage 별점 필터', () => {
 
         await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
         expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
+        expect(screen.queryByText(/준 사람은/)).toBeNull()
         expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
         expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
         // 첫 화면의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만

@@ -79,24 +79,20 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
         columnRefs.current[target]?.focus()
     }
 
-    // 터치는 hover가 없어 첫 탭은 수치 툴팁 표시, 같은 막대 두 번째 탭에서 별점 필터 토글(마우스는 즉시 필터)
+    // 누를 수 있는 막대는 터치도 첫 탭에 바로 별점 필터 토글. 터치는 hover가 없으므로 고른 막대의 수치 툴팁을 함께 표시하고,
+    // 누를 수 없는 막대는 첫 탭에 툴팁 표시, 두 번째 탭에 숨김
     const touchRef = useRef({ touch: false, wasShown: false })
     const handlePointerDown = (event, index) => {
         touchRef.current = { touch: event.pointerType === 'touch', wasShown: tip.visible && tip.index === index }
     }
     const handleClick = (index) => {
-        if (touchRef.current.touch) {
-            if (!touchRef.current.wasShown) {
-                show(index)
-                return
-            }
-            if (onSelectRating && counts[index] > 0) toggleRating(index)
-            hide()
-            return
+        const { touch, wasShown } = touchRef.current
+        const selectable = Boolean(onSelectRating) && counts[index] > 0
+        if (touch) {
+            if (selectable ? selectedRating === RATING_VALUES[index] : wasShown) hide()
+            else show(index)
         }
-        if (onSelectRating && counts[index] > 0) {
-            toggleRating(index)
-        }
+        if (selectable) toggleRating(index)
     }
 
     // 히스토그램 바깥을 탭하면 툴팁 숨김
@@ -219,9 +215,13 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
             </div>
             {onSelectRating && (
                 <p className="mt-1.5 text-sm text-mb-text-2">
-                    {selectedRating != null
-                        ? `${formatRating(selectedRating)}점 리뷰 필터 적용 중`
-                        : '막대를 눌러 해당 별점 리뷰만 볼 수 있습니다.'}
+                    {selectedRating != null ? (
+                        <>
+                            {formatRating(selectedRating)}점
+                            <span className="[@media(hover:hover)]:hidden"> · {counts[RATING_VALUES.indexOf(selectedRating)]}{unit} ·</span>
+                            {' 리뷰 필터 적용 중'}
+                        </>
+                    ) : '막대를 눌러 해당 별점 리뷰만 볼 수 있습니다.'}
                 </p>
             )}
         </div>
