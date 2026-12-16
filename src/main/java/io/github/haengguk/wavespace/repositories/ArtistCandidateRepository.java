@@ -155,6 +155,12 @@ public class ArtistCandidateRepository {
                 .addValue("checkedAt", Timestamp.valueOf(checkedAt)));
     }
 
+    // 조회 자체가 실패한 후보. 빠진 횟수는 세지 않고 줄 맨 뒤로
+    public void postpone(long id, LocalDateTime failedAt) {
+        jdbc.update("UPDATE artist_candidates SET checked_at = :failedAt WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("failedAt", Timestamp.valueOf(failedAt)));
+    }
+
     // 이미 아는 하위 장르는 먼저 알게 된 출처를 유지
     public void addSubgenres(Collection<Long> itunesArtistIds, Collection<Integer> subgenreIds,
             SubgenreOrigin origin) {

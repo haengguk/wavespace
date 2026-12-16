@@ -368,6 +368,11 @@ public class Artist {
         this.similarLinkedAt = linked ? checkedAt : null;
     }
 
+    // 비슷한 아티스트 조회가 실패했을 때. 대기 상태로 두고 시도한 시각만 남겨 뒤로 미룸
+    public void applySimilarFailed(LocalDateTime failedAt) {
+        this.similarCheckedAt = failedAt;
+    }
+
     public void applyDigChecked(boolean found, LocalDateTime checkedAt) {
         this.digStatus = found ? ArtistImageStatus.FOUND : ArtistImageStatus.NONE;
         this.digCheckedAt = checkedAt;
@@ -380,5 +385,10 @@ public class Artist {
             this.digStatus = ArtistImageStatus.NONE;
         }
         this.digCheckedAt = checkedAt;
+    }
+
+    // 조회가 실패했을 때. 확인한 것이 없어 시도한 시각만 남겨 뒤로 미룸
+    public void applyDigFailed(LocalDateTime failedAt) {
+        this.digCheckedAt = failedAt;
     }
 }

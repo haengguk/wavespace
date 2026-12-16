@@ -70,6 +70,7 @@ public class CatalogExpandService {
         private int rejected;
         private int similarPlanned;
         private int similarChecked;
+        private boolean full;
         private boolean interrupted;
     }
 
@@ -135,34 +136,50 @@ public class CatalogExpandService {
 
     private ExpandResult expandUntil(ExpandDeadline deadline) {
         Tally tally = new Tally();
-        tally.linksFilled = poolRepository.fillSimilarLinks();
-        trackWriter.fillSongSubgenres();
-        int room = (int) Math.max(0, properties.maxArtists() - poolRepository.countCollectedArtists());
-        if (room > 0) {
-            ArtistCandidateCollector.Result candidates = candidateCollector.collect(deadline);
-            tally.feedsRead = candidates.feedsRead();
-            tally.feedsLeft = candidates.feedsLeft();
-            tally.candidatesAdded = candidates.added();
-            tally.interrupted = candidates.interrupted();
-            try {
-                collectTracks(targets(Math.min(properties.artistsPerRun(), room)), deadline, tally);
-            } catch (RuntimeException e) {
-                // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
-                log.warn("곡 풀 확장의 대표곡 조회 실패, 남은 아티스트는 다음 실행에서 봅니다: {}", e.getClass().getSimpleName());
-                tally.interrupted = true;
-            }
-        }
-        linkSimilars(deadline, tally);
+        stage("빈 유사 연결 채우기", tally, () -> tally.linksFilled = poolRepository.fillSimilarLinks());
+        stage("하위 장르 보충", tally, trackWriter::fillSongSubgenres);
+        stage("새 아티스트 수집", tally, () -> collectArtists(deadline, tally));
+        stage("유사 연결", tally, () -> linkSimilars(deadline, tally));
 
         int artistsLeft = tally.artistsPlanned - tally.artistsChecked;
         int similarLeft = tally.similarPlanned - tally.similarChecked;
         boolean timeLimited = deadline.reached() && tally.feedsLeft + artistsLeft + similarLeft > 0;
         ExpandResult result = new ExpandResult(tally.linksFilled, tally.feedsRead, tally.candidatesAdded,
                 tally.artistsChecked, tally.artistsFound, tally.domesticFound, tally.tracks, tally.rejected,
-                tally.similarChecked, tally.feedsLeft, artistsLeft, similarLeft, room == 0, timeLimited,
+                tally.similarChecked, tally.feedsLeft, artistsLeft, similarLeft, tally.full, timeLimited,
                 tally.interrupted, null);
         log.info("곡 풀 확장 완료: {}", result);
         return result;
+    }
+
+    // 한 단계의 실패로 남은 단계와 그때까지의 집계를 버리지 않음
+    private static void stage(String name, Tally tally, Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException e) {
+            // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
+            log.warn("곡 풀 확장의 {} 실패, 남은 일은 다음 실행에서 봅니다: {}", name, e.getClass().getSimpleName());
+            tally.interrupted = true;
+        }
+    }
+
+    private void collectArtists(ExpandDeadline deadline, Tally tally) {
+        int room = (int) Math.max(0, properties.maxArtists() - poolRepository.countCollectedArtists());
+        if (room == 0) {
+            tally.full = true;
+            return;
+        }
+        stage("후보 수집", tally, () -> collectCandidates(deadline, tally));
+        stage("대표곡 수집", tally,
+                () -> collectTracks(targets(Math.min(properties.artistsPerRun(), room)), deadline, tally));
+    }
+
+    private void collectCandidates(ExpandDeadline deadline, Tally tally) {
+        ArtistCandidateCollector.Result candidates = candidateCollector.collect(deadline);
+        tally.feedsRead = candidates.feedsRead();
+        tally.feedsLeft = candidates.feedsLeft();
+        tally.candidatesAdded = candidates.added();
+        tally.interrupted |= candidates.interrupted();
     }
 
     // 등록됐지만 대표곡을 모은 적 없는 아티스트가 먼저, 그다음 오래 기다린 후보.
@@ -220,7 +237,7 @@ public class CatalogExpandService {
                 from += ItunesClient.ARTIST_LOOKUP_BATCH_SIZE) {
             List<Target> batch = targets.subList(from,
                     Math.min(from + ItunesClient.ARTIST_LOOKUP_BATCH_SIZE, targets.size()));
-            TopTracks tracks = trackLookup.topTracks(batch.stream().map(Target::itunesArtistId).toList(), pace);
+            TopTracks tracks = topTracks(batch, pace);
             List<Long> collected = new ArrayList<>();
             for (Target target : batch) {
                 try {
@@ -231,6 +248,24 @@ public class CatalogExpandService {
                 }
             }
             labelCollector.collect(artistRepository.findAllById(collected), pace);
+        }
+    }
+
+    // 호출 제한이나 장애일 수 있어 한 묶음이 실패하면 이번 실행의 대표곡 수집은 멈춤.
+    // 같은 묶음만 계속 실패해도 다음 실행이 그 자리에서 멈추지 않도록 실패한 묶음은 맨 뒤로
+    private TopTracks topTracks(List<Target> batch, ItunesPace pace) {
+        try {
+            return trackLookup.topTracks(batch.stream().map(Target::itunesArtistId).toList(), pace);
+        } catch (RuntimeException e) {
+            LocalDateTime failedAt = now();
+            for (Target target : batch) {
+                if (target.candidate() == null) {
+                    trackWriter.postponeFailed(target.artistId(), failedAt);
+                } else {
+                    candidateRepository.postpone(target.candidate().id(), failedAt);
+                }
+            }
+            throw e;
         }
     }
 

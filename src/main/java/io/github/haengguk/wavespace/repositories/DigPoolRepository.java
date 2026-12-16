@@ -140,7 +140,7 @@ public class DigPoolRepository {
                 """, new MapSqlParameterSource());
     }
 
-    // MBID는 알지만 비슷한 아티스트를 모은 적 없는 아티스트. 등록한 순
+    // MBID는 알지만 비슷한 아티스트를 모은 적 없는 아티스트. 등록한 순이고 조회에 실패해 미룬 아티스트는 뒤로
     public List<Long> findArtistIdsWithoutSimilars(int limit) {
         if (limit <= 0) {
             return List.of();
@@ -148,7 +148,7 @@ public class DigPoolRepository {
         return jdbc.queryForList("""
                 SELECT artist.id FROM artists artist
                 WHERE artist.musicbrainz_id IS NOT NULL AND artist.similar_status = 'PENDING'
-                ORDER BY artist.id
+                ORDER BY artist.similar_checked_at ASC NULLS FIRST, artist.id
                 LIMIT :limit
                 """, new MapSqlParameterSource("limit", limit), Long.class);
     }
@@ -158,7 +158,7 @@ public class DigPoolRepository {
                 new MapSqlParameterSource(), Long.class);
     }
 
-    // 등록됐지만 대표곡을 모은 적 없는 아티스트. 응답에서 빠져 미룬 아티스트는 뒤로
+    // 등록됐지만 대표곡을 모은 적 없는 아티스트. 응답에서 빠졌거나 조회에 실패해 미룬 아티스트는 뒤로
     public List<UncollectedArtist> findUncollectedArtists() {
         return jdbc.query("""
                 SELECT artist.id, artist.itunes_artist_id FROM artists artist

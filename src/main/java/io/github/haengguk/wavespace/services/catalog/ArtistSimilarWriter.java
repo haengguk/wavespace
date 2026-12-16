@@ -48,6 +48,12 @@ public class ArtistSimilarWriter {
         replace(artistId, similars, List.of(), false, checkedAt);
     }
 
+    // 받지 못한 아티스트. 기존 목록과 대기 상태는 그대로
+    @Transactional
+    public void postpone(Long artistId, LocalDateTime failedAt) {
+        artistRepository.findById(artistId).ifPresent(artist -> artist.applySimilarFailed(failedAt));
+    }
+
     // 목록은 아티스트 단위로 통째 교체. 빈 목록이면 NONE
     private void replace(Long artistId, List<SimilarLookup> similars, List<LearnedMbid> learned, boolean linkedAll,
             LocalDateTime checkedAt) {

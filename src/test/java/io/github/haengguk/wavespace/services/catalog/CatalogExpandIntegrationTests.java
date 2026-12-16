@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.ResourceAccessException;
@@ -50,12 +51,16 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -286,6 +291,41 @@ class CatalogExpandIntegrationTests {
     }
 
     @Test
+    void 같은_묶음의_조회가_계속_실패해도_다음_실행은_그_뒤의_아티스트로_나아간다() {
+        List<Long> ids = registeredWithSongs(1, 20);
+        doThrow(new ResourceAccessException("down")).when(itunesClient)
+                .lookupArtistTopTracks(argThat(batch -> batch != null && batch.contains(1L)), isNull());
+
+        assertThat(service("feeds-per-run=0").expand().artistsFound()).isZero();
+        assertThat(digStatuses(ids)).containsOnly("PENDING");
+
+        ExpandResult next = service("feeds-per-run=0").expand();
+        assertThat(next.artistsFound()).isEqualTo(10);
+        assertThat(next.interrupted()).isTrue();
+        assertThat(digStatuses(ids.subList(0, 10))).containsOnly("PENDING");
+        assertThat(digStatuses(ids.subList(10, 20))).containsOnly("FOUND");
+    }
+
+    @Test
+    void 조회가_실패한_후보는_맨_뒤로_미루되_빠진_횟수로_세지_않는다() {
+        for (int id = 51; id <= 62; id++) {
+            candidate(id, false, null);
+            songs(id, 3);
+        }
+        doThrow(new ResourceAccessException("down")).when(itunesClient)
+                .lookupArtistTopTracks(argThat(batch -> batch != null && batch.contains(51L)), isNull());
+
+        service("feeds-per-run=0").expand();
+        assertThat(jdbc.queryForObject("SELECT MAX(miss_count) FROM artist_candidates", Integer.class)).isZero();
+
+        // 아직 보지 않은 두 명이 앞으로 옴. 실패하는 묶음이 다시 섞이지 않도록 두 명만 고름
+        assertThat(service("feeds-per-run=0", "artists-per-run=2", "domestic-per-run=0").expand().artistsFound())
+                .isEqualTo(2);
+        assertThat(collected()).containsExactly(61L, 62L);
+        assertThat(candidate(51)).isEqualTo("PENDING:-");
+    }
+
+    @Test
     void 피드가_실패해도_대표곡은_계속_모으고_부분_성공으로_기록한다() {
         List<Long> ids = registeredWithSongs(1, 3);
         when(feedClient.fetchTopArtists(anyString(), anyInt())).thenThrow(new ResourceAccessException("down"));
@@ -316,6 +356,55 @@ class CatalogExpandIntegrationTests {
         ExpandResult down = service("feeds-per-run=0").expand();
         assertThat(down.similarChecked()).isZero();
         verify(listenBrainzClient, times(3)).findSimilarArtists(anyString());
+    }
+
+    @Test
+    void 유사_연결이_계속_실패하는_아티스트가_앞에_모여도_다음_실행은_그_뒤로_나아간다() {
+        List<String> mbids = IntStream.rangeClosed(1, 5).mapToObj(i -> {
+            String mbid = UUID.randomUUID().toString();
+            artist(i, mbid, "FOUND");
+            return mbid;
+        }).toList();
+        mbids.subList(0, 3).forEach(mbid -> doThrow(new ResourceAccessException("down")).when(listenBrainzClient)
+                .findSimilarArtists(mbid));
+
+        assertThat(service("feeds-per-run=0").expand().similarChecked()).isZero();
+        assertThat(service("feeds-per-run=0").expand().similarChecked()).isEqualTo(2);
+
+        assertThat(jdbc.queryForList("SELECT similar_status FROM artists ORDER BY itunes_artist_id", String.class))
+                .containsExactly("PENDING", "PENDING", "PENDING", "FOUND", "FOUND");
+    }
+
+    @Test
+    void 한_명의_유사_연결_저장이_실패해도_다음_아티스트로_이어_간다() {
+        String broken = UUID.randomUUID().toString();
+        artist(1, broken, "FOUND");
+        artist(2, UUID.randomUUID().toString(), "FOUND");
+        // 같은 MBID가 두 번 와 유니크 제약에 걸림
+        String repeated = UUID.randomUUID().toString();
+        when(listenBrainzClient.findSimilarArtists(broken)).thenReturn(List.of(
+                new SimilarArtist(repeated, "가수", 10), new SimilarArtist(repeated, "가수", 9)));
+
+        ExpandResult result = service("feeds-per-run=0").expand();
+
+        assertThat(result.similarChecked()).isEqualTo(1);
+        assertThat(result.interrupted()).isTrue();
+        assertThat(jdbc.queryForList("SELECT similar_status FROM artists ORDER BY itunes_artist_id", String.class))
+                .containsExactly("PENDING", "FOUND");
+    }
+
+    @Test
+    void 빈_유사_연결을_채우다_실패해도_나머지_단계를_진행하고_부분_성공으로_기록한다() {
+        List<Long> ids = registeredWithSongs(1, 3);
+        artist(901, UUID.randomUUID().toString(), "FOUND");
+        DigPoolRepository failing = mock(DigPoolRepository.class, delegatesTo(poolRepository));
+        doThrow(new CannotAcquireLockException("deadlock")).when(failing).fillSimilarLinks();
+
+        ExpandResult result = service(failing, "feeds-per-run=0").expand();
+
+        assertThat(digStatuses(ids)).containsOnly("FOUND");
+        assertThat(result.similarChecked()).isEqualTo(1);
+        assertThat(JobOutcomes.catalogExpand(result).status()).isEqualTo(JobRunStatus.PARTIAL);
     }
 
     @Test
@@ -538,6 +627,10 @@ class CatalogExpandIntegrationTests {
     }
 
     private CatalogExpandService service(String... overrides) {
+        return service(poolRepository, overrides);
+    }
+
+    private CatalogExpandService service(DigPoolRepository pool, String... overrides) {
         Map<String, String> values = new HashMap<>();
         Arrays.stream(overrides).map(override -> override.split("=", 2))
                 .forEach(pair -> values.put("app.catalog.expand." + pair[0], pair[1]));
@@ -547,7 +640,7 @@ class CatalogExpandIntegrationTests {
                 candidateRepository, candidateWriter, itunesCaller, wikimediaCaller, wikimediaProperties, properties,
                 clock);
         return new CatalogExpandService(collector, candidateRepository, candidateWriter, screening, trackLookup,
-                trackWriter, labelCollector, similarSync, artistRepository, poolRepository, digCandidateRepository,
+                trackWriter, labelCollector, similarSync, artistRepository, pool, digCandidateRepository,
                 digProperties, properties, clock);
     }
 

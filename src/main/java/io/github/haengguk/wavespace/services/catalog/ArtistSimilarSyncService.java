@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver.Resolv
 import io.github.haengguk.wavespace.services.catalog.ListenBrainzClient.SimilarArtist;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,7 +126,7 @@ public class ArtistSimilarSyncService {
     }
 
     // 곡 풀 확장용. 한 번에 많은 아티스트를 보므로 MusicBrainz와 사진 수집은 부르지 않고 이미 아는 MBID로만 연결.
-    // MBID가 없거나 ListenBrainz가 실패하면 false
+    // MBID가 없거나 조회·저장이 실패하면 false. 실패한 아티스트는 다음 실행이 그 자리에서 멈추지 않도록 맨 뒤로
     @Transactional(propagation = Propagation.NEVER)
     public boolean syncKnownLinks(Long artistId) {
         Optional<Artist> artist = artistRepository.findById(artistId);
@@ -134,11 +135,18 @@ public class ArtistSimilarSyncService {
         }
         Optional<List<SimilarArtist>> similars = findSimilars(artist.get().getMusicbrainzId());
         if (similars.isEmpty()) {
+            writer.postpone(artistId, LocalDateTime.now());
             return false;
         }
-        writer.replaceKnownLinks(artistId, lookups(similars.get(), knownLinks(artist.get(), similars.get())),
-                LocalDateTime.now());
-        return true;
+        try {
+            writer.replaceKnownLinks(artistId, lookups(similars.get(), knownLinks(artist.get(), similars.get())),
+                    LocalDateTime.now());
+            return true;
+        } catch (DataAccessException e) {
+            log.warn("비슷한 아티스트 저장 실패, 다음 아티스트로 넘어갑니다: {}", e.getClass().getSimpleName());
+            writer.postpone(artistId, LocalDateTime.now());
+            return false;
+        }
     }
 
     // 실패하면 빈 값. 비슷한 아티스트가 없는 것은 빈 목록

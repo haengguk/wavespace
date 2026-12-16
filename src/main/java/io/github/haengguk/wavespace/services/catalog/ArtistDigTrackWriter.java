@@ -82,6 +82,12 @@ public class ArtistDigTrackWriter {
         artistRepository.findById(artistId).ifPresent(artist -> artist.applyDigMissing(checkedAt));
     }
 
+    // 조회 자체가 실패한 아티스트. 있는지 없는지 모르므로 상태는 그대로
+    @Transactional
+    public void postponeFailed(Long artistId, LocalDateTime failedAt) {
+        artistRepository.findById(artistId).ifPresent(artist -> artist.applyDigFailed(failedAt));
+    }
+
     // 하위 장르를 남기기 전에 모은 대표곡의 장르 이름에서 빠진 하위 장르 보충. 외부 호출 없음
     @Transactional
     public void fillSongSubgenres() {
