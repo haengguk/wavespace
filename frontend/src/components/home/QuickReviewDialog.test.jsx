@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
+import { PlayerContext } from '../../context/playerState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
@@ -163,5 +164,122 @@ describe('QuickReviewDialog 검색 전 목록', () => {
 
         await events.click(await screen.findByRole('button', { name: /^담은 앨범/ }))
         expect(await screen.findByRole('dialog', { name: '평가 수정' })).toHaveTextContent('가수 · 앨범 · 2015')
+    })
+})
+
+describe('QuickReviewDialog 지금 보거나 듣는 것', () => {
+    const SONG = { id: 1001, itunesTrackId: 1, title: '보는 곡', artist: '가수', album: '앨범', imageUrl: null, releaseYear: 2015 }
+    const ALBUM = { itunesCollectionId: 9, title: '보는 앨범', artist: '가수', imageUrl: null, releaseYear: 2015 }
+    const TRACK = { id: '1', title: '듣는 곡', artist: '가수', cover: null, previewUrl: 'https://example.test/1.m4a', to: '/songs/1' }
+
+    beforeEach(() => {
+        setReducedMotion(true)
+        useSearchResults.mockReset()
+        useSearchResults.mockReturnValue(EMPTY)
+        api.get.mockReset()
+    })
+
+    const openAt = (route, current = null) => renderWithProviders(
+        <PlayerContext.Provider value={{ current }}>
+            <QuickReviewDialog onClose={() => {}} />
+        </PlayerContext.Provider>,
+        { user: USER, route },
+    )
+    const groups = () => screen.getAllByRole('region').map((group) => [
+        group.getAttribute('aria-label'),
+        ...within(group).getAllByRole('listitem').map((row) => row.textContent),
+    ])
+    const settled = () => waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+
+    it('곡 화면에서는 그 곡을 맨 위에 보이고 아래 목록에서는 같은 곡을 빼며, 누르면 바로 별점 단계로', async () => {
+        serve({
+            '/api/songs/itunes/1': SONG,
+            [LISTENS]: { content: [listen(song(1, '보는 곡')), listen(song(2, '둘')), listen(album(1, '번호만 같은 앨범'))] },
+            '/api/songs/1001/status': { myReview: null, listenCount: 0 },
+        })
+        const { events } = openAt('/songs/1?tab=reviews', TRACK)
+        await settled()
+
+        expect(groups()).toEqual([
+            ['지금 보는 곡', '보는 곡곡 · 가수'],
+            ['최근 들은 곡·앨범', '둘곡 · 가수', '번호만 같은 앨범앨범 · 가수'],
+        ])
+        expect(screen.getByText('지금 보는 곡 보는 곡, 최근 들은 곡·앨범 2개')).toHaveAttribute('role', 'status')
+
+        await events.click(screen.getByRole('button', { name: /^보는 곡/ }))
+        expect(await screen.findByRole('dialog', { name: '평가 남기기' })).toHaveTextContent('가수 · 곡')
+        await events.click(screen.getByRole('button', { name: /다른 음악/ }))
+        expect(groups()).toHaveLength(2)
+        expect(requested().filter((url) => url === '/api/songs/itunes/1')).toHaveLength(1)
+    })
+
+    it('앨범 화면에서는 그 앨범을 보이고, 이미 평가했으면 수정으로 엶', async () => {
+        serve({ '/api/albums/9/status': { myReview: { id: 3, rating: 4 }, listenCount: 0 }, '/api/albums/9': ALBUM })
+        const { events } = openAt('/albums/9')
+        await settled()
+
+        expect(groups()).toEqual([['지금 보는 앨범', '보는 앨범앨범 · 가수']])
+        await events.click(screen.getByRole('button', { name: /^보는 앨범/ }))
+        expect(await screen.findByRole('dialog', { name: '평가 수정' })).toHaveTextContent('가수 · 앨범 · 2015')
+    })
+
+    it('다른 화면에서는 플레이어에 올라 있는 곡을 조회 없이 보이고, 고르면 저장된 곡인지 확인', async () => {
+        serve({
+            [LISTENS]: { content: [listen(song(1, '듣는 곡')), listen(song(2, '둘'))] },
+            '/api/songs/itunes/1': SONG,
+            '/api/songs/1001/status': { myReview: { id: 5, rating: 3 }, listenCount: 2 },
+        })
+        const { events } = openAt('/community', TRACK)
+        expect(groups()).toEqual([['지금 듣는 곡', '듣는 곡곡 · 가수']])
+        await settled()
+        expect(groups()).toEqual([['지금 듣는 곡', '듣는 곡곡 · 가수'], ['최근 들은 곡·앨범', '둘곡 · 가수']])
+        expect(requested()).toEqual([LISTENS])
+
+        await events.click(screen.getByRole('button', { name: /^듣는 곡/ }))
+        expect(await screen.findByRole('dialog', { name: '평가 수정' })).toBeInTheDocument()
+    })
+
+    it('받는 동안 자리를 지키고, 실패하면 그 줄만 숨긴 채 목록은 그대로 둠', async () => {
+        let fail
+        serve({ [LISTENS]: { content: [listen(song(1, '보는 곡')), listen(song(2, '둘'))] } })
+        const serveRest = api.get.getMockImplementation()
+        api.get.mockImplementation((url) => (url === '/api/songs/itunes/1'
+            ? new Promise((_, reject) => { fail = reject })
+            : serveRest(url)))
+        openAt('/songs/1', TRACK)
+
+        expect(await screen.findByText('둘')).toBeInTheDocument()
+        expect(screen.getByText('지금 보는 곡')).toBeInTheDocument()
+        // 곧 위에 나올 곡이라 받는 동안에도 아래에 겹쳐 보이지 않음
+        expect(screen.queryByText('보는 곡')).toBeNull()
+
+        fail(new Error('Network Error'))
+        await settled()
+        expect(screen.queryByText('지금 보는 곡')).toBeNull()
+        expect(groups()).toEqual([['최근 들은 곡·앨범', '보는 곡곡 · 가수', '둘곡 · 가수']])
+        expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('저장된 곡 번호로 된 옛 주소는 곡 상세처럼 한 번 더 찾음', async () => {
+        serve({
+            '/api/songs/itunes/1001': Object.assign(new Error('not found'), { response: { status: 404 } }),
+            '/api/songs/1001': SONG,
+            [LISTENS]: { content: [listen(song(1, '보는 곡'))] },
+            [LATER]: { content: [] },
+            [POPULAR]: { content: [] },
+        })
+        openAt('/songs/1001')
+        await settled()
+        expect(groups()).toEqual([['지금 보는 곡', '보는 곡곡 · 가수']])
+    })
+
+    it('아티스트·목록 화면에서 듣는 곡도 없으면 예전처럼 목록만', async () => {
+        for (const route of ['/artists/Radiohead', '/songs', '/reviews/1']) {
+            serve({ [LISTENS]: { content: [listen(song(2, '둘'))] } })
+            const { unmount } = openAt(route)
+            await settled()
+            expect(groups()).toEqual([['최근 들은 곡·앨범', '둘곡 · 가수']])
+            unmount()
+        }
     })
 })

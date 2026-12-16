@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import api from '../../api/axios'
+import { usePlayer } from '../../context/playerState'
 import { isCanceled } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
 
@@ -90,4 +92,64 @@ export function useReviewSuggestions(userId) {
     }, [userId])
 
     return suggestions
+}
+
+const DETAIL_PATH = /^\/(songs|albums)\/(\d+)\/?$/
+const NO_HERE = { loading: false, title: '', option: null, covers: () => false }
+
+const loadAlbum = async (id, config) => {
+    const { data } = await api.get(`/api/albums/${id}`, config)
+    return fromTarget({ ...data, type: 'ALBUM', itunesId: data.itunesCollectionId })
+}
+
+// 저장된 곡 번호로 된 옛 주소도 열리도록 곡 상세와 같은 순서로 조회
+const loadSong = async (id, config) => {
+    const { data } = await api.get(`/api/songs/itunes/${id}`, config).catch((error) => {
+        if (error.response?.status !== 404) throw error
+        return api.get(`/api/songs/${id}`, config)
+    })
+    return fromSong(data)
+}
+
+const fromPlayer = (item) => ({
+    ...fromSong({ itunesTrackId: Number(item.id), title: item.title, artist: item.artist, imageUrl: item.cover }),
+    key: `p${item.id}`,
+})
+
+// 목록 위에 따로 보일 하나. 곡·앨범 상세를 보는 중이면 그 대상, 아니면 플레이어에 올라 있는 곡.
+// 창이 열린 뒤 다음 곡으로 넘어가도 누르려던 줄이 바뀌지 않게 열 때의 곡으로 고정.
+// covers는 아래 목록에서 같은 대상을 빼는 용도
+export function useHereSuggestion() {
+    const { pathname } = useLocation()
+    const { current } = usePlayer()
+    const [listening] = useState(current)
+    const [, section, id] = pathname.match(DETAIL_PATH) ?? []
+    const [viewed, setViewed] = useState({ loading: true, option: null })
+
+    useEffect(() => {
+        if (!id) return undefined
+        const controller = new AbortController()
+        const load = section === 'albums' ? loadAlbum : loadSong
+        load(id, { signal: controller.signal, background: true })
+            .then((option) => setViewed({ loading: false, option }))
+            .catch((error) => {
+                if (isCanceled(error, controller.signal)) return
+                logError('Failed to load viewed music', error)
+                setViewed({ loading: false, option: null })
+            })
+        return () => controller.abort()
+    }, [section, id])
+
+    const here = (title, kind, itunesId, state) => ({
+        ...state,
+        title,
+        covers: (option) => option.kind === kind && String(option.itunesId) === String(itunesId),
+    })
+    if (id) {
+        if (!viewed.loading && !viewed.option) return NO_HERE
+        const kind = section === 'albums' ? 'album' : 'song'
+        return here(kind === 'album' ? '지금 보는 앨범' : '지금 보는 곡', kind, viewed.option?.itunesId ?? id, viewed)
+    }
+    if (listening) return here('지금 듣는 곡', 'song', listening.id, { loading: false, option: fromPlayer(listening) })
+    return NO_HERE
 }

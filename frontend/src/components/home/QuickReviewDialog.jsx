@@ -7,7 +7,7 @@ import { logError } from '../../utils/logError'
 import { loadMyStatus, songPayload } from '../../utils/musicReview'
 import MusicReviewDialog from '../review/MusicReviewDialog'
 import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
-import { MAX_SUGGESTIONS, useReviewSuggestions } from './useReviewSuggestions'
+import { MAX_SUGGESTIONS, useHereSuggestion, useReviewSuggestions } from './useReviewSuggestions'
 
 const ICON_BUTTON = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'
 const GROUP_TITLE = 'px-4 pb-1 text-sm font-semibold text-mb-text-2'
@@ -36,11 +36,11 @@ function ResultRow({ option, busy, disabled, onPick }) {
 }
 
 // 목록이 들어올 때 창 높이가 달라지지 않도록 ResultRow와 같은 줄 높이
-function SuggestionSkeleton() {
+function SuggestionSkeleton({ title, rows = MAX_SUGGESTIONS, titleClass = '' }) {
     return (
         <div aria-hidden="true">
-            <div className={GROUP_TITLE}><Skeleton width={120} /></div>
-            {Array.from({ length: MAX_SUGGESTIONS }, (_, index) => (
+            <div className={`${GROUP_TITLE} ${titleClass}`}>{title ?? <Skeleton width={120} />}</div>
+            {Array.from({ length: rows }, (_, index) => (
                 <div key={index} className="flex h-16 items-center gap-3 px-4">
                     <Skeleton width={48} height={48} borderRadius={6} />
                     <span className="flex-1"><Skeleton width="45%" /></span>
@@ -50,7 +50,7 @@ function SuggestionSkeleton() {
     )
 }
 
-function MusicPicker({ query, onQueryChange, suggestions, onPick, onClose }) {
+function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
     const [busyKey, setBusyKey] = useState(null)
@@ -64,7 +64,10 @@ function MusicPicker({ query, onQueryChange, suggestions, onPick, onClose }) {
         ...albums.map((album) => ({ ...album, kind: 'album', sub: ['앨범', album.sub].filter(Boolean).join(' · ') })),
         ...songs.map((song) => ({ ...song, kind: 'song', sub: ['곡', song.artist].filter(Boolean).join(' · ') })),
     ]
-    const suggested = suggestions.options
+    const suggested = suggestions.options.filter((option) => !here.covers(option))
+    const hereShown = here.loading || Boolean(here.option)
+    const suggestionsLoading = here.loading || suggestions.loading
+    const suggestionGap = hereShown ? 'pt-3' : ''
     const albumOptions = options.filter((option) => option.kind === 'album')
     const songOptions = options.filter((option) => option.kind === 'song')
     const found = trimmed !== '' && !stale
@@ -157,10 +160,13 @@ function MusicPicker({ query, onQueryChange, suggestions, onPick, onClose }) {
                     </div>
                 </div>
 
-                {!trimmed && (suggestions.loading || suggested.length > 0) && (
-                    <div className="min-h-0 flex-1 overflow-y-auto pb-2 md:max-h-[440px]" aria-busy={suggestions.loading || undefined}>
+                {!trimmed && (hereShown || suggestions.loading || suggested.length > 0) && (
+                    <div className="min-h-0 flex-1 overflow-y-auto pb-2 md:max-h-[456px]" aria-busy={suggestionsLoading || undefined}>
                         <ErrorNotice className="px-4 pb-3">{pickError}</ErrorNotice>
-                        {suggestions.loading ? <SuggestionSkeleton /> : group(suggestions.title, suggested, '')}
+                        {here.loading ? <SuggestionSkeleton title={here.title} rows={1} /> : here.option && group(here.title, [here.option], '')}
+                        {suggestions.loading
+                            ? <SuggestionSkeleton titleClass={suggestionGap} />
+                            : group(suggestions.title, suggested, suggestionGap)}
                     </div>
                 )}
                 {trimmed && (
@@ -180,7 +186,10 @@ function MusicPicker({ query, onQueryChange, suggestions, onPick, onClose }) {
                     </div>
                 )}
                 <div className="sr-only" role="status" aria-live="polite">
-                    {!trimmed ? (suggested.length > 0 ? `${suggestions.title} ${suggested.length}개` : '')
+                    {!trimmed ? (suggestionsLoading ? '' : [
+                        here.option && `${here.title} ${here.option.title}`,
+                        suggested.length > 0 && `${suggestions.title} ${suggested.length}개`,
+                    ].filter(Boolean).join(', '))
                         : stale ? '검색 중입니다'
                             : error ? '검색하지 못했습니다'
                                 : noMatch ? '맞는 결과가 없습니다' : `앨범 ${albumOptions.length}개, 곡 ${songOptions.length}개`}
@@ -196,6 +205,7 @@ export default function QuickReviewDialog({ onClose }) {
     const { user } = useAuth()
     // 평가 창에서 돌아와도 다시 요청하지 않도록 검색 단계가 아니라 여기서 받음
     const suggestions = useReviewSuggestions(user?.id)
+    const here = useHereSuggestion()
     const [query, setQuery] = useState('')
     const [picked, setPicked] = useState(null)
 
@@ -210,7 +220,7 @@ export default function QuickReviewDialog({ onClose }) {
     }
 
     if (!picked) {
-        return <MusicPicker query={query} onQueryChange={setQuery} suggestions={suggestions} onPick={handlePick} onClose={onClose} />
+        return <MusicPicker query={query} onQueryChange={setQuery} here={here} suggestions={suggestions} onPick={handlePick} onClose={onClose} />
     }
 
     return <MusicReviewDialog picked={picked} onBack={() => setPicked(null)} onClose={onClose} />
