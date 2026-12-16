@@ -444,7 +444,7 @@ describe('DigPage', () => {
 
         await events.click(screen.getByRole('button', { name: '담기' }))
 
-        expect(await screen.findByText('곡을 담지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(await screen.findByText('첫 번째 곡을 담지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
         expect(screen.getByText('1 / 2')).toBeInTheDocument()
         expect(playedIds(player).at(-1)).toEqual(['101', true])
         expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()

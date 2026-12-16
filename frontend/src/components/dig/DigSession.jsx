@@ -5,7 +5,7 @@ import api from '../../api/axios'
 import { DIG_FAMILIARITY_ITEMS, digPickParams, feedbackBody, fetchDigSession, fetchWeeklyDig, openWeeklyDig, readDigPick, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
 import { usePlayer } from '../../context/playerState'
 import { loadCoverTone } from '../../hooks/useCoverTone'
-import { useToast } from '../../context/toastState'
+import { useToast, useToastDismiss } from '../../context/toastState'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -33,8 +33,16 @@ const waitForTone = (url) => {
     const limit = new Promise((resolve) => { timer = window.setTimeout(resolve, TONE_WAIT_MS) })
     return Promise.race([loadCoverTone(url), limit]).finally(() => window.clearTimeout(timer))
 }
-// 실패하면 카드가 제자리로 돌아오므로 어느 동작이 안 됐는지만 알림
-const saveFailedMessage = (action) => `곡을 ${action === 'SAVE' ? '담지' : '넘기지'} 못했습니다. 잠시 후 다시 시도해 주세요.`
+// 판단·되돌리기 실패 알림의 종류. 한 번에 하나만 보이고 새로 판단하면 걷음
+const JUDGE_ERROR = 'dig-judge-error'
+// 360px 화면에서도 알림이 네 줄을 넘지 않는 길이
+const TOAST_TITLE_MAX = 40
+// 잘린 제목은 끝소리를 알 수 없으므로 조사를 "곡"에 붙임
+const toastTitle = (title) => {
+    const chars = Array.from(title)
+    return withObjectParticle(chars.length > TOAST_TITLE_MAX ? `${chars.slice(0, TOAST_TITLE_MAX).join('').trimEnd()}… 곡` : title)
+}
+const judgeFailedMessage = (title, verb) => `${toastTitle(title)} ${verb} 못했습니다. 잠시 후 다시 시도해 주세요.`
 
 const isEditableTarget = (target) => {
     if (!target || target.nodeType !== 1) return false
@@ -65,6 +73,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const player = usePlayer()
     const { play, stopHidden } = player
     const toast = useToast()
+    const dismissToast = useToastDismiss()
 
     const [phase, setPhase] = useState('loading')
     const [error, setError] = useState('')
@@ -280,6 +289,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         const next = cards[index + 1]
         const previousCanUndo = canUndo
         busyRef.current = true
+        dismissToast(JUDGE_ERROR)
         setSaving(true)
         playCard(next)
         setLeaving({ card, dir: action === 'SAVE' ? 'right' : 'left', key: `${card.song.itunesTrackId}-${judgments.length}`, from })
@@ -297,7 +307,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 setCanUndo(previousCanUndo)
                 setLeaving(null)
                 playCard(card)
-                toast(saveFailedMessage(action), { tone: 'error' })
+                toast(judgeFailedMessage(card.song.title, action === 'SAVE' ? '담지' : '넘기지'), { tone: 'error', key: JUDGE_ERROR })
             })
             .finally(() => {
                 busyRef.current = false
@@ -315,6 +325,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         if (!last || last.action === 'RATE') return
         const back = index - 1
         busyRef.current = true
+        dismissToast(JUDGE_ERROR)
         setSaving(true)
         setJudgments((list) => list.slice(0, -1))
         setIndex(back)
@@ -330,7 +341,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 setIndex(back + 1)
                 setCanUndo(true)
                 playCard(cards[back + 1])
-                toast('되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+                toast(judgeFailedMessage(last.card.song.title, '되돌리지'), { tone: 'error', key: JUDGE_ERROR })
             })
             .finally(() => {
                 busyRef.current = false
@@ -341,6 +352,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const openRate = () => {
         if (busyRef.current || phase !== 'playing' || index >= total) return
         ratedRef.current = null
+        dismissToast(JUDGE_ERROR)
         setRateCard(cards[index])
     }
 
