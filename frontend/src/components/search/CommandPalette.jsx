@@ -5,6 +5,7 @@ import { useAuth } from '../../context/authState'
 import { useApiData } from '../../hooks/useApiData'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
+import { releaseTitle } from '../../utils/release'
 import { titleKey } from '../../utils/songIdentity'
 import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
 import PaletteCloseButton from './PaletteCloseButton'
@@ -44,6 +45,7 @@ const SCOPES = [
 const GROUPS = [
     { id: 'palette-popular', title: '지금 인기 곡', kind: 'popular', unit: '개' },
     { id: 'palette-match', title: '아티스트', kind: 'match', unit: '명' },
+    { id: 'palette-best', title: '가장 잘 맞는 결과', kind: 'best', unit: '개' },
     { id: 'palette-albums', title: '앨범', kind: 'album', unit: '개' },
     { id: 'palette-songs', title: '곡', kind: 'song', unit: '개' },
     { id: 'palette-artists', title: '아티스트', kind: 'artist', unit: '명' },
@@ -65,6 +67,48 @@ function splitArtists(query, artists, songs) {
         others: artists.filter((name) => !sameName(name)),
     }
 }
+
+// 검색어와 제목이 같은 곡이나 앨범 하나. 앨범은 이름 끝의 '- Single', '- EP'를 떼고도 비교.
+// 평가가 많은 쪽이고, 같으면 곡 먼저. 다만 iTunes 곡 검색의 맨 앞은 다른 제목인데 앨범 검색의 맨 앞이 같은 제목이면 앨범을 찾은 것으로 봄
+function findBest(query, songs, albums) {
+    const key = titleKey(query)
+    if (!key) return null
+    const sameTitle = ({ title }) => titleKey(title) === key || titleKey(releaseTitle(title ?? '')) === key
+    const rated = (item) => item.raw?.reviewCount ?? 0
+    const mostRated = (items) => items.filter(sameTitle).sort((a, b) => rated(b) - rated(a))[0]
+    const song = mostRated(songs)
+    const album = mostRated(albums)
+    if (!song || !album) return song ?? album ?? null
+    if (rated(song) !== rated(album)) return rated(song) > rated(album) ? song : album
+    const albumLeads = song.state && album === albums[0] && !sameTitle(songs.find((item) => item.state))
+    return albumLeads ? album : song
+}
+
+const albumOption = (album) => ({
+    key: album.key,
+    kind: 'album',
+    to: album.to,
+    label: album.title,
+    sub: album.sub,
+    lead: <CoverArt src={album.cover} alt="" size={40} />,
+})
+
+const songOption = (song) => ({
+    key: song.key,
+    kind: 'song',
+    to: song.to,
+    state: song.state,
+    label: song.title,
+    sub: song.artist,
+    lead: <CoverArt src={song.cover} alt="" size={40} />,
+})
+
+// 묶음 제목에 종류가 없으므로 보조 줄 앞에 곡·앨범 표시
+const bestOption = (option) => ({
+    ...option,
+    kind: 'best',
+    sub: [option.kind === 'album' ? '앨범' : '곡', option.sub].filter(Boolean).join(' · '),
+})
 
 const artistOption = (kind, name) => ({
     key: `a-${name}`,
@@ -167,6 +211,7 @@ export default function CommandPalette({ onClose, seed = null }) {
     })
     // 지금 입력이 아니라 결과를 받은 검색어와 비교. 새 결과가 오기 전에 줄이 먼저 옮겨 다니지 않음
     const { match, others } = useMemo(() => splitArtists(resultQuery, artists, songs), [resultQuery, artists, songs])
+    const best = useMemo(() => (match ? null : findBest(resultQuery, songs, albums)), [match, resultQuery, songs, albums])
 
     const music = scope.key === 'all' || scope.key === 'music'
     const popular = useApiData(recents.length === 0 ? POPULAR_URL : null)
@@ -212,23 +257,9 @@ export default function CommandPalette({ onClose, seed = null }) {
         const limit = (kind) => scope.limits[kind] ?? 0
         return [
             ...(match && limit('artist') > 0 ? [artistOption('match', match)] : []),
-            ...albums.slice(0, limit('album')).map((album) => ({
-                key: album.key,
-                kind: 'album',
-                to: album.to,
-                label: album.title,
-                sub: album.sub,
-                lead: <CoverArt src={album.cover} alt="" size={40} />,
-            })),
-            ...songs.slice(0, limit('song')).map((song) => ({
-                key: song.key,
-                kind: 'song',
-                to: song.to,
-                state: song.state,
-                label: song.title,
-                sub: song.artist,
-                lead: <CoverArt src={song.cover} alt="" size={40} />,
-            })),
+            ...(best && music ? [bestOption(albums.includes(best) ? albumOption(best) : songOption(best))] : []),
+            ...albums.filter((album) => album !== best).slice(0, limit('album')).map(albumOption),
+            ...songs.filter((song) => song !== best).slice(0, limit('song')).map(songOption),
             ...others.slice(0, limit('artist')).map((name) => artistOption('artist', name)),
             ...people.slice(0, limit('person')).map((member) => ({
                 key: `u-${member.id}`,
@@ -261,7 +292,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                 lead: <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />,
             }] : []),
         ]
-    }, [browsing, popularSongs, trimmed, recents, match, others, albums, songs, people, lists, user, scope, music])
+    }, [browsing, popularSongs, trimmed, recents, match, best, others, albums, songs, people, lists, user, scope, music])
 
     const found = trimmed !== '' && !stale
     const activeIndex = Math.max(0, options.findIndex((option) => option.key === activeKey))
