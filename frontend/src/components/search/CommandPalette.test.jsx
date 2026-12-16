@@ -255,6 +255,35 @@ describe('CommandPalette', () => {
         expect(screen.queryByRole('option', { name: 'aespa' })).toBeNull()
     })
 
+    it('한글 별칭으로 찾은 아티스트를 맨 위에 올리고 iTunes ID를 붙여 이동하며, 아래 묶음의 같은 이름은 뺌', async () => {
+        results({ query: '에스파', namedArtist: { name: 'aespa', itunesArtistId: 1540251304 }, artists: ['aespa', 'NCT'] })
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), '에스파')
+
+        expect(activeOption()).toBe(within(screen.getByRole('group', { name: '아티스트' })).getByRole('option', { name: 'aespa' }))
+        expect(within(screen.getByRole('group', { name: '다른 아티스트' })).getAllByRole('option').map((option) => option.textContent))
+            .toEqual([expect.stringContaining('NCT')])
+
+        await events.keyboard('{Enter}')
+        expect(`${getLocation().pathname}${getLocation().search}`).toBe('/artists/aespa?id=1540251304')
+    })
+
+    it('찾은 곡에 이름이 같은 아티스트가 있으면 별칭으로 찾은 다른 아티스트보다 먼저', async () => {
+        results({
+            query: '조지',
+            namedArtist: { name: 'Joji', itunesArtistId: 2 },
+            songs: [{ key: 's-1', to: '/songs/1', title: 'Boat', artist: '조지', cover: null }],
+            artists: ['조지'],
+        })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), '조지')
+
+        expect(activeOption()).toHaveTextContent('조지')
+        expect(screen.queryByRole('option', { name: 'Joji' })).toBeNull()
+    })
+
     it('이름 일부만 같거나 새 검색어의 결과가 아직 오지 않았으면 아티스트를 올리지 않음', async () => {
         results({ query: 'aesp', stale: true })
         const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)

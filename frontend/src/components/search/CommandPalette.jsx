@@ -6,6 +6,7 @@ import { useApiData } from '../../hooks/useApiData'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { releaseTitle } from '../../utils/release'
+import { artistSubjectPath } from '../../utils/reviewSubject'
 import { titleKey } from '../../utils/songIdentity'
 import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
 import PaletteCloseButton from './PaletteCloseButton'
@@ -58,14 +59,13 @@ const GROUP_TITLE_CLASS = 'px-4 pb-1 pt-3 text-sm font-semibold text-mb-text-2'
 const countLabel = (items) => (items.length > SHOWN_MORE ? `${SHOWN_MORE}+` : String(items.length))
 
 // 검색어와 이름이 같은 아티스트 하나를 따로 꺼냄. 부분 일치는 제외.
-// artists에는 앞쪽 곡의 아티스트만 있어 제목에 검색어가 든 다른 곡이 앞을 채우면 빠지므로 나머지 곡에서도 찾음
-function splitArtists(query, artists, songs) {
+// artists에는 앞쪽 곡의 아티스트만 있어 제목에 검색어가 든 다른 곡이 앞을 채우면 빠지므로 나머지 곡에서도 찾음.
+// 찾은 곡에 없으면 서비스가 아는 별칭으로 찾은 아티스트(named). iTunes가 '아이유'의 곡을 영어 이름 IU로 주기 때문
+function splitArtists(query, artists, songs, named) {
     const key = titleKey(query)
-    const sameName = (name) => key !== '' && titleKey(name) === key
-    return {
-        match: [...artists, ...songs.map((song) => song.artist)].find(sameName) ?? null,
-        others: artists.filter((name) => !sameName(name)),
-    }
+    const found = key === '' ? undefined : [...artists, ...songs.map((song) => song.artist)].find((name) => titleKey(name) === key)
+    const match = found ? { name: found } : named ?? null
+    return { match, others: match ? artists.filter((name) => titleKey(name) !== titleKey(match.name)) : artists }
 }
 
 // 검색어와 제목이 같은 곡이나 앨범 하나. 앨범은 이름 끝의 '- Single', '- EP'를 떼고도 비교. 평가가 많은 쪽이고, 같으면 곡 먼저.
@@ -107,10 +107,10 @@ const bestOption = (option) => ({
     sub: [option.kind === 'album' ? '앨범' : '곡', option.sub].filter(Boolean).join(' · '),
 })
 
-const artistOption = (kind, name) => ({
+const artistOption = (kind, name, itunesArtistId) => ({
     key: `a-${name}`,
     kind,
-    to: `/artists/${encodeURIComponent(name)}`,
+    to: artistSubjectPath(name, itunesArtistId),
     label: name,
     lead: <Avatar name={name} size={40} />,
 })
@@ -200,14 +200,15 @@ export default function CommandPalette({ onClose, seed = null }) {
     const trimmed = query.trim()
     const scope = SCOPES.find((item) => item.key === scopeKey)
     // 탭을 바꿔도 다시 요청하지 않도록 가장 많이 보여 주는 탭 기준으로 한 번에 받음
-    const { query: resultQuery, albums, songs, artists, people, lists, error, peopleError, listsError, stale, retry } = useSearchResults(query, {
+    const { query: resultQuery, albums, songs, artists, namedArtist, people, lists, error, peopleError, listsError, stale, retry } = useSearchResults(query, {
         albumLimit: SCOPES[1].limits.album,
         songLimit: SCOPES[1].limits.song,
+        artist: true,
         people: FETCH_SIZE,
         lists: FETCH_SIZE,
     })
     // 지금 입력이 아니라 결과를 받은 검색어와 비교. 새 결과가 오기 전에 줄이 먼저 옮겨 다니지 않음
-    const { match, others } = useMemo(() => splitArtists(resultQuery, artists, songs), [resultQuery, artists, songs])
+    const { match, others } = useMemo(() => splitArtists(resultQuery, artists, songs, namedArtist), [resultQuery, artists, songs, namedArtist])
     const best = useMemo(() => (match ? null : findBest(resultQuery, songs, albums)), [match, resultQuery, songs, albums])
 
     const music = scope.key === 'all' || scope.key === 'music'
@@ -253,7 +254,7 @@ export default function CommandPalette({ onClose, seed = null }) {
         }
         const limit = (kind) => scope.limits[kind] ?? 0
         return [
-            ...(match && limit('artist') > 0 ? [artistOption('match', match)] : []),
+            ...(match && limit('artist') > 0 ? [artistOption('match', match.name, match.itunesArtistId)] : []),
             ...(best && music ? [bestOption(albums.includes(best) ? albumOption(best) : songOption(best))] : []),
             ...albums.filter((album) => album !== best).slice(0, limit('album')).map(albumOption),
             ...songs.filter((song) => song !== best).slice(0, limit('song')).map(songOption),

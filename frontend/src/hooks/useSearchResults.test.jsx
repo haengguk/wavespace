@@ -54,4 +54,36 @@ describe('useSearchResults', () => {
         expect(api.get).toHaveBeenCalled()
         expect(api.get.mock.calls.every(([, { params }]) => (params.title ?? params.term) === '뉴진')).toBe(true)
     })
+
+    describe('이름이 같은 아티스트', () => {
+        const respond = (artists) => api.get.mockImplementation((url, { params }) => {
+            if (url === '/api/artists/search') return artists()
+            if (url === '/api/songs/search') return Promise.resolve({ data: { content: [] } })
+            return Promise.resolve({ data: params.type === 'song' ? [{ trackId: 1, trackName: 'Through the Night', artistName: 'IU' }] : [] })
+        })
+
+        it('켠 곳에서만 요청하고 찾은 아티스트를 namedArtist로 돌려줌', async () => {
+            respond(() => Promise.resolve({ data: [{ name: 'IU', itunesArtistId: 409076743 }] }))
+            const { result, rerender } = renderHook(({ artist }) => useSearchResults('아이유', { artist }), { initialProps: { artist: false } })
+            await waitFor(() => expect(result.current.songs).toHaveLength(1))
+            expect(result.current.namedArtist).toBeNull()
+            expect(api.get.mock.calls.some(([url]) => url === '/api/artists/search')).toBe(false)
+
+            rerender({ artist: true })
+            await waitFor(() => expect(result.current.namedArtist).toEqual({ name: 'IU', itunesArtistId: 409076743 }))
+            expect(api.get).toHaveBeenCalledWith('/api/artists/search', expect.objectContaining({ params: { q: '아이유' } }))
+        })
+
+        it('이 조회만 실패하면 나머지 결과는 그대로 보이고 다음 검색에서 다시 요청', async () => {
+            respond(() => Promise.reject(new Error('Network Error')))
+            const first = renderHook(() => useSearchResults('아이유', { artist: true }))
+            await waitFor(() => expect(first.result.current.songs).toHaveLength(1))
+            expect(first.result.current).toMatchObject({ error: false, namedArtist: null })
+            first.unmount()
+
+            respond(() => Promise.resolve({ data: [{ name: 'IU', itunesArtistId: 409076743 }] }))
+            const second = renderHook(() => useSearchResults('아이유', { artist: true }))
+            await waitFor(() => expect(second.result.current.namedArtist?.name).toBe('IU'))
+        })
+    })
 })

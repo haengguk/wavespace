@@ -9,12 +9,12 @@ const ITUNES_MIN_LENGTH = 2
 const INTERNAL_SIZE = 5
 const MAX_ALBUMS = 5
 const MAX_CACHE = 50
-const EMPTY = { query: '', albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false }
+const EMPTY = { query: '', albums: [], songs: [], artists: [], namedArtist: null, people: [], lists: [], error: false, peopleError: false, listsError: false }
 
 // 같은 검색어는 세션 동안 다시 요청하지 않음. 일부라도 실패한 결과는 저장하지 않으며 최대 개수를 넘어서는 오래된 항목 제거.
-// 회원·리스트를 함께 찾은 결과는 음악만 찾은 결과와 따로 저장
+// 이름이 같은 아티스트·회원·리스트를 함께 찾은 결과는 음악만 찾은 결과와 따로 저장
 const cache = new Map()
-const cacheKey = (query, people, lists) => `${people}:${lists}:${query}`
+const cacheKey = (query, artist, people, lists) => `${artist}:${people}:${lists}:${query}`
 
 function cacheSet(key, value) {
     cache.delete(key)
@@ -29,8 +29,9 @@ export function clearSearchResultsCache() {
 // rawQuery를 250ms 늦춰 요청한다. stale은 화면의 결과가 현재 입력보다 이전 것이라는 뜻이다.
 // 더 보기 때 다시 요청하지 않도록 캐시에는 받은 결과를 모두 두고 개수 제한은 돌려줄 때 적용.
 // people·lists는 받아 올 회원·리스트 수. 검색 팔레트처럼 함께 찾는 곳에서만 0보다 크게 줌. 한쪽 검색이 실패하면 그 묶음만 비움.
+// artist를 켜면 한글 별칭까지 이름이 정확히 같은 아티스트를 namedArtist로 함께 받음('아이유' → IU). 실패하면 null이고 나머지 결과는 그대로.
 // retry는 실패한 검색어를 다시 요청(실패 결과는 캐시에 없어 그대로 다시 보냄)
-export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit = MAX_SONGS, people = 0, lists = 0 } = {}) {
+export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit = MAX_SONGS, artist = false, people = 0, lists = 0 } = {}) {
     const trimmed = rawQuery.trim()
     const [debounced, setDebounced] = useState('')
     const [fetched, setFetched] = useState(EMPTY)
@@ -44,8 +45,8 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
     }, [trimmed])
 
     // 이미 받은 검색어는 기다리지 않고 바로 쓴다.
-    const query = trimmed && cache.has(cacheKey(trimmed, people, lists)) ? trimmed : debounced
-    const key = cacheKey(query, people, lists)
+    const query = trimmed && cache.has(cacheKey(trimmed, artist, people, lists)) ? trimmed : debounced
+    const key = cacheKey(query, artist, people, lists)
 
     useEffect(() => {
         if (!query || cache.has(key)) return undefined
@@ -74,7 +75,11 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
             ? api.get('/api/lists/search', { params: { q: query, size: lists }, signal, background: true })
                 .then((response) => (Array.isArray(response.data) ? response.data : []))
             : null
-        const requests = [internal, itunes, albums, members, musicLists]
+        const named = artist
+            ? api.get('/api/artists/search', { params: { q: query }, signal, background: true })
+                .then((response) => (Array.isArray(response.data) ? response.data : []))
+            : null
+        const requests = [internal, itunes, albums, members, musicLists, named]
 
         Promise.allSettled(requests.map((request) => request ?? Promise.resolve([]))).then((results) => {
             if (signal.aborted) return
@@ -88,6 +93,7 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
             const value = (index) => (results[index].status === 'fulfilled' ? results[index].value : [])
             const result = {
                 ...mergeSearchResults(query, value(0), value(1), value(2), value(3), value(4)),
+                namedArtist: value(5)[0] ?? null,
                 peopleError: failedAt(3),
                 listsError: failedAt(4),
             }
@@ -96,7 +102,7 @@ export function useSearchResults(rawQuery, { albumLimit = MAX_ALBUMS, songLimit 
         })
 
         return () => controller.abort()
-    }, [query, key, people, lists, retryKey])
+    }, [query, key, artist, people, lists, retryKey])
 
     // 비운 결과는 지금 입력과 검색어가 달라 stale로 잡혀 다시 받는 동안 로딩 표시
     const retry = () => {
