@@ -170,7 +170,8 @@ export default function RatingHistoryPage() {
     const username = profile.data?.username
     const { user } = useAuth()
     const own = user?.id != null && String(user.id) === userId
-    useDocumentTitle(username ? `${username}님의 평가 기록` : '평가 기록')
+    const title = own ? '내 평가 기록' : username ? `${username}님의 평가 기록` : '평가 기록'
+    useDocumentTitle(title)
 
     const update = (key, value) => setSearchParams((previous) => {
         const next = new URLSearchParams(previous)
@@ -186,7 +187,7 @@ export default function RatingHistoryPage() {
         <BrowseLayout
             // 프로필의 하위 화면이라 들어온 경로와 관계없이 그 회원 프로필로 돌아감(계층 뒤로가기)
             top={<BackButton to={own ? '/profile' : `/users/${userId}`} label={own ? '내 프로필' : username ?? '프로필'} />}
-            title={username ? `${username}님의 평가 기록` : '평가 기록'}
+            title={title}
             mainLabel="평가 목록"
             filterLabel="평가 기록 조건"
             filters={(

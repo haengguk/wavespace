@@ -27,8 +27,8 @@ function mockApi(userId, content = REVIEWS) {
     })
 }
 
-const renderHistory = (userId, search = '') =>
-    renderWithProviders(<RatingHistoryPage />, { route: `/users/${userId}/history${search}`, path: '/users/:userId/history' })
+const renderHistory = (userId, search = '', user = null) =>
+    renderWithProviders(<RatingHistoryPage />, { route: `/users/${userId}/history${search}`, path: '/users/:userId/history', user })
 
 // 올해 날짜는 해마다 요일이 달라 계산. 화면에 보이는 일·요일이 이름에 그대로 들어가는 형식
 const spoken = (value) => {
@@ -62,11 +62,25 @@ describe('RatingHistoryPage', () => {
         expect(api.get).toHaveBeenCalledWith('/api/users/7/reviews?sort=createdAt%2Cdesc', expect.objectContaining({ params: { page: 0, size: 20 } }))
     })
 
-    it('내 평가 기록의 뒤로 줄은 내 프로필로', async () => {
+    it('내 기록은 회원 정보를 기다리지 않고 처음부터 내 평가 기록이고, 뒤로 줄은 내 프로필로', async () => {
         mockApi(8)
-        renderWithProviders(<RatingHistoryPage />, { route: '/users/8/history', path: '/users/:userId/history', user: { id: 8, username: 'needy' } })
+        renderHistory(8, '', { id: 8, username: 'needy' })
 
-        expect(await screen.findByRole('link', { name: '내 프로필' })).toHaveAttribute('href', '/profile')
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('내 평가 기록')
+        expect(document.title).toMatch(/^내 평가 기록 · /)
+        expect(screen.getByRole('link', { name: '내 프로필' })).toHaveAttribute('href', '/profile')
+
+        await screen.findAllByRole('link', { name: /점 평가/ })
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('내 평가 기록')
+        expect(document.title).toMatch(/^내 평가 기록 · /)
+    })
+
+    it('로그인했어도 다른 회원의 기록은 그 회원 이름으로', async () => {
+        mockApi(14)
+        renderHistory(14, '', { id: 8, username: 'me' })
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'needy님의 평가 기록' })).toBeInTheDocument()
+        expect(document.title).toMatch(/^needy님의 평가 기록 · /)
     })
 
     it('주소의 정렬·종류를 그대로 요청에 싣고, 결과가 없으면 조건 안내', async () => {
