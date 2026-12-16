@@ -133,7 +133,7 @@ describe('ProfileSettings', () => {
         await events.click(withdraw)
 
         expect(api.post).toHaveBeenCalledWith('/api/users/me/withdrawal', {})
-        await vi.waitFor(() => expect(auth.logout).toHaveBeenCalled())
+        await vi.waitFor(() => expect(auth.logoutToHome).toHaveBeenCalled())
     })
 
     it('본인 확인 전에는 탈퇴 버튼이 잠김', async () => {

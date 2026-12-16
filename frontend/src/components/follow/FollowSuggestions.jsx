@@ -61,7 +61,7 @@ export default function FollowSuggestions({ size = 5, onFollowChange, followedFo
         if (!title) return <div className={className} aria-busy="true">{skeleton}</div>
         return (
             <section aria-label={title} aria-busy="true" className={className}>
-                <SectionHeader title={title} />
+                <SectionHeader small title={title} />
                 {skeleton}
             </section>
         )
@@ -82,7 +82,7 @@ export default function FollowSuggestions({ size = 5, onFollowChange, followedFo
     if (!title) return <ul className={className}>{rows}</ul>
     return (
         <section aria-label={title} className={className}>
-            <SectionHeader title={title} />
+            <SectionHeader small title={title} />
             <ul>{rows}</ul>
         </section>
     )

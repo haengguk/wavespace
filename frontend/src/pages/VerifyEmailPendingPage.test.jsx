@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { startMailWait } from '../components/auth/verificationMailWait'
@@ -45,6 +45,18 @@ describe('VerifyEmailPendingPage', () => {
     beforeEach(() => {
         api.post.mockReset()
         api.put.mockReset()
+    })
+
+    it('다른 탭에서 인증을 마쳤다고 알리면 이 창이 이어받는다고 답함', async () => {
+        const linkTab = new BroadcastChannel('auth')
+        const heard = vi.fn()
+        linkTab.addEventListener('message', (event) => heard(event.data.type))
+        render(pendingUser())
+
+        linkTab.postMessage({ type: 'email-verified' })
+
+        await waitFor(() => expect(heard).toHaveBeenCalledWith('email-verified-seen'))
+        linkTab.close()
     })
 
     it('보낸 주소와 최신 링크를 안내하고, 발송 한도는 다시 보낸 뒤에만 보조 안내로 보임', async () => {

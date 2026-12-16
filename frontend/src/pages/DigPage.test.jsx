@@ -325,23 +325,24 @@ describe('DigPage', () => {
 
         // 예시 주소는 색을 읽을 수 없는 호스트라 연회색
         const startButton = await screen.findByRole('button', { name: '디깅 시작' })
-        await waitFor(() => expect(backdrop()).toHaveAttribute('data-tone', 'light'))
+        // 막대 값은 바탕을 그린 뒤 효과에서 바뀌므로 바탕이 아니라 막대를 기다림
+        await waitFor(() => expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, overHead: true, slow: false }))
+        expect(backdrop()).toHaveAttribute('data-tone', 'light')
         expect(backdrop().style.getPropertyValue('--mb-cover')).toBe('#f3f4f6')
         // 조건을 고르는 동안은 빠르게, 카드를 넘기는 동안과 요약으로 넘어갈 때는 천천히 전환
         expect(backdrop()).toHaveAttribute('data-quick')
-        expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, overHead: true, slow: false })
 
         await events.click(startButton)
+        await waitFor(() => expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, slow: true }))
         expect(backdrop()).toHaveAttribute('data-tone', 'light')
         expect(backdrop()).not.toHaveAttribute('data-quick')
-        expect(bar.result.current).toMatchObject({ slow: true })
 
         await events.click(screen.getByRole('button', { name: '담기' }))
         await events.click(await screen.findByRole('button', { name: '넘기기' }))
         await screen.findByRole('region', { name: '2곡 중 1곡을 담았습니다.' })
+        await waitFor(() => expect(bar.result.current).toMatchObject({ tone: null, overHead: false }))
         expect(backdrop()).not.toHaveAttribute('data-tone')
         expect(backdrop()).not.toHaveAttribute('data-quick')
-        expect(bar.result.current).toMatchObject({ tone: null, overHead: false })
     })
 
     it('취향 이웃 카드는 취향 일치와 함께 이름을 프로필 링크로 보여 주고, 담으면 그 이웃을 출처로 보냄', async () => {

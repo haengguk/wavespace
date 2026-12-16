@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
+import io.github.haengguk.wavespace.services.catalog.CatalogExpandService;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
@@ -21,6 +22,7 @@ public class JobRunners {
     private final ReleaseSyncService releaseSyncService;
     private final ArtistImageSyncService artistImageSyncService;
     private final ArtistDigTrackSyncService artistDigTrackSyncService;
+    private final CatalogExpandService catalogExpandService;
     private final ConcertSyncService concertSyncService;
     private final AvatarOrphanCleanupService avatarOrphanCleanupService;
     private final WeeklyDigService weeklyDigService;
@@ -28,12 +30,14 @@ public class JobRunners {
 
     public JobRunners(CatalogSyncService catalogSyncService, ReleaseSyncService releaseSyncService,
             ArtistImageSyncService artistImageSyncService, ArtistDigTrackSyncService artistDigTrackSyncService,
-            ConcertSyncService concertSyncService, AvatarOrphanCleanupService avatarOrphanCleanupService,
-            WeeklyDigService weeklyDigService, TasteNeighborSyncService tasteNeighborSyncService) {
+            CatalogExpandService catalogExpandService, ConcertSyncService concertSyncService,
+            AvatarOrphanCleanupService avatarOrphanCleanupService, WeeklyDigService weeklyDigService,
+            TasteNeighborSyncService tasteNeighborSyncService) {
         this.catalogSyncService = catalogSyncService;
         this.releaseSyncService = releaseSyncService;
         this.artistImageSyncService = artistImageSyncService;
         this.artistDigTrackSyncService = artistDigTrackSyncService;
+        this.catalogExpandService = catalogExpandService;
         this.concertSyncService = concertSyncService;
         this.avatarOrphanCleanupService = avatarOrphanCleanupService;
         this.weeklyDigService = weeklyDigService;
@@ -47,6 +51,7 @@ public class JobRunners {
             case RELEASE_SYNC -> () -> JobOutcomes.releases(releaseSyncService.sync());
             case ARTIST_IMAGE_SYNC -> () -> JobOutcomes.artistImages(artistImageSyncService.syncImages());
             case DIG_POOL_SYNC -> () -> JobOutcomes.digPool(artistDigTrackSyncService.syncPool());
+            case CATALOG_EXPAND -> () -> JobOutcomes.catalogExpand(catalogExpandService.expand());
             case CONCERT_SYNC -> () -> JobOutcomes.concerts(concertSyncService.sync());
             case WEEKLY_DIG -> () -> JobOutcomes.weeklyDig(weeklyDigService.runBatch());
             case TASTE_NEIGHBOR_SYNC -> () -> JobOutcomes.tasteNeighbors(tasteNeighborSyncService.sync());

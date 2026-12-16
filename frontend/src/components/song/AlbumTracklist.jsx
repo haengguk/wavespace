@@ -108,7 +108,8 @@ export default function AlbumTracklist({ tracks, currentTrackId, cover, compact 
                 {/* 본문 섹션 제목(SectionHeader)과 같은 단계. 좁은 옆 칸만 한 단계 작게 */}
                 <h2 id={headingId} className={`min-w-0 ${compact ? 'text-lg font-semibold' : 'text-headline-sm font-bold tracking-[-0.02em] text-mb-text'}`}>{heading}</h2>
                 {queue.length > 0 && (
-                    <Button variant="ghost" size="sm" onClick={playAll} className="-mr-3 shrink-0">
+                    // 36px 단추가 줄 높이를 키워 옆 칸 '정보' 제목과 어긋나지 않도록 위아래를 4px씩 겹침
+                    <Button variant="ghost" size="sm" onClick={playAll} className="-my-1 -mr-3 shrink-0">
                         {queuePlaying
                             ? <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
                             : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}

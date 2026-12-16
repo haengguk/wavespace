@@ -69,6 +69,30 @@ describe('digReasonText', () => {
         expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ seedArtist }) })).toBe('')
     })
 
+    it('내 취향의 국내 몫은 시드를 알게 된 경로도 함께 보여 줌', () => {
+        const saved = { seedArtist: { name: '혁오' }, seedKind: 'DIG_SAVE' }
+        const rated = { seedArtist: { name: '검정치마' }, seedKind: 'RATING', rating: 4.5 }
+        const label = { name: '두루두루 아티스트 컴퍼니', kind: 'LABEL' }
+        expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ ...saved, label }) }))
+            .toBe('디깅에서 담은 혁오와 같은 레이블(두루두루 아티스트 컴퍼니)')
+        expect(digReasonText({ source: 'GENRE_CATALOG', reason: reason({ ...rated, genreLabel: '한국 록' }) }))
+            .toBe('4.5점을 준 검정치마와 같은 장르(한국 록)')
+        // 아티스트 화면에서 시작한 디깅은 이름만
+        expect(digReasonText({ source: 'LABEL_MATE', reason: reason({ ...saved, seedKind: 'SEED', label }) }))
+            .toBe('혁오와 같은 레이블(두루두루 아티스트 컴퍼니)')
+    })
+
+    it('하위 장르는 서버가 준 이름 그대로이고 인기곡이라고 하지 않음', () => {
+        const seed = { seedArtist: { name: '검정치마' }, seedKind: 'RATING', rating: 4.5 }
+        expect(digReasonText({ source: 'SUBGENRE_ARTIST', reason: reason({ ...seed, genreLabel: '한국 인디' }) }))
+            .toBe('4.5점을 준 검정치마와 같은 하위 장르(한국 인디)')
+        // 장르 묶음 이름으로 바뀌지 않음
+        expect(digReasonText({ source: 'SUBGENRE_ARTIST', reason: reason({ ...seed, genreLabel: '하드 록' }) }))
+            .toBe('4.5점을 준 검정치마와 같은 하위 장르(하드 록)')
+        expect(digReasonText({ source: 'SUBGENRE_ARTIST', reason: reason({ genreLabel: '한국 인디' }) })).toBe('')
+        expect(digReasonText({ source: 'SUBGENRE_ARTIST', reason: reason(seed) }, { weekly: true })).toBe('이번 주 디깅에 고른 곡')
+    })
+
     it('장르 인기곡·장르 차트는 내 취향에서만 선호 장르라고 함', () => {
         const jazz = reason({ genreLabel: '재즈' })
         expect(digReasonText({ source: 'GENRE_TOP', reason: jazz })).toBe('선호 장르 재즈 인기곡')

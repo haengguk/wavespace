@@ -1,9 +1,9 @@
 import { PERCENT_FROM } from '../charts/chartFormat'
-import { DIG_SEED_GROUP_LABELS, DIG_SOURCE_LABELS } from '../../../utils/adminStats'
+import { DIG_SEED_GROUP_LABELS, DIG_SOURCE_LABELS, formatCount } from '../../../utils/adminStats'
 
 const SOURCE_LIMIT = 5
-// 담기에서 온 카드와 평가에서 온 카드를 비교하는 출처라, 판단이 적어도 늘 보임
-const SPLIT_SOURCE = 'SIMILAR_ARTIST'
+// 서로 견줘 디깅 설정을 조정하는 출처라, 판단이 적어도 기타로 합치지 않음
+const COMPARED_SOURCES = ['SIMILAR_ARTIST', 'SUBGENRE_ARTIST', 'GENRE_TOP', 'LABEL_MATE', 'GENRE_CATALOG']
 const GROUP_ORDER = Object.keys(DIG_SEED_GROUP_LABELS)
 
 const sum = (rows, field) => rows.reduce((total, row) => total + row[field], 0)
@@ -31,13 +31,15 @@ const toItems = ({ source, parts }) => [...parts]
         label: DIG_SOURCE_LABELS[source] ?? source,
         ...(part.seedGroup ? { detail: DIG_SEED_GROUP_LABELS[part.seedGroup] ?? part.seedGroup } : {}),
         ...shareOf(part.saved, part.total),
+        // 화면이 서버보다 먼저 배포되면 인원이 없음
+        ...(part.users != null ? { note: `${formatCount(part.users)}명` } : {}),
     }))
 
-// 판단이 많은 출처 다섯 곳 + 나머지는 기타. 순서는 판단 수라 표본이 작은 출처가 비율만으로 위에 오지 않음.
-// 비슷한 아티스트는 나뉜 줄을 합쳐 한 곳으로 세고, 다섯 곳 밖이면 다섯째를 밀어내지 않고 여섯째로 더함
+// 판단이 많은 출처 다섯 곳과 견주는 출처 + 나머지는 기타. 순서는 판단 수라 표본이 작은 출처가 비율만으로 위에 오지 않음.
+// 시드 종류로 나뉜 줄은 합쳐 한 곳으로 셈. 기타는 출처끼리 같은 사람이 겹쳐 인원을 적지 않음
 export function sourceItems(sources) {
     const ranked = groupBySource(sources.filter((row) => row.total > 0))
-    const shown = ranked.filter((group, index) => index < SOURCE_LIMIT || group.source === SPLIT_SOURCE)
+    const shown = ranked.filter((group, index) => index < SOURCE_LIMIT || COMPARED_SOURCES.includes(group.source))
     const rest = ranked.filter((group) => !shown.includes(group)).flatMap((group) => group.parts)
     const items = shown.flatMap(toItems)
     if (rest.length === 0) return items

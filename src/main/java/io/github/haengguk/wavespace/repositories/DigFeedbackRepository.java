@@ -90,6 +90,19 @@ public interface DigFeedbackRepository extends JpaRepository<DigFeedback, Long> 
             @Param("songItunesArtistId") Long songItunesArtistId, @Param("distributors") Collection<String> distributors,
             @Param("largeDistributors") Collection<String> largeDistributors);
 
+    // 곡 아티스트와 시드가 같은 하위 장르를 하나라도 가지면 시드의 artists.id
+    @Query(value = """
+            select seed.id
+            from artists seed
+            join artist_subgenres seed_subgenre on seed_subgenre.itunes_artist_id = seed.itunes_artist_id
+            join artist_subgenres target_subgenre on target_subgenre.subgenre_id = seed_subgenre.subgenre_id
+                 and target_subgenre.itunes_artist_id = :songItunesArtistId
+            where seed.itunes_artist_id = :seedItunesArtistId and seed.itunes_artist_id <> :songItunesArtistId
+            limit 1
+            """, nativeQuery = true)
+    Optional<Long> findSubgenreSeedArtistId(@Param("seedItunesArtistId") Long seedItunesArtistId,
+            @Param("songItunesArtistId") Long songItunesArtistId);
+
     // 나 아닌 누군가가 시드 아티스트 곡을 높게 평가(또는 디깅에서 담기)하고 이 곡도 높게 평가했으면 시드의 artists.id
     @Query(value = """
             select seed.id

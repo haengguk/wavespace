@@ -19,6 +19,12 @@ export function StepHeading({ title, description, centered = false }) {
     )
 }
 
+// 2~4단계 진행 줄 오른쪽의 '건너뛰기'. 하나라도 고르거나 적으면 '다음'이 저장하므로 숨기되 아래가 밀리지 않도록 자리는 유지.
+// 글자 끝이 아래 내용의 오른쪽 끝과 맞도록 단추 안쪽 여백만큼 당김
+export function StepSkip({ onSkip, hidden = false }) {
+    return <Button variant="ghost" size="sm" onClick={onSkip} className={`-mr-3 shrink-0 ${hidden ? 'invisible' : ''}`}>건너뛰기</Button>
+}
+
 // 단계 본문: 왼쪽에 제목·설명, 오른쪽에 콘텐츠. centered면 가운데 정렬 1열
 export function StepFrame({ title, description, aside, centered = false, children }) {
     const heading = <StepHeading title={title} description={description} centered={centered} />

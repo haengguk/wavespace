@@ -67,6 +67,21 @@ describe('CommandPalette', () => {
         expect(screen.getByRole('option', { name: '‘aespa’ 음악 검색 결과 보기' })).toBeInTheDocument()
     })
 
+    it('입력 행의 초점 고리는 Tab으로 옮겨 다닐 때만 켜지고 다시 누르면 꺼짐', async () => {
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        const dialog = screen.getByRole('dialog')
+
+        expect(input()).toHaveFocus()
+        await events.keyboard('a{ArrowDown}')
+        expect(dialog).not.toHaveAttribute('data-tabbing')
+
+        await events.tab()
+        expect(dialog).toHaveAttribute('data-tabbing')
+
+        await events.click(input())
+        expect(dialog).not.toHaveAttribute('data-tabbing')
+    })
+
     it('방향키로 활성 행을 옮기고 Enter로 그 화면에 가며 최근 검색에 남김', async () => {
         results()
         const onClose = vi.fn()
@@ -154,10 +169,10 @@ describe('CommandPalette', () => {
 
         expect(input()).toHaveClass('focus-visible:outline-none')
         expect(input().parentElement).toHaveClass(
-            'has-[input:focus-visible]:outline',
-            'has-[input:focus-visible]:outline-2',
-            'has-[input:focus-visible]:outline-offset-[-2px]',
-            'has-[input:focus-visible]:outline-mb-accent',
+            '[[data-tabbing]_&:has(input:focus-visible)]:outline',
+            '[[data-tabbing]_&:has(input:focus-visible)]:outline-2',
+            '[[data-tabbing]_&:has(input:focus-visible)]:outline-offset-[-2px]',
+            '[[data-tabbing]_&:has(input:focus-visible)]:outline-mb-accent',
         )
     })
 

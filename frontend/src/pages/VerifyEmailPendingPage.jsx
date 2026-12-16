@@ -10,6 +10,7 @@ import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useNoIndex from '../hooks/useNoIndex'
+import { postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
 import { afterLoginPath } from '../utils/authRedirect'
 import { EMAIL_HINT, validateEmail } from '../utils/emailRules'
 import { logError } from '../utils/logError'
@@ -72,6 +73,11 @@ export default function VerifyEmailPendingPage() {
             reloading.current = false
         }
     }, [reloadUser])
+
+    // 같은 브라우저의 다른 탭에서 인증하면 이 탭이 이어받는다고 답해, 그 탭은 시작 단추 대신 이 창으로 돌아오라고 안내
+    useEffect(() => subscribeAuthMessages((type) => {
+        if (type === 'email-verified') postAuthMessage('email-verified-seen')
+    }), [])
 
     // 다른 기기에서 인증하고 이 창으로 돌아온 경우
     useEffect(() => {

@@ -1,0 +1,51 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import ArtistReviewsTab from './ArtistReviewsTab'
+
+const SUMMARY = { reviewCount: 1, writtenReviewCount: 0, averageRating: 3.5, distribution: [{ rating: 3.5, count: 1 }] }
+const REVIEW = { id: 1, headline: '참 좋다', comment: '' }
+
+const renderTab = ({ list, summary = SUMMARY, myReview = null } = {}) => render(
+    <ArtistReviewsTab
+        reviews={{
+            summary,
+            ratings: { state: 'ready', retry: vi.fn() },
+            list: { items: [], loading: false, error: false, last: true, reload: vi.fn(), loadMore: vi.fn(), ...list },
+            myReview,
+            renderReview: (review) => <article key={review.id}>{review.headline}</article>,
+            sort: 'recent',
+            setSort: vi.fn(),
+            writeLabel: '평가하기',
+            openDialog: vi.fn(),
+            reviewCount: summary?.reviewCount ?? 0,
+        }}
+    />,
+)
+
+const sortControl = () => screen.queryByRole('radiogroup', { name: '리뷰 정렬' })
+
+describe('ArtistReviewsTab', () => {
+    it('분포 카드는 옆 칸에 같은 분포가 있는 lg부터 숨김', () => {
+        renderTab({ list: { items: [REVIEW] } })
+        expect(screen.getByRole('heading', { name: '별점 분포' }).closest('.lg\\:hidden')).not.toBeNull()
+        expect(sortControl().closest('.lg\\:hidden')).toBeNull()
+    })
+
+    it('글 리뷰가 없으면 정렬을 숨기고, 분포의 방향을 말하지 않는 안내만 보임', () => {
+        renderTab()
+        expect(screen.getByText('아직 글로 남긴 리뷰가 없습니다')).toBeInTheDocument()
+        expect(screen.getByText('별점만 남긴 평가는 분포에 모입니다.')).toBeInTheDocument()
+        expect(sortControl()).toBeNull()
+    })
+
+    it.each([
+        ['다른 사람 리뷰가 있음', { list: { items: [REVIEW] } }],
+        ['내 글 리뷰만 있음', { list: { items: [REVIEW] }, myReview: REVIEW }],
+        ['불러오는 중', { list: { loading: true } }],
+        ['불러오지 못함', { list: { error: true } }],
+    ])('%s: 정렬을 그대로 보임', (_, options) => {
+        renderTab(options)
+        expect(sortControl()).toBeInTheDocument()
+        expect(screen.queryByText('아직 글로 남긴 리뷰가 없습니다')).toBeNull()
+    })
+})

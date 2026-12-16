@@ -24,10 +24,10 @@ public class AdminDigStatsRepository {
     public record Funnel(long received, long opened, long judged, long saved, long rated) {
     }
 
-    public record SourceCount(String source, SeedGroup seedGroup, long total, long saved) {
+    public record SourceCount(String source, SeedGroup seedGroup, long total, long saved, long users) {
 
         public SourceShare toShare() {
-            return new SourceShare(source, seedGroup, total, saved);
+            return new SourceShare(source, seedGroup, total, saved, users);
         }
     }
 
@@ -113,12 +113,14 @@ public class AdminDigStatsRepository {
         return counts;
     }
 
-    // 담기에서 출발한 추천과 평가에서 출발한 추천을 견주도록 비슷한 아티스트만 시드 종류로 나눔
+    // 비슷한 아티스트는 담기에서 출발한 추천과 평가에서 출발한 추천을 견주도록 시드 종류로 나눔.
+    // 같은 레이블·같은 장르는 국내 몫(담기·평가)과 아티스트 화면 디깅·직접 고르기 보충(구분 없음)을 나누는 용도
     public List<SourceCount> countJudgementsBySource(LocalDateTime start, LocalDateTime end) {
         return jdbc.query("""
-                SELECT source, seed_group, COUNT(*) AS total, COUNT(*) FILTER (WHERE action = 'SAVE') AS saved
-                FROM (SELECT source, action,
-                             CASE WHEN source <> 'SIMILAR_ARTIST' THEN NULL
+                SELECT source, seed_group, COUNT(*) AS total, COUNT(*) FILTER (WHERE action = 'SAVE') AS saved,
+                       COUNT(DISTINCT user_id) AS users
+                FROM (SELECT user_id, source, action,
+                             CASE WHEN source NOT IN ('SIMILAR_ARTIST', 'LABEL_MATE', 'GENRE_CATALOG') THEN NULL
                                   WHEN seed_kind = 'DIG_SAVE' THEN 'SAVED'
                                   WHEN seed_kind IN ('RATING', 'PICK', 'LISTEN_LATER') THEN 'RATED'
                                   ELSE 'ETC' END AS seed_group
@@ -129,7 +131,7 @@ public class AdminDigStatsRepository {
                 """, range(start, end), (rs, row) -> {
             String seedGroup = rs.getString("seed_group");
             return new SourceCount(rs.getString("source"), seedGroup == null ? null : SeedGroup.valueOf(seedGroup),
-                    rs.getLong("total"), rs.getLong("saved"));
+                    rs.getLong("total"), rs.getLong("saved"), rs.getLong("users"));
         });
     }
 

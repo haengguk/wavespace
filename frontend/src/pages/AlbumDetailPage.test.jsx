@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import ScrollManager from '../components/layout/ScrollManager'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
 import { setMediaMatches } from '../test/browserMocks'
+import { mockPageScroll } from '../test/pageScroll'
 import { renderWithProviders } from '../test/render'
+import { clearScrollPositions } from '../utils/scrollPositions'
 import AlbumDetailPage from './AlbumDetailPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -28,7 +31,7 @@ function mockAlbumApi(overrides = {}) {
         if (overrides[url]) return Promise.resolve(overrides[url])
         if (url === '/api/albums/2001') return Promise.resolve({ data: ALBUM })
         if (url === '/api/albums/2001/ratings') {
-            return Promise.resolve({ data: { reviewCount: 2, averageRating: 4.5, distribution: [{ rating: 4.5, count: 2 }] } })
+            return Promise.resolve({ data: { reviewCount: 2, writtenReviewCount: 2, averageRating: 4.5, distribution: [{ rating: 4.5, count: 2 }] } })
         }
         if (url === '/api/albums/2001/status') {
             return Promise.resolve({ data: { listenLater: false, listenCount: 0, myReview: null } })
@@ -56,7 +59,7 @@ describe('AlbumDetailPage', () => {
         api.delete.mockReset()
     })
 
-    it('홈 탭에서는 전체 리뷰 목록을 불러오지 않고, 리뷰 탭으로 전환할 때 조회', async () => {
+    it('첫 화면에서는 전체 리뷰 목록을 불러오지 않고, 분포를 눌러 리뷰 화면을 열 때 조회', async () => {
         mockAlbumApi()
         const { events } = renderAlbum()
 
@@ -64,8 +67,46 @@ describe('AlbumDetailPage', () => {
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=likeCount'), expect.anything()))
         expect(api.get.mock.calls.some(([url]) => url.includes('sort=createdAt'))).toBe(false)
 
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
         await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/api/albums/2001/reviews?hasText=true&sort=createdAt'), expect.anything()))
+    })
+
+    it.each([
+        ['글 리뷰가 0개', { writtenReviewCount: 0 }],
+        ['글 리뷰 수를 모름', {}],
+    ])('%s: 첫 화면 분포는 수치만 보이고 막대를 눌러도 리뷰 화면으로 가지 않음', async (_, counts) => {
+        mockAlbumApi({ '/api/albums/2001/ratings': { data: { reviewCount: 2, ...counts, averageRating: 4.5, distribution: [{ rating: 4.5, count: 2 }] } } })
+        const { events, getLocation } = renderAlbum()
+
+        const bar = await screen.findByRole('listitem', { name: '4.5점 2명' })
+        expect(screen.queryByRole('button', { name: '4.5점 2명' })).toBeNull()
+        expect(screen.queryByText(/막대를 눌러/)).toBeNull()
+
+        await events.click(bar)
+        bar.focus()
+        await events.keyboard('{Enter}')
+        expect(getLocation().search).toBe('')
+        expect(api.get.mock.calls.some(([url]) => url.includes('sort=createdAt'))).toBe(false)
+    })
+
+    it('본문 시작이 지나가 있으면 리뷰 화면을 열고 닫을 때 본문 시작으로 맞춤', async () => {
+        clearScrollPositions()
+        const scroll = mockPageScroll({ bodyTop: 500 })
+        try {
+            mockAlbumApi()
+            const { events } = renderWithProviders(<><ScrollManager /><AlbumDetailPage /></>, { route: '/albums/2001', path: '/albums/:itunesCollectionId' })
+            const bar = await screen.findByRole('button', { name: '4.5점 2명' })
+            act(() => window.scrollTo(0, 900))
+            scroll.calls.length = 0
+
+            await events.click(bar)
+            await waitFor(() => expect(scroll.calls).toEqual([{ top: 484, behavior: 'smooth' }]))
+            await events.click(await screen.findByRole('button', { name: '앨범 정보 보기' }))
+            await screen.findByRole('heading', { level: 2, name: '평가 및 리뷰' })
+            expect(window.scrollY).toBe(484)
+        } finally {
+            scroll.restore()
+        }
     })
 
     it("글 있는 리뷰가 있을 때만 '인기 리뷰'와 '모두 보기'를 카드 위에 둠", async () => {
@@ -86,7 +127,9 @@ describe('AlbumDetailPage', () => {
         const more = screen.getByRole('button', { name: '인기 리뷰 모두 보기' })
         expect(more.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         await events.click(more)
-        expect(screen.getByRole('tab', { name: /리뷰/ })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.queryByRole('tab')).toBeNull()
+        await events.click(await screen.findByRole('button', { name: '앨범 정보 보기' }))
+        expect(await screen.findByRole('heading', { name: '인기 리뷰' })).toBeInTheDocument()
     })
 
     it('로그인 사용자는 히어로 별 1탭으로 즉시 평점을 기록하고 되돌리기로 취소', async () => {
@@ -283,7 +326,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         createdAt: '2026-12-01T10:00:00',
     })
 
-    // 리뷰 탭 목록(정렬이 최신순인 요청)만 별점별로 응답. 인기 리뷰(likeCount)는 기본 응답
+    // 리뷰 화면 목록(정렬이 최신순인 요청)만 별점별로 응답. 인기 리뷰(likeCount)는 기본 응답
     const mockFilteredReviews = (handler) => {
         mockAlbumApi({
             '/api/albums/2001/ratings': {
@@ -314,10 +357,9 @@ describe('AlbumDetailPage 별점 필터', () => {
             if (rating === '3.5') return { content: [], last: true }
             return { content: [albumReview(60, '전체 리뷰', 3.5)], last: true }
         })
-        const { events } = renderAlbum()
+        const { events } = renderAlbum({ route: '/albums/2001?tab=reviews' })
 
         await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
-        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
         expect(await screen.findByText('전체 리뷰')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '4.5점 2명' }))

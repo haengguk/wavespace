@@ -134,15 +134,16 @@ class AdminDigStatsIntegrationTests {
         assertThat(dig.actions().skip()).extracting(Point::value).containsExactly(0L, 0L, 0L, 0L, 1L, 1L, 0L);
         assertThat(dig.actions().rate()).extracting(Point::value).containsExactly(0L, 0L, 1L, 0L, 0L, 0L, 0L);
         // 종류를 남기기 전 기록(시드 종류 없음)은 구분 없음으로
-        assertThat(dig.sources()).containsExactly(new SourceShare("CHART", null, 2, 1),
-                new SourceShare("FRIEND_RATING", null, 1, 0),
-                new SourceShare("SIMILAR_ARTIST", SeedGroup.ETC, 1, 0));
+        assertThat(dig.sources()).containsExactly(new SourceShare("CHART", null, 2, 1, 2),
+                new SourceShare("FRIEND_RATING", null, 1, 0, 1),
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.ETC, 1, 0, 1));
     }
 
     @Test
     @Transactional
-    void 비슷한_아티스트만_시드를_알게_된_경로별로_나눠_담은_수를_센다() {
+    void 시드를_알게_된_경로별로_나눠_담은_수와_판단한_사람을_센다() {
         long digger = user("dig-seed-groups");
+        long other = user("dig-seed-groups-2");
         // 다른 테스트의 기간과 겹치지 않는 달
         LocalDateTime judgedAt = LocalDateTime.of(2026, 10, 5, 9, 0);
         seeded(digger, "SAVE", "SIMILAR_ARTIST", "DIG_SAVE", judgedAt);
@@ -151,20 +152,30 @@ class AdminDigStatsIntegrationTests {
         seeded(digger, "SAVE", "SIMILAR_ARTIST", "RATING", judgedAt);
         seeded(digger, "SKIP", "SIMILAR_ARTIST", "PICK", judgedAt);
         seeded(digger, "SKIP", "SIMILAR_ARTIST", "LISTEN_LATER", judgedAt);
-        seeded(digger, "RATE", "SIMILAR_ARTIST", "RATING", judgedAt);
+        seeded(other, "RATE", "SIMILAR_ARTIST", "RATING", judgedAt);
         seeded(digger, "SAVE", "SIMILAR_ARTIST", "SEED", judgedAt);
         seeded(digger, "SKIP", "SIMILAR_ARTIST", null, judgedAt);
-        // 같은 레이블·같은 장르·아는 아티스트는 종류가 있어도 한 줄
+        // 아는 아티스트와 같은 하위 장르는 종류가 있어도 한 줄
         seeded(digger, "SAVE", "KNOWN_ARTIST", "DIG_SAVE", judgedAt);
         seeded(digger, "SKIP", "KNOWN_ARTIST", "RATING", judgedAt);
+        seeded(digger, "SKIP", "SUBGENRE_ARTIST", "DIG_SAVE", judgedAt);
+        seeded(other, "SAVE", "SUBGENRE_ARTIST", "RATING", judgedAt);
+        // 국내 몫은 담기·평가, 아티스트 화면 디깅과 직접 고르기 보충은 구분 없음
+        seeded(digger, "SAVE", "LABEL_MATE", "DIG_SAVE", judgedAt);
         seeded(digger, "SKIP", "LABEL_MATE", "SEED", judgedAt);
+        seeded(digger, "SAVE", "GENRE_CATALOG", "RATING", judgedAt);
+        seeded(digger, "SKIP", "GENRE_CATALOG", null, judgedAt);
 
         assertThat(calculator.digAt(7, LocalDateTime.of(2026, 10, 6, 12, 0)).sources()).containsExactly(
-                new SourceShare("SIMILAR_ARTIST", SeedGroup.RATED, 4, 1),
-                new SourceShare("SIMILAR_ARTIST", SeedGroup.SAVED, 3, 2),
-                new SourceShare("KNOWN_ARTIST", null, 2, 1),
-                new SourceShare("SIMILAR_ARTIST", SeedGroup.ETC, 2, 1),
-                new SourceShare("LABEL_MATE", null, 1, 0));
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.RATED, 4, 1, 2),
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.SAVED, 3, 2, 1),
+                new SourceShare("KNOWN_ARTIST", null, 2, 1, 1),
+                new SourceShare("SIMILAR_ARTIST", SeedGroup.ETC, 2, 1, 1),
+                new SourceShare("SUBGENRE_ARTIST", null, 2, 1, 2),
+                new SourceShare("GENRE_CATALOG", SeedGroup.ETC, 1, 0, 1),
+                new SourceShare("GENRE_CATALOG", SeedGroup.RATED, 1, 1, 1),
+                new SourceShare("LABEL_MATE", SeedGroup.ETC, 1, 0, 1),
+                new SourceShare("LABEL_MATE", SeedGroup.SAVED, 1, 1, 1));
     }
 
     @Test

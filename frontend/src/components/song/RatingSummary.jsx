@@ -98,7 +98,7 @@ export default function RatingSummary({
     )
 }
 
-// 내 평점: 바로 별점과 내 리뷰 삭제. 홈 탭 평가 블록과 리뷰 탭 옆 칸에 같이 씀
+// 내 평점: 바로 별점과 내 리뷰 삭제. 평가 블록과 리뷰 화면 옆 칸에 같이 씀
 // showState: "N점으로 평가했습니다 / 아직 평가하지 않았습니다" 줄. 평가·리뷰가 모두 없는 통합 타일에서는 왼쪽 안내와 겹쳐 생략
 // onQuickRate는 저장하지 못하면 false를 돌려줌. 마우스·터치는 바로 저장, 키보드는 미리보기 뒤 확정
 export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingError = '', locked = false, onDelete, deleting = false, withText = false, signedIn = true, showState = true, className = '' }) {

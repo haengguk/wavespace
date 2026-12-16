@@ -99,6 +99,26 @@ public class JobGaugeRepository {
                 (rs, row) -> new ArtistLookups(rs.getLong("image_pending"), rs.getLong("without_mbid")));
     }
 
+    public record CatalogExpansion(long artistsFound, long pending, long pendingDomestic, long similarPending) {
+    }
+
+    public CatalogExpansion catalogExpansion() {
+        return jdbc.queryForObject("""
+                SELECT
+                    (SELECT COUNT(*) FROM artists WHERE dig_status = 'FOUND') AS artists_found,
+                    (SELECT COUNT(*) FROM artists
+                     WHERE musicbrainz_id IS NOT NULL AND similar_status = 'PENDING') AS similar_pending,
+                    COUNT(*) AS pending,
+                    COUNT(*) FILTER (WHERE candidate.domestic) AS pending_domestic
+                FROM artist_candidates candidate
+                WHERE candidate.status = 'PENDING'
+                  AND NOT EXISTS (SELECT 1 FROM artists artist
+                                  WHERE artist.itunes_artist_id = candidate.itunes_artist_id)
+                """, new MapSqlParameterSource(),
+                (rs, row) -> new CatalogExpansion(rs.getLong("artists_found"), rs.getLong("pending"),
+                        rs.getLong("pending_domestic"), rs.getLong("similar_pending")));
+    }
+
     public DigPool digPool() {
         return jdbc.queryForObject("""
                 SELECT

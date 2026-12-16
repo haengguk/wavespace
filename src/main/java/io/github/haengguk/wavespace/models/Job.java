@@ -1,12 +1,13 @@
 package io.github.haengguk.wavespace.models;
 
-// 작업 목록 순서는 하루 예약 순서(정리 03:20~03:50 → 외부 데이터 04:00~05:30)와 별개로 화면 구역 순서
+// 작업 목록 순서는 하루 예약 순서(곡 풀 확장 02:00 → 정리 03:20~03:50 → 외부 데이터 04:00~05:30)와 별개로 화면 구역 순서
 public enum Job {
     CHART_SYNC("차트 동기화", JobGroup.EXTERNAL),
     CATALOG_REVALIDATE("곡 정보 재검증", JobGroup.EXTERNAL),
     RELEASE_SYNC("신보 수집", JobGroup.EXTERNAL),
     ARTIST_IMAGE_SYNC("아티스트 사진 수집", JobGroup.EXTERNAL),
     DIG_POOL_SYNC("디깅 대표곡 수집", JobGroup.EXTERNAL),
+    CATALOG_EXPAND("곡 풀 확장", JobGroup.EXTERNAL),
     CONCERT_SYNC("공연 동기화(KOPIS)", JobGroup.EXTERNAL),
     WEEKLY_DIG("주간 디깅 생성", JobGroup.GENERATE),
     TASTE_NEIGHBOR_SYNC("취향 이웃 계산", JobGroup.GENERATE),

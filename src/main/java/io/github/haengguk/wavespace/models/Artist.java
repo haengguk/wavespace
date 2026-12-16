@@ -150,6 +150,9 @@ public class Artist {
     private ArtistImageStatus similarStatus = ArtistImageStatus.PENDING;
     @Setter(AccessLevel.NONE)
     private LocalDateTime similarCheckedAt;
+    // MusicBrainz 링크까지 써서 이은 시각. 이미 아는 MBID로만 이었으면 비어 있고, 시드가 되거나 화면을 열면 한 번 더 모음
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime similarLinkedAt;
 
     // 디깅 대표곡 수집 상태. 목록은 artist_dig_tracks
     @Setter(AccessLevel.NONE)
@@ -241,6 +244,7 @@ public class Artist {
         this.fanartCheckedAt = null;
         this.similarStatus = ArtistImageStatus.PENDING;
         this.similarCheckedAt = null;
+        this.similarLinkedAt = null;
     }
 
     // mbid가 null이면 연결 해제. 수동 지정 값은 배치가 덮어쓰지 않음
@@ -357,13 +361,34 @@ public class Artist {
         this.infoStatus = ArtistImageStatus.NONE;
     }
 
-    public void applySimilarChecked(boolean found, LocalDateTime checkedAt) {
+    // linked는 MusicBrainz 링크까지 써서 이었는지 여부
+    public void applySimilarChecked(boolean found, boolean linked, LocalDateTime checkedAt) {
         this.similarStatus = found ? ArtistImageStatus.FOUND : ArtistImageStatus.NONE;
         this.similarCheckedAt = checkedAt;
+        this.similarLinkedAt = linked ? checkedAt : null;
+    }
+
+    // 비슷한 아티스트 조회가 실패했을 때. 대기 상태로 두고 시도한 시각만 남겨 뒤로 미룸
+    public void applySimilarFailed(LocalDateTime failedAt) {
+        this.similarCheckedAt = failedAt;
     }
 
     public void applyDigChecked(boolean found, LocalDateTime checkedAt) {
         this.digStatus = found ? ArtistImageStatus.FOUND : ArtistImageStatus.NONE;
         this.digCheckedAt = checkedAt;
+    }
+
+    // 조회 응답에 아티스트가 없을 때. 상태는 두고 확인 시각만 남겨 뒤로 미룸.
+    // 한 번도 모으지 못한 채 두 번 빠지면 NONE. PENDING으로 남으면 이 아티스트가 이어진 디깅이 계속 수집 중으로 보임
+    public void applyDigMissing(LocalDateTime checkedAt) {
+        if (digStatus == ArtistImageStatus.PENDING && digCheckedAt != null) {
+            this.digStatus = ArtistImageStatus.NONE;
+        }
+        this.digCheckedAt = checkedAt;
+    }
+
+    // 조회가 실패했을 때. 확인한 것이 없어 시도한 시각만 남겨 뒤로 미룸
+    public void applyDigFailed(LocalDateTime failedAt) {
+        this.digCheckedAt = failedAt;
     }
 }

@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver.Resolv
 import io.github.haengguk.wavespace.services.catalog.ListenBrainzClient.SimilarArtist;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +74,8 @@ public class ArtistSimilarSyncService {
         return listenBrainzClient.configured();
     }
 
-    // MBID를 아직 확인하지 않은 아티스트는 사진 수집이 채울 때까지 대기
+    // MBID를 아직 확인하지 않은 아티스트는 사진 수집이 채울 때까지 대기.
+    // 곡 풀 확장이 아는 MBID로만 이은 아티스트는 다시 볼 때가 되지 않았어도 한 번 더
     public boolean needsCollection(Artist artist, LocalDateTime now) {
         if (!canCollect() || (artist.getMusicbrainzId() == null && artist.getMbidCheckedAt() == null)) {
             return false;
@@ -81,9 +83,16 @@ public class ArtistSimilarSyncService {
         LocalDateTime checkedAt = artist.getSimilarCheckedAt();
         return switch (artist.getSimilarStatus()) {
             case PENDING -> true;
-            case FOUND -> checkedAt == null || checkedAt.isBefore(now.minus(properties.foundRecheck()));
+            case FOUND -> artist.getSimilarLinkedAt() == null || checkedAt == null
+                    || checkedAt.isBefore(now.minus(properties.foundRecheck()));
             case NONE -> checkedAt == null || checkedAt.isBefore(now.minus(properties.noneRecheck()));
         };
+    }
+
+    // 아직 모으지 않았거나 곡 풀 확장이 아는 MBID로만 이어, 한 번 더 모으면 연결이 늘 수 있는 아티스트
+    public boolean isUnfinished(Artist artist) {
+        return canCollect() && (artist.getSimilarStatus() == ArtistImageStatus.PENDING
+                || (artist.getSimilarStatus() == ArtistImageStatus.FOUND && artist.getSimilarLinkedAt() == null));
     }
 
     // ListenBrainz 실패는 기존 목록을 두고 false. MBID가 없다고 확인된 아티스트는 호출 없이 NONE
@@ -111,29 +120,62 @@ public class ArtistSimilarSyncService {
             writer.replace(artistId, List.of(), List.of(), LocalDateTime.now());
             return true;
         }
-        List<SimilarArtist> similars;
-        try {
-            similars = listenBrainzCaller.call(() -> listenBrainzClient.findSimilarArtists(mbid)).stream()
-                    .limit(ArtistSimilar.MAX_POSITION)
-                    .toList();
-        } catch (RuntimeException e) {
-            log.warn("ListenBrainz 비슷한 아티스트 조회 실패, 기존 목록 유지: {}", e.getClass().getSimpleName());
+        Optional<List<SimilarArtist>> similars = findSimilars(mbid);
+        if (similars.isEmpty()) {
             return false;
         }
         List<LearnedMbid> learned = new ArrayList<>();
-        Map<String, Long> links = link(artist, similars, learned, itunesInterval);
-        List<SimilarLookup> lookups = similars.stream()
-                .map(similar -> new SimilarLookup(similar.mbid(), similar.name(), similar.score(),
-                        links.get(similar.mbid())))
-                .toList();
+        List<SimilarLookup> lookups = lookups(similars.get(), link(artist, similars.get(), learned, itunesInterval));
         writer.replace(artistId, lookups, learned, LocalDateTime.now());
         requestMissingImages(lookups);
         return true;
     }
 
-    // 점수 순으로 보며 연결이 LINKED_TARGET명이 될 때까지만 외부 호출. 자기 자신은 연결하지 않음
-    private Map<String, Long> link(Artist artist, List<SimilarArtist> similars, List<LearnedMbid> learned,
-            Supplier<Duration> itunesInterval) {
+    // 곡 풀 확장용. 한 번에 많은 아티스트를 보므로 MusicBrainz와 사진 수집은 부르지 않고 이미 아는 MBID로만 연결.
+    // MBID가 없거나 조회·저장이 실패하면 false. 실패한 아티스트는 다음 실행이 그 자리에서 멈추지 않도록 맨 뒤로
+    @Transactional(propagation = Propagation.NEVER)
+    public boolean syncKnownLinks(Long artistId) {
+        Optional<Artist> artist = artistRepository.findById(artistId);
+        if (!canCollect() || artist.isEmpty() || artist.get().getMusicbrainzId() == null) {
+            return false;
+        }
+        Optional<List<SimilarArtist>> similars = findSimilars(artist.get().getMusicbrainzId());
+        if (similars.isEmpty()) {
+            writer.postpone(artistId, LocalDateTime.now());
+            return false;
+        }
+        try {
+            writer.replaceKnownLinks(artistId, lookups(similars.get(), knownLinks(artist.get(), similars.get())),
+                    LocalDateTime.now());
+            return true;
+        } catch (DataAccessException e) {
+            log.warn("비슷한 아티스트 저장 실패, 다음 아티스트로 넘어갑니다: {}", e.getClass().getSimpleName());
+            writer.postpone(artistId, LocalDateTime.now());
+            return false;
+        }
+    }
+
+    // 실패하면 빈 값. 비슷한 아티스트가 없는 것은 빈 목록
+    private Optional<List<SimilarArtist>> findSimilars(String mbid) {
+        try {
+            return Optional.of(listenBrainzCaller.call(() -> listenBrainzClient.findSimilarArtists(mbid)).stream()
+                    .limit(ArtistSimilar.MAX_POSITION)
+                    .toList());
+        } catch (RuntimeException e) {
+            log.warn("ListenBrainz 비슷한 아티스트 조회 실패, 기존 목록 유지: {}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    private static List<SimilarLookup> lookups(List<SimilarArtist> similars, Map<String, Long> links) {
+        return similars.stream()
+                .map(similar -> new SimilarLookup(similar.mbid(), similar.name(), similar.score(),
+                        links.get(similar.mbid())))
+                .toList();
+    }
+
+    // 자기 자신은 연결하지 않음
+    private Map<String, Long> knownLinks(Artist artist, List<SimilarArtist> similars) {
         Map<String, Long> links = new HashMap<>();
         if (similars.isEmpty()) {
             return links;
@@ -144,6 +186,13 @@ public class ArtistSimilarSyncService {
                 links.putIfAbsent(known.getMusicbrainzId(), known.getId());
             }
         }
+        return links;
+    }
+
+    // 점수 순으로 보며 연결이 LINKED_TARGET명이 될 때까지만 외부 호출. 자기 자신은 연결하지 않음
+    private Map<String, Long> link(Artist artist, List<SimilarArtist> similars, List<LearnedMbid> learned,
+            Supplier<Duration> itunesInterval) {
+        Map<String, Long> links = knownLinks(artist, similars);
         Set<Long> linked = new LinkedHashSet<>();
         int lookups = 0;
         boolean musicBrainzAvailable = musicBrainzClient.configured();

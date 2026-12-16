@@ -618,6 +618,7 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 
 /* 사진을 상단 막대 밑까지 깐 머리. 사진 아래 끝이 머리 색과 이어지므로 색 전환 중 경계가 보이지 않게 바로 바꿈 */
 .mb-under-bar { transition: none; }
+.mb-under-bar[data-snap] .mb-tap { transition: none; }
 
 /* 필터 칩은 색만 바뀜. SEED 필터 칩과 같은 150ms 표준 곡선 */
 .mb-chip { transition: background-color var(--mb-dur-2) var(--mb-ease-standard), color var(--mb-dur-2) var(--mb-ease-standard); }

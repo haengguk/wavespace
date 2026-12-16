@@ -6,12 +6,15 @@ import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
+import io.github.haengguk.wavespace.services.catalog.CatalogExpandService.ExpandResult;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 // 서비스 결과 레코드를 실행 기록 상태로 옮김. summary 문구는 각 서비스의 완료 로그와 같음
 public final class JobOutcomes {
@@ -81,6 +84,39 @@ public final class JobOutcomes {
                         "artistsChecked", result.artistsChecked(), "artistsFound", result.artistsFound(),
                         "tracks", result.tracks(), "genresUpdated", result.genresUpdated(),
                         "genreTracks", result.genreTracks()));
+    }
+
+    // 시간 상한으로 남긴 일은 정상 동작이라 성공. 호출 실패만 PARTIAL로 세야 배치가 중단된 실행을 가려낼 수 있음
+    public static JobOutcome catalogExpand(ExpandResult result) {
+        if (result.skipReason() != null) {
+            return JobOutcome.skipped(result.skipReason());
+        }
+        String summary = ("빈 유사 연결 %d개 채움, 피드 %d개, 새 후보 %d명, "
+                + "대표곡 확인 %d명 중 %d명(국내 %d명)에서 %d곡, 제외 %d명, 유사 연결 %d명")
+                .formatted(result.linksFilled(), result.feedsRead(), result.candidatesAdded(),
+                        result.artistsChecked(), result.artistsFound(), result.domesticFound(), result.tracks(),
+                        result.rejected(), result.similarChecked());
+        if (result.full()) {
+            summary += " · 모은 아티스트가 상한에 이르러 후보와 대표곡은 건너뜀";
+        }
+        if (result.timeLimited()) {
+            summary += " · 시간 상한으로 다음 실행에 넘김(" + Stream.of(left("피드", result.feedsLeft(), "개"),
+                            left("대표곡", result.artistsLeft(), "명"), left("유사 연결", result.similarLeft(), "명"))
+                    .filter(text -> !text.isEmpty())
+                    .collect(Collectors.joining(", ")) + ")";
+        }
+        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+                map("linksFilled", result.linksFilled(), "feedsRead", result.feedsRead(),
+                        "candidatesAdded", result.candidatesAdded(), "artistsChecked", result.artistsChecked(),
+                        "artistsFound", result.artistsFound(), "domesticFound", result.domesticFound(),
+                        "tracks", result.tracks(), "rejected", result.rejected(),
+                        "similarChecked", result.similarChecked(), "feedsLeft", result.feedsLeft(),
+                        "artistsLeft", result.artistsLeft(), "similarLeft", result.similarLeft(),
+                        "full", result.full(), "timeLimited", result.timeLimited()));
+    }
+
+    private static String left(String name, int count, String unit) {
+        return count == 0 ? "" : "%s %d%s".formatted(name, count, unit);
     }
 
     // 상세 일부를 다음 실행으로 넘기는 것은 상한에 따른 정상 동작이라 성공

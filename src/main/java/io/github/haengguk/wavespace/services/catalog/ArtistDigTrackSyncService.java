@@ -1,17 +1,16 @@
 package io.github.haengguk.wavespace.services.catalog;
 
-import io.github.haengguk.wavespace.config.CatalogConfig;
 import io.github.haengguk.wavespace.config.DigPoolProperties;
+import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.ArtistSeed;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.models.Artist;
-import io.github.haengguk.wavespace.models.ArtistDigTrack;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
 import io.github.haengguk.wavespace.services.ItunesClient;
-import io.github.haengguk.wavespace.services.SearchResultDuplicates;
+import io.github.haengguk.wavespace.services.catalog.ArtistTrackLookup.Found;
+import io.github.haengguk.wavespace.services.catalog.ArtistTrackLookup.TopTracks;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -22,7 +21,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,7 +28,6 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 // 디깅 후보로 쓸 아티스트별 대표곡(최대 10곡) 수집.
@@ -42,10 +39,6 @@ public class ArtistDigTrackSyncService {
 
     // 4.0점 이상(반 단위 정수)
     public static final int SEED_MIN_RATING_HALF = 8;
-    // KR 스토어 응답은 인기순이 아니라 리믹스가 앞에 옴. 기본 스토어에 곡이 없는 아티스트만 보완
-    private static final String FALLBACK_STORE = "KR";
-    private static final String TRACK_WRAPPER = "track";
-    private static final String COLLECTION_WRAPPER = "collection";
 
     // interrupted: iTunes·장르 피드 조회 실패로 남은 일을 다음 실행으로 넘김. skipReason이 있으면 실행하지 않음
     public record SyncResult(int seeds, int registered, int mediaChecked, int similarChecked, int artistsChecked,
@@ -67,39 +60,41 @@ public class ArtistDigTrackSyncService {
         private int labelsChecked;
     }
 
-    // 수집 한 번의 진행 방식. itunesInterval은 도중에 바뀔 수 있어 값 대신 묻는 함수로 전달
-    private record Pace(boolean labels, Supplier<Duration> itunesInterval) {
+    // 수집 한 번의 진행 방식
+    private record Pace(boolean labels, ItunesPace itunes) {
 
-        static final Pace FULL = new Pace(true, () -> Duration.ZERO);
+        static final Pace FULL = new Pace(true, ItunesPace.every(() -> Duration.ZERO));
     }
 
     private final ArtistRepository artistRepository;
     private final ArtistRegistrar registrar;
     private final DigPoolRepository poolRepository;
     private final ArtistDigTrackWriter writer;
-    private final ItunesClient itunesClient;
-    private final ThrottledCaller itunesCaller;
+    private final ArtistTrackLookup trackLookup;
+    private final ArtistLabelCollector labelCollector;
     private final ArtistImageSyncService imageSync;
     private final ArtistSimilarSyncService similarSync;
     private final GenreTopSyncService genreTopSync;
     private final DigPoolProperties properties;
+    private final DigSessionProperties sessionProperties;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public ArtistDigTrackSyncService(ArtistRepository artistRepository, ArtistRegistrar registrar,
-            DigPoolRepository poolRepository, ArtistDigTrackWriter writer, ItunesClient itunesClient,
-            @Qualifier(CatalogConfig.ITUNES_BATCH_CALLER) ThrottledCaller itunesCaller,
-            ArtistImageSyncService imageSync, ArtistSimilarSyncService similarSync, GenreTopSyncService genreTopSync,
-            DigPoolProperties properties) {
+            DigPoolRepository poolRepository, ArtistDigTrackWriter writer, ArtistTrackLookup trackLookup,
+            ArtistLabelCollector labelCollector, ArtistImageSyncService imageSync,
+            ArtistSimilarSyncService similarSync, GenreTopSyncService genreTopSync, DigPoolProperties properties,
+            DigSessionProperties sessionProperties) {
         this.artistRepository = artistRepository;
         this.registrar = registrar;
         this.poolRepository = poolRepository;
         this.writer = writer;
-        this.itunesClient = itunesClient;
-        this.itunesCaller = itunesCaller;
+        this.trackLookup = trackLookup;
+        this.labelCollector = labelCollector;
         this.imageSync = imageSync;
         this.similarSync = similarSync;
         this.genreTopSync = genreTopSync;
         this.properties = properties;
+        this.sessionProperties = sessionProperties;
     }
 
     public boolean needsCollection(Artist artist, LocalDateTime now) {
@@ -137,7 +132,8 @@ public class ArtistDigTrackSyncService {
                         prepareSeed(artist.getId(), now, tally, true, Pace.FULL);
                     });
                 }
-                collect(dueArtists(seedIds, now, properties.maxArtists()), tally, Pace.FULL);
+                collect(dueArtists(seedIds, sessionProperties.similarLinkLimit(), now, properties.maxArtists()),
+                        tally, Pace.FULL);
                 collectLabels(artistRepository.findAllById(
                         poolRepository.findArtistIdsWithoutLabels(properties.maxLabelArtists())), tally, Pace.FULL);
             } catch (RuntimeException e) {
@@ -180,7 +176,9 @@ public class ArtistDigTrackSyncService {
             collectLabels(List.of(seed.get()), tally, Pace.FULL);
         }
         prepareSeed(seedId, now, tally, false, Pace.FULL);
-        collect(dueArtists(List.of(seedId), now, ArtistSimilarSyncService.LINKED_TARGET), tally, Pace.FULL);
+        // 화면에 보이는 비슷한 아티스트와 같은 범위. 사용자가 기다리므로 그 뒤의 연결은 새벽 배치에 맡김
+        collect(dueArtists(List.of(seedId), ArtistSimilarSyncService.LINKED_TARGET, now,
+                ArtistSimilarSyncService.LINKED_TARGET), tally, Pace.FULL);
         if (!neighborArtistIds.isEmpty()) {
             collect(artistRepository.findAllById(neighborArtistIds).stream()
                     .filter(neighbor -> needsCollection(neighbor, now))
@@ -200,8 +198,8 @@ public class ArtistDigTrackSyncService {
         if (seed.isEmpty()) {
             return false;
         }
-        Pace pace = new Pace(false,
-                () -> frontWaiting.getAsBoolean() ? Duration.ZERO : properties.backgroundInterval());
+        Pace pace = new Pace(false, ItunesPace.every(
+                () -> frontWaiting.getAsBoolean() ? Duration.ZERO : properties.backgroundInterval()));
         Long seedId = seed.get().getId();
         LocalDateTime now = LocalDateTime.now();
         if (needsCollection(seed.get(), now)) {
@@ -214,7 +212,8 @@ public class ArtistDigTrackSyncService {
         if (frontWaiting.getAsBoolean()) {
             return true;
         }
-        collect(dueArtists(List.of(seedId), now, ArtistSimilarSyncService.LINKED_TARGET), tally, pace);
+        collect(dueArtists(List.of(seedId), sessionProperties.similarLinkLimit(), now,
+                ArtistSimilarSyncService.LINKED_TARGET), tally, pace);
         return false;
     }
 
@@ -252,7 +251,7 @@ public class ArtistDigTrackSyncService {
         }
         if (artist.isPresent() && similarSync.needsCollection(artist.get(), now)
                 && (!capped || tally.similarChecked < properties.maxSeedSimilarLookups())) {
-            similarSync.syncArtist(artistId, pace.itunesInterval());
+            similarSync.syncArtist(artistId, pace.itunes().interval());
             tally.similarChecked++;
         }
     }
@@ -263,79 +262,58 @@ public class ArtistDigTrackSyncService {
                 && imageSync.canCollect() && imageSync.needsCollection(artist);
     }
 
-    private List<Artist> dueArtists(List<Long> seedIds, LocalDateTime now, int limit) {
+    // 시드마다 linkedPerSeed번째로 이어진 아티스트까지. 앞쪽 LINKED_TARGET명이 먼저
+    private List<Artist> dueArtists(List<Long> seedIds, int linkedPerSeed, LocalDateTime now, int limit) {
         List<Long> ids = poolRepository.findDueArtistIds(seedIds, ArtistSimilarSyncService.LINKED_TARGET,
-                now.minus(properties.foundRecheck()), now.minus(properties.noneRecheck()), limit);
+                linkedPerSeed, now.minus(properties.foundRecheck()), now.minus(properties.noneRecheck()), limit);
         Map<Long, Artist> byId = artistRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Artist::getId, Function.identity()));
         return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
     }
 
-    // 아티스트 10명씩 묶어 조회. 기본 스토어에 곡이 하나도 없는 아티스트만 KR 스토어로 한 번 더 조회
+    // 아티스트 10명씩 묶어 조회. 응답에서 통째로 빠진 아티스트는 기존 대표곡을 그대로 두고 뒤로 미룸
     private void collect(List<Artist> artists, Tally tally, Pace pace) {
-        for (int from = 0; from < artists.size(); from += ItunesClient.ARTIST_LOOKUP_BATCH_SIZE) {
-            List<Artist> batch = artists.subList(from,
-                    Math.min(from + ItunesClient.ARTIST_LOOKUP_BATCH_SIZE, artists.size()));
-            List<Long> ids = batch.stream().map(Artist::getItunesArtistId).toList();
-            Map<Long, List<ItunesResultDto>> picked = topTracks(
-                    itunes(() -> itunesClient.lookupArtistTopTracks(ids, null), pace), ids);
-            List<Long> missing = ids.stream().filter(id -> !picked.containsKey(id)).toList();
-            if (!missing.isEmpty()) {
-                picked.putAll(topTracks(
-                        itunes(() -> itunesClient.lookupArtistTopTracks(missing, FALLBACK_STORE), pace), missing));
-            }
+        for (List<Artist> batch : batches(artists)) {
+            TopTracks result = trackLookup.topTracks(batch.stream().map(Artist::getItunesArtistId).toList(),
+                    pace.itunes());
             for (Artist artist : batch) {
-                save(artist, picked.getOrDefault(artist.getItunesArtistId(), List.of()), tally);
+                Found found = result.found().get(artist.getItunesArtistId());
+                if (found != null) {
+                    save(artist, found.songs(), tally);
+                } else if (result.missing().contains(artist.getItunesArtistId())) {
+                    postpone(artist);
+                }
             }
             if (pace.labels()) {
-                collectLabels(batch, tally, pace);
+                // 빠진 아티스트의 앨범도 함께 빠질 수 있어 이미 읽은 레이블은 지우지 않도록 제외
+                tally.labelsChecked += labelCollector.collect(batch.stream()
+                        .filter(artist -> !result.missing().contains(artist.getItunesArtistId())
+                                || artist.getLabelsCheckedAt() == null)
+                        .toList(), pace.itunes());
             }
         }
     }
 
-    private <T> T itunes(Supplier<T> request, Pace pace) {
-        return itunesCaller.call(request, pace.itunesInterval());
-    }
-
-    // 최근 앨범의 저작권 표기에서 레이블·유통사를 읽음. 기본 스토어에 앨범이 없는 아티스트만 KR 스토어로 보완.
-    // 앨범이 하나도 없어도 확인 시각은 남김
     private void collectLabels(List<Artist> artists, Tally tally, Pace pace) {
-        for (int from = 0; from < artists.size(); from += ItunesClient.ARTIST_LOOKUP_BATCH_SIZE) {
-            List<Artist> batch = artists.subList(from,
-                    Math.min(from + ItunesClient.ARTIST_LOOKUP_BATCH_SIZE, artists.size()));
-            List<Long> ids = batch.stream().map(Artist::getItunesArtistId).toList();
-            Map<Long, List<String>> copyrights = copyrights(
-                    itunes(() -> itunesClient.lookupRecentAlbums(ids, null), pace), ids);
-            List<Long> missing = ids.stream().filter(id -> !copyrights.containsKey(id)).toList();
-            if (!missing.isEmpty()) {
-                copyrights.putAll(copyrights(
-                        itunes(() -> itunesClient.lookupRecentAlbums(missing, FALLBACK_STORE), pace), missing));
-            }
-            LocalDateTime checkedAt = LocalDateTime.now();
-            for (Artist artist : batch) {
-                try {
-                    writer.replaceLabels(artist.getId(), ArtistLabelParser.parseAll(
-                            copyrights.getOrDefault(artist.getItunesArtistId(), List.of()), artist.getName()), checkedAt);
-                    tally.labelsChecked++;
-                } catch (DataAccessException e) {
-                    log.warn("디깅 레이블 저장 실패, 다음 아티스트로 넘어갑니다: {}", e.getClass().getSimpleName());
-                }
-            }
+        for (List<Artist> batch : batches(artists)) {
+            tally.labelsChecked += labelCollector.collect(batch, pace.itunes());
         }
     }
 
-    // 아티스트마다 저작권 표기가 있는 앨범 결과. 앨범이 하나도 없는 아티스트는 빠짐
-    static Map<Long, List<String>> copyrights(List<ItunesResultDto> results, List<Long> itunesArtistIds) {
-        Map<Long, List<String>> byArtist = new HashMap<>();
-        for (ItunesResultDto result : results) {
-            if (COLLECTION_WRAPPER.equals(result.getWrapperType()) && itunesArtistIds.contains(result.getArtistId())) {
-                List<String> copyrights = byArtist.computeIfAbsent(result.getArtistId(), id -> new ArrayList<>());
-                if (result.getCopyright() != null && !result.getCopyright().isBlank()) {
-                    copyrights.add(result.getCopyright());
-                }
-            }
+    private static List<List<Artist>> batches(List<Artist> artists) {
+        List<List<Artist>> batches = new ArrayList<>();
+        for (int from = 0; from < artists.size(); from += ItunesClient.ARTIST_LOOKUP_BATCH_SIZE) {
+            batches.add(artists.subList(from, Math.min(from + ItunesClient.ARTIST_LOOKUP_BATCH_SIZE, artists.size())));
         }
-        return byArtist;
+        return batches;
+    }
+
+    private void postpone(Artist artist) {
+        try {
+            writer.postpone(artist.getId(), LocalDateTime.now());
+        } catch (DataAccessException e) {
+            log.warn("디깅 대표곡 확인 시각 저장 실패, 다음 아티스트로 넘어갑니다: {}", e.getClass().getSimpleName());
+        }
     }
 
     private void save(Artist artist, List<ItunesResultDto> tracks, Tally tally) {
@@ -351,24 +329,5 @@ public class ArtistDigTrackSyncService {
             // 한 아티스트의 저장 실패로 나머지를 버리지 않음. 그 아티스트는 대기 상태로 남아 다음 실행에서 다시 봄
             log.warn("디깅 대표곡 저장 실패, 다음 아티스트로 넘어갑니다: {}", e.getClass().getSimpleName());
         }
-    }
-
-    // 응답 순서를 유지한 채 뮤직비디오·미리듣기 없는 곡을 빼고, 수록 음반만 다른 같은 곡은 하나로 묶어 상위 10곡
-    static Map<Long, List<ItunesResultDto>> topTracks(List<ItunesResultDto> results, List<Long> itunesArtistIds) {
-        Map<Long, List<ItunesResultDto>> byArtist = new HashMap<>();
-        for (Long itunesArtistId : itunesArtistIds) {
-            List<ItunesResultDto> songs = results.stream()
-                    .filter(result -> TRACK_WRAPPER.equals(result.getWrapperType()))
-                    .filter(result -> itunesArtistId.equals(result.getArtistId()))
-                    .filter(result -> result.getTrackId() != null && result.getPreviewUrl() != null)
-                    .toList();
-            List<ItunesResultDto> top = SearchResultDuplicates.representatives(songs).stream()
-                    .limit(ArtistDigTrack.MAX_POSITION)
-                    .toList();
-            if (!top.isEmpty()) {
-                byArtist.put(itunesArtistId, top);
-            }
-        }
-        return byArtist;
     }
 }

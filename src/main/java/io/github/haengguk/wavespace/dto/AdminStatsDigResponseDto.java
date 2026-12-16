@@ -36,8 +36,9 @@ public record AdminStatsDigResponseDto(
     }
 
     // 많이 판단한 줄부터. 출처가 없는 판단은 빠짐.
-    // 비슷한 아티스트만 시드 종류별로 나뉘어 여러 줄이고, 다른 출처는 seedGroup이 null
-    public record SourceShare(String source, SeedGroup seedGroup, long total, long saved) {
+    // 비슷한 아티스트·같은 레이블·같은 장르는 시드 종류별로 나뉘어 여러 줄이고, 다른 출처는 seedGroup이 null.
+    // users는 그 줄을 판단한 사람 수. 줄끼리 같은 사람이 겹쳐 더할 수 없음
+    public record SourceShare(String source, SeedGroup seedGroup, long total, long saved, long users) {
     }
 
     public enum SeedGroup {

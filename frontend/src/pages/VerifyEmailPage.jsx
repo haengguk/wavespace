@@ -5,7 +5,7 @@ import MailWaitStatus from '../components/auth/MailWaitStatus'
 import useVerificationMailWait, { MAIL_RATE_LIMITED_TEXT, retryAfterSeconds } from '../components/auth/verificationMailWait'
 import { Button, ErrorNotice } from '../components/ui'
 import { useAuth } from '../context/authState'
-import { postAuthMessage } from '../utils/authChannel'
+import { announceEmailVerified } from '../utils/authChannel'
 import { useToast } from '../context/toastState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useNoIndex from '../hooks/useNoIndex'
@@ -44,11 +44,10 @@ export default function VerifyEmailPage() {
     const waiting = mailWait.remaining > 0
 
     const verify = useCallback(() => api.post('/api/auth/email/verify', { token })
-        .then(() => {
+        .then(async () => {
             // 이 탭과 인증 대기 화면을 띄워 둔 다른 탭이 바로 다음 화면으로 넘어가도록 알림
             updateUser({ emailVerified: true, emailVerificationPending: false })
-            postAuthMessage('email-verified')
-            setStatus('success')
+            setStatus(await announceEmailVerified() ? 'handedOver' : 'success')
         })
         .catch((error) => {
             logError('이메일 인증에 실패했습니다.', error)
@@ -127,14 +126,27 @@ export default function VerifyEmailPage() {
         )
     }
 
+    // 가입하던 탭이 스스로 다음 화면으로 넘어갔으므로 여기서도 시작하면 온보딩이 두 번 열림
+    if (status === 'handedOver') {
+        return (
+            <AuthCard title="이메일 인증을 마쳤습니다">
+                <p role="status" className="mt-3 text-body leading-relaxed text-mb-text-2">
+                    가입하던 창으로 돌아가 이어서 시작해 주세요. 이 창은 닫아도 됩니다.
+                </p>
+            </AuthCard>
+        )
+    }
+
     if (status === 'success') {
+        const signingUp = user?.onboardingCompleted === false
         return (
             <AuthCard title="이메일 인증을 마쳤습니다">
                 <p role="status" className="mt-3 text-body leading-relaxed text-mb-text-2">
                     이제 비밀번호를 잊었을 때 이 이메일로 아이디와 재설정 링크를 받을 수 있습니다.
+                    {(!user || signingUp) && ' Wavespace를 쓰던 창이 열려 있으면 그 창으로 돌아가 주세요.'}
                 </p>
                 {user ? (
-                    user.onboardingCompleted === false
+                    signingUp
                         ? <Button to="/welcome/1" className="mt-5 w-full">시작하기</Button>
                         : <Button to="/" className="mt-5 w-full">홈으로</Button>
                 ) : (

@@ -112,7 +112,7 @@ function SetlistSets({ setlist }) {
         <div className="space-y-10 md:space-y-12">
             {numberSets(setlist.sets).map((set, setIndex) => (
                 <section key={setIndex} aria-labelledby={`setlist-set-${setIndex}`}>
-                    <h2 id={`setlist-set-${setIndex}`} className="mb-3 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">{set.title}</h2>
+                    <h2 id={`setlist-set-${setIndex}`} className="mb-3 text-section font-bold tracking-[-0.02em] text-mb-text">{set.title}</h2>
                     <ol>
                         {set.songs.map(({ song, number }, songIndex) => (
                             <SongRow key={`${songIndex}-${song.name}`} song={song} number={number} artistName={artistName} preview={previewOf(song)} />
@@ -210,7 +210,7 @@ export default function SetlistDetailPage() {
                         )}
                     </PageHead>
 
-                    <div className="mt-4 md:mt-2">
+                    <div className="mt-4">
                         {data.sets.length > 0 ? (
                             <SetlistSets setlist={data} />
                         ) : (

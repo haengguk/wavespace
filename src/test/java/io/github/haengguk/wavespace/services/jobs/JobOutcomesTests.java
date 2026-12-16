@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.catalog.AlbumReleaseBackfillService.BackfillResult;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
+import io.github.haengguk.wavespace.services.catalog.CatalogExpandService.ExpandResult;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
@@ -57,6 +58,27 @@ class JobOutcomesTests {
                 new ReleaseSyncResult(new BackfillResult(2, 40), 3, 12, 5, false, null));
         assertThat(releases.status()).isEqualTo(JobRunStatus.SUCCEEDED);
         assertThat(releases.summary()).isEqualTo("채운 발매일 40개, 차트에서 3개, 아티스트 12명 확인해 5개 저장");
+    }
+
+    @Test
+    void 곡_풀_확장은_시간_상한이면_성공이고_조회_실패면_부분_성공이다() {
+        JobOutcome done = JobOutcomes.catalogExpand(
+                new ExpandResult(12, 30, 410, 300, 271, 88, 2601, 25, 100, 0, 0, 0, false, false, false, null));
+        assertThat(done.status()).isEqualTo(JobRunStatus.SUCCEEDED);
+        assertThat(done.summary()).isEqualTo("빈 유사 연결 12개 채움, 피드 30개, 새 후보 410명, "
+                + "대표곡 확인 300명 중 271명(국내 88명)에서 2601곡, 제외 25명, 유사 연결 100명");
+        assertThat(done.result()).containsEntry("domesticFound", 88).containsEntry("timeLimited", false);
+
+        JobOutcome late = JobOutcomes.catalogExpand(
+                new ExpandResult(0, 27, 10, 260, 200, 60, 1900, 10, 0, 3, 40, 100, false, true, false, null));
+        assertThat(late.status()).isEqualTo(JobRunStatus.SUCCEEDED);
+        assertThat(late.summary())
+                .endsWith(" · 시간 상한으로 다음 실행에 넘김(피드 3개, 대표곡 40명, 유사 연결 100명)");
+
+        JobOutcome failed = JobOutcomes.catalogExpand(
+                new ExpandResult(0, 5, 0, 0, 0, 0, 0, 0, 0, 25, 300, 0, false, false, true, null));
+        assertThat(failed.status()).isEqualTo(JobRunStatus.PARTIAL);
+        assertThat(failed.summary()).endsWith(" · 조회 실패로 남은 일은 다음 실행에").doesNotContain("시간 상한");
     }
 
     @Test

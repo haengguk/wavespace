@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.config.AdminJobConfig;
+import io.github.haengguk.wavespace.config.CatalogExpandProperties;
 import io.github.haengguk.wavespace.config.ConcertSyncProperties;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto;
 import io.github.haengguk.wavespace.dto.AdminJobListResponseDto.External;
@@ -26,6 +27,7 @@ import io.github.haengguk.wavespace.repositories.ExternalApiUsageRepository;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.AlbumReleases;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ArtistLookups;
+import io.github.haengguk.wavespace.repositories.JobGaugeRepository.CatalogExpansion;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ConcertBacklog;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.DigPool;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.RunMark;
@@ -95,6 +97,7 @@ public class AdminJobService {
     private final TaskExecutor executor;
     private final SetlistCallGuard setlistGuard;
     private final ConcertSyncProperties concertProperties;
+    private final CatalogExpandProperties expandProperties;
     private final Clock clock;
     private final Duration cooldown;
     // 수동 실행 스레드가 차 있는지. 실행기 거절보다 먼저 이유 문구로 막기 위한 표시
@@ -114,6 +117,7 @@ public class AdminJobService {
             @Qualifier(AdminJobConfig.ADMIN_JOB_EXECUTOR) TaskExecutor executor,
             SetlistCallGuard setlistGuard,
             ConcertSyncProperties concertProperties,
+            CatalogExpandProperties expandProperties,
             Clock clock,
             @Value("${app.admin.job-cooldown:30m}") Duration cooldown) {
         if (cooldown.isNegative()) {
@@ -132,6 +136,7 @@ public class AdminJobService {
         this.executor = executor;
         this.setlistGuard = setlistGuard;
         this.concertProperties = concertProperties;
+        this.expandProperties = expandProperties;
         this.clock = clock;
         this.cooldown = cooldown;
     }
@@ -307,6 +312,15 @@ public class AdminJobService {
                 yield List.of(
                         new Gauge("대표곡을 모은 아티스트", pool.artistsFound(), null),
                         new Gauge("디깅 대표곡", pool.tracks(), "아티스트당 최대 10곡"));
+            }
+            case CATALOG_EXPAND -> {
+                CatalogExpansion expansion = gaugeRepository.catalogExpansion();
+                yield List.of(
+                        new Gauge("대표곡을 모은 아티스트", expansion.artistsFound(),
+                                "상한 %d명".formatted(expandProperties.maxArtists())),
+                        new Gauge("판단을 기다리는 후보", expansion.pending(),
+                                "국내 %d명".formatted(expansion.pendingDomestic())),
+                        new Gauge("유사 연결 대기", expansion.similarPending(), "MBID를 아는 아티스트"));
             }
             case CONCERT_SYNC -> {
                 ConcertBacklog concerts = gaugeRepository.concertBacklog(ConcertSyncService.CURSOR_NAME,

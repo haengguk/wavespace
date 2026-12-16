@@ -180,7 +180,7 @@ class WeeklyDigBatchIntegrationTests {
         long id = jdbc.queryForObject("""
                 INSERT INTO songs (itunes_track_id, title, artist, itunes_artist_id, release_year, like_count,
                                    average_rating, review_count, genre)
-                VALUES (?, ?, ?, ?, 2020, 0, 0, 0, 'Alternative') RETURNING id
+                VALUES (?, ?, ?, ?, 2020, 0, 0, 0, 'Worldwide') RETURNING id
                 """, Long.class, IDS.incrementAndGet(), title, "가수 " + itunesArtistId, itunesArtistId);
         jdbc.update("""
                 INSERT INTO chart_entries (country, chart_type, rank, song_id, fetched_at)
