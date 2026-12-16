@@ -133,6 +133,8 @@ class CatalogExpandIntegrationTests {
     private final Map<Long, List<ItunesResultDto>> krStore = new HashMap<>();
     // 응답에서 아티스트 항목까지 통째로 빠지는 ID
     private final Set<Long> absent = new HashSet<>();
+    // 한국 스토어 응답에서만 빠지는 ID
+    private final Set<Long> absentInKr = new HashSet<>();
     private Duration itunesTime = Duration.ZERO;
     private Duration similarTime = Duration.ZERO;
 
@@ -144,10 +146,11 @@ class CatalogExpandIntegrationTests {
         when(musicBrainzClient.configured()).thenReturn(true);
         when(itunesClient.lookupArtistTopTracks(anyList(), any())).thenAnswer(invocation -> {
             clock.advance(itunesTime);
-            Map<Long, List<ItunesResultDto>> store = KR.equals(invocation.getArgument(1)) ? krStore : defaultStore;
+            boolean kr = KR.equals(invocation.getArgument(1));
+            Map<Long, List<ItunesResultDto>> store = kr ? krStore : defaultStore;
             List<ItunesResultDto> results = new ArrayList<>();
             for (Long id : invocation.<List<Long>>getArgument(0)) {
-                if (!absent.contains(id)) {
+                if (!absent.contains(id) && !(kr && absentInKr.contains(id))) {
                     results.add(artistEntry(id));
                     results.addAll(store.getOrDefault(id, List.of()));
                 }
@@ -481,6 +484,30 @@ class CatalogExpandIntegrationTests {
         assertThat(digTitles(2)).isEmpty();
         assertThat(artistRepository.findByItunesArtistId(1L).orElseThrow().getDigCheckedAt())
                 .isAfter(LocalDateTime.now().minusDays(1));
+    }
+
+    @Test
+    void 기본_스토어에_항목만_있고_한국_스토어_응답에서_빠지면_곡이_없다고_보지_않는다() {
+        registrar.registerArtist(1L, "국내 가수");
+        krStore.put(1L, List.of(track(1, "국내 곡", "K-Pop")));
+        digTrackSync.collectForSeed(1L, "국내 가수");
+        assertThat(digTitles(1)).containsExactly("국내 곡");
+        jdbc.update("UPDATE artists SET dig_checked_at = LOCALTIMESTAMP - INTERVAL '40 days'");
+        candidate(71, true, null);
+        krStore.put(71L, List.of(track(71, "첫 곡", "K-Pop"), track(71, "둘째 곡", "K-Pop"),
+                track(71, "셋째 곡", "K-Pop")));
+        absentInKr.addAll(List.of(1L, 71L));
+
+        digTrackSync.collectForSeed(1L, "국내 가수");
+        service("feeds-per-run=0").expand();
+
+        assertThat(digStatuses(List.of(1L))).containsExactly("FOUND");
+        assertThat(digTitles(1)).containsExactly("국내 곡");
+        assertThat(candidate(71)).isEqualTo("PENDING:-");
+
+        absentInKr.clear();
+        service("feeds-per-run=0").expand();
+        assertThat(digTitles(71)).containsExactly("첫 곡", "둘째 곡", "셋째 곡");
     }
 
     @Test

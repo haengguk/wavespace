@@ -26,8 +26,8 @@ public class ArtistTrackLookup {
     public record Found(ItunesResultDto artist, List<ItunesResultDto> songs) {
     }
 
-    // missing은 기본 스토어와 KR 응답에 아티스트 항목이 모두 없는 ID.
-    // 어느 쪽에도 없는 ID는 KR을 조회하기 전에 멈춰 아직 모르는 것
+    // missing은 기본 스토어에서 곡을 찾지 못했고 KR 응답에는 아티스트 항목이 없는 ID. 묶음 응답에서 통째로 빠진 것일 수 있어
+    // 곡이 없다고 보지 않음. 어느 쪽에도 없는 ID는 KR을 조회하기 전에 멈춰 아직 모르는 것
     public record TopTracks(Map<Long, Found> found, Set<Long> missing) {
     }
 
@@ -60,11 +60,10 @@ public class ArtistTrackLookup {
         for (Long id : rest) {
             Found known = primary.get(id);
             Found korean = fallback.get(id);
-            if (known == null && korean == null) {
+            if (korean == null) {
                 missing.add(id);
             } else {
-                found.put(id, new Found(known != null ? known.artist() : korean.artist(),
-                        korean != null ? korean.songs() : List.of()));
+                found.put(id, new Found(known != null ? known.artist() : korean.artist(), korean.songs()));
             }
         }
         return new TopTracks(found, missing);
