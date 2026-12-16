@@ -80,6 +80,17 @@ describe('InlineComposer', () => {
         expect(contentField()).toBeValid()
     })
 
+    it('본문을 쓰기 전에 제목에서 Enter를 누르면 안내 없이 본문으로 이동', async () => {
+        const { events } = renderComposer()
+        await write(events, { title: CREATED.title })
+
+        await events.keyboard('{Enter}')
+
+        expect(contentField()).toHaveFocus()
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
     it('둘 다 비었으면 두 칸 모두 알리고 초점은 제목으로 옮김', async () => {
         const { events } = renderComposer()
         await write(events, {})

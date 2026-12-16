@@ -155,6 +155,10 @@ export default function InlineComposer({ onPosted }) {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
             event.preventDefault()
             event.currentTarget.requestSubmit()
+        } else if (event.key === 'Enter' && event.target === titleRef.current && !content.trim()) {
+            // 본문을 쓰기 전의 Enter는 게시 시도로 보지 않고 본문으로 이동
+            event.preventDefault()
+            contentRef.current?.focus()
         } else if (event.key === 'Escape' && !dirty) {
             cancel()
         }
