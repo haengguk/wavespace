@@ -732,6 +732,67 @@ describe('SongDetailPage 별점 필터', () => {
         expect(screen.queryByText('늦은 4점 리뷰')).not.toBeInTheDocument()
         expect(screen.getByText('3점 리뷰')).toBeInTheDocument()
     })
+
+    const heading = (name) => screen.findByRole('heading', { level: 2, name })
+
+    it('고른 별점은 주소에 남아 그대로 열리고, 바꾸거나 풀어도 닫으면 첫 화면으로 한 번에 돌아감', async () => {
+        mockReviewPages((sort, pageNumber, rating) => page([pageReview(31, `${rating ?? '모든'} 별점 리뷰`)], true), SPLIT_RATINGS)
+        const { events, getLocation } = renderSong()
+
+        await events.click(await screen.findByRole('button', { name: '4점 10명' }))
+        expect(await screen.findByText('4 별점 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews&rating=4')
+
+        await events.click(screen.getByRole('button', { name: '3점 15명' }))
+        expect(await screen.findByText('3 별점 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews&rating=3')
+
+        await events.click(screen.getByRole('button', { name: '3점 필터 해제' }))
+        expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews')
+
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
+        expect(await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })).toBeInTheDocument()
+        expect(getLocation().search).toBe('')
+    })
+
+    it('쓸 수 없는 별점 주소는 전체 리뷰로 엶', async () => {
+        mockReviewPages((sort, pageNumber, rating) => page([pageReview(31, `${rating ?? '모든'} 별점 리뷰`)], true), SPLIT_RATINGS)
+        renderSong({ route: '/songs/1001?tab=reviews&rating=4.3' })
+
+        expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
+        expect(await heading('리뷰 25')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /필터 해제/ })).toBeNull()
+    })
+
+    it('별점 주소로 바로 들어와 필터를 풀어도 뒤로 단추는 음악으로 가고, 닫으면 tab과 rating을 모두 뺌', async () => {
+        mockReviewPages(() => page([pageReview(31, '리뷰')], true), SPLIT_RATINGS)
+        const first = renderSong({ route: '/songs/1001?tab=reviews&rating=4' })
+        await first.events.click(await screen.findByRole('button', { name: '곡 정보 보기' }))
+        await waitFor(() => expect(first.getLocation().search).toBe(''))
+        first.unmount()
+
+        const { events, getLocation } = renderSong({ route: '/songs/1001?tab=reviews&rating=4' })
+        await events.click(await screen.findByRole('button', { name: '4점 필터 해제' }))
+        await events.click(await screen.findByRole('button', { name: '음악' }))
+        expect(getLocation().pathname).toBe('/songs')
+    })
+
+    it('필터를 건 채 로그인하러 가면 돌아올 주소에 별점 필터가 남고, 이어 할 평가 별점과 섞이지 않음', async () => {
+        mockReviewPages((sort, pageNumber, rating) => page([pageReview(31, `${rating ?? '모든'} 별점 리뷰`)], true), SPLIT_RATINGS)
+        const guest = renderSong({ route: '/songs/1001?tab=reviews&rating=4' })
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await guest.events.click(within(ratingGroup).getByRole('radio', { name: '2.5점' }))
+        expect(guest.getLocation().state.from).toMatchObject({ pathname: '/songs/1001', search: '?tab=reviews&rating=4' })
+        expect(guest.getLocation().state.resume.rating).toBe(2.5)
+        guest.unmount()
+
+        const { getLocation } = renderSong({ route: '/songs/1001?tab=reviews&rating=4&rate=2.5', user: { id: 1, username: 'me' } })
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByRole('radio', { name: '2.5점' })).toBeChecked()
+        await waitFor(() => expect(getLocation().search).toBe('?tab=reviews&rating=4'))
+        expect(screen.getByText('4 별점 리뷰')).toBeInTheDocument()
+    })
 })
 
 describe('SongDetailPage 상태 조회 분리', () => {

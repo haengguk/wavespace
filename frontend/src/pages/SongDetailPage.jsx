@@ -17,6 +17,7 @@ import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useBodyStart from '../components/song/useBodyStart'
+import useRatingFilter from '../components/song/useRatingFilter'
 import useReviewsFocus from '../components/song/useReviewsFocus'
 import SongPostsCard from '../components/song/SongPostsCard'
 import SongVideo from '../components/song/SongVideo'
@@ -173,9 +174,9 @@ export default function SongDetailPage() {
     const [likeCount, setLikeCount] = useState(location.state?.track?.likeCount || 0)
     const [videoId, setVideoId] = useState(null)
     const [reviewSort, setReviewSort] = useState('latest')
-    const [ratingFilter, setRatingFilter] = useState(null)
+    const [ratingFilter, setRatingFilter] = useRatingFilter()
     // 리뷰 탭은 열 때 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
-    // 별점 필터는 서버가 거르므로 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
+    // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
     // 리뷰 탭과 인기 리뷰는 글이 있는 것만(hasText). 별점만 남긴 평가는 분포와 평가 수에만 모임
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
     const reviewList = usePagedList(resolvedSongId && tab === 'reviews' ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
@@ -204,13 +205,11 @@ export default function SongDetailPage() {
     // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
     // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
     const openReviews = (rating = null) => {
-        setRatingFilter(rating)
         rememberOpener(rating == null ? '인기 리뷰 모두 보기' : `${formatRating(rating)}점 `)
         alignBody()
-        setSearchParams({ tab: 'reviews' }, { state: { fromDetail: scrollKeyOf(location) } })
+        setSearchParams({ tab: 'reviews', ...(rating != null && { rating }) }, { state: { fromDetail: scrollKeyOf(location) } })
     }
     const closeReviews = () => {
-        setRatingFilter(null)
         // 주소로 바로 들어왔으면 돌아갈 기록이 없어 지금 기록을 바꿈
         if (location.state?.fromDetail) {
             alignReturn(location.state.fromDetail)
@@ -715,9 +714,10 @@ export default function SongDetailPage() {
         }
     }
 
+    const direct = location.key === 'default' || Boolean(location.state?.direct)
     const goBack = () => {
         // 외부에서 바로 들어온 경우에는 되돌아갈 기록이 없어 곡 목록으로 이동
-        if (location.key === 'default') {
+        if (direct) {
             navigate('/songs')
         } else {
             navigate(-1)
@@ -726,7 +726,7 @@ export default function SongDetailPage() {
     const backButton = (
         <BackButton
             onClick={goBack}
-            label={location.state?.backLabel || (location.key === 'default' ? '음악' : '뒤로')}
+            label={location.state?.backLabel || (direct ? '음악' : '뒤로')}
         />
     )
 

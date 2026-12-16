@@ -411,6 +411,30 @@ describe('AlbumDetailPage 별점 필터', () => {
             '/api/albums/2001/reviews?hasText=true&sort=createdAt page=0',
         ])
     })
+
+    it('고른 별점은 주소에 남아 그대로 열리고, 바꾸거나 풀어도 닫으면 첫 화면으로 한 번에 돌아감', async () => {
+        mockFilteredReviews((rating) => ({ content: [albumReview(60, `${rating ?? '모든'} 별점 리뷰`, 3.5)], last: true }))
+        const direct = renderAlbum({ route: '/albums/2001?tab=reviews&rating=4.5' })
+        expect(await screen.findByText('4.5 별점 리뷰')).toBeInTheDocument()
+        await direct.events.click(screen.getByRole('button', { name: '4.5점 필터 해제' }))
+        expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
+        await direct.events.click(screen.getByRole('button', { name: '음악' }))
+        expect(direct.getLocation().pathname).toBe('/songs')
+        direct.unmount()
+
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => (url === '/api/albums/2001/ratings'
+            ? Promise.resolve({ data: { reviewCount: 14, writtenReviewCount: 3, averageRating: 3.8, distribution: [{ rating: 4.5, count: 2 }, { rating: 3.5, count: 12 }] } })
+            : fallback(url, config)))
+        const { events, getLocation } = renderAlbum()
+        await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
+        expect(getLocation().search).toBe('?tab=reviews&rating=4.5')
+        await events.click(await screen.findByRole('button', { name: '3.5점 12명' }))
+        expect(getLocation().search).toBe('?tab=reviews&rating=3.5')
+        await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
+        expect(await screen.findByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
+        expect(getLocation().search).toBe('')
+    })
 })
 
 describe('AlbumDetailPage 오류·없음 상태', () => {

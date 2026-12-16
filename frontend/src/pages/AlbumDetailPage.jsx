@@ -47,6 +47,7 @@ import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useBodyStart from '../components/song/useBodyStart'
+import useRatingFilter from '../components/song/useRatingFilter'
 import useReviewsFocus from '../components/song/useReviewsFocus'
 import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
@@ -113,10 +114,10 @@ export default function AlbumDetailPage() {
     const ratings = useApiData(`/api/albums/${itunesCollectionId}/ratings`)
     const status = useApiData(user ? `/api/albums/${itunesCollectionId}/status` : null)
     const [reviewSort, setReviewSort] = useState('createdAt')
-    const [ratingFilter, setRatingFilter] = useState(null)
+    const [ratingFilter, setRatingFilter] = useRatingFilter()
     const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?hasText=true&sort=likeCount`, POPULAR_POOL)
     const popularReviews = popular.items.filter(hasReviewText).slice(0, POPULAR_COUNT)
-    // 별점 필터는 서버가 거르므로 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
+    // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
     const list = usePagedList(tab === 'reviews' ? `/api/albums/${itunesCollectionId}/reviews?hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
 
@@ -169,13 +170,11 @@ export default function AlbumDetailPage() {
     // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
     // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
     const openReviews = (rating = null) => {
-        setRatingFilter(rating)
         rememberOpener(rating == null ? '인기 리뷰 모두 보기' : `${formatRating(rating)}점 `)
         alignBody()
-        setSearchParams({ tab: 'reviews' }, { state: { fromDetail: scrollKeyOf(location) } })
+        setSearchParams({ tab: 'reviews', ...(rating != null && { rating }) }, { state: { fromDetail: scrollKeyOf(location) } })
     }
     const closeReviews = () => {
-        setRatingFilter(null)
         // 주소로 바로 들어왔으면 돌아갈 기록이 없어 지금 기록을 바꿈
         if (location.state?.fromDetail) {
             alignReturn(location.state.fromDetail)
@@ -186,9 +185,10 @@ export default function AlbumDetailPage() {
         }
     }
 
+    const direct = location.key === 'default' || Boolean(location.state?.direct)
     const goBack = () => {
         // 외부에서 바로 들어온 경우 되돌아갈 기록이 없으므로 음악 찾기로 이동
-        if (location.key === 'default') {
+        if (direct) {
             navigate('/songs')
         } else {
             navigate(-1)
@@ -372,7 +372,7 @@ export default function AlbumDetailPage() {
         }
     }
 
-    const backButton = <BackButton onClick={goBack} label={location.key === 'default' ? '음악' : '뒤로'} />
+    const backButton = <BackButton onClick={goBack} label={direct ? '음악' : '뒤로'} />
 
     if (album.state === 'loading' && !data) {
         return <DetailSkeleton label="앨범 정보" top={backButton} />
