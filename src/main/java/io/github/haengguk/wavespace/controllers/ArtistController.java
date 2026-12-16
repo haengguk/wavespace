@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.controllers;
 import io.github.haengguk.wavespace.dto.ArtistProfileResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistReviewRequestDto;
+import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSongsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistStatsResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto;
@@ -10,6 +11,7 @@ import io.github.haengguk.wavespace.dto.ReviewResponseDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
 import io.github.haengguk.wavespace.security.AuthUser;
+import io.github.haengguk.wavespace.services.ArtistSearchService;
 import io.github.haengguk.wavespace.services.ArtistSimilarService;
 import io.github.haengguk.wavespace.services.ArtistSongService;
 import io.github.haengguk.wavespace.services.MusicSearchService;
@@ -39,15 +41,23 @@ public class ArtistController {
     private final ReviewService reviewService;
     private final ArtistSimilarService artistSimilarService;
     private final ArtistSongService artistSongService;
+    private final ArtistSearchService artistSearchService;
 
     public ArtistController(MusicSearchService musicSearchService, SongService songService,
             ReviewService reviewService, ArtistSimilarService artistSimilarService,
-            ArtistSongService artistSongService) {
+            ArtistSongService artistSongService, ArtistSearchService artistSearchService) {
         this.musicSearchService = musicSearchService;
         this.songService = songService;
         this.reviewService = reviewService;
         this.artistSimilarService = artistSimilarService;
         this.artistSongService = artistSongService;
+        this.artistSearchService = artistSearchService;
+    }
+
+    // 부분 일치가 아니라 이름이 정확히 같은 아티스트만. 없으면 빈 목록
+    @GetMapping("/search")
+    public List<ArtistSearchResponseDto> searchArtists(@RequestParam(value = "q", required = false) String query) {
+        return artistSearchService.findByExactName(query);
     }
 
     @GetMapping("/{artistName}/profile")

@@ -15,7 +15,7 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-// 공연 출연진 매칭용 아티스트 이름
+// 공연 출연진 매칭과 아티스트 이름 검색에 쓰는 이름
 @Entity
 @Getter
 @NoArgsConstructor

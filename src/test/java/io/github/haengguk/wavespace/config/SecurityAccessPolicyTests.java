@@ -39,6 +39,7 @@ import io.github.haengguk.wavespace.controllers.PostCommentController;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSetlistsResponseDto;
+import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSongsResponseDto;
 import io.github.haengguk.wavespace.dto.ConcertPageResponseDto;
 import io.github.haengguk.wavespace.dto.ConcertSetlistsResponseDto;
@@ -110,6 +111,7 @@ import io.github.haengguk.wavespace.services.NotificationInboxService;
 import io.github.haengguk.wavespace.services.ProfilePickService;
 import io.github.haengguk.wavespace.services.RankingService;
 import io.github.haengguk.wavespace.services.ReviewCommentService;
+import io.github.haengguk.wavespace.services.ArtistSearchService;
 import io.github.haengguk.wavespace.services.ArtistSimilarService;
 import io.github.haengguk.wavespace.services.ArtistSongService;
 import io.github.haengguk.wavespace.services.ReviewService;
@@ -227,6 +229,8 @@ class SecurityAccessPolicyTests {
     private ArtistSimilarService artistSimilarService;
     @MockitoBean
     private ArtistSongService artistSongService;
+    @MockitoBean
+    private ArtistSearchService artistSearchService;
     @MockitoBean
     private ReviewCommentService reviewCommentService;
     @MockitoBean
@@ -421,6 +425,16 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(get("/api/artists/{itunesArtistId}/songs", 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.artistName").value("oasis"));
+    }
+
+    @Test
+    void 비로그인_사용자도_이름으로_아티스트를_찾을_수_있다() throws Exception {
+        when(artistSearchService.findByExactName("아이유"))
+                .thenReturn(List.of(new ArtistSearchResponseDto("IU", 409076743L)));
+
+        mockMvc.perform(get("/api/artists/search").param("q", "아이유"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].itunesArtistId").value(409076743L));
     }
 
     @Test
