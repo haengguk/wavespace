@@ -1,14 +1,16 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { PlayerContext } from '../../context/playerState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
+import { logError } from '../../utils/logError'
 import QuickReviewDialog from './QuickReviewDialog'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }))
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
+vi.mock('../../utils/logError', () => ({ logError: vi.fn() }))
 
 const EMPTY = { albums: [], songs: [], error: false, stale: false }
 const USER = { id: 1, username: 'me' }
@@ -79,14 +81,27 @@ describe('QuickReviewDialog 검색 전 목록', () => {
         useSearchResults.mockReset()
         useSearchResults.mockReturnValue(EMPTY)
         api.get.mockReset()
+        logError.mockReset()
     })
+
+    // 응답 시점을 테스트가 정하는 조회. 취소하면 axios처럼 거절
+    const deferAll = () => {
+        const settle = {}
+        api.get.mockImplementation((url, { signal }) => new Promise((resolve, reject) => {
+            settle[url.split('?')[0]] = { resolve: (content) => resolve({ data: { content } }), reject }
+            signal.addEventListener('abort', () => reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })))
+        }))
+        return settle
+    }
+    const signalOf = (path) => api.get.mock.calls.find(([url]) => url.startsWith(path))[1].signal
+    const popularSong = { id: 50, itunesTrackId: 500, title: '인기', artist: '가수', imageUrl: null }
 
     const rows = async (title) => {
         const group = await screen.findByRole('region', { name: title })
         return within(group).getAllByRole('listitem').map((row) => row.textContent)
     }
 
-    it('최근 들은 것 가운데 평가하지 않은 곡·앨범을 겹치지 않게 다섯 개까지 보이고 다음 묶음은 요청하지 않음', async () => {
+    it('최근 들은 것 가운데 평가하지 않은 곡·앨범을 겹치지 않게 다섯 개까지 보임', async () => {
         serve({
             [LISTENS]: {
                 content: [
@@ -98,8 +113,45 @@ describe('QuickReviewDialog 검색 전 목록', () => {
         open()
 
         expect(await rows('최근 들은 곡·앨범')).toEqual(['하나곡 · 가수', '셋앨범 · 가수', '넷곡 · 가수', '다섯곡 · 가수', '여섯곡 · 가수'])
-        expect(requested()).toEqual([LISTENS])
         expect(screen.queryByRole('link')).toBeNull()
+    })
+
+    it('세 묶음을 함께 요청하고, 앞 묶음에 결과가 있으면 뒤를 기다리지 않고 남은 요청을 취소', async () => {
+        const settle = deferAll()
+        open()
+        expect(requested()).toEqual([LISTENS, LATER, POPULAR])
+
+        settle[LISTENS].resolve([listen(song(1, '하나'))])
+        expect(await rows('최근 들은 곡·앨범')).toEqual(['하나곡 · 가수'])
+        expect(signalOf(LATER).aborted).toBe(true)
+        expect(signalOf(POPULAR).aborted).toBe(true)
+        expect(logError).not.toHaveBeenCalled()
+    })
+
+    it('뒤 묶음이 먼저 와도 앞 묶음이 정해질 때까지 골격을 두고 한 번만 그림', async () => {
+        const settle = deferAll()
+        open()
+
+        await act(async () => settle[POPULAR].resolve([popularSong]))
+        await act(async () => settle[LATER].reject(new Error('Network Error')))
+        expect(screen.queryByRole('listitem')).toBeNull()
+        expect(document.querySelector('[aria-busy="true"]')).not.toBeNull()
+
+        await act(async () => settle[LISTENS].resolve([listen(song(1, '하나'))]))
+        expect(await rows('최근 들은 곡·앨범')).toEqual(['하나곡 · 가수'])
+        expect(screen.queryByRole('region', { name: '지금 인기 곡' })).toBeNull()
+        // 쓰지 않은 묶음의 실패는 기록하지 않음
+        expect(logError).not.toHaveBeenCalled()
+    })
+
+    it('받는 중에 창이 사라지면 세 요청을 모두 취소하고 기록을 남기지 않음', async () => {
+        deferAll()
+        const { unmount } = open()
+        unmount()
+        await act(async () => {})
+
+        for (const path of [LISTENS, LATER, POPULAR]) expect(signalOf(path).aborted).toBe(true)
+        expect(logError).not.toHaveBeenCalled()
     })
 
     it('들은 기록이 모두 평가한 것이면 나중에 듣기에서 아티스트를 빼고 보임', async () => {
@@ -110,19 +162,20 @@ describe('QuickReviewDialog 검색 전 목록', () => {
         open()
 
         expect(await rows('나중에 듣기에 담은 곡·앨범')).toEqual(['담은 앨범앨범 · 가수'])
-        expect(requested()).toEqual([LISTENS, LATER])
     })
 
     it('앞 묶음이 실패하거나 비면 조용히 평가하지 않은 인기 곡으로', async () => {
         serve({
             [LISTENS]: new Error('Network Error'),
             [LATER]: { content: [] },
-            [POPULAR]: { content: [{ id: 50, itunesTrackId: 500, title: '인기', artist: '가수', imageUrl: null }] },
+            [POPULAR]: { content: [popularSong] },
         })
         open()
 
         expect(await rows('지금 인기 곡')).toEqual(['인기곡 · 가수'])
         expect(api.get.mock.calls.at(-1)[0]).toContain('excludeReviewed=true')
+        expect(logError).toHaveBeenCalledTimes(1)
+        expect(logError).toHaveBeenCalledWith(expect.stringContaining('최근 들은 곡·앨범'), expect.any(Error))
         expect(screen.queryByRole('alert')).toBeNull()
     })
 
@@ -233,7 +286,7 @@ describe('QuickReviewDialog 지금 보거나 듣는 것', () => {
         expect(groups()).toEqual([['지금 듣는 곡', '듣는 곡곡 · 가수']])
         await settled()
         expect(groups()).toEqual([['지금 듣는 곡', '듣는 곡곡 · 가수'], ['최근 들은 곡·앨범', '둘곡 · 가수']])
-        expect(requested()).toEqual([LISTENS])
+        expect(requested()).toEqual([LISTENS, LATER, POPULAR])
 
         await events.click(screen.getByRole('button', { name: /^듣는 곡/ }))
         expect(await screen.findByRole('dialog', { name: '평가 수정' })).toBeInTheDocument()

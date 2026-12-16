@@ -63,17 +63,26 @@ const SOURCES = [
 
 const uniqueByKey = (options) => [...new Map(options.map((option) => [option.key, option])).values()]
 
+const loadOptions = async (source, userId, signal) => {
+    // 창 안에 자체 로딩 표시가 있어 화면 로딩 표시(background)에서 제외
+    const { data } = await api.get(source.url(userId), { signal, background: true })
+    return uniqueByKey(source.read(data.content)).slice(0, MAX_SUGGESTIONS)
+}
+
+// 모두 함께 요청하고 확인은 우선순위대로. 뒤 묶음이 먼저 와도 앞 묶음이 정해지기 전에는 쓰지 않아 보인 목록이 바뀌지 않음
 async function loadSuggestions(userId, signal) {
-    for (const source of SOURCES) {
-        try {
-            // 창 안에 자체 로딩 표시가 있어 화면 로딩 표시(background)에서 제외
-            const { data } = await api.get(source.url(userId), { signal, background: true })
-            const options = uniqueByKey(source.read(data.content)).slice(0, MAX_SUGGESTIONS)
-            if (options.length > 0) return { loading: false, title: source.title, options }
-        } catch (error) {
+    // 확인하기 전에 실패하거나 끝내 쓰지 않는 요청도 있어 거절을 값으로 바꿔 둠
+    const requests = SOURCES.map((source) => loadOptions(source, userId, signal).then(
+        (options) => ({ title: source.title, options }),
+        (error) => ({ title: source.title, options: [], error }),
+    ))
+    for (const request of requests) {
+        const { title, options, error } = await request
+        if (error) {
             if (isCanceled(error, signal)) return NONE
-            logError(`Review suggestions failed: ${source.title}`, error)
+            logError(`Review suggestions failed: ${title}`, error)
         }
+        if (options.length > 0) return { loading: false, title, options }
     }
     return NONE
 }
@@ -86,7 +95,10 @@ export function useReviewSuggestions(userId) {
         if (!userId) return undefined
         const controller = new AbortController()
         loadSuggestions(userId, controller.signal).then((next) => {
-            if (!controller.signal.aborted) setSuggestions(next)
+            if (controller.signal.aborted) return
+            setSuggestions(next)
+            // 고르고 남은 요청. 바로 이어질 검색 요청과 연결을 다투지 않도록 취소
+            controller.abort()
         })
         return () => controller.abort()
     }, [userId])
