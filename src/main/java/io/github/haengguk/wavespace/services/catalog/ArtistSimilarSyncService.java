@@ -89,6 +89,12 @@ public class ArtistSimilarSyncService {
         };
     }
 
+    // 아직 모으지 않았거나 곡 풀 확장이 아는 MBID로만 이어, 한 번 더 모으면 연결이 늘 수 있는 아티스트
+    public boolean isUnfinished(Artist artist) {
+        return canCollect() && (artist.getSimilarStatus() == ArtistImageStatus.PENDING
+                || (artist.getSimilarStatus() == ArtistImageStatus.FOUND && artist.getSimilarLinkedAt() == null));
+    }
+
     // ListenBrainz 실패는 기존 목록을 두고 false. MBID가 없다고 확인된 아티스트는 호출 없이 NONE
     @Transactional(propagation = Propagation.NEVER)
     public boolean syncArtist(Long artistId) {

@@ -11,7 +11,6 @@ import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Artist;
-import io.github.haengguk.wavespace.models.ArtistImageStatus;
 import io.github.haengguk.wavespace.models.DigFamiliarity;
 import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSessionStatus;
@@ -391,7 +390,7 @@ public class DigSessionService {
         // 시드 자신의 수집 사슬(레이블·MBID·비슷한 아티스트와 그 대표곡)이 남았으면 기다릴 만함. 같은 레이블 이웃의 대표곡은
         // 대체 출처라 모으기만 하고 기다리게 하지 않음
         boolean seedCollecting = similar.pending()
-                || (seed.getSimilarStatus() == ArtistImageStatus.PENDING && similarSync.canCollect())
+                || similarSync.isUnfinished(seed)
                 || seed.getLabelsCheckedAt() == null;
         if (seedCollecting || labelMates.pending()) {
             List<Long> neighbors = new ArrayList<>(similar.pendingNeighborIds());

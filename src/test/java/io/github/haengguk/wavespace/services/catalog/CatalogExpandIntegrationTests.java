@@ -582,6 +582,7 @@ class CatalogExpandIntegrationTests {
         Artist linked = artistRepository.findByItunesArtistId(1L).orElseThrow();
         assertThat(linked.getSimilarCheckedAt()).isNotNull();
         assertThat(linked.getSimilarLinkedAt()).isNull();
+        assertThat(similarSync.isUnfinished(linked)).isTrue();
         verify(musicBrainzClient, never()).findAppleMusicArtistIds(anyString());
 
         digTrackSync.collectInBackground(1L, "가수", () -> false);
@@ -590,6 +591,7 @@ class CatalogExpandIntegrationTests {
         Artist relinked = artistRepository.findByItunesArtistId(1L).orElseThrow();
         assertThat(relinked.getSimilarLinkedAt()).isNotNull();
         assertThat(similarSync.needsCollection(relinked, LocalDateTime.now())).isFalse();
+        assertThat(similarSync.isUnfinished(relinked)).isFalse();
         verify(listenBrainzClient, times(2)).findSimilarArtists(mbid);
     }
 

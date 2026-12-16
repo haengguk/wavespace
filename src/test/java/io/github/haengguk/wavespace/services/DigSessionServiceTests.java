@@ -6,26 +6,37 @@ import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
 import io.github.haengguk.wavespace.dto.DigReasonDto.ArtistRef;
 import io.github.haengguk.wavespace.dto.DigReasonDto.LabelRef;
+import io.github.haengguk.wavespace.dto.DigSessionResponseDto;
+import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
+import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.DigSeedKind;
+import io.github.haengguk.wavespace.models.DigSessionStatus;
 import io.github.haengguk.wavespace.models.DigSource;
+import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SongRef;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.Candidate;
+import io.github.haengguk.wavespace.services.DigCandidateFinder.SeedArtistCandidates;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.SeedSet;
 import io.github.haengguk.wavespace.services.DigSessionService.Pick;
+import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -202,6 +213,39 @@ class DigSessionServiceTests {
         // 다른 곡으로 자리가 차면 쉬는 아티스트는 쓰이지 않음
         assertThat(songs(pickWeekly(preferences(4, 2), 8))).doesNotContain(300L, 301L).hasSize(8);
         assertThat(songs(pickWeekly(preferences(4, 2), 9))).contains(300L).doesNotContain(301L).hasSize(9);
+    }
+
+    // 곡 풀 확장이 아는 MBID로만 이은 시드도 한 번 더 모으면 연결이 늘 수 있음
+    @ParameterizedTest
+    @CsvSource({"true,PREPARING,1", "false,READY,0"})
+    void 아티스트_시드의_연결이_덜_끝났으면_즉시_수집을_요청하고_모자란_동안_PREPARING이다(boolean unfinished,
+            DigSessionStatus status, int requests) {
+        Artist seed = new Artist(1L, "시드");
+        ReflectionTestUtils.setField(seed, "labelsCheckedAt", LocalDateTime.of(2026, 12, 1, 0, 0));
+        ArtistRepository artistRepository = mock(ArtistRepository.class);
+        when(artistRepository.findByItunesArtistId(1L)).thenReturn(Optional.of(seed));
+        ArtistSimilarSyncService similarSync = mock(ArtistSimilarSyncService.class);
+        when(similarSync.isUnfinished(seed)).thenReturn(unfinished);
+        ArtistDigTrackOnDemandService onDemand = mock(ArtistDigTrackOnDemandService.class);
+        when(finder.seedArtist(any(), any(), anyDouble())).thenReturn(
+                new SeedArtistCandidates(seeded(100, 2, DigSeedKind.SEED), false, List.of()));
+        when(finder.seedLabelMates(any(), any(), anyDouble(), any(), any())).thenReturn(
+                new SeedArtistCandidates(List.of(), false, List.of()));
+        SongRepository songRepository = mock(SongRepository.class);
+        Song song = new Song();
+        song.setId(100L);
+        song.setItunesTrackId(100L);
+        when(songRepository.findAllById(any())).thenReturn(List.of(song));
+        PreviewService previewService = mock(PreviewService.class);
+        when(previewService.songPreviews(anyList())).thenReturn(new SongPreviews(Map.of(100L,
+                new PreviewTrackResponseDto(100L, null, null, null, "preview")), false));
+
+        DigSessionResponseDto session = new DigSessionService(finder, songRepository, artistRepository, previewService,
+                onDemand, similarSync, properties, preferences(4, 2), CLOCK).getSeedSession(USER_ID, 1L, 12);
+
+        assertThat(session.status()).isEqualTo(status);
+        assertThat(session.cards()).hasSize(1);
+        verify(onDemand, times(requests)).request(1L, "시드", List.of());
     }
 
     private List<Pick> pickWeekly(DigPreferenceProperties preferences) {
