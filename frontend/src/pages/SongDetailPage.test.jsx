@@ -279,6 +279,16 @@ const SPLIT_RATINGS = {
     },
 }
 
+function HistoryButtons() {
+    const navigate = useNavigate()
+    return (
+        <>
+            <button type="button" onClick={() => navigate(-1)}>브라우저 뒤로</button>
+            <button type="button" onClick={() => navigate(1)}>브라우저 앞으로</button>
+        </>
+    )
+}
+
 describe('SongDetailPage 리뷰 화면 전환 시 스크롤', () => {
     let scroll
 
@@ -291,14 +301,9 @@ describe('SongDetailPage 리뷰 화면 전환 시 스크롤', () => {
 
     afterEach(() => scroll.restore())
 
-    function BrowserBack() {
-        const navigate = useNavigate()
-        return <button type="button" onClick={() => navigate(-1)}>브라우저 뒤로</button>
-    }
-
     const renderAt = async (y, route = '/songs/1001') => {
         mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
-        const { events } = renderWithProviders(<><ScrollManager /><SongDetailPage /><BrowserBack /></>, { route, path: '/songs/:itunesTrackId' })
+        const { events } = renderWithProviders(<><ScrollManager /><SongDetailPage /><HistoryButtons /></>, { route, path: '/songs/:itunesTrackId' })
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
         const more = route.includes('tab=reviews') ? null : await screen.findByRole('button', { name: '인기 리뷰 모두 보기' })
         act(() => window.scrollTo(0, y))
@@ -410,6 +415,34 @@ describe('SongDetailPage 리뷰 화면', () => {
         await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
         expect(await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })).toBeInTheDocument()
         expect(getLocation().search).toBe('')
+    })
+
+    it('리뷰 화면을 열면 제목에, 닫거나 뒤로 가면 열었던 단추나 막대에 초점', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true), SPLIT_RATINGS)
+        const { events } = renderWithProviders(<><SongDetailPage /><HistoryButtons /></>, { route: '/songs/1001', path: '/songs/:itunesTrackId' })
+        await openReviews(events)
+        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 25' })).toHaveFocus()
+
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: '인기 리뷰 모두 보기' })).toHaveFocus())
+
+        await events.click(screen.getByRole('button', { name: '4점 10명' }))
+        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 25' })).toHaveFocus()
+        await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: '4점 10명' })).toHaveFocus())
+
+        await events.click(screen.getByRole('button', { name: '브라우저 앞으로' }))
+        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 25' })).toHaveFocus()
+    })
+
+    it('주소로 바로 들어온 리뷰 화면은 초점을 옮기지 않고, 나갈 때는 평가 및 리뷰 제목에 초점', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderSong({ route: '/songs/1001?tab=reviews' })
+        expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
+        expect(document.body).toHaveFocus()
+
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
+        await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: '평가 및 리뷰' })).toHaveFocus())
     })
 
     it('리뷰 화면에서 로그인하러 가면 첫 화면에서 열었다는 표시는 넘기지 않음', async () => {

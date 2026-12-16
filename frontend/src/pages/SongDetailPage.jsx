@@ -16,6 +16,7 @@ import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../co
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useBodyStart from '../components/song/useBodyStart'
+import useReviewsFocus from '../components/song/useReviewsFocus'
 import SongPostsCard from '../components/song/SongPostsCard'
 import SongVideo from '../components/song/SongVideo'
 import AddToListDialog from '../components/lists/AddToListDialog'
@@ -197,10 +198,12 @@ export default function SongDetailPage() {
     const album = useApiData(albumLink ? `/api/albums/${collectionId}` : null)
 
     const { bodyStartRef, alignBody, alignReturn } = useBodyStart(tab)
+    const rememberOpener = useReviewsFocus(tab, bodyStartRef)
     // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
     // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
     const openReviews = (rating = null) => {
         setRatingFilter(rating)
+        rememberOpener(rating == null ? '인기 리뷰 모두 보기' : `${formatRating(rating)}점 `)
         alignBody()
         setSearchParams({ tab: 'reviews' }, { state: { fromDetail: scrollKeyOf(location) } })
     }

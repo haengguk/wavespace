@@ -109,6 +109,16 @@ describe('AlbumDetailPage', () => {
         }
     })
 
+    it('리뷰 화면을 열면 제목에, 닫으면 눌렀던 막대에 초점', async () => {
+        mockAlbumApi()
+        const { events } = renderAlbum()
+
+        await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
+        expect(await screen.findByRole('heading', { level: 2, name: '리뷰 2' })).toHaveFocus()
+        await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: '4.5점 2명' })).toHaveFocus())
+    })
+
     it("글 있는 리뷰가 있을 때만 '인기 리뷰'와 '모두 보기'를 카드 위에 둠", async () => {
         const written = { id: 9, rating: 4.5, headline: '새벽에 듣는 앨범', comment: '', username: 'lofi_cat', likeCount: 2, liked: false, createdAt: '2026-12-01T10:00:00' }
         mockAlbumApi()
