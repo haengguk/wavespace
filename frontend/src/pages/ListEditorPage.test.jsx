@@ -152,6 +152,94 @@ describe('ListEditorPage 항목 저장', () => {
     })
 })
 
+describe('ListEditorPage 빈 양식', () => {
+    const MUSIC_MISSING = '음악을 담아 주세요.'
+    const TITLE_MISSING = '제목을 입력해 주세요.'
+
+    beforeEach(() => {
+        api.post.mockReset()
+    })
+
+    const renderEditor = () => renderWithProviders(<ListEditorPage />, {
+        route: '/lists/new',
+        path: '/lists/new',
+        user: { id: 1, username: 'me' },
+    })
+    const addButton = () => screen.getByRole('button', { name: /이 리스트에 음악 담기/ })
+    const titleBox = () => screen.getByRole('textbox', { name: /제목/ })
+    const pickMusic = async (events) => {
+        await events.click(addButton())
+        await events.click(screen.getByRole('button', { name: '고른 음악 담기' }))
+    }
+
+    it('담은 음악이 없어도 만들기 단추는 켜져 있음', () => {
+        renderEditor()
+
+        expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '리스트 만들기' })).toBeEnabled()
+    })
+
+    it('음악 없이 누르면 보내지 않고 음악 탭으로 옮겨 담기 칸에서 이유를 알림', async () => {
+        const { events } = renderEditor()
+        await events.click(screen.getByRole('tab', { name: '정보' }))
+        await events.type(titleBox(), '겨울 노래')
+
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+
+        expect(screen.getByRole('tab', { name: '음악' })).toHaveAttribute('aria-selected', 'true')
+        await waitFor(() => expect(addButton()).toHaveFocus())
+        expect(addButton()).toHaveAccessibleDescription(MUSIC_MISSING)
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(MUSIC_MISSING)
+        expect(alert.closest('[data-scroll-inset="list-bar"]')).not.toBeNull()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('둘 다 비었으면 음악부터 알리고, 담은 뒤 다시 누르면 제목으로 옮김', async () => {
+        const { events } = renderEditor()
+
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+        await waitFor(() => expect(addButton()).toHaveFocus())
+        expect(screen.getByText(MUSIC_MISSING)).toBeInTheDocument()
+
+        await pickMusic(events)
+        expect(screen.queryByText(MUSIC_MISSING)).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+        expect(screen.getByRole('tab', { name: '정보' })).toHaveAttribute('aria-selected', 'true')
+        await waitFor(() => expect(titleBox()).toHaveFocus())
+        expect(titleBox()).toHaveAccessibleDescription(TITLE_MISSING)
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('담았던 음악을 모두 빼도 다시 누르기 전에는 알리지 않음', async () => {
+        const { events } = renderEditor()
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+        await pickMusic(events)
+
+        for (const { title } of PICKED) await events.click(screen.getByRole('button', { name: `${title} 빼기` }))
+
+        expect(screen.getByText('리스트가 비어 있습니다')).toBeInTheDocument()
+        expect(screen.queryByText(MUSIC_MISSING)).toBeNull()
+    })
+
+    it('1024px 이상은 저장 단추 위에서 알림', async () => {
+        setMediaMatches('(min-width: 1024px)', true)
+        const { events } = renderEditor()
+        await events.type(titleBox(), '겨울 노래')
+        const submit = screen.getByRole('button', { name: '리스트 만들기' })
+
+        await events.click(submit)
+
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(MUSIC_MISSING)
+        expect(alert.nextElementSibling).toBe(submit)
+        expect(screen.getByText('리스트가 비어 있습니다')).toHaveClass('text-mb-danger')
+        await waitFor(() => expect(addButton()).toHaveFocus())
+        expect(api.post).not.toHaveBeenCalled()
+    })
+})
+
 describe('ListEditorPage 저장 실패 안내', () => {
     const LIST = {
         id: 5,
