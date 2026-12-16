@@ -114,7 +114,7 @@ describe('AlbumDetailPage', () => {
         const { events } = renderAlbum()
 
         await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
-        expect(await screen.findByRole('heading', { level: 2, name: 'Parachutes 리뷰 2' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Parachutes 4.5점 리뷰 0' })).toHaveFocus()
         await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
         await waitFor(() => expect(screen.getByRole('button', { name: '4.5점 2명' })).toHaveFocus())
     })
@@ -422,6 +422,19 @@ describe('AlbumDetailPage 별점 필터', () => {
         expect(document.title).toBe('Parachutes 리뷰 · Wavespace')
         await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
         await waitFor(() => expect(document.title).toBe('Parachutes - EP · Coldplay · Wavespace'))
+    })
+
+    it('필터 중 제목의 수는 분포의 인원이 아니라 끝까지 받은 글 리뷰 수이고, 다 받기 전에는 수를 뺌', async () => {
+        mockFilteredReviews((rating, pageNumber) => (pageNumber === 0
+            ? { content: [albumReview(71, '첫 리뷰', 3.5), albumReview(70, '둘째 리뷰', 3.5)], last: false }
+            : { content: [albumReview(69, '셋째 리뷰', 3.5)], last: true }))
+        const { events } = renderAlbum({ route: '/albums/2001?tab=reviews&rating=3.5' })
+
+        expect(await screen.findByText('첫 리뷰')).toBeInTheDocument()
+        expect(await heading('Parachutes 3.5점 리뷰')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await heading('Parachutes 3.5점 리뷰 3')).toBeInTheDocument()
+        expect(screen.getByText('3.5점을 준 사람은 12명입니다.')).toBeInTheDocument()
     })
 
     it('고른 별점은 주소에 남아 그대로 열리고, 바꾸거나 풀어도 닫으면 첫 화면으로 한 번에 돌아감', async () => {

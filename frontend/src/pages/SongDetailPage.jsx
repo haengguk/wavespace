@@ -13,6 +13,7 @@ import DetailSkeleton from '../components/song/DetailSkeleton'
 import HeadActionRow from '../components/song/HeadActionRow'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
+import reviewsLabel from '../components/song/reviewsLabel'
 import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
@@ -196,7 +197,6 @@ export default function SongDetailPage() {
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
     const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
-    const reviewsTitle = tabReviewCount != null ? `리뷰 ${tabReviewCount}` : '리뷰'
     // 저장된 곡은 itunesCollectionId, iTunes 조회 결과는 collectionId로 온다.
     const collectionId = songInfo?.itunesCollectionId || songInfo?.collectionId || null
     const albumLink = collectionId ? `/albums/${collectionId}` : null
@@ -784,6 +784,12 @@ export default function SongDetailPage() {
     const summaryData = isUnsavedSong ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
     const listLoading = !isUnsavedSong && reviewList.loading
     const listFailed = !isUnsavedSong && reviewList.error
+    const reviewsTitle = reviewsLabel({
+        writtenCount: tabReviewCount,
+        ratingFilter,
+        shownCount: (showMyReview ? 1 : 0) + otherReviews.length,
+        complete: reviewList.last && !listLoading && !listFailed,
+    })
     const popularReviews = isUnsavedSong ? [] : (popular.data?.content || []).filter(hasReviewText).slice(0, POPULAR_COUNT)
     const popularLoading = !isUnsavedSong && popular.state === 'loading'
     const popularFailed = !isUnsavedSong && popular.state === 'error'

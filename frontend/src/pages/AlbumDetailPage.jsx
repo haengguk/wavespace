@@ -43,6 +43,7 @@ import DetailSkeleton from '../components/song/DetailSkeleton'
 import HeadActionRow from '../components/song/HeadActionRow'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
+import reviewsLabel from '../components/song/reviewsLabel'
 import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
@@ -157,7 +158,6 @@ export default function AlbumDetailPage() {
     const summary = ratings.data
     // 리뷰 탭은 글 있는 리뷰만이라 별점만 남긴 평가를 뺀 수
     const summaryReviewCount = summary?.writtenReviewCount ?? null
-    const reviewsTitle = summaryReviewCount != null ? `리뷰 ${summaryReviewCount}` : '리뷰'
 
     // 로그인 후 이 앨범으로 돌아오도록 현재 위치를 넘김. 로그인하면 기록이 하나 늘어
     // 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
@@ -518,6 +518,12 @@ export default function AlbumDetailPage() {
     const otherReviews = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     // 목록은 서버가 글 유무와 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
     const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+    const reviewsTitle = reviewsLabel({
+        writtenCount: summaryReviewCount,
+        ratingFilter,
+        shownCount: (showMyReview ? 1 : 0) + otherReviews.length,
+        complete: list.last && !list.loading && !list.error,
+    })
     const myRatingProps = {
         myRating: myReview ? Number(myReview.rating) : 0,
         onQuickRate: handleQuickRate,

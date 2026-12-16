@@ -449,12 +449,12 @@ describe('SongDetailPage 리뷰 화면', () => {
         await waitFor(() => expect(screen.getByRole('button', { name: '인기 리뷰 모두 보기' })).toHaveFocus())
 
         await events.click(screen.getByRole('button', { name: '4점 10명' }))
-        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 리뷰 25' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 4점 리뷰 1' })).toHaveFocus()
         await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
         await waitFor(() => expect(screen.getByRole('button', { name: '4점 10명' })).toHaveFocus())
 
         await events.click(screen.getByRole('button', { name: '브라우저 앞으로' }))
-        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 리뷰 25' })).toHaveFocus()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Yellow 4점 리뷰 1' })).toHaveFocus()
     })
 
     it('리뷰 화면에서는 문서 제목도 곡 이름과 리뷰이고, 첫 화면으로 돌아오면 원래 제목', async () => {
@@ -744,6 +744,57 @@ describe('SongDetailPage 별점 필터', () => {
     })
 
     const heading = (name) => screen.findByRole('heading', { level: 2, name })
+
+    it('필터 중 제목의 수는 분포의 인원이 아니라 끝까지 받은 글 리뷰 수이고, 다 받기 전이나 실패하면 수를 뺌', async () => {
+        const second = deferred()
+        let third
+        mockReviewPages((sort, pageNumber, rating) => {
+            if (rating !== '4') return page([pageReview(31, '전체 첫 리뷰')], true)
+            if (pageNumber === 0) return page([pageReview(53, '4점 하나'), pageReview(52, '4점 둘')], false)
+            if (!third) {
+                third = true
+                return second.promise
+            }
+            return page([pageReview(51, '4점 셋')], true)
+        }, SPLIT_RATINGS)
+        const { events } = renderSong({ route: '/songs/1001?tab=reviews&rating=4' })
+
+        expect(await screen.findByText('4점 하나')).toBeInTheDocument()
+        expect(await heading('Yellow 4점 리뷰')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '더 보기' }))
+        expect(await heading('Yellow 4점 리뷰')).toBeInTheDocument()
+        await act(async () => second.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })))
+        expect(await screen.findByText('리뷰를 더 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(await heading('Yellow 4점 리뷰')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(await heading('Yellow 4점 리뷰 3')).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
+        expect(await heading('Yellow 리뷰 25')).toBeInTheDocument()
+    })
+
+    it('내 리뷰도 한 번만 세고, 지우면 제목의 수도 줄어듦', async () => {
+        const mine = { ...pageReview(9, '내가 쓴 리뷰'), username: 'me' }
+        let deleted = false
+        mockReviewPages(() => page([pageReview(31, '남이 쓴 리뷰'), ...(deleted ? [] : [mine])], true), {
+            ...SPLIT_RATINGS,
+            '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview: mine, listenCount: 0 } },
+        })
+        api.delete.mockImplementation(() => {
+            deleted = true
+            return Promise.resolve({})
+        })
+        const { events } = renderSong({ route: '/songs/1001?tab=reviews&rating=4', user: { id: 1, username: 'me' } })
+
+        expect(await heading('Yellow 4점 리뷰 2')).toBeInTheDocument()
+        await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+        const card = within(screen.getByText('내가 쓴 리뷰').closest('article'))
+        await events.click(card.getByRole('button', { name: '삭제' }))
+        await events.click(card.getByRole('button', { name: '삭제' }))
+        expect(await heading('Yellow 4점 리뷰 1')).toBeInTheDocument()
+    })
 
     it('고른 별점은 주소에 남아 그대로 열리고, 바꾸거나 풀어도 닫으면 첫 화면으로 한 번에 돌아감', async () => {
         mockReviewPages((sort, pageNumber, rating) => page([pageReview(31, `${rating ?? '모든'} 별점 리뷰`)], true), SPLIT_RATINGS)
