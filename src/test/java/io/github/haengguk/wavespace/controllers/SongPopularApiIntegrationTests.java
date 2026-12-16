@@ -12,8 +12,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -32,6 +34,8 @@ class SongPopularApiIntegrationTests {
     private static final AtomicLong SEQUENCE = new AtomicLong(System.nanoTime());
     // 다른 테스트의 곡보다 항상 앞서도록 큰 리뷰 수를 쓴다.
     private static final long BASE_REVIEW_COUNT = 1_000_000L;
+    // 순위만 견주도록 평가를 똑같이 맞춘 곡의 리뷰 수
+    private static final long TIED_REVIEW_COUNT = BASE_REVIEW_COUNT + 100_000;
 
     @Autowired
     private MockMvc mockMvc;
@@ -45,6 +49,8 @@ class SongPopularApiIntegrationTests {
     private ReviewRepository reviewRepository;
     @Autowired
     private JwtUtil jwtUtil;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void 고른_장르의_곡을_리뷰_수_평균_평점_순으로_돌려주고_장르_표기의_대소문자를_구분하지_않는다() throws Exception {
@@ -98,6 +104,72 @@ class SongPopularApiIntegrationTests {
         mockMvc.perform(get("/api/songs/popular?size=500"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(lessThanOrEqualTo(50)));
+    }
+
+    @Test
+    @Transactional
+    void 평가가_같으면_국내_차트_해외_차트_장르_인기곡_순이고_새로_저장한_곡은_맨_뒤다() throws Exception {
+        clearRanks();
+        Song kr2 = saveTied("Jazz");
+        Song kr1 = saveTied("Jazz");
+        Song us1 = saveTied("Jazz");
+        Song both = saveTied("Jazz");
+        Song top2 = saveTied("Jazz");
+        Song top1 = saveTied("Jazz");
+        chart("KR", 2, kr2);
+        chart("KR", 1, kr1);
+        chart("KR", 90, both);
+        chart("US", 1, us1);
+        chart("US", 2, both);
+        genreTop("JAZZ", 2, top2);
+        genreTop("JAZZ", 1, top1);
+        Long[] expected = {kr1.getId(), kr2.getId(), both.getId(), us1.getId(), top1.getId(), top2.getId()};
+
+        Song unranked = saveTied("Jazz");
+
+        assertThat(popularIds("genres=JAZZ&size=6")).containsExactly(expected);
+        assertThat(popularIds("size=6")).containsExactly(expected);
+        assertThat(popularIds("genres=JAZZ&size=7").get(6)).isEqualTo(unranked.getId());
+
+        saveTied("Jazz");
+        assertThat(popularIds("genres=JAZZ&size=6")).containsExactly(expected);
+    }
+
+    @Test
+    @Transactional
+    void 평가가_더_많은_곡은_차트_곡보다_앞이다() throws Exception {
+        clearRanks();
+        Song charted = saveTied("Jazz");
+        chart("KR", 1, charted);
+        Song rated = saveSong("Jazz", TIED_REVIEW_COUNT + 1, 1.0);
+
+        assertThat(popularIds("genres=JAZZ&size=2")).containsExactly(rated.getId(), charted.getId());
+    }
+
+    @Test
+    @Transactional
+    void 평가한_곡을_빼거나_모자란_자리를_채울_때도_차트_순이다() throws Exception {
+        clearRanks();
+        User user = saveUser();
+        Song reviewed = saveTied("Classical");
+        Song second = saveTied("Classical");
+        Song third = saveTied("ZzFiller");
+        Song first = saveTied("ZzFiller");
+        chart("KR", 1, reviewed);
+        chart("KR", 2, first);
+        chart("KR", 3, second);
+        chart("KR", 4, third);
+        saveTied("ZzFiller");
+        saveReview(user, reviewed, false);
+        jdbc.update("UPDATE songs SET genre = 'ZzFiller' WHERE LOWER(genre) IN ('classical', '클래식') AND id < ?",
+                reviewed.getId());
+
+        assertThat(popularIds("size=3&excludeReviewed=true", user))
+                .containsExactly(first.getId(), second.getId(), third.getId());
+        assertThat(popularIds("genres=CLASSICAL&size=3&excludeReviewed=true", user))
+                .containsExactly(second.getId(), first.getId(), third.getId());
+        assertThat(popularIds("genres=CLASSICAL&size=4"))
+                .containsExactly(reviewed.getId(), second.getId(), first.getId(), third.getId());
     }
 
     // 다른 테스트가 만든 곡과 섞여도 흔들리지 않도록 순위 대신 포함 여부만 확인한다.
@@ -169,6 +241,28 @@ class SongPopularApiIntegrationTests {
             songs.add(saveSong("ZzFiller", BASE_REVIEW_COUNT - 1 - index, 1.0));
         }
         return songs;
+    }
+
+    // 되돌려지는 트랜잭션 안에서만 사용. 순위 자리가 유니크라 다른 테스트가 남긴 순위와 부딪히지 않게 비움
+    private void clearRanks() {
+        jdbc.update("DELETE FROM chart_entries");
+        jdbc.update("DELETE FROM genre_top_tracks");
+    }
+
+    private void chart(String country, int rank, Song song) {
+        jdbc.update("""
+                INSERT INTO chart_entries (country, chart_type, rank, song_id, fetched_at)
+                VALUES (?, 'SONGS', ?, ?, NOW())
+                """, country, rank, song.getId());
+    }
+
+    private void genreTop(String genre, int position, Song song) {
+        jdbc.update("INSERT INTO genre_top_tracks (genre, position, song_id, fetched_at) VALUES (?, ?, ?, NOW())",
+                genre, position, song.getId());
+    }
+
+    private Song saveTied(String genre) {
+        return saveSong(genre, TIED_REVIEW_COUNT, 3.0);
     }
 
     private Song saveSong(String genre, long reviewCount, double averageRating) {
