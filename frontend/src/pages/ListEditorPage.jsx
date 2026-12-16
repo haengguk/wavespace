@@ -10,6 +10,7 @@ import ListMusicPicker from '../components/lists/ListMusicPicker'
 import { itemKey, TYPE_LABEL } from '../components/lists/listItemUtils'
 import { BackButton, EmptyState, ErrorNotice, Skeleton, SOFT_FIELD_CLASS, SubjectArt, SubmitButton, Switch, Tabs, tabPanelProps } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery from '../hooks/useMediaQuery'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { prepareBannerBlob } from '../utils/bannerImage'
 import { kick } from '../utils/kick'
@@ -18,6 +19,8 @@ import { mediaEnabled, mediaUrl } from '../utils/media'
 
 const ICON_BUTTON = 'mb-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 const SHELL = 'mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16'
+// 탭 대신 두 열로 보이는 폭(lg)
+const WIDE_QUERY = '(min-width: 1024px)'
 const MAX_ITEMS = 100
 const MAX_TITLE = 100
 const MAX_DESCRIPTION = 1000
@@ -205,6 +208,24 @@ function ListEditor({ listId }) {
         observer.observe(node)
         return () => observer.disconnect()
     }, [loadState])
+    // 좁은 화면의 저장 단추는 고정 막대에 있어, 실패 안내도 그 막대 안에 둠. 낭독이 겹치지 않도록 폭마다 한 곳에만 그림
+    const wide = useMediaQuery(WIDE_QUERY)
+    const barError = wide ? '' : submitError
+    const barRef = useRef(null)
+    // 안내로 막대가 높아진 동안 키보드 초점이 막대 밑에 가리지 않도록 스크롤 여백(index.css)을 실제 높이로 대체
+    useEffect(() => {
+        const bar = barRef.current
+        if (!barError || !bar) return undefined
+        const root = document.documentElement
+        const sync = () => root.style.setProperty('--mb-inset-top', `${bar.offsetHeight}px`)
+        sync()
+        const observer = new ResizeObserver(sync)
+        observer.observe(bar)
+        return () => {
+            observer.disconnect()
+            root.style.removeProperty('--mb-inset-top')
+        }
+    }, [barError])
     const dragArmedUidRef = useRef(null)
     const [focusRequest, setFocusRequest] = useState(null)
 
@@ -348,6 +369,7 @@ function ListEditor({ listId }) {
     const handleSubmit = async (event) => {
         event.preventDefault()
         if (status !== 'idle' || items.length === 0) return
+        setSubmitError('')
         if (!title.trim()) {
             setAttempted(true)
             setMobileTab('info')
@@ -359,7 +381,6 @@ function ListEditor({ listId }) {
             return
         }
         setStatus('loading')
-        setSubmitError('')
 
         let id = targetId
         const createdNow = !id
@@ -473,18 +494,21 @@ function ListEditor({ listId }) {
     return (
         <div className={`${SHELL} pt-0 lg:pt-4`}>
             {/* 모바일(<lg)에서는 항목이 길어도 언제든 저장할 수 있도록 상단 고정 막대 제공 */}
-            <div data-scroll-inset="list-bar" className="sticky top-16 z-30 -mx-5 mb-3 flex items-center justify-between gap-2 border-b border-mb-border bg-mb-bg px-5 py-2 md:-mx-10 md:px-10 lg:hidden">
-                <BackButton to={backTo} label={listId ? '리스트로 돌아가기' : '리스트'} />
-                <SubmitButton
-                    form="list-editor-form"
-                    size="sm"
-                    status={status}
-                    label={listId ? '저장' : '만들기'}
-                    loadingLabel={loadingLabel}
-                    doneLabel="저장됨"
-                    disabled={status !== 'idle' || empty}
-                    className={empty ? 'disabled:!opacity-50' : ''}
-                />
+            <div ref={barRef} data-scroll-inset="list-bar" className="sticky top-16 z-30 -mx-5 mb-3 border-b border-mb-border bg-mb-bg px-5 py-2 md:-mx-10 md:px-10 lg:hidden">
+                <div className="flex items-center justify-between gap-2">
+                    <BackButton to={backTo} label={listId ? '리스트로 돌아가기' : '리스트'} />
+                    <SubmitButton
+                        form="list-editor-form"
+                        size="sm"
+                        status={status}
+                        label={listId ? '저장' : '만들기'}
+                        loadingLabel={loadingLabel}
+                        doneLabel="저장됨"
+                        disabled={status !== 'idle' || empty}
+                        className={empty ? 'disabled:!opacity-50' : ''}
+                    />
+                </div>
+                <ErrorNotice className="pb-1 pt-1">{barError}</ErrorNotice>
             </div>
 
             {/* 돌아가기 단추의 44px 눌림 영역 아래 여백만큼 제목을 당겨 위쪽이 비어 보이지 않게 함 */}
@@ -776,7 +800,7 @@ function ListEditor({ listId }) {
                             />
                         </fieldset>
 
-                        <ErrorNotice className="mt-4">{submitError}</ErrorNotice>
+                        <ErrorNotice className="mt-4">{wide ? submitError : ''}</ErrorNotice>
                         <SubmitButton
                             status={status}
                             label={submitLabel}
