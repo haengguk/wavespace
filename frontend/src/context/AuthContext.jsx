@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api, { bootstrapSession, refreshSession } from '../api/axios'
 import { AUTH_EXPIRED_EVENT, EMAIL_UNVERIFIED_EVENT, SESSION_CLEARED_EVENT, postAuthMessage, subscribeAuthMessages } from '../utils/authChannel'
@@ -56,6 +56,8 @@ const clearDeviceTraces = () => {
 export const AuthProvider = ({ children }) => {
     const [state, setState] = useState({ status: 'loading', user: null, notice: null })
     const navigate = useNavigate()
+    // 이동할 때마다 바뀌는 함수라 인증 값에 직접 넣으면 구독하는 화면이 모두 다시 그려짐
+    const navigateRef = useRef(navigate)
     // 로그인·로그아웃으로 상태가 정해지면 시작 시 세션 복구 재시도 중단. 늦게 온 복구 실패가 방금 한 로그인을 덮어쓰지 않게
     const settledRef = useRef(false)
     const retryRestoreRef = useRef(() => {})
@@ -67,6 +69,10 @@ export const AuthProvider = ({ children }) => {
     }, [])
 
     // notice는 로그인 화면이 한 번 보여 줄 로그아웃 사유
+    useEffect(() => {
+        navigateRef.current = navigate
+    }, [navigate])
+
     const clearSession = useCallback((notice = null) => {
         settledRef.current = true
         clearAccessToken()
@@ -182,6 +188,13 @@ export const AuthProvider = ({ children }) => {
         postAuthMessage('login')
     }, [applySession])
 
+    // 세션만 먼저 비면 보호 화면은 로그인 화면으로, 관리 화면은 404로 바뀌므로 첫 화면 이동과 같은 전환으로 묶음
+    const leaveToHome = useCallback((clear) => {
+        navigateRef.current('/', { replace: true })
+        // 비동기 함수의 약속을 돌려주면 서버 응답까지 전환이 미뤄짐
+        startTransition(() => { clear() })
+    }, [])
+
     // 요청이 실패해도 이 기기의 상태는 비움
     const logout = useCallback(async (notice = null) => {
         clearSession(notice)
@@ -193,6 +206,8 @@ export const AuthProvider = ({ children }) => {
         }
     }, [clearSession])
 
+    const logoutToHome = useCallback(() => leaveToHome(logout), [leaveToHome, logout])
+
     // 이름 변경처럼 세션은 그대로이고 사용자 정보만 바뀐 경우. 다른 탭은 다음 갱신 때 서버 값으로 맞춰짐
     const updateUser = useCallback((patch) => {
         clearUserSummaryCache()
@@ -202,9 +217,9 @@ export const AuthProvider = ({ children }) => {
     // 서버 폐기가 성공해야 이 기기도 비움. 실패하면 호출한 화면이 오류를 안내
     const logoutEverywhere = useCallback(async () => {
         await api.post('/api/users/me/sessions/revoke-all')
-        clearSession()
+        leaveToHome(clearSession)
         postAuthMessage('logout')
-    }, [clearSession])
+    }, [clearSession, leaveToHome])
 
     const value = useMemo(() => ({
         user: state.user,
@@ -213,11 +228,12 @@ export const AuthProvider = ({ children }) => {
         loading: state.status === 'loading',
         login,
         logout,
+        logoutToHome,
         logoutEverywhere,
         updateUser,
         reloadUser,
         retrySession,
-    }), [state, login, logout, logoutEverywhere, updateUser, reloadUser, retrySession])
+    }), [state, login, logout, logoutToHome, logoutEverywhere, updateUser, reloadUser, retrySession])
 
     return (
         <AuthContext.Provider value={value}>

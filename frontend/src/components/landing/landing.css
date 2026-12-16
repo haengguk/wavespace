@@ -238,17 +238,19 @@
   .lv-reveal,
   .lv-st {
     transition: opacity 700ms var(--lv-ease-reveal), transform 700ms var(--lv-ease-reveal);
-    transition-delay: calc(var(--i, 0) * 80ms);
+    transition-delay: calc((var(--i, 0) - var(--from, 0)) * 80ms);
   }
   .lv-reveal[data-media],
   .lv-st[data-media] { transition-duration: 850ms; }
   .lv-reveal:not([data-in]),
-  .lv-stagger:not([data-in]) .lv-st {
+  .lv-stagger:not([data-in]) .lv-st,
+  .lv-st[data-wait] {
     opacity: 0;
     transform: translateY(28px);
   }
   .lv-reveal[data-media]:not([data-in]),
-  .lv-stagger:not([data-in]) .lv-st[data-media] { transform: translateY(28px) scale(0.97); }
+  .lv-stagger:not([data-in]) .lv-st[data-media],
+  .lv-st[data-media][data-wait] { transform: translateY(28px) scale(0.97); }
   /* 첫 화면 제목은 LCP 요소. 투명에서 시작하면 전환이 끝나야 첫 콘텐츠로 잡혀(실측 0.5초 → 1.35초) 위치만 올라옴 */
   .lv-stagger:not([data-in]) .lv-st[data-rise] { opacity: 1; }
   /* 탭 알약은 누르는 즉시 선택 표시. 새 곡 톤으로의 색 이동은 --lv-bg 450ms 전환이 맡음 */

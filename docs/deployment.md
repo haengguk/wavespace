@@ -426,6 +426,7 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
    두 줄로 되돌려 배포한다.
 
 - Cloudflare Web Analytics처럼 Pages가 스크립트를 주입하는 기능을 켜면 그 주소도 `script-src`·`connect-src`에 넣어야 한다.
+  넣지 않으면 화면은 정상으로 뜨지만(첫 화면의 실패 안내는 우리 출처의 모듈에만 반응) 통계는 수집되지 않는다.
 - `index.html`의 인라인 스크립트를 고치면 `script-src`의 `sha256-` 값도 바꿔야 한다. 어긋나면
   `frontend/src/utils/securityHeaders.test.js`가 실패한다.
 - `_headers`는 한 줄 2,000자 제한이 있고, Pages Functions가 만든 응답에는 적용되지 않는다. 상세 화면(곡·앨범·아티스트·리뷰·

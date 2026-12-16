@@ -117,13 +117,13 @@ export default function MembersPage() {
                 <FollowSuggestions
                     size={3}
                     title="팔로우할 만한 회원"
-                    className="mb-11 md:mb-14"
+                    className="mb-11 pt-2 md:mb-14 md:pt-3"
                     onFollowChange={setFollowed}
                     followedFor={(userId) => followOverrides[userId]}
                 />
             )}
 
-            {showSuggestions && <SectionHeader title={sortLabel(filters.sort)} />}
+            {showSuggestions && <SectionHeader small title={sortLabel(filters.sort)} />}
             <p className="sr-only" role="status">
                 {hasResults && !members.busy ? `회원 ${data.totalElements.toLocaleString()}명` : ''}
             </p>

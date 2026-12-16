@@ -21,7 +21,7 @@ function GenreSongs({ genre }) {
 
     return (
         <section aria-label={genre.label} className="mt-8 md:mt-10">
-            <SectionHeader title={genre.label} to={`/rankings?type=SONG&sort=popular&genre=${genre.code}`} moreLabel="순위 보기" />
+            <SectionHeader small title={genre.label} to={`/rankings?type=SONG&sort=popular&genre=${genre.code}`} moreLabel="순위 보기" />
             {state === 'loading' && <CoverGridSkeleton count={6} />}
             {state === 'error' && <RetryNotice onRetry={retry}>곡을 불러오지 못했습니다.</RetryNotice>}
             {state === 'ready' && songs.length === 0 && (

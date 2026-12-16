@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
@@ -51,8 +50,7 @@ export default function ProfileSettings({
     onAccountChanged,
     reauthReturn = null,
 }) {
-    const navigate = useNavigate()
-    const { logout, logoutEverywhere } = useAuth()
+    const { logout, logoutToHome, logoutEverywhere } = useAuth()
     const toast = useToast()
 
     const [bio, setBio] = useState(savedBio)
@@ -207,8 +205,7 @@ export default function ProfileSettings({
         setWithdrawError('')
         try {
             await api.post('/api/users/me/withdrawal', hasPassword ? { currentPassword: withdrawPassword } : {})
-            logout()
-            navigate('/', { replace: true })
+            logoutToHome()
         } catch (error) {
             logError('회원 탈퇴에 실패했습니다.', error)
             setWithdrawing(false)

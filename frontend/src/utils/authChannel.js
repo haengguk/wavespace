@@ -1,5 +1,6 @@
 // 탭 사이 로그인·로그아웃 알림. BroadcastChannel이 없는 환경은 탭마다 따로 동작
 const CHANNEL_NAME = 'auth'
+const REPLY_WAIT_MS = 400
 
 export const AUTH_EXPIRED_EVENT = 'auth:expired'
 // 서버가 이메일 인증 전이라며 요청을 막았을 때. 화면의 사용자 정보를 다시 읽어 대기 화면으로 보냄
@@ -24,3 +25,16 @@ export const subscribeAuthMessages = (handler) => {
     channel.addEventListener('message', listener)
     return () => channel.removeEventListener('message', listener)
 }
+
+// 인증 링크를 연 탭이 부름. 가입하던 탭이 열려 있으면(VerifyEmailPendingPage가 답함) true.
+// 답이 없으면 닫혔거나 다른 기기, 또는 휴대폰이 재워 둔 탭이라 잠깐만 기다리고 false
+export const announceEmailVerified = () => new Promise((resolve) => {
+    const finish = (seen) => {
+        window.clearTimeout(timer)
+        unsubscribe()
+        resolve(seen)
+    }
+    const timer = window.setTimeout(() => finish(false), REPLY_WAIT_MS)
+    const unsubscribe = subscribeAuthMessages((type) => { if (type === 'email-verified-seen') finish(true) })
+    postAuthMessage('email-verified')
+})

@@ -1,12 +1,13 @@
 import { Children } from 'react'
 import Skeleton from './Skeleton'
 
-// 커버 선반. md부터 격자(열 수는 columns), 그 아래는 가로로 넘기는 줄(다음 카드가 살짝 보이게)
+// 커버 선반. md부터 격자(열 수는 columns), 그 아래는 가로로 넘기는 줄(다음 카드가 살짝 보이게).
+// 카드 밖으로 넓힌 누르는 영역(아티스트 링크) 때문에 줄이 세로로도 움직여 화면 스크롤을 가로채지 않도록 세로 잠금
 export default function Shelf({ label, columns = 'md:grid-cols-3 lg:grid-cols-6', itemClassName = 'w-[42%]', className = '', children }) {
     return (
         <ul
             aria-label={label}
-            className={`-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3.5 overflow-x-auto px-5 mb-scrollbar-none md:mx-0 md:grid md:scroll-px-0 md:gap-6 md:overflow-visible md:px-0 ${columns} ${className}`}
+            className={`-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3.5 overflow-x-auto overflow-y-hidden px-5 mb-scrollbar-none md:mx-0 md:grid md:scroll-px-0 md:gap-6 md:overflow-visible md:px-0 ${columns} ${className}`}
         >
             {Children.toArray(children).map((child) => (
                 <li key={child.key} className={`${itemClassName} min-w-0 shrink-0 snap-start md:w-auto`}>{child}</li>

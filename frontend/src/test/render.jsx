@@ -33,6 +33,7 @@ export function renderWithProviders(ui, {
         loading: false,
         login: vi.fn(),
         logout: vi.fn(),
+        logoutToHome: vi.fn(),
         logoutEverywhere: vi.fn(),
         updateUser: vi.fn(),
         reloadUser: vi.fn(),

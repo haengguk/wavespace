@@ -114,7 +114,7 @@ function PopularAlbums({ albums }) {
     if (albums.state === 'error' || (albums.state === 'ready' && items.length === 0)) return null
     return (
         <section aria-label="인기 앨범">
-            <SectionHeader title="인기 앨범" />
+            <SectionHeader small title="인기 앨범" />
             {albums.state === 'loading' ? <ShelfSkeleton /> : <Shelf label="인기 앨범">{items.map(popularAlbumCard)}</Shelf>}
         </section>
     )
@@ -124,7 +124,7 @@ function RecentSubjects({ copy, recent }) {
     const items = recent.data ?? []
     return (
         <section aria-label={copy.title}>
-            <SectionHeader title={copy.title} />
+            <SectionHeader small title={copy.title} />
             {recent.state === 'loading' && <CoverGridSkeleton count={6} />}
             {recent.state === 'error' && <RetryNotice onRetry={recent.retry}>{copy.error}</RetryNotice>}
             {recent.state === 'ready' && items.length === 0 && <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />}
@@ -297,7 +297,7 @@ export default function SongsPage() {
                 {type === 'genre' ? (
                     <GenreBrowser selected={genre} onSelect={handleGenreSelect} />
                 ) : !hasQuery ? (
-                    <div className="space-y-11 md:space-y-14">
+                    <div className="space-y-11 pt-2 md:space-y-14 md:pt-3">
                         {type !== 'artist' && <PopularAlbums albums={popularAlbums} />}
                         <RecentSubjects copy={recentCopy} recent={recent} />
                     </div>

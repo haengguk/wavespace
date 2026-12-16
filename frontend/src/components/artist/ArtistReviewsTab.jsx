@@ -35,7 +35,7 @@ function DistributionCard({ reviews }) {
     )
 }
 
-// 아티스트 리뷰 탭: 분포 → 정렬 → 내 리뷰(글이 있을 때만) → 다른 사람 리뷰. 앨범 상세 리뷰 탭과 같은 순서
+// 아티스트 리뷰 탭: 분포(lg부터는 옆 칸 정보 카드에 있어 생략) → 정렬 → 내 리뷰(글이 있을 때만) → 다른 사람 리뷰
 // unavailable: 아티스트 ID를 확인하지 못해 평가를 읽거나 쓸 수 없는 상태
 export default function ArtistReviewsTab({ reviews, unavailable = false }) {
     if (unavailable) {
@@ -50,24 +50,26 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
     const others = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     const showMyReview = hasReviewText(myReview)
     const waiting = list.loading && list.items.length === 0
+    const empty = !waiting && !list.error && !showMyReview && others.length === 0
 
     return (
         <section aria-labelledby="artist-reviews-heading">
             <h2 id="artist-reviews-heading" className="sr-only">아티스트 리뷰</h2>
-            <DistributionCard reviews={reviews} />
+            <div className="lg:hidden"><DistributionCard reviews={reviews} /></div>
 
-            <SegmentedControl className="mt-6 w-fit" label="리뷰 정렬" value={sort} onChange={setSort} items={ARTIST_REVIEW_SORTS} />
+            {!empty && <SegmentedControl className="mt-6 w-fit lg:mt-0" label="리뷰 정렬" value={sort} onChange={setSort} items={ARTIST_REVIEW_SORTS} />}
 
-            <div className="mt-4 grid gap-3">
+            {/* 빈 상태에서는 위에 분포가 보일 때만 간격 */}
+            <div className={`grid gap-3 ${!empty ? 'mt-4' : reviews.summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}`}>
                 {showMyReview && renderReview(myReview, 'my-review')}
                 {waiting && <Skeleton height={140} borderRadius={8} />}
                 {list.error && (
                     <LoadError onRetry={list.items.length === 0 ? list.reload : list.loadMore}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
                 )}
-                {!waiting && !list.error && others.length === 0 && !showMyReview && (
+                {empty && (
                     <EmptyState
                         title={reviewCount > 0 ? '아직 글로 남긴 리뷰가 없습니다' : '아직 이 아티스트의 리뷰가 없습니다'}
-                        description={reviewCount > 0 ? '별점만 남긴 평가는 위 분포에 모입니다.' : '별점과 글로 첫 평가를 남겨 보세요.'}
+                        description={reviewCount > 0 ? '별점만 남긴 평가는 분포에 모입니다.' : '별점과 글로 첫 평가를 남겨 보세요.'}
                         actionLabel={writeLabel}
                         onAction={openDialog}
                     />

@@ -63,6 +63,30 @@ class NoopObserver {
     }
 }
 
+// Node의 BroadcastChannel은 워커끼리도 이어져 동시에 도는 다른 테스트 파일의 알림까지 받음. 같은 파일 안에서만 오가는 채널로 대체
+const openChannels = new Set()
+
+class LocalBroadcastChannel extends EventTarget {
+    constructor(name) {
+        super()
+        this.name = name
+        openChannels.add(this)
+    }
+
+    postMessage(data) {
+        openChannels.forEach((channel) => {
+            if (channel === this || channel.name !== this.name) return
+            queueMicrotask(() => {
+                if (openChannels.has(channel)) channel.dispatchEvent(new MessageEvent('message', { data }))
+            })
+        })
+    }
+
+    close() {
+        openChannels.delete(this)
+    }
+}
+
 function defineIfMissing(target, name, value) {
     if (typeof target[name] === 'undefined') {
         Object.defineProperty(target, name, { value, writable: true, configurable: true })
@@ -87,6 +111,7 @@ function cssEscape(value) {
 export function installBrowserMocks() {
     window.matchMedia = (query) => createMediaQueryList(query)
     window.scrollTo = () => {}
+    globalThis.BroadcastChannel = LocalBroadcastChannel
 
     defineIfMissing(window, 'ResizeObserver', NoopObserver)
     defineIfMissing(window, 'IntersectionObserver', NoopObserver)

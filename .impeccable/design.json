@@ -282,11 +282,11 @@
       },
       "display": {
         "displayName": "Display",
-        "purpose": "흰 머리 화면 제목(PageHead). 모바일 28px."
+        "purpose": "프로필 큰 숫자, 관리 콘솔 제목, 홈·랜딩의 큰 문구."
       },
       "headline-sm": {
         "displayName": "Headline",
-        "purpose": "섹션 제목(SectionHeader)."
+        "purpose": "흰 머리 화면 제목(PageHead), 섹션 제목(SectionHeader)."
       },
       "avg": {
         "displayName": "Avg",
@@ -477,7 +477,7 @@
       "name": "Segment Tabs",
       "kind": "nav",
       "refersTo": "segment-active",
-      "description": "회색 트랙 안 흰 면이 고른 칸으로 미끄러지는 세그먼트(곡·앨범 상세 탭, 정렬).",
+      "description": "회색 트랙 안 흰 면이 고른 칸으로 미끄러지는 세그먼트(검색 대상, 정렬).",
       "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-item\" role=\"tab\" aria-selected=\"true\">홈</button><button class=\"ds-seg-item\" role=\"tab\" aria-selected=\"false\">리뷰 12</button></div>",
       "css": ".ds-seg{display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:#f5f5f7}.ds-seg-item{height:34px;padding:0 22px;border:0;border-radius:8px;background:transparent;color:#6e6e73;font:600 0.875rem/1 \"Pretendard Variable\",Pretendard,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms}.ds-seg-item:hover{color:#111111}.ds-seg-item[aria-selected=\"true\"]{background:#fff;color:#111111;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 2px 8px -2px rgba(0,0,0,0.08)}.ds-seg-item:focus-visible{outline:2px solid #111111;outline-offset:-2px}"
     },
@@ -595,7 +595,7 @@
       "Do 섹션 사이 56px(모바일 44px), 컨테이너 1200px, 좌우 여백 40px(모바일 20px).",
       "Do 디깅 바탕은 지금 카드 커버 색을 450ms로 전환하고, 줄인 모션에서는 즉시 바꾼다.",
       "Do 커버는 반경 10px, 깊은 부드러운 그림자로 화면에서 유일하게 떠 있게 둔다.",
-      "Do 곡·앨범 상세 탭('홈'/'리뷰 N')은 색 머리 안이 아니라 머리 바로 아래 흰 본문 맨 위(머리 끝에서 32px, md 40px)에 세그먼트로 둔다. 트랙 `#f5f5f7` 10px 라운드, 활성 흰 면 8px 라운드 + 옅은 그림자가 `.mb-seg-indicator`로 미끄러진다. 모바일은 트랙 폭을 칸이 나눠 채운다. 머리는 동작 줄에서 끝나고 아래 여백 48px(md 64px)로 위쪽(뒤로 줄 + 여백 약 68px)과 균형을 맞춘다.",
+      "Do 곡·앨범 상세에는 탭 줄을 두지 않고, 리뷰 전체는 '인기 리뷰'의 '모두 보기'로 연다. 묶음이 넷인 아티스트 상세 탭은 색·사진 머리 안이 아니라 머리 바로 아래 흰 본문 맨 위(머리 끝에서 8px, md 12px)에 프로필과 같은 밑줄 탭으로 두고, 헤어라인은 본문 폭 전체로 잇는다(배경 사진의 밝기에 글자와 밑줄이 영향받지 않게). 머리는 동작 줄에서 끝나고 아래 여백 48px(md 64px)로 위쪽(뒤로 줄 + 여백 약 68px)과 균형을 맞춘다.",
       "Do 타일 바탕은 hover에도 `#f5f5f7` 그대로다. 카드 전체가 링크인 타일만 누르는 동안 한 단계 진해진다."
     ],
     "donts": [

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/authState'
@@ -142,7 +142,7 @@ const EmailVerificationGate = ({ children }) => {
   return children
 }
 
-const ProtectedRoute = ({ children }) => {
+export const ProtectedRoute = ({ children }) => {
   const { user, loading, status } = useAuth()
   const location = useLocation()
 
@@ -156,12 +156,18 @@ const ProtectedRoute = ({ children }) => {
 }
 
 // 관리자가 아니면 로그인 여부와 상관없이 관리 화면이 있다는 사실도 드러내지 않도록 404
-const AdminRoute = ({ children }) => {
+export const AdminRoute = ({ children }) => {
   const { user, loading, status } = useAuth()
+  const location = useLocation()
+  const isAdmin = user?.role === 'ADMIN'
+  // 관리 화면을 보던 창에서 세션이 끝나면(다른 창의 로그아웃, 세션 만료) 404가 아니라 보호 화면처럼 로그인 화면
+  const [wasAdmin, setWasAdmin] = useState(isAdmin)
+  if (isAdmin && !wasAdmin) setWasAdmin(true)
 
   if (loading) return <RouteFallback />
   if (status === 'offline') return <SessionOffline />
-  return user?.role === 'ADMIN' ? children : <NotFoundPage />
+  if (!user && wasAdmin) return <Navigate to="/login" replace state={{ from: location }} />
+  return isAdmin ? children : <NotFoundPage />
 }
 
 // 경로(pathname)가 바뀔 때만 본문에 짧은 진입 페이드를 걸고, 애니메이션 종료 뒤 클래스를 지워 sticky·fixed 간섭 방지

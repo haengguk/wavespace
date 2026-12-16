@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Reveal from './Reveal'
+import { setMediaMatches } from '../../test/browserMocks'
 import StaggerGroup from './StaggerGroup'
 
 // 직접 화면 진입을 알리는 관찰기
@@ -57,5 +58,74 @@ describe('랜딩 등장 묶음', () => {
         expect(hero).not.toHaveAttribute('data-in')
         await act(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         expect(hero).toHaveAttribute('data-in')
+    })
+})
+
+describe('세로로 쌓이는 폭의 등장', () => {
+    const observers = []
+    class ListObserver {
+        constructor(callback) {
+            this.callback = callback
+            this.nodes = new Set()
+            observers.push(this)
+        }
+
+        observe(node) { this.nodes.add(node) }
+
+        unobserve(node) { this.nodes.delete(node) }
+
+        disconnect() { this.nodes.clear() }
+    }
+
+    const SEEN = { isIntersecting: true, intersectionRatio: 0.5, intersectionRect: { height: 200 } }
+    const enter = (...nodes) => act(() => {
+        const observer = observers.find(({ nodes: watched }) => watched.has(nodes[0]))
+        observer.callback(nodes.map((target) => ({ ...SEEN, target })))
+    })
+
+    const renderGroup = (extra = null) => (
+        <StaggerGroup data-testid="group">
+            <h2 className="lv-st" style={{ '--i': 0 }}>제목</h2>
+            <p className="lv-st" style={{ '--i': 2 }}>그림</p>
+            <p className="lv-st" style={{ '--i': 3 }}>단추</p>
+            {extra}
+        </StaggerGroup>
+    )
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+        observers.length = 0
+    })
+
+    it('묶음이 보여도 요소마다 화면에 들어올 때 등장하고, 함께 들어온 것끼리만 순서 간격을 둠', () => {
+        vi.stubGlobal('IntersectionObserver', ListObserver)
+        setMediaMatches('(max-width: 1023px)', true)
+        const { rerender } = render(renderGroup())
+        const [title, picture, button] = ['제목', '그림', '단추'].map((text) => screen.getByText(text))
+
+        enter(screen.getByTestId('group'))
+        expect(title).toHaveAttribute('data-wait')
+
+        enter(title)
+        expect(title).not.toHaveAttribute('data-wait')
+        expect(picture).toHaveAttribute('data-wait')
+
+        enter(picture, button)
+        expect(picture).not.toHaveAttribute('data-wait')
+        expect(button.style.getPropertyValue('--from')).toBe('2')
+
+        // 탭을 바꿔 새로 그린 내용은 전환 없이 바로 보임
+        rerender(renderGroup(<p className="lv-st">새 패널</p>))
+        expect(screen.getByText('새 패널')).not.toHaveAttribute('data-wait')
+    })
+
+    it('나란히 놓이는 넓은 폭은 묶음째 등장', () => {
+        vi.stubGlobal('IntersectionObserver', ListObserver)
+        render(renderGroup())
+
+        enter(screen.getByTestId('group'))
+
+        expect(screen.getByTestId('group')).toHaveAttribute('data-in')
+        expect(screen.getByText('그림')).not.toHaveAttribute('data-wait')
     })
 })

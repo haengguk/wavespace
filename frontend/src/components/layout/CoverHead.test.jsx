@@ -1,5 +1,5 @@
 import { act, render, renderHook, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FALLBACK_LIGHT, PHOTO_TONE } from '../../utils/coverTone'
 import CoverHead from './CoverHead'
 import { coverBarStyle, setCoverHead, useCoverHeadState } from './coverHeadStore'
@@ -36,6 +36,25 @@ describe('CoverHead', () => {
         rerender(<CoverHead aria-label="사진 머리" />)
         expect(screen.getByRole('region', { name: '사진 머리' })).not.toHaveClass('mb-under-bar')
         expect(state.result.current.clearBar).toBe(false)
+    })
+
+    it('사진이 붙는 순간에만 안쪽 단추의 색 전환을 끄고 바로 되돌림', () => {
+        const flushed = []
+        const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function read() {
+            flushed.push({ snap: this.hasAttribute('data-snap'), tone: this.dataset.tone })
+            return 0
+        })
+        try {
+            const { rerender } = render(<CoverHead aria-label="머리" />)
+            expect(flushed).toEqual([])
+
+            // 새 색이 들어간 뒤, 전환을 끈 채로 한 번 계산
+            rerender(<CoverHead tone={PHOTO_TONE} underBar aria-label="머리" />)
+            expect(flushed).toEqual([{ snap: true, tone: 'dark' }])
+            expect(screen.getByRole('region', { name: '머리' })).not.toHaveAttribute('data-snap')
+        } finally {
+            spy.mockRestore()
+        }
     })
 
     it('막대는 머리 글자색 체계로 글자·hover·로고·주 버튼을 바꿈', () => {
