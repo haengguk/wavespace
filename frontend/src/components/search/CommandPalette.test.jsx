@@ -278,7 +278,7 @@ describe('CommandPalette', () => {
                 { key: 'c2', to: '/albums/2', title: 'Karma Police (feat. Lissie) - Single', sub: 'AG · 2023', cover: null, raw: {} },
             ],
             songs: [
-                { key: 't1', to: '/songs/1', state: { track: {} }, title: 'Karma Police', artist: 'Pierce the Veil', cover: null, raw: { reviewCount: 0 } },
+                { key: 't1', to: '/songs/1', lead: true, state: { track: {} }, title: 'Karma Police', artist: 'Pierce the Veil', cover: null, raw: { reviewCount: 0 } },
                 { key: 's2', to: '/songs/2', title: 'Karma Police', artist: 'Radiohead', cover: null, raw: { reviewCount: 5 } },
                 { key: 't3', to: '/songs/3', state: { track: {} }, title: 'Karma Police (Live)', artist: 'Radiohead', cover: null, raw: {} },
             ],
@@ -330,7 +330,7 @@ describe('CommandPalette', () => {
                 query: 'ok computer',
                 albums: [{ key: 'c3', to: '/albums/3', title: 'OK Computer', sub: 'Radiohead · 1997', cover: null, raw: { reviewCount: 0 } }],
                 songs: [
-                    { ...KARMA.songs[2], key: 't4', title: 'Let Down' },
+                    { ...KARMA.songs[2], key: 't4', lead: true, title: 'Let Down' },
                     { ...KARMA.songs[2], key: 't5', title: 'Ok Computer', artist: 'Lemaitre' },
                 ],
             })
@@ -348,7 +348,7 @@ describe('CommandPalette', () => {
                 ],
                 songs: [
                     { ...KARMA.songs[0], key: 't6', title: 'Through the Night', artist: 'IU' },
-                    { ...KARMA.songs[0], key: 't7', to: '/songs/7', title: '밤편지', artist: '피아노 가이' },
+                    { ...KARMA.songs[0], key: 't7', to: '/songs/7', lead: undefined, title: '밤편지', artist: '피아노 가이' },
                 ],
             }
             const { events, getLocation, unmount } = await search(night)
@@ -363,10 +363,15 @@ describe('CommandPalette', () => {
             expect(best().map((option) => option.textContent)).toEqual(['밤편지곡 · 피아노 가이'])
         })
 
-        it('서비스에 있는 곡은 평가가 없어도 같은 제목의 iTunes 곡보다 먼저 올림', async () => {
-            await search({ ...KARMA, songs: [{ ...KARMA.songs[1], raw: { reviewCount: 0 } }, KARMA.songs[0]] })
-
+        it('서비스에 있는 곡도 평가가 없으면 iTunes 검색 맨 앞과 같은 곡일 때만 올림', async () => {
+            const own = { ...KARMA.songs[1], raw: { reviewCount: 0 } }
+            const others = [{ ...KARMA.songs[0], lead: undefined }, KARMA.songs[2]]
+            const { unmount } = await search({ ...KARMA, albums: [KARMA.albums[1]], songs: [{ ...own, lead: true }, ...others] })
             expect(best().map((option) => option.textContent)).toEqual(['Karma Police곡 · Radiohead'])
+            unmount()
+
+            await search({ ...KARMA, albums: [KARMA.albums[1]], songs: [own, others[0], { ...others[1], lead: true }] })
+            expect(groupNames()).toEqual(['앨범', '곡', '아티스트', '더 보기'])
         })
 
         it('이름이 같은 아티스트가 있거나 제목이 일부만 같으면 올리지 않고, 새 결과가 오기 전의 입력과는 비교하지 않음', async () => {

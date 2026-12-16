@@ -49,6 +49,22 @@ describe('mergeSearchResults', () => {
         expect(result.songs[2]).toMatchObject({ itunesId: '300', to: '/songs/300', state: { track: itunes[2] } })
     })
 
+    it('iTunes 검색 맨 앞 곡 하나에만 표시하고, 겹쳐서 내부 곡이 남았으면 그 곡에 표시. 순서는 그대로', () => {
+        const itunes = [itunesTrack(100, 'Thunder (다른 표기)', 'Imagine Dragons'), itunesTrack(300, 'Natural', 'Imagine Dragons')]
+        const leads = (internal, tracks) => mergeSearchResults('dragons', internal, tracks, [], [], []).songs.map((song) => [song.key, Boolean(song.lead)])
+
+        expect(leads([], itunes)).toEqual([['t100', true], ['t300', false]])
+        // 같은 iTunes ID
+        expect(leads([internalSong(2, 'Believer', 'Imagine Dragons'), internalSong(1, 'Thunder', 'Imagine Dragons', { itunesTrackId: 100 })], itunes))
+            .toEqual([['s2', false], ['s1', true], ['t300', false]])
+        // ID는 달라도 제목·아티스트가 같음
+        expect(leads([internalSong(3, 'NATURAL', 'imagine dragons', { itunesTrackId: 999 })], [itunes[1], itunes[0]]))
+            .toEqual([['s3', true], ['t100', false]])
+        expect(leads([internalSong(1, 'Thunder', 'Imagine Dragons')], [])).toEqual([['s1', false]])
+        // 제목을 알 수 없는 곡끼리는 같은 곡으로 보지 않음
+        expect(leads([internalSong(4, null, 'A')], [itunesTrack(500, null, 'A')])).toEqual([['s4', false], ['t500', true]])
+    })
+
     it('아티스트는 앞 6곡에서 중복 없이 3명까지', () => {
         const internal = ['A', 'B', 'A', 'C', 'D', 'E', 'F'].map((artist, index) => internalSong(index + 1, `곡${index}`, artist))
 

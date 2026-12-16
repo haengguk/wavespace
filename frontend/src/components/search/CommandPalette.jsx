@@ -69,16 +69,14 @@ function splitArtists(query, artists, songs) {
 }
 
 // 검색어와 제목이 같은 곡이나 앨범 하나. 앨범은 이름 끝의 '- Single', '- EP'를 떼고도 비교. 평가가 많은 쪽이고, 같으면 곡 먼저.
-// 평가가 없으면 iTunes 검색 맨 앞에 온 것만. 원곡이 영어 제목으로 저장된 한글 검색어에서 같은 제목의 커버곡이 올라오는 것 방지.
-// 서비스에 있는 곡(state 없음)은 겹치는 iTunes 곡이 빠져 순서를 알 수 없으므로 통과
+// 평가가 없으면 iTunes 검색 맨 앞에 온 것만(곡은 lead 표시). 원곡이 영어 제목으로 저장된 한글 검색어에서 같은 제목의 커버곡이 올라오는 것 방지
 function findBest(query, songs, albums) {
     const key = titleKey(query)
     if (!key) return null
     const sameTitle = ({ title }) => titleKey(title) === key || titleKey(releaseTitle(title ?? '')) === key
     const rated = (item) => item.raw?.reviewCount ?? 0
-    const firstItunesSong = songs.find((song) => song.state)
     return [
-        ...songs.filter((song) => rated(song) > 0 || !song.state || song === firstItunesSong),
+        ...songs.filter((song) => rated(song) > 0 || song.lead),
         ...albums.filter((album, index) => rated(album) > 0 || index === 0),
     ].filter(sameTitle).sort((a, b) => rated(b) - rated(a))[0] ?? null
 }

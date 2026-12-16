@@ -62,6 +62,16 @@ export function dedupeSongs(songs) {
     return result
 }
 
+// iTunes 검색 맨 앞 곡에 lead 표시. 겹치는 iTunes 곡이 빠지고 내부 곡이 남았으면 그 곡에 붙여 iTunes 순서 유지
+function markLead(songs, track) {
+    if (!track) return songs
+    const first = fromItunes(track)
+    const key = songKey(first.title, first.artist)
+    const lead = songs.find((song) => song.itunesId === first.itunesId)
+        ?? songs.find((song) => key !== null && songKey(song.title, song.artist) === key)
+    return songs.map((song) => (song === lead ? { ...song, lead: true } : song))
+}
+
 // 리뷰가 쌓인 내부 DB 곡을 앞에 둠. iTunes 곡은 같은 ID이거나 제목·아티스트가 같은 내부 곡이 있으면 제외
 export function mergeSearchResults(query, internal, itunes, albums, people, lists) {
     const own = dedupeSongs(internal.map(fromInternal))
@@ -69,7 +79,7 @@ export function mergeSearchResults(query, internal, itunes, albums, people, list
     const knownKeys = new Set(own.map((song) => songKey(song.title, song.artist)).filter(Boolean))
     const fresh = itunes.map(fromItunes).filter((song) =>
         !knownIds.has(song.itunesId) && !knownKeys.has(songKey(song.title, song.artist)))
-    const merged = [...own, ...fresh]
+    const merged = markLead([...own, ...fresh], itunes[0])
     const artists = [...new Set(merged.slice(0, MAX_SONGS).map((song) => song.artist).filter(Boolean))].slice(0, MAX_ARTISTS)
     return {
         query,
