@@ -383,7 +383,7 @@ function ArtistContent({ artistName, artistId }) {
 
                         {/* 넓은 화면은 사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음.
                             좁은 화면 홈은 사이드를 풀어(contents) 내 평점은 인기 곡 바로 아래, 정보는 앨범 선반 뒤로 보냄 */}
-                        <div {...tabPanelProps('artist', tab)} className="mt-8 grid grid-cols-1 gap-y-12 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+                        <div {...tabPanelProps('artist', tab)} className="mt-6 grid grid-cols-1 gap-y-12 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
                                     <>
