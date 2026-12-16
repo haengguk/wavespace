@@ -1,8 +1,13 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useNavigate } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import ScrollManager from '../components/layout/ScrollManager'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { setReducedMotion } from '../test/browserMocks'
+import { mockPageScroll } from '../test/pageScroll'
 import { renderWithProviders } from '../test/render'
+import { clearScrollPositions } from '../utils/scrollPositions'
 import SongDetailPage from './SongDetailPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -41,7 +46,7 @@ function mockSongApi(overrides = {}) {
         if (overrides[url]) return Promise.resolve(overrides[url])
         if (url === '/api/songs/itunes/1001') return Promise.resolve({ data: SONG })
         if (url === '/api/songs/42/ratings') {
-            return Promise.resolve({ data: { reviewCount: 1, averageRating: 4.5, distribution: [{ rating: 4.5, count: 1 }] } })
+            return Promise.resolve({ data: { reviewCount: 1, writtenReviewCount: 1, averageRating: 4.5, distribution: [{ rating: 4.5, count: 1 }] } })
         }
         if (url === '/api/songs/42/status') {
             return Promise.resolve({ data: { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0 } })
@@ -270,9 +275,81 @@ const listCalls = (sort) => listCallsFor(`/api/reviews?songId=42&hasText=true&so
 // 4점 10명·3점 15명. 첫 페이지(20개)만으로는 4점 리뷰가 안 보일 수 있는 곡
 const SPLIT_RATINGS = {
     '/api/songs/42/ratings': {
-        data: { reviewCount: 25, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] },
+        data: { reviewCount: 25, writtenReviewCount: 25, averageRating: 3.4, distribution: [{ rating: 4, count: 10 }, { rating: 3, count: 15 }] },
     },
 }
+
+describe('SongDetailPage 리뷰 화면 전환 시 스크롤', () => {
+    let scroll
+
+    beforeEach(() => {
+        api.get.mockReset()
+        clearListSnapshots()
+        clearScrollPositions()
+        scroll = mockPageScroll({ bodyTop: 500 })
+    })
+
+    afterEach(() => scroll.restore())
+
+    function BrowserBack() {
+        const navigate = useNavigate()
+        return <button type="button" onClick={() => navigate(-1)}>브라우저 뒤로</button>
+    }
+
+    const renderAt = async (y, route = '/songs/1001') => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events } = renderWithProviders(<><ScrollManager /><SongDetailPage /><BrowserBack /></>, { route, path: '/songs/:itunesTrackId' })
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        const more = route.includes('tab=reviews') ? null : await screen.findByRole('button', { name: '인기 리뷰 모두 보기' })
+        act(() => window.scrollTo(0, y))
+        scroll.calls.length = 0
+        return { events, more }
+    }
+
+    // 본문 시작 500px에서 여백 16px만큼 위. jsdom에는 scroll-padding이 없음
+    const BODY_Y = 484
+
+    it.each([[false, 'smooth'], [true, 'auto']])('본문 시작이 지나가 있으면 리뷰 화면을 열 때 본문 시작으로 맞춤(움직임 줄이기 %s)', async (reduced, behavior) => {
+        setReducedMotion(reduced)
+        const { events, more } = await renderAt(900)
+
+        await events.click(more)
+        await waitFor(() => expect(scroll.calls).toEqual([{ top: BODY_Y, behavior }]))
+    })
+
+    it("'곡 정보 보기'는 본문 시작으로, 브라우저 뒤로 가기는 보던 위치로 돌아옴", async () => {
+        const { events, more } = await renderAt(900)
+
+        await events.click(more)
+        await events.click(await screen.findByRole('button', { name: '곡 정보 보기' }))
+        await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })
+        expect(window.scrollY).toBe(BODY_Y)
+
+        act(() => window.scrollTo(0, 900))
+        await events.click(screen.getByRole('button', { name: '인기 리뷰 모두 보기' }))
+        await screen.findByRole('button', { name: '곡 정보 보기' })
+        await events.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+        await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })
+        expect(window.scrollY).toBe(900)
+    })
+
+    it('본문 시작이 보이는 동안은 열고 닫아도 위치를 옮기지 않음', async () => {
+        const { events, more } = await renderAt(300)
+
+        await events.click(more)
+        await events.click(await screen.findByRole('button', { name: '곡 정보 보기' }))
+        await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })
+        expect(scroll.calls.every(({ top }) => top === 300)).toBe(true)
+        expect(window.scrollY).toBe(300)
+    })
+
+    it('주소로 바로 들어온 리뷰 화면에서 나갈 때도 본문 시작으로 맞춤', async () => {
+        const { events } = await renderAt(900, '/songs/1001?tab=reviews')
+
+        await events.click(await screen.findByRole('button', { name: '곡 정보 보기' }))
+        await waitFor(() => expect(scroll.calls).toEqual([{ top: BODY_Y, behavior: 'smooth' }]))
+    })
+})
 
 describe('SongDetailPage 리뷰 화면', () => {
     beforeEach(() => {
@@ -330,7 +407,7 @@ describe('SongDetailPage 리뷰 화면', () => {
         expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
         expect(getLocation().search).toBe('?tab=reviews')
 
-        await events.click(screen.getByRole('button', { name: /곡 정보 보기/ }))
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
         expect(await screen.findByRole('heading', { level: 3, name: '인기 리뷰' })).toBeInTheDocument()
         expect(getLocation().search).toBe('')
     })
@@ -352,9 +429,30 @@ describe('SongDetailPage 리뷰 화면', () => {
         const { events, getLocation } = renderSong({ route: '/songs/1001?tab=reviews' })
 
         expect(await screen.findByText('첫 페이지 리뷰')).toBeInTheDocument()
-        await events.click(screen.getByRole('button', { name: /곡 정보 보기/ }))
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
         expect(await screen.findByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
         expect(getLocation().search).toBe('')
+    })
+
+    it.each([
+        ['글 리뷰가 0개', { writtenReviewCount: 0 }],
+        ['글 리뷰 수를 모름', {}],
+    ])('%s: 첫 화면 분포는 수치만 보이고 막대를 눌러도 리뷰 화면으로 가지 않음', async (_, counts) => {
+        mockReviewPages(() => page([], true), {
+            '/api/songs/42/ratings': { data: { reviewCount: 2, ...counts, averageRating: 2.5, distribution: [{ rating: 1, count: 1 }, { rating: 4, count: 1 }] } },
+        })
+        const { events, getLocation } = renderSong()
+
+        const bar = await screen.findByRole('listitem', { name: '4점 1명' })
+        expect(screen.queryByRole('button', { name: '4점 1명' })).toBeNull()
+        expect(screen.queryByText(/막대를 눌러/)).toBeNull()
+
+        await events.click(bar)
+        bar.focus()
+        await events.keyboard('{Enter}')
+        expect(getLocation().search).toBe('')
+        expect(screen.getByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
+        expect(listCalls('latest')).toEqual([])
     })
 
     it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
@@ -518,7 +616,7 @@ describe('SongDetailPage 별점 필터', () => {
         await events.click(await screen.findByRole('button', { name: '4점 10명' }))
 
         expect(await screen.findByText('4점 첫 리뷰')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /곡 정보 보기/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '곡 정보 보기' })).toBeInTheDocument()
         expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('4점 둘째 리뷰')).toBeInTheDocument()

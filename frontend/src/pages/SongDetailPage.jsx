@@ -7,6 +7,7 @@ import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { toPreviewQueue, usePlayer } from '../context/playerState'
 import AlbumTracklist from '../components/song/AlbumTracklist'
+import CloseReviewsButton from '../components/song/CloseReviewsButton'
 import DetailCoverHead from '../components/song/DetailCoverHead'
 import DetailSkeleton from '../components/song/DetailSkeleton'
 import HeadActionRow from '../components/song/HeadActionRow'
@@ -14,6 +15,7 @@ import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
+import useBodyStart from '../components/song/useBodyStart'
 import SongPostsCard from '../components/song/SongPostsCard'
 import SongVideo from '../components/song/SongVideo'
 import AddToListDialog from '../components/lists/AddToListDialog'
@@ -52,6 +54,7 @@ import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessage
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useResumeRating from '../hooks/useResumeRating'
 import { rateLoginState } from '../utils/resumeRating'
+import { scrollKeyOf } from '../utils/scrollPositions'
 import { genreLabel } from '../utils/genreLabel'
 
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
@@ -193,16 +196,24 @@ export default function SongDetailPage() {
     const albumLink = collectionId ? `/albums/${collectionId}` : null
     const album = useApiData(albumLink ? `/api/albums/${collectionId}` : null)
 
-    // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만
+    const { bodyStartRef, alignBody, alignReturn } = useBodyStart(tab)
+    // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
+    // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
     const openReviews = (rating = null) => {
         setRatingFilter(rating)
-        setSearchParams({ tab: 'reviews' }, { state: { fromDetail: true } })
+        alignBody()
+        setSearchParams({ tab: 'reviews' }, { state: { fromDetail: scrollKeyOf(location) } })
     }
     const closeReviews = () => {
         setRatingFilter(null)
         // 주소로 바로 들어왔으면 돌아갈 기록이 없어 지금 기록을 바꿈
-        if (location.state?.fromDetail) navigate(-1)
-        else setSearchParams({}, { replace: true })
+        if (location.state?.fromDetail) {
+            alignReturn(location.state.fromDetail)
+            navigate(-1)
+        } else {
+            alignBody()
+            setSearchParams({}, { replace: true })
+        }
     }
 
     // 로그인 후 이 곡으로 돌아오도록 현재 위치를 넘김. 로그인하면 기록이 하나 늘어
@@ -987,6 +998,7 @@ export default function SongDetailPage() {
             </DetailCoverHead>
 
             <div className="mx-auto max-w-[1200px] px-5 md:px-10">
+                <div ref={bodyStartRef} aria-hidden="true" />
                 {isStoreUnavailable(songInfo) && (
                     <p role="status" className="mb-tile mt-8 px-5 py-4 text-sm text-mb-text-2">
                         이 곡은 현재 Apple Music에서 제공되지 않아 커버와 스토어 링크를 보여 주지 않습니다. 남겨 둔 리뷰는 그대로 볼 수 있습니다.
@@ -1000,7 +1012,8 @@ export default function SongDetailPage() {
                                 summary={summaryData}
                                 failed={summaryFailed}
                                 onRetry={retrySummary}
-                                onSelectRating={openReviews}
+                                // 글 리뷰가 없으면 막대로 열 목록이 없으므로 수치만 보임
+                                onSelectRating={tabReviewCount > 0 ? openReviews : undefined}
                                 myRating={myReview ? Number(myReview.rating) : 0}
                                 onQuickRate={handleQuickRate}
                                 ratingBusy={quickRatingBusy}
@@ -1084,9 +1097,10 @@ export default function SongDetailPage() {
                         <SongPostsCard songId={resolvedSongId} song={songInfo} className="mt-12 md:mt-14" />
                     </div>
                 ) : (
-                    <div key="reviews" className="mb-tab-panel mt-8 grid grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
+                    <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader title={reviewsTitle} onMore={closeReviews} moreLabel="곡 정보 보기" />
+                            <SectionHeader title={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl
                                     label="리뷰 정렬"
