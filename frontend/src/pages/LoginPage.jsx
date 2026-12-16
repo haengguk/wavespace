@@ -3,12 +3,12 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import SocialLoginButtons from '../components/auth/SocialLoginButtons'
-import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS, SubjectArt } from '../components/ui'
+import { Avatar, Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS, SubjectArt } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
 import { afterLoginPath } from '../utils/authRedirect'
-import { formatRating } from '../utils/rating'
+import { loginMessage } from '../utils/loginPrompt'
 import { returnPath, returnState } from '../utils/resumeRating'
 import { oauthErrorMessage } from '../utils/socialLogin'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -46,6 +46,10 @@ export default function LoginPage() {
     // 평가하려다 온 경우 무엇을 이어서 하는지 보이고, 고른 별점을 돌아갈 화면으로 넘김
     const resume = from?.pathname ? location.state?.resume ?? null : null
     const destinationState = resume ? returnState(from, resume) : undefined
+    // 좋아요·리스트 담기·팔로우 등 다른 동작을 하려다 온 경우의 안내
+    const prompt = resume
+        ? { ...resume, message: loginMessage.resumeRating(resume.rating) }
+        : from?.pathname ? location.state?.prompt ?? null : null
 
     useEffect(() => {
         if (!searchParams.has('oauthError')) return
@@ -103,14 +107,14 @@ export default function LoginPage() {
                 <p role="status" className="mt-3 text-body text-mb-text-2">{NOTICE_TEXT[notice]}</p>
             )}
             <ErrorNotice className="mt-3">{oauthError}</ErrorNotice>
-            {resume && (
+            {prompt && (
                 <div className="mt-4 flex items-center gap-3">
-                    <SubjectArt shape={resume.shape} name={resume.title} src={resume.cover} photo={resume.photo} size={48} className="shrink-0" />
+                    {prompt.member
+                        ? <Avatar name={prompt.member.username} path={prompt.member.avatarPath} size={48} />
+                        : <SubjectArt shape={prompt.shape} name={prompt.title} src={prompt.cover} photo={prompt.photo} size={48} className="shrink-0" />}
                     <div className="min-w-0">
-                        <p className="truncate text-title font-semibold text-mb-text">{resume.title}</p>
-                        <p className="text-sm text-mb-text-2">
-                            로그인하면 {resume.rating > 0 ? `${formatRating(resume.rating)}점 평가를` : '평가를'} 이어서 할 수 있습니다.
-                        </p>
+                        {prompt.title && <p className="truncate text-title font-semibold text-mb-text">{prompt.title}</p>}
+                        <p className="text-sm text-mb-text-2 [overflow-wrap:anywhere]">{prompt.message}</p>
                     </div>
                 </div>
             )}

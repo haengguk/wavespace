@@ -130,14 +130,20 @@ describe('ArtistSongsPage', () => {
         expect(index).toBe(1)
     })
 
-    it('비로그인으로 메뉴 동작을 누르면 로그인 화면으로 보내고 돌아올 위치를 남김', async () => {
+    it.each([
+        ['평가하기', '로그인하면 이 곡을 평가할 수 있습니다.'],
+        ['리스트에 담기', '로그인하면 이 곡을 리스트에 담을 수 있습니다.'],
+        ['나중에 듣기', '로그인하면 이 곡을 나중에 듣기에 담을 수 있습니다.'],
+    ])('비로그인으로 메뉴의 %s를 누르면 이유와 돌아올 위치를 들고 로그인 화면으로 감', async (name, message) => {
         mockSongs(SONGS)
         const { events, getLocation } = renderPage('?sort=rating')
 
         await events.click(await screen.findByRole('button', { name: '평가된 곡 더 보기' }))
-        await events.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '평가하기' }))
+        await events.click(within(await screen.findByRole('dialog')).getByRole('button', { name }))
 
         expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.prompt).toMatchObject({ title: '평가된 곡', message })
+        expect(getLocation().state.resume).toBeUndefined()
         expect(getLocation().state.from).toMatchObject({ pathname: '/artists/123/songs', search: '?sort=rating' })
     })
 

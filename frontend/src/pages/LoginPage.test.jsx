@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import useSocialProviders from '../hooks/useSocialProviders'
 import { renderWithProviders } from '../test/render'
+import { loginMessage, loginPromptState } from '../utils/loginPrompt'
+import { readResume } from '../utils/resumeRating'
 import LoginPage from './LoginPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() }, apiOrigin: 'http://api.test' }))
@@ -89,6 +91,34 @@ describe('LoginPage', () => {
         await submit(events)
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/songs/1001'))
         expect(getLocation().state).toEqual({ backLabel: '순위', resumeRating: 4.5 })
+    })
+
+    it('다른 동작을 하려다 왔으면 대상과 이유를 보이고, 로그인하면 이어 할 값 없이 보던 화면으로만 돌아감', async () => {
+        useSocialProviders.mockReturnValue(['google'])
+        api.post.mockResolvedValue({ data: { accessToken: 'token', expiresIn: 900, user: { id: 1, username: 'listener', onboardingCompleted: true } } })
+        const from = { pathname: '/songs/1001', search: '?tab=reviews', hash: '', state: { backLabel: '순위' } }
+        const { events, getLocation } = renderWithProviders(<LoginPage />, {
+            route: { pathname: '/login', state: loginPromptState(from, { title: 'Karma Police', cover: null }, loginMessage.like('이 곡')) },
+        })
+
+        expect(screen.getByText('Karma Police')).toBeInTheDocument()
+        expect(screen.getByText('로그인하면 이 곡에 좋아요를 남길 수 있습니다.')).toBeInTheDocument()
+        expect(new URL(screen.getByRole('link', { name: '구글 로그인' }).href).searchParams.get('redirect')).toBe('/songs/1001?tab=reviews')
+
+        await submit(events)
+        await vi.waitFor(() => expect(getLocation().pathname).toBe('/songs/1001'))
+        expect(getLocation().search).toBe('?tab=reviews')
+        expect(readResume(getLocation())).toBeNull()
+    })
+
+    it('팔로우하려다 왔으면 회원의 얼굴과 함께 누구를 팔로우하려 했는지 안내', () => {
+        const from = { pathname: '/users/7', search: '', hash: '' }
+        const { container } = renderWithProviders(<LoginPage />, {
+            route: { pathname: '/login', state: loginPromptState(from, { member: { username: 'noonbit', avatarPath: null } }, loginMessage.follow('noonbit')) },
+        })
+
+        expect(screen.getByText('로그인하면 noonbit님을 팔로우할 수 있습니다.')).toBeInTheDocument()
+        expect(container.querySelector('[data-initial="N"]')).not.toBeNull()
     })
 
     it('별점 없이 평가 단추로 왔으면 별점 없이 안내하고, 다른 일로 왔으면 안내 줄이 없음', () => {

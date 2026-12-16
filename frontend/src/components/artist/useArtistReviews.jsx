@@ -7,6 +7,7 @@ import { useApiData } from '../../hooks/useApiData'
 import { usePagedList } from '../../hooks/usePagedList'
 import useResumeRating from '../../hooks/useResumeRating'
 import { logError } from '../../utils/logError'
+import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import { undoQuickRating } from '../../utils/quickRatingUndo'
 import { formatRating } from '../../utils/rating'
 import { rateLoginState } from '../../utils/resumeRating'
@@ -54,11 +55,9 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
 
     // 로그인 후 이 아티스트 화면으로 복귀. 로그인하면 기록이 하나 늘어 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
     const loginReturn = location.state?.fromDetail ? { ...location, state: null } : location
-    const requireLogin = () => navigate('/login', { state: { from: loginReturn } })
+    const loginSubject = { title: artistName, photo: artistImage, shape: 'round' }
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
-    const requireRateLogin = (rating) => navigate('/login', {
-        state: rateLoginState(loginReturn, { title: artistName, photo: artistImage, shape: 'round' }, rating),
-    })
+    const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
 
     const refreshAll = () => {
         ratings.retry()
@@ -200,7 +199,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
 
     const handleToggleLike = async (reviewId) => {
         if (!user) {
-            requireLogin()
+            navigate('/login', { state: loginPromptState(loginReturn, loginSubject, loginMessage.like('이 리뷰')) })
             return
         }
         setActionError(null)

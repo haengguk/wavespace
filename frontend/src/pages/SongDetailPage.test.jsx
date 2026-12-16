@@ -219,6 +219,28 @@ describe('SongDetailPage', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     })
 
+    it.each([
+        ['좋아요', /^좋아요/, '로그인하면 이 곡에 좋아요를 남길 수 있습니다.'],
+        ['리스트에 담기', '리스트에 담기', '로그인하면 이 곡을 리스트에 담을 수 있습니다.'],
+        ['나중에 듣기', '나중에 듣기', '로그인하면 이 곡을 나중에 듣기에 담을 수 있습니다.'],
+        ['들은 날 기록', '들은 날 기록', '로그인하면 들은 날을 기록할 수 있습니다.'],
+        ['리뷰 좋아요', /^좋아요/, '로그인하면 이 리뷰에 좋아요를 남길 수 있습니다.'],
+    ])('비로그인이 %s를 누르면 이유를 들고 로그인 화면으로 가고 이어 할 평가는 넘기지 않음', async (action, name, message) => {
+        mockSongApi()
+        const { events, getLocation } = renderSong()
+        await screen.findByText('명곡')
+
+        if (action === '들은 날 기록') await events.click(screen.getByRole('button', { name: '동작 더 보기' }))
+        const scope = action === '리뷰 좋아요' ? within(screen.getByText('명곡').closest('article')) : screen
+        await events.click(scope.getAllByRole('button', { name })[0])
+
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from.pathname).toBe('/songs/1001')
+        expect(getLocation().state.prompt).toEqual({ title: 'Yellow', cover: SONG.imageUrl, message })
+        expect(getLocation().state.resume).toBeUndefined()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
     it('돌아왔을 때 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움', async () => {
         mockSongApi({ '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview: { id: 9, rating: 2, headline: '', comment: '예전 감상' }, listenCount: 1 } } })
         renderSong({ route: { pathname: '/songs/1001', state: { resumeRating: 4 } }, user: { id: 1, username: 'me' } })

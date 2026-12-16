@@ -280,6 +280,23 @@ describe('AlbumDetailPage', () => {
         expect(api.post).not.toHaveBeenCalled()
     })
 
+    it.each([
+        ['리스트에 담기', '로그인하면 이 앨범을 리스트에 담을 수 있습니다.'],
+        ['나중에 듣기', '로그인하면 이 앨범을 나중에 듣기에 담을 수 있습니다.'],
+        ['들은 날 기록', '로그인하면 들은 날을 기록할 수 있습니다.'],
+    ])('비로그인이 %s를 누르면 이유를 들고 로그인 화면으로 감', async (name, message) => {
+        mockAlbumApi()
+        const { events, getLocation } = renderAlbum()
+        await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
+
+        if (name === '들은 날 기록') await events.click(screen.getByRole('button', { name: '동작 더 보기' }))
+        await events.click(screen.getByRole('button', { name }))
+
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.prompt).toMatchObject({ title: 'Parachutes', message })
+        expect(getLocation().state.resume).toBeUndefined()
+    })
+
     it('로그인하고 돌아오면 고른 별점을 평가 창에 채워 엶', async () => {
         mockAlbumApi()
         renderAlbum({ route: { pathname: '/albums/2001', state: { resumeRating: 4.5 } }, user: { id: 1, username: 'me' } })

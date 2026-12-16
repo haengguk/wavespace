@@ -54,6 +54,7 @@ import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useResumeRating from '../hooks/useResumeRating'
+import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
 import { genreLabel } from '../utils/genreLabel'
@@ -222,11 +223,10 @@ export default function SongDetailPage() {
     // 로그인 후 이 곡으로 돌아오도록 현재 위치를 넘김. 로그인하면 기록이 하나 늘어
     // 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
     const loginReturn = location.state?.fromDetail ? { ...location, state: null } : location
-    const requireLogin = () => navigate('/login', { state: { from: loginReturn } })
+    const loginSubject = { title: songInfo?.trackName, cover: songInfo?.artworkUrl100 }
+    const requireLogin = (message) => navigate('/login', { state: loginPromptState(loginReturn, loginSubject, message) })
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
-    const requireRateLogin = (rating) => navigate('/login', {
-        state: rateLoginState(loginReturn, { title: songInfo?.trackName, cover: songInfo?.artworkUrl100 }, rating),
-    })
+    const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
 
     const refreshSummary = async (songId) => {
         try {
@@ -396,7 +396,7 @@ export default function SongDetailPage() {
 
     const handleToggleLike = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.like('이 곡'))
             return
         }
 
@@ -426,7 +426,7 @@ export default function SongDetailPage() {
 
     const handleToggleListenLater = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listenLater('이 곡'))
             return
         }
 
@@ -452,7 +452,7 @@ export default function SongDetailPage() {
 
     const openListenDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listen())
             return
         }
         setListenDialogOpen(true)
@@ -467,7 +467,7 @@ export default function SongDetailPage() {
 
     const handleToggleReviewLike = async (reviewId) => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.like('이 리뷰'))
             return
         }
 
@@ -821,7 +821,7 @@ export default function SongDetailPage() {
 
     const openListDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.addToList('이 곡'))
             return
         }
         setListDialogOpen(true)

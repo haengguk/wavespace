@@ -7,6 +7,7 @@ import { usePlayer } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
+import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import AddToListDialog from '../lists/AddToListDialog'
 import HeadActionRow from '../song/HeadActionRow'
 import { HEAD_PILL } from '../song/headClass'
@@ -68,13 +69,15 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     }
 
     // 로그인 후 이 아티스트 화면으로 복귀
-    const requireLogin = () => navigate('/login', { state: { from: location } })
+    const requireLogin = (message) => navigate('/login', {
+        state: loginPromptState(location, { title: artistName, photo, shape: 'round' }, message),
+    })
 
     const listenLater = Boolean(user) && Boolean(status.data?.listenLater)
 
     const toggleListenLater = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listenLater('이 아티스트'))
             return
         }
         if (listenLaterBusy) return
@@ -100,7 +103,7 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
 
     const openListDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.addToList('이 아티스트'))
             return
         }
         setListDialogOpen(true)

@@ -22,6 +22,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
 import { formatListenDate } from '../utils/listenDate'
 import { logError } from '../utils/logError'
+import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
 import { PHOTO_TONE } from '../utils/coverTone'
 import { formatAverage, formatRating } from '../utils/rating'
@@ -135,7 +136,8 @@ function ReviewDetailView({ reviewId }) {
 
     const handleLike = async () => {
         if (!user) {
-            navigate('/login', { state: { from: location } })
+            const subject = { title: target.title, cover: target.imageUrl, photo: target.artistImage, shape: target.type === 'ARTIST' ? 'round' : 'square' }
+            navigate('/login', { state: loginPromptState(location, subject, loginMessage.like(written ? '이 리뷰' : '이 평가')) })
             return
         }
         if (likePendingRef.current) return

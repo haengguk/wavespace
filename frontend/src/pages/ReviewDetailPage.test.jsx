@@ -169,6 +169,17 @@ describe('ReviewDetailPage', () => {
         expect(screen.getByRole('button', { name: '좋아요 0' })).toBeInTheDocument()
     })
 
+    it('비로그인이 좋아요를 누르면 리뷰한 대상과 이유를 들고 로그인 화면으로 감', async () => {
+        const { events, getLocation } = renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId' })
+
+        await events.click(await screen.findByRole('button', { name: '좋아요 0' }))
+
+        expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.from.pathname).toBe('/reviews/5')
+        expect(getLocation().state.prompt).toMatchObject({ title: 'OK Computer', message: '로그인하면 이 리뷰에 좋아요를 남길 수 있습니다.' })
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
     it('앨범 리뷰를 고칠 때 본문 안내 문구는 앨범 기준', async () => {
         const { events } = renderPage()
 

@@ -334,6 +334,7 @@ describe('ArtistPage 머리와 사이드', () => {
         await events.click((await headActions()).getByRole('button', { name: '리스트에 담기' }))
 
         expect(getLocation().pathname).toBe('/login')
+        expect(getLocation().state.prompt).toMatchObject({ title: '가수 열', shape: 'round', message: '로그인하면 이 아티스트를 리스트에 담을 수 있습니다.' })
         expect(api.get.mock.calls.some(([url]) => url.includes('/status'))).toBe(false)
     })
 

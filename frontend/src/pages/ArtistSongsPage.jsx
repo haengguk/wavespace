@@ -15,6 +15,7 @@ import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { SONG_SORTS, isRated, sortSongs } from '../utils/artistSongs'
 import { logError } from '../utils/logError'
+import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { loadMyStatus } from '../utils/musicReview'
 import NotFoundPage from './NotFoundPage'
 
@@ -64,7 +65,9 @@ export default function ArtistSongsPage() {
     const [picked, setPicked] = useState(null)
 
     // 로그인한 뒤 이 목록으로 복귀
-    const withLogin = (action) => (user ? action : () => navigate('/login', { state: { from: location } }))
+    const withLogin = (song, message, action) => (user ? action : () => navigate('/login', {
+        state: loginPromptState(location, { title: song.title, cover: song.imageUrl }, message),
+    }))
 
     const openReview = async (song) => {
         const option = {
@@ -95,9 +98,9 @@ export default function ArtistSongsPage() {
     }
 
     const menuItems = (song) => [
-        { key: 'review', label: '평가하기', leading: <Star className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => openReview(song)) },
-        { key: 'addToList', label: '리스트에 담기', leading: <ListPlus className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => setListSong(song)) },
-        { key: 'listenLater', label: '나중에 듣기', leading: <Clock className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(() => saveForLater(song)) },
+        { key: 'review', label: '평가하기', leading: <Star className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(song, loginMessage.rate('이 곡'), () => openReview(song)) },
+        { key: 'addToList', label: '리스트에 담기', leading: <ListPlus className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(song, loginMessage.addToList('이 곡'), () => setListSong(song)) },
+        { key: 'listenLater', label: '나중에 듣기', leading: <Clock className="h-4 w-4" aria-hidden="true" />, onClick: withLogin(song, loginMessage.listenLater('이 곡'), () => saveForLater(song)) },
     ].map((item) => ({ ...item, disabled: !song.itunesTrackId }))
 
     if (request.errorStatus === 404) return <NotFoundPage />

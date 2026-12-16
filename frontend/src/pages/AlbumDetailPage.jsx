@@ -10,6 +10,7 @@ import { useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useResumeRating from '../hooks/useResumeRating'
+import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
 import {
@@ -157,11 +158,10 @@ export default function AlbumDetailPage() {
     // 로그인 후 이 앨범으로 돌아오도록 현재 위치를 넘김. 로그인하면 기록이 하나 늘어
     // 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
     const loginReturn = location.state?.fromDetail ? { ...location, state: null } : location
-    const requireLogin = () => navigate('/login', { state: { from: loginReturn } })
+    const loginSubject = { title: splitReleaseName(data?.title ?? '').title, cover: data?.imageUrl }
+    const requireLogin = (message) => navigate('/login', { state: loginPromptState(loginReturn, loginSubject, message) })
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
-    const requireRateLogin = (rating) => navigate('/login', {
-        state: rateLoginState(loginReturn, { title: splitReleaseName(data?.title ?? '').title, cover: data?.imageUrl }, rating),
-    })
+    const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
 
     const { bodyStartRef, alignBody, alignReturn } = useBodyStart(tab)
     const rememberOpener = useReviewsFocus(tab, bodyStartRef)
@@ -346,7 +346,7 @@ export default function AlbumDetailPage() {
 
     const handleToggleLike = async (reviewId) => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.like('이 리뷰'))
             return
         }
         setActionError(null)
@@ -418,7 +418,7 @@ export default function AlbumDetailPage() {
 
     const openListDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.addToList('이 앨범'))
             return
         }
         setListDialogOpen(true)
@@ -426,7 +426,7 @@ export default function AlbumDetailPage() {
 
     const openListenDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listen())
             return
         }
         setListenDialogOpen(true)
@@ -437,7 +437,7 @@ export default function AlbumDetailPage() {
 
     const handleToggleListenLater = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listenLater('이 앨범'))
             return
         }
         if (listenLaterBusy) return
