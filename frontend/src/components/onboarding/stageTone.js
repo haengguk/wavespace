@@ -17,6 +17,9 @@ export function liftTone(tone) {
     return toneVars(fromOklch({ L: MIN_LIGHTNESS, C: Math.max(C, MIN_LIFTED_CHROMA), h }))
 }
 
+// 커버 하나로 정하는 넓은 색 면의 색. 무채색은 폴백 색 그대로(밝기를 올리면 없던 색조가 생김)
+export const stageToneOf = (tone) => (isColored(tone) ? liftTone(tone) : tone)
+
 // 앞에서부터 색이 있는 첫 커버. 검정·흰색 커버는 화면이 어두워지거나 흰 본문에 묻혀 스테이지 색으로 쓰지 않음
 export async function firstColoredCover(urls) {
     for (const url of urls) {

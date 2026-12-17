@@ -16,6 +16,7 @@ const ARROW_STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 // showScore: 별 아래에 점수 문구를 두고 값이 바뀔 때 숫자 드럼으로 굴림
+// renderScore(shown): 점수 자리를 쓰는 쪽에서 그림. 올리거나 미는 동안의 미리보기 값도 받아 별과 숫자가 함께 바뀜. 배치는 className이 정함
 // half=false: 폭이 좁은 카드용으로 별 하나가 라디오 하나인 정수 입력. 표시는 반 별도 그대로
 // 손가락이나 펜으로 좌우로 밀면 반별(0.5점)씩 미리보기, 떼면 확정
 // confirmKeys: 고르는 즉시 저장하는 곳용. 방향키는 미리보기만 바꾸고 Enter·Space 또는 초점이 나갈 때 onChange 한 번, Esc는 취소.
@@ -32,6 +33,7 @@ export default function RatingInput({
     onDraftChange,
     label = '별점',
     showScore = false,
+    renderScore,
     half = true,
     emptyClassName = 'fill-transparent text-mb-text-2',
     className = '',
@@ -189,13 +191,13 @@ export default function RatingInput({
             onPointerMove={handlePointerMove}
             onPointerUp={() => finishScrub(true)}
             onPointerCancel={() => finishScrub(false)}
-            className={`relative inline-flex touch-pan-y select-none ${showScore ? 'self-start' : className}`}
+            className={`relative inline-flex touch-pan-y select-none ${showScore ? 'self-start' : renderScore ? '' : className}`}
         >
             {scrub && (
                 <span
                     aria-hidden="true"
                     style={{ left: `${scrub.pct}%` }}
-                    className="pointer-events-none absolute bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-mb-text px-2 py-0.5 text-sm font-semibold tabular-nums text-white"
+                    className="pointer-events-none absolute bottom-full z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-mb-head-btn px-2 py-0.5 text-sm font-semibold tabular-nums text-mb-head-btn-ink"
                 >
                     {formatRating(scrub.rating)}점
                 </span>
@@ -243,6 +245,7 @@ export default function RatingInput({
         </div>
     )
 
+    if (renderScore) return <div className={className}>{group}{renderScore(shown)}</div>
     if (!showScore) return group
 
     return (

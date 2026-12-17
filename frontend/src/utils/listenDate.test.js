@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
     formatListenDate,
+    listenDayLabel,
     listenDayParts,
     listenMonthLabel,
     todayIso,
@@ -27,6 +28,19 @@ describe('listenDate', () => {
         expect(validateListenDate('1900-01-01')).toBe('')
         expect(validateListenDate('2026-12-03')).toBe('')
         expect(validateListenDate('2026-12-04')).toBe('오늘 이후 날짜는 기록할 수 없습니다.')
+    })
+
+    it('들은 날 문구는 오늘·어제·올해의 월일·그 밖의 날짜', () => {
+        vi.useFakeTimers()
+        // 서울은 1월 1일이라 어제가 지난해. 어제 판단이 올해 여부보다 먼저
+        vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+        expect(listenDayLabel('2027-01-01')).toBe('오늘 들음')
+        expect(listenDayLabel('2026-12-31')).toBe('어제 들음')
+        expect(listenDayLabel('2026-12-30')).toBe('2026.12.30 들음')
+
+        vi.setSystemTime(new Date('2026-12-18T03:00:00Z'))
+        expect(listenDayLabel('2026-03-05')).toBe('3월 5일 들음')
+        expect(listenDayLabel('')).toBe('')
     })
 
     it('날짜 문자열을 시간대 변환 없이 그대로 표기', () => {

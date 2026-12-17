@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadCoverTone } from '../../hooks/useCoverTone'
 import { contrastRatio, coverTone, FALLBACK_DARK, FALLBACK_LIGHT, parseHex, toOklch } from '../../utils/coverTone'
-import { fanCovers, firstColoredCover, isColored, liftTone, mostVividCover } from './stageTone'
+import { fanCovers, firstColoredCover, isColored, liftTone, mostVividCover, stageToneOf } from './stageTone'
 import useStageTone from './useStageTone'
 
 vi.mock('../../hooks/useCoverTone', () => ({ loadCoverTone: vi.fn() }))
@@ -40,6 +40,12 @@ describe('스테이지 색 규칙', () => {
         expect(lch(lifted).L).toBeCloseTo(0.45, 1)
         expect(Math.abs(lch(lifted).h - lch(MAROON).h)).toBeLessThan(6)
         expect(liftTone(BLUE)).toBe(BLUE)
+    })
+
+    it('커버 하나의 색을 쓸 때 무채색은 밝기를 올리지 않고 그대로 둠', () => {
+        expect(stageToneOf(TONES.black)).toBe(TONES.black)
+        expect(stageToneOf(TONES.white)).toBe(TONES.white)
+        expect(stageToneOf(MAROON)).toEqual(liftTone(MAROON))
     })
 
     it('가장 선명한 커버는 무채색을 빼고 고르며, 모두 무채색이면 null', async () => {

@@ -219,7 +219,7 @@ describe('ReviewDetailPage', () => {
 
         await chooseMenu(events, '수정')
 
-        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요.')
+        expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요. (선택)')
     })
 
     it('별점만 남긴 평가는 제목을 평가로 두고, 작성자에게만 그 자리에서 리뷰 쓰기를 보임', async () => {

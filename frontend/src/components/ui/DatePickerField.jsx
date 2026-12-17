@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, ChevronDown } from 'lucide-react'
 import { formatListenDate } from '../../utils/listenDate'
+import Button from './Button'
+import { chipClass } from './chipClass'
 
 const loadCalendar = () => import('./DatePickerCalendar')
 const DatePickerCalendar = lazy(loadCalendar)
@@ -24,8 +26,11 @@ const toIso = (date) => [
     String(date.getDate()).padStart(2, '0'),
 ].join('-')
 
+const FIELD = 'flex h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-mb-input-border bg-mb-surface px-3.5 text-body tabular-nums text-mb-text hover:border-mb-text-2'
+
 // 값은 YYYY-MM-DD 문자열. 달력은 대화상자 위 최상위 층(popover)에 띄워 대화상자 스크롤에 잘리지 않음
-export default function DatePickerField({ id, value, onChange, min, max, disabled = false, className = '', 'aria-label': ariaLabel }) {
+// chip이면 입력칸 대신 알약 단추. text는 날짜 대신 보일 문구, clearLabel·onClear는 달력 아래 값을 비우는 단추
+export default function DatePickerField({ id, value, onChange, min, max, disabled = false, chip = false, text, clearLabel, onClear, className = '', 'aria-label': ariaLabel }) {
     const popoverId = useId()
     const buttonRef = useRef(null)
     const popoverRef = useRef(null)
@@ -33,6 +38,7 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
     const [opened, setOpened] = useState(false)
     const [popoverOpen, setPopoverOpen] = useState(false)
     const selected = toDate(value)
+    const shownText = text ?? formatListenDate(value)
 
     // 최상위 층은 기준 요소가 없어 열 때마다 단추 아래(자리가 모자라면 위)에 직접 배치.
     // 가상 키보드로 보이는 높이가 줄면 달력이 잘리지 않도록 높이 상한을 보이는 영역 기준으로 다시 지정
@@ -102,6 +108,11 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
         buttonRef.current?.focus()
     }
 
+    const clear = () => {
+        popoverRef.current?.hidePopover()
+        onClear()
+    }
+
     const hidden = [min && { before: toDate(min) }, max && { after: toDate(max) }].filter(Boolean)
 
     return (
@@ -114,12 +125,15 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
                 disabled={disabled}
                 onPointerEnter={preloadCalendar}
                 onFocus={preloadCalendar}
-                aria-label={ariaLabel ? `${ariaLabel}, ${formatListenDate(value)}` : undefined}
+                aria-label={ariaLabel ? `${ariaLabel}, ${shownText}` : undefined}
                 aria-haspopup="dialog"
-                className={`flex h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-mb-input-border bg-mb-surface px-3.5 text-body tabular-nums text-mb-text hover:border-mb-text-2 disabled:opacity-50 ${className}`}
+                className={`${chip ? `${chipClass(false)} gap-1.5` : FIELD} disabled:opacity-50 ${className}`}
             >
-                <span className="truncate whitespace-nowrap">{value ? formatListenDate(value) : '날짜 선택'}</span>
-                <CalendarDays className="h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
+                {chip && <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                <span className="truncate whitespace-nowrap">{value ? shownText : '날짜 선택'}</span>
+                {chip
+                    ? <ChevronDown className="-mr-1 h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
+                    : <CalendarDays className="h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />}
             </button>
             <div
                 id={popoverId}
@@ -140,6 +154,11 @@ export default function DatePickerField({ id, value, onChange, min, max, disable
                             onReady={handleReady}
                         />
                     </Suspense>
+                )}
+                {opened && onClear && (
+                    <div className="mt-2 border-t border-mb-border pt-2">
+                        <Button variant="ghost" size="sm" className="w-full" onClick={clear}>{clearLabel}</Button>
+                    </div>
                 )}
             </div>
         </>

@@ -1,7 +1,7 @@
 import DatePickerField from '../ui/DatePickerField'
 import { MIN_LISTEN_DATE, todayIso } from '../../utils/listenDate'
 
-// 들은 날과 다시 들음 입력. ListenDialog와 ReviewDialog가 함께 씀
+// 들은 기록 창(ListenDialog)의 들은 날과 다시 들음 입력. 리뷰 작성 창은 같은 값을 알약 칩으로 받음(ReviewDialog)
 export default function ListenFields({ idPrefix, date, onDateChange, relisten, onRelistenChange, disabled = false }) {
     return (
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-4">

@@ -967,34 +967,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 }
 
-/* 리뷰 본문 입력: 테두리 선 대신 고리와 채운 배경으로 넓어 보이게. 고리는 입력칸 3:1 기준인 input-border,
-   포커스는 전역 outline 대신 바깥 고리 */
-/* 일반 입력칸(FIELD_CLASS·날짜 칸)과 같은 흰 바탕 + 1px 필드 테두리 + 12px 라운드 */
-.mb-textarea {
-  padding: 16px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--mb-surface);
-  color: var(--mb-text);
-  font-size: 0.9375rem;
-  line-height: 1.65;
-  box-shadow: 0 0 0 1px var(--mb-input-border);
-  transition: box-shadow var(--mb-dur-2) ease, background-color var(--mb-dur-2) ease;
-}
-.mb-textarea::placeholder { color: var(--mb-text-2); }
-/* iOS Safari의 포커스 확대 방지. 공용 입력칸(FIELD_CLASS)과 같은 기준 */
-@media (max-width: 767px) {
-  .mb-textarea { font-size: 1rem; }
-}
-@media (hover: hover) {
-  .mb-textarea:hover { box-shadow: 0 0 0 1px var(--mb-text-2); }
-}
-.mb-textarea:focus-visible {
-  outline: none;
-  background: var(--mb-surface);
-  box-shadow: 0 0 0 1px var(--mb-accent), 0 0 0 4px var(--mb-accent-soft);
-}
-
 /* 들은 날 달력: 최상위 층 popover라 위치는 DatePickerField가 fixed 좌표로 지정. 열림·닫힘은 @starting-style로 처리 */
 /* 짧은 화면에서 잘리지 않도록 높이 상한과 내부 스크롤. 열 때 DatePickerField가 보이는 영역 높이로 다시 지정 */
 .mb-date-popover {
