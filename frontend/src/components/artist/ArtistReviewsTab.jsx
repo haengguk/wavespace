@@ -4,9 +4,9 @@ import { formatAverage } from '../../utils/rating'
 import { hasReviewText } from '../../utils/reviewText'
 import { ARTIST_REVIEW_SORTS } from './useArtistReviews'
 
-function LoadError({ onRetry, children }) {
+function LoadError({ onRetry, className = '', children }) {
     return (
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${className}`}>
             <ErrorNotice>{children}</ErrorNotice>
             <Button variant="ghost" size="sm" onClick={onRetry}>다시 시도</Button>
         </div>
@@ -49,7 +49,8 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
     const { list, myReview, renderReview, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
     const others = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     const showMyReview = hasReviewText(myReview)
-    const waiting = list.loading && list.items.length === 0
+    const hasLoaded = list.items.length > 0
+    const waiting = list.loading && !hasLoaded
     const empty = !waiting && !list.error && !showMyReview && others.length === 0
 
     return (
@@ -63,8 +64,8 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
             <div className={`grid gap-3 ${!empty ? 'mt-4' : reviews.summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}`}>
                 {showMyReview && renderReview(myReview, 'my-review')}
                 {waiting && <Skeleton height={140} borderRadius={8} />}
-                {list.error && (
-                    <LoadError onRetry={list.items.length === 0 ? list.reload : list.loadMore}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
+                {list.error && !hasLoaded && (
+                    <LoadError onRetry={list.reload}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
                 )}
                 {empty && (
                     <EmptyState
@@ -76,6 +77,10 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
                 )}
                 {others.map((review) => renderReview(review))}
             </div>
+            {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
+            {list.error && hasLoaded && (
+                <LoadError onRetry={list.loadMore} className="mt-4 justify-center">리뷰를 더 불러오지 못했습니다.</LoadError>
+            )}
             {!list.last && !list.error && others.length > 0 && (
                 <div className="mt-4 flex justify-center">
                     <Button variant="secondary" loading={list.loading} onClick={list.loadMore}>더 보기</Button>

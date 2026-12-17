@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ArtistReviewsTab from './ArtistReviewsTab'
 
@@ -47,5 +47,26 @@ describe('ArtistReviewsTab', () => {
         renderTab(options)
         expect(sortControl()).toBeInTheDocument()
         expect(screen.queryByText('아직 글로 남긴 리뷰가 없습니다')).toBeNull()
+    })
+
+    it('이어 받기에 실패하면 받은 리뷰 아래 더 보기 자리에서 알리고 이어서 다시 시도', () => {
+        const loadMore = vi.fn()
+        renderTab({ list: { items: [REVIEW], error: true, last: false, loadMore } })
+
+        const notice = screen.getByText('리뷰를 더 불러오지 못했습니다.')
+        expect(screen.getByRole('article').compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.queryByText(/리뷰를 불러오지 못했습니다/)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(loadMore).toHaveBeenCalledTimes(1)
+    })
+
+    it('처음부터 받지 못하면 목록 자리에서 알리고 처음부터 다시 시도', () => {
+        const reload = vi.fn()
+        renderTab({ list: { error: true, reload } })
+
+        expect(screen.getByText('리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(screen.queryByText('리뷰를 더 불러오지 못했습니다.')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(reload).toHaveBeenCalledTimes(1)
     })
 })

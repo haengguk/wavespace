@@ -39,6 +39,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
+    const likePendingRef = useRef(false)
     const [actionError, setActionError] = useState(null)
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
@@ -59,10 +60,15 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
     const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
 
+    // 더 보기로 읽은 범위를 유지한 채 다시 받음
+    const refreshReviews = () => {
+        popular.refresh()
+        list.refresh()
+    }
+
     const refreshAll = () => {
         ratings.retry()
-        popular.reload()
-        list.reload()
+        refreshReviews()
     }
 
     // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
@@ -202,14 +208,19 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
             navigate('/login', { state: loginPromptState(loginReturn, loginSubject, loginMessage.like('이 리뷰')) })
             return
         }
+        if (likePendingRef.current) return
+        likePendingRef.current = true
         setActionError(null)
         try {
             await api.post(`/api/reviews/${reviewId}/like`)
-            popular.reload()
-            list.reload()
+            refreshReviews()
+            // 맨 앞에 고정된 내 리뷰는 목록이 아니라 평점 요약에서 옴
+            if (reviewId === myReview?.id) ratings.retry()
         } catch (error) {
             logError('Review like failed', error)
             setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
+        } finally {
+            likePendingRef.current = false
         }
     }
 
