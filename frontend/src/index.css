@@ -525,7 +525,8 @@ html:has([data-scroll-inset='community-sort']) { --mb-inset-top: 59px; }
 @media (max-width: 1023.98px) {
   html:has([data-scroll-inset='list-bar']) { --mb-inset-top: 61px; }
 }
-/* 온보딩: 하단 고정 막대 h-16(640px부터 72px) + 위 테두리 + 안전 영역, 저장 오류가 있으면 pt-3 + 두 줄 40px 추가 */
+/* 온보딩: 1024px 미만의 하단 고정 막대 h-16(640px부터 72px) + 위 테두리 + 안전 영역, 저장 오류가 있으면 pt-3 + 두 줄 40px 추가.
+   1024px부터는 막대가 작업 영역 아래 칸이라 겹치지 않고 문서 스크롤도 없어 이 값이 쓰이지 않음 */
 html:has([data-scroll-inset='onboarding-bar']) { --mb-inset-bottom: calc(65px + var(--mb-onboarding-pb)); }
 html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: calc(117px + var(--mb-onboarding-pb)); }
 @media (min-width: 640px) {
@@ -1078,19 +1079,152 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 .mb-step-in-next { animation: mb-step-in-next 380ms var(--mb-spring-fade) both; }
 .mb-step-in-prev { animation: mb-step-in-prev 380ms var(--mb-spring-fade) both; }
 
-/* 온보딩 마무리 화면 디깅 카드의 표지 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리.
-   멀수록 작고 낮고 더 기울어짐. 768px부터는 옆에 곡 정보 칸이 있어 1024px(칸 약 310px)에서도 닿지 않는 간격 */
-.mb-cover-arc { --size: 104px; --step: 50px; position: relative; height: var(--size); }
+/* 온보딩 틀. 1024px부터 왼쪽 스테이지(화면이 넓을수록 비율이 줄어 1024px 39%, 1920px 31%) | 오른쪽 작업 영역.
+   두 칸 사이와 작업 영역 양옆 여백(--mb-onboarding-gutter)이 같아 내용이 스테이지에 붙어 보임. 1920px보다 넓으면 틀째 가운데.
+   높이를 재생 막대만큼 뺀 화면에 맞추고 오른쪽 안에서만 스크롤.
+   틀이 이미 재생 막대 높이를 빼므로 본문 아래 여백은 없애고, 문서 스크롤이 없으니 비워 둔 스크롤바 자리도 쓰지 않음 */
+@media (min-width: 1024px) {
+  .mb-onboarding-frame {
+    display: grid;
+    --mb-onboarding-gutter: clamp(32px, 2.9vw, 56px);
+    grid-template-columns: clamp(400px, calc(22vw + 172px), 600px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-width: 1920px;
+    height: calc(100dvh - var(--mb-player-h));
+    margin-inline: auto;
+  }
+  html:has([data-onboarding-frame]) { scrollbar-gutter: auto; }
+  body:has([data-onboarding-frame]) { padding-bottom: 0; }
+}
+
+/* 스테이지 색 면. 커버 색 변수를 등록한 색 변수로 옮겨 바탕·글자·채움·로고가 함께 450ms로 넘어감(등록 안 한 변수는 즉시 바뀜).
+   등록 변수 초기값은 var()를 받지 않아 색을 알기 전의 연회색 값을 그대로 적음 */
+@property --mb-stage-bg { syntax: '<color>'; inherits: true; initial-value: #f3f4f6; }
+@property --mb-stage-ink { syntax: '<color>'; inherits: true; initial-value: #111111; }
+@property --mb-stage-ink-2 { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.72); }
+@property --mb-stage-fill { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.08); }
+@property --mb-stage-line { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.3); }
+
+.mb-stage {
+  --mb-stage-bg: var(--mb-cover);
+  --mb-stage-ink: var(--mb-on-cover);
+  --mb-stage-ink-2: var(--mb-on-cover-2-fill);
+  --mb-stage-fill: var(--mb-on-cover-hover);
+  --mb-stage-line: var(--mb-on-cover-line);
+  --mb-text: var(--mb-stage-ink);
+  --mb-text-2: var(--mb-stage-ink-2);
+  --mb-surface-2: var(--mb-stage-fill);
+  --mb-border: var(--mb-stage-line);
+  --mb-logo: var(--mb-stage-ink);
+  container: mb-stage / inline-size;
+  overflow: hidden;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background-color: var(--mb-stage-bg);
+  color: var(--mb-stage-ink);
+}
+/* 안쪽 크기를 패널 높이에도 맞춤(cqh). 그래도 모자라게 낮은 화면은 잘리는 대신 패널 안에서 스크롤 */
+@media (min-width: 1024px) {
+  .mb-stage {
+    container-type: size;
+    overflow: hidden auto;
+    padding: 28px;
+    border-radius: 24px;
+  }
+  .mb-stage::-webkit-scrollbar-track { background: transparent; }
+  .mb-stage::-webkit-scrollbar-thumb { background: var(--mb-stage-line); }
+}
+@media (min-width: 1280px) {
+  .mb-stage { padding: 32px 36px; }
+}
+/* 마무리 단계의 아바타. 한 줄로 압축한 좁은 화면과, 재생 막대까지 열려 패널이 낮은 노트북에서는 이름이 든 제목만 */
+.mb-stage-badge { display: none; }
+@media (min-width: 1024px) {
+  @container mb-stage (min-height: 600px) {
+    .mb-stage-badge { display: block; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mb-stage {
+    transition:
+      --mb-stage-bg 450ms var(--mb-ease-enter),
+      --mb-stage-ink 450ms var(--mb-ease-enter),
+      --mb-stage-ink-2 450ms var(--mb-ease-enter),
+      --mb-stage-fill 450ms var(--mb-ease-enter),
+      --mb-stage-line 450ms var(--mb-ease-enter);
+  }
+  .mb-stage [role='img'] img { transition: filter 450ms var(--mb-ease-enter); }
+}
+
+/* 커버 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리, --n은 놓인 순서. 멀수록 작고 낮고 더 기울어짐.
+   --size가 가운데 커버 크기, --spread가 이웃 커버와의 간격(크기의 비율). 기본 간격에서는 전체 폭이 크기의 약 2.6배라 감싼 컨테이너 폭의
+   36%를 넘지 않게 함. 칸은 커버가 바뀌어도 그대로라 그림만 바뀜 */
+.mb-cover-arc { --size: min(104px, 36cqw); position: relative; height: calc(var(--size) * 1.1); }
 .mb-cover-arc > * {
   position: absolute;
   top: 0;
   left: 50%;
-  width: calc(var(--size) - var(--d) * 17px);
-  height: calc(var(--size) - var(--d) * 17px);
-  transform: translateX(calc(-50% + var(--i) * var(--step))) translateY(calc(var(--d) * var(--d) * 3px)) rotate(calc(var(--i) * 4deg));
+  z-index: calc(10 - var(--d));
+  width: calc(var(--size) * (1 - var(--d) * 0.14));
+  height: calc(var(--size) * (1 - var(--d) * 0.14));
+  transform: translateX(calc(-50% + var(--i) * var(--size) * var(--spread, 0.45))) translateY(calc(var(--d) * var(--d) * var(--size) * 0.03)) rotate(calc(var(--i) * 4deg));
 }
-@media (min-width: 768px) {
-  .mb-cover-arc { --size: 120px; --step: 54px; }
+/* 스테이지의 부채. 좁은 화면은 한 줄로 겹친 작은 커버 */
+.mb-stage-arc > * {
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--mb-stage-fill);
+  box-shadow: 0 18px 32px -18px color-mix(in srgb, var(--mb-cover-shade) 80%, transparent);
+}
+/* 최근 평가한 곡 칸. 좁은 화면은 48px 한 줄 */
+.mb-stage-slots { display: flex; gap: 8px; }
+.mb-stage-slots > * {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+/* 글이 쓰고 남은 높이를 커버가 모두 차지. 그 칸의 폭과 높이에 커버 크기를 맞추므로 글이 길거나 화면이 낮으면 저절로 작아짐 */
+@media (min-width: 1024px) {
+  .mb-stage-covers {
+    display: grid;
+    flex: 1 1 130px;
+    min-height: 130px;
+    align-items: center;
+    container-type: size;
+  }
+  /* 간격을 좁혀 전체 폭이 크기의 약 2.2배. 바깥 커버는 패널 가장자리에서 잘려 나가며 좁은 패널에서도 가운데 커버를 크게 유지 */
+  .mb-stage-arc { --size: min(60cqw, 88cqh); --spread: 0.36; }
+  /* 방금 평가한 곡(data-lead)이 두 줄을 차지하는 큰 칸. 전체 비율이 약 3:2 */
+  .mb-stage-slots {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+    width: min(100cqw, 148cqh);
+  }
+  .mb-stage-slots > * {
+    order: var(--rank);
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 16px;
+  }
+  .mb-stage-slots > [data-lead] { grid-row: span 2; aspect-ratio: auto; }
+}
+@media (max-width: 1023.98px) {
+  .mb-stage-arc { display: flex; height: auto; min-height: 44px; }
+  .mb-stage-arc > * {
+    position: relative;
+    left: auto;
+    z-index: calc(10 - var(--n));
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    box-shadow: none;
+    transform: none;
+  }
+  .mb-stage-arc > * + * { margin-left: -12px; }
 }
 
 .mb-progress-fill {

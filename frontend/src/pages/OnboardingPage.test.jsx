@@ -2,10 +2,17 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { resetGenreCache } from '../components/onboarding/genreMood'
+import { liftTone } from '../components/onboarding/stageTone'
 import { renderWithProviders } from '../test/render'
+import { coverTone, FALLBACK_DARK, FALLBACK_LIGHT } from '../utils/coverTone'
 import OnboardingPage from './OnboardingPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+// 커버 주소의 이름이 곧 색. 모르는 주소는 무채색
+const TONES = { pop: coverTone([30, 90, 200]), rock: coverTone([190, 40, 50]), song: coverTone([40, 150, 80]), person: coverTone([150, 60, 170]), black: FALLBACK_DARK }
+const toneOf = (url) => TONES[url?.split('/')[3]] ?? FALLBACK_LIGHT
+vi.mock('../hooks/useCoverTone', () => ({ loadCoverTone: (url) => Promise.resolve(toneOf(url)) }))
 
 const ME = { id: 1, username: 'june', onboardingCompleted: false }
 const networkError = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
@@ -249,5 +256,130 @@ describe('OnboardingPage 두 탭', () => {
 
         expect(getLocation().pathname).toBe('/welcome/1')
         expect(auth.updateUser).not.toHaveBeenCalled()
+    })
+})
+
+describe('OnboardingPage 스테이지', () => {
+    const cover = (name) => `https://img.test/${name}/100x100bb.jpg`
+    const song = (id, title, name) => ({ ...SONG, itunesTrackId: id, title, imageUrl: cover(name) })
+    const stageColor = () => document.querySelector('.mb-stage').style.getPropertyValue('--mb-cover')
+    const expectColor = (tone) => waitFor(() => expect(stageColor()).toBe(liftTone(tone).cover))
+    const person = { ...PERSON, recentSongs: [{ songId: 1, title: '곡', imageUrl: cover('person') }] }
+    // 팝은 검정 커버 다음에 파랑, 힙합은 모두 무채색
+    const genreCovers = { POP: ['black', 'white', 'pop'], ROCK: ['rock'], HIPHOP: ['black', 'white'] }
+    const genres = [{ code: 'POP', label: '팝' }, { code: 'ROCK', label: '록' }, { code: 'HIPHOP', label: '힙합/랩' }]
+
+    const open = (path, { me = ME, reviews = [], people = [person] } = {}) => {
+        api.get.mockImplementation((url) => {
+            const params = new URLSearchParams(url.split('?')[1])
+            if (url === '/api/users/me') return Promise.resolve({ data: me })
+            if (url === '/api/users/me/reviews') return Promise.resolve({ data: reviews })
+            if (url.startsWith('/api/users/me/follow-suggestions')) return Promise.resolve({ data: people })
+            if (url.startsWith('/api/genres')) return Promise.resolve({ data: genres })
+            if (url.startsWith('/api/music/previews')) return Promise.resolve({ data: [] })
+            if (params.get('size') === '10') return Promise.resolve({ data: { content: genreCovers[params.get('genres')].map((name, index) => song(index, '곡', name)) } })
+            return Promise.resolve({ data: { content: [song(11, '밤편지', 'song'), song(12, '무채색 곡', 'black')], last: true } })
+        })
+        return renderWithProviders(<OnboardingPage />, { route: path, path: '/welcome/:step', user: { id: 1, username: 'june' } })
+    }
+
+    beforeEach(() => {
+        resetGenreCache()
+        Object.values(api).forEach((mock) => mock.mockReset())
+        api.put.mockImplementation((url, body) => Promise.resolve({ data: body ?? null }))
+        api.post.mockImplementation((url, body) => Promise.resolve({ data: { id: 5, rating: body?.rating } }))
+        api.delete.mockResolvedValue({ data: null })
+    })
+
+    it('장르를 고르면 무채색 커버를 건너뛴 첫 색으로 바뀌고, 모두 무채색인 장르는 이전 색 유지, 모두 해제하면 첫 화면의 인기 곡 색', async () => {
+        const { events } = open('/welcome/1')
+        await screen.findByRole('checkbox', { name: '팝' })
+        await expectColor(TONES.song)
+
+        await events.click(screen.getByRole('checkbox', { name: '팝' }))
+        await expectColor(TONES.pop)
+        await events.click(screen.getByRole('checkbox', { name: '록' }))
+        await expectColor(TONES.rock)
+        await events.click(screen.getByRole('checkbox', { name: '힙합/랩' }))
+        expect(screen.getByText('3개 선택됨')).toBeInTheDocument()
+        await expectColor(TONES.rock)
+
+        await events.click(screen.getByRole('button', { name: '모두 해제' }))
+        await expectColor(TONES.song)
+        expect(screen.getByRole('button', { name: '건너뛰기' })).toBeInTheDocument()
+    })
+
+    it('고른 장르·평가·팔로우가 색과 미리보기에 차례로 반영되고 단계를 넘겨도 이어짐', async () => {
+        const { events, getLocation } = open('/welcome/1')
+        await events.click(await screen.findByRole('checkbox', { name: '팝' }))
+        await expectColor(TONES.pop)
+        await events.click(screen.getByRole('button', { name: '다음' }))
+
+        await screen.findByRole('heading', { level: 1, name: '첫 곡을 평가해 보세요' })
+        expect(stageColor()).toBe(liftTone(TONES.pop).cover)
+        expect(screen.getByText('0 / 3곡 평가됨')).toBeInTheDocument()
+
+        await events.click(within(await screen.findByRole('radiogroup', { name: '밤편지 별점' })).getAllByRole('radio')[3])
+        await expectColor(TONES.song)
+        expect(within(screen.getByRole('list', { name: '최근 평가한 곡' })).getByText('밤편지')).toBeInTheDocument()
+        // 무채색 커버 곡을 평가해도 이전 색 유지
+        await events.click(within(screen.getByRole('radiogroup', { name: '무채색 곡 별점' })).getAllByRole('radio')[4])
+        expect(await screen.findByText('2 / 3곡 평가됨')).toBeInTheDocument()
+        expect(stageColor()).toBe(liftTone(TONES.song).cover)
+        await events.click(screen.getByRole('button', { name: '다음' }))
+
+        await events.click(await screen.findByRole('button', { name: '팔로우, 새벽산책' }))
+        await expectColor(TONES.person)
+        expect(within(screen.getByRole('list', { name: '팔로우한 사람' })).getByText('새벽산책')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '다음' }))
+
+        await screen.findByRole('heading', { level: 1, name: 'june님의 음악 공간이 준비됐습니다' })
+        await expectColor(TONES.song)
+        expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual(['1개', '2곡', '4.5', '1명'])
+
+        // 되돌아가도 팔로우한 사람과 평가가 그대로 남음
+        await events.click(screen.getByRole('button', { name: '이전' }))
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/3'))
+        expect(await screen.findByRole('button', { name: '팔로잉, 새벽산책' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '팔로잉, 새벽산책' }))
+        await expectColor(TONES.song)
+        expect(screen.getByRole('button', { name: '건너뛰기' })).toBeInTheDocument()
+    })
+
+    it('다시 들어온 사람은 남긴 평가로 세 칸과 색을 채움', async () => {
+        const reviews = [1, 2, 3, 4].map((id) => ({ id, rating: 4, songItunesTrackId: id, songTitle: `평가한 곡 ${id}`, songImageUrl: cover(id === 4 ? 'song' : 'white'), createdAt: `2026-12-0${id}T00:00:00` }))
+        open('/welcome/2', { me: { ...ME, onboardingCompleted: true }, reviews })
+
+        expect(await screen.findByText('취향 분석 준비 완료')).toBeInTheDocument()
+        expect(within(screen.getByRole('list', { name: '최근 평가한 곡' })).getAllByText(/평가한 곡/).map((title) => title.textContent)).toEqual(['평가한 곡 2', '평가한 곡 3', '평가한 곡 4'])
+        await expectColor(TONES.song)
+    })
+
+    it('추천할 사람이 없으면 제목도 나중에 해도 된다고 바뀌고, 평가로 돌아갈 수 있음', async () => {
+        const { events, getLocation } = open('/welcome/3', { people: [] })
+
+        expect(await screen.findByRole('heading', { level: 1, name: '팔로우는 나중에 해도 됩니다' })).toBeInTheDocument()
+        expect(screen.queryByText(/홈의 ‘팔로잉’ 탭/)).toBeNull()
+        expect(screen.getByRole('button', { name: '건너뛰기' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '곡 평가하기' }))
+        await waitFor(() => expect(getLocation().pathname).toBe('/welcome/2'))
+    })
+
+    it('기록 없이 마무리에 오면 인기 곡 색과 인기 곡 기준 안내로 시작함', async () => {
+        open('/welcome/4')
+
+        expect(await screen.findByText('인기 곡 기준으로 시작합니다.')).toBeInTheDocument()
+        expect(screen.queryByRole('term')).toBeNull()
+        await expectColor(TONES.song)
+    })
+
+    it('장르만 바꿀 때 바꾼 것이 있으면 취소가 먼저 확인하고, 저장하지 않고 나갈 수 있음', async () => {
+        const { events, getLocation } = open('/welcome/genres')
+        await events.click(await screen.findByRole('checkbox', { name: '팝' }))
+        await events.click(screen.getByRole('button', { name: '취소' }))
+
+        await events.click(await screen.findByRole('button', { name: '저장하지 않고 나가기' }))
+        await waitFor(() => expect(getLocation().pathname).toBe('/profile'))
+        expect(api.put).not.toHaveBeenCalled()
     })
 })

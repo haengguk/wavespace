@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react'
 import BrandLogo from '../layout/BrandLogo'
+import { coverBarStyle } from '../layout/coverHeadStore'
 import { Button, ErrorNotice } from '../ui'
 import OnboardingProgress from './OnboardingProgress'
 
@@ -9,65 +11,35 @@ export const TOTAL_STEPS = 4
 const NEXT_BUTTON = 'shrink-0 min-w-[96px]'
 const BAR_BUTTON = `${NEXT_BUTTON} max-[359px]:min-w-0`
 
-// 단계 본문: 왼쪽에 제목·설명, 오른쪽에 콘텐츠. 단계가 바뀌면 이 제목으로 초점 이동
-export function StepFrame({ title, description, aside, children }) {
-    return (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
-            <div className="lg:sticky lg:top-8 lg:self-start">
-                <h1 id="onboarding-title" tabIndex={-1} className="text-headline font-bold leading-tight text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] focus-visible:outline-none">
-                    {title}
-                </h1>
-                {description && <p className="mt-3 max-w-[48ch] text-body leading-relaxed text-mb-text-2">{description}</p>}
-                {aside && <div className="mt-6">{aside}</div>}
-            </div>
-            <div className="min-w-0">{children}</div>
-        </div>
-    )
-}
+// 작업 영역 안쪽 폭. 본문과 하단 막대가 같은 줄에 맞음
+const COLUMN = 'mx-auto w-full px-4 md:px-6 lg:px-[var(--mb-onboarding-gutter)]'
 
-// 전역 머리 대신 쓰는 머리. 왼쪽 로고(흐름을 벗어나지 않도록 링크 아님), 오른쪽은 '나중에 하기' 자리
-export function OnboardingTopBar({ children }) {
-    return (
-        <header className="relative z-[1] mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-4 px-4 md:px-6">
-            <BrandLogo height={28} />
-            {children}
-        </header>
-    )
-}
+// 화면 전체 틀. 1024px부터 왼쪽은 커버 색 스테이지, 오른쪽은 작업 영역이고 그 안에서만 스크롤. 좁으면 로고 줄 → 스테이지 → 본문 순서.
+// 스테이지 면은 단계마다 새로 그리는 묶음(key=step) 밖에 두어 단계를 넘겨도 색 전환이 이어지고 패널이 미끄러지지 않음.
+// stage가 없으면(불러오는 중·오류) 로고만 있는 빈 스테이지, bar=false면 하단 막대도 없음.
+// 마지막 단계는 '시작하기'와 하는 일이 같으므로 '나중에 하기'를 두지 않음. 선호 장르만 바꿀 때(singleStep)는 같은 자리가 '취소'
+export default function OnboardingLayout({
+    step = 1, direction = 'next', singleStep = false, tone, stage = null, stageOnSmall = true, centered = true, bar = true,
+    onPrev, onNext, nextLabel, nextVariant = 'primary', busy, error, laterLabel = '나중에 하기', onLater, children,
+}) {
+    const scrollerRef = useRef(null)
+    const enter = direction === 'prev' ? 'mb-step-in-prev' : 'mb-step-in-next'
 
-// 흰 바탕 뒤 위쪽 두 모서리의 흐린 광원. 단계·고른 장르·평가한 곡에 따라 색만 700ms로 바뀌고 스스로 움직이지 않음
-function AmbientGlow({ glow }) {
-    const [primary, secondary] = glow
-    return (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-            <span
-                className="absolute -right-32 -top-40 h-[340px] w-[340px] rounded-full opacity-[0.22] blur-3xl transition-colors duration-700 motion-reduce:transition-none md:-right-40 md:-top-48 md:h-[560px] md:w-[560px]"
-                style={{ backgroundColor: primary }}
-            />
-            <span
-                className="absolute -left-40 -top-20 h-[280px] w-[280px] rounded-full opacity-[0.15] blur-3xl transition-colors duration-700 motion-reduce:transition-none md:-left-48 md:-top-24 md:h-[440px] md:w-[440px]"
-                style={{ backgroundColor: secondary }}
-            />
-        </div>
-    )
-}
+    // 화면 스크롤은 ScrollManager가 맡고, 작업 영역 안쪽 스크롤은 여기서 맨 위로
+    useLayoutEffect(() => {
+        if (scrollerRef.current) scrollerRef.current.scrollTop = 0
+    }, [step])
 
-// 광원이 가장 짙을 때(평가한 표지가 무채색 차콜, 22%)도 위를 지나는 보조 글자가 4.5:1을 지키도록 온보딩 안에서만 한 단계 진한 회색
-const GLOW_TEXT_2 = '[--mb-text-2:color-mix(in_srgb,var(--mb-ink)_30%,var(--mb-ink-2))]'
+    // 좁은 화면에서는 고정 막대 높이만큼 본문 아래 여백. 저장 오류 두 줄로 막대가 높아지면 여백도 그만큼 늘림
+    const barSpace = !bar ? 'pb-10 lg:pb-0' : error
+        ? 'pb-[calc(144px+env(safe-area-inset-bottom))] sm:pb-[calc(160px+env(safe-area-inset-bottom))] lg:pb-0'
+        : 'pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))] lg:pb-0'
 
-// 마지막 단계는 '시작하기'와 하는 일이 같으므로 '나중에 하기'를 두지 않음.
-// 저장 실패는 긴 본문 끝이 아니라 하단 고정 막대 안, '다음' 단추 바로 위에 표시.
-// 막대가 오류 두 줄만큼 높아지므로 본문 아래 여백도 그만큼 늘려 마지막 내용이 막대에 가리지 않도록 방지
-export default function OnboardingLayout({ step, singleStep = false, onPrev, onNext, nextLabel, nextVariant = 'primary', busy, error, laterLabel = '나중에 하기', onLater, glow = ['#e8e8ed', '#e8e8ed'], children }) {
     return (
-        <div
-            className={`relative ${GLOW_TEXT_2} ${error
-                ? 'pb-[calc(144px+env(safe-area-inset-bottom))] sm:pb-[calc(160px+env(safe-area-inset-bottom))]'
-                : 'pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))]'}`}
-        >
-            <AmbientGlow glow={glow} />
-            <OnboardingTopBar>
-                {!singleStep && step < TOTAL_STEPS && (
+        <div data-onboarding-frame className={`mb-onboarding-frame ${barSpace}`}>
+            <header className="flex h-16 items-center justify-between gap-4 px-4 md:px-6 lg:col-start-2 lg:row-start-1 lg:justify-end lg:px-[var(--mb-onboarding-gutter)]">
+                <BrandLogo height={28} className="lg:hidden" />
+                {bar && step < TOTAL_STEPS && (
                     <button
                         type="button"
                         onClick={onLater}
@@ -77,44 +49,57 @@ export default function OnboardingLayout({ step, singleStep = false, onPrev, onN
                         {laterLabel}
                     </button>
                 )}
-            </OnboardingTopBar>
-            {/* 단계가 옆에서 미끄러져 들어오는 동안 가로 스크롤 방지. 안쪽 여백까지는 보이므로 초점 고리는 잘리지 않음 */}
-            <div className="relative z-[1] mx-auto max-w-[1120px] overflow-x-clip px-4 pt-6 md:px-6 md:pt-10">
-                {children}
-            </div>
+            </header>
 
-            {/* data-scroll-inset: 초점이 고정 막대 밑에 가려지지 않도록 그 높이만큼 스크롤 여백 추가(index.css) */}
             <div
-                data-scroll-inset="onboarding-bar"
-                data-error={error ? '' : undefined}
-                className="fixed inset-x-0 bottom-[var(--mb-player-h)] z-[46] border-t border-mb-border bg-mb-surface pb-[var(--mb-onboarding-pb)]"
+                data-tone={tone.tone}
+                style={{ ...tone.vars, '--mb-logo-filter': coverBarStyle(tone)['--mb-logo-filter'] }}
+                className={`mb-stage mx-4 md:mx-6 lg:my-4 lg:ml-4 lg:mr-0 lg:col-start-1 lg:row-span-3 lg:row-start-1 ${stageOnSmall ? '' : 'max-lg:hidden'} ${stage ? '' : 'max-lg:min-h-[196px]'}`}
             >
-                {error && (
-                    <div className="mx-auto max-w-[1120px] px-4 pt-3 md:px-6">
-                        <ErrorNotice>{error}</ErrorNotice>
-                    </div>
-                )}
-                <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-2 px-4 sm:h-[72px] md:px-6">
-                    {singleStep ? (
-                        <Button variant="secondary" onClick={onLater} disabled={busy} className={BAR_BUTTON}>
-                            취소
-                        </Button>
-                    ) : (
-                        <Button
-                            variant="secondary"
-                            onClick={onPrev}
-                            disabled={busy}
-                            className={`${BAR_BUTTON} ${step === 1 ? 'invisible' : ''}`}
-                        >
-                            이전
-                        </Button>
-                    )}
-                    {!singleStep && <OnboardingProgress step={step} total={TOTAL_STEPS} />}
-                    <Button variant={nextVariant} onClick={onNext} loading={busy} className={NEXT_BUTTON}>
-                        {nextLabel}
-                    </Button>
+                <div className="flex flex-col lg:min-h-full">
+                    <BrandLogo height={28} className="hidden lg:flex" />
+                    {stage && <div key={step} className={`flex flex-1 flex-col ${enter}`}>{stage}</div>}
                 </div>
             </div>
+
+            <div ref={scrollerRef} className="overflow-x-clip lg:col-start-2 lg:row-start-2 lg:overflow-y-auto lg:overflow-x-hidden lg:scroll-py-4">
+                <div className={`${COLUMN} flex min-h-full flex-col pt-5 lg:py-4 ${centered ? 'lg:justify-center' : ''}`}>
+                    {/* 단계가 옆에서 미끄러져 들어오는 동안 가로 스크롤 방지는 바깥 칸이 맡음 */}
+                    <div key={step} className={enter}>{children}</div>
+                </div>
+            </div>
+
+            {bar && (
+                // data-scroll-inset: 좁은 화면의 고정 막대 밑에 초점이 가려지지 않도록 그 높이만큼 스크롤 여백 추가(index.css).
+                // 저장 실패는 긴 본문 끝이 아니라 '다음' 단추 바로 위에 표시
+                <div
+                    data-scroll-inset="onboarding-bar"
+                    data-error={error ? '' : undefined}
+                    className="fixed inset-x-0 bottom-[var(--mb-player-h)] z-[46] border-t border-mb-border bg-mb-surface pb-[var(--mb-onboarding-pb)] lg:static lg:z-auto lg:col-start-2 lg:row-start-3"
+                >
+                    {error && (
+                        <div className={`${COLUMN} pt-3`}>
+                            <ErrorNotice>{error}</ErrorNotice>
+                        </div>
+                    )}
+                    <div className={`${COLUMN} flex h-16 items-center justify-between gap-2 sm:h-[72px] lg:gap-5`}>
+                        {!singleStep && (
+                            <Button
+                                variant="secondary"
+                                onClick={onPrev}
+                                disabled={busy}
+                                className={`${BAR_BUTTON} ${step === 1 ? 'invisible' : ''}`}
+                            >
+                                이전
+                            </Button>
+                        )}
+                        {!singleStep && <OnboardingProgress step={step} total={TOTAL_STEPS} />}
+                        <Button variant={nextVariant} onClick={onNext} loading={busy} className={`${NEXT_BUTTON} ml-auto`}>
+                            {nextLabel}
+                        </Button>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
