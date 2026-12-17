@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import useSwipe from '../../hooks/useSwipe'
+import useSwipe, { leaveTimeout } from '../../hooks/useSwipe'
 
 export const VISIBLE = 3
-const LEAVE_MS = 300
 
 // 카드 판단 상태. 담기(right)·넘기기(left)·되돌리기·처음부터와 떠나는 카드, 끌기·방향키 처리
 export default function useDigDeck(cards) {
@@ -43,12 +42,12 @@ export default function useDigDeck(cards) {
         setState({ index: 0, saved: [], history: [], returning: null })
     }
 
-    const swipe = useSwipe(deckRef, { onSwipe: (dir, from) => decide(dir, from), disabled: done })
+    const swipe = useSwipe(deckRef, { onSwipe: (dir, from) => decide(dir, from), disabled: done, cardKey: cards[index]?.id })
 
     // 움직임 줄이기에서는 퇴장 애니메이션이 없어 시간으로 정리
     useEffect(() => {
         if (!leaving) return undefined
-        const timer = window.setTimeout(() => setLeaving(null), LEAVE_MS)
+        const timer = window.setTimeout(() => setLeaving(null), leaveTimeout(leaving.from))
         return () => window.clearTimeout(timer)
     }, [leaving])
 

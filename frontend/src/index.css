@@ -1223,28 +1223,34 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   transform-origin: 50% 100%;
   transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft);
 }
-/* 앞 카드 끌기. 위치·회전·라벨은 useSwipe가 묶음 요소에 쓰는 CSS 변수를 따라감 */
+/* 앞 카드 끌기. 위치·회전·라벨은 useSwipe가 해당 요소에 직접 씀 */
 @media (pointer: fine) {
   .mb-dig-card[data-front] { cursor: grab; }
 }
 .mb-dig-deck[data-dragging],
 .mb-dig-deck[data-dragging] * { cursor: grabbing; user-select: none; }
-.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; }
-.mb-dig-deck[data-dragging] .mb-dig-card[data-front] {
-  transform: translateX(var(--drag-x, 0px)) rotate(var(--drag-r, 0deg));
-}
+.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; will-change: transform; }
 /* 임계 거리 전에 놓으면 제자리로 */
 .mb-dig-deck[data-settling] .mb-dig-card[data-front] {
   transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
 }
-.mb-dig-stamp { transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-dig-stamp { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
 .mb-dig-deck[data-dragging] .mb-dig-stamp { transition: none; }
-/* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서 출발 */
+/* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서
+   놓은 속도를 이어받은 시간과 곡선(--leave-ms·--leave-ease)으로 출발. 끄느라 쓴 위치가 지워지며 생기는 전환은 끔 */
 .mb-dig-leave {
   pointer-events: none;
   transform-origin: 50% 100%;
-  animation: mb-dig-leave-right var(--mb-dur-3) var(--mb-ease-exit) forwards;
+  transition: none;
+  will-change: transform;
+  animation: mb-dig-leave-right var(--leave-ms, var(--mb-dur-3)) var(--leave-ease, var(--mb-ease-exit)) forwards;
 }
+/* 떠나는 카드가 더 길면 퇴장이 끝난 뒤에야 묶음이 줄어 아래 단추가 뒤늦게 움직이므로 높이 계산에서 빼고, 카드는 제 내용 높이를 유지 */
+.mb-dig-leave { contain: size; }
+.mb-dig-leave > article { min-height: max-content; }
+/* 짧게 튕겨 라벨이 다 나타나지 않았어도 정해진 순간에는 고른 쪽을 또렷하게 */
+.mb-dig-leave[data-dir='right'] [data-stamp='right'],
+.mb-dig-leave[data-dir='left'] [data-stamp='left'] { opacity: 1; transition: none; }
 .mb-dig-leave[data-dir='left'] { animation-name: mb-dig-leave-left; }
 .mb-dig-leave[data-dir='up'] { animation-name: mb-dig-leave-up; }
 /* 처음부터 흐려지면 떠나는 카드 글자가 앞 카드 글자 위로 비쳐 겹치므로 후반에만 투명 */
@@ -1260,6 +1266,12 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 @keyframes mb-dig-leave-up {
   to { transform: translateY(-24%); opacity: 0; }
+}
+/* 위 줄의 담은 곡 커버. 새로 담긴 커버만 짧게 커지며 들어옴 */
+.mb-dig-kept { animation: mb-dig-kept var(--mb-dur-3) var(--mb-ease-enter) both; }
+@keyframes mb-dig-kept {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
 }
 /* 시작 전 커버 부채꼴. 가운데 맨 앞이 첫 곡이고 바깥 칸일수록 낮게 처지며 기욺. 회전 중심을 커버 아래에 두어 펼친 패처럼.
    맨 바깥 커버의 아래 모서리(처짐 2칸 + 14도 회전으로 커버 크기의 13%)가 상자 바닥에 닿도록 띄워 아래 제목과 겹치지 않음.
@@ -1298,7 +1310,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-dig-card,
   .mb-dig-deck[data-settling] .mb-dig-card[data-front] { transition: none; }
   .mb-dig-leave { display: none; }
-  .mb-dig-fan[data-swapped] { animation: none; }
+  .mb-dig-fan[data-swapped],
+  .mb-dig-kept { animation: none; }
 }
 
 @layer components {
