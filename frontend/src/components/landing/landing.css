@@ -118,6 +118,14 @@
   pointer-events: none;
 }
 .lv-glow[data-on] { opacity: 1; }
+/* 휴대폰은 무대가 낮고 커버가 가운데를 거의 덮어 광원이 커버 밖으로 덜 나옴. 범위를 넓히고 조금 진하게 */
+@media (max-width: 767px) {
+  .lv-glow {
+    inset: -22% -10% -6%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--lv-glow) 52%, transparent), transparent 100%);
+    filter: blur(28px);
+  }
+}
 
 /* 평점 분포 막대 */
 .lv-bar { transform-origin: 50% 100%; }

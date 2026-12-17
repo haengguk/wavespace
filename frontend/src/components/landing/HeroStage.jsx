@@ -2,11 +2,11 @@ import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, Pause, Play } from 'lucide-react'
 import { usePlayer } from '../../context/playerState'
-import useCoverTone from '../../hooks/useCoverTone'
 import NowPlayingBars from '../ui/NowPlayingBars'
 import LandingCover from './LandingCover'
 import StaggerGroup from './StaggerGroup'
 import { subjectLine, toQueueItem } from './landingData'
+import useGlowColor from './useGlowColor'
 import useScrollProgress from './useScrollProgress'
 import { stageOffsets, stageTracks } from './landingData'
 
@@ -94,7 +94,7 @@ export default function HeroStage({ tracks, status = 'ready' }) {
     const offsets = useMemo(() => stageOffsets(covers.length), [covers.length])
     const [pickedId, setPickedId] = useState(null)
     const picked = covers.find((track) => track.id === pickedId) ?? null
-    const { tone } = useCoverTone(picked?.cover ?? null)
+    const glow = useGlowColor(picked?.cover ?? null)
     const playing = Boolean(picked) && player.isCurrent(picked.id) && player.playing
 
     const pick = (track) => {
@@ -135,7 +135,7 @@ export default function HeroStage({ tracks, status = 'ready' }) {
 
             {status !== 'empty' && (
                 <div data-media style={{ '--i': 2 }} className="lv-st relative mt-12 md:mt-16">
-                    <div aria-hidden="true" className="lv-glow" data-on={picked ? '' : undefined} style={{ '--lv-glow': tone.vars['--mb-cover'] }} />
+                    <div aria-hidden="true" className="lv-glow" data-on={picked && glow ? '' : undefined} style={glow ? { '--lv-glow': glow } : undefined} />
                     <div
                         ref={stageRef}
                         role="group"
