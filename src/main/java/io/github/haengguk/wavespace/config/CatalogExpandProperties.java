@@ -26,7 +26,7 @@ public record CatalogExpandProperties(
         // 실행당 읽을 하위 장르 인기곡 피드 수. 공식 안내가 없는 구형 피드라 0으로 끌 수 있게 둠
         @DefaultValue("30") int feedsPerRun,
         // 대표곡을 모은 아티스트가 이 수에 이르면 후보와 대표곡을 더 모으지 않음
-        @DefaultValue("3000") int maxArtists,
+        @DefaultValue("3200") int maxArtists,
         // 이름·장르로 거르지 않을 iTunes 아티스트 ID. 이름이 잡음과 같은 실제 아티스트용
         @DefaultValue List<Long> allowedArtistIds) {
 

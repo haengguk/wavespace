@@ -160,7 +160,7 @@ class AdminJobIntegrationTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].schedule").value("매일 02:00"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].enabled").value(false))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].manual.allowed").value(false))
-                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].gauges[0].hint").value("상한 3000명"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].gauges[0].hint").value("상한 3200명"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'CATALOG_EXPAND')].gauges[1].label").value("판단을 기다리는 후보"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].group").value("GENERATE"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'WEEKLY_DIG')].schedule").value("매주 월요일 06:00"))

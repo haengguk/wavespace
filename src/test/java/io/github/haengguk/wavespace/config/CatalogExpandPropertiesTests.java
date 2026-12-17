@@ -30,7 +30,7 @@ class CatalogExpandPropertiesTests {
         assertThat(properties.artistsPerRun()).isEqualTo(300);
         assertThat(properties.domesticPerRun()).isEqualTo(90);
         assertThat(properties.similarPerRun()).isEqualTo(100);
-        assertThat(properties.maxArtists()).isEqualTo(3000);
+        assertThat(properties.maxArtists()).isEqualTo(3200);
         assertThat(properties.feedsPerRun()).isEqualTo(30);
         assertThat(properties.allowedArtistIds()).isEmpty();
         // 환경 변수를 비워 두면 빈 문자열로 들어옴
