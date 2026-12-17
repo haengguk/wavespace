@@ -2,6 +2,7 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-li
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { clearFeedback } from '../components/dig/feedbackQueue'
 import { useCoverHeadState } from '../components/layout/coverHeadStore'
 import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
 import { renderWithProviders } from '../test/render'
@@ -146,6 +147,7 @@ describe('DigPage', () => {
 
     afterEach(() => {
         vi.useRealTimers()
+        clearFeedback()
     })
 
     it('로그인하지 않으면 인기 곡 커버 부채꼴과 로그인 버튼을 보여 주고 디깅 세션은 조회하지 않음', async () => {
@@ -436,18 +438,46 @@ describe('DigPage', () => {
         expect(await screen.findByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
     })
 
-    it('담기 저장에 실패하면 직전 카드로 돌아가 다시 재생하고 안내함', async () => {
+    it('담기 저장에 두 번 실패하면 카드로 돌아가지 않고 담은 곡에서 빼며 곡 이름으로 안내함', async () => {
         mockSession(READY)
-        api.put.mockRejectedValueOnce(new Error('network'))
+        api.put.mockRejectedValue(new Error('network'))
         const { events, player } = renderDig()
         await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
 
         await events.click(screen.getByRole('button', { name: '담기' }))
+        expect(screen.getByText('담은 곡', { selector: 'p' })).toHaveTextContent('담은 곡 1')
 
-        expect(await screen.findByText('첫 번째 곡을 담지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
-        expect(screen.getByText('1 / 2')).toBeInTheDocument()
-        expect(playedIds(player).at(-1)).toEqual(['101', true])
-        expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+        expect(await screen.findByText('첫 번째 곡을 담지 못했습니다. 다음 디깅에 다시 나올 수 있습니다.')).toBeInTheDocument()
+        expect(api.put).toHaveBeenCalledTimes(2)
+        expect(screen.getByText('2 / 2')).toBeInTheDocument()
+        expect(playedIds(player).at(-1)).toEqual(['102', true])
+        expect(screen.queryByText('담은 곡', { selector: 'p' })).toBeNull()
+    })
+
+    it('남은 저장이 있으면 담은 곡 목록과 이번 주 묶음은 저장이 끝난 뒤에 조회함', async () => {
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/dig/session' ? READY
+                : url === '/api/dig/saved' ? { content: [{ song: SIMILAR.song, inListenLater: false, savedAt: null }], last: true }
+                : url === '/api/dig/weekly/current' ? WEEKLY_READY : {},
+        }))
+        const { events } = renderDig()
+        await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+        let finishSaving
+        api.put.mockImplementation(() => new Promise((resolve) => { finishSaving = resolve }))
+        await events.click(screen.getByRole('button', { name: '담기' }))
+        const called = (path) => api.get.mock.calls.some(([url]) => url === path)
+
+        await events.click(screen.getByRole('tab', { name: '이번 주' }))
+        expect(called('/api/dig/weekly/current')).toBe(false)
+        await events.click(screen.getByRole('tab', { name: '담은 곡' }))
+        expect(called('/api/dig/saved')).toBe(false)
+
+        await act(async () => finishSaving({ data: null }))
+        expect(await screen.findByRole('link', { name: '첫 번째 곡' })).toBeInTheDocument()
+        expect(called('/api/dig/weekly/current')).toBe(false)
+
+        await events.click(screen.getByRole('tab', { name: '이번 주' }))
+        expect(await screen.findByRole('heading', { name: '이번 주 디깅 3곡을 준비했습니다.' })).toBeInTheDocument()
     })
 
     it('평가는 리뷰를 등록한 뒤 평가로 기록하고, 창이 닫히면 다음 곡으로 넘어감', async () => {

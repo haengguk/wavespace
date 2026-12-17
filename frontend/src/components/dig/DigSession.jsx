@@ -5,7 +5,8 @@ import api from '../../api/axios'
 import { DIG_FAMILIARITY_ITEMS, digPickParams, feedbackBody, fetchDigSession, fetchWeeklyDig, openWeeklyDig, readDigPick, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
 import { usePlayer } from '../../context/playerState'
 import { loadCoverTone } from '../../hooks/useCoverTone'
-import { useToast, useToastDismiss } from '../../context/toastState'
+import usePreviewPrefetch from '../../hooks/usePreviewPrefetch'
+import { useToast } from '../../context/toastState'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -15,9 +16,11 @@ import { singleKeysEnabled } from '../../utils/shortcuts'
 import { Button, ErrorNotice } from '../ui'
 import DigActions, { DigKeyHints } from './DigActions'
 import DigDeck from './DigDeck'
+import DigDeckStatus from './DigDeckStatus'
 import DigReady from './DigReady'
 import DigSummary from './DigSummary'
 import { WeeklyReadyNotes, WeeklySummary } from './DigWeekly'
+import { afterFeedback, queueFeedback, withdrawFeedback } from './feedbackQueue'
 import { weeklyItems, weeklyReadyLine, weeklyResumed } from './weeklyDig'
 import { focusOnMount } from './focusOnMount'
 
@@ -33,8 +36,6 @@ const waitForTone = (url) => {
     const limit = new Promise((resolve) => { timer = window.setTimeout(resolve, TONE_WAIT_MS) })
     return Promise.race([loadCoverTone(url), limit]).finally(() => window.clearTimeout(timer))
 }
-// 판단·되돌리기 실패 알림의 종류. 한 번에 하나만 보이고 새로 판단하면 걷음
-const JUDGE_ERROR = 'dig-judge-error'
 // 360px 화면에서도 알림이 네 줄을 넘지 않는 길이
 const TOAST_TITLE_MAX = 40
 // 잘린 제목은 끝소리를 알 수 없으므로 조사를 "곡"에 붙임
@@ -42,7 +43,15 @@ const toastTitle = (title) => {
     const chars = Array.from(title)
     return withObjectParticle(chars.length > TOAST_TITLE_MAX ? `${chars.slice(0, TOAST_TITLE_MAX).join('').trimEnd()}… 곡` : title)
 }
-const judgeFailedMessage = (title, verb) => `${toastTitle(title)} ${verb} 못했습니다. 잠시 후 다시 시도해 주세요.`
+// 저장에 실패한 곡은 이미 지나간 카드라 다시 시도하라는 말 대신 앞으로 어떻게 되는지 알림
+const SAVE_FAILED = {
+    SAVE: (title) => `${toastTitle(title)} 담지 못했습니다. 다음 디깅에 다시 나올 수 있습니다.`,
+    SKIP: (title) => `${toastTitle(title)} 넘긴 기록을 저장하지 못했습니다. 다음 디깅에 다시 나올 수 있습니다.`,
+}
+const undoFailedMessage = (title) => `${toastTitle(title)} 되돌리지 못했습니다. 다시 담거나 넘겨 주세요.`
+
+// 누르고 있으면 되풀이되는 키. 한 번 눌러 여러 장이 넘어가지 않도록 첫 번째만 받음
+const JUDGE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter', 'z', 'Z']
 
 const isEditableTarget = (target) => {
     if (!target || target.nodeType !== 1) return false
@@ -61,7 +70,8 @@ function Panel({ children, className = '' }) {
     return <section className={`mb-tile p-5 sm:p-6 ${className}`}>{children}</section>
 }
 
-// 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 저장 요청은 다음 곡 재생과 동시에 보내고 실패하면 직전 카드로 되돌림.
+// 세션 조회 → 시작 → 카드 판단 → 요약까지의 한 판. 화면과 재생은 바로 넘기고 저장은 대기열(feedbackQueue)이 순서대로 보냄.
+// 끝내 저장하지 못한 곡은 카드로 돌아가지 않고 이번 판의 판단에서 빼며 곡 이름으로 알림.
 // 화면이 바탕색을 맞추도록 보이는 카드와 재생 중인지를 onCardChange(card, live)로 알림(카드가 없으면 null). 시작 전은 부채꼴 맨 앞 첫 곡.
 // weekly면 세션 대신 이번 주 묶음을 받아 남은 곡만 넘기고, 준비·요약 문구만 주간용. 카드·판단·재생은 같음.
 // picker는 화면이 만든 내 취향·직접 고르기 조건 도구. 시작 전 틀 안에 두고, 조건이 바뀌어도 이 컴포넌트를 새로 만들지 않고
@@ -73,20 +83,19 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const player = usePlayer()
     const { play, stopHidden } = player
     const toast = useToast()
-    const dismissToast = useToastDismiss()
 
     const [phase, setPhase] = useState('loading')
     const [error, setError] = useState('')
     const [session, setSession] = useState(null)
     const [index, setIndex] = useState(0)
     const [judgments, setJudgments] = useState([])
-    const [canUndo, setCanUndo] = useState(false)
-    const [leaving, setLeaving] = useState(null)
+    // 되돌릴 수 있는 직전 한 장. 판단({ card, action })과 그 저장 요청
+    const [undoable, setUndoable] = useState(null)
+    const [leaving, setLeaving] = useState([])
     const [rateCard, setRateCard] = useState(null)
     const [announce, setAnnounce] = useState('')
     const [nextSession, setNextSession] = useState(null)
     const [loadKey, setLoadKey] = useState(0)
-    const [saving, setSaving] = useState(false)
     const [prevPick, setPrevPick] = useState({ genre: pickGenre, familiarity: pickFamiliarity })
     // 실패한 화면에서 조건을 바꾸면 이전 오류 문구가 응답이 올 때까지 남지 않도록 바로 불러오는 중으로
     if (prevPick.genre !== pickGenre || prevPick.familiarity !== pickFamiliarity) {
@@ -96,8 +105,10 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             setError('')
         }
     }
-    const busyRef = useRef(false)
     const ratedRef = useRef(null)
+    // 평가 창이 열려 있으면 알림이 창에 가리므로 닫힐 때까지 모아 둠
+    const rateOpenRef = useRef(false)
+    const heldErrorsRef = useRef([])
     const startedRef = useRef(false)
     const mountedRef = useRef(true)
     const groupRef = useRef(null)
@@ -126,6 +137,8 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const preview = phase === 'ready' && total > 0
     const shownCard = inDeck ? cards[index] : preview ? cards[0] : null
     const upcomingCover = cards[inDeck ? index + 1 : 0]?.song.imageUrl
+    const savedCards = judgments.filter((entry) => entry.action === 'SAVE').map((entry) => entry.card)
+    usePreviewPrefetch(inDeck ? String(cards[index].song.itunesTrackId) : null, inDeck ? cards[index + 1]?.previewUrl : null)
 
     useEffect(() => {
         onCardChange?.(shownCard, inDeck)
@@ -177,15 +190,21 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 setSession(data)
                 setPhase(data.status === 'READY' && data.cards?.length ? 'ready' : 'done')
             }
-            fetchWeeklyDig()
-                .then((data) => {
-                    if (!active) return undefined
-                    if (data.status !== 'NONE') return settle(data)
-                    setPhase('creating')
-                    return openWeeklyDig().then(settle)
-                })
-                .catch(fail)
-            return () => { active = false }
+            // 방금 판단한 곡이 아직 안 들은 곡으로 오지 않도록 남은 저장이 끝난 뒤에 조회
+            const cancel = afterFeedback(() => {
+                fetchWeeklyDig()
+                    .then((data) => {
+                        if (!active) return undefined
+                        if (data.status !== 'NONE') return settle(data)
+                        setPhase('creating')
+                        return openWeeklyDig().then(settle)
+                    })
+                    .catch(fail)
+            })
+            return () => {
+                active = false
+                cancel()
+            }
         }
         // 조건만 바뀌면 이 컴포넌트를 새로 만들지 않으므로, 넘기던 판이 있었으면 새 묶음을 받을 때 정리
         const ask = (attempt) => fetchDigSession(params, { background: attempt > 0 })
@@ -196,8 +215,8 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 setSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } })
                 setIndex(0)
                 setJudgments([])
-                setCanUndo(false)
-                setLeaving(null)
+                setUndoable(null)
+                setLeaving([])
                 stopHidden()
                 const hasCards = Boolean(data.cards?.length)
                 if (data.status === 'PREPARING' && attempt < PREPARING_RETRIES) {
@@ -210,9 +229,10 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 }
             })
             .catch(fail)
-        ask(0)
+        const cancel = afterFeedback(() => ask(0))
         return () => {
             active = false
+            cancel()
             window.clearTimeout(timer)
         }
     }, [weekly, seed, pickGenre, pickFamiliarity, loadKey, stopHidden])
@@ -227,25 +247,29 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     useEffect(() => () => stopHidden(), [stopHidden])
 
     // 한 판이 끝나면 다음 판을 미리 받아 [한 번 더] 클릭 안에서 바로 첫 곡을 재생.
-    // 마지막 곡이 다음 판에 다시 나오지 않도록 그 곡의 저장이 끝난 뒤에 요청
+    // 마지막 곡들이 다음 판에 다시 나오지 않도록 남은 저장이 모두 끝난 뒤에 요청
     useEffect(() => {
-        if (!finished || weekly || saving) return undefined
+        if (!finished || weekly) return undefined
         let alive = true
-        fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }), { background: true })
-            .then((data) => { if (alive) setNextSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } }) })
-            .catch(() => {})
-        return () => { alive = false }
-    }, [finished, weekly, saving, seed, pickGenre, pickFamiliarity])
+        const cancel = afterFeedback(() => {
+            fetchDigSession(seed ? { seed } : digPickParams({ genre: pickGenre, familiarity: pickFamiliarity }), { background: true })
+                .then((data) => { if (alive) setNextSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } }) })
+                .catch(() => {})
+        })
+        return () => {
+            alive = false
+            cancel()
+        }
+    }, [finished, weekly, seed, pickGenre, pickFamiliarity])
 
     // 시작하면 위의 선택 도구가 빠지며 카드가 올라가므로, 시작 버튼까지 내려가 있던 스크롤을 맨 위로
     const start = (nextCards) => {
         window.scrollTo({ top: 0 })
         startedRef.current = true
-        busyRef.current = false
         setIndex(0)
         setJudgments([])
-        setCanUndo(false)
-        setLeaving(null)
+        setUndoable(null)
+        setLeaving([])
         setPhase('playing')
         playCard(nextCards[0])
         setAnnounce(`${nextCards.length}곡 디깅을 시작합니다. 첫 곡: ${nextCards[0].song.title}`)
@@ -277,82 +301,73 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         setSession(fresh)
         setIndex(0)
         setJudgments([])
-        setCanUndo(false)
+        setUndoable(null)
         setPhase('ready')
         setAnnounce('조건 선택 화면으로 돌아왔습니다.')
     }
 
-    // 스와이프로 넘기면 from에 놓은 위치·회전이 담겨 떠나는 카드가 그 자리에서 이어 나감. 받아들였으면 true
+    // 화면을 떠났으면 알리지 않음
+    const notifyError = (message) => {
+        if (!mountedRef.current) return
+        if (rateOpenRef.current) heldErrorsRef.current.push(message)
+        else toast(message, { tone: 'error' })
+    }
+
+    // 스와이프로 넘기면 from에 놓은 위치·회전·속도가 담겨 떠나는 카드가 그 자리에서 이어 나감. 받아들였으면 true
     const judge = (action, from) => {
-        if (busyRef.current || phase !== 'playing' || index >= total) return false
+        if (phase !== 'playing' || index >= total) return false
         const card = cards[index]
         const next = cards[index + 1]
-        const previousCanUndo = canUndo
-        busyRef.current = true
-        dismissToast(JUDGE_ERROR)
-        setSaving(true)
+        const { itunesTrackId, title } = card.song
+        const entry = { card, action }
         playCard(next)
-        setLeaving({ card, dir: action === 'SAVE' ? 'right' : 'left', key: `${card.song.itunesTrackId}-${judgments.length}`, from })
-        setJudgments((list) => [...list, { card, action }])
+        setLeaving((list) => [...list, { card, dir: action === 'SAVE' ? 'right' : 'left', position: index, from }])
+        setJudgments((list) => [...list, entry])
         setIndex(index + 1)
-        setCanUndo(true)
-        const done = action === 'SAVE' ? `${withObjectParticle(card.song.title)} 담았습니다.` : `${withObjectParticle(card.song.title)} 넘겼습니다.`
+        const done = action === 'SAVE' ? `${withObjectParticle(title)} 담았습니다.` : `${withObjectParticle(title)} 넘겼습니다.`
         setAnnounce(next ? `${done} 다음 곡: ${next.song.title}` : `${done} 마지막 곡이었습니다.`)
-        saveDigFeedback(card.song.itunesTrackId, feedbackBody(card, action))
-            .catch((saveError) => {
+        const job = queueFeedback({
+            songId: itunesTrackId,
+            send: () => saveDigFeedback(itunesTrackId, feedbackBody(card, action)),
+            onFail: (saveError) => {
                 logError('디깅 판단을 저장하지 못했습니다.', saveError)
-                if (!mountedRef.current) return
-                setJudgments((list) => list.slice(0, -1))
-                setIndex(index)
-                setCanUndo(previousCanUndo)
-                setLeaving(null)
-                playCard(card)
-                toast(judgeFailedMessage(card.song.title, action === 'SAVE' ? '담지' : '넘기지'), { tone: 'error', key: JUDGE_ERROR })
-            })
-            .finally(() => {
-                busyRef.current = false
-                if (mountedRef.current) setSaving(false)
-            })
+                if (mountedRef.current) setJudgments((list) => list.filter((item) => item !== entry))
+                notifyError(SAVE_FAILED[action](title))
+            },
+        })
+        setUndoable({ entry, job })
         return true
     }
 
     const swipe = (direction, from) => judge(direction === 'right' ? 'SAVE' : 'SKIP', from)
 
-    // 직전 한 장만 되돌림. 화면과 재생을 먼저 돌려 클릭 안에서 재생을 시작하고, 실패하면 다시 앞으로
+    // 직전 한 장만 되돌림. 화면과 재생을 먼저 돌려 클릭 안에서 재생을 시작하고, 서버에 남았을 수 있는 판단만 취소 요청을 보냄
     const undo = () => {
-        if (busyRef.current || !canUndo || phase !== 'playing') return
-        const last = judgments[judgments.length - 1]
-        if (!last || last.action === 'RATE') return
-        const back = index - 1
-        busyRef.current = true
-        dismissToast(JUDGE_ERROR)
-        setSaving(true)
-        setJudgments((list) => list.slice(0, -1))
-        setIndex(back)
-        setCanUndo(false)
-        setLeaving(null)
-        playCard(last.card)
-        setAnnounce(`${last.card.song.title} 카드로 돌아왔습니다.`)
-        undoDigFeedback(last.card.song.itunesTrackId)
-            .catch((undoError) => {
+        if (!undoable || phase !== 'playing') return
+        const { entry, job } = undoable
+        const { itunesTrackId, title } = entry.card.song
+        setJudgments((list) => list.filter((item) => item !== entry))
+        setIndex(index - 1)
+        setUndoable(null)
+        setLeaving((list) => list.filter((item) => item.card !== entry.card))
+        playCard(entry.card)
+        setAnnounce(`${title} 카드로 돌아왔습니다.`)
+        if (withdrawFeedback(job)) return
+        queueFeedback({
+            songId: itunesTrackId,
+            // 보내는 중이던 저장이 그 사이 실패했으면 취소할 것이 없음
+            send: () => (job.failed ? Promise.resolve() : undoDigFeedback(itunesTrackId)),
+            onFail: (undoError) => {
                 logError('디깅 판단을 되돌리지 못했습니다.', undoError)
-                if (!mountedRef.current) return
-                setJudgments((list) => [...list, last])
-                setIndex(back + 1)
-                setCanUndo(true)
-                playCard(cards[back + 1])
-                toast(judgeFailedMessage(last.card.song.title, '되돌리지'), { tone: 'error', key: JUDGE_ERROR })
-            })
-            .finally(() => {
-                busyRef.current = false
-                if (mountedRef.current) setSaving(false)
-            })
+                notifyError(undoFailedMessage(title))
+            },
+        })
     }
 
     const openRate = () => {
-        if (busyRef.current || phase !== 'playing' || index >= total) return
+        if (phase !== 'playing' || index >= total) return
         ratedRef.current = null
-        dismissToast(JUDGE_ERROR)
+        rateOpenRef.current = true
         setRateCard(cards[index])
     }
 
@@ -379,22 +394,27 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         notifyReviewSaved()
         ratedRef.current = { card, rating, listened: Boolean(listen), withText: hasReviewText({ headline, comment }) }
         // 리뷰가 저장됐으면 이 곡은 다음 판부터 어차피 빠지므로 판단 기록 실패는 막지 않음
-        saveDigFeedback(song.itunesTrackId, feedbackBody(card, 'RATE'))
-            .catch((feedbackError) => logError('디깅 평가 기록을 남기지 못했습니다.', feedbackError))
+        queueFeedback({
+            songId: song.itunesTrackId,
+            send: () => saveDigFeedback(song.itunesTrackId, feedbackBody(card, 'RATE')),
+            onFail: (feedbackError) => logError('디깅 평가 기록을 남기지 못했습니다.', feedbackError),
+        })
         return ''
     }
 
     const closeRating = () => {
         setRateCard(null)
+        rateOpenRef.current = false
+        heldErrorsRef.current.splice(0).forEach(notifyError)
         const rated = ratedRef.current
         ratedRef.current = null
         if (!rated) return
         const next = cards[index + 1]
         playCard(next)
-        setLeaving({ card: rated.card, dir: 'up', key: `${rated.card.song.itunesTrackId}-${judgments.length}` })
+        setLeaving((list) => [...list, { card: rated.card, dir: 'up', position: index }])
         setJudgments((list) => [...list, { card: rated.card, action: 'RATE', rating: rated.rating }])
         setIndex(index + 1)
-        setCanUndo(false)
+        setUndoable(null)
         const noun = rated.withText ? '리뷰를' : '평가를'
         setAnnounce(next ? `${noun} 남겼습니다. 다음 곡: ${next.song.title}` : `${noun} 남겼습니다. 마지막 곡이었습니다.`)
         toast(reviewSavedMessage({ listened: rated.listened, withText: rated.withText }))
@@ -419,6 +439,10 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             const inScope = target === document.body || target === group
                 || Boolean(group?.contains(target) && !target.closest('[data-dig-shortcuts="off"]'))
             if (!inScope) return
+            if (event.repeat && JUDGE_KEYS.includes(event.key) && !target.closest('input[type="range"]')) {
+                event.preventDefault()
+                return
+            }
             const onSlider = Boolean(target?.closest?.('input[type="range"], [role="slider"], [role="tab"]'))
             const handlers = handlersRef.current
             if (event.key === 'ArrowRight' && !onSlider) {
@@ -439,12 +463,11 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         return () => document.removeEventListener('keydown', handleKeyDown)
     }, [keyboardActive])
 
-    const clearLeaving = useCallback(() => setLeaving(null), [])
+    const clearLeaving = useCallback((entry) => setLeaving((list) => list.filter((item) => item !== entry)), [])
 
     const stopPlaying = () => {
         stopHidden()
-        busyRef.current = false
-        setLeaving(null)
+        setLeaving([])
         setPhase('ready')
         setAnnounce(weekly || seed ? '디깅을 잠시 멈췄습니다.' : '조건 선택 화면으로 돌아왔습니다.')
     }
@@ -478,7 +501,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const deckView = (
         <div ref={attachGroup} tabIndex={-1} role="group" aria-label="디깅 카드" className="mb-fade-in focus:outline-none">
             <div data-dig-shortcuts="off" className="mb-2 flex min-h-8 items-center justify-between gap-2 text-sm text-mb-text-2 md:mb-3">
-                <span className="min-w-0 truncate">{modeLabel}</span>
+                <DigDeckStatus modeLabel={modeLabel} untouched={index === 0} saved={savedCards} />
                 <div className="flex shrink-0 items-center gap-2">
                     <span className="font-semibold tabular-nums text-mb-text">{progress}</span>
                     <button type="button" onClick={stopPlaying} className={topButtonClass}>
@@ -488,8 +511,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             </div>
             <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} picked={picked} weekly={weekly} />
             <DigActions
-                canUndo={canUndo}
-                saving={saving}
+                canUndo={Boolean(undoable)}
                 onSkip={() => judge('SKIP')}
                 onRate={openRate}
                 onSave={() => judge('SAVE')}

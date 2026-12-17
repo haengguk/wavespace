@@ -1,11 +1,12 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toDigQueueItem } from '../../api/dig'
-import { usePlayer, usePlayerProgress } from '../../context/playerState'
+import { PlayerBufferingContext, usePlayer, usePlayerBuffering, usePlayerProgress } from '../../context/playerState'
 import { formatAverage } from '../../utils/rating'
 import { AppleMusicLink, ArtistLink, CoverArt, ErrorNotice, PlayButton, PreviewCredit, UserLink } from '../ui'
 import StarIcon from '../ui/StarIcon'
 import { digReasonParts } from './digReason'
+import { largeCover } from './largeCover'
 import { genreLabel } from '../../utils/genreLabel'
 
 const PREVIEW_S = 30
@@ -16,18 +17,26 @@ const formatTime = (seconds) => {
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-const largeCover = (url) => (url ? url.replace('100x100', '600x600') : null)
-
 // 앞 카드의 재생 영역. 재생 위치 구독은 이 부분만 다시 그림
-function DigCardPlayback({ card }) {
+function DigCardPlayback({ card, leaving }) {
     const player = usePlayer()
     const progress = usePlayerProgress()
+    const buffering = usePlayerBuffering()
     const id = String(card.song.itunesTrackId)
-    const current = player.isCurrent(id)
-    const playing = current && player.playing
+    const loaded = player.isCurrent(id)
     const mine = progress.id === id
-    const position = mine ? progress.current : 0
-    const duration = mine && progress.duration > 0 ? progress.duration : PREVIEW_S
+    const live = {
+        current: loaded,
+        playing: loaded && player.playing,
+        buffering,
+        error: loaded ? player.error : '',
+        position: mine ? progress.current : 0,
+        duration: mine && progress.duration > 0 ? progress.duration : PREVIEW_S,
+    }
+    // 놓는 순간 다음 곡이 재생되므로, 떠나는 동안은 마지막으로 보인 시간과 단추 모양을 유지
+    const [kept, setKept] = useState(live)
+    if (!leaving && Object.keys(live).some((key) => live[key] !== kept[key])) setKept(live)
+    const { current, playing, error, position, duration, buffering: waiting } = leaving ? kept : live
     const fill = Math.min(position / duration, 1)
 
     const togglePlay = () => {
@@ -47,12 +56,14 @@ function DigCardPlayback({ card }) {
     return (
         <div className="mt-3">
             <div className="flex items-center gap-3">
-                <PlayButton
-                    playing={playing}
-                    loaded={current}
-                    onClick={togglePlay}
-                    aria-label={playing ? `${card.song.title} 일시정지` : `${card.song.title} 재생`}
-                />
+                <PlayerBufferingContext.Provider value={waiting}>
+                    <PlayButton
+                        playing={playing}
+                        loaded={current}
+                        onClick={togglePlay}
+                        aria-label={playing ? `${card.song.title} 일시정지` : `${card.song.title} 재생`}
+                    />
+                </PlayerBufferingContext.Provider>
                 <input
                     type="range"
                     min={0}
@@ -73,13 +84,15 @@ function DigCardPlayback({ card }) {
                     {formatTime(position)} / {formatTime(duration)}
                 </span>
             </div>
-            {current && player.error && <ErrorNotice className="mt-2">{player.error}</ErrorNotice>}
+            {error && <ErrorNotice className="mt-2">{error}</ErrorNotice>}
         </div>
     )
 }
 
-// 디깅 카드 한 장. front만 재생 조작을 그리고 뒤 카드는 생김새만 보여 줌
-export default function DigCard({ card, front = false, picked = false, weekly = false }) {
+// 디깅 카드 한 장. 맨 앞(depth 0)만 재생 조작을 그리고 뒤 카드는 생김새만 보여 줌. leaving은 판단이 끝나 빠져나가는 중.
+// 다음 카드의 커버까지 먼저 받아 두고, 거의 가려지는 세 번째 카드만 그림자를 뺌
+export default function DigCard({ card, depth = 0, leaving = false, picked = false, weekly = false }) {
+    const front = depth === 0
     const { song } = card
     const reason = digReasonParts(card, { picked, weekly })
     const meta = [song.releaseYear || null, genreLabel(song.genre) || null].filter(Boolean).join(' · ')
@@ -92,7 +105,8 @@ export default function DigCard({ card, front = false, picked = false, weekly = 
             <CoverArt
                 src={largeCover(song.imageUrl)}
                 alt=""
-                priority={front}
+                priority={depth < 2}
+                shadow={depth > 1 ? 'shadow-none' : undefined}
                 className="mx-auto w-full max-w-[clamp(8rem,calc(100dvh-29.25rem-var(--mb-bottom-nav-h)),20rem)] md:max-w-[clamp(9.5rem,calc(100dvh-34.5rem-var(--mb-bottom-nav-h)),20rem)]"
             />
             <div className="mt-3 min-w-0">
@@ -133,7 +147,7 @@ export default function DigCard({ card, front = false, picked = false, weekly = 
                     ))}
                 </p>
             )}
-            {front && <DigCardPlayback card={card} />}
+            {front && <DigCardPlayback card={card} leaving={leaving} />}
             {/* 스토어 주소가 없는 곡에서 판단 단추가 움직이지 않도록 Apple 배지의 눌림 높이(44px)만큼 늘 자리 확보.
                 재생 줄이 없는 뒤 카드도 같은 자리가 되게 바닥에 붙이고, 배지 아래 빈 8px은 카드 안쪽 여백과 겹침 */}
             <div className="-mb-2 mt-auto flex min-h-11 items-center justify-between gap-3">

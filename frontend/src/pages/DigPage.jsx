@@ -5,6 +5,7 @@ import DigIntro from '../components/dig/DigIntro'
 import DigPicker from '../components/dig/DigPicker'
 import DigSavedList from '../components/dig/DigSavedList'
 import DigSession from '../components/dig/DigSession'
+import { useFeedbackPending } from '../components/dig/feedbackQueue'
 import { clearCoverHead, coverScopeStyle, setCoverHead } from '../components/layout/coverHeadStore'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
@@ -37,6 +38,12 @@ function useCardBackdrop(card, quick) {
     return backdrop
 }
 
+// 빠르게 넘긴 뒤 바로 열면 방금 담은 곡이 빠진 목록이 오므로, 남은 저장이 끝난 뒤에 조회
+function SavedTab() {
+    const pending = useFeedbackPending()
+    return pending ? <Skeleton height={320} borderRadius={8} /> : <DigSavedList />
+}
+
 // 디깅 한 판, 이번 주 묶음, 디깅에서 담은 곡을 같은 화면의 세 탭으로 둠. 탭을 옮기면 진행 중인 판은 끝나고 판단은 남음
 export default function DigPage() {
     const { user, loading } = useAuth()
@@ -60,7 +67,7 @@ export default function DigPage() {
     let content
     if (loading) content = <Skeleton height={320} borderRadius={8} />
     else if (!user) content = <DigIntro onCardChange={handleCardChange} />
-    else if (tab === 'saved') content = <DigSavedList />
+    else if (tab === 'saved') content = <SavedTab />
     else if (tab === 'weekly') content = <DigSession key="weekly" weekly onCardChange={handleCardChange} />
     else {
         // 조건 도구는 시작 전 화면 안에 들어감. 조건만 바뀔 때는 세션을 새로 만들지 않아 고른 칩에 포커스가 남고, 시드가 바뀌면 새 세션
