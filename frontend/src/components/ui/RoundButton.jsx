@@ -19,8 +19,9 @@ const ACTIVE = {
 // 글자 없는 원형 단추(좋아요·리스트에 담기·나중에 듣기·더 보기). label이 aria-label과 툴팁에 함께 쓰임.
 // 숫자가 있으면 label에 넣음(예: '좋아요 12').
 // 목록 줄마다 있어 label에 대상 이름이 붙는 단추는 tooltip으로 짧은 문구만 보임. 긴 이름표가 화면 밖으로 나가지 않게.
+// 단추가 연 메뉴가 떠 있는 동안(aria-expanded)에는 툴팁이 메뉴와 겹치지 않게 숨김. 열림 표시를 단추에 직접 다는 ActionSheet는 menuOpen으로 알림.
 // caption은 툴팁을 볼 수 없는 휴대폰에서 원 아래에 보이는 짧은 이름. 단추 안이라 함께 눌리고, 음성 입력으로도 누르도록 label에 들어 있는 말만 씀
-export default function RoundButton({ label, tooltip = label, caption, tone = 'body', to, pressed, active = false, className = '', children, ...rest }) {
+export default function RoundButton({ label, tooltip = label, caption, tone = 'body', to, pressed, active = false, menuOpen, className = '', children, ...rest }) {
     // aria-disabled는 이유를 툴팁으로 알려야 해서 초점은 받는 비활성(저장 안 된 곡의 좋아요)
     const classes = `mb-tap inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:h-[19px] [&_svg]:w-[19px] ${(active ? ACTIVE : TONES)[tone] ?? TONES.body} ${caption ? 'max-md:relative' : ''} ${className}`
     const content = (
@@ -35,7 +36,7 @@ export default function RoundButton({ label, tooltip = label, caption, tone = 'b
     )
 
     return (
-        <Tooltip label={tooltip} tone={tone === 'coverPlain' ? 'cover' : tone} className={caption ? 'max-md:pb-[1.625rem]' : ''}>
+        <Tooltip label={tooltip} tone={tone === 'coverPlain' ? 'cover' : tone} muted={menuOpen ?? rest['aria-expanded'] === true} className={caption ? 'max-md:pb-[1.625rem]' : ''}>
             {to ? (
                 <Link to={to} aria-label={label} className={classes} {...rest}>
                     {content}

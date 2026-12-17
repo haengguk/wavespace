@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import OverflowMenu from './OverflowMenu'
@@ -45,6 +45,20 @@ describe('OverflowMenu', () => {
         expect(onDelete).toHaveBeenCalledTimes(1)
         expect(onEdit).not.toHaveBeenCalled()
         expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it('메뉴가 열린 채 단추에서 벗어났다 다시 올려도 툴팁이 메뉴 위에 겹치지 않음', () => {
+        vi.useFakeTimers()
+        renderMenu()
+        const wrapper = trigger().parentElement
+        const tip = wrapper.querySelector('.mb-tooltip')
+        fireEvent.click(trigger())
+
+        fireEvent.pointerLeave(wrapper)
+        fireEvent.pointerEnter(wrapper, { pointerType: 'mouse' })
+        act(() => { vi.advanceTimersByTime(1000) })
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+        expect(tip).not.toHaveAttribute('data-open')
     })
 
     it('바깥을 누르면 닫힘', async () => {
