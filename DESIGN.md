@@ -247,28 +247,29 @@ components:
 <!-- impeccable:design-map -->
 Name: Wavespace
 Status: 실제 코드 기준(2026-12-14 갱신, `feat/redesign`). 2026-12-11 목표 체계로 먼저 쓰고 구현하며 고쳐 온 문서를 배포될 코드에 맞춤. 목표와 달라 실제를 따른 곳은 docs/plan/30-fe-redesign-cover-head.md(로컬) 14장 결정 기록
-Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 아바타 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*` (+ more in the sidecar)
+Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 아바타 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*`, 관리 콘솔 전용 값 `.mb-admin-theme` (+ more in the sidecar)
 Fonts: Pretendard Variable (display-xl, display, headline-sm, avg, stat, lead, title, body, label, meta)
 Spacing: xs 8px, sm 12px, md 16px, lg 24px, gutter 40px, section 56px
 Radius: thumb 6px, cover 10px, row 10px, tooltip 8px, segment 8px, segment-track 10px, field 12px, dialog 16px, tile 18px, pill 9999px
 North Star: "커버가 칠한 머리, 조용한 본문"
 Rules:
 - The Two Layers Rule. 커버가 있는 화면은 상단 막대까지 감싸는 커버 색 머리 + 흰 무채색 본문으로 짠다. 커버가 없는 화면은 흰 머리(24px 제목). 둘은 직선으로 나뉘고 그라데이션으로 섞지 않는다. 이미 고른 이미지가 우선이다. 아티스트 배경 사진이 있으면 사진 띠, 리스트 R2 배너가 있으면 배너 + 흰 머리를 쓰고, 없을 때만 색 머리를 쓴다. 프로필은 최애 4선 1번 곡 색 머리.
-- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 커뮤니티 정렬 알약의 고른 쪽은 로고 파랑 글자와 테두리 그라데이션).
+- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 커뮤니티 정렬 알약의 고른 쪽은 로고 파랑 글자와 테두리 그라데이션, 관리 콘솔은 The Admin Console Rule).
 - The Muted Cover Rule. 커버 대표색을 원색 그대로 칠하지 않는다. OKLCH 밝기 `L' = clamp(L − 0.08, 0.30, 0.70)`, 채도 `C' = min(C × 0.75, 0.12)`, 색상 유지(노랑 `#fdc903` → 머스타드 `#bc9a39`).
 - The Contrast Flip Rule. 머리 글자·아이콘·버튼은 머리 면 명도에 따라 검정 `#111111` 또는 흰색 중 대비가 큰 쪽을 쓰고 4.5:1 이상을 지킨다. 둘 다 못 미치면 면 밝기를 내린다.
 - The Head Button Rule. 머리 안 주 버튼(리뷰 쓰기 등)도 커버 색이 아니라 검정이다. 어두운 머리 위에서만 흰 바탕 + 검정 글자로 자동 반전한다.
 - The Achromatic Fallback Rule. 채도가 낮은 커버(OKLCH `C < 0.035`)는 색을 입히지 않는다. 밝으면 연회색 `#f3f4f6`, 어두우면 딥 차콜 `#18181b`. 추출 실패는 연회색. 홈은 다음 디깅 곡 → 지금 인기 곡 1위 → `#18181b` 순서.
-- The Tile Rule. 바탕은 순백, 카드는 `#f5f5f7` 회색 채움 타일(반경 18, 경계·그림자 없음). 1px `#e8e8ed` 선은 줄 목록에만 쓴다.
+- The Tile Rule. 바탕은 순백, 카드는 `#f5f5f7` 회색 채움 타일(반경 18, 경계·그림자 없음). 1px `#e8e8ed` 선은 줄 목록에만 쓴다. 관리 콘솔은 The Admin Console Rule을 따른다.
 - The Labeled Icon Rule. 글자 없는 둥근 아이콘 버튼은 `aria-label`과 같은 문구의 hover·초점 툴팁을 반드시 단다. 상세 머리의 둥근 단추는 휴대폰에서 원 아래 짧은 이름을 함께 보인다.
 - The Plain Label Rule. 라벨·탭·상태 글자는 보통의 한국어 문장 표기로 쓴다.
 - The Formal Tone Rule. 화면의 안내·오류·상태 문구는 합쇼체(`~습니다`/`~입니다`)로 통일한다.
 - The Tabular Numbers Rule. 개수·평점·날짜·시간 등 모든 숫자는 전역 설정의 tabular-nums로 정렬한다. 예외: 관리자 KPI 카드의 큰 값 하나는 세로로 맞출 열이 없어 비례 숫자(`proportional-nums`)로 쓴다.
-- The Admin Data Color Rule. 관리자 데이터 시각화(누적 막대·도넛·세그먼트 막대 등 "무엇인지"가 주제인 차트)에만 범주 색 5개를 고정 순서로 쓴다: 보라 `#6a4ce2` · 주황 `#f47230` · 청록 `#00b894` · 노랑 `#f2a600` · 분홍 `#ee7fac` (`--mb-viz-1~5`). 단계형은 검정 순서 램프 `--mb-viz-ord-1~4`. 주황·청록·노랑·분홍은 바탕 대비 3:1 미만이라 범례와 표 보기를 반드시 함께 둔다. 5개를 넘으면 새 색을 만들지 않고 '기타'로 접는다.
+- The Admin Console Rule. 관리 콘솔(`/admin/*`)은 판독이 우선이라 The Ink Rule·The Tile Rule과 테두리 금지의 예외다(2026-12-18 사용자 결정). 바탕 `#f3f4f6`, 흰 카드(1px `#d4d8e0`, 반경 14, 그림자 없음), 보조 글자 `#575760`, 강조(주 버튼·활성 탭·링크·차트 기본 막대)는 로고 파랑 `#1d4ed8` 하나다. 의미색(성공 초록·주의 호박·위험 빨강·정보 파랑)은 상태 배지·안내·지표 증감·신고 수·위험 버튼·차트에만 쓰고, 뜻은 늘 글자·아이콘·화살표가 함께 전한다. 값은 `.mb-admin-theme`(`components/admin/admin.css`) 안에만 두고 일반 화면에는 쓰지 않는다.
+- The Admin Data Color Rule. 관리자 데이터 시각화(누적 막대·도넛·세그먼트 막대 등 "무엇인지"가 주제인 차트)에만 범주 색 5개를 고정 순서로 쓴다: 보라 `#6a4ce2` · 주황 `#f47230` · 청록 `#00b894` · 노랑 `#f2a600` · 분홍 `#ee7fac` (`--mb-viz-1~5`). "얼마나"가 주제인 농도 칸(히트맵·재방문 표)은 파랑 5단계 `--mb-heat-0~4`, "어떤 상태인지"가 주제인 조각은 범주 색 대신 의미색(The Admin Console Rule)을 쓴다. 주황·청록·노랑·분홍은 바탕 대비 3:1 미만이라 범례와 표 보기를 반드시 함께 둔다. 5개를 넘으면 새 색을 만들지 않고 '기타'로 접는다.
 Don't:
 - Don't 커버 원색을 그대로 머리에 칠하거나, 커버 추출 색을 버튼·링크·글자 색으로 쓰지 않는다.
-- Don't 그라데이션, 글로우, 두 번째 강조색을 쓰지 않는다. 색 면은 커버 머리, 디깅 바탕, 온보딩 스테이지(`/welcome`의 왼쪽 패널, 1024px 미만은 위쪽 패널), 리뷰 작성 창의 커버 패널(`ReviewDialog`의 왼쪽, 768px 미만은 위쪽)에만 허용한다. 예외: 커뮤니티 정렬 알약의 로고 파랑 테두리 그라데이션, 아티스트 사진 머리에서 흰 글자 대비를 지키는 검정 막(`.mb-banner-scrim`). 랜딩(비로그인 첫 화면 `/`)은 설득 화면이라 히어로 커버 무대 뒤 커버 색 광원과 고른 기능 탭 알약의 커버 색을 쓴다. 관리자 데이터 색(The Admin Data Color Rule)은 차트의 막대·조각·견본에만 쓰고 버튼·링크·글자·배지에는 쓰지 않는다.
-- Don't 카드·타일·버튼·칩에 그림자나 경계선을 쓰지 않는다(그림자는 커버, 대화상자·메뉴, 세그먼트 활성만). 경계선 예외: 색 머리 안의 머리 선 버튼(Head Line)과 둥근 아이콘 버튼은 `--mb-on-cover-line` 1.5px 안쪽 테두리, 일반 입력칸은 `--mb-input-border` 1px.
+- Don't 그라데이션, 글로우, 두 번째 강조색을 쓰지 않는다. 색 면은 커버 머리, 디깅 바탕, 온보딩 스테이지(`/welcome`의 왼쪽 패널, 1024px 미만은 위쪽 패널), 리뷰 작성 창의 커버 패널(`ReviewDialog`의 왼쪽, 768px 미만은 위쪽)에만 허용한다. 예외: 커뮤니티 정렬 알약의 로고 파랑 테두리 그라데이션, 아티스트 사진 머리에서 흰 글자 대비를 지키는 검정 막(`.mb-banner-scrim`). 랜딩(비로그인 첫 화면 `/`)은 설득 화면이라 히어로 커버 무대 뒤 커버 색 광원과 고른 기능 탭 알약의 커버 색을 쓴다. 관리 콘솔의 강조색과 의미색은 The Admin Console Rule을 따르고, 범주 색(The Admin Data Color Rule)은 차트의 막대·조각·견본에만 쓰고 버튼·링크·글자·배지에는 쓰지 않는다.
+- Don't 카드·타일·버튼·칩에 그림자나 경계선을 쓰지 않는다(그림자는 커버, 대화상자·메뉴, 세그먼트 활성만). 경계선 예외: 색 머리 안의 머리 선 버튼(Head Line)과 둥근 아이콘 버튼은 `--mb-on-cover-line` 1.5px 안쪽 테두리, 일반 입력칸은 `--mb-input-border` 1px, 관리 콘솔의 카드·버튼·배지(The Admin Console Rule).
 - Don't 흐림(`backdrop-filter`)을 상단 막대·플레이어·모바일 하단 막대 밖에서 쓰지 않는다(예외: 상단 막대에 붙는 커뮤니티 정렬 막대). 막대 바탕도 흰 95% 아래로 내리지 않는다(어두운 커버가 지나갈 때 보조 글자 4.5:1 유지).
 - Don't 보조 글자에 `#6e6e73`보다 옅은 회색을 쓰지 않는다(`#86868b`은 흰 바탕 3.6:1로 미달).
 - Don't 메타 글자를 14px 아래로 내리지 않는다(예외: 푸터 고지·약관 줄 12px, 768px 미만 11px / 떠 있는 하단 탭 이름 12px).
