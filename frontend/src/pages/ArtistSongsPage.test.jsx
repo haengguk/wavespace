@@ -37,6 +37,7 @@ describe('ArtistSongsPage', () => {
     })
 
     it('인기순 그대로 커버·앨범·평점·길이를 한 줄씩 보임', async () => {
+        setMediaMatches('(min-width: 768px)', true)
         mockSongs(SONGS)
         renderPage()
 
@@ -48,6 +49,19 @@ describe('ArtistSongsPage', () => {
         expect(row.getByText('4.5')).toBeInTheDocument()
         expect(row.getByText('4:12')).toBeInTheDocument()
         expect(within(screen.getAllByRole('listitem')[0]).queryByText('평균 평점')).toBeNull()
+    })
+
+    it('768px 미만에서는 줄 링크에 덮이는 앨범을 글자로 두어 Tab이 재생·곡·더 보기만 거침', async () => {
+        mockSongs([RATED])
+        const { events } = renderPage()
+
+        const row = within(within(await list()).getByRole('listitem'))
+        expect(row.getByText(/둘째 앨범/)).toHaveTextContent('둘째 앨범 · 2002')
+        row.getByRole('button', { name: '평가된 곡 미리듣기' }).focus()
+        await events.tab()
+        expect(row.getByRole('link', { name: '평가된 곡' })).toHaveFocus()
+        await events.tab()
+        expect(row.getByRole('button', { name: '평가된 곡 더 보기' })).toHaveFocus()
     })
 
     it('뒤로 줄 없이 제목의 이름이 아티스트 화면 링크', async () => {

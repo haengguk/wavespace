@@ -592,7 +592,7 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-range:focus-visible::-moz-range-thumb,
 .mb-range:active::-moz-range-thumb { transform: scale(1); }
 
-/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 줄에 올리면 장마다 4px씩 settle로 벌어짐 */
+/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 줄에 올리면 장마다 2px씩 settle로 벌어짐 */
 .mb-fan { display: flex; }
 .mb-fan-item {
   width: var(--fan-size);
@@ -607,7 +607,7 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 }
 .mb-fan-item + .mb-fan-item { margin-left: calc(var(--fan-step) - var(--fan-size)); }
 @media (hover: hover) {
-  .group:hover .mb-fan .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
+  .group:hover .mb-fan .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 2px)); }
 }
 
 /* 리스트 탐색 줄: 휴대폰은 커버 다섯 칸이 줄 폭을 채우는 격자라 끝 장이 잘리지 않음 */

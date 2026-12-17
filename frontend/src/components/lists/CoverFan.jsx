@@ -4,7 +4,7 @@ import { Music } from 'lucide-react'
 const FAN = 'mb-fan [--fan-size:72px] [--fan-step:20px] [&>*:nth-child(n+6)]:hidden md:[&>*:nth-child(n+5)]:hidden'
 
 // 리스트 앞 커버를 겹쳐 펼친 줄. 첫 장이 맨 위에 오도록 쌓고, 겹친 경계는 그림자 대신 바탕색 외곽선으로 구분.
-// 줄(group)에 올리면 장마다 조금씩 벌어짐(Kibo UI 아바타 스택의 hover 펼침을 커버에 적용)
+// 줄(group)에 올리면 장마다 2px씩 벌어짐(Kibo UI 아바타 스택의 hover 펼침을 커버에 적용). 더 벌리면 넷째 장이 옆 제목에 붙음
 export default function CoverFan({ covers = [] }) {
     if (covers.length === 0) {
         return (

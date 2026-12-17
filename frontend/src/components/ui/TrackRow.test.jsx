@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import TrackRow from './TrackRow'
 
@@ -19,5 +19,23 @@ describe('TrackRow', () => {
         renderWithProviders(<TrackRow title="Believer" current />)
 
         expect(rowOf('Believer').className).not.toContain('hover:')
+    })
+
+    it('평점은 숫자만 보이고 낭독은 평균 평점으로 시작하며, 평가가 없으면 비움', () => {
+        renderWithProviders(
+            <>
+                <TrackRow title="Believer" averageRating={4.36} reviewCount={3} durationMs={204000} />
+                <TrackRow title="Thunder" averageRating={0} reviewCount={0} durationMs={187000} />
+            </>,
+        )
+
+        expect(rowOf('Believer').textContent).toBe('Believer평균 평점 4.43:24')
+        expect(rowOf('Thunder')).not.toHaveTextContent('평균 평점')
+    })
+
+    it('재생 중 단추 이름은 다른 목록과 같은 미리듣기 일시정지', () => {
+        renderWithProviders(<TrackRow title="Believer" previewUrl="https://p/1.m4a" onPreview={vi.fn()} playing loaded />)
+
+        expect(screen.getByRole('button', { name: 'Believer 미리듣기 일시정지' })).toBeInTheDocument()
     })
 })
