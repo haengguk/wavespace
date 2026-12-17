@@ -144,6 +144,7 @@ public class GenreTopSyncService {
     private static Map<PreferredGenre, List<Integer>> feedGenres() {
         Map<PreferredGenre, List<Integer>> genres = new EnumMap<>(PreferredGenre.class);
         genres.put(PreferredGenre.KPOP, List.of(51));
+        genres.put(PreferredGenre.JPOP, List.of(27));
         genres.put(PreferredGenre.POP, List.of(14));
         // 18만으로는 20곡 남짓이라 하위 장르 Hip-Hop(1073)과 Korean Hip-Hop(1242)을 더함
         genres.put(PreferredGenre.HIPHOP, List.of(18, 1073, 1242));
