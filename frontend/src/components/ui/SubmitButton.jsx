@@ -10,8 +10,9 @@ export default function SubmitButton({ status = 'idle', label, loadingLabel = 'ì
         <Button
             type="submit"
             disabled={status !== 'idle'}
+            busy={status !== 'idle'}
             aria-busy={status === 'loading' || undefined}
-            className={`disabled:opacity-100 ${className}`}
+            className={className}
             {...rest}
         >
             <span className="mb-submit-lead" data-on={status !== 'idle' || undefined} aria-hidden="true">

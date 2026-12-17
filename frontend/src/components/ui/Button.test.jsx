@@ -27,4 +27,13 @@ describe('Button', () => {
             expect(button).not.toHaveClass('disabled:bg-mb-surface-2')
         }
     })
+
+    it('진행 표시를 직접 그리는 단추(busy)는 꺼져도 원래 색 그대로이고 회전 표시를 더하지 않음', () => {
+        const { container } = render(<Button busy disabled>저장 중</Button>)
+
+        const button = screen.getByRole('button', { name: '저장 중' })
+        expect(button).toBeDisabled()
+        expect(button.className).not.toMatch(/disabled:(bg|text|opacity)-/)
+        expect(container.querySelector('.animate-spin')).toBeNull()
+    })
 })
