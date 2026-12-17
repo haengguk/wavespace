@@ -624,6 +624,62 @@ class CatalogExpandIntegrationTests {
     }
 
     @Test
+    void J_Pop_후보는_늦게_찾았어도_먼저_모으고_남은_자리만_국내와_해외가_나눈다() {
+        for (int id = 101; id <= 110; id++) {
+            candidate(id, true, null);
+            candidate(id + 100, false, null);
+            songs(id, 3);
+            songs(id + 100, 3);
+        }
+        registeredWithSongs(1, 2);
+        jpop(301, 302, 303);
+
+        ExpandResult result = service("feeds-per-run=0", "artists-per-run=10", "domestic-per-run=3").expand();
+
+        // J-Pop 셋을 뺀 일곱 자리에서 국내 몫은 둘(7 × 3/10)
+        assertThat(result.artistsFound()).isEqualTo(10);
+        assertThat(collected()).containsExactly(1L, 2L, 101L, 102L, 201L, 202L, 203L, 301L, 302L, 303L);
+    }
+
+    @Test
+    void 상한까지_남은_자리가_적으면_J_Pop_후보가_그_자리를_채운다() {
+        artist(901, UUID.randomUUID().toString(), "FOUND");
+        candidate(201, false, null);
+        songs(201, 3);
+        jpop(301, 302);
+
+        service("feeds-per-run=0", "max-artists=3").expand();
+
+        assertThat(collected()).contains(301L, 302L).doesNotContain(201L);
+    }
+
+    @Test
+    void J_Pop_후보의_조회가_계속_실패해도_다음_실행은_다른_후보로_나아간다() {
+        candidate(201, false, null);
+        songs(201, 3);
+        jpop(301, 302);
+        when(itunesClient.lookupArtistTopTracks(List.of(301L, 302L), null))
+                .thenThrow(new ResourceAccessException("down"));
+
+        ExpandResult failed = service("feeds-per-run=0", "artists-per-run=2", "domestic-per-run=0").expand();
+        assertThat(failed.interrupted()).isTrue();
+        assertThat(collected()).isEmpty();
+
+        service("feeds-per-run=0", "artists-per-run=1", "domestic-per-run=0").expand();
+        assertThat(collected()).containsExactly(201L);
+    }
+
+    @Test
+    void 이미_등록된_J_Pop_아티스트도_조회한_적_없는_아티스트_중_먼저_모은다() {
+        registeredWithSongs(1, 3);
+        jdbc.update("INSERT INTO artist_subgenres (itunes_artist_id, subgenre_id, origin) VALUES (3, 27, 'FEED')");
+
+        service("feeds-per-run=0", "artists-per-run=1", "domestic-per-run=0").expand();
+
+        assertThat(collected()).containsExactly(3L);
+    }
+
+    @Test
     void 모은_아티스트가_상한에_이르면_후보와_대표곡은_건너뛰고_유사_연결만_계속한다() {
         registeredWithSongs(1, 5);
         artist(901, UUID.randomUUID().toString(), "FOUND");
@@ -697,6 +753,19 @@ class CatalogExpandIntegrationTests {
                 INSERT INTO artist_candidates (itunes_artist_id, name, origin, domestic, musicbrainz_id, found_at)
                 VALUES (?, '후보', 'WIKIDATA', ?, ?, TIMESTAMP '2026-12-01 00:00:00')
                 """, itunesArtistId, domestic, mbid);
+    }
+
+    // 다른 후보보다 늦게 피드에서 찾은 J-Pop 후보
+    private void jpop(long... itunesArtistIds) {
+        for (long id : itunesArtistIds) {
+            jdbc.update("""
+                    INSERT INTO artist_candidates (itunes_artist_id, name, origin, domestic, found_at)
+                    VALUES (?, '후보', 'GENRE_FEED', FALSE, TIMESTAMP '2026-12-10 00:00:00')
+                    """, id);
+            jdbc.update("INSERT INTO artist_subgenres (itunes_artist_id, subgenre_id, origin) VALUES (?, 27, 'FEED')",
+                    id);
+            songs(id, 3);
+        }
     }
 
     private String candidate(long itunesArtistId) {

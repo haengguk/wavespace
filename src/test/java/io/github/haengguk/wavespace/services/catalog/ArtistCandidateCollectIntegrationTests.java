@@ -100,7 +100,7 @@ class ArtistCandidateCollectIntegrationTests {
     }
 
     @Test
-    void 여러_번_실행하면_읽지_않은_피드로_이어_가고_일본_스토어는_한국_장르만_읽는다() {
+    void 여러_번_실행하면_읽지_않은_피드로_이어_가고_일본_스토어는_한국_장르와_J_Pop만_읽는다() {
         Set<String> requested = new HashSet<>();
         List<String> order = new ArrayList<>();
         when(feedClient.fetchTopArtists(anyString(), anyInt())).thenAnswer(invocation -> {
@@ -111,18 +111,19 @@ class ArtistCandidateCollectIntegrationTests {
         });
 
         int runs = 0;
-        while (requested.size() < 154) {
+        while (requested.size() < 155) {
             at(NOW.plusHours(++runs));
             assertThat(collector.collect(() -> true).feedsRead()).isEqualTo(30);
-            assertThat(requested).hasSize(Math.min(154, runs * 30));
+            assertThat(requested).hasSize(Math.min(155, runs * 30));
         }
 
-        // 미국 145개와 일본의 한국 장르 9개. 첫 실행은 국내 피드부터
+        // 미국 145개와 일본의 한국 장르 9개·J-Pop. 첫 실행은 국내 피드와 J-Pop부터
         assertThat(runs).isEqualTo(6);
-        assertThat(requested.stream().filter(feed -> feed.startsWith("jp:"))).hasSize(9);
+        assertThat(requested.stream().filter(feed -> feed.startsWith("jp:"))).hasSize(10);
         assertThat(order.subList(0, 18)).contains("us:" + K_POP, "jp:" + K_POP, "us:1261", "jp:1261");
+        assertThat(order.subList(18, 20)).containsExactly("us:27", "jp:27");
         // 한 바퀴를 돌면 가장 먼저 읽은 피드로 돌아옴
-        assertThat(order.subList(154, 180)).containsExactlyElementsOf(order.subList(0, 26));
+        assertThat(order.subList(155, 180)).containsExactlyElementsOf(order.subList(0, 25));
     }
 
     @Test

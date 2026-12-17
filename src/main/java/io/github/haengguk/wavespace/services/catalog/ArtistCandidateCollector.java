@@ -33,8 +33,10 @@ public class ArtistCandidateCollector {
     static final Duration WIKIDATA_INTERVAL = Duration.ofDays(30);
 
     private static final String DEFAULT_STORE = "us";
-    // 한국 스토어 피드는 비어 있고, 일본 스토어는 한국 장르에 미국과 다른 아티스트가 나옴
-    private static final String KOREAN_GENRE_STORE = "jp";
+    // 한국 스토어 피드는 비어 있고, 일본 스토어는 한국 장르와 J-Pop에 미국과 다른 아티스트가 나옴
+    private static final String JAPAN_STORE = "jp";
+    // 국내에서 많이 듣는데 장르 목록의 끝이라, 모을 아티스트가 상한에 먼저 이르면 빠지던 장르. 피드도 대표곡도 먼저 모음
+    static final AppleSubgenre PRIORITY_SUBGENRE = AppleSubgenre.J_POP;
     private static final List<Feed> FEEDS = feeds();
 
     record Feed(String store, AppleSubgenre subgenre) {
@@ -132,14 +134,16 @@ public class ArtistCandidateCollector {
         return LocalDateTime.now(clock);
     }
 
-    // 한국 장르를 앞에 둬 첫 실행부터 국내 후보가 생기게 함
+    // 한국 장르와 J-Pop을 앞에 둬 첫 실행부터 후보가 생기게 함
     private static List<Feed> feeds() {
         List<AppleSubgenre> korean = Arrays.stream(AppleSubgenre.values()).filter(AppleSubgenre::isKorean).toList();
         List<Feed> feeds = new ArrayList<>();
         korean.forEach(subgenre -> feeds.add(new Feed(DEFAULT_STORE, subgenre)));
-        korean.forEach(subgenre -> feeds.add(new Feed(KOREAN_GENRE_STORE, subgenre)));
+        korean.forEach(subgenre -> feeds.add(new Feed(JAPAN_STORE, subgenre)));
+        feeds.add(new Feed(DEFAULT_STORE, PRIORITY_SUBGENRE));
+        feeds.add(new Feed(JAPAN_STORE, PRIORITY_SUBGENRE));
         Arrays.stream(AppleSubgenre.values())
-                .filter(subgenre -> !subgenre.isKorean())
+                .filter(subgenre -> !subgenre.isKorean() && subgenre != PRIORITY_SUBGENRE)
                 .forEach(subgenre -> feeds.add(new Feed(DEFAULT_STORE, subgenre)));
         return List.copyOf(feeds);
     }
