@@ -986,7 +986,9 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 @media (max-width: 767px) {
   .mb-textarea { font-size: 1rem; }
 }
-.mb-textarea:hover { box-shadow: 0 0 0 1px var(--mb-text-2); }
+@media (hover: hover) {
+  .mb-textarea:hover { box-shadow: 0 0 0 1px var(--mb-text-2); }
+}
 .mb-textarea:focus-visible {
   outline: none;
   background: var(--mb-surface);
@@ -1483,7 +1485,9 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     background: linear-gradient(to left, var(--mb-logo), color-mix(in srgb, var(--mb-logo) 45%, transparent), var(--mb-border));
   }
   .mb-split-tab { color: var(--mb-text); }
-  .mb-split-tab:hover { color: color-mix(in srgb, var(--mb-logo) 80%, transparent); }
+  @media (hover: hover) {
+    .mb-split-tab:hover { color: color-mix(in srgb, var(--mb-logo) 80%, transparent); }
+  }
   .mb-split-tab[aria-selected='true'] { color: var(--mb-logo); }
 
   /* 메뉴·선택창·미리보기처럼 잠깐 떠 있는 흰 면. 흰 바탕 위 가장자리는 아주 옅은 고리로만 */
@@ -1494,8 +1498,10 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 
   /* 머리 주 버튼 hover는 바탕을 글자색 쪽으로 12% */
-  .mb-head-btn:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink));
+  @media (hover: hover) {
+    .mb-head-btn:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink));
+    }
   }
 
   /* 상단 막대·플레이어·모바일 하단 막대와, 상단 막대에 붙는 커뮤니티 정렬 막대 전용. 95%는 어두운 커버가 지나갈 때 보조 글자 4.5:1 유지 값 */

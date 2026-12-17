@@ -1,5 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  // 터치 기기는 누른 뒤에도 hover가 남아 회색 줄·눌린 단추처럼 보임. hover:·group-hover:는 마우스 기기에서만 생성
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",

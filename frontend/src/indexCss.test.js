@@ -1,6 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import postcss from 'postcss'
+import tailwindcss from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
+import tailwindConfig from '../tailwind.config.js'
+import { ROW_LINE } from './components/ui/rowClass'
 
 // 테스트 설정(css: false)이 CSS 가져오기를 비우므로 원문을 직접 읽음
 const INDEX_CSS = readFileSync(resolve(import.meta.dirname, 'index.css'), 'utf8')
@@ -141,5 +145,47 @@ describe('index.css 상단 막대 색 전환', () => {
     it('눌림 축소는 원래 속도를 지키고 색만 맞추며, 줄인 모션에서는 모두 즉시', () => {
         expect(block(/\n\.mb-topbar-row \.mb-tap:not\([^\n]*\{([^}]*)\}/)).toContain('transition-duration: var(--mb-dur-1), 200ms, 200ms, 200ms;')
         expect(INDEX_CSS).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.mb-topbar \{ transition: none; \}\s*\.mb-topbar-row [^}]*\{ transition-duration: 0ms; \}/)
+    })
+})
+
+describe('마우스를 올린 모양', () => {
+    // 터치 기기는 누른 요소에 hover를 남기므로 조건 없는 hover 규칙은 손을 뗀 뒤에도 보임
+    const unguarded = (css) => {
+        const found = []
+        postcss.parse(css).walkRules(/:hover/, (rule) => {
+            for (let node = rule.parent; node; node = node.parent) if (node.type === 'atrule' && /hover:\s*(hover|none)|prefers-reduced-motion/.test(node.params)) return
+            found.push(rule.selector)
+        })
+        return found
+    }
+
+    // ROW_LINE에는 앞줄의 hover를 보는 변형이 있어 hover: 설정만으로는 걸러지지 않음
+    it('Tailwind로 만든 hover 규칙은 마우스 기기에서만', async () => {
+        const content = [{ raw: `hover:bg-mb-surface-2 group-hover:underline group-hover/play:hidden ${ROW_LINE}` }]
+        const { css } = await postcss([tailwindcss({ ...tailwindConfig, content })]).process('@tailwind utilities;', { from: undefined })
+
+        expect(css).toMatch(/hover\\:bg-mb-surface-2:hover/)
+        expect(css).toMatch(/\.group:hover /)
+        expect(css).toMatch(/li:hover\+/)
+        expect(unguarded(css)).toEqual([])
+    })
+
+    // 일부 터치 기기는 hover가 된다고 알려, 숨기는 조건이 더 넓으면 숨은 채 다시 나타나지 않음
+    it('올려야 보이는 단추는 마우스 기기에서만 숨김', () => {
+        const shown = readdirSync(import.meta.dirname, { recursive: true })
+            .filter((file) => /\.jsx$/.test(file) && !/\.test\.jsx$/.test(file))
+            .flatMap((file) => readFileSync(resolve(import.meta.dirname, file), 'utf8').split('\n').filter((line) => line.includes('group-hover:opacity-100')))
+
+        expect(shown.length).toBeGreaterThan(0)
+        expect(shown.filter((line) => !line.includes('[@media(hover:hover)_and_(pointer:fine)]:opacity-0') || /[\s"'`]opacity-0/.test(line))).toEqual([])
+    })
+
+    // 남는 것은 손가락으로 끄는 탐색 막대 손잡이(터치에서는 늘 보임), 스크롤 막대, 마우스 조건 규칙을 되돌리는 휴대폰 규칙
+    it.each([
+        ['index.css', 'index.css', ['.mb-range:not(:disabled):hover::-webkit-slider-thumb', '.mb-range:not(:disabled):hover::-moz-range-thumb', '.group:hover .mb-fan .mb-fan-item', '::-webkit-scrollbar-thumb:hover']],
+        ['landing.css', 'components/landing/landing.css', []],
+    ])('%s에 직접 쓴 hover도 마우스 기기에서만', (_, file, allowed) => {
+        const css = readFileSync(resolve(import.meta.dirname, file), 'utf8')
+        expect(unguarded(css).map((selector) => selector.split(',')[0].trim())).toEqual(allowed)
     })
 })

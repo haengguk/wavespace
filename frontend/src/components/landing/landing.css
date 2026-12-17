@@ -34,9 +34,11 @@
 
 .lv-ink-2 { color: var(--lv-ink-2); }
 .lv-btn { background-color: var(--lv-btn); color: var(--lv-btn-ink); }
-.lv-btn:hover { background-color: color-mix(in srgb, var(--lv-btn) 88%, var(--lv-btn-ink)); }
 .lv-fill { background-color: var(--lv-fill); color: var(--lv-ink); }
-.lv-fill:hover { background-color: color-mix(in srgb, var(--lv-fill), var(--lv-ink) 8%); }
+@media (hover: hover) and (pointer: fine) {
+  .lv-btn:hover { background-color: color-mix(in srgb, var(--lv-btn) 88%, var(--lv-btn-ink)); }
+  .lv-fill:hover { background-color: color-mix(in srgb, var(--lv-fill), var(--lv-ink) 8%); }
+}
 
 .lv-focus:focus-visible {
   outline: 2px solid var(--lv-ink, var(--mb-text));
@@ -270,7 +272,9 @@
   .lv-panel[data-dir='next'] { animation: lv-in-next 560ms var(--mb-ease-expressive) both; }
   .lv-panel[data-dir='prev'] { animation: lv-in-prev 560ms var(--mb-ease-expressive) both; }
   .lv-heart svg { transition: transform var(--mb-spring-pop-time) var(--mb-spring-pop); }
-  .lv-heart:hover svg { transform: scale(1.12); }
+  @media (hover: hover) and (pointer: fine) {
+    .lv-heart:hover svg { transform: scale(1.12); }
+  }
   .lv-heart[data-on] svg { animation: lv-pop var(--mb-spring-pop-time) var(--mb-spring-pop); }
 }
 

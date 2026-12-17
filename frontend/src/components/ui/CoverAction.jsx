@@ -12,7 +12,7 @@ export default function CoverAction({ icon, label, tooltip = label, loading = fa
                 onClick={onClick}
                 disabled={loading}
                 aria-label={label}
-                className={`mb-tap relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white transition-opacity duration-150 before:absolute before:-inset-1 before:content-[''] hover:bg-black/80 focus-visible:opacity-100 group-hover:opacity-100 ${loading ? '' : '[@media(hover:hover)]:opacity-0'}`}
+                className={`mb-tap relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white transition-opacity duration-150 before:absolute before:-inset-1 before:content-[''] hover:bg-black/80 focus-visible:opacity-100 group-hover:opacity-100 ${loading ? '' : '[@media(hover:hover)_and_(pointer:fine)]:opacity-0'}`}
             >
                 <Icon className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>

@@ -97,8 +97,8 @@ describe('StepRate 미리듣기', () => {
         renderStep({}, playerValue({ playing: true, isCurrent: (id) => id === '1' }))
 
         const playing = await screen.findByRole('button', { name: '곡 1 미리듣기 일시정지' })
-        expect(playing.parentElement.className).not.toContain('[@media(hover:hover)]:opacity-0')
-        expect(screen.getByRole('button', { name: '곡 2 미리듣기' }).parentElement.className).toContain('[@media(hover:hover)]:opacity-0')
+        expect(playing.parentElement.className).not.toContain('[@media(hover:hover)_and_(pointer:fine)]:opacity-0')
+        expect(screen.getByRole('button', { name: '곡 2 미리듣기' }).parentElement.className).toContain('[@media(hover:hover)_and_(pointer:fine)]:opacity-0')
     })
 
     it('더 보기는 늘어난 곡만 조회해 쌓으므로 앞 곡의 재생 단추가 사라지지 않고 100곡을 넘겨도 나옴', async () => {

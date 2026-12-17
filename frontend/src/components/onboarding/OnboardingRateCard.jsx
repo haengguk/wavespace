@@ -48,7 +48,7 @@ export default function OnboardingRateCard({ item, entry, preview, starSize = 28
                 )}
                 {/* 평가 창을 여는 커버 단추와 겹쳐 넣지 않고 형제로. 마우스는 커버에 올리거나 초점·재생 중일 때, 터치 기기는 늘 보임 */}
                 {preview && (
-                    <span className={`absolute bottom-2 right-2 rounded-full bg-mb-surface transition-opacity duration-150 group-hover:opacity-100 has-[:focus-visible]:opacity-100 ${preview.playing ? '' : '[@media(hover:hover)]:opacity-0'}`}>
+                    <span className={`absolute bottom-2 right-2 rounded-full bg-mb-surface transition-opacity duration-150 group-hover:opacity-100 has-[:focus-visible]:opacity-100 ${preview.playing ? '' : '[@media(hover:hover)_and_(pointer:fine)]:opacity-0'}`}>
                         <PlayButton
                             playing={preview.playing}
                             loaded={preview.loaded}
