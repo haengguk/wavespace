@@ -687,6 +687,10 @@ describe('SongDetailPage 별점 필터', () => {
         clearListSnapshots()
     })
 
+    // 리뷰 화면에는 같은 막대가 위쪽 카드(lg 미만)와 옆 칸(lg부터)에 있고 CSS로 한쪽만 보임
+    const sideBar = async (name) => within(await screen.findByRole('complementary')).findByRole('button', { name })
+    const topCard = () => within(screen.getAllByRole('heading', { level: 2, name: '별점 분포' }).map((title) => title.closest('.lg\\:hidden')).find(Boolean))
+
     it('첫 화면 분포에서 별점을 누르면 그 별점만 서버에서 첫 페이지부터 받고 더 보기도 그 안에서 이어 받으며, 해제하면 전체로 돌아감', async () => {
         mockReviewPages((sort, pageNumber, rating) => {
             if (rating === '4') {
@@ -718,6 +722,34 @@ describe('SongDetailPage 별점 필터', () => {
         expect(api.get.mock.calls.filter(([url]) => url === '/api/reviews?songId=42&hasText=true&sort=likes&size=20')).toHaveLength(1)
     })
 
+    it('좁은 화면은 리뷰 화면 위쪽 낮은 분포로도 별점을 고르고 바꾸고 풂', async () => {
+        mockReviewPages((sort, pageNumber, rating) => page([pageReview(31, `${rating ?? '모든'} 별점 리뷰`)], true), SPLIT_RATINGS)
+        const { events, getLocation } = renderSong({ route: '/songs/1001?tab=reviews' })
+
+        expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
+        expect(topCard().getByText(/평가 25$/)).toBeInTheDocument()
+        await events.click(topCard().getByRole('button', { name: '4점 10명' }))
+        expect(await screen.findByText('4 별점 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews&rating=4')
+
+        await events.click(topCard().getByRole('button', { name: '3점 15명' }))
+        expect(await screen.findByText('3 별점 리뷰')).toBeInTheDocument()
+        expect(screen.getByText('3점을 준 사람은 15명입니다.')).toBeInTheDocument()
+        await events.click(topCard().getByRole('button', { name: '3점 15명' }))
+        expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews')
+    })
+
+    it('글 리뷰가 없으면 리뷰 화면의 막대도 누를 수 없음', async () => {
+        mockReviewPages(() => page([], true), {
+            '/api/songs/42/ratings': { data: { reviewCount: 2, writtenReviewCount: 0, averageRating: 4, distribution: [{ rating: 4, count: 2 }] } },
+        })
+        renderSong({ route: '/songs/1001?tab=reviews' })
+
+        expect(await screen.findAllByRole('listitem', { name: '4점 2명' })).toHaveLength(2)
+        expect(screen.queryByRole('button', { name: '4점 2명' })).toBeNull()
+    })
+
     it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {
         mockReviewPages((sort, pageNumber, rating) => (rating
             ? page([], true)
@@ -726,7 +758,7 @@ describe('SongDetailPage 별점 필터', () => {
 
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
         await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
-        await events.click(await screen.findByRole('button', { name: '3점 15명' }))
+        await events.click(await sideBar('3점 15명'))
 
         expect(await screen.findByText('3점 리뷰가 없습니다')).toBeInTheDocument()
         expect(screen.getByText('필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다.')).toBeInTheDocument()
@@ -752,8 +784,8 @@ describe('SongDetailPage 별점 필터', () => {
 
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
         await events.click(await screen.findByRole('button', { name: '인기 리뷰 모두 보기' }))
-        await events.click(await screen.findByRole('button', { name: '4점 10명' }))
-        await events.click(screen.getByRole('button', { name: '3점 15명' }))
+        await events.click(await sideBar('4점 10명'))
+        await events.click(await sideBar('3점 15명'))
         expect(await screen.findByText('3점 리뷰')).toBeInTheDocument()
 
         await act(async () => {
@@ -825,7 +857,7 @@ describe('SongDetailPage 별점 필터', () => {
         expect(await screen.findByText('4 별점 리뷰')).toBeInTheDocument()
         expect(getLocation().search).toBe('?tab=reviews&rating=4')
 
-        await events.click(screen.getByRole('button', { name: '3점 15명' }))
+        await events.click(await sideBar('3점 15명'))
         expect(await screen.findByText('3 별점 리뷰')).toBeInTheDocument()
         expect(getLocation().search).toBe('?tab=reviews&rating=3')
 
@@ -970,7 +1002,7 @@ describe('SongDetailPage 상태 조회 분리', () => {
 
     it('곡 조회에 실패해도 같은 단추를 모두 잠금', async () => {
         renderFromSearch(failWith(500))
-        expect(await screen.findByText('별점 분포를 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(await screen.findAllByText('별점 분포를 불러오지 못했습니다.')).not.toHaveLength(0)
         expectLocked()
     })
 

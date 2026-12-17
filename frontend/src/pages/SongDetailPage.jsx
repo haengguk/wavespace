@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star, X } from 'lucide-react'
+import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
@@ -16,6 +16,8 @@ import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
 import reviewsLabel from '../components/song/reviewsLabel'
+import RatingDistributionCard from '../components/song/RatingDistributionCard'
+import RatingFilterChip from '../components/song/RatingFilterChip'
 import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
@@ -790,6 +792,8 @@ export default function SongDetailPage() {
         }
     }
     const summaryData = isUnsavedSong ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
+    // 글 리뷰가 없으면 별점으로 거를 목록이 없으므로 막대는 수치만
+    const filterByRating = tabReviewCount > 0 ? setRatingFilter : undefined
     const listLoading = !isUnsavedSong && reviewList.loading
     const listFailed = !isUnsavedSong && reviewList.error
     const reviewsTitle = reviewsLabel({
@@ -1119,6 +1123,14 @@ export default function SongDetailPage() {
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
                             <SectionHeader title={songInfo.trackName || '제목 정보 없음'} suffix={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
+                            <RatingDistributionCard
+                                className="mb-6 lg:hidden"
+                                summary={summaryData}
+                                failed={summaryFailed}
+                                onRetry={retrySummary}
+                                selectedRating={ratingFilter}
+                                onSelectRating={filterByRating}
+                            />
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl
                                     label="리뷰 정렬"
@@ -1126,18 +1138,7 @@ export default function SongDetailPage() {
                                     onChange={setReviewSort}
                                     items={SORT_ITEMS}
                                 />
-                                {ratingFilter != null && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setRatingFilter(null)}
-                                        aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
-                                        className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent px-3.5 text-sm font-semibold text-mb-accent-ink before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-hover"
-                                    >
-                                        <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                                        {formatRating(ratingFilter)}점만 보기
-                                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                )}
+                                <RatingFilterChip rating={ratingFilter} onClear={() => setRatingFilter(null)} />
                             </div>
                             <RatingFilterCount distribution={summaryData?.distribution} rating={ratingFilter} />
 
@@ -1177,7 +1178,7 @@ export default function SongDetailPage() {
                                     <RatingHistogram
                                         distribution={summaryData.distribution}
                                         selectedRating={ratingFilter}
-                                        onSelectRating={setRatingFilter}
+                                        onSelectRating={filterByRating}
                                     />
                                 ) : summaryFailed ? (
                                     <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>

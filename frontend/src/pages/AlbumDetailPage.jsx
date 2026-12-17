@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Headphones, Link2, ListPlus, MoreHorizontal, Play, Star, X } from 'lucide-react'
+import { ChevronRight, Clock, Headphones, Link2, ListPlus, MoreHorizontal, Play, Star } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
@@ -45,6 +45,8 @@ import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
 import reviewsLabel from '../components/song/reviewsLabel'
+import RatingDistributionCard from '../components/song/RatingDistributionCard'
+import RatingFilterChip from '../components/song/RatingFilterChip'
 import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
@@ -532,6 +534,8 @@ export default function AlbumDetailPage() {
     const otherReviews = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     // 목록은 서버가 글 유무와 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
     const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
+    // 글 리뷰가 없으면 별점으로 거를 목록이 없으므로 막대는 수치만
+    const filterByRating = summaryReviewCount > 0 ? setRatingFilter : undefined
     const reviewsTitle = reviewsLabel({
         writtenCount: summaryReviewCount,
         ratingFilter,
@@ -727,20 +731,17 @@ export default function AlbumDetailPage() {
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
                             <SectionHeader title={releaseName.title} suffix={reviewsTitle} action={<CloseReviewsButton label="앨범 정보 보기" onClick={closeReviews} />} />
+                            <RatingDistributionCard
+                                className="mb-6 lg:hidden"
+                                summary={summary}
+                                failed={ratings.state === 'error'}
+                                onRetry={ratings.retry}
+                                selectedRating={ratingFilter}
+                                onSelectRating={filterByRating}
+                            />
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
-                                {ratingFilter != null && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setRatingFilter(null)}
-                                        aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
-                                        className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent px-3.5 text-sm font-semibold text-mb-accent-ink before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-hover"
-                                    >
-                                        <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                                        {formatRating(ratingFilter)}점만 보기
-                                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                )}
+                                <RatingFilterChip rating={ratingFilter} onClear={() => setRatingFilter(null)} />
                             </div>
                             <RatingFilterCount distribution={summary?.distribution} rating={ratingFilter} />
 
@@ -778,7 +779,7 @@ export default function AlbumDetailPage() {
                                     <RatingHistogram
                                         distribution={summary.distribution}
                                         selectedRating={ratingFilter}
-                                        onSelectRating={setRatingFilter}
+                                        onSelectRating={filterByRating}
                                     />
                                 ) : ratings.state === 'error' ? (
                                     <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>

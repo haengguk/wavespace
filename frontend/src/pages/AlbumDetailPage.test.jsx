@@ -352,6 +352,9 @@ describe('AlbumDetailPage 별점 필터', () => {
         clearListSnapshots()
     })
 
+    // 리뷰 화면에는 같은 막대가 위쪽 카드(lg 미만)와 옆 칸(lg부터)에 있고 CSS로 한쪽만 보임
+    const sideBar = async (name) => within(await screen.findByRole('complementary')).findByRole('button', { name })
+
     const albumReview = (id, headline, rating) => ({
         id,
         rating,
@@ -367,7 +370,7 @@ describe('AlbumDetailPage 별점 필터', () => {
     const mockFilteredReviews = (handler) => {
         mockAlbumApi({
             '/api/albums/2001/ratings': {
-                data: { reviewCount: 14, averageRating: 3.8, distribution: [{ rating: 4.5, count: 2 }, { rating: 3.5, count: 12 }] },
+                data: { reviewCount: 14, writtenReviewCount: 3, averageRating: 3.8, distribution: [{ rating: 4.5, count: 2 }, { rating: 3.5, count: 12 }] },
             },
         })
         const fallback = api.get.getMockImplementation()
@@ -399,14 +402,14 @@ describe('AlbumDetailPage 별점 필터', () => {
         await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
         expect(await screen.findByText('전체 리뷰')).toBeInTheDocument()
 
-        await events.click(screen.getByRole('button', { name: '4.5점 2명' }))
+        await events.click(await sideBar('4.5점 2명'))
         expect(await screen.findByText('4.5점 첫 리뷰')).toBeInTheDocument()
         expect(screen.queryByText('전체 리뷰')).not.toBeInTheDocument()
         expect(screen.getByText('4.5점을 준 사람은 2명입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('4.5점 둘째 리뷰')).toBeInTheDocument()
 
-        await events.click(screen.getByRole('button', { name: '3.5점 12명' }))
+        await events.click(await sideBar('3.5점 12명'))
         expect(await screen.findByText('3.5점 리뷰가 없습니다')).toBeInTheDocument()
         expect(screen.queryByText(/불러온 리뷰/)).not.toBeInTheDocument()
 
@@ -419,6 +422,17 @@ describe('AlbumDetailPage 별점 필터', () => {
             '/api/albums/2001/reviews?hasText=true&sort=createdAt&rating=3.5 page=0',
             '/api/albums/2001/reviews?hasText=true&sort=createdAt page=0',
         ])
+    })
+
+    it('좁은 화면은 리뷰 화면 위쪽 낮은 분포로도 별점을 고름', async () => {
+        mockFilteredReviews((rating) => ({ content: [albumReview(60, `${rating ?? '모든'} 별점 리뷰`, 3.5)], last: true }))
+        const { events, getLocation } = renderAlbum({ route: '/albums/2001?tab=reviews' })
+
+        expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
+        const topCard = screen.getAllByRole('heading', { level: 2, name: '별점 분포' }).map((title) => title.closest('.lg\\:hidden')).find(Boolean)
+        await events.click(within(topCard).getByRole('button', { name: '4.5점 2명' }))
+        expect(await screen.findByText('4.5 별점 리뷰')).toBeInTheDocument()
+        expect(getLocation().search).toBe('?tab=reviews&rating=4.5')
     })
 
     const heading = (name) => screen.findByRole('heading', { level: 2, name })
@@ -463,7 +477,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         const { events, getLocation } = renderAlbum()
         await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
         expect(getLocation().search).toBe('?tab=reviews&rating=4.5')
-        await events.click(await screen.findByRole('button', { name: '3.5점 12명' }))
+        await events.click(await sideBar('3.5점 12명'))
         expect(getLocation().search).toBe('?tab=reviews&rating=3.5')
         await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
         expect(await screen.findByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
