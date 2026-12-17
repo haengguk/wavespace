@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { dialogPointerFocusProps, openedByPointer } from './pointerFocus'
 
 const CLOSE_MS = 150
 const SWIPE_CLOSE_PX = 80
@@ -9,7 +10,8 @@ const VARIANT_CLASSES = {
     fullscreen: 'rounded-2xl max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none',
 }
 
-// 공용 네이티브 <dialog> 껍데기. 바깥 클릭 안전 판정·닫힘 전환·모바일 바텀 시트(스와이프 닫기 포함) 지원
+// 공용 네이티브 <dialog> 껍데기. 바깥 클릭 안전 판정·닫힘 전환·모바일 바텀 시트(스와이프 닫기 포함) 지원.
+// 누르거나 터치해 연 창은 옮겨 준 첫 초점에 테두리를 그리지 않고, 키보드로 옮기기 시작하면 그림(pointerFocus.js)
 const DialogShell = forwardRef(function DialogShell({
     variant = 'modal',
     sizeClass = 'w-[min(440px,calc(100%-32px))]',
@@ -86,7 +88,11 @@ const DialogShell = forwardRef(function DialogShell({
 
     useEffect(() => {
         const dialog = dialogRef.current
-        if (dialog && !dialog.open) dialog.showModal()
+        if (dialog && !dialog.open) {
+            // showModal이 첫 초점을 옮기므로 표식이 먼저
+            if (openedByPointer()) dialog.dataset.pointerFocus = ''
+            dialog.showModal()
+        }
         initialFocusRef?.current?.focus()
         return () => window.clearTimeout(closeTimerRef.current)
     }, [initialFocusRef])
@@ -105,6 +111,7 @@ const DialogShell = forwardRef(function DialogShell({
             }}
             className={`mb-dialog ${variant === 'sheet' ? 'mb-sheet' : ''} ${closing ? 'mb-dialog-closing' : ''} ${sizeClass} ${VARIANT_CLASSES[variant] ?? VARIANT_CLASSES.modal} border-0 bg-mb-surface p-0 text-mb-text shadow-[0_12px_40px_-12px_rgba(0,0,0,0.25)] backdrop:bg-black/40 ${className}`}
             {...rest}
+            {...dialogPointerFocusProps}
         >
             {variant === 'sheet' && (
                 <div

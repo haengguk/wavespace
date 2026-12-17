@@ -77,9 +77,11 @@ describe('CommandPalette', () => {
 
         await events.tab()
         expect(dialog).toHaveAttribute('data-tabbing')
+        expect(dialog).not.toHaveAttribute('data-pointer-focus')
 
         await events.click(input())
         expect(dialog).not.toHaveAttribute('data-tabbing')
+        expect(dialog).toHaveAttribute('data-pointer-focus')
     })
 
     it('방향키로 활성 행을 옮기고 Enter로 그 화면에 가며 최근 검색에 남김', async () => {
