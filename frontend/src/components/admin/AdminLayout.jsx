@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, matchPath, useLocation } from 'react-router-dom'
 import useAdminPendingCount from '../../hooks/useAdminPendingCount'
 import useNoIndex from '../../hooks/useNoIndex'
 import { CountBadge } from '../layout/NotificationBell'
 import { Skeleton } from '../ui'
+import './admin.css'
 
 // 대시보드 탭이 앞, 표·목록 탭이 뒤. 본문은 모든 탭이 탭 줄과 같은 1200px이라 탭을 오가도 오른쪽 끝이 흔들리지 않음
 const LINKS = [
@@ -11,7 +12,7 @@ const LINKS = [
     { name: '디깅', path: '/admin/dig' },
     { name: '콘텐츠', path: '/admin/content' },
     { name: '카탈로그', path: '/admin/catalog' },
-    { name: '신고', path: '/admin/reports' },
+    { name: '신고', path: '/admin/reports', startsGroup: true },
     { name: '회원', path: '/admin/users' },
     { name: '아티스트', path: '/admin/artists' },
     { name: '작업', path: '/admin/jobs' },
@@ -90,41 +91,54 @@ export default function AdminLayout() {
     }, [])
 
     return (
-        <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-4 md:px-10 md:pt-6">
-            <nav aria-label="관리 메뉴">
-                <ul
-                    ref={listRef}
-                    className={`mb-scrollbar-none relative flex overflow-x-auto border-b border-mb-border ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''}`}
-                >
-                    {LINKS.map((link, index) => {
-                        const reports = link.path === '/admin/reports'
-                        const label = reports && pending > 0 ? `${link.name}, 처리 대기 ${pending}건` : undefined
-                        return (
-                            <li key={link.path} className="flex flex-none">
-                                <NavLink
-                                    ref={(node) => { linkRefs.current[index] = node }}
-                                    to={link.path}
-                                    end={link.end}
-                                    aria-label={label}
-                                    className={({ isActive }) => `flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-3 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] sm:px-4 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`}
-                                >
-                                    {link.name}
-                                    {reports && <CountBadge count={pending} />}
-                                </NavLink>
-                            </li>
-                        )
-                    })}
-                    <span
-                        ref={indicatorRef}
-                        aria-hidden="true"
-                        className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[2px] bg-mb-accent opacity-0"
-                    />
-                </ul>
+        // 내용이 짧은 탭도 푸터 위까지 바탕색이 이어지도록 본문(main)과 같은 최소 높이
+        <div className="mb-admin-theme min-h-dvh bg-mb-bg">
+            <nav aria-label="관리 메뉴" className="border-b border-mb-border bg-mb-surface pt-2 md:pt-3">
+                <div className="mx-auto max-w-[1200px] px-5 md:px-10">
+                    <ul
+                        ref={listRef}
+                        className={`mb-scrollbar-none relative flex overflow-x-auto ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''}`}
+                    >
+                        {LINKS.map((link, index) => {
+                            const reports = link.path === '/admin/reports'
+                            const label = reports && pending > 0 ? `${link.name}, 처리 대기 ${pending}건` : undefined
+                            return (
+                                <Fragment key={link.path}>
+                                    {/* 대시보드와 운영 탭 사이 구분선. 밑줄 위치를 링크의 offsetLeft로 재므로 li에 position을 주지 않고 칸 하나로 둠 */}
+                                    {link.startsGroup && (
+                                        <li aria-hidden="true" className="mx-1 flex flex-none items-center sm:mx-2">
+                                            <span className="h-4 w-px bg-mb-border" />
+                                        </li>
+                                    )}
+                                    <li className="flex flex-none">
+                                        <NavLink
+                                            ref={(node) => { linkRefs.current[index] = node }}
+                                            to={link.path}
+                                            end={link.end}
+                                            aria-label={label}
+                                            className={({ isActive }) => `flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-3 text-title font-semibold transition-colors focus-visible:outline-offset-[-2px] sm:px-4 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 hover:text-mb-text'}`}
+                                        >
+                                            {link.name}
+                                            {reports && <CountBadge count={pending} className="mb-admin-count" />}
+                                        </NavLink>
+                                    </li>
+                                </Fragment>
+                            )
+                        })}
+                        <span
+                            ref={indicatorRef}
+                            aria-hidden="true"
+                            className="mb-tab-indicator pointer-events-none absolute bottom-0 h-[2px] bg-mb-accent opacity-0"
+                        />
+                    </ul>
+                </div>
             </nav>
-            {/* 탭을 옮길 때 다음 화면 조각만 기다리고 탭 줄은 그대로 */}
-            <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
-                <Outlet />
-            </Suspense>
+            <div className="mx-auto max-w-[1200px] px-5 pb-16 md:px-10">
+                {/* 탭을 옮길 때 다음 화면 조각만 기다리고 탭 줄은 그대로 */}
+                <Suspense fallback={<div className="pt-6" aria-busy="true"><Skeleton height={40} width={160} /><Skeleton height={200} borderRadius={8} className="mt-6" /></div>}>
+                    <Outlet />
+                </Suspense>
+            </div>
         </div>
     )
 }
