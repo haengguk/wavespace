@@ -9,17 +9,17 @@ const signed = (value, noun) => {
     return `${value > 0 ? '+' : MINUS}${formatCount(Math.abs(value))}${noun}`
 }
 
-// 기준 시점(기간 초·지금)은 차분한 중회색, 늘어난 몫은 검정, 줄어든 몫은 로즈. 방향이 글자 없이도 읽히게 함
+// 기준 시점(기간 초·지금)은 청회색, 늘어난 몫은 초록, 줄어든 몫은 빨강. 방향은 부호 글자와 막대가 자라는 쪽으로도 읽힘
 const FILL = {
-    total: 'var(--mb-viz-ord-4)',
-    up: 'var(--mb-accent)',
+    total: 'var(--mb-viz-base)',
+    up: 'var(--mb-viz-ok)',
     down: 'var(--mb-viz-down)',
-    settled: 'var(--mb-viz-ord-3)',
+    settled: 'var(--mb-accent)',
 }
 
 // steps: [{ key, label, value, kind: 'total' | 'delta' }]. total은 0부터 그 값까지, delta는 앞 누적에서 이어서 부호만큼.
 // 줄마다 이름 · 막대 · 값을 늘 글자로 적으므로 말풍선은 두지 않음. 0부터 시작하는 한 축이라 작은 증감은 짧게 보이는 게 맞음
-// lossDown: 줄어든 몫이 손실(탈퇴·삭제)이면 로즈. 줄어드는 게 일을 마친 흐름(신고 대기열의 숨김·기각)은 false로 진회색
+// lossDown: 줄어든 몫이 손실(탈퇴·삭제)이면 빨강. 줄어드는 게 일을 마친 흐름(신고 대기열의 숨김·기각)은 false로 파랑
 export default function Waterfall({ title, steps, noun = '', lossDown = true, className = '' }) {
     const rows = steps.reduce((list, step) => {
         if (step.kind === 'total') {
@@ -47,7 +47,7 @@ export default function Waterfall({ title, steps, noun = '', lossDown = true, cl
                             <span className="text-mb-text">{row.label}</span>
                             <span className="relative h-6">
                                 {span === 0
-                                    ? <span className="absolute inset-y-0 w-0.5 bg-mb-border" style={{ left: `${left}%` }} />
+                                    ? <span className="absolute inset-y-0 w-0.5 bg-[var(--mb-viz-zero)]" style={{ left: `${left}%` }} />
                                     : <span className={`absolute inset-y-0 ${radius}`} style={{ left: `${left}%`, width: `max(${size}%, 2px)`, background: row.fill }} />}
                             </span>
                             <span className={`text-right tabular-nums ${row.kind === 'total' ? 'text-mb-text' : 'font-semibold text-mb-text'}`}>{row.text}</span>

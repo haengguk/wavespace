@@ -39,6 +39,7 @@ function SummaryKpis({ data }) {
                 label="접수"
                 value={data.received.value}
                 previous={data.received.previous}
+                goodWhen="down"
                 unit="건"
                 compareLabel={`이전 ${data.range.days}일`}
             />
@@ -129,10 +130,10 @@ function ReasonsCard({ data }) {
 function SummarySkeleton() {
     return (
         <div aria-busy="true">
-            <Skeleton height={112} borderRadius={18} />
+            <Skeleton height={112} borderRadius={14} />
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-                <Skeleton height={220} borderRadius={18} />
-                <Skeleton height={220} borderRadius={18} />
+                <Skeleton height={220} borderRadius={14} />
+                <Skeleton height={220} borderRadius={14} />
             </div>
         </div>
     )

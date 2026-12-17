@@ -85,12 +85,12 @@ describe('CohortTable', () => {
         expect(within(rows[2]).getByText('30%')).toBeInTheDocument()
     })
 
-    it('가장 진한 칸(50% 이상)만 흰 글자로 대비 유지', () => {
+    it('칸마다 농도 단계와 짝인 글자색', () => {
         render(<CohortTable cohorts={[
             { week: '2026-11-23', size: 10, cells: [{ k: 1, returned: 6, ratio: 0.6 }, { k: 2, returned: 4, ratio: 0.4 }] },
         ]} />)
 
-        expect(screen.getByText('60%')).toHaveClass('text-mb-accent-ink')
-        expect(screen.getByText('40%')).toHaveClass('text-mb-text')
+        expect(screen.getByText('60%').style).toMatchObject({ background: 'var(--mb-heat-4)', color: 'var(--mb-heat-4-ink)' })
+        expect(screen.getByText('40%').style).toMatchObject({ background: 'var(--mb-heat-3)', color: 'var(--mb-heat-3-ink)' })
     })
 })

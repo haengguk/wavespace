@@ -98,11 +98,11 @@ export default function StackedBars({ title, series, unit = 'DAY', noun = '', pe
                 >
                     {width > 0 && (
                         <svg width={width} height={height} aria-hidden="true" className="block overflow-visible">
-                            <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-border)" />
+                            <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-viz-grid)" />
                             {columns.map((column, index) => {
                                 const x = index * slot + (slot - barWidth) / 2
                                 if (column.total === 0) {
-                                    return <rect key={column.date} x={x} y={height - ZERO_MARK} width={barWidth} height={ZERO_MARK} fill="var(--mb-border)" />
+                                    return <rect key={column.date} x={x} y={height - ZERO_MARK} width={barWidth} height={ZERO_MARK} fill="var(--mb-viz-zero)" />
                                 }
                                 const segments = segmentsOf(column.values, column.total, max, height)
                                 return (

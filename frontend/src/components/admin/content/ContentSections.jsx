@@ -80,7 +80,7 @@ export function ContentKpis({ data }) {
 }
 
 export function ContentKpiSkeleton() {
-    return <Skeleton height={190} borderRadius={18} />
+    return <Skeleton height={190} borderRadius={14} />
 }
 
 export function RatingTrendCard({ data, className = '' }) {

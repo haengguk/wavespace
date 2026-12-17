@@ -3,7 +3,7 @@ import { createContext, useContext, useId, useState } from 'react'
 // 카드 안 차트들의 표를 화면에 펼칠지. 카드 밖에서 쓴 차트는 늘 낭독기 전용 표
 const TableVisible = createContext(false)
 
-// 회색 타일 카드. 머리 = 제목 + 오른쪽 보조 값(합계·평균), 아래 그림, 맨 아래 한 줄 해석과 "표로 보기".
+// 흰 카드. 머리 = 제목 + 오른쪽 보조 값(합계·평균), 아래 그림, 맨 아래 한 줄 해석과 "표로 보기".
 // 표는 늘 DOM에 있어 낭독기는 펼치지 않아도 읽고, 단추는 눈으로 보는 사람에게만 표를 펼침.
 // action: 이 카드에만 걸리는 조작(기간 고르기 등). 머리 오른쪽에 두고 보조 값은 제목 옆으로
 export default function ChartCard({ title, meta, note, action, table = true, className = '', children }) {
@@ -52,7 +52,7 @@ export default function ChartCard({ title, meta, note, action, table = true, cla
     )
 }
 
-// 펼친 표의 머리 줄·첫 열 고정 칸. 넘겨도 아래 칸이 비치지 않도록 타일 바탕색
+// 펼친 표의 머리 줄·첫 열 고정 칸. 넘겨도 아래 칸이 비치지 않도록 카드 바탕색
 const STICKY = 'sticky bg-[var(--mb-fill)]'
 // 고정 머리 줄 아래 1px 선. 표가 border-collapse라 고정 칸의 테두리는 따라오지 않아 안쪽 선으로 그림
 const HEAD_RULE = 'shadow-[inset_0_-1px_0_var(--mb-border)]'

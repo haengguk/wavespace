@@ -9,7 +9,7 @@ const R = 100
 const STROKE = 14
 const WARN_AT = 0.8
 
-const FILL = { ok: 'var(--mb-accent)', warn: 'var(--mb-viz-warn)', danger: 'var(--mb-danger)' }
+const FILL = { ok: 'var(--mb-accent)', warn: 'var(--mb-viz-warn)', danger: 'var(--mb-viz-danger)' }
 const ICON = { warn: TriangleAlert, danger: OctagonAlert }
 
 const clamp = (value) => Math.min(Math.max(value, 0), 1)

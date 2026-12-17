@@ -4,7 +4,7 @@ import Funnel from '../charts/Funnel'
 import { MeterList } from '../charts/Meter'
 import SegmentBar from '../charts/SegmentBar'
 import { describeChange } from '../charts/chartFormat'
-import { MUTED_TONE, ordinalTone } from '../charts/vizColors'
+import { MUTED_TONE, OK_TONE, WARN_TONE } from '../charts/vizColors'
 import { formatCount } from '../../../utils/adminStats'
 import { formatRelativeTime } from '../../../utils/formatRelativeTime'
 
@@ -14,11 +14,11 @@ const STALE_HOURS = 50
 const COUNTRY_LABELS = { KR: '한국', US: '미국', JP: '일본', GB: '영국' }
 const CHART_TYPE_LABELS = { SONGS: '곡 차트', ALBUMS: '앨범 차트' }
 
-// 정상 > 제공 중단 > 삭제 순서라 순서 색(진함 → 옅음), 삭제는 회색
+// 상태가 주제라 상태 색. 정상 초록, 제공 중단 호박, 삭제 청회색
 function statusParts(statuses) {
     return [
-        { key: 'active', label: '정상', value: statuses.active, tone: ordinalTone(0) },
-        { key: 'unavailable', label: '제공 중단', value: statuses.unavailable, tone: ordinalTone(2) },
+        { key: 'active', label: '정상', value: statuses.active, tone: OK_TONE },
+        { key: 'unavailable', label: '제공 중단', value: statuses.unavailable, tone: WARN_TONE },
         { key: 'removed', label: '삭제', value: statuses.removed, tone: MUTED_TONE },
     ]
 }

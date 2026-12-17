@@ -97,13 +97,13 @@ export default function LineSeries({
                     </span>
                     {width > 0 && (
                         <svg width={width} height={height} aria-hidden="true" className="block overflow-visible">
-                            <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-border)" />
-                            <line x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} stroke="var(--mb-border)" />
+                            <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-viz-grid)" />
+                            <line x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} stroke="var(--mb-viz-grid)" />
                             {baselineY != null && (
                                 <line x1="0" x2={width} y1={baselineY} y2={baselineY} stroke="var(--mb-text-2)" strokeWidth="1.5" strokeDasharray="4 3" />
                             )}
                             {shown != null && (
-                                <line x1={xAt(shown)} x2={xAt(shown)} y1="0" y2={height} stroke="var(--mb-border)" />
+                                <line x1={xAt(shown)} x2={xAt(shown)} y1="0" y2={height} stroke="var(--mb-viz-zero)" />
                             )}
                             {segments.filter((segment) => segment.length > 1).map((segment) => (
                                 <path

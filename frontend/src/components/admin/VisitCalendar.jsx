@@ -32,7 +32,7 @@ function monthlyCounts(days, visited, before) {
 }
 
 // 26주 방문 달력. 열은 주(왼쪽이 오래된 주, 맨 오른쪽이 이번 주), 행은 요일(월~일).
-// 방문한 날 강조색, 안 온 날 헤어라인 빈 칸, 서비스 방문 기록이 시작되기 전은 회색 칸, 오늘 뒤는 비움.
+// 방문한 날 강조색, 안 온 날은 흰 카드에 묻히지 않게 0건 자국 색 테두리를 두른 빈 칸, 서비스 방문 기록이 시작되기 전은 회색 칸, 오늘 뒤는 비움.
 // 뜻은 위 요약 문장과 화면 읽기용 월별 방문 수가 전하고, 날짜별 값은 차트와 같은 커서로 봄
 // (달력 전체가 탭 한 칸, 화살표로 날짜 이동, Esc로 닫음. 마우스는 올린 칸, 터치는 누른 칸). 고른 날은 범례 줄 오른쪽에 글자로
 export default function VisitCalendar({ visits }) {
@@ -113,7 +113,7 @@ export default function VisitCalendar({ visits }) {
             <ChartLive text={focused && activeText} />
             <div aria-hidden="true" className="mt-2 flex max-w-[32rem] flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mb-text-2">
                 <Legend className="bg-mb-accent">방문</Legend>
-                <Legend className="border border-mb-border bg-mb-surface">안 옴</Legend>
+                <Legend className="border border-[color:var(--mb-viz-zero)] bg-mb-surface">안 옴</Legend>
                 {hasGap && visitsSince && <Legend className="bg-[var(--mb-viz-track)]">{formatMonthDay(visitsSince)} 기록 시작 전</Legend>}
                 {activeText && <span className="ml-auto font-semibold tabular-nums text-mb-text">{activeText}</span>}
             </div>
@@ -139,7 +139,7 @@ function Row({ weekday, row, weekStarts, stateOf, active }) {
                         data-day={day}
                         className={`aspect-square rounded-[2px] ${{
                             visited: 'bg-mb-accent',
-                            away: 'border border-mb-border bg-mb-surface',
+                            away: 'border border-[color:var(--mb-viz-zero)] bg-mb-surface',
                             before: 'bg-[var(--mb-viz-track)]',
                         }[state]} ${day === active ? 'outline outline-2 outline-offset-1 outline-mb-text' : ''}`}
                     />

@@ -10,7 +10,7 @@ import { categoryTone } from './vizColors'
 
 const LABEL_PADDING = 12
 
-// parts: [{ key, label, value, tone? }]. tone은 vizColors의 categoryTone/ordinalTone. 없으면 놓인 순서대로 범주 색.
+// parts: [{ key, label, value, tone? }]. tone은 vizColors의 categoryTone이나 상태 색(OK_TONE 등). 없으면 놓인 순서대로 범주 색.
 // 한 전체를 나눈 막대라 기준선이 없음. thin: 8px, 글자 없음, 양 끝만 둥글게. tall: 28px, 조각마다 4px 모서리와 안쪽 비율 글자.
 // 조각 사이는 2px 바탕색 틈, 0인 조각은 그리지 않음(표에는 남김). 글자가 안 들어가는 조각은 글자를 빼고 말풍선·표로
 export default function SegmentBar({ title, parts, size = 'thin', noun = '', emptyText, legend = true, className = '' }) {

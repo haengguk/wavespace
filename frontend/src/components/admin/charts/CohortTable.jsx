@@ -1,4 +1,4 @@
-import { INTENSITY_STEPS, formatMonthDay, intensityColor, intensityStep } from '../../../utils/adminStats'
+import { INTENSITY_STEPS, formatMonthDay, intensityColor, intensityInk, intensityStep } from '../../../utils/adminStats'
 import { CELL_EDGE } from './vizColors'
 
 const WEEKS = [1, 2, 3, 4, 5, 6, 7]
@@ -6,7 +6,7 @@ const LEGEND = ['0%', '15% 미만', '30% 미만', '50% 미만', '50% 이상']
 
 // cohorts: [{ week, size, cells: [{ k, returned, ratio }] }]. 오지 않은 주와 기록 전 주는 셀이 없어 빈칸.
 // 색은 보조이고 숫자를 늘 적음. 분모가 10 미만이면 비율 대신 n/N.
-// 좁은 화면에서는 표만 가로로 넘기고 가입 주 열은 고정. 고정 열은 감싼 회색 타일과 같은 색, 칸 사이 틈으로 넘어간 색이 비치지 않도록 같은 색 외곽선
+// 좁은 화면에서는 표만 가로로 넘기고 가입 주 열은 고정. 고정 열은 감싼 흰 카드와 같은 색, 칸 사이 틈으로 넘어간 색이 비치지 않도록 같은 색 외곽선
 export default function CohortTable({ cohorts }) {
     return (
         <div>
@@ -43,8 +43,8 @@ export default function CohortTable({ cohorts }) {
                                         return (
                                             <td
                                                 key={k}
-                                                className={`h-11 rounded-sm text-center ${CELL_EDGE} ${step === INTENSITY_STEPS.length - 1 ? 'text-mb-accent-ink' : 'text-mb-text'}`}
-                                                style={{ background: intensityColor(step) }}
+                                                className={`h-11 rounded-sm text-center ${CELL_EDGE}`}
+                                                style={{ background: intensityColor(step), color: intensityInk(step) }}
                                             >
                                                 {cell.ratio == null ? `${cell.returned}/${cohort.size}` : `${Math.round(cell.ratio * 100)}%`}
                                             </td>
