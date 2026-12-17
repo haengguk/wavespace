@@ -21,7 +21,13 @@ function othersUrlOf(target) {
     if (target.type === 'ARTIST') {
         return `/api/artists/${encodeURIComponent(target.title)}/reviews?artistId=${target.itunesId}&sort=popular&size=${FETCHED}`
     }
-    return `/api/songs/${target.songId}/reviews?sort=likeCount,desc&size=${FETCHED}`
+    return `/api/reviews?songId=${target.songId}&hasText=true&sort=likes&size=${FETCHED}`
+}
+
+// 대상 화면의 리뷰 탭 주소. 아티스트 주소에는 ?id=가 이미 붙어 있을 수 있음
+function reviewsPathOf(target) {
+    const path = reviewTargetPath(target)
+    return path && `${path}${path.includes('?') ? '&' : '?'}tab=reviews`
 }
 
 // 두 블록 모두 48px 그림 + 글로 행 구조를 맞춤(다른 리뷰는 작성자 얼굴, 최근 리뷰는 대상 커버)
@@ -75,8 +81,7 @@ export default function ReviewSideLists({ review, className = '' }) {
             <Block
                 title={`이 ${SUBJECT_KIND_LABEL[target.type] ?? '곡'}의 다른 리뷰`}
                 reviews={others}
-                // 곡·앨범은 리뷰 탭이 있음. 아티스트 화면에는 리뷰 탭이 없어 링크 생략
-                moreTo={target.type === 'ARTIST' ? undefined : `${reviewTargetPath(target)}?tab=reviews`}
+                moreTo={reviewsPathOf(target)}
             />
             <Block title={`${author?.username ? `${author.username}님` : '작성자'}의 최근 리뷰`} reviews={recent} withCover />
         </div>
