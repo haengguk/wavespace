@@ -250,6 +250,10 @@
   }
   .lv-reveal[data-media],
   .lv-st[data-media] { transition-duration: 850ms; }
+  /* 세로로 쌓이는 폭은 그림이 늦게 나타나면 화면이 통째로 비어 보이므로 짧게(STACKED_QUERY와 같은 폭) */
+  @media (max-width: 1023px) {
+    .lv-st[data-media] { transition-duration: 500ms; }
+  }
   .lv-reveal:not([data-in]),
   .lv-stagger:not([data-in]) .lv-st,
   .lv-st[data-wait] {
