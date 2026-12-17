@@ -10,7 +10,7 @@ export default function CommentLink({ to, count, replace = false, state }) {
             replace={replace}
             state={state}
             aria-label={`댓글 ${count || 0}개 보기`}
-            className={`${REACTION} text-mb-text-2 hover:text-mb-text`}
+            className={`${REACTION} text-mb-text-2`}
         >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
             댓글 <span>{count || 0}</span>

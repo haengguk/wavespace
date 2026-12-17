@@ -28,4 +28,14 @@ describe('PlayButton', () => {
         expect(current.querySelector('.mb-eq')).not.toBeNull()
         expect(current.querySelector('.animate-spin')).toBeNull()
     })
+
+    it('회전 원이 도는 동안에만 aria-busy', () => {
+        const { rerender } = render(<PlayButton loading aria-label="첫 곡 미리듣기" />)
+        const button = screen.getByRole('button', { name: '첫 곡 미리듣기' })
+        expect(button).toHaveAttribute('aria-busy', 'true')
+
+        rerender(<PlayButton aria-label="첫 곡 미리듣기" />)
+        expect(button).not.toHaveAttribute('aria-busy')
+    })
+
 })

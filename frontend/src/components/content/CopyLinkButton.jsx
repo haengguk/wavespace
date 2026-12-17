@@ -26,7 +26,7 @@ export default function CopyLinkButton() {
 
     return (
         <>
-            <button type="button" onClick={copy} className={`${REACTION} text-mb-text-2 hover:text-mb-text`}>
+            <button type="button" onClick={copy} className={`${REACTION} text-mb-text-2`}>
                 <IconSwap from={Link2} to={Check} done={copied} />
                 <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>
             </button>

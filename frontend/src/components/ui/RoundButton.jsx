@@ -10,10 +10,10 @@ const TONES = {
     coverPlain: "relative h-8 w-8 text-mb-on-cover-2 before:absolute before:-inset-1.5 before:content-[''] hover:bg-mb-on-cover-hover hover:text-mb-on-cover aria-expanded:bg-mb-on-cover-hover aria-expanded:text-mb-on-cover md:h-9 md:w-9 md:before:-inset-1 [&_svg]:!h-[18px] [&_svg]:!w-[18px] md:[&_svg]:!h-5 md:[&_svg]:!w-5",
 }
 
-// 켜진 상태(나중에 듣기 등)는 면을 채워 구분
+// 켜진 상태(나중에 듣기 등)는 면을 채워 구분. 올리면 본문·머리의 주 버튼(Button)과 같은 색
 const ACTIVE = {
-    body: 'h-11 w-11 bg-mb-accent text-mb-accent-ink',
-    cover: 'h-12 w-12 bg-mb-head-btn text-mb-head-btn-ink',
+    body: 'h-11 w-11 bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover',
+    cover: 'mb-head-btn h-12 w-12 bg-mb-head-btn text-mb-head-btn-ink',
 }
 
 // 글자 없는 원형 단추(좋아요·리스트에 담기·나중에 듣기·더 보기). label이 aria-label과 툴팁에 함께 쓰임.

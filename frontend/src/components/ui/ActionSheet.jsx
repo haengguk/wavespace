@@ -47,7 +47,7 @@ function Sheet({ title, sub, cover, items, footer, onClose }) {
                         type="button"
                         onClick={() => sheetRef.current?.close()}
                         aria-label="닫기"
-                        className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
+                        className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text"
                     >
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
