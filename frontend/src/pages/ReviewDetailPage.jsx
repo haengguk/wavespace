@@ -21,6 +21,7 @@ import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, Er
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
 import { formatListenDate } from '../utils/listenDate'
+import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
@@ -132,7 +133,8 @@ function ReviewDetailView({ reviewId }) {
     // 제목·본문 중 하나라도 있으면 리뷰, 별점만이면 평가
     const written = hasReviewText(review)
 
-    const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate(targetPath))
+    const direct = isDirectEntry(location)
+    const goBack = () => (direct ? navigate(targetPath) : navigate(-1))
 
     const handleLike = async () => {
         if (!user) {
@@ -179,7 +181,8 @@ function ReviewDetailView({ reviewId }) {
         try {
             await api.delete(`/api/reviews/${reviewId}`)
             toast(reviewDeletedMessage(hasReviewText(review)))
-            navigate(targetPath, { replace: true })
+            // 바로 들어온 리뷰의 기록을 대상 화면이 물려받으므로, 거기서도 '뒤로'가 앱 밖으로 나가지 않게 함
+            navigate(targetPath, { replace: true, state: direct ? { direct } : undefined })
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
             setDeleteError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -211,7 +214,7 @@ function ReviewDetailView({ reviewId }) {
                 tone={media.banner ? PHOTO_TONE : undefined}
                 backdrop={media.banner && <BannerPhoto compact banner={media.banner} src={media.bannerSrc} onError={media.failBanner} />}
                 label={`${written ? '리뷰한' : '평가한'} ${kind}`}
-                top={<BackButton onClick={goBack} label={location.key === 'default' ? target.title : '뒤로'} />}
+                top={<BackButton onClick={goBack} label={direct ? target.title : '뒤로'} />}
                 art={(isArtist ? artistHasPhoto : true) && (
                     <Link to={targetPath} tabIndex={-1} aria-hidden="true" className={`block ${isArtist ? 'rounded-full' : 'rounded-[10px]'}`}>
                         {isArtist
@@ -330,7 +333,7 @@ function ReviewDetailView({ reviewId }) {
                                         liked={review.liked}
                                         onClick={handleLike}
                                     />
-                                    <CommentLink to="#comments" replace count={review.commentCount} />
+                                    <CommentLink to="#comments" replace state={replacedState(location)} count={review.commentCount} />
                                     <CopyLinkButton />
                                 </div>
                             </div>

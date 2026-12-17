@@ -149,6 +149,40 @@ describe('ReviewDetailPage', () => {
         await waitFor(() => expect(getLocation().pathname).toBe('/albums/1097861387'))
     })
 
+    it('주소로 바로 들어와 댓글로 내려간 뒤에도 뒤로는 앱 밖이 아니라 리뷰한 대상으로 감', async () => {
+        const { events, getLocation } = renderPage()
+
+        await events.click(await screen.findByRole('link', { name: '댓글 0개 보기' }))
+        expect(getLocation().hash).toBe('#comments')
+        await events.click(screen.getByRole('button', { name: 'OK Computer' }))
+        expect(getLocation().pathname).toBe('/albums/1097861387')
+    })
+
+    it('바로 들어온 리뷰를 지우면 돌아갈 기록이 없다는 사실을 대상 화면에 넘기고, 앱 안에서 들어왔으면 넘기지 않음', async () => {
+        api.delete.mockResolvedValue({})
+        const remove = async (events) => {
+            await chooseMenu(events, '삭제')
+            await events.click(screen.getByRole('button', { name: '삭제' }))
+        }
+        const direct = renderPage()
+        await remove(direct.events)
+        await waitFor(() => expect(direct.getLocation().pathname).toBe('/albums/1097861387'))
+        expect(direct.getLocation().state).toEqual({ direct: true })
+        direct.unmount()
+
+        const inApp = renderWithProviders(
+            <Routes>
+                <Route path="/" element={<Link to="/reviews/5">리뷰로 이동</Link>} />
+                <Route path="/reviews/:reviewId" element={<ReviewDetailPage />} />
+            </Routes>,
+            { user: AUTHOR },
+        )
+        await inApp.events.click(screen.getByRole('link', { name: '리뷰로 이동' }))
+        await remove(inApp.events)
+        await waitFor(() => expect(inApp.getLocation().pathname).toBe('/albums/1097861387'))
+        expect(inApp.getLocation().state).toBeNull()
+    })
+
     it('남의 리뷰는 더 보기에 신고만 두고, 로그인 전에는 더 보기가 없음', async () => {
         const { events, unmount } = renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: { id: 99, username: 'other' } })
         await events.click(await screen.findByRole('button', { name: '더 보기' }))

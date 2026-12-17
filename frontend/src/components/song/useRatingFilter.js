@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
+import { replacedState } from '../../utils/directEntry'
 import { RATING_VALUES } from '../../utils/rating'
 import { rememberScroll, scrollKeyOf } from '../../utils/scrollPositions'
 
@@ -30,9 +31,7 @@ export default function useRatingFilter() {
         if (rating == null) next.delete('rating')
         else next.set('rating', rating)
         replacedRef.current = true
-        // 기록을 바꾸면 key가 'default'가 아니게 되므로, 바로 들어와 돌아갈 곳이 없다는 사실은 state로 이음
-        const state = location.key === 'default' ? { ...location.state, direct: true } : location.state
-        setSearchParams(next, { replace: true, state })
+        setSearchParams(next, { replace: true, state: replacedState(location) })
     }
 
     return [readRating(searchParams), setRatingFilter]

@@ -133,4 +133,14 @@ describe('PostDetailPage 뒤로 단추', () => {
         expect(await screen.findByRole('button', { name: '커뮤니티' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: '뒤로' })).toBeNull()
     })
+
+    it('주소로 바로 들어와 댓글로 내려간 뒤에도 앱 밖이 아니라 커뮤니티로 감', async () => {
+        answerWith(POST)
+        const { events, getLocation } = renderPage(null)
+
+        await events.click(await screen.findByRole('link', { name: '댓글 0개 보기' }))
+        expect(getLocation().hash).toBe('#comments')
+        await events.click(screen.getByRole('button', { name: '커뮤니티' }))
+        expect(getLocation().pathname).toBe('/community')
+    })
 })

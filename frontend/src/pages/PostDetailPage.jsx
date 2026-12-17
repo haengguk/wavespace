@@ -13,6 +13,7 @@ import ReportDialog from '../components/content/ReportDialog'
 import UnsavedDialog from '../components/content/UnsavedDialog'
 import SubjectRow from '../components/review/SubjectRow'
 import { Avatar, BackButton, Button, EmptyState, ErrorNotice, OverflowMenu, Skeleton, UserLink, FIELD_CLASS } from '../components/ui'
+import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { formatDateTime } from '../utils/formatDate'
 import { logError } from '../utils/logError'
 import { reviewSubject } from '../utils/reviewSubject'
@@ -204,7 +205,7 @@ export default function PostDetailPage() {
 
     return (
         <div className={`${PAGE} pt-2 md:pt-6`}>
-            <BackButton label="커뮤니티" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/community'))} />
+            <BackButton label="커뮤니티" onClick={() => (isDirectEntry(location) ? navigate('/community') : navigate(-1))} />
 
             <article className="mt-4 md:mt-6">
                 <div className="flex items-center gap-3">
@@ -280,7 +281,7 @@ export default function PostDetailPage() {
                         <div className="mt-8 border-y border-mb-border py-2">
                             <div className="-ml-2 flex flex-wrap items-center gap-1">
                                 <LikeButton label="게시글 좋아요" count={post.likeCount} liked={post.liked} onClick={handlePostLike} />
-                                <CommentLink to="#comments" replace count={post.commentCount} />
+                                <CommentLink to="#comments" replace state={replacedState(location)} count={post.commentCount} />
                                 <CopyLinkButton />
                             </div>
                         </div>

@@ -30,6 +30,7 @@ import {
     UserLink,
 } from '../components/ui'
 import { artistPhotoUrl } from '../utils/commons'
+import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { formatDate } from '../utils/formatDate'
 import { logError } from '../utils/logError'
 import { mediaUrl } from '../utils/media'
@@ -157,7 +158,7 @@ function ListDetailView({ listId }) {
                 else next.set(key, String(value))
             })
             return next
-        }, { replace: true })
+        }, { replace: true, state: replacedState(location) })
     }
     const changeFilter = (key, value) => updateParams({ [key]: value, page: null })
     const changeView = (value) => updateParams({ view: value })
@@ -167,7 +168,7 @@ function ListDetailView({ listId }) {
         itemsTopRef.current?.scrollIntoView({ block: 'start' })
     }
 
-    const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/lists'))
+    const goBack = () => (isDirectEntry(location) ? navigate('/lists') : navigate(-1))
 
     const handleLike = async () => {
         if (!user) {
