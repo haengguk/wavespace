@@ -840,6 +840,8 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(get("/api/users/1/lists")).andExpect(status().isOk());
         mockMvc.perform(get("/api/songs/1/lists")).andExpect(status().isOk());
         mockMvc.perform(get("/api/albums/1/lists")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/artists/{artistName}/lists", "oasis").param("artistId", "1"))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -142,6 +142,11 @@ public class MusicListService {
                 musicListRepository.findPublicByAlbum(itunesCollectionId, PageRequest.of(0, relatedSizeOf(size))));
     }
 
+    public List<MusicListSummaryResponseDto> getListsByArtist(Long itunesArtistId, int size) {
+        return summaryAssembler.toSummaries(
+                musicListRepository.findPublicByArtist(itunesArtistId, PageRequest.of(0, relatedSizeOf(size))));
+    }
+
     public MusicListDetailResponseDto getDetail(Long listId, Long viewerId) {
         // 빈 리스트는 작성자 외에는 존재하지 않는 것과 같게 404
         MusicList list = musicListRepository.findDetailById(listId)
