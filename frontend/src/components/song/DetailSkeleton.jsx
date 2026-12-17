@@ -2,7 +2,9 @@ import DetailCoverHead from './DetailCoverHead'
 import HeadActionRow from './HeadActionRow'
 import { HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from './headClass'
 
-const FILL = 'bg-mb-surface-2'
+// 공용 Skeleton과 같은 색·나타나는 속도. 머리 글자 크기에 맞춰 자리를 잡아야 해서 칸은 직접 그림.
+// 머리 안에서는 --mb-border가 진한 머리 선 색으로 바뀌므로 바뀌지 않는 헤어라인 색
+const FILL = 'bg-[var(--mb-hairline)] [animation:mb-skeleton-in_var(--mb-dur-5)_var(--mb-ease-enter)_200ms_both] motion-reduce:[animation-duration:1ms]'
 
 // 글자 줄 하나의 자리. 글자 크기 클래스를 그대로 받아 실제 줄과 높이가 같음
 function Line({ className, width }) {

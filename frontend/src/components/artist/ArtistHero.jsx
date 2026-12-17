@@ -44,7 +44,7 @@ export default function ArtistHero({ artistName, media, pending = false, toneSou
                         />
                     ) : pending && <span aria-hidden="true" className={PHOTO_SIZE} />}
                     <div className={`w-full min-w-0 transition-opacity duration-150 ${veiled ? 'opacity-0' : ''}`}>
-                        <h1 className={`${HEAD_TITLE} [overflow-wrap:anywhere]`}>
+                        <h1 className={HEAD_TITLE}>
                             {artistName}
                         </h1>
                         {meta && <p className="mt-2 text-body text-mb-text-2 md:mt-3 md:text-lead [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:text-body">{meta}</p>}

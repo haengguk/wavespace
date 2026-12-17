@@ -24,6 +24,8 @@ describe('SongVideo', () => {
     it('누르기 전에는 썸네일만 받고, 누르면 플레이어를 불러와 준비되면 재생', async () => {
         const { container } = await renderVideo()
         expect(container.querySelector('img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/abc123/hqdefault.jpg')
+        // 넓은 화면에서 본문 폭을 다 차지해 첫 화면을 넘기지 않도록 폭 제한
+        expect(container.firstElementChild).toHaveClass('max-w-3xl')
         expect(screen.queryByTestId('youtube-embed')).toBeNull()
 
         await userEvent.setup().click(screen.getByRole('button', { name: 'Yellow 영상 재생' }))

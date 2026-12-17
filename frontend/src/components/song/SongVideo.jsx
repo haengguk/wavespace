@@ -65,7 +65,7 @@ export default function SongVideo({ videoId, title }) {
 
     if (phase === 'failed') {
         return (
-            <div className="mb-tile flex aspect-video flex-col items-center justify-center gap-3 p-5 text-center">
+            <div className="mb-tile flex aspect-video max-w-3xl flex-col items-center justify-center gap-3 p-5 text-center">
                 <ErrorNotice>영상을 불러오지 못했습니다.</ErrorNotice>
                 <a
                     ref={linkRef}
@@ -83,7 +83,7 @@ export default function SongVideo({ videoId, title }) {
     }
 
     return (
-        <div ref={frameRef} className="mb-tile relative aspect-video overflow-hidden">
+        <div ref={frameRef} className="mb-tile relative aspect-video max-w-3xl overflow-hidden">
             {Player && (
                 <Player
                     videoId={videoId}
