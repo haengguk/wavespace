@@ -84,7 +84,7 @@ function hoverFill(fg, coverRgb, overlays) {
     return { surfaces: [alpha, strong].map((value) => blend(rgb, coverRgb, value)), css: css(alpha), strong: css(strong) }
 }
 
-function toneVars(coverRgb) {
+export function toneVars(coverRgb) {
     const ink = parseHex(INK)
     const white = parseHex(WHITE)
     const light = contrastRatio(coverRgb, ink) >= contrastRatio(coverRgb, white)
