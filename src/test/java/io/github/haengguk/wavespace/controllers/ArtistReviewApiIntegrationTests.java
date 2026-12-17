@@ -250,6 +250,40 @@ class ArtistReviewApiIntegrationTests {
     }
 
     @Test
+    void 별점을_고르면_그_별점의_글_있는_리뷰만_정렬과_쪽수를_지켜_돌려준다() throws Exception {
+        Artist artist = artist("필터 가수");
+        long older = createReview(artist, aliceToken, "4.5", "먼저 쓴 리뷰");
+        long newer = createReview(artist, bobToken, "4.5", "나중에 쓴 리뷰");
+        createReview(artist, tokenOf("art-carol"), "4.5", null);
+        createReview(artist, tokenOf("art-dave"), "3", "다른 별점 리뷰");
+        authorized(post("/api/reviews/{id}/like", older), bobToken, null).andExpect(status().isOk());
+
+        assertThat(reviewIds(artist, "recent", "rating", "4.5")).containsExactly(newer, older);
+        assertThat(reviewIds(artist, "popular", "rating", "4.5")).containsExactly(older, newer);
+        assertThat(reviewIds(artist, "recent", "rating", "4.5", "size", "1", "page", "1")).containsExactly(older);
+        assertThat(reviewIds(artist, "recent", "rating", "2")).isEmpty();
+        // 별점만 남긴 평가도 분포에는 셈
+        assertThat(bucket(readJson(ratings(artist, null)), "4.5")).isEqualTo(3);
+        assertThat(reviewIds(artist, "recent")).hasSize(3);
+    }
+
+    @Test
+    void 별점_필터는_반_단위가_아니거나_범위를_벗어나면_400이다() throws Exception {
+        Artist artist = artist("필터 검증 가수");
+        createReview(artist, aliceToken, "4.3은 없는 별점");
+
+        for (String rating : List.of("4.3", "0", "5.5", "-1", "별")) {
+            mockMvc.perform(get("/api/artists/{name}/reviews", artist.getName())
+                            .param("artistId", String.valueOf(artist.getItunesArtistId())).param("rating", rating))
+                    .andExpect(status().isBadRequest());
+        }
+        // 저장되지 않은 아티스트라도 잘못된 별점은 같은 400
+        mockMvc.perform(get("/api/artists/{name}/reviews", "없는 가수")
+                        .param("artistId", String.valueOf(nextId())).param("rating", "4.3"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 상세는_아티스트_대상과_읽을_때_센_평가를_내려_주고_수정은_기존_리뷰_API를_쓴다() throws Exception {
         Artist artist = artist("상세 가수");
         long reviewId = createReview(artist, aliceToken, "처음 생각");
@@ -423,8 +457,12 @@ class ArtistReviewApiIntegrationTests {
     }
 
     private long createReview(Artist artist, String token, String comment) throws Exception {
-        String body = comment == null ? "{\"rating\":4}"
-                : "{\"rating\":4,\"comment\":\"" + comment + "\"}";
+        return createReview(artist, token, "4", comment);
+    }
+
+    private long createReview(Artist artist, String token, String rating, String comment) throws Exception {
+        String body = comment == null ? "{\"rating\":" + rating + "}"
+                : "{\"rating\":" + rating + ",\"comment\":\"" + comment + "\"}";
         return readJson(writeReview(artist, token, body).andExpect(status().isCreated())).get("id").asLong();
     }
 
@@ -453,11 +491,18 @@ class ArtistReviewApiIntegrationTests {
         return token == null ? mockMvc.perform(request) : authorized(request, token, null);
     }
 
-    private List<Long> reviewIds(Artist artist, String sort) throws Exception {
+    private String tokenOf(String prefix) {
+        return jwtUtil.createJwtToken(newUser(prefix).getId());
+    }
+
+    private List<Long> reviewIds(Artist artist, String sort, String... params) throws Exception {
         MockHttpServletRequestBuilder request = get("/api/artists/{name}/reviews", artist.getName())
                 .param("artistId", String.valueOf(artist.getItunesArtistId()));
         if (sort != null) {
             request.param("sort", sort);
+        }
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
         }
         List<Long> ids = new ArrayList<>();
         readJson(mockMvc.perform(request).andExpect(status().isOk())).get("content")

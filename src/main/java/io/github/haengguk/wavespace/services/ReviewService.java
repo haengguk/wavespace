@@ -423,15 +423,22 @@ public class ReviewService {
                 distribution.average(), distribution.buckets(), myReview);
     }
 
-    // 정렬은 popular(좋아요 → 댓글 → 최신) 또는 recent. 마지막 id로 페이지 사이 순서 고정.
+    // 정렬은 popular(좋아요 → 댓글 → 최신) 또는 recent. 마지막 id로 페이지 사이 순서 고정. rating이 있으면 그 별점만.
     // 별점만 남긴 평가는 빈 카드가 되므로 hasText 지정과 관계없이 늘 글 있는 리뷰만
-    public Page<ReviewResponseDto> getReviewsByArtist(Long itunesArtistId, String sort, int page, int size,
-            Long viewerId) {
+    public Page<ReviewResponseDto> getReviewsByArtist(Long itunesArtistId, String sort, BigDecimal rating, int page,
+            int size, Long viewerId) {
+        Byte ratingHalf = ratingHalfFilter(rating);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_ARTIST_REVIEW_PAGE_SIZE),
                 artistReviewSort(sort));
         return artistRepository.findByItunesArtistId(itunesArtistId)
-                .map(artist -> withLiked(reviewRepository.findWrittenByArtistId(artist.getId(), pageable), viewerId))
+                .map(artist -> withLiked(findArtistReviews(artist.getId(), ratingHalf, pageable), viewerId))
                 .orElseGet(() -> new PageImpl<>(List.of(), pageable, 0));
+    }
+
+    private Page<Review> findArtistReviews(Long artistId, Byte ratingHalf, Pageable pageable) {
+        return ratingHalf == null
+                ? reviewRepository.findWrittenByArtistId(artistId, pageable)
+                : reviewRepository.findWrittenByArtistIdAndRatingHalf(artistId, ratingHalf, pageable);
     }
 
     private Sort artistReviewSort(String sort) {

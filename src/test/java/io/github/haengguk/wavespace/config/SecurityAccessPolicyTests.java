@@ -451,7 +451,8 @@ class SecurityAccessPolicyTests {
     void 비로그인_사용자도_아티스트_평가를_조회하고_작성은_로그인이_필요하다() throws Exception {
         when(reviewService.getArtistRatings(eq(1L), eq(null)))
                 .thenReturn(new ArtistRatingSummaryResponseDto(1L, 0, 0, 0.0, List.of(), null));
-        when(reviewService.getReviewsByArtist(eq(1L), any(), anyInt(), anyInt(), eq(null))).thenReturn(Page.empty());
+        when(reviewService.getReviewsByArtist(eq(1L), any(), any(), anyInt(), anyInt(), eq(null)))
+                .thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/artists/{artistName}/ratings", "oasis").param("artistId", "1"))
                 .andExpect(status().isOk());

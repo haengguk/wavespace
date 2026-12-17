@@ -218,6 +218,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             + HAS_TEXT)
     Page<Review> findWrittenByArtistId(@Param("artistId") Long artistId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
+    @Query("select review from Review review where review.artist.id = :artistId and review.ratingHalf = :ratingHalf"
+            + " and review.deletedAt is null and " + HAS_TEXT)
+    Page<Review> findWrittenByArtistIdAndRatingHalf(@Param("artistId") Long artistId,
+            @Param("ratingHalf") byte ratingHalf, Pageable pageable);
+
     @Query("select count(review) from Review review where review.artist.id = :artistId and review.deletedAt is null"
             + " and " + HAS_TEXT)
     long countWrittenByArtistId(@Param("artistId") Long artistId);
