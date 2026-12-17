@@ -327,6 +327,74 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(await head.findByRole('button', { name: '나중에 듣기' })).toBeEnabled()
     })
 
+    // 주소가 suffix로 끝나는 조회의 응답을 붙잡아 둠
+    const hold = (suffix) => {
+        const fallback = api.get.getMockImplementation()
+        const held = {}
+        api.get.mockImplementation((url, config) => (url.split('?')[0].endsWith(suffix)
+            ? new Promise((resolve) => { held.release = (data) => resolve({ data }) })
+            : fallback(url, config)))
+        return held
+    }
+
+    it('내 평가를 확인하기 전에는 평가하기를 잠가, 이미 쓴 리뷰를 모른 채 빈 창이 열리지 않게 함', async () => {
+        mockApi()
+        const held = hold('/ratings')
+        const { events } = renderArtist('가수 잠금 하나', { user: { username: 'me' } })
+        const head = await headActions()
+
+        const button = head.getByRole('button', { name: '첫 평가 남기기' })
+        expect(button).toBeDisabled()
+        await events.click(button)
+        expect(screen.queryByRole('dialog')).toBeNull()
+
+        await act(async () => held.release({ reviewCount: 1, averageRating: 4, distribution, myReview: { id: 7, rating: 4, headline: '', comment: '이미 쓴 리뷰' } }))
+        await events.click(await head.findByRole('button', { name: '내 평가 수정' }))
+        expect(within(screen.getByRole('dialog')).getByLabelText(/^리뷰/)).toHaveValue('이미 쓴 리뷰')
+    })
+
+    it('나중에 듣기는 담았는지 처음 확인하는 동안 잠금', async () => {
+        mockApi()
+        const held = hold('/status')
+        renderArtist('가수 잠금 둘', { user: { username: 'me' } })
+        const head = await headActions()
+
+        expect(head.getByRole('button', { name: '나중에 듣기' })).toBeDisabled()
+        await act(async () => held.release({ listenLater: true }))
+        expect(await head.findByRole('button', { name: '나중에 듣기 해제' })).toBeEnabled()
+    })
+
+    it('비로그인은 조회 중에도 평가하기와 나중에 듣기를 잠그지 않음', async () => {
+        mockApi()
+        hold('/ratings')
+        renderArtist('가수 잠금 셋')
+        const head = await headActions()
+
+        expect(head.getByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled()
+        expect(head.getByRole('button', { name: '나중에 듣기' })).toBeEnabled()
+    })
+
+    it('머리 별점은 반올림한 별 대신 보이는 평균과 같은 값 하나만 읽음', async () => {
+        mockApi({ '/ratings': { data: { reviewCount: 7, averageRating: 4.3, distribution, myReview: null } } })
+        renderArtist('가수 낭독')
+        const head = await headActions()
+
+        expect(await head.findByText('5점 만점에 4.3점')).toBeInTheDocument()
+        expect(head.queryByRole('img', { name: /5점 만점에/ })).toBeNull()
+    })
+
+    it('주소로 바로 들어와 탭을 바꾼 뒤에도 뒤로는 앱 밖이 아니라 음악으로 감', async () => {
+        mockApi()
+        const { events, getLocation } = renderArtist('가수 뒤로')
+        await headActions()
+
+        await events.click(screen.getByRole('tab', { name: '앨범' }))
+        await events.click(screen.getByRole('tab', { name: '공연' }))
+        expect(getLocation().search).toBe('?tab=concerts')
+        await events.click(screen.getByRole('button', { name: '음악' }))
+        expect(getLocation().pathname).toBe('/songs')
+    })
+
     it('휴대폰에서 볼 짧은 이름이 둥근 단추마다 있음', async () => {
         mockApi()
         renderArtist('가수 이름표')

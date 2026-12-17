@@ -2,10 +2,10 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
 import {
-    BackButton, Button, Card, CoverCard, EmptyState, ErrorNotice, RatingStars, SectionHeader, Shelf, Skeleton, Tabs, TrackRow, tabPanelProps,
+    BackButton, Button, Card, CoverCard, EmptyState, ErrorNotice, SectionHeader, Shelf, Skeleton, Tabs, TrackRow, tabPanelProps,
 } from '../components/ui'
+import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
-import { formatAverage } from '../utils/rating'
 import { releaseTitle, splitReleaseName } from '../utils/release'
 import { toneSourceUrl } from '../utils/coverTone'
 import { rememberScroll, scrollKeyOf } from '../utils/scrollPositions'
@@ -23,6 +23,7 @@ import ArtistInfoCard from '../components/artist/ArtistInfoCard'
 import SimilarArtists from '../components/artist/SimilarArtists'
 import useSimilarArtists from '../components/artist/useSimilarArtists'
 import ArtistHeadActions from '../components/artist/ArtistHeadActions'
+import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_SCORE } from '../components/song/headClass'
 import { MyRating } from '../components/song/RatingSummary'
@@ -128,7 +129,7 @@ function ArtistContent({ artistName, artistId }) {
     const setTab = (key) => {
         const homeKey = location.state?.fromDetail
         if (key !== 'home' || !homeKey) {
-            changeTab(key, { replace: true, state: location.state })
+            changeTab(key, { replace: true, state: replacedState(location) })
             return
         }
         pickedHomeRef.current = true
@@ -360,7 +361,8 @@ function ArtistContent({ artistName, artistId }) {
         valueOf('첫 발매') && `${valueOf('첫 발매')} 첫 발매`,
         valueOf('앨범') && `앨범 ${valueOf('앨범')}`,
     ].filter(Boolean)
-    const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/songs'))
+    const direct = isDirectEntry(location)
+    const goBack = () => (direct ? navigate('/songs') : navigate(-1))
 
     return (
         <div className="pb-8 md:pb-16">
@@ -369,17 +371,12 @@ function ArtistContent({ artistName, artistId }) {
                 media={media}
                 pending={!profileSettled}
                 toneSource={headTone}
-                top={<BackButton onClick={goBack} label={location.key === 'default' ? '음악' : '뒤로'} />}
+                top={<BackButton onClick={goBack} label={direct ? '음악' : '뒤로'} />}
                 // 정보가 늦게 와도 버튼 줄이 밀리지 않도록 불러오는 동안 한 줄 자리 유지
                 meta={metaParts.length > 0 ? <MetaParts parts={metaParts} /> : state === 'loading' ? '\u00a0' : ''}
                 score={!ratingUnavailable && (
                     <div className={HEAD_SCORE}>
-                        {rated && (
-                            <>
-                                <RatingStars value={summary.averageRating} />
-                                <span className="text-headline font-bold leading-none tracking-[-0.02em] text-mb-text">{formatAverage(summary.averageRating)}</span>
-                            </>
-                        )}
+                        {rated && <HeadAverage value={summary.averageRating} />}
                         {summary && <span className="text-sm text-mb-text-2">{rated ? `평가 ${summary.reviewCount}개` : '아직 평가가 없습니다'}</span>}
                         {/* 빨간 오류 글자는 색·사진 머리 위에서 대비가 모자라 흰 면 위에 */}
                         {!summary && reviews.ratings.state === 'error' && (

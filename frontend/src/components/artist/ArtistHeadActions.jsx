@@ -9,9 +9,10 @@ import { useApiData } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
 import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import AddToListDialog from '../lists/AddToListDialog'
+import HeadActionError from '../song/HeadActionError'
 import HeadActionRow from '../song/HeadActionRow'
 import { HEAD_PILL } from '../song/headClass'
-import { ActionSheet, Button, ErrorNotice, NowPlayingBars, RoundButton } from '../ui'
+import { ActionSheet, Button, NowPlayingBars, RoundButton } from '../ui'
 
 // 같은 이름의 다른 아티스트와 섞이지 않고 OG 미리보기가 붙도록 주소창 값 대신 ID가 든 주소로 공유
 const artistShareUrl = (artistName, artistId) =>
@@ -74,6 +75,10 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     })
 
     const listenLater = Boolean(user) && Boolean(status.data?.listenLater)
+    // 담았는지 처음 확인하기 전. 이미 담은 아티스트를 다시 담지 않게 잠금
+    const listenLaterPending = Boolean(user) && !status.data && status.state === 'loading'
+    // 내 평가를 확인하기 전이나 지우는 중. 이미 쓴 리뷰를 모른 채 빈 창이 열리지 않게 잠금. 비로그인은 로그인 화면으로 이어지므로 열어 둠
+    const rateLocked = Boolean(user) && (reviews.myReviewPending || reviews.myReviewDeleting)
 
     const toggleListenLater = async () => {
         if (!user) {
@@ -131,11 +136,11 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
                             caption="나중에"
                             active={listenLater}
                             onClick={toggleListenLater}
-                            disabled={!artistId || listenLaterBusy}
+                            disabled={!artistId || listenLaterBusy || listenLaterPending}
                         >
                             <Clock aria-hidden="true" />
                         </RoundButton>
-                        <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
+                        <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" menuOpen={Boolean(menuAnchor)} onClick={(event) => setMenuAnchor(event.currentTarget)}>
                             <MoreHorizontal aria-hidden="true" />
                         </RoundButton>
                     </>
@@ -146,7 +151,7 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
                     size="lg"
                     className={HEAD_PILL}
                     onClick={reviews.openDialog}
-                    disabled={unavailable}
+                    disabled={unavailable || rateLocked}
                 >
                     <Star className="h-4 w-4 fill-current" aria-hidden="true" />
                     {reviews.writeLabel}
@@ -168,8 +173,7 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
             {unavailable && (
                 <p className="mt-3 text-sm text-mb-text-2">아티스트를 확인하지 못해 리뷰를 쓰거나 담을 수 없습니다.</p>
             )}
-            {/* 빨간 오류 글자는 색·사진 머리 위에서 대비가 모자라 흰 면 위에 */}
-            {error && <ErrorNotice className="mt-3 rounded-md bg-white px-2.5 py-1.5 text-left">{error}</ErrorNotice>}
+            <HeadActionError>{error}</HeadActionError>
             {menuAnchor && (
                 <ActionSheet anchor={menuAnchor} title={artistName} sub="아티스트" items={moreItems} onClose={() => setMenuAnchor(null)} />
             )}

@@ -27,7 +27,6 @@ import {
     ListenLinks,
     NowPlayingBars,
     RatingHistogram,
-    RatingStars,
     ReviewCard,
     ReviewDialog,
     SectionHeader,
@@ -40,7 +39,9 @@ import AlbumTracklist from '../components/song/AlbumTracklist'
 import CloseReviewsButton from '../components/song/CloseReviewsButton'
 import DetailCoverHead from '../components/song/DetailCoverHead'
 import DetailSkeleton from '../components/song/DetailSkeleton'
+import HeadActionError from '../components/song/HeadActionError'
 import HeadActionRow from '../components/song/HeadActionRow'
+import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
 import reviewsLabel from '../components/song/reviewsLabel'
@@ -53,9 +54,10 @@ import useReviewsFocus from '../components/song/useReviewsFocus'
 import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
+import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { undoQuickRating } from '../utils/quickRatingUndo'
-import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
+import { formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
 import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
@@ -128,6 +130,7 @@ export default function AlbumDetailPage() {
     // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
     const [menuAnchor, setMenuAnchor] = useState(null)
     const [busyId, setBusyId] = useState(null)
+    const likePendingRef = useRef(false)
     const [listenLaterBusy, setListenLaterBusy] = useState(false)
     const [actionError, setActionError] = useState(null)
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
@@ -183,11 +186,11 @@ export default function AlbumDetailPage() {
             navigate(-1)
         } else {
             alignBody()
-            setSearchParams({}, { replace: true })
+            setSearchParams({}, { replace: true, state: replacedState(location) })
         }
     }
 
-    const direct = location.key === 'default' || Boolean(location.state?.direct)
+    const direct = isDirectEntry(location)
     const goBack = () => {
         // 외부에서 바로 들어온 경우 되돌아갈 기록이 없으므로 음악 찾기로 이동
         if (direct) {
@@ -197,11 +200,16 @@ export default function AlbumDetailPage() {
         }
     }
 
+    // 더 보기로 읽은 범위를 유지한 채 다시 받음
+    const refreshReviews = () => {
+        popular.refresh()
+        list.refresh()
+    }
+
     const refreshAll = () => {
         ratings.retry()
         status.retry()
-        popular.reload()
-        list.reload()
+        refreshReviews()
     }
 
     // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
@@ -352,14 +360,19 @@ export default function AlbumDetailPage() {
             requireLogin(loginMessage.like('이 리뷰'))
             return
         }
+        if (likePendingRef.current) return
+        likePendingRef.current = true
         setActionError(null)
         try {
             await api.post(`/api/reviews/${reviewId}/like`)
-            popular.reload()
-            list.reload()
+            refreshReviews()
+            // 맨 앞에 고정된 내 리뷰는 목록이 아니라 내 상태에서 옴
+            if (reviewId === myReview?.id) status.retry()
         } catch (error) {
             logError('Review like failed', error)
             setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
+        } finally {
+            likePendingRef.current = false
         }
     }
 
@@ -483,9 +496,9 @@ export default function AlbumDetailPage() {
         },
     ]
 
-    const reviewError = (retry) => (
-        <div className="flex items-center gap-2">
-            <ErrorNotice>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>
+    const reviewError = (retry, message = '리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', className = '') => (
+        <div className={`flex items-center gap-2 ${className}`}>
+            <ErrorNotice>{message}</ErrorNotice>
             <Button variant="ghost" size="sm" onClick={retry}>다시 시도</Button>
         </div>
     )
@@ -515,6 +528,7 @@ export default function AlbumDetailPage() {
         />
     )
 
+    const hasLoadedReviews = list.items.length > 0
     const otherReviews = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     // 목록은 서버가 글 유무와 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
     const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
@@ -547,54 +561,57 @@ export default function AlbumDetailPage() {
                 top={backButton}
                 art={<CoverArt src={headCover} alt={`${releaseName.title} 커버`} priority shadow="mb-cover-lift-head" className="w-full" />}
                 actions={(
-                    <HeadActionRow
-                        tools={(
-                            <>
-                                <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog}>
-                                    <ListPlus aria-hidden="true" />
-                                </RoundButton>
-                                <RoundButton
-                                    tone="cover"
-                                    label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
-                                    caption="나중에"
-                                    active={listenLater}
-                                    disabled={listenLaterBusy || statusPending}
-                                    onClick={handleToggleListenLater}
-                                >
-                                    <Clock aria-hidden="true" />
-                                </RoundButton>
-                                <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
-                                    <MoreHorizontal aria-hidden="true" />
-                                </RoundButton>
-                            </>
-                        )}
-                    >
-                        <Button
-                            variant="cover"
-                            size="lg"
-                            className={HEAD_PILL}
-                            // 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 잠금
-                            disabled={statusPending || Boolean(myReview && busyId === myReview.id)}
-                            onClick={openReviewDialog}
+                    <>
+                        <HeadActionRow
+                            tools={(
+                                <>
+                                    <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog}>
+                                        <ListPlus aria-hidden="true" />
+                                    </RoundButton>
+                                    <RoundButton
+                                        tone="cover"
+                                        label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                                        caption="나중에"
+                                        active={listenLater}
+                                        disabled={listenLaterBusy || statusPending}
+                                        onClick={handleToggleListenLater}
+                                    >
+                                        <Clock aria-hidden="true" />
+                                    </RoundButton>
+                                    <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" menuOpen={Boolean(menuAnchor)} onClick={(event) => setMenuAnchor(event.currentTarget)}>
+                                        <MoreHorizontal aria-hidden="true" />
+                                    </RoundButton>
+                                </>
+                            )}
                         >
-                            <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-                            {writeLabel}
-                        </Button>
-                        {albumQueue.length > 0 && (
                             <Button
-                                variant="coverLine"
+                                variant="cover"
                                 size="lg"
                                 className={HEAD_PILL}
-                                onClick={toggleAlbumPreview}
-                                aria-label={albumPlaying ? `${releaseName.title} 미리듣기 일시정지` : `${releaseName.title} 미리듣기`}
+                                // 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 잠금
+                                disabled={statusPending || Boolean(myReview && busyId === myReview.id)}
+                                onClick={openReviewDialog}
                             >
-                                {albumPlaying
-                                    ? <NowPlayingBars />
-                                    : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-                                {albumPlaying ? '일시정지' : '미리듣기'}
+                                <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                                {writeLabel}
                             </Button>
-                        )}
-                    </HeadActionRow>
+                            {albumQueue.length > 0 && (
+                                <Button
+                                    variant="coverLine"
+                                    size="lg"
+                                    className={HEAD_PILL}
+                                    onClick={toggleAlbumPreview}
+                                    aria-label={albumPlaying ? `${releaseName.title} 미리듣기 일시정지` : `${releaseName.title} 미리듣기`}
+                                >
+                                    {albumPlaying
+                                        ? <NowPlayingBars />
+                                        : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
+                                    {albumPlaying ? '일시정지' : '미리듣기'}
+                                </Button>
+                            )}
+                        </HeadActionRow>
+                        <HeadActionError>{actionError?.key === 'panel' ? actionError.message : ''}</HeadActionError>
+                    </>
                 )}
             >
                 <h1 className={HEAD_TITLE}>
@@ -611,12 +628,7 @@ export default function AlbumDetailPage() {
                 <p className={HEAD_SCORE}>
                     {summary && (
                         <>
-                            {summary.reviewCount > 0 && (
-                                <>
-                                    <RatingStars value={summary.averageRating} />
-                                    <span className="text-headline font-bold leading-none tracking-[-0.02em] text-mb-text">{formatAverage(summary.averageRating)}</span>
-                                </>
-                            )}
+                            {summary.reviewCount > 0 && <HeadAverage value={summary.averageRating} />}
                             {/* 별점만 남긴 평가도 세는 수라 '평가' */}
                             <span className="text-sm text-mb-text-2">
                                 {summary.reviewCount > 0 ? `평가 ${summary.reviewCount}개` : '아직 평가가 없습니다'}
@@ -704,7 +716,6 @@ export default function AlbumDetailPage() {
                                 <div className="mt-5 flex flex-col items-start gap-1">
                                     <ListenLinks appleMusicUrl={data.storeUrl} artist={data.artist} title={releaseName.title} />
                                 </div>
-                                {actionError?.key === 'panel' && <ErrorNotice className="mt-2">{actionError.message}</ErrorNotice>}
                             </section>
                         </div>
 
@@ -736,8 +747,8 @@ export default function AlbumDetailPage() {
                             <div className="mt-6 grid gap-4">
                                 {/* 내 리뷰는 정렬과 상관없이 맨 앞 */}
                                 {showMyReview && renderReview(myReview, 'my-review')}
-                                {list.loading && list.items.length === 0 && <Skeleton height={160} borderRadius={18} />}
-                                {list.error && reviewError(list.items.length === 0 ? list.reload : list.loadMore)}
+                                {list.loading && !hasLoadedReviews && <Skeleton height={160} borderRadius={18} />}
+                                {list.error && !hasLoadedReviews && reviewError(list.reload)}
                                 {!list.loading && !list.error && otherReviews.length === 0 && !showMyReview && (
                                     ratingFilter != null ? (
                                         <EmptyState
@@ -750,6 +761,8 @@ export default function AlbumDetailPage() {
                                 )}
                                 {otherReviews.map((review) => renderReview(review))}
                             </div>
+                            {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
+                            {list.error && hasLoadedReviews && reviewError(list.loadMore, '리뷰를 더 불러오지 못했습니다.', 'mt-4 justify-center')}
                             {!list.last && !list.error && (
                                 <div className="mt-6 flex justify-center">
                                     <Button variant="secondary" loading={list.loading} onClick={list.loadMore}>더 보기</Button>

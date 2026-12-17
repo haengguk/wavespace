@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { useNavigate } from 'react-router-dom'
+import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import ScrollManager from '../components/layout/ScrollManager'
@@ -497,6 +497,27 @@ describe('SongDetailPage 리뷰 화면', () => {
         await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
         expect(await screen.findByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
         expect(getLocation().search).toBe('')
+
+        // 닫으면서 바뀐 기록에서도 뒤로는 앱 밖이 아니라 음악으로
+        await events.click(screen.getByRole('button', { name: '음악' }))
+        expect(getLocation().pathname).toBe('/songs')
+    })
+
+    it('앱 안의 링크로 리뷰 화면에 바로 들어왔으면 닫아도 뒤로 단추 이름을 유지하고 온 곳으로 돌아감', async () => {
+        mockReviewPages(() => page([pageReview(31, '첫 페이지 리뷰')], true))
+        const { events, getLocation } = renderWithProviders(
+            <Routes>
+                <Route path="/board/3" element={<Link to="/songs/1001?tab=reviews" state={{ backLabel: '게시글' }}>곡으로</Link>} />
+                <Route path="/songs/:itunesTrackId" element={<SongDetailPage />} />
+            </Routes>,
+            { route: '/board/3' },
+        )
+        await events.click(screen.getByRole('link', { name: '곡으로' }))
+        await events.click(await screen.findByRole('button', { name: '곡 정보 보기' }))
+        expect(getLocation().state).toEqual({ backLabel: '게시글' })
+
+        await events.click(screen.getByRole('button', { name: '게시글' }))
+        expect(getLocation().pathname).toBe('/board/3')
     })
 
     it.each([
@@ -862,24 +883,22 @@ describe('SongDetailPage 좋아요', () => {
         api.post.mockReset()
     })
 
-    it('곡을 확인하는 중에 누른 좋아요가 곡 저장 실패로 멈추면 토스트로 알림', async () => {
+    it.each([['리뷰 화면', '?tab=reviews'], ['첫 화면', '']])('%s에서 실패하면 머리의 단추 줄 아래 한 곳에만 알리고, 가려졌으면 보이게 스크롤', async (_, search) => {
         mockSongApi()
-        const fallback = api.get.getMockImplementation()
-        let calls = 0
-        api.get.mockImplementation((url, config) => {
-            if (url !== '/api/songs/itunes/1001') return fallback(url, config)
-            calls += 1
-            return calls === 1 ? new Promise(() => {}) : Promise.reject(Object.assign(new Error('Server Error'), { response: { status: 500 } }))
-        })
-        const { events } = renderSong({
-            route: { pathname: '/songs/1001', state: { track: { trackId: 1001, trackName: 'Yellow', artistName: 'Coldplay' } } },
-            user: { id: 1, username: 'me' },
-        })
+        api.post.mockRejectedValue(new Error('Network Error'))
+        const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+        const { events } = renderSong({ route: `/songs/1001${search}`, user: { id: 1, username: 'me' } })
 
-        await events.click(await screen.findByRole('button', { name: /^좋아요/ }))
-        expect(await screen.findByRole('alert')).toHaveTextContent('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-        expect(api.post).not.toHaveBeenCalled()
-        expect(screen.getByRole('button', { name: /^좋아요/ })).toHaveAttribute('aria-pressed', 'false')
+        const button = await screen.findByRole('button', { name: '좋아요 5' })
+        await waitFor(() => expect(button).toBeEnabled())
+        await events.click(button)
+
+        const alerts = await screen.findAllByRole('alert')
+        expect(alerts).toHaveLength(1)
+        expect(alerts[0]).toHaveTextContent('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        expect(button.closest('.mb-cover-head')).toContainElement(alerts[0])
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
+        expect(button).toHaveAttribute('aria-pressed', 'false')
     })
 })
 
@@ -923,6 +942,51 @@ describe('SongDetailPage 상태 조회 분리', () => {
         await waitFor(() => expect(within(ratingGroup).getByRole('radio', { name: '4점' })).toBeEnabled())
         expect(screen.getByRole('button', { name: '내 평가 수정' })).toBeEnabled()
         expect(screen.getByRole('button', { name: '나중에 듣기 해제' })).toBeEnabled()
+    })
+
+    // 검색 결과에서 들어와 곡 정보는 이미 있고 곡 조회 결과만 다른 상태. 리뷰 화면이라 옆 칸의 내 별점도 보임
+    const renderFromSearch = (lookup, user = { id: 1, username: 'me' }) => {
+        mockSongApi()
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => (/^\/api\/songs\/(itunes\/)?1001$/.test(url) ? lookup() : fallback(url, config)))
+        renderSong({
+            route: { pathname: '/songs/1001', search: '?tab=reviews', state: { track: { trackId: 1001, trackName: 'Yellow', artistName: 'Coldplay' } } },
+            user,
+        })
+    }
+    const pending = () => new Promise(() => {})
+    const failWith = (status) => () => Promise.reject(Object.assign(new Error('HTTP error'), { response: { status } }))
+    const myStar = () => within(screen.getByRole('radiogroup', { name: '바로 별점 남기기' })).getByRole('radio', { name: '4점' })
+    const expectLocked = () => {
+        for (const name of [/^좋아요/, '나중에 듣기', '평가하기']) expect(screen.getByRole('button', { name })).toBeDisabled()
+        expect(myStar()).toBeDisabled()
+    }
+
+    it('검색 결과에서 들어오면 곡을 조회하는 동안 좋아요·나중에 듣기·평가하기·내 별점을 잠금', async () => {
+        renderFromSearch(pending)
+        expect(await screen.findByRole('heading', { level: 1, name: 'Yellow' })).toBeInTheDocument()
+        expectLocked()
+    })
+
+    it('곡 조회에 실패해도 같은 단추를 모두 잠금', async () => {
+        renderFromSearch(failWith(500))
+        expect(await screen.findByText('별점 분포를 불러오지 못했습니다.')).toBeInTheDocument()
+        expectLocked()
+    })
+
+    it('아직 저장되지 않은 새 곡은 평가와 내 별점을 열어 둠', async () => {
+        renderFromSearch(failWith(404))
+
+        await waitFor(() => expect(screen.getByRole('button', { name: '평가하기' })).toBeEnabled())
+        expect(myStar()).toBeEnabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeEnabled()
+    })
+
+    it('비로그인은 곡을 조회하는 동안에도 로그인으로 이어지도록 잠그지 않음', async () => {
+        renderFromSearch(pending, null)
+
+        expect(await screen.findByRole('button', { name: '로그인하고 평가하기' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeEnabled()
     })
 
     it('비로그인은 상태를 조회하지 않고 잠그지도 않음', async () => {
@@ -973,6 +1037,15 @@ describe('SongDetailPage 머리 자리', () => {
             expect(screen.getByRole('button', { name })).toHaveTextContent(caption)
             expect(name).toContain(caption)
         })
+    })
+
+    it('머리 별점은 반올림한 별 대신 보이는 평균과 같은 값 하나만 읽음', async () => {
+        mockSongApi({ '/api/songs/42/ratings': { data: { reviewCount: 7, writtenReviewCount: 5, averageRating: 4.3, distribution: [] } } })
+        renderSong()
+        const head = within((await screen.findByRole('heading', { level: 1, name: 'Yellow' })).closest('.mb-cover-head'))
+
+        expect(await head.findByText('5점 만점에 4.3점')).toBeInTheDocument()
+        expect(head.queryByRole('img', { name: /5점 만점에/ })).toBeNull()
     })
 
     it('평점이 오기 전에도 평점 줄의 높이를 잡아 둠', async () => {
