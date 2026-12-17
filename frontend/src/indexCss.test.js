@@ -127,3 +127,19 @@ describe('index.css 아티스트 사진 머리 막', () => {
         }
     })
 })
+
+describe('index.css 상단 막대 색 전환', () => {
+    const speed = /(color|background-color|border-color|fill|filter) (\S+ms) (var\([^)]*\))/g
+    const bar = [...block(/\n\.mb-topbar \{([^}]*)\}/).matchAll(speed)].map(([, , ...rest]) => rest.join(' '))
+
+    it('막대 안 글자·칸·로고도 바탕과 같은 속도와 곡선으로 바뀜', () => {
+        const inside = [...block(/\n\.mb-topbar-row :is\([^\n]*\{([^}]*)\}/).matchAll(speed)]
+        expect(inside.map(([, property]) => property)).toEqual(['color', 'background-color', 'border-color', 'fill', 'filter'])
+        expect(new Set([...bar, ...inside.map(([, , ...rest]) => rest.join(' '))])).toEqual(new Set(['200ms var(--mb-ease-enter)']))
+    })
+
+    it('눌림 축소는 원래 속도를 지키고 색만 맞추며, 줄인 모션에서는 모두 즉시', () => {
+        expect(block(/\n\.mb-topbar-row \.mb-tap:not\([^\n]*\{([^}]*)\}/)).toContain('transition-duration: var(--mb-dur-1), 200ms, 200ms, 200ms;')
+        expect(INDEX_CSS).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.mb-topbar \{ transition: none; \}\s*\.mb-topbar-row [^}]*\{ transition-duration: 0ms; \}/)
+    })
+})

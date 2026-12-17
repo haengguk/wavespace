@@ -1604,6 +1604,17 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 /* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시. 디깅에서는 아래 바탕과 같은 속도 */
 .mb-topbar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }
 .mb-topbar[data-slow] { transition-duration: 450ms; }
+/* 막대 안 글자·칸·로고도 바탕과 같은 속도와 곡선. 바로 바뀌거나 늦게 따라오면 어두운 머리를 벗어나는 동안 글자가 바탕에 묻힘.
+   물려받은 색에 걸면 부모를 뒤쫓아 더 늦어지므로 자기 색이 있는 것만. 눌림 축소(.mb-tap)의 속도는 유지하고 펼친 메뉴는 제외 */
+.mb-topbar-row :is([class*='text-mb-'], [class*='bg-mb-'], kbd, img, rect):not(.mb-tap, .mb-float *) {
+  transition: color 200ms var(--mb-ease-enter), background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), fill 200ms var(--mb-ease-enter), filter 200ms var(--mb-ease-enter);
+}
+.mb-topbar-row .mb-tap:not(.mb-float *) {
+  transition-duration: var(--mb-dur-1), 200ms, 200ms, 200ms;
+  transition-timing-function: var(--mb-ease-enter);
+}
 @media (prefers-reduced-motion: reduce) {
   .mb-topbar { transition: none; }
+  .mb-topbar-row :is([class*='text-mb-'], [class*='bg-mb-'], kbd, img, rect):not(.mb-float *),
+  .mb-topbar-row .mb-tap:not(.mb-float *) { transition-duration: 0ms; }
 }
