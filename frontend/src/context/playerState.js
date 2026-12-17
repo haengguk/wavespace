@@ -16,6 +16,7 @@ export const PlayerContext = createContext({
     isCurrent: () => false,
     subscribeProgress: () => () => {},
     getProgress: () => IDLE_PROGRESS,
+    isFullyLoaded: () => false,
 })
 
 export const usePlayer = () => useContext(PlayerContext)

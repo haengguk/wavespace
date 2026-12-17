@@ -11,6 +11,8 @@ const VOLUME_KEY = 'mb-player-volume'
 // 소리를 기다리는 표시까지의 시간. 짧은 끊김에는 깜빡이지 않고, 길어지면 문구로도 알림
 const BUFFERING_AFTER_MS = 300
 const SLOW_AFTER_MS = 3000
+// 받은 구간의 끝과 곡 길이는 소수점 아래에서 어긋날 수 있음
+const LOADED_MARGIN_S = 0.5
 // HTMLMediaElement.HAVE_FUTURE_DATA
 const HAVE_FUTURE_DATA = 3
 
@@ -197,6 +199,12 @@ export function PlayerProvider({ children }) {
 
     const getProgress = useCallback(() => progressRef.current, [])
 
+    // 지금 곡을 끝까지 받았는지. 다음 곡을 미리 받는 화면이 지금 곡과 대역폭을 나눠 쓰지 않게 하는 데 사용
+    const isFullyLoaded = useCallback(() => {
+        const { buffered, duration } = audioRef.current ?? {}
+        return Boolean(buffered?.length) && buffered.end(buffered.length - 1) >= duration - LOADED_MARGIN_S
+    }, [])
+
     // 재생 위치는 오디오 이벤트로 한 곳에서만 읽고, 바뀐 경우에만 구독자에게 알림
     useEffect(() => {
         const audio = audioRef.current
@@ -316,7 +324,8 @@ export function PlayerProvider({ children }) {
         isCurrent,
         subscribeProgress,
         getProgress,
-    }), [current, playing, error, play, toggle, seek, close, stopHidden, isCurrent, subscribeProgress, getProgress])
+        isFullyLoaded,
+    }), [current, playing, error, play, toggle, seek, close, stopHidden, isCurrent, subscribeProgress, getProgress, isFullyLoaded])
 
     return (
         <PlayerContext.Provider value={value}>

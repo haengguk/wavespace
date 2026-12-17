@@ -60,6 +60,14 @@ describe('Cloudflare Pages 보안 헤더', () => {
         expect(policy['frame-src']).toBe('https://www.youtube.com')
     })
 
+    it('미리 받는 미리듣기 음원의 호스트가 재생과 요청 양쪽에 허용됨', () => {
+        const policy = policyOf('Content-Security-Policy-Report-Only')
+        const hosts = policy['media-src'].split(' ').filter((host) => host !== "'self'")
+
+        expect(hosts.length).toBeGreaterThan(0)
+        hosts.forEach((host) => expect(policy['connect-src'].split(' ')).toContain(host))
+    })
+
     it('Pages가 끼워 넣는 방문 통계 스크립트의 호스트가 두 정책의 script-src에 있고, 결과를 보낼 우리 주소가 connect-src에 있음', () => {
         for (const name of ['Content-Security-Policy', 'Content-Security-Policy-Report-Only']) {
             expect(policyOf(name)['script-src'].split(' ')).toContain('https://static.cloudflareinsights.com')

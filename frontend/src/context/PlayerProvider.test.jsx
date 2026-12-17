@@ -13,6 +13,7 @@ const QUEUE = [
 
 // 재생 위치가 바뀔 때 재생 위치를 구독하지 않은 컴포넌트가 다시 그려지는지 세는 용도
 const harnessRender = vi.fn()
+const loadedCheck = vi.fn()
 
 function PlayerHarness() {
     const player = usePlayer()
@@ -26,6 +27,7 @@ function PlayerHarness() {
             <button type="button" onClick={() => player.toggle()}>toggle</button>
             <button type="button" onClick={() => player.seek(12)}>seek-12</button>
             <button type="button" onClick={() => player.stopHidden()}>stop-hidden</button>
+            <button type="button" onClick={() => loadedCheck(player.isFullyLoaded())}>check-loaded</button>
         </div>
     )
 }
@@ -220,6 +222,19 @@ describe('PlayerProvider', () => {
         fire('seeked')
         expect(screen.getByTestId('progress')).toHaveTextContent('102 12/30')
     })
+    it('받은 구간이 곡 끝에 닿아야 지금 곡을 다 받은 것으로 봄', async () => {
+        const { events } = renderPlayer()
+        await events.click(screen.getByRole('button', { name: 'play-hidden' }))
+        const audio = document.querySelector('audio')
+        Object.defineProperty(audio, 'duration', { value: 30, configurable: true })
+
+        for (const [end, loaded] of [[0, false], [12, false], [29.9, true]]) {
+            Object.defineProperty(audio, 'buffered', { value: { length: end ? 1 : 0, end: () => end }, configurable: true })
+            await events.click(screen.getByRole('button', { name: 'check-loaded' }))
+            expect(loadedCheck).toHaveBeenLastCalledWith(loaded)
+        }
+    })
+
     it('세션을 비웠다는 알림을 받으면 앞 사용자가 틀던 미리듣기를 멈추고 플레이어를 닫음', async () => {
         const { events } = renderPlayer()
 
