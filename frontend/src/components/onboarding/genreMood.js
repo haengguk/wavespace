@@ -1,9 +1,10 @@
-import { AudioWaveform, Clapperboard, Disc3, Glasses, Guitar, Heart, MicVocal, Music2, Piano, Radio, Sparkles, TreePine } from 'lucide-react'
+import { AudioWaveform, CassetteTape, Clapperboard, Disc3, Glasses, Guitar, Heart, MicVocal, Music2, Piano, Radio, Sparkles, TreePine } from 'lucide-react'
 import api from '../../api/axios'
 
 // 온보딩 전용 장르 무드. from·to는 타일의 옅은 그라데이션(검정 글자 대비 유지), glow는 배경 광원 색
 export const GENRE_MOODS = {
     KPOP: { icon: Sparkles, from: '#ffd6e8', to: '#e9d5ff', glow: '#ec4899' },
+    JPOP: { icon: CassetteTape, from: '#bae6fd', to: '#fbcfe8', glow: '#0ea5e9' },
     POP: { icon: MicVocal, from: '#fef08a', to: '#fbcfe8', glow: '#f59e0b' },
     HIPHOP: { icon: Radio, from: '#fed7aa', to: '#fecaca', glow: '#f97316' },
     RNB: { icon: Glasses, from: '#ddd6fe', to: '#fbcfe8', glow: '#8b5cf6' },

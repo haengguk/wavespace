@@ -43,6 +43,23 @@ describe('온보딩 단계', () => {
         expect(api.put).toHaveBeenCalledWith('/api/users/me/genres', { genres: ['KPOP', 'POP'] })
     })
 
+    it('J-Pop을 고르면 J-Pop 색으로 광원을 옮기고 K-Pop 다음 순서로 저장함', async () => {
+        const genres = [GENRES[0], { code: 'JPOP', label: 'J-Pop' }, ...GENRES.slice(1)]
+        api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/genres') ? genres : { content: [] } }))
+        api.put.mockResolvedValue({ data: { genres: ['KPOP', 'JPOP', 'POP'] } })
+        const saveRef = { current: null }
+        const onGlow = vi.fn()
+        const { events } = renderWithProviders(<StepGenres me={me} updateMe={vi.fn()} saveRef={saveRef} dirtyRef={{ current: false }} onGlow={onGlow} />)
+
+        await events.click(await screen.findByRole('checkbox', { name: 'J-Pop' }))
+        expect(onGlow).toHaveBeenLastCalledWith(['#0ea5e9', '#f59e0b'])
+        expect(api.get).toHaveBeenCalledWith('/api/songs/popular?genres=JPOP&size=2&page=0')
+        await events.click(screen.getByRole('checkbox', { name: 'K-Pop' }))
+
+        await saveRef.current()
+        expect(api.put).toHaveBeenCalledWith('/api/users/me/genres', { genres: ['KPOP', 'JPOP', 'POP'] })
+    })
+
     it('바꾼 장르가 없으면 저장 요청을 보내지 않음', async () => {
         api.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/api/genres') ? GENRES : { content: [] } }))
         const saveRef = { current: null }

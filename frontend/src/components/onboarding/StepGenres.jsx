@@ -14,7 +14,7 @@ function GenreTile({ genre, on, covers, onToggle }) {
     const { icon: Icon } = moodOf(genre.code)
     const [front, back] = covers
     return (
-        // 장르 수가 홀수면 마지막 타일이 두 칸을 채워 두 열·네 열 모두 줄 끝이 비지 않음(11개 기준)
+        // 12개면 두 열·네 열 모두 줄 끝까지 참. 홀수가 되면 마지막 타일이 두 칸을 채움
         <li className="last:odd:col-span-2">
             <button
                 type="button"
@@ -137,7 +137,7 @@ export default function StepGenres({ me, updateMe, saveRef, dirtyRef, singleStep
         >
             {state === 'loading' && (
                 <div aria-busy="true" className={GRID}>
-                    {Array.from({ length: 11 }, (_, index) => <Skeleton key={index} height={112} borderRadius={16} />)}
+                    {Array.from({ length: 12 }, (_, index) => <Skeleton key={index} height={112} borderRadius={16} />)}
                 </div>
             )}
             {state === 'error' && (

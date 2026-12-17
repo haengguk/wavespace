@@ -7,6 +7,7 @@ describe('genreLabel', () => {
         expect(genreLabel('hip-hop/rap')).toBe('힙합/랩')
         expect(genreLabel('Singer/Songwriter')).toBe('포크/어쿠스틱')
         expect(genreLabel('K-Pop')).toBe('K-Pop')
+        expect(genreLabel('j-pop')).toBe('J-Pop')
     })
 
     it('묶음 밖 장르는 따로 정한 한글 이름. 한글로 같은 소리인 장르는 구별', () => {
@@ -15,6 +16,7 @@ describe('genreLabel', () => {
         expect(genreLabel('Música tropical')).toBe('트로피컬')
         expect(genreLabel('Punk')).toBe('펑크 록')
         expect(genreLabel('Funk')).toBe('펑크(Funk)')
+        expect(genreLabel('Anime')).toBe('애니메이션')
     })
 
     it('표에 없거나 이미 한글인 장르는 원래 이름, 빈 값은 빈 문자열', () => {
