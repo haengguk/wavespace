@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Avatar, RatingStars, SectionHeader, SubjectArt } from '../ui'
+import { Avatar, RatingLine, SectionHeader, SubjectArt } from '../ui'
 import { useApiList } from '../../hooks/useApiList'
 import { SUBJECT_KIND_LABEL, reviewSubject, reviewTargetPath } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
@@ -43,12 +43,11 @@ function ReviewRow({ review, withCover }) {
                 <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2">
                         <span className="min-w-0 truncate font-semibold text-mb-text">{withCover ? subject.title : authorName(review.username)}</span>
-                        <RatingStars value={review.rating} size="sm" />
+                        <RatingLine value={review.rating} size="sm" />
                     </span>
-                    <span className="mt-1 line-clamp-2 text-body leading-snug text-mb-text [overflow-wrap:anywhere]">
-                        {hasText ? review.comment : review.headline}
-                    </span>
-                    <span className="mt-1 block text-sm text-mb-text-2">좋아요 {review.likeCount || 0}</span>
+                    {review.headline && <span className="mt-1 line-clamp-2 text-body font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</span>}
+                    {hasText && <span className="mt-1 line-clamp-2 text-body leading-snug text-mb-text [overflow-wrap:anywhere]">{review.comment}</span>}
+                    <span className="mt-1 block text-sm text-mb-text-2">좋아요 {(review.likeCount || 0).toLocaleString()}</span>
                 </span>
             </Link>
         </li>

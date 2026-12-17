@@ -41,4 +41,16 @@ describe('ReviewSideLists 같은 대상의 다른 리뷰', () => {
         expect(await screen.findByText('감상 1')).toBeInTheDocument()
         expect(screen.getByText('감상 2')).toBeInTheDocument()
     })
+
+    it('제목이 있으면 본문과 함께 보이고, 별 옆 숫자와 천 단위를 끊은 좋아요 수를 둠', async () => {
+        api.get.mockResolvedValue({
+            data: { content: [{ ...written(1), rating: 3.5, headline: '밤에 듣는 곡', likeCount: 1234 }, { ...written(2), headline: '제목만', comment: '' }], last: true },
+        })
+        renderLists(SONG)
+
+        const both = await screen.findByRole('link', { name: /밤에 듣는 곡/ })
+        expect(both).toHaveTextContent(/listener1.*3\.5.*밤에 듣는 곡.*감상 1.*좋아요 1,234/)
+        expect(both).toHaveAccessibleName(/5점 만점에 3\.5점/)
+        expect(screen.getByRole('link', { name: /제목만/ })).toHaveTextContent(/listener2.*제목만.*좋아요 0/)
+    })
 })

@@ -40,14 +40,15 @@ export default function ReviewDetailPage() {
     return <ReviewDetailView key={reviewId} reviewId={reviewId} />
 }
 
-// 불러온 뒤 화면이 밀리지 않도록 작은 색 머리 높이의 연회색 띠 + 720px | 340px 본문
+// 불러온 뒤 화면이 밀리지 않도록 작은 색 머리 높이의 연회색 띠 + 720px | 340px 본문.
+// 커버보다 글 묶음이 긴 좁은 폭은 이름이 한 줄인 곡·앨범의 글 묶음 높이를 최소 높이로
 function ReviewDetailSkeleton() {
     return (
         <div aria-busy="true">
             <div className="bg-mb-cover">
-                <div className="mx-auto flex max-w-[1200px] items-end gap-5 px-5 pb-10 pt-[68px] md:gap-8 md:px-10 md:pb-12">
-                    <Skeleton width={96} height={96} borderRadius={10} className="md:!h-40 md:!w-40" />
-                    <div className="min-w-0 flex-1">
+                <div className="mx-auto flex max-w-[1200px] items-center gap-5 px-5 pb-10 pt-16 md:items-end md:gap-8 md:px-10 md:pb-12 md:pt-[68px] lg:gap-10">
+                    <Skeleton width={96} height={96} borderRadius={10} inline containerClassName="flex shrink-0" className="md:!h-40 md:!w-40 lg:!h-[200px] lg:!w-[200px]" />
+                    <div className="flex min-h-[179px] min-w-0 flex-1 flex-col justify-center md:min-h-[192px] md:justify-end">
                         <Skeleton height={28} width="50%" />
                         <Skeleton height={18} width="30%" className="mt-3" />
                     </div>
@@ -226,7 +227,7 @@ function ReviewDetailView({ reviewId }) {
                 actions={(
                     <div className="flex flex-wrap gap-2 md:gap-2.5">
                         {previewTarget && <HeadPreviewButton target={previewTarget} title={target.title} className="max-md:px-3.5" />}
-                        <Button variant="coverLine" to={targetPath} className="max-md:px-3.5">
+                        <Button variant="coverLine" size="lg" to={targetPath} className="max-md:px-3.5">
                             {kind} 보기
                             <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </Button>

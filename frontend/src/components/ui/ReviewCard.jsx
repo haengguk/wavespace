@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Heart, MessageCircle } from 'lucide-react'
 import OwnerActions from '../content/OwnerActions'
 import ReportButton from '../content/ReportButton'
+import { REACTION } from '../content/reactionClass'
 import Avatar from './Avatar'
 import ErrorNotice from './ErrorNotice'
 import ExpandableComment from './ExpandableComment'
@@ -14,15 +15,13 @@ import SubjectSubline from './SubjectSubline'
 import UserLink from './UserLink'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import { formatRating, roundToHalf } from '../../utils/rating'
 import { artistSubjectPath, reviewSubject } from '../../utils/reviewSubject'
 import { useCardLink } from '../../hooks/useCardLink'
 import { previewTargetOf } from '../../utils/reviewPreview'
 import { authorName } from '../../utils/userName'
 import { hasReviewText } from '../../utils/reviewText'
 import PreviewButton from '../review/PreviewButton'
-
-// 좋아요와 같은 모양의 하단 동작. 눌림 영역을 위아래로 넓혀 44px를 채움
-const ACTION_LINK = "relative inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-mb-text-2 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 hover:text-mb-text"
 
 // 대상 링크가 묶음 전체를 덮고 아티스트 링크만 그 위로 올림. 링크 대상이 없으면 글자로만
 function SubjectHeader({ subject, previewTarget }) {
@@ -88,16 +87,17 @@ export default function ReviewCard({
         }
 
     return (
-        // 카드 빈 곳 어디를 눌러도 리뷰 상세. 안쪽 링크·단추는 useCardLink가 걸러 각자 동작
-        <article id={id} onClick={openReview} className="mb-card-hover mb-tile p-4 sm:p-5">
+        // 카드 빈 곳 어디를 눌러도 리뷰 상세. 안쪽 링크·단추는 useCardLink가 걸러 각자 동작.
+        // min-w-0은 격자 안에서 긴 이름이 말줄임되지 않고 카드를 화면 밖으로 미는 것 방지
+        <article id={id} onClick={openReview} className="mb-card-hover mb-tile min-w-0 p-4 sm:p-5">
             {showSong && <SubjectHeader subject={subject} previewTarget={previewTargetOf(review)} />}
 
-            {/* 작성자 아바타·이름·작성일을 한 줄로 정리해 본문과 별점에 시선 집중 */}
+            {/* 작성자 아바타·이름·작성일을 한 줄로 정리해 본문과 별점에 시선 집중. 자리가 모자라면 이름만 말줄임 */}
             <div className="flex items-center gap-2.5">
                 <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
                     <Avatar name={authorName(review.username)} path={review.avatarPath} size={32} />
                 </UserLink>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-mb-text-2">
+                <div className="flex min-w-0 items-center gap-x-1.5 text-sm text-mb-text-2">
                     <span className="mb-hit-box min-w-0 truncate">
                         <UserLink userId={review.userId} username={review.username} className="mb-hit text-body font-semibold text-mb-text hover:underline">
                             {authorName(review.username)}
@@ -107,10 +107,7 @@ export default function ReviewCard({
                     {written && (
                         <>
                             <span aria-hidden="true">·</span>
-                            <Link
-                                to={reviewUrl}
-                                className="mb-hit-under inline-flex items-center rounded text-sm text-mb-text-2 hover:text-mb-text hover:underline"
-                            >
+                            <Link to={reviewUrl} className="mb-hit shrink-0 rounded hover:text-mb-text hover:underline">
                                 <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)}>{written}</time>
                             </Link>
                         </>
@@ -118,10 +115,15 @@ export default function ReviewCard({
                 </div>
             </div>
 
-            {review.headline && (
-                <p className="mt-3 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</p>
-            )}
-            <RatingLine value={review.rating} className={review.headline ? 'mt-1.5' : 'mt-3'} />
+            {/* 글자 제목이 없으면 링크 안이 별 대체 문구뿐이라 목적지를 앞에 붙인 이름 지정 */}
+            <Link
+                to={reviewUrl}
+                aria-label={review.headline ? undefined : `리뷰 보기, 5점 만점에 ${formatRating(roundToHalf(review.rating))}점`}
+                className="mb-hit mt-3 block rounded text-mb-text"
+            >
+                {review.headline && <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{review.headline}</p>}
+                <RatingLine value={review.rating} className={`flex ${review.headline ? 'mt-1.5' : ''}`} />
+            </Link>
             {trimmedComment !== '' && <ExpandableComment text={comment} />}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -132,7 +134,7 @@ export default function ReviewCard({
                             type="button"
                             aria-pressed={Boolean(review.liked)}
                             onClick={onToggleLike}
-                            className={`mb-press relative inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-surface-2 ${review.liked ? 'font-semibold text-mb-accent-text' : 'text-mb-text-2'}`}
+                            className={`${REACTION} ${review.liked ? 'font-semibold text-mb-accent-text' : 'text-mb-text-2'}`}
                         >
                             <LikeIcon icon={Heart} liked={review.liked} className="h-4 w-4" />
                             좋아요 <RollingNumber value={review.likeCount || 0} />
@@ -146,7 +148,7 @@ export default function ReviewCard({
                     <Link
                         to={`/reviews/${review.id}#comments`}
                         aria-label={`댓글 ${review.commentCount || 0}개`}
-                        className={ACTION_LINK}
+                        className={`${REACTION} text-mb-text-2`}
                     >
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
                         댓글 {review.commentCount || 0}

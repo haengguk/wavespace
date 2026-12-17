@@ -11,19 +11,20 @@ const ROW_LINK = "block truncate rounded text-lead font-bold leading-snug text-m
 // source는 리뷰나 게시글 응답, linkState는 제목 링크로 넘길 이동 상태
 export default function SubjectRow({ source, subject, linkState, className = '' }) {
     const target = previewTargetOf(source)
+    const round = subject.imageShape === 'round'
     return (
         <div className={`relative flex items-center gap-3.5 md:gap-4 ${className}`}>
-            <span className={`relative h-[60px] w-[60px] shrink-0 md:h-[72px] md:w-[72px] ${subject.imageShape === 'round' ? 'rounded-full' : 'rounded-[10px]'}`}>
+            <span className="relative h-[60px] w-[60px] shrink-0 md:h-[72px] md:w-[72px]">
                 <SubjectArt
                     shape={subject.imageShape}
                     name={subject.title}
                     src={subject.cover?.replace('100x100', '200x200')}
                     photo={subject.photo}
                     shadow="shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    className="h-full w-full !ring-0"
+                    className={`h-full w-full ${round ? '!ring-0' : ''}`}
                 />
-                {/* 안쪽 고리는 이미지에 직접 걸면 그림 아래로 깔려, 흰 커버가 바탕에 묻히지 않도록 위에 겹침 */}
-                <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/[0.08]" />
+                {/* 커버는 CoverArt가 윤곽선을 그리고, 원형 사진의 안쪽 고리는 그림 아래로 깔려 위에 겹침 */}
+                {round && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-black/[0.08]" />}
             </span>
             <div className="min-w-0 flex-1">
                 {subject.to

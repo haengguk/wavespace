@@ -85,6 +85,36 @@ describe('ReviewCard', () => {
         expect(getLocation().pathname).toBe('/artists/Radiohead')
     })
 
+    it('제목과 별점은 리뷰 상세로 가는 링크 하나이고, 제목이 없으면 이름에 목적지를 앞세움', async () => {
+        const { events, getLocation } = renderCards([
+            { ...songReview(21, 601), createdAt: '2026-01-05T12:00:00' },
+            { ...songReview(22, 602), headline: '', rating: 3.5 },
+        ], idlePlayer())
+
+        expect(screen.getByRole('link', { name: '리뷰 보기, 5점 만점에 3.5점' })).toHaveAttribute('href', '/reviews/22')
+        const titled = screen.getByRole('link', { name: '좋은 곡 5점 만점에 4점' })
+        expect(titled).toHaveAttribute('href', '/reviews/21')
+
+        // 작성 시각 다음 Tab이 이 링크, Enter로 이동
+        screen.getByText('2026.01.05').closest('a').focus()
+        await events.tab()
+        expect(titled).toHaveFocus()
+        await events.keyboard('{Enter}')
+        expect(getLocation().pathname).toBe('/reviews/21')
+    })
+
+    it('작성자 줄은 줄을 바꾸지 않고 이름만 줄어들어 작성일이 같은 줄에 남음', () => {
+        renderCards([{ ...songReview(23, 603), username: '가나다라마바사아자차카타파하가나다라마바', createdAt: '2026-01-05T12:00:00' }], idlePlayer())
+
+        const date = screen.getByText('2026.01.05').closest('a')
+        const name = screen.getByRole('link', { name: '가나다라마바사아자차카타파하가나다라마바' }).parentElement
+        expect(date.parentElement).not.toHaveClass('flex-wrap')
+        expect(date).toHaveClass('shrink-0')
+        expect(name).toHaveClass('min-w-0', 'truncate')
+        expect(name.parentElement).toBe(date.parentElement)
+        expect(date.closest('article')).toHaveClass('min-w-0')
+    })
+
     it('별점 옆에 숫자를 병기하되 읽는 문구는 별의 이름 하나로만 남기고, 빈 별 외곽선은 3:1 필드 보더 색', () => {
         renderCards([{ ...songReview(13, 502), rating: 3.5 }], idlePlayer())
 
