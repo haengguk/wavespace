@@ -103,6 +103,50 @@ describe('CommentSection 댓글 작성 실패', () => {
     })
 })
 
+describe('CommentSection 새 댓글 칸 높이', () => {
+    // 줄 수만큼 늘어나는 내용 높이 흉내. 한 줄 36px, 줄마다 26px
+    const mockLines = () => vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+        .mockImplementation(function lines() { return 10 + this.value.split('\n').length * 26 })
+
+    it('한 줄로 시작해 쓰는 만큼 늘어나고, 등록하면 한 줄로 돌아감', async () => {
+        mockLines()
+        api.post.mockResolvedValue({ data: { id: 3, content: '한 줄', username: 'me', userId: 1, createdAt: '2026-12-17T10:00:00' } })
+        const { events } = renderComments()
+        const field = await screen.findByRole('textbox', { name: '댓글' })
+
+        expect(field).toHaveAttribute('rows', '1')
+        expect(field).toHaveStyle({ height: '36px' })
+
+        await events.type(field, '한 줄{Enter}두 줄{Enter}세 줄')
+        expect(field).toHaveStyle({ height: '88px' })
+
+        await events.click(screen.getByRole('button', { name: '등록' }))
+        await waitFor(() => expect(field).toBeEnabled())
+        expect(field).toHaveValue('')
+        expect(field).toHaveStyle({ height: '36px' })
+    })
+
+    it('등록에 실패해 글을 되돌리면 높이도 되돌림', async () => {
+        mockLines()
+        api.post.mockRejectedValue(new Error('Network Error'))
+        const { events } = renderComments()
+        const field = await screen.findByRole('textbox', { name: '댓글' })
+
+        await events.type(field, '한 줄{Enter}두 줄')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        await waitFor(() => expect(field).toHaveValue('한 줄\n두 줄'))
+        expect(field).toHaveStyle({ height: '62px' })
+    })
+
+    it('작게 보이는 등록 단추도 눌리는 높이는 44px', async () => {
+        renderComments()
+
+        // 보이는 36px(h-9)에 위아래 4px씩 가상 요소
+        expect(await screen.findByRole('button', { name: '등록' })).toHaveClass('h-9', 'before:-inset-y-1')
+    })
+})
+
 describe('CommentSection 댓글 없음', () => {
     it.each([
         ['회원에게는 첫 댓글을 권하고', { id: 1, username: 'me' }, '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.'],

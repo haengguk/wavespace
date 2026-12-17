@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
@@ -18,6 +18,8 @@ import ReportDialog from './ReportDialog'
 const COMPOSER = 'mb-tile rounded-[14px] p-3.5'
 // 768px 미만 16px은 iOS Safari 확대 방지(FIELD_CLASS와 같은 기준)
 const COMPOSER_FIELD = 'block w-full border-0 bg-transparent p-0 text-base leading-relaxed text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-body'
+// 새 댓글 칸은 한 줄로 시작해 쓰는 만큼 늘어남. 안쪽 여백 5px은 한 줄일 때 옆 단추(36px)와 높이를 맞추는 값
+const NEW_COMMENT_FIELD = `${COMPOSER_FIELD} max-h-[min(15rem,40dvh)] min-h-9 min-w-0 flex-1 resize-none overflow-y-auto py-[5px] [field-sizing:content]`
 const COMMENT_PAGE_SIZE = 50
 const COMMENT_ANCHOR = /^#comment-(\d+)$/
 // 알림 등으로 들어온 댓글을 강조해 두는 시간
@@ -58,6 +60,23 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const newCommentRef = useRef(null)
     const [commentError, setCommentError] = useState('')
     const [unfolded, setUnfolded] = useState(false)
+
+    // field-sizing을 모르는 브라우저(iOS Safari)에서도 늘어나도록 내용 높이를 직접 지정. 등록해 비워지면 한 줄로 복귀
+    const fitNewComment = useCallback(() => {
+        const field = newCommentRef.current
+        if (!field) return
+        field.style.height = 'auto'
+        field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`
+    }, [])
+
+    useLayoutEffect(() => {
+        fitNewComment()
+    }, [newComment, fitNewComment])
+
+    useEffect(() => {
+        window.addEventListener('resize', fitNewComment)
+        return () => window.removeEventListener('resize', fitNewComment)
+    }, [fitNewComment])
 
     const commentsUrl = `${baseUrl}/comments`
     // 특정 댓글을 가리키는 주소로 들어오면 접지 않음
@@ -325,23 +344,22 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                 <form
                     onSubmit={handleAddComment}
                     onClick={(event) => { if (!event.target.closest('button, textarea')) newCommentRef.current?.focus() }}
-                    className={`${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS} cursor-text`}
+                    className={`${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS} flex cursor-text items-end gap-3`}
                 >
                     <label htmlFor="new-comment" className="sr-only">댓글</label>
                     <textarea
                         ref={newCommentRef}
                         id="new-comment"
-                        className={`${COMPOSER_FIELD} h-20 resize-none`}
+                        rows={1}
+                        className={NEW_COMMENT_FIELD}
                         placeholder="댓글을 입력해 주세요"
                         value={newComment}
                         onChange={(e) => setNewComment(e.target.value)}
                         disabled={commentLoading}
                     />
-                    <div className="mt-2 flex justify-end">
-                        <Button type="submit" loading={commentLoading} disabled={!newComment.trim()}>
-                            {commentLoading ? '등록 중' : '등록'}
-                        </Button>
-                    </div>
+                    <Button type="submit" size="sm" loading={commentLoading} disabled={!newComment.trim()} className="shrink-0">
+                        {commentLoading ? '등록 중' : '등록'}
+                    </Button>
                 </form>
             ) : (
                 <div className={`${COMPOSER} flex flex-wrap items-center justify-between gap-3`}>
