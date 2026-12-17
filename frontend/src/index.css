@@ -1004,6 +1004,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 연도·월 목록이 열린 동안 Radix가 body의 누름을 막아도 달력은 눌리게. 막히면 달력 안을 눌러도 바깥으로 쳐서 달력까지 닫힘 */
+  pointer-events: auto;
   padding: 12px;
   border: 1px solid var(--mb-border);
   border-radius: 8px;
@@ -1051,7 +1053,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   color: var(--mb-surface);
   font-weight: 600;
 }
-.mb-date-popover .rdp-dropdown_root { font-weight: 600; }
 .mb-date-popover .rdp-chevron { fill: var(--mb-text-2); }
 
 @keyframes mb-step-fade {
