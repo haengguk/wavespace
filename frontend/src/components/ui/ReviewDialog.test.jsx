@@ -137,6 +137,27 @@ describe('ReviewDialog', () => {
         expect(onSubmit).toHaveBeenCalledWith(4.5, '다시 들어도 좋은 앨범', { listenedOn: todayIso(), relisten: false }, '한 줄 요약')
     })
 
+    it('넓은 배치의 다시 들음 체크는 들은 기록 창과 같은 이름', async () => {
+        const onSubmit = vi.fn().mockResolvedValue('')
+        render(<ReviewDialog title="평가 남기기" target={{ title: '곡 이름', sub: '가수' }} initialRating={4} listenOption={{ defaultRelisten: false }} onSubmit={onSubmit} onClose={() => {}} />)
+        const user = userEvent.setup()
+
+        await user.click(screen.getByRole('checkbox', { name: '다시 들음' }))
+        await user.click(screen.getByRole('button', { name: '등록' }))
+        expect(onSubmit).toHaveBeenCalledWith(4, '', { listenedOn: todayIso(), relisten: true }, '')
+    })
+
+    it('아티스트 사진은 넓은 배치와 좁은 배치 모두 원', () => {
+        const { container } = render(<ReviewDialog title="평가 남기기" target={{ shape: 'round', title: 'Radiohead', sub: '아티스트' }} onSubmit={vi.fn()} onClose={() => {}} />)
+
+        const photos = [...container.querySelectorAll('[data-initial]')].map((node) => node.parentElement)
+        expect(photos).toHaveLength(2)
+        for (const photo of photos) {
+            expect(photo).toHaveClass('rounded-full')
+            expect([...photo.classList].filter((name) => name.startsWith('rounded'))).toEqual(['rounded-full'])
+        }
+    })
+
     it('들은 날 기록을 끄면 들은 날 없이 넘김', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
         render(<ReviewDialog title="리뷰 쓰기" listenOption={{}} onSubmit={onSubmit} onClose={() => {}} />)

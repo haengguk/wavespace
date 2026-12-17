@@ -153,11 +153,11 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
         setRatingError('')
     }
 
-    // 넓은 배치는 점수를 별 아래 대신 "평점" 제목 옆에 두어 줄 높이 절약.
+    // 넓은 배치는 점수를 별 아래 대신 "평점" 제목 옆에 두어 줄 높이 절약. 별 칸(48px) 안쪽 여백만큼 왼쪽으로 당겨 첫 별을 제목과 같은 선에 맞춤.
     // 평점 오류는 본문 칸 아래가 아니라 별 바로 아래에 두고 별 묶음과 연결
     const ratingStars = (showScore) => (
         <>
-            <span ref={ratingRef} className="inline-block">
+            <span ref={ratingRef} className={`inline-block ${showScore ? '' : '-ml-2'}`}>
                 <RatingInput
                     value={rating}
                     onChange={changeRating}
@@ -182,7 +182,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                 maxLength={MAX_HEADLINE}
                 placeholder="한 줄로 요약해 보세요"
                 autoComplete="off"
-                className="mb-textarea mt-2 block w-full font-semibold"
+                className="mb-textarea mt-2 block h-11 w-full !py-0 font-semibold"
             />
         </>
     )
@@ -256,7 +256,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
         />
     )
 
-    const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:opacity-40'
+    const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text disabled:opacity-50'
 
     return (
         <>
@@ -283,14 +283,14 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                             </button>
                         </div>
 
-                        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:grid sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-6">
+                        <div className="min-h-0 flex-1 overflow-y-auto p-5 md:grid md:grid-cols-[148px_minmax(0,1fr)] md:gap-6">
                             <SubjectArt
                                 shape={target.shape}
                                 name={target.title}
                                 src={target.cover}
                                 photo={target.photo}
                                 size={target.shape === 'round' ? 148 : undefined}
-                                className="hidden w-full rounded-lg sm:block"
+                                className="w-full max-md:hidden"
                             />
                             <div className="min-w-0">
                                 <div className="flex items-center gap-3">
@@ -300,7 +300,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                         src={target.cover}
                                         photo={target.photo}
                                         size={64}
-                                        className="shrink-0 rounded-lg sm:hidden"
+                                        className="shrink-0 md:hidden"
                                     />
                                     <div className="min-w-0">
                                         <p className="truncate text-2xl font-bold leading-tight">{target.title}</p>
@@ -308,9 +308,9 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                     </div>
                                 </div>
 
-                                {/* 평점은 한 줄 전체, 들은 날·다시 들음은 640px부터 두 칸. 대화상자 본문 폭(약 510px)에서 세 칸은 날짜 칸이 잘려 쓰지 않음 */}
-                                <div className="mt-4 grid grid-cols-1 items-start gap-y-3 sm:grid-cols-2 sm:gap-x-5">
-                                    <div className="sm:col-span-2">
+                                {/* 평점은 한 줄 전체, 들은 날·다시 들음은 전체 화면이 아닌 768px부터 두 칸. 대화상자 본문 폭(약 510px)에서 세 칸은 날짜 칸이 잘려 쓰지 않음 */}
+                                <div className="mt-4 grid grid-cols-1 items-start gap-y-3 md:grid-cols-2 md:gap-x-5">
+                                    <div className="md:col-span-2">
                                         <div className="mb-1 flex items-baseline justify-between gap-3">
                                             <p className="text-title font-semibold">별점</p>
                                             <p aria-hidden="true" className="text-sm tabular-nums text-mb-text-2">{rating > 0 ? `${formatRating(rating)} / 5` : ''}</p>
@@ -342,7 +342,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                                 />
                                             </div>
                                             {/* 제목 줄 없이 날짜 칸과 같은 높이에 세로 가운데 */}
-                                            <div className="min-w-0 sm:self-end">
+                                            <div className="min-w-0 md:self-end">
                                                 <label className={`flex min-h-11 items-center gap-2 text-body ${recordListen ? 'cursor-pointer text-mb-text' : 'text-mb-text-2'}`}>
                                                     <input
                                                         type="checkbox"
@@ -351,7 +351,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                                         onChange={(event) => setRelisten(event.target.checked)}
                                                         className="h-5 w-5 shrink-0 accent-mb-accent"
                                                     />
-                                                    다시 들은 음악
+                                                    다시 들음
                                                 </label>
                                             </div>
                                         </>
@@ -363,7 +363,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                             </div>
                         </div>
 
-                        <div className="shrink-0 border-t border-mb-border bg-mb-surface px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:border-t-0 sm:bg-transparent sm:pb-5 sm:pl-[calc(148px+2.75rem)] sm:pt-0">
+                        <div className="shrink-0 border-t border-mb-border bg-mb-surface px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:border-t-0 md:bg-transparent md:pb-5 md:pl-[calc(148px+2.75rem)] md:pt-0">
                             {submit}
                         </div>
                     </form>

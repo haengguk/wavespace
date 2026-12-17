@@ -8,6 +8,8 @@ const MIN_SLOT = 48
 const MIN_WHOLE_SLOT = 24
 const SLOT_HEIGHT = 44
 const SCRUB_THRESHOLD = 6
+// 마우스는 올리면 미리보기가 되므로 밀어서 고르기는 손가락과 펜만
+const SCRUB_POINTERS = ['touch', 'pen']
 // 네이티브 라디오와 같은 방향
 const ARROW_STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
@@ -15,7 +17,7 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 // showScore: 별 아래에 점수 문구를 두고 값이 바뀔 때 숫자 드럼으로 굴림
 // half=false: 폭이 좁은 카드용으로 별 하나가 라디오 하나인 정수 입력. 표시는 반 별도 그대로
-// 터치 기기에서는 좌우로 밀어 반별(0.5점) 미리보기 후 손을 떼면 확정
+// 손가락이나 펜으로 좌우로 밀면 반별(0.5점)씩 미리보기, 떼면 확정
 // confirmKeys: 고르는 즉시 저장하는 곳용. 방향키는 미리보기만 바꾸고 Enter·Space 또는 초점이 나갈 때 onChange 한 번, Esc는 취소.
 //   onDraftChange로 미리보기 값(없으면 null) 전달. commitOnBlur=false면 초점이 나갈 때 저장 없이 취소
 // busy: 저장 중 입력 무시. 초점을 잃지 않도록 disabled와 달리 라디오는 그대로 둠
@@ -119,7 +121,7 @@ export default function RatingInput({
     const handlePointerDown = (event) => {
         // 누르는 순간 초점이 먼저 빠져 미리보기와 누른 값이 두 번 저장되는 일 방지
         if (draft !== null) changeDraft(null)
-        if (locked || event.pointerType !== 'touch') return
+        if (locked || !SCRUB_POINTERS.includes(event.pointerType)) return
         const measured = measurePointer(event.clientX)
         if (!measured) return
         scrubRef.current = {
@@ -134,7 +136,7 @@ export default function RatingInput({
 
     const handlePointerMove = (event) => {
         const state = scrubRef.current
-        if (!state.active || event.pointerType !== 'touch') return
+        if (!state.active || !SCRUB_POINTERS.includes(event.pointerType)) return
         const dx = Math.abs(event.clientX - state.startX)
         const dy = Math.abs(event.clientY - state.startY)
         if (!state.moved) {
