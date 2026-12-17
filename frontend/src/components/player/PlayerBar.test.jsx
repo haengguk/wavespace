@@ -133,7 +133,8 @@ describe('PlayerBar 단추 이름표와 오류', () => {
     it('축소 막대의 단추는 낮은 화면에서 칸을 줄이는 규칙(index.css)이 찾는 표식을 가짐', () => {
         const { container } = renderBar({ hasNext: true })
         const row = container.querySelector('.mb-player-row')
-        expect(within(row).getByRole('button', { name: '일시정지' })).toHaveClass('mb-player-toggle')
+        // 어두운 유리에서는 단추가 흰색이 되므로 아이콘 색도 단추 짝을 따름
+        expect(within(row).getByRole('button', { name: '일시정지' })).toHaveClass('mb-player-toggle', 'bg-mb-accent', 'text-mb-accent-ink')
         expect(within(row).getByRole('button', { name: '다음 곡' })).toHaveClass('mb-player-next')
         expect(within(row).getByRole('button', { name: '미리듣기 닫기' })).toHaveClass('mb-player-close')
         expect(row.querySelector('.mb-player-info')).toHaveTextContent('첫 곡')

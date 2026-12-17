@@ -9,6 +9,7 @@ import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
+import { useDockGlass } from '../layout/coverHeadStore'
 import { Button, CoverArt, DialogShell, ErrorNotice, NowPlayingBars, PreviewCredit, Tooltip } from '../ui'
 
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
@@ -145,6 +146,7 @@ export default function PlayerBar({
     onClose,
 }) {
     const { user } = useAuth()
+    const glass = useDockGlass()
     const toast = useToast()
     const navigate = useNavigate()
     const location = useLocation()
@@ -259,11 +261,13 @@ export default function PlayerBar({
 
     return (
         <>
+            {/* mb-dock-glass는 하단 탭 위에 떠 있는 동안만 mb-glass를 대신함(index.css) */}
             <div
                 role="region"
                 aria-label="미리듣기 플레이어"
                 data-closing={closing || undefined}
-                className="mb-player fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] mb-glass border-t border-mb-border pb-[var(--mb-player-safe-pb)]"
+                {...glass}
+                className="mb-player mb-dock-glass fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] mb-glass border-t border-mb-border pb-[var(--mb-player-safe-pb)]"
             >
                 <MobileTopProgress />
                 {/* 시트가 열리면 막대가 낭독기에서 빠지므로 시트 안에도 같은 자리를 둠 */}
@@ -304,7 +308,7 @@ export default function PlayerBar({
                             type="button"
                             onClick={onToggle}
                             aria-label={playing ? '일시정지' : '재생'}
-                            className="mb-player-toggle mb-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover"
+                            className="mb-player-toggle mb-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover"
                         >
                             <ToggleIcon playing={playing} buffering={buffering} />
                         </button>

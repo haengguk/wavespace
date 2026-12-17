@@ -1,8 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 // 화면에 걸린 색 머리 하나의 색과, 그 머리가 아직 상단 막대 아래에 있는지. 상단 막대가 이 값으로 머리 색 ↔ 흐림 막대를 고름.
+// overDock은 그 색이 화면 아래 떠 있는 탭바 자리까지 내려와 있는지. 탭바·미리듣기 막대의 유리 톤이 따름.
 // clearBar는 사진 머리의 맨 위라 막대 바탕을 비울 때. slow는 카드를 넘길 때마다 바탕색이 천천히 바뀌는 디깅
-const EMPTY = { owner: null, tone: null, overHead: false, clearBar: false, slow: false }
+const EMPTY = { owner: null, tone: null, overHead: false, overDock: false, clearBar: false, slow: false }
 
 let state = EMPTY
 const listeners = new Set()
@@ -31,6 +32,34 @@ const snapshot = () => state
 
 export function useCoverHeadState() {
     return useSyncExternalStore(subscribe, snapshot, snapshot)
+}
+
+// 화면 아래에서 탭바(간격 12px + 높이 64px) 가운데까지
+const DOCK_LINE = 44
+
+// 색 면의 아래 끝(endRef)이 탭바 가운데보다 아래에 있는 동안만 overDock.
+// 위로 한없이 넓힌 판정 구간이라, 멀리 내려갔다가 한 번에 맨 위로 돌아와도 겹침이 반드시 바뀌어 다시 알려 옴
+export function useOverDock(owner, endRef) {
+    useEffect(() => {
+        const end = endRef.current
+        if (!end || typeof IntersectionObserver === 'undefined') return undefined
+        const observer = new IntersectionObserver(([entry]) => {
+            setCoverHead(owner, { overDock: !entry.isIntersecting })
+        }, { rootMargin: `1000000px 0px -${DOCK_LINE}px 0px` })
+        observer.observe(end)
+        return () => observer.disconnect()
+    }, [owner, endRef])
+}
+
+// 떠 있는 탭바·미리듣기 막대가 붙일 속성. 어두운 색 면 위에서만 그 색을 머금은 어두운 유리
+export function useDockGlass() {
+    const { tone, overDock, slow } = useCoverHeadState()
+    const dark = overDock && tone?.tone === 'dark'
+    return {
+        'data-tone': dark ? 'dark' : 'light',
+        'data-slow': slow || undefined,
+        style: dark ? { '--mb-dock-tint': tone.cover } : undefined,
+    }
 }
 
 // 머리 색 위의 상단 막대. 막대 안 글자·hover·로고·주 버튼을 머리 글자색 체계로 바꿈

@@ -327,6 +327,9 @@ describe('DigPage', () => {
 
         // 예시 주소는 색을 읽을 수 없는 호스트라 연회색
         const startButton = await screen.findByRole('button', { name: '디깅 시작' })
+        // 하단 막대 톤은 바탕의 맨 아래 끝이 정함. 내용 바로 뒤에 두면 바탕이 화면 높이까지 늘어난 만큼 어긋남
+        expect(backdrop()).toHaveClass('relative', 'min-h-dvh')
+        expect(backdrop().lastElementChild).toHaveClass('absolute', 'bottom-0')
         // 막대 값은 바탕을 그린 뒤 효과에서 바뀌므로 바탕이 아니라 막대를 기다림
         await waitFor(() => expect(bar.result.current).toMatchObject({ tone: FALLBACK_LIGHT, overHead: true, slow: false }))
         expect(backdrop()).toHaveAttribute('data-tone', 'light')

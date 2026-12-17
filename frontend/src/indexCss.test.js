@@ -5,6 +5,7 @@ import tailwindcss from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 import tailwindConfig from '../tailwind.config.js'
 import { ROW_LINE } from './components/ui/rowClass'
+import { FALLBACK_DARK_HEX, contrastRatio, mutedCoverRgb, parseHex, toneVars } from './utils/coverTone'
 
 // 테스트 설정(css: false)이 CSS 가져오기를 비우므로 원문을 직접 읽음
 const INDEX_CSS = readFileSync(resolve(import.meta.dirname, 'index.css'), 'utf8')
@@ -48,6 +49,80 @@ describe('index.css 떠 있는 하단 바', () => {
     it('탭이 없는 화면의 미리듣기 막대는 화면 아래에 붙은 57px 그대로', () => {
         expect(block(/\nhtml\[data-player\] \{([^}]*)\}/)).toContain('--mb-player-h: calc(57px + env(safe-area-inset-bottom));')
         expect(INDEX_CSS).toMatch(/@media \(max-width: 1023\.98px\) \{\s*html\[data-bottom-nav\] \.mb-player \{/)
+    })
+})
+
+describe('index.css 떠 있는 하단 바의 유리', () => {
+    const GLASS = String.raw`html\[data-bottom-nav\] \.mb-dock-glass`
+    const light = block(new RegExp(`\\n  ${GLASS} \\{([^}]*)\\}`))
+    const dark = block(new RegExp(`\\n  ${GLASS}\\[data-tone='dark'\\] \\{([^}]*)\\}`))
+    const value = (rule, name) => rule.match(new RegExp(`(?:^|\\s)${name}: ([^;]*);`))[1]
+
+    const clamp = (rgb) => rgb.map((v) => Math.min(255, Math.max(0, v)))
+    const over = (fg, alpha, bg) => fg.map((v, i) => v * alpha + bg[i] * (1 - alpha))
+    // blur 뒤 saturate → contrast → brightness 순서
+    const filtered = (rule, rgb) => {
+        const [s, c, b] = ['saturate', 'contrast', 'brightness'].map((name) => Number(value(rule, 'backdrop-filter').match(new RegExp(`${name}\\((\\d+)%\\)`))[1]) / 100)
+        const luma = [0.213, 0.715, 0.072]
+        const gray = rgb.reduce((sum, v, i) => sum + v * luma[i], 0)
+        return clamp(clamp(clamp(rgb.map((v) => gray + (v - gray) * s)).map((v) => (v - 127.5) * c + 127.5)).map((v) => v * b))
+    }
+    const rgba = (text) => text.match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/).slice(1).map(Number)
+    const steps = [0, 64, 128, 192, 255]
+    const colors = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => [r, g, b])))
+
+    it('밝은 유리는 어떤 커버가 지나가도 고른 탭·보조 글자·오류가 4.5:1 이상', () => {
+        const [wr, wg, wb, wa] = rgba(value(light, 'background-color'))
+        const [tr, tg, tb, ta] = rgba(value(light, '--mb-dock-thumb'))
+        const [active, muted, danger] = ['--mb-dock-active', '--mb-text-2', '--mb-danger'].map((name) => parseHex(value(light, name)))
+        for (const color of colors) {
+            const glass = over([wr, wg, wb], wa, filtered(light, color))
+            expect(contrastRatio(active, over([tr, tg, tb], ta, glass))).toBeGreaterThanOrEqual(4.5)
+            expect(contrastRatio(muted, glass)).toBeGreaterThanOrEqual(4.5)
+            expect(contrastRatio(danger, glass)).toBeGreaterThanOrEqual(4.5)
+        }
+    })
+
+    it('어두운 유리는 흰 글자를 쓰는 머리 색 위에서 4.5:1 이상이고, 흰 본문에 반쯤 걸쳐도 탭 글자가 읽힘', () => {
+        // color-mix(in srgb, color-mix(in srgb, var(--mb-dock-tint, …) 커버%, 바탕) 불투명도%, transparent)
+        const mix = (text) => { const [, part, base, alpha] = text.match(/ (\d+)%, (#\w{6})\) (\d+)%, transparent\)/); return (tint) => [over(tint, part / 100, parseHex(base)), alpha / 100] }
+        const glassOf = mix(value(dark, 'background-color'))
+        const thumbOf = mix(value(dark, '--mb-dock-thumb'))
+        const [active, muted, danger] = ['--mb-dock-active', '--mb-text-2', '--mb-danger'].map((name) => parseHex(value(dark, name)))
+        const heads = colors.map(mutedCoverRgb).filter((rgb) => rgb && toneVars(rgb).tone === 'dark')
+        expect(heads.length).toBeGreaterThan(20)
+        for (const head of [...heads, parseHex(FALLBACK_DARK_HEX)]) {
+            for (const under of [head, [255, 255, 255]]) {
+                const glass = over(...glassOf(head), filtered(dark, under))
+                expect(contrastRatio(active, over(...thumbOf(head), glass))).toBeGreaterThanOrEqual(4.5)
+                expect(contrastRatio(muted, glass)).toBeGreaterThanOrEqual(4.5)
+                if (under === head) expect(contrastRatio(danger, glass)).toBeGreaterThanOrEqual(4.5)
+            }
+        }
+    })
+
+    it('두 톤이 이어서 바뀌도록 바탕은 단색, 흐림 함수는 같은 순서. 안쪽 글자도 같은 속도', () => {
+        const order = (rule) => value(rule, 'backdrop-filter').match(/[a-z]+(?=\()/g)
+        expect(order(dark)).toEqual(order(light))
+        expect(`${light}${dark}`).not.toContain('gradient')
+        expect(INDEX_CSS).toMatch(/\.mb-dock-glass :is\([^\n]*\{\s*transition: color var\(--mb-dock-time\) [^;]*background-color var\(--mb-dock-time\)/)
+        expect(INDEX_CSS).toMatch(/prefers-reduced-motion: reduce\) \{\s*html\[data-bottom-nav\] \.mb-dock-glass,[^}]*--mb-dock-time: 0ms;/)
+    })
+
+    it('투명도를 줄이거나 흐림을 못 쓰면 두 톤 모두 불투명', () => {
+        const reduced = block(/\n@media \(max-width: 1023\.98px\) and \(prefers-reduced-transparency: reduce\) \{([\s\S]*?)\n\}/)
+        const unsupported = block(/\n@supports not \([^\n]*\{\s*@media \(max-width: 1023\.98px\) \{([\s\S]*?)\n {2}\}/)
+        expect(reduced).toMatch(/[^-]backdrop-filter: none;/)
+        for (const css of [reduced, unsupported]) {
+            expect(css).toContain('background-color: var(--mb-paper);')
+            expect(css).toMatch(/\[data-tone='dark'\] \{ background-color: color-mix\(in srgb, var\(--mb-dock-tint, #18181b\) \d+%, #\w{6}\); \}/)
+        }
+    })
+
+    it('유리는 하단 탭 위에 떠 있을 때만 쓰고, 테두리는 투명하게 남겨 높이 58px 유지', () => {
+        const uses = INDEX_CSS.split('\n').filter((line) => line.includes('.mb-dock-glass'))
+        expect(uses.filter((line) => !line.trim().startsWith('html[data-bottom-nav] '))).toEqual([])
+        expect(block(/\n {2}html\[data-bottom-nav\] \.mb-player \{([^}]*)\}/)).toContain('border: 1px solid transparent;')
     })
 })
 

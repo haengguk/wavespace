@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { digPickParams, readDigPick } from '../api/dig'
 import DigIntro from '../components/dig/DigIntro'
@@ -6,7 +6,7 @@ import DigPicker from '../components/dig/DigPicker'
 import DigSavedList from '../components/dig/DigSavedList'
 import DigSession from '../components/dig/DigSession'
 import { useFeedbackPending } from '../components/dig/feedbackQueue'
-import { clearCoverHead, coverScopeStyle, setCoverHead } from '../components/layout/coverHeadStore'
+import { clearCoverHead, coverScopeStyle, setCoverHead, useOverDock } from '../components/layout/coverHeadStore'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
@@ -23,7 +23,7 @@ const TAB_TITLES = { dig: '디깅', weekly: '이번 주 디깅', saved: '디깅�
 
 // 시작 전 부채꼴 맨 앞의 첫 곡부터 넘기는 동안까지 화면과 상단 막대를 그 카드의 커버 색으로. 아직 색을 모르는 카드는 앞 카드 색을 유지하고, 카드가 없으면 흰 바탕
 // quick은 시작 전 조건을 고르는 중. 고른 결과가 바로 보이도록 카드를 넘길 때(450ms)보다 빠르게 전환
-function useCardBackdrop(card, quick) {
+function useCardBackdrop(card, quick, endRef) {
     const owner = useId()
     const { tone, ready } = useCoverTone(card?.song.imageUrl)
     const [kept, setKept] = useState(null)
@@ -34,6 +34,7 @@ function useCardBackdrop(card, quick) {
         setCoverHead(owner, { tone: backdrop, overHead: Boolean(backdrop), slow: !quick })
     }, [owner, backdrop, quick])
     useEffect(() => () => clearCoverHead(owner), [owner])
+    useOverDock(owner, endRef)
 
     return backdrop
 }
@@ -56,7 +57,8 @@ export default function DigPage() {
         setView((previous) => (previous.card === card && previous.live === live ? previous : { card, live }))
     }, [])
     const quick = Boolean(view.card) && !view.live
-    const backdrop = useCardBackdrop(view.card, quick)
+    const endRef = useRef(null)
+    const backdrop = useCardBackdrop(view.card, quick, endRef)
     const tab = Object.keys(TAB_PATHS).find((key) => TAB_PATHS[key] === location.pathname) || 'dig'
     const seed = searchParams.get('seed')
     // 아티스트 시드 세션은 선택 도구를 그리지 않으므로 장르 목록도 받지 않음
@@ -91,7 +93,7 @@ export default function DigPage() {
     return (
         // 끌거나 넘긴 카드가 화면 밖으로 나가도 가로 스크롤이 생기지 않도록 화면 폭에서 잘라냄
         <div
-            className="mb-dig-backdrop min-h-dvh overflow-x-clip"
+            className="mb-dig-backdrop relative min-h-dvh overflow-x-clip"
             style={backdrop ? coverScopeStyle(backdrop) : undefined}
             data-tone={backdrop?.tone}
             data-quick={quick || undefined}
@@ -114,6 +116,8 @@ export default function DigPage() {
                     {content}
                 </div>
             </div>
+            {/* 끝까지 내리면 탭바 뒤는 흰 푸터라 바탕의 아래 끝을 감시. 내용이 짧아도 바탕은 화면 높이까지라 맨 아래에 고정 */}
+            <span ref={endRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px" />
         </div>
     )
 }

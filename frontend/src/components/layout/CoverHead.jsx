@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import useCoverTone from '../../hooks/useCoverTone'
-import { clearCoverHead, coverScopeStyle, setCoverHead } from './coverHeadStore'
+import { clearCoverHead, coverScopeStyle, setCoverHead, useOverDock } from './coverHeadStore'
 
 const BAR_HEIGHT = 64
 
@@ -45,6 +45,8 @@ export default function CoverHead({ cover, tone: fixedTone, underBar = false, cl
             setCoverHead(owner, { clearBar: false })
         }
     }, [owner, underBar])
+
+    useOverDock(owner, endRef)
 
     useEffect(() => {
         const end = endRef.current

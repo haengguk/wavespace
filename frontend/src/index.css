@@ -238,8 +238,10 @@ h1[tabindex='-1']:focus-visible {
 /* 하단 탭바 아이콘 눌림: 라벨 글자는 번지지 않게 아이콘만 살짝 축소 */
 .mb-nav-icon { transition: transform var(--mb-dur-2) var(--mb-ease-enter); }
 .mb-nav-tab:active .mb-nav-icon { transform: scale(0.86); }
-/* 고른 탭의 둥근 바탕은 하나가 탭 사이를 옮겨 다님 */
-.mb-nav-thumb { transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle); }
+/* 고른 탭의 둥근 바탕은 하나가 탭 사이를 옮겨 다님. 양 끝 탭에서 유리 밖으로 튀어나오지 않도록 넘침이 가장 작은 스프링 */
+.mb-nav-thumb {
+  transition: transform var(--mb-spring-fade-time) var(--mb-spring-fade), background-color var(--mb-dock-time, 240ms) var(--mb-ease-enter), box-shadow var(--mb-dock-time, 240ms) var(--mb-ease-enter);
+}
 
 /* 리뷰 카드: 카드 전체가 리뷰 상세 링크. 흰 카드는 포인터를 올리면 바탕만 surface-2로.
    카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg.
@@ -358,7 +360,7 @@ html[data-player-buffering] .mb-eq i { animation-play-state: paused; }
     bottom: calc(var(--mb-bottom-nav-h) + 8px);
     max-width: 480px;
     margin-inline: auto;
-    border: 1px solid var(--mb-border);
+    border: 1px solid transparent;
     border-radius: 9999px;
     animation-name: mb-player-float-in;
   }
@@ -493,6 +495,98 @@ html[data-player][data-bottom-nav] {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+/* 떠 있는 하단 탭바·미리듣기 막대의 유리. 하단 탭이 있는 1024px 미만에서만 쓰고, 붙은 막대와 데스크톱 막대는 .mb-glass 그대로.
+   밝은 유리는 검은 커버가 지나가도 활성 탭이 4.5:1이 되도록 뒤 배경의 어두운 쪽을 contrast·brightness로 끌어올린 뒤 흰색 70%.
+   바탕은 단색만. 그라데이션은 밝은 유리 ↔ 어두운 유리 전환이 한 번에 끊김. 흐림 함수도 두 톤이 같은 순서여야 이어서 바뀜 */
+@media (max-width: 1023.98px) {
+  html[data-bottom-nav] .mb-dock-glass {
+    --mb-dock-time: 240ms;
+    --mb-dock-active: #1e40af;
+    --mb-dock-thumb: rgba(17, 17, 17, 0.085);
+    --mb-dock-thumb-line: rgba(255, 255, 255, 0.4);
+    --mb-dock-ring: 0.9;
+    --mb-dock-edge: rgba(17, 17, 17, 0.07);
+    --mb-dock-shadow: rgba(0, 0, 0, 0.2);
+    /* 채움과 선이 겹치는 아이콘(다음 곡)이 두 톤으로 보이지 않도록 보조 글자는 불투명 */
+    --mb-text-2: #404043;
+    --mb-surface-2: rgba(17, 17, 17, 0.085);
+    --mb-border: rgba(17, 17, 17, 0.14);
+    --mb-danger: #a31515;
+    background-color: rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(22px) saturate(210%) contrast(45%) brightness(135%);
+    backdrop-filter: blur(22px) saturate(210%) contrast(45%) brightness(135%);
+    box-shadow: 0 0 0 1px var(--mb-dock-edge), 0 12px 32px -12px var(--mb-dock-shadow);
+    transition: background-color var(--mb-dock-time) var(--mb-ease-enter), -webkit-backdrop-filter var(--mb-dock-time) var(--mb-ease-enter), backdrop-filter var(--mb-dock-time) var(--mb-ease-enter), box-shadow var(--mb-dock-time) var(--mb-ease-enter);
+  }
+  /* 바로 아래 탭바를 그림자로 덮지 않도록 짧게 */
+  html[data-bottom-nav] .mb-player.mb-dock-glass { box-shadow: 0 0 0 1px var(--mb-dock-edge), 0 4px 10px -6px var(--mb-dock-shadow); }
+  html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] {
+    --mb-dock-active: #93c5fd;
+    --mb-dock-thumb: color-mix(in srgb, color-mix(in srgb, var(--mb-dock-tint, #18181b) 28%, #0d0d0f) 67%, transparent);
+    --mb-dock-thumb-line: rgba(255, 255, 255, 0.16);
+    --mb-dock-ring: 0.34;
+    --mb-dock-edge: rgba(0, 0, 0, 0.16);
+    --mb-dock-shadow: rgba(0, 0, 0, 0.5);
+    --mb-text: #ffffff;
+    --mb-text-2: #f0f0f3;
+    --mb-surface-2: rgba(255, 255, 255, 0.14);
+    --mb-border: rgba(255, 255, 255, 0.24);
+    --mb-danger: #ffc2bb;
+    --mb-accent: #ffffff;
+    --mb-accent-hover: #e8e8ed;
+    --mb-accent-ink: var(--mb-ink);
+    --mb-tip-bg: #ffffff;
+    --mb-tip-ink: var(--mb-ink);
+    background-color: color-mix(in srgb, color-mix(in srgb, var(--mb-dock-tint, #18181b) 45%, #0d0d0f) 76%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(195%) contrast(100%) brightness(106%);
+    backdrop-filter: blur(22px) saturate(195%) contrast(100%) brightness(106%);
+  }
+  /* 디깅은 카드를 넘길 때 아래 바탕과 같은 속도 */
+  html[data-bottom-nav] .mb-dock-glass[data-slow] { --mb-dock-time: 450ms; }
+  /* 유리 모서리의 반사광. 투명 테두리 자리에 1px 고리만 남김 */
+  html[data-bottom-nav] .mb-dock-glass::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.25) 45%, rgba(255, 255, 255, 0.6) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: var(--mb-dock-ring);
+    pointer-events: none;
+    transition: opacity var(--mb-dock-time) var(--mb-ease-enter);
+  }
+  html[data-bottom-nav] .mb-dock-glass .mb-nav-thumb {
+    background-color: var(--mb-dock-thumb);
+    box-shadow: inset 0 0 0 1px var(--mb-dock-thumb-line);
+  }
+  /* 글자·아이콘·단추도 유리와 같은 속도. 먼저 바뀌면 그동안 바탕에 묻힘. 눌림 축소(.mb-press)의 속도는 유지 */
+  html[data-bottom-nav] .mb-dock-glass :is([class*='text-mb-'], [class*='bg-mb-'], .mb-nav-tab):not(.mb-press) {
+    transition: color var(--mb-dock-time) var(--mb-ease-enter), background-color var(--mb-dock-time) var(--mb-ease-enter);
+  }
+  html[data-bottom-nav] .mb-dock-glass .mb-press { transition-duration: var(--mb-dur-2), var(--mb-dock-time), var(--mb-dock-time); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (max-width: 1023.98px) {
+    html[data-bottom-nav] .mb-dock-glass { background-color: var(--mb-paper); }
+    html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] { background-color: color-mix(in srgb, var(--mb-dock-tint, #18181b) 45%, #0d0d0f); }
+  }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-transparency: reduce) {
+  html[data-bottom-nav] .mb-dock-glass,
+  html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] {
+    background-color: var(--mb-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] { background-color: color-mix(in srgb, var(--mb-dock-tint, #18181b) 45%, #0d0d0f); }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+  html[data-bottom-nav] .mb-dock-glass,
+  html[data-bottom-nav] .mb-dock-glass[data-slow] { --mb-dock-time: 0ms; }
 }
 body { padding-bottom: var(--mb-bottom-h); }
 /* 키보드 초점·앵커 이동이 고정 머리글(64px)과 하단 탭·미리듣기 막대 아래로 숨지 않도록 스크롤 여백 확보.
