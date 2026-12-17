@@ -30,7 +30,7 @@ public class WeeklyDigReasons {
         DigReasonDto reason = pick.reason();
         UserRef user = reason.users().isEmpty() ? null : reason.users().get(0);
         BigDecimal rating = reason.rating() != null ? reason.rating() : user == null ? null : user.rating();
-        // 하위 장르 카드는 이름이 선호 장르와 같아도(K-Pop, OST) 하위 장르로 저장
+        // 하위 장르 카드는 이름이 선호 장르와 같아도(K-Pop, J-Pop, OST) 하위 장르로 저장
         String genre = pick.source() == DigSource.SUBGENRE_ARTIST ? null : genreCode(reason.genreLabel());
         return new ItemRow(position, pick.song().songId(), pick.source().name(),
                 reason.seedArtist() == null ? null : reason.seedArtist().itunesArtistId(),

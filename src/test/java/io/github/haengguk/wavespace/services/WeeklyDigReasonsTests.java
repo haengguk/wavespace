@@ -31,7 +31,9 @@ class WeeklyDigReasonsTests {
             "GENRE_CATALOG,   한국 록,  -,    1249",
             "GENRE_CATALOG,   트로트,   -,    1261",
             "GENRE_CATALOG,   K-Pop,    KPOP, -",
+            "GENRE_CATALOG,   J-Pop,    JPOP, -",
             "SUBGENRE_ARTIST, K-Pop,    -,    51",
+            "SUBGENRE_ARTIST, J-Pop,    -,    27",
             "SUBGENRE_ARTIST, 펑크 록,  -,    1006",
             "GENRE_CATALOG,   없는 장르, -,   -"})
     void 장르_근거는_선호_장르_코드나_하위_장르_번호_하나로_저장한다(DigSource source, String label, String genre,

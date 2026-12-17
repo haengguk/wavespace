@@ -59,11 +59,12 @@ class OnboardingApiIntegrationTests {
     void 선호_장르를_통째로_교체하고_선택지_순서로_돌려준다() throws Exception {
         User user = saveUser();
 
-        saveGenres(user, "[\"ROCK\",\"KPOP\",\"ROCK\"]")
+        saveGenres(user, "[\"ROCK\",\"JPOP\",\"KPOP\",\"ROCK\"]")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.genres[0]").value("KPOP"))
-                .andExpect(jsonPath("$.genres[1]").value("ROCK"))
-                .andExpect(jsonPath("$.genres", hasSize(2)));
+                .andExpect(jsonPath("$.genres[1]").value("JPOP"))
+                .andExpect(jsonPath("$.genres[2]").value("ROCK"))
+                .andExpect(jsonPath("$.genres", hasSize(3)));
         saveGenres(user, "[\"JAZZ\"]").andExpect(status().isOk());
 
         me(user).andExpect(jsonPath("$.preferredGenres[0]").value("JAZZ"))
@@ -121,10 +122,12 @@ class OnboardingApiIntegrationTests {
     void 선호_장르_목록은_정해진_순서로_공개된다() throws Exception {
         mockMvc.perform(get("/api/genres/preferred"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(11)))
+                .andExpect(jsonPath("$", hasSize(12)))
                 .andExpect(jsonPath("$[0].code").value("KPOP"))
                 .andExpect(jsonPath("$[0].label").value("K-Pop"))
-                .andExpect(jsonPath("$[10].code").value("FOLK"))
+                .andExpect(jsonPath("$[1].code").value("JPOP"))
+                .andExpect(jsonPath("$[1].label").value("J-Pop"))
+                .andExpect(jsonPath("$[11].code").value("FOLK"))
                 .andExpect(jsonPath("$[*].code", not(hasItem("BALLAD"))));
     }
 
