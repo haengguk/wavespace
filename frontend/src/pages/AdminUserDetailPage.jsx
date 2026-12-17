@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ChevronLeft, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ExternalLink, OctagonAlert } from 'lucide-react'
 import { adminUserUrl } from '../api/admin'
 import { UserStatusBadges, WithdrawnAvatar } from '../components/admin/AdminBadge'
 import {
@@ -11,6 +11,7 @@ import {
     ReportsCard,
     VisitCard,
 } from '../components/admin/UserDetailSections'
+import { ADMIN_LINK } from '../components/admin/linkClass'
 import { LiftSuspensionDialog, RemoveAvatarDialog, RevokeSessionsDialog, SuspendDialog } from '../components/admin/UserActionDialogs'
 import { ActivityKpis, ActivityMixCard } from '../components/admin/users/UserActivity'
 import { formatFullDate, localToday, signupSentence, suspensionUntilText } from '../components/admin/userLabels'
@@ -104,13 +105,13 @@ export default function AdminUserDetailPage() {
                             <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                     <h1 className="break-all text-headline font-bold leading-tight text-mb-text sm:text-display-sm">{user.username}</h1>
-                                    <UserStatusBadges role={user.role} status={user.status} suspendedUntil={user.suspendedUntil} onGround />
+                                    <UserStatusBadges role={user.role} status={user.status} suspendedUntil={user.suspendedUntil} />
                                 </div>
                                 <p className="mt-1 text-sm tabular-nums text-mb-text-2">
                                     회원 #{user.id} · {formatFullDate(user.createdAt)} 가입 · {signupSentence(user.signupMethod)}
                                 </p>
                                 {user.status !== 'WITHDRAWN' && (
-                                    <Link to={`/users/${user.id}`} className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-mb-accent-text hover:underline">
+                                    <Link to={`/users/${user.id}`} className={`mt-1 inline-flex min-h-11 items-center gap-1 text-sm ${ADMIN_LINK}`}>
                                         공개 프로필 보기
                                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                                     </Link>
@@ -123,10 +124,13 @@ export default function AdminUserDetailPage() {
                     </header>
 
                     {user.status === 'SUSPENDED' && (
-                        <p className="mt-4 mb-tile px-4 py-3 text-body text-mb-text md:px-5">
-                            <b className="font-semibold">{suspensionUntilText(user.suspendedUntil)} 정지 중</b>
-                            {user.suspensionReason && <span className="text-mb-text-2"> · 사유: {user.suspensionReason}</span>}
-                        </p>
+                        <div className="mb-admin-alert mt-4 flex items-start gap-2.5 px-4 py-3 text-body md:px-5">
+                            <OctagonAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                            <p className="min-w-0 break-words">
+                                <b className="font-semibold">{suspensionUntilText(user.suspendedUntil)} 정지 중</b>
+                                {user.suspensionReason && <> · 사유: {user.suspensionReason}</>}
+                            </p>
+                        </div>
                     )}
                     {detail.error && (
                         <div className="mt-4 flex items-center gap-2">

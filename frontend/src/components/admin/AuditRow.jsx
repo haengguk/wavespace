@@ -1,21 +1,20 @@
 import { Link } from 'react-router-dom'
 import AdminBadge from './AdminBadge'
 import { auditNotes, auditSentence } from './auditLabels'
+import { ADMIN_LINK } from './linkClass'
 import { formatDateTime } from '../../utils/formatDate'
-
-const LINK = 'font-semibold text-mb-text underline decoration-mb-border underline-offset-4 hover:decoration-mb-text'
 
 const timeOf = (value) => String(value).slice(11, 16)
 
 function Piece({ piece }) {
     if (piece.user) {
-        return <Link to={`/admin/users/${piece.user.id}`} className={LINK}>{piece.user.username}</Link>
+        return <Link to={`/admin/users/${piece.user.id}`} className={ADMIN_LINK}>{piece.user.username}</Link>
     }
     if (piece.target) {
         const { target } = piece
         // 숨김·삭제된 대상도 서버가 경로를 남겨 원문 자리로 이어 둠. 상태는 행 끝 배지가 알림
         return target.path
-            ? <Link to={target.path} className={LINK}>{piece.label}</Link>
+            ? <Link to={target.path} className={ADMIN_LINK}>{piece.label}</Link>
             : <span className="font-semibold">{piece.label}</span>
     }
     return piece.text

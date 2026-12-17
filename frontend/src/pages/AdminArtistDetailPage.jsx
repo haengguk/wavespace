@@ -5,6 +5,7 @@ import {
     adminArtistUrl, assignArtistMedia, changeArtistBannerFocus, releaseArtistMedia,
 } from '../api/admin'
 import { commonsNameOf, photoStateLabel } from '../components/admin/artistMediaLabels'
+import { ADMIN_LINK } from '../components/admin/linkClass'
 import { ArtistPhotoCredit, BackButton, Button, Card, ErrorNotice, FIELD_CLASS, Skeleton } from '../components/ui'
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -211,7 +212,7 @@ export default function AdminArtistDetailPage() {
                 <>
                     <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                         <h1 className="text-headline font-bold leading-tight text-mb-text sm:text-display">{detail.name}</h1>
-                        <Link to={artistSubjectPath(detail.name, detail.itunesArtistId)} className="-mb-2 inline-flex min-h-11 items-center gap-1 rounded text-sm text-mb-accent-text hover:underline">
+                        <Link to={artistSubjectPath(detail.name, detail.itunesArtistId)} className={`-mb-2 inline-flex min-h-11 items-center gap-1 rounded text-sm ${ADMIN_LINK}`}>
                             아티스트 화면 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
                     </div>

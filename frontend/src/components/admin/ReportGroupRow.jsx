@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, ExternalLink } from 'lucide-react'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import AdminBadge from './AdminBadge'
+import { ADMIN_LINK } from './linkClass'
 import ReportActionPanel from './ReportActionPanel'
 import {
     ACTION_LABEL,
@@ -11,8 +13,6 @@ import {
     isIndefinite,
     summarizeReasons,
 } from './reportLabels'
-
-const BADGE = 'inline-flex h-7 items-center rounded-md bg-mb-surface-2 px-2 text-sm font-semibold text-mb-text-2'
 
 function suspensionText(until, now) {
     if (!until || new Date(until).getTime() <= now) return ''
@@ -49,11 +49,11 @@ export default function ReportGroupRow({ group, rowKey, now, expanded, onToggle,
                 >
                     <div className={`min-w-0 flex-1 ${hasSource ? 'pr-11' : ''}`}>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className={BADGE}>{TARGET_TYPE_LABEL[group.targetType] ?? group.targetType}</span>
+                            <AdminBadge>{TARGET_TYPE_LABEL[group.targetType] ?? group.targetType}</AdminBadge>
                             {!received && handling && (
-                                <span className={BADGE}>{ACTION_LABEL[handling.action] ?? handling.action}</span>
+                                <AdminBadge>{ACTION_LABEL[handling.action] ?? handling.action}</AdminBadge>
                             )}
-                            {received && target.deleted && <span className={BADGE}>이미 삭제됨</span>}
+                            {received && target.deleted && <AdminBadge>이미 삭제됨</AdminBadge>}
                             <span className="min-w-0 truncate text-title font-semibold text-mb-text">
                                 {author?.username ?? '알 수 없는 작성자'}
                             </span>
@@ -93,7 +93,7 @@ export default function ReportGroupRow({ group, rowKey, now, expanded, onToggle,
 
                 <div id={panelId} className="mb-reveal" data-open={expanded || undefined} inert={!expanded}>
                     <div className="min-h-0 overflow-hidden">
-                        <div className="border-t border-mb-border px-4 pb-5 pt-4 md:px-5">
+                        <div className="mb-admin-panel px-4 pb-5 pt-4 md:px-5">
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                                 {!hasSource ? (
                                     <span className="text-mb-text-2">원문이 삭제되어 열 수 없습니다</span>
@@ -102,7 +102,7 @@ export default function ReportGroupRow({ group, rowKey, now, expanded, onToggle,
                                         to={target.path}
                                         target="_blank"
                                         rel="noopener"
-                                        className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-mb-accent-text underline-offset-4 hover:underline"
+                                        className={`inline-flex min-h-11 items-center gap-1.5 ${ADMIN_LINK}`}
                                     >
                                         원문 보기
                                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -114,7 +114,7 @@ export default function ReportGroupRow({ group, rowKey, now, expanded, onToggle,
                                         to={`/users/${author.id}`}
                                         target="_blank"
                                         rel="noopener"
-                                        className="inline-flex min-h-11 items-center gap-1.5 text-mb-text-2 underline underline-offset-4 hover:text-mb-text"
+                                        className={`inline-flex min-h-11 items-center gap-1.5 ${ADMIN_LINK}`}
                                     >
                                         작성자 프로필
                                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -124,7 +124,7 @@ export default function ReportGroupRow({ group, rowKey, now, expanded, onToggle,
                             </div>
 
                             <h2 className="mt-3 text-title font-semibold text-mb-text">신고 내용</h2>
-                            <ul className="mt-2 divide-y divide-mb-border rounded-lg bg-mb-surface-2">
+                            <ul className="mb-admin-nest mt-2 divide-y divide-mb-border rounded-lg">
                                 {group.reports.map((report, index) => (
                                     <li key={`${report.reporter?.id ?? 'x'}-${index}`} className="px-3 py-2.5">
                                         <p className="flex flex-wrap items-center gap-x-2 text-sm">

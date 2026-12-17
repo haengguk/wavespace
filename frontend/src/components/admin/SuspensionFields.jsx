@@ -27,7 +27,7 @@ export default function SuspensionFields({
         <fieldset className={className} disabled={disabled}>
             <legend className="text-title font-semibold text-mb-text">{legend}</legend>
             {note && <p className="mt-1 text-sm text-mb-text-2">{note}</p>}
-            <div className="mt-2 inline-flex flex-wrap gap-1 rounded-lg bg-mb-surface-2 p-1">
+            <div className="mb-admin-seg mt-2 inline-flex flex-wrap gap-1 rounded-lg p-1">
                 {options.map((option) => (
                     <label
                         key={option.value}

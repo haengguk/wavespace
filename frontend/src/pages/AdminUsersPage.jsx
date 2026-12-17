@@ -66,9 +66,9 @@ function UserSearch({ value, onChange }) {
     )
 }
 
-function NumberCell({ label, value }) {
+function NumberCell({ label, value, alert = false }) {
     return (
-        <span className="hidden text-right text-body tabular-nums text-mb-text md:block">
+        <span className={`hidden text-right text-body tabular-nums md:block ${alert ? 'font-semibold text-mb-danger' : 'text-mb-text'}`}>
             <span className="sr-only">{label} </span>{formatCount(value)}
         </span>
     )
@@ -110,7 +110,7 @@ function UserRow({ user, today, visitWindow, listSearch }) {
                         </span>
                         {/* 좁은 화면은 열 대신 한 줄 요약 */}
                         <span className="mt-0.5 block text-sm tabular-nums text-mb-text-2 md:hidden">
-                            가입 {joined} · 최근 방문 {visited} · 평가 {formatCount(user.reviewCount)} · 글 {formatCount(user.postCount)} · 신고 {formatCount(user.reportsReceived)}
+                            가입 {joined} · 최근 방문 {visited} · 평가 {formatCount(user.reviewCount)} · 글 {formatCount(user.postCount)} · <span className={user.reportsReceived > 0 ? 'font-semibold text-mb-danger' : undefined}>신고 {formatCount(user.reportsReceived)}</span>
                         </span>
                     </span>
                 </span>
@@ -118,7 +118,7 @@ function UserRow({ user, today, visitWindow, listSearch }) {
                 <VisitCell user={user} visitWindow={visitWindow} visited={visited} />
                 <NumberCell label="평가" value={user.reviewCount} />
                 <NumberCell label="글" value={user.postCount} />
-                <NumberCell label="받은 신고" value={user.reportsReceived} />
+                <NumberCell label="받은 신고" value={user.reportsReceived} alert={user.reportsReceived > 0} />
             </Link>
         </li>
     )
