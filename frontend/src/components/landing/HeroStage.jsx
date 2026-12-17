@@ -80,12 +80,15 @@ function NowLine({ track, playing, onToggle }) {
     )
 }
 
+// 휴대폰 첫 화면에서 커버가 펴진 정도. 0이면 거의 겹쳐 첫인상이 약함
+const PHONE_FAN_FROM = 0.2
+
 const TITLE = ['들은 음악을 기록하고,', '취향이 닮은 사람과 나누세요.']
 
 // status가 empty(순위 실패·빈 응답)면 커버 무대와 재생 안내를 빼고 제목과 가입 단추만
 export default function HeroStage({ tracks, status = 'ready' }) {
     const stageRef = useRef(null)
-    useScrollProgress(stageRef)
+    useScrollProgress(stageRef, { phoneFrom: PHONE_FAN_FROM })
     const player = usePlayer()
     const covers = useMemo(() => stageTracks(tracks), [tracks])
     const offsets = useMemo(() => stageOffsets(covers.length), [covers.length])
