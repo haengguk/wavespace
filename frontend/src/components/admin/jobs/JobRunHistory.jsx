@@ -1,6 +1,7 @@
 import { adminJobRunsUrl } from '../../../api/admin'
 import { useRetainedData } from '../../../hooks/useRetainedData'
 import { Button, ErrorNotice, Skeleton } from '../../ui'
+import AdminBadge from '../AdminBadge'
 import {
     RUN_STATUS_LABELS,
     formatDuration,
@@ -15,7 +16,6 @@ const COLUMNS = 'md:grid md:grid-cols-[8.5rem_7.5rem_minmax(0,1fr)_4.5rem] md:it
 
 function RunRow({ run, today }) {
     const duration = run.status === 'RUNNING' ? '' : formatDuration(run.startedAt, run.finishedAt)
-    const detail = [run.summary, run.error].filter(Boolean).join(' · ')
     // 건너뜀 사유는 "…없어 건너뜀"처럼 상태를 이미 담고 있어 상태 글자를 겹쳐 쓰지 않음
     const statusLabel = run.status === 'SKIPPED' && run.summary ? null : RUN_STATUS_LABELS[run.status] ?? run.status
     return (
@@ -24,10 +24,12 @@ function RunRow({ run, today }) {
                 <time dateTime={run.startedAt} className="tabular-nums text-mb-text">{formatRunMoment(run.startedAt, today)}</time>
                 <span className="text-mb-text-2">{triggerText(run)}</span>
             </span>
-            <span className="mt-0.5 block min-w-0 md:mt-0">
-                {statusLabel && <span className={runStatusTone(run.status)}>{statusLabel}</span>}
-                {detail && <span className="break-words text-mb-text-2">{statusLabel ? ' · ' : ''}{detail}</span>}
-                {duration && <span className="text-mb-text-2 md:hidden"> · {duration}</span>}
+            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:mt-0">
+                {statusLabel && <AdminBadge tone={runStatusTone(run.status)} size="sm" dot>{statusLabel}</AdminBadge>}
+                {run.summary && <span className="min-w-0 break-words text-mb-text-2">{run.summary}</span>}
+                {duration && <span className="text-mb-text-2 md:hidden">{duration}</span>}
+                {/* 오류 문구는 요약과 섞이지 않게 제 줄에 */}
+                {run.error && <span className="w-full min-w-0 break-words text-mb-danger">{run.error}</span>}
             </span>
             <span className="hidden text-right tabular-nums text-mb-text-2 md:block">
                 {duration && <><span className="sr-only">걸린 시간 </span>{duration}</>}
@@ -57,13 +59,13 @@ export default function JobRunHistory({ job, today }) {
                 </div>
             )}
             {!items && !runs.error && (
-                <div aria-busy="true" className="mt-2 space-y-2 rounded-lg bg-mb-surface-2 p-3">
+                <div aria-busy="true" className="mb-admin-nest mt-2 space-y-2 rounded-lg p-3">
                     <Skeleton height={16} width="70%" />
                     <Skeleton height={16} width="55%" />
                 </div>
             )}
             {items && items.length === 0 && (
-                <p className="mt-2 rounded-lg bg-mb-surface-2 px-3 py-3 text-sm text-mb-text-2">아직 실행 기록이 없습니다</p>
+                <p className="mb-admin-nest mt-2 rounded-lg px-3 py-3 text-sm text-mb-text-2">아직 실행 기록이 없습니다</p>
             )}
             {items && items.length > 0 && (
                 <>
@@ -73,7 +75,7 @@ export default function JobRunHistory({ job, today }) {
                         <span>결과</span>
                         <span className="text-right">걸린 시간</span>
                     </div>
-                    <ul className="mt-2 divide-y divide-mb-border rounded-lg bg-mb-surface-2 md:mt-0">
+                    <ul className="mb-admin-nest mt-2 divide-y divide-mb-border rounded-lg md:mt-0">
                         {items.map((run) => <RunRow key={run.id} run={run} today={today} />)}
                     </ul>
                     {firstDay && (

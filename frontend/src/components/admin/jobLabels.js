@@ -9,13 +9,9 @@ export const RUN_STATUS_LABELS = {
     SKIPPED: '건너뜀',
 }
 
-// 성공은 잉크, 실패만 경고 레드, 나머지는 뮤트. 초록을 쓰지 않음
-export const runStatusTone = (status) => {
-    if (status === 'FAILED') return 'font-semibold text-mb-danger'
-    if (status === 'SUCCEEDED') return 'text-mb-text'
-    if (status === 'RUNNING') return 'font-semibold text-mb-accent-text'
-    return 'text-mb-text-2'
-}
+// AdminBadge의 tone. 실행 띠(RunStrip)와 같은 색 계열이라 부분 성공도 회색이 아니라 호박
+const RUN_STATUS_TONES = { SUCCEEDED: 'ok', PARTIAL: 'warn', FAILED: 'danger', RUNNING: 'info' }
+export const runStatusTone = (status) => RUN_STATUS_TONES[status] ?? 'plain'
 
 // 수동 실행 확인 문구. 호출량·대상 수·걸리는 시간은 서버 설정 기본값 기준
 export const MANUAL_RUN_NOTES = {

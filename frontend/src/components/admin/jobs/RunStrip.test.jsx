@@ -13,9 +13,9 @@ describe('RunStrip', () => {
         const cells = [...strip.children]
         expect(cells).toHaveLength(RUN_SLOTS)
         expect(cells.slice(0, RUN_SLOTS - 3).every((cell) => cell.className.includes('bg-[var(--mb-viz-track)]'))).toBe(true)
-        // 성공은 물러난 회색, 실패만 위험 빨강
-        expect(cells.at(-3).style.background).toBe('var(--mb-viz-quiet)')
-        expect(cells.at(-2).style.background).toBe('var(--mb-danger)')
+        // 성공 초록, 실패 빨강
+        expect(cells.at(-3).style.background).toBe('var(--mb-viz-ok)')
+        expect(cells.at(-2).style.background).toBe('var(--mb-viz-danger)')
         // 건너뜀은 반 높이
         expect(cells.at(-1).className).toContain('h-1/2')
     })

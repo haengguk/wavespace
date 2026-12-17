@@ -80,7 +80,7 @@ describe('AdminJobsPage', () => {
 
         const external = await screen.findByRole('region', { name: '외부 데이터' })
         const concert = within(external).getByRole('button', { name: /공연 동기화\(KOPIS\)/ })
-        expect(within(concert).getByText('실패 · 2회 연속')).toHaveClass('text-mb-danger')
+        expect(within(concert).getByText('실패 · 2회 연속')).toHaveAttribute('data-tone', 'danger')
         expect(within(external).getByRole('button', { name: /차트 동기화/ })).toHaveTextContent('매일 04:00 · 이 서버에서 꺼짐')
         expect(within(screen.getByRole('region', { name: '정리' })).getByRole('button', { name: /통계 보관 정리/ })).toBeInTheDocument()
         expect(screen.getByText('312')).toBeInTheDocument()
