@@ -252,4 +252,22 @@ describe('useArtistReviews', () => {
         expect(getLocation().state.resume).toMatchObject({ title: '혁오', rating: 5 })
         expect(api.post).not.toHaveBeenCalled()
     })
+
+    it('고른 별점은 리뷰 탭 목록에만 걸고 홈의 인기 리뷰는 그대로 다섯 개', async () => {
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url.includes('/ratings?') ? { reviewCount: 3, averageRating: 4, distribution: [], myReview: null } : { content: [], last: true },
+        }))
+        function Filtered({ rating }) {
+            useArtistReviews('혁오', 555, null, rating)
+            return null
+        }
+        const reviewCalls = () => api.get.mock.calls.filter(([url]) => url.startsWith(REVIEWS_URL)).map(([url, config]) => [url.slice(REVIEWS_URL.length), config.params])
+        renderWithProviders(<Filtered rating={4.5} />, { route: '/artists/혁오' })
+
+        await waitFor(() => expect(reviewCalls()).toHaveLength(2))
+        expect(reviewCalls()).toEqual(expect.arrayContaining([
+            ['&hasText=true&sort=popular', { page: 0, size: 5 }],
+            ['&hasText=true&sort=recent&rating=4.5', { page: 0, size: 10 }],
+        ]))
+    })
 })

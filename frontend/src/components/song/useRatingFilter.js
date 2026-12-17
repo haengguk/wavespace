@@ -11,7 +11,7 @@ function readRating(searchParams) {
     return RATING_VALUES.find((rating) => String(rating) === values[0]) ?? null
 }
 
-// 곡·앨범 리뷰 화면의 별점 필터. 새로고침과 공유에도 남도록 주소(?tab=reviews&rating=4.5)가 기준.
+// 곡·앨범·아티스트 리뷰 화면의 별점 필터. 새로고침과 공유에도 남도록 주소(?tab=reviews&rating=4.5)가 기준.
 // 바꿀 때는 기록을 늘리지 않고 state를 이어, 닫기와 뒤로 가기가 떠나온 첫 화면으로 돌아감
 export default function useRatingFilter() {
     const location = useLocation()

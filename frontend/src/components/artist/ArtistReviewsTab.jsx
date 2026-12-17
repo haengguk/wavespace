@@ -1,6 +1,8 @@
-import { Star } from 'lucide-react'
-import { Button, Card, EmptyState, ErrorNotice, RatingHistogram, SegmentedControl, Skeleton } from '../ui'
-import { formatAverage } from '../../utils/rating'
+import { Button, EmptyState, ErrorNotice, SegmentedControl, Skeleton } from '../ui'
+import RatingDistributionCard from '../song/RatingDistributionCard'
+import RatingFilterChip from '../song/RatingFilterChip'
+import RatingFilterCount from '../song/RatingFilterCount'
+import { formatRating, roundToHalf } from '../../utils/rating'
 import { hasReviewText } from '../../utils/reviewText'
 import { ARTIST_REVIEW_SORTS } from './useArtistReviews'
 
@@ -13,31 +15,10 @@ function LoadError({ onRetry, className = '', children }) {
     )
 }
 
-// 별점 분포 카드. 평가가 없으면 분포 대신 빈 상태가 대신 말하므로 그리지 않음
-function DistributionCard({ reviews }) {
-    const { summary, ratings } = reviews
-    if (ratings.state === 'error' && !summary) {
-        return <LoadError onRetry={ratings.retry}>별점 분포를 불러오지 못했습니다.</LoadError>
-    }
-    if (!summary) return <Skeleton height={168} borderRadius={8} />
-    if (summary.reviewCount === 0) return null
-    return (
-        <Card>
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold text-mb-text">별점 분포</h2>
-                <p className="flex items-center gap-1 text-sm text-mb-text-2 tabular-nums">
-                    <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
-                    <b className="font-semibold text-mb-text">{formatAverage(summary.averageRating)}</b> / 5 · 평가 {summary.reviewCount}
-                </p>
-            </div>
-            <RatingHistogram distribution={summary.distribution} />
-        </Card>
-    )
-}
-
-// 아티스트 리뷰 탭: 분포(lg부터는 옆 칸 정보 카드에 있어 생략) → 정렬 → 내 리뷰(글이 있을 때만) → 다른 사람 리뷰
+// 아티스트 리뷰 탭: 분포(lg부터는 옆 칸 정보 카드에 있어 생략) → 정렬·별점 필터 → 내 리뷰(글이 있을 때만) → 다른 사람 리뷰
 // unavailable: 아티스트 ID를 확인하지 못해 평가를 읽거나 쓸 수 없는 상태
-export default function ArtistReviewsTab({ reviews, unavailable = false }) {
+// ratingFilter: 고른 별점(없으면 null). onSelectRating은 글 리뷰가 없어 거를 목록이 없으면 undefined
+export default function ArtistReviewsTab({ reviews, unavailable = false, ratingFilter = null, onSelectRating, onClearRating }) {
     if (unavailable) {
         return (
             <EmptyState
@@ -46,24 +27,39 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
             />
         )
     }
-    const { list, myReview, renderReview, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
+    const { summary, ratings, list, myReview, renderReview, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
     const others = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
-    const showMyReview = hasReviewText(myReview)
+    // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
+    const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
     const hasLoaded = list.items.length > 0
     const waiting = list.loading && !hasLoaded
-    const empty = !waiting && !list.error && !showMyReview && others.length === 0
+    const nothing = !waiting && !list.error && !showMyReview && others.length === 0
+    const empty = nothing && ratingFilter == null
 
     return (
         <section aria-labelledby="artist-reviews-heading">
             <h2 id="artist-reviews-heading" className="sr-only">아티스트 리뷰</h2>
-            <div className="lg:hidden"><DistributionCard reviews={reviews} /></div>
+            <RatingDistributionCard
+                className="lg:hidden"
+                summary={summary}
+                failed={ratings.state === 'error'}
+                onRetry={ratings.retry}
+                selectedRating={ratingFilter}
+                onSelectRating={onSelectRating}
+            />
 
-            {!empty && <SegmentedControl className="mt-6 w-fit lg:mt-0" label="리뷰 정렬" value={sort} onChange={setSort} items={ARTIST_REVIEW_SORTS} />}
+            {!empty && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-2 lg:mt-0">
+                    <SegmentedControl label="리뷰 정렬" value={sort} onChange={setSort} items={ARTIST_REVIEW_SORTS} />
+                    <RatingFilterChip rating={ratingFilter} onClear={onClearRating} />
+                </div>
+            )}
+            <RatingFilterCount distribution={summary?.distribution} rating={ratingFilter} />
 
             {/* 빈 상태에서는 위에 분포가 보일 때만 간격 */}
-            <div className={`grid gap-3 ${!empty ? 'mt-4' : reviews.summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}`}>
+            <div className={`grid gap-3 ${!empty ? 'mt-4' : summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}`}>
                 {showMyReview && renderReview(myReview, 'my-review')}
-                {waiting && <Skeleton height={140} borderRadius={8} />}
+                {waiting && <Skeleton height={140} borderRadius={18} />}
                 {list.error && !hasLoaded && (
                     <LoadError onRetry={list.reload}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
                 )}
@@ -73,6 +69,14 @@ export default function ArtistReviewsTab({ reviews, unavailable = false }) {
                         description={reviewCount > 0 ? '별점만 남긴 평가는 분포에 모입니다.' : '별점과 글로 첫 평가를 남겨 보세요.'}
                         actionLabel={writeLabel}
                         onAction={openDialog}
+                    />
+                )}
+                {nothing && ratingFilter != null && (
+                    <EmptyState
+                        title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
+                        description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
+                        actionLabel="전체 리뷰 보기"
+                        onAction={onClearRating}
                     />
                 )}
                 {others.map((review) => renderReview(review))}

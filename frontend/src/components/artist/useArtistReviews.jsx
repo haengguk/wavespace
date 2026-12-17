@@ -19,12 +19,12 @@ export const ARTIST_REVIEW_SORTS = [
     { key: 'recent', label: '최신순' },
     { key: 'popular', label: '인기순' },
 ]
-const PREVIEW_COUNT = 2
+const PREVIEW_COUNT = 5
 const PAGE_SIZE = 10
 
 // 아티스트 직접 평가의 요약·목록·작성 흐름. 머리 숫자, 홈 미리보기, 리뷰 탭이 같은 상태를 공유.
-// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기
-export function useArtistReviews(artistName, artistId, artistImage = null) {
+// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기. ratingFilter는 리뷰 탭 목록에만 걸고 홈의 인기 리뷰는 그대로
+export function useArtistReviews(artistName, artistId, artistImage = null, ratingFilter = null) {
     const { user } = useAuth()
     const toast = useToast()
     const navigate = useNavigate()
@@ -35,7 +35,9 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     const ratings = useApiData(base ? `${base}/ratings?${query}` : null)
     const [sort, setSort] = useState('recent')
     const popular = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=popular` : null, PREVIEW_COUNT)
-    const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}` : null, PAGE_SIZE)
+    // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
+    const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
+    const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}${ratingQuery}` : null, PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)

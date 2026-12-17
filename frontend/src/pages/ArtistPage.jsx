@@ -11,7 +11,9 @@ import { toneSourceUrl } from '../utils/coverTone'
 import { rememberScroll, scrollKeyOf } from '../utils/scrollPositions'
 import { focusButton, focusHeading } from '../utils/viewFocus'
 import ReviewPrompt from '../components/song/ReviewPrompt'
+import useRatingFilter from '../components/song/useRatingFilter'
 import { isCanceled } from '../hooks/useApiData'
+import { useApiList } from '../hooks/useApiList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import ArtistConcerts from '../components/concert/ArtistConcerts'
 import ConcertRow from '../components/concert/ConcertRow'
@@ -20,6 +22,7 @@ import SongPreviewButton from '../components/artist/SongPreviewButton'
 import useSongPreview from '../components/artist/useSongPreview'
 import ArtistReviewsTab from '../components/artist/ArtistReviewsTab'
 import ArtistInfoCard from '../components/artist/ArtistInfoCard'
+import ArtistLists from '../components/artist/ArtistLists'
 import SimilarArtists from '../components/artist/SimilarArtists'
 import useSimilarArtists from '../components/artist/useSimilarArtists'
 import ArtistHeadActions from '../components/artist/ArtistHeadActions'
@@ -32,16 +35,22 @@ import useArtistPreview from '../components/artist/useArtistPreview'
 import useArtistMedia from '../components/artist/useArtistMedia'
 import { useArtistReviews } from '../components/artist/useArtistReviews'
 import { genreLabel } from '../utils/genreLabel'
+import { formatRating } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
 
 const TAB_KEYS = ['home', 'albums', 'concerts', 'reviews']
-const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6'
+// lg부터 오른쪽 320px 칸이 생겨 본문이 좁아지므로 세 칸, 넷은 xl부터
+const ALBUM_GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-3 xl:grid-cols-4'
 const SECTION_TITLE = 'mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text'
 // 홈 탭의 인기 곡. 나머지는 전체 화면(/artists/{id}/songs)에서
 const HOME_TRACK_COUNT = 5
-// 홈 탭은 앨범·싱글 및 EP를 한 줄(넓은 화면 4열)씩만
+// 홈 탭은 앨범·싱글 및 EP를 한 줄씩만. 네 장이 들어가지 않는 lg에서는 넷째를 숨겨 한 줄 유지
 const HOME_ALBUM_COUNT = 4
+const HOME_ALBUM_SHELF = 'md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 lg:max-xl:[&>li:nth-child(4)]:hidden'
 const HOME_CONCERT_COUNT = 3
+// 인기 리뷰 다섯 가운데 한 줄로 길게 쌓이는 lg 미만에서 보이는 수
+const HOME_REVIEW_NARROW = 3
+const HOME_LIST_COUNT = 3
 // 처음 연 아티스트는 서버가 사진을 바로 모으므로 끝날 때까지 이 간격으로 다시 조회.
 // 수집 큐가 밀려 오래 걸려도 약 1분(40회)에서 멈추고 다음 방문에 맡김
 const PROFILE_POLL_MS = 1500
@@ -110,10 +119,14 @@ function ArtistContent({ artistName, artistId }) {
     const location = useLocation()
     const navigate = useNavigate()
     const popped = useNavigationType() === 'POP'
-    const changeTab = (key, options) => setSearchParams((prev) => {
+    const [ratingFilter, setRatingFilter] = useRatingFilter()
+    // 별점 필터는 리뷰 탭에만 있으므로 탭을 옮기면 주소에서 함께 지움. rating을 주면 그 별점으로 엶
+    const changeTab = (key, options, rating = null) => setSearchParams((prev) => {
         const next = new URLSearchParams(prev)
         if (key === 'home') next.delete('tab')
         else next.set('tab', key)
+        if (rating == null) next.delete('rating')
+        else next.set('rating', rating)
         return next
     }, options)
 
@@ -126,10 +139,10 @@ function ArtistContent({ artistName, artistId }) {
 
     // 탭을 직접 고를 때는 기록을 바꾸고 위치 유지. '모두 보기'로 들어온 탭에서 홈을 고르면
     // 첫 화면 기록이 둘이 되어 뒤로 가기가 한 번 헛돌지 않도록 떠나온 첫 화면 기록으로 돌아감
-    const setTab = (key) => {
+    const setTab = (key, rating = null) => {
         const homeKey = location.state?.fromDetail
         if (key !== 'home' || !homeKey) {
-            changeTab(key, { replace: true, state: replacedState(location) })
+            changeTab(key, { replace: true, state: replacedState(location) }, rating)
             return
         }
         pickedHomeRef.current = true
@@ -140,13 +153,13 @@ function ArtistContent({ artistName, artistId }) {
     // 홈의 '모두 보기'로 들어오면 보던 위치에 그대로 두지 않고 그 탭 머리로 부드럽게 이동.
     // 탭 줄부터 보이게 탭 위로, 싱글 및 EP만 그 구역 머리로. 뒤로 가기로 첫 화면에 돌아오도록 새 기록으로 엶.
     // opener는 누른 단추의 이름, fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
-    const openTab = (key, opener, focus = 'top') => {
+    const openTab = (key, opener, { focus = 'top', rating = null } = {}) => {
         const homeKey = scrollKeyOf(location)
         tabFocusRef.current = { tab: key, focus }
         openerRef.current = opener
         // 탭을 오간 뒤 스크롤하지 않았으면 이 기록의 위치가 아직 없음
         rememberScroll(homeKey, Math.round(window.scrollY))
-        changeTab(key, { state: { fromDetail: homeKey } })
+        changeTab(key, { state: { fromDetail: homeKey } }, rating)
     }
     useEffect(() => {
         if (lastTabRef.current === tab) return
@@ -322,9 +335,12 @@ function ArtistContent({ artistName, artistId }) {
     // 주소에 ID가 없으면(이름만으로 들어온 경우) 프로필이 찾은 iTunes 아티스트 ID로 평가
     const ratingArtistId = artistId ?? profile?.itunesArtistId ?? null
     const ratingUnavailable = !ratingArtistId && profileSettled
-    const reviews = useArtistReviews(artistName, ratingArtistId, profile?.image)
+    const reviews = useArtistReviews(artistName, ratingArtistId, profile?.image, ratingFilter)
     const preview = useArtistPreview(artistName, ratingArtistId, profileSettled)
     const similar = useSimilarArtists(artistName, ratingArtistId, profileSettled)
+    const lists = useApiList(ratingArtistId
+        ? `/api/artists/${encodeURIComponent(artistName)}/lists?artistId=${ratingArtistId}&size=${HOME_LIST_COUNT}`
+        : null)
     const { summary, myReview } = reviews
     const rated = summary && summary.reviewCount > 0
 
@@ -336,7 +352,11 @@ function ArtistContent({ artistName, artistId }) {
         { key: 'concerts', label: '공연' },
         { key: 'reviews', label: summaryReviewCount != null ? `리뷰 ${summaryReviewCount}` : '리뷰' },
     ], [summaryReviewCount])
-    const previewReviews = reviews.popular.error ? [] : reviews.popular.items
+    const { popular } = reviews
+    const previewReviews = popular.error ? [] : popular.items
+    // 요약에 내 평가가 함께 오므로, 그 전에는 이미 쓴 리뷰를 모른 채 첫 리뷰를 권하지 않음
+    const noWrittenReviews = !popular.loading && !popular.error && previewReviews.length === 0
+        && Boolean(summary) && !summary.writtenReviewCount
 
     const homeTracks = useMemo(() => topTracks.slice(0, HOME_TRACK_COUNT), [topTracks])
     const trackPreview = useSongPreview(homeTracks)
@@ -351,7 +371,14 @@ function ArtistContent({ artistName, artistId }) {
     const showInfoCard = !ratingUnavailable || hasInfo || Boolean(profile?.info || media.photo || media.banner)
     const home = tab === 'home'
     const showConcerts = concerts.state === 'ready' && concerts.items.length > 0
-    const hasHomeRest = previewReviews.length > 0 || showConcerts || albums.length > 0
+    // 막대로 별점 고르기. 홈은 돌아올 수 있게 새 기록으로, 앨범·공연 탭은 탭을 고를 때처럼 기록을 바꿔 리뷰 탭을 엶.
+    // 글 리뷰가 없으면 열 목록이 없으므로 수치만 보임
+    const pickRating = (rating) => {
+        if (home) openTab('reviews', `${formatRating(rating)}점 `, { rating })
+        else if (tab === 'reviews') setRatingFilter(rating)
+        else setTab('reviews', rating)
+    }
+    const onSelectRating = summary?.writtenReviewCount > 0 ? pickRating : undefined
 
     const { user } = useAuth()
     // 머리 메타 줄: 정보 카드의 iTunes 값 가운데 짧은 것만
@@ -414,7 +441,7 @@ function ArtistContent({ artistName, artistId }) {
                         <Tabs className="mt-2 md:mt-3" label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
 
                         {/* 넓은 화면은 사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음.
-                            좁은 화면 홈은 사이드를 풀어(contents) 내 평점은 인기 곡 바로 아래, 정보는 앨범 선반 뒤로 보냄 */}
+                            좁은 화면 홈은 사이드를 풀어(contents) 내 평점은 인기 곡 바로 아래, 정보는 담긴 리스트 뒤로 보냄 */}
                         <div ref={panelRef} {...tabPanelProps('artist', tab)} className="mt-6 grid grid-cols-1 gap-y-12 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
@@ -462,7 +489,13 @@ function ArtistContent({ artistName, artistId }) {
                                         {tab === 'concerts' ? (
                                             <ArtistConcerts artistName={artistName} artistId={artistId} concerts={concertData} />
                                         ) : tab === 'reviews' ? (
-                                            <ArtistReviewsTab reviews={reviews} unavailable={ratingUnavailable} />
+                                            <ArtistReviewsTab
+                                                reviews={reviews}
+                                                unavailable={ratingUnavailable}
+                                                ratingFilter={ratingFilter}
+                                                onSelectRating={onSelectRating}
+                                                onClearRating={() => setRatingFilter(null)}
+                                            />
                                         ) : albumGroups.length === 0 ? (
                                             <section aria-labelledby="albums-heading">
                                                 <h2 id="albums-heading" className={SECTION_TITLE}>앨범</h2>
@@ -505,6 +538,8 @@ function ArtistContent({ artistName, artistId }) {
                                             summary={summary}
                                             ratingsFailed={reviews.ratings.state === 'error'}
                                             unavailable={ratingUnavailable}
+                                            selectedRating={ratingFilter}
+                                            onSelectRating={onSelectRating}
                                             info={profile?.info}
                                             itunesItems={info}
                                             artistName={artistName}
@@ -517,15 +552,9 @@ function ArtistContent({ artistName, artistId }) {
                                 <SimilarArtists similar={similar} idBase="similar-side" className="mt-8 hidden lg:block" />
                             </aside>
 
-                            {home && hasHomeRest && (
-                                <div className="grid min-w-0 grid-cols-1 gap-12 lg:col-start-1 lg:row-start-2 lg:content-start">
-                                    {previewReviews.length > 0 && (
-                                        <section>
-                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews', '인기 리뷰 모두 보기')} moreLabel="모두 보기" />
-                                            <div className="grid grid-cols-1 gap-3">{previewReviews.map((review) => reviews.renderReview(review))}</div>
-                                        </section>
-                                    )}
-
+                            {home && (
+                                // 보일 구역이 하나도 없으면 줄 간격만 남지 않게 숨김
+                                <div className="grid min-w-0 grid-cols-1 gap-12 empty:hidden lg:col-start-1 lg:row-start-2 lg:content-start">
                                     {showConcerts && (
                                         <section>
                                             <SectionHeader title="다가오는 공연" onMore={() => openTab('concerts', '다가오는 공연 모두 보기')} moreLabel="모두 보기" />
@@ -539,12 +568,39 @@ function ArtistContent({ artistName, artistId }) {
 
                                     {albumGroups.map((group) => (
                                         <section key={group.key}>
-                                            <SectionHeader title={group.title} onMore={() => openTab('albums', `${group.title} 모두 보기`, group.key)} moreLabel="모두 보기" />
-                                            <Shelf label={group.title} columns="md:grid-cols-4" itemClassName="w-[42%] sm:w-[30%]">
+                                            <SectionHeader title={group.title} onMore={() => openTab('albums', `${group.title} 모두 보기`, { focus: group.key })} moreLabel="모두 보기" />
+                                            <Shelf label={group.title} columns={HOME_ALBUM_SHELF} itemClassName="w-[42%] sm:w-[30%]">
                                                 {group.items.slice(0, HOME_ALBUM_COUNT).map(albumCard)}
                                             </Shelf>
                                         </section>
                                     ))}
+
+                                    {previewReviews.length > 0 && (
+                                        <section>
+                                            <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews', '인기 리뷰 모두 보기')} moreLabel="모두 보기" />
+                                            <div className="grid grid-cols-1 gap-3">
+                                                {previewReviews.map((review, index) => (
+                                                    <div key={review.id} className={`min-w-0 ${index >= HOME_REVIEW_NARROW ? 'max-lg:hidden' : ''}`}>
+                                                        {reviews.renderReview(review)}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    )}
+                                    {noWrittenReviews && (
+                                        <section>
+                                            <SectionHeader title="인기 리뷰" />
+                                            <ReviewPrompt
+                                                title="아직 글로 남긴 리뷰가 없습니다."
+                                                description="이 아티스트의 첫 리뷰를 남겨 주세요."
+                                                actionLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
+                                                // 별점을 막 저장해 내 평가를 다시 받는 동안에는 새 평가로 열지 않음
+                                                onAction={() => { if (!reviews.myReviewPending) reviews.openDialog() }}
+                                            />
+                                        </section>
+                                    )}
+
+                                    <ArtistLists lists={lists} />
                                 </div>
                             )}
 
