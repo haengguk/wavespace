@@ -346,6 +346,41 @@ describe('AlbumDetailPage', () => {
     })
 })
 
+describe('AlbumDetailPage 수록곡', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    it('한 곡짜리 앨범은 수록곡 목록을 두지 않고 정보가 전체 폭을 쓰며, 미리듣기 출처는 정보 아래에 남음', async () => {
+        mockAlbumApi({
+            '/api/albums/2001': { data: { ...ALBUM, trackCount: 1, tracks: [{ ...ALBUM.tracks[0], previewUrl: 'https://example.test/p.m4a' }] } },
+        })
+        renderAlbum()
+
+        const info = await screen.findByRole('region', { name: '정보' })
+        expect(screen.queryByRole('heading', { name: '수록곡' })).toBeNull()
+        expect(info.parentElement.className).not.toContain('lg:grid-cols')
+        expect(within(info).getByText('미리듣기 제공: iTunes')).toBeInTheDocument()
+    })
+
+    it('한 곡짜리 앨범은 정보의 수록곡 줄에서 그 곡으로 감', async () => {
+        mockAlbumApi({ '/api/albums/2001': { data: { ...ALBUM, trackCount: 1, tracks: [ALBUM.tracks[0]] } } })
+        const { events, getLocation } = renderAlbum()
+
+        const info = within(await screen.findByRole('region', { name: '정보' }))
+        expect(info.getByText('수록곡').nextElementSibling).toHaveTextContent(/^Don't Panic$/)
+        await events.click(info.getByRole('link', { name: "Don't Panic" }))
+        expect(getLocation().pathname).toBe('/songs/1001')
+    })
+
+    it('두 곡부터는 수록곡 목록을 보이고 정보에는 곡 수만 둠', async () => {
+        mockAlbumApi()
+        renderAlbum()
+        expect(await screen.findByRole('heading', { name: '수록곡' })).toBeInTheDocument()
+        expect(within(screen.getByRole('region', { name: '정보' })).getByText('2곡')).toBeInTheDocument()
+    })
+})
+
 describe('AlbumDetailPage 별점 필터', () => {
     beforeEach(() => {
         api.get.mockReset()

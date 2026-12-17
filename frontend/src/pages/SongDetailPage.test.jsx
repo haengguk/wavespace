@@ -1094,6 +1094,60 @@ describe('SongDetailPage 머리 자리', () => {
     })
 })
 
+describe('SongDetailPage 수록곡', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+    })
+
+    const albumTrack = (number) => ({
+        itunesTrackId: 1000 + number, trackNumber: number, title: number === 1 ? 'Yellow' : `수록곡 ${number}`, previewUrl: `https://example.test/${number}.m4a`,
+    })
+    const mockAlbum = (count) => mockSongApi({
+        '/api/albums/2001': { data: { collectionId: 2001, title: 'Parachutes', artist: 'Coldplay', tracks: Array.from({ length: count }, (_, index) => albumTrack(index + 1)) } },
+        '/api/songs/itunes/1010': { data: { ...SONG, id: 43, itunesTrackId: 1010, title: '수록곡 10' } },
+        '/api/songs/itunes/1002': { data: { ...SONG, id: 44, itunesTrackId: 1002, title: '수록곡 2' } },
+    })
+
+    it('열한 곡부터 여덟 줄로 접고, 접히는 줄의 곡으로 들어오면 펼쳐 두며, 곡을 옮길 때마다 다시 정함', async () => {
+        mockAlbum(12)
+        const { events, getLocation } = renderSong()
+        await events.click(await screen.findByRole('button', { name: '12곡 모두 보기' }))
+        const list = within(screen.getByRole('button', { name: '접기' }).closest('section'))
+        await events.click(list.getByRole('link', { name: /수록곡 10/ }))
+
+        expect(getLocation().pathname).toBe('/songs/1010')
+        expect(await screen.findByRole('heading', { level: 1, name: '수록곡 10' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true')
+
+        await events.click(within(screen.getByRole('button', { name: '접기' }).closest('section')).getByRole('link', { name: /수록곡 2/ }))
+        expect(await screen.findByRole('heading', { level: 1, name: '수록곡 2' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: '12곡 모두 보기' })).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('한 곡짜리 앨범은 수록곡 목록을 두지 않고 정보가 전체 폭을 쓰며, 미리듣기 출처는 정보 아래에 남음', async () => {
+        mockAlbum(1)
+        renderSong()
+
+        await screen.findByRole('heading', { level: 1, name: 'Yellow' })
+        const head = within(screen.getByRole('region', { name: '곡 정보' }))
+        await waitFor(() => expect(head.getByRole('button', { name: 'Yellow 미리듣기' })).toBeEnabled())
+        expect(screen.queryByRole('heading', { name: 'Parachutes 수록곡' })).toBeNull()
+        const info = screen.getByRole('region', { name: '정보' })
+        expect(info.parentElement.className).not.toContain('lg:grid-cols')
+        expect(within(info).getByText('미리듣기 제공: iTunes')).toBeInTheDocument()
+        expect(within(info).getByText('1번')).toBeInTheDocument()
+    })
+
+    it('두 곡부터는 수록곡 목록을 보이고 출처는 그 아래 한 번만', async () => {
+        mockAlbum(2)
+        renderSong()
+
+        const section = (await screen.findByRole('heading', { name: 'Parachutes 수록곡' })).closest('section')
+        expect(within(section).getByText('미리듣기 제공: iTunes')).toBeInTheDocument()
+        expect(screen.getAllByText('미리듣기 제공: iTunes')).toHaveLength(1)
+    })
+})
+
 describe('SongDetailPage 오류·없음 상태', () => {
     beforeEach(() => {
         api.get.mockReset()

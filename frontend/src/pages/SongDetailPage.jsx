@@ -815,6 +815,8 @@ export default function SongDetailPage() {
     const trackLine = songInfo.collectionName
         ? `${songInfo.collectionName}${currentTrack?.trackNumber ? `의 ${currentTrack.trackNumber}번 트랙` : ' 수록'}`
         : null
+    // 한 곡짜리 앨범은 지금 이 곡뿐이라 수록곡 목록을 따로 두지 않음
+    const showTracklist = albumTracks.length > 1
     const tracklistHeading = `${songInfo.collectionName || '앨범'} 수록곡`
 
     // 앨범 수록곡 응답에 미리듣기 주소가 있어 앨범 순서대로 이어 듣기. 앨범 정보가 없으면 이 곡 하나만 재생
@@ -1082,15 +1084,23 @@ export default function SongDetailPage() {
                         </section>
 
                         {/* 수록곡이 있으면 수록곡 | 정보 340px, 없으면 정보가 전체 폭에서 두 열 */}
-                        <div className={`mt-12 grid grid-cols-1 gap-10 md:mt-14 ${albumTracks.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12' : ''}`}>
-                            {albumTracks.length > 0 && (
-                                <AlbumTracklist tracks={albumTracks} currentTrackId={listenTargetId} cover={album.data?.imageUrl} heading={tracklistHeading} />
+                        <div className={`mt-12 grid grid-cols-1 gap-10 md:mt-14 ${showTracklist ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12' : ''}`}>
+                            {showTracklist && (
+                                <AlbumTracklist
+                                    key={listenTargetId}
+                                    tracks={albumTracks}
+                                    currentTrackId={listenTargetId}
+                                    cover={album.data?.imageUrl}
+                                    heading={tracklistHeading}
+                                    collapsible
+                                    className="min-w-0"
+                                />
                             )}
                             <section aria-labelledby="info-heading">
                                 <h2 id="info-heading" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">정보</h2>
                                 <InfoGrid
                                     single
-                                    className={albumTracks.length > 0 ? '' : 'md:grid-cols-2 md:gap-x-12'}
+                                    className={showTracklist ? '' : 'md:grid-cols-2 md:gap-x-12'}
                                     items={[
                                         { label: '앨범', value: albumLink && songInfo.collectionName ? <Link to={albumLink} className="mb-hit rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{songInfo.collectionName}</Link> : songInfo.collectionName },
                                         { label: '트랙', value: currentTrack?.trackNumber ? `${currentTrack.trackNumber}번` : null },
@@ -1103,7 +1113,8 @@ export default function SongDetailPage() {
                                 />
                                 <div className="mt-5 flex flex-col items-start gap-1">
                                     <ListenLinks appleMusicUrl={songInfo.storeUrl} artist={songInfo.artistName} title={songInfo.trackName} />
-                                    {previewUrl && albumQueue.length === 0 && <PreviewCredit />}
+                                    {/* 수록곡 목록이 있으면 출처는 그 아래에 있음 */}
+                                    {previewUrl && !(showTracklist && albumQueue.length > 0) && <PreviewCredit />}
                                 </div>
                             </section>
                         </div>

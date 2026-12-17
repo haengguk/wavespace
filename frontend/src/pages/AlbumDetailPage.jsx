@@ -26,6 +26,7 @@ import {
     InfoGrid,
     ListenLinks,
     NowPlayingBars,
+    PreviewCredit,
     RatingHistogram,
     ReviewCard,
     ReviewDialog,
@@ -418,6 +419,8 @@ export default function AlbumDetailPage() {
     const statusPending = Boolean(user) && !status.data && status.state === 'loading'
     const artistPath = `/artists/${encodeURIComponent(data.artist)}${data.itunesArtistId ? `?id=${data.itunesArtistId}` : ''}`
     const tracks = data.tracks || []
+    // 한 곡짜리 앨범은 수록곡 목록을 따로 두지 않고 정보의 수록곡 줄에서 그 곡으로 연결
+    const showTracklist = tracks.length > 1
     const albumQueue = unavailable ? [] : toPreviewQueue(tracks, { cover: data.imageUrl })
     const albumLoaded = albumQueue.some((item) => player.isCurrent(item.id))
     const albumPlaying = albumLoaded && player.playing
@@ -697,28 +700,35 @@ export default function AlbumDetailPage() {
                         </section>
 
                         {/* 수록곡이 있으면 수록곡 | 정보 340px, 없으면 정보가 전체 폭에서 두 열 */}
-                        <div className={`mt-12 grid grid-cols-1 gap-10 md:mt-14 ${tracks.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12' : ''}`}>
-                            {tracks.length > 0 && (
+                        <div className={`mt-12 grid grid-cols-1 gap-10 md:mt-14 ${showTracklist ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12' : ''}`}>
+                            {showTracklist && (
                                 <AlbumTracklist key={itunesCollectionId} tracks={tracks} cover={data.imageUrl} collapsible className="min-w-0" />
                             )}
                             <section aria-labelledby="album-info-heading">
                                 <h2 id="album-info-heading" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">정보</h2>
                                 <InfoGrid
                                     single
-                                    className={tracks.length > 0 ? '' : 'md:grid-cols-2 md:gap-x-12'}
+                                    className={showTracklist ? '' : 'md:grid-cols-2 md:gap-x-12'}
                                     items={[
                                         data.releaseDate
                                             ? { label: '발매일', value: formatReleaseDate(data.releaseDate) }
                                             : { label: '발매 연도', value: data.releaseYear },
                                         { label: '발매 형태', value: releaseKind },
                                         { label: '장르', value: genreLabel(data.genre) },
-                                        { label: '수록곡', value: data.trackCount ? `${data.trackCount}곡` : null },
+                                        {
+                                            label: '수록곡',
+                                            value: tracks.length === 1
+                                                ? <Link to={`/songs/${tracks[0].itunesTrackId}`} className="mb-hit rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{tracks[0].title}</Link>
+                                                : data.trackCount ? `${data.trackCount}곡` : null,
+                                        },
                                         { label: '총 재생 시간', value: totalLength },
                                         { label: '출처', value: 'iTunes' },
                                     ]}
                                 />
                                 <div className="mt-5 flex flex-col items-start gap-1">
                                     <ListenLinks appleMusicUrl={data.storeUrl} artist={data.artist} title={releaseName.title} />
+                                    {/* 수록곡 목록이 있으면 출처는 그 아래에 있음 */}
+                                    {!showTracklist && albumQueue.length > 0 && <PreviewCredit />}
                                 </div>
                             </section>
                         </div>
