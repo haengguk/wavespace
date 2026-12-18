@@ -40,7 +40,7 @@ describe('RatingSummary', () => {
         expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toBeInTheDocument()
     })
 
-    it('삭제 확인은 별점만이면 내 평가, 글이 있으면 내 리뷰와 별점도 지워진다는 안내', async () => {
+    it('삭제 확인은 별점만이면 내 평가, 글이 있으면 리뷰와 별점을 함께 지운다고 물음', async () => {
         const events = userEvent.setup()
         const { rerender } = render(<RatingSummary summary={rated} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
 
@@ -48,7 +48,7 @@ describe('RatingSummary', () => {
         expect(screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })).toBeInTheDocument()
 
         rerender(<RatingSummary summary={rated} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} withText />)
-        expect(screen.getByRole('group', { name: '내 리뷰를 삭제하시겠습니까? 별점도 함께 지워집니다.' })).toBeInTheDocument()
+        expect(screen.getByRole('group', { name: '리뷰와 별점을 삭제하시겠습니까?' })).toBeInTheDocument()
     })
 })
 
@@ -229,6 +229,20 @@ describe('MyRating 좁은 배치', () => {
 
         rerender(<MyRating key="locked" density="compact" myRating={0} onQuickRate={vi.fn()} locked />)
         expect(screen.queryByText(/평가$/)).toBeNull()
+    })
+
+    it.each(['default', 'compact'])('%s의 삭제 확인은 제목 줄 자리에 겹쳐 별과 안내를 밀지 않음', async (density) => {
+        const events = userEvent.setup()
+        render(<MyRating density={density} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+
+        const confirm = screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })
+        expect(confirm).toHaveClass('absolute')
+        expect(confirm.parentElement).toContainElement(screen.getByRole('heading', { name: '내 별점', hidden: true }))
+        expect(confirm.parentElement).not.toContainElement(screen.getByRole('radiogroup', { name: '바로 별점 남기기' }))
+        expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '취소' })).toHaveFocus()
     })
 
     it('inline은 제목과 별만 두고, 평가한 뒤에는 점수를 글자로 되풀이하지 않고 제목 밑에 삭제만 더함', async () => {

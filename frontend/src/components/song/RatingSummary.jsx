@@ -187,6 +187,7 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
 
     const brief = density !== 'default'
     const inline = density === 'inline'
+    const stateLine = showState && !brief
     const rating = sent ?? (myRating || 0)
     const draftText = draft !== null ? `${formatRating(draft)}점 · 저장 전` : ''
     // 내 평가를 확인하기 전에는 평가하지 않은 것으로 말하지 않음
@@ -199,49 +200,64 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
         onClick: () => { if (!ratingBusy && !locked) setConfirming(true) },
     }
     const showDelete = canDelete && !confirming
+    // 확인 문구에 자리를 내준 내용. 자리는 지키고, 취소하면 서서히 돌아옴
+    const covered = 'invisible opacity-0'
 
     return (
         // 배치가 달라도 별 입력이 새로 만들어지지 않도록 자식 순서는 모든 density에서 같음
-        <div className={`${inline ? 'flex flex-wrap items-center justify-between gap-x-2' : ''} ${className}`}>
-            <div className={inline ? 'flex flex-col items-start leading-5' : 'flex min-h-9 items-center justify-between gap-2'}>
-                <div className="flex items-baseline gap-2">
-                    <h3 className="whitespace-nowrap text-title font-semibold text-mb-text">내 별점</h3>
-                    {!inline && draft !== null && <span aria-hidden="true" className="text-sm font-semibold text-mb-text">{draftText}</span>}
-                    {density === 'compact' && draft === null && !ratingBusy && (
-                        <span className={`text-sm ${rating ? 'font-semibold text-mb-text' : 'text-mb-text-2'}`}>{briefState}</span>
+        <div className={`${inline ? 'relative flex flex-wrap items-center justify-between gap-x-2' : ''} ${className}`}>
+            {/* 삭제 확인은 제목 줄(한 줄 배치는 별까지, 넓은 배치는 점수 줄까지) 자리에 겹쳐 나타나 아래 내용이 밀리지 않음 */}
+            <div className={inline ? '' : 'relative'}>
+                <div className={`${inline ? 'flex flex-col items-start leading-5' : 'flex min-h-9 items-center justify-between gap-2'} ${confirming ? covered : 'transition-opacity'}`}>
+                    <div className="flex items-baseline gap-2">
+                        <h3 className="whitespace-nowrap text-title font-semibold text-mb-text">내 별점</h3>
+                        {!inline && draft !== null && <span aria-hidden="true" className="text-sm font-semibold text-mb-text">{draftText}</span>}
+                        {density === 'compact' && draft === null && !ratingBusy && (
+                            <span className={`text-sm ${rating ? 'font-semibold text-mb-text' : 'text-mb-text-2'}`}>{briefState}</span>
+                        )}
+                        {/* 내용과 함께 새로 붙은 라이브 리전은 일부 낭독기가 읽지 않아 늘 붙여 두고 글자만 교체.
+                            미리보기 안내는 점수를 옮길 때마다 되풀이되지 않도록 점수 없이 한 번만 */}
+                        <span role="status" className={inline || draft !== null ? 'sr-only' : 'text-sm text-mb-text-2'}>
+                            {draft !== null ? `아직 저장하지 않았습니다. ${hint}` : ratingBusy ? '저장 중' : ''}
+                        </span>
+                    </div>
+                    {showDelete && !inline && (
+                        <Button ref={deleteRef} variant="ghost" size="sm" className="-mr-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50" {...deleteProps}>
+                            삭제
+                        </Button>
                     )}
-                    {/* 내용과 함께 새로 붙은 라이브 리전은 일부 낭독기가 읽지 않아 늘 붙여 두고 글자만 교체.
-                        미리보기 안내는 점수를 옮길 때마다 되풀이되지 않도록 점수 없이 한 번만 */}
-                    <span role="status" className={inline || draft !== null ? 'sr-only' : 'text-sm text-mb-text-2'}>
-                        {draft !== null ? `아직 저장하지 않았습니다. ${hint}` : ratingBusy ? '저장 중' : ''}
-                    </span>
+                    {/* 360px에서는 별 왼쪽에 54px만 남아 제목 옆에 들어가지 않으므로 제목 밑. 두 줄을 합쳐도 별 칸 높이(44px) 안이라 평가해도 높이가 그대로 */}
+                    {showDelete && inline && (
+                        <button
+                            ref={deleteRef}
+                            type="button"
+                            className="relative rounded text-sm font-medium text-mb-text-2 transition-colors before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-[''] hover:text-mb-text aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                            {...deleteProps}
+                        >
+                            삭제
+                        </button>
+                    )}
+                    {/* 첫 평가를 보내고 내 평가를 다시 받을 때까지 삭제가 올 자리를 지킴. 낭독은 위 라이브 리전이 맡음 */}
+                    {inline && !canDelete && (ratingBusy || sent !== null) && <span aria-hidden="true" className="text-sm text-mb-text-2">저장 중</span>}
                 </div>
-                {showDelete && !inline && (
-                    <Button ref={deleteRef} variant="ghost" size="sm" className="-mr-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50" {...deleteProps}>
-                        삭제
-                    </Button>
+                {canDelete && confirming && (
+                    <DeleteConfirm
+                        question={withText ? '리뷰와 별점을 삭제하시겠습니까?' : '내 평가를 삭제하시겠습니까?'}
+                        loading={deleting}
+                        onConfirm={confirmDelete}
+                        onCancel={() => setConfirming(false)}
+                        returnFocusRef={deleteRef}
+                        className={`mb-fade-in absolute inset-x-0 top-0 -mr-3 flex items-center justify-between gap-2 [&>:first-child]:leading-[18px] ${inline ? 'h-12' : stateLine ? 'h-14' : 'h-9'}`}
+                    />
                 )}
-                {/* 360px에서는 별 왼쪽에 54px만 남아 제목 옆에 들어가지 않으므로 제목 밑. 두 줄을 합쳐도 별 칸 높이(44px) 안이라 평가해도 높이가 그대로 */}
-                {showDelete && inline && (
-                    <button
-                        ref={deleteRef}
-                        type="button"
-                        className="relative rounded text-sm font-medium text-mb-text-2 transition-colors before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-[''] hover:text-mb-text aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                        {...deleteProps}
-                    >
-                        삭제
-                    </button>
-                )}
-                {/* 첫 평가를 보내고 내 평가를 다시 받을 때까지 삭제가 올 자리를 지킴. 낭독은 위 라이브 리전이 맡음 */}
-                {inline && !canDelete && (ratingBusy || sent !== null) && <span aria-hidden="true" className="text-sm text-mb-text-2">저장 중</span>}
             </div>
-            {showState && !brief && (
-                <p className="text-sm text-mb-text-2">
+            {stateLine && (
+                <p className={`text-sm text-mb-text-2 ${confirming ? covered : 'transition-opacity'}`}>
                     {myRating ? `${formatRating(myRating)}점으로 평가했습니다.` : '아직 평가하지 않았습니다.'}
                 </p>
             )}
             {/* 별 칸(48px) 안 28px 별의 여백만큼 당겨 첫 별 왼쪽 끝을 제목과 같은 세로선에, 한 줄 배치는 마지막 별 오른쪽 끝을 안쪽 여백 선에 */}
-            <div className={inline ? '-mr-2.5' : `${brief ? 'mt-1' : 'mt-2'} -ml-2.5`}>
+            <div className={inline ? `-mr-2.5 ${confirming ? covered : 'transition-opacity'}` : `${brief ? 'mt-1' : 'mt-2'} -ml-2.5`}>
                 <RatingInput
                     value={rating}
                     size={28}
@@ -250,26 +266,14 @@ export function MyRating({ myRating, onQuickRate, ratingBusy = false, ratingErro
                     disabled={locked && !ready}
                     busy={ratingBusy || deleting || locked}
                     label="바로 별점 남기기"
-                    aria-describedby={confirming ? undefined : hintId}
+                    aria-describedby={hintId}
                     emptyClassName={brief ? BRIEF_EMPTY_STAR : undefined}
                     onDraftChange={setDraft}
                     onChange={rate}
                 />
             </div>
             <ErrorNotice className="mt-1 w-full">{ratingError}</ErrorNotice>
-            {canDelete && confirming ? (
-                <DeleteConfirm
-                    itemLabel={withText ? '내 리뷰' : '내 평가'}
-                    note={withText ? '별점도 함께 지워집니다.' : undefined}
-                    loading={deleting}
-                    onConfirm={confirmDelete}
-                    onCancel={() => setConfirming(false)}
-                    returnFocusRef={deleteRef}
-                    className={`${brief ? 'mt-1' : 'mt-3'} flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm`}
-                />
-            ) : (
-                <p id={hintId} className={brief && draft === null ? 'sr-only' : `${brief ? 'mt-1' : 'mt-2'} w-full text-sm text-mb-text-2`}>{hint}</p>
-            )}
+            <p id={hintId} className={brief && draft === null ? 'sr-only' : `${brief ? 'mt-1' : 'mt-2'} w-full text-sm text-mb-text-2`}>{hint}</p>
         </div>
     )
 }
