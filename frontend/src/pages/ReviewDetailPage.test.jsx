@@ -53,7 +53,7 @@ describe('ReviewDetailPage', () => {
     it('좁은 화면에서 위에 보이는 대상 카드를 읽는 순서에서도 리뷰보다 앞에 둠', async () => {
         renderPage()
 
-        const heading = await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })
+        const heading = await screen.findByRole('heading', { level: 1, name: 'june_notes님의 OK Computer 리뷰' })
         const target = screen.getByRole('region', { name: '리뷰한 앨범' })
         expect(target.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
@@ -192,8 +192,63 @@ describe('ReviewDetailPage', () => {
         unmount()
 
         renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user: null })
-        expect(await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 1, name: 'june_notes님의 OK Computer 리뷰' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    })
+
+    it('제목이 있으면 그 제목이 h1이고 별점 → 제목 → 작성자 → 본문 순서', async () => {
+        const review = { ...REVIEW, headline: '늦은 밤의 앨범' }
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/reviews/5' ? review : { content: [], last: true, totalElements: 0 },
+        }))
+        renderPage()
+
+        const heading = await screen.findByRole('heading', { level: 1, name: '늦은 밤의 앨범' })
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+        const article = within(screen.getByRole('article'))
+        const order = [article.getByRole('img', { name: '5점 만점에 4점' }), heading, article.getByRole('link', { name: 'june_notes' }), article.getByText('끝까지 듣게 되는 앨범')]
+        order.slice(1).forEach((node, index) => {
+            expect(order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        })
+    })
+
+    describe('작성자 팔로우', () => {
+        const other = { id: 99, username: 'other' }
+        const renderAs = (user, author = {}) => {
+            const review = { ...REVIEW, author: { ...REVIEW.author, followedByMe: false, ...author } }
+            api.get.mockImplementation((url) => Promise.resolve({
+                data: url === '/api/reviews/5' ? review : { content: [], last: true, totalElements: 0 },
+            }))
+            return renderWithProviders(<ReviewDetailPage />, { route: '/reviews/5', path: '/reviews/:reviewId', user })
+        }
+
+        it('팔로우를 누르면 바로 팔로잉으로 바뀌고, 이미 팔로우한 작성자는 팔로잉으로 시작', async () => {
+            api.put.mockResolvedValue({})
+            const { events, unmount } = renderAs(other)
+            await events.click(await screen.findByRole('button', { name: '팔로우, june_notes' }))
+            expect(api.put).toHaveBeenCalledWith('/api/users/7/follow')
+            expect(screen.getByRole('button', { name: '팔로잉, june_notes' })).toBeInTheDocument()
+            unmount()
+
+            renderAs(other, { followedByMe: true })
+            expect(await screen.findByRole('button', { name: '팔로잉, june_notes' })).toBeInTheDocument()
+        })
+
+        it('비로그인은 로그인 화면으로 보내고, 내 리뷰와 탈퇴한 작성자에는 단추가 없음', async () => {
+            const guest = renderAs(null)
+            await guest.events.click(await screen.findByRole('button', { name: '팔로우, june_notes' }))
+            expect(guest.getLocation().pathname).toBe('/login')
+            guest.unmount()
+
+            const mine = renderAs(AUTHOR)
+            await screen.findByRole('article')
+            expect(screen.queryByRole('button', { name: /팔로우/ })).toBeNull()
+            mine.unmount()
+
+            renderAs(other, { username: '탈퇴한 사용자' })
+            await screen.findByRole('article')
+            expect(screen.queryByRole('button', { name: /팔로우/ })).toBeNull()
+        })
     })
 
     it('반응 줄에 좋아요 수와 댓글 수를 나란히 보임', async () => {
@@ -229,9 +284,10 @@ describe('ReviewDetailPage', () => {
         }))
         const { events, unmount } = renderPage()
 
-        expect(await screen.findByRole('heading', { level: 1, name: /님의 평가/ })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 1, name: 'june_notes님의 OK Computer 평가' })).toBeInTheDocument()
         expect(screen.getByRole('region', { name: '평가한 앨범' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: /앨범 보기/ })).toHaveAttribute('href', '/albums/1097861387')
+        expect(screen.getByText('4점')).toBeInTheDocument()
         expect(screen.getByText('별점만 남긴 평가입니다. 감상을 더하면 리뷰로 쌓입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '리뷰 쓰기' }))
         expect(screen.getByRole('dialog', { name: '평가 수정' })).toBeInTheDocument()
@@ -278,7 +334,7 @@ describe('ReviewDetailPage 오류·없음 상태', () => {
 
         fail = false
         await events.click(screen.getByRole('button', { name: '다시 시도' }))
-        expect(await screen.findByRole('heading', { level: 1, name: /님의 리뷰/ })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 1, name: 'june_notes님의 OK Computer 리뷰' })).toBeInTheDocument()
     })
 
     it('없는 리뷰(404)는 h1 안내 제목으로 초점을 옮기고 alert는 쓰지 않음', async () => {
