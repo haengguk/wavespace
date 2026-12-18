@@ -121,7 +121,8 @@ class ContentInteractionServiceTests {
                 new ArtistMediaResolver(new FanartProperties("", "", null, null, 0, null, null, null)),
                 mock(ArtistDigTrackOnDemandService.class), mock(FollowRepository.class));
         postService = new PostService(postRepository, songService, postLikeRepository, userRepository, transactionTemplate,
-                activityRepository, mock(NotificationService.class), mock(SongRepository.class), Clock.systemDefaultZone(), 30);
+                activityRepository, mock(NotificationService.class), mock(SongRepository.class), mock(FollowRepository.class),
+                Clock.systemDefaultZone(), 30);
         postCommentService = new PostCommentService(postRepository, postCommentRepository, postCommentLikeRepository,
                 userRepository, mock(NotificationService.class));
 

@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.models.PostLike;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ActivityRepository;
+import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.PostLikeRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
 import io.github.haengguk.wavespace.repositories.SongMention;
@@ -52,6 +53,7 @@ public class PostService {
     private final ActivityRepository activityRepository;
     private final NotificationService notificationService;
     private final SongRepository songRepository;
+    private final FollowRepository followRepository;
     private final Clock clock;
     private final int popularSongsDays;
 
@@ -63,6 +65,7 @@ public class PostService {
             ActivityRepository activityRepository,
             NotificationService notificationService,
             SongRepository songRepository,
+            FollowRepository followRepository,
             Clock clock,
             @Value("${wavespace.board.popular-songs-days:30}") int popularSongsDays) {
         this.postRepository = postRepository;
@@ -73,6 +76,7 @@ public class PostService {
         this.activityRepository = activityRepository;
         this.notificationService = notificationService;
         this.songRepository = songRepository;
+        this.followRepository = followRepository;
         this.clock = clock;
         this.popularSongsDays = popularSongsDays;
     }
@@ -167,7 +171,13 @@ public class PostService {
     @Transactional(readOnly = true)
     public PostResponseDto getPostResponseDtoById(Long id, Long viewerId) {
         Post post = getPostById(id);
-        return PostResponseDto.from(post, findLikedPostIds(viewerId, List.of(post)).contains(id));
+        return PostResponseDto.from(post, findLikedPostIds(viewerId, List.of(post)).contains(id),
+                isFollowedBy(viewerId, post.getUser()));
+    }
+
+    private boolean isFollowedBy(Long viewerId, User author) {
+        return viewerId != null && author != null && !author.isWithdrawn() && !viewerId.equals(author.getId())
+                && followRepository.existsByFollowerIdAndFolloweeId(viewerId, author.getId());
     }
 
     @Transactional
