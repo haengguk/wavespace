@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { digPickParams, readDigPick } from '../api/dig'
 import DigIntro from '../components/dig/DigIntro'
 import DigPicker from '../components/dig/DigPicker'
 import DigSavedList from '../components/dig/DigSavedList'
 import DigSession from '../components/dig/DigSession'
+import { clearDigResume, digResumePath, readDigResume } from '../components/dig/digResume'
 import { useFeedbackPending } from '../components/dig/feedbackQueue'
 import { clearCoverHead, coverScopeStyle, setCoverHead, useOverDock } from '../components/layout/coverHeadStore'
 import { Skeleton, Tabs, tabPanelProps } from '../components/ui'
@@ -65,12 +66,16 @@ export default function DigPage() {
     const genres = useApiData(user && !seed ? '/api/genres/preferred' : null)
     useDocumentTitle(TAB_TITLES[tab])
     const pick = readDigPick(searchParams)
+    // 하단 메뉴·탭처럼 조건 없이 들어오면 하던 판의 조건을 붙인 주소로. 나가는 길은 시작 전 화면의 '새로 디깅'
+    const record = user && tab === 'dig' && !location.search ? readDigResume(user.id) : null
+    const resumePath = record ? digResumePath(record) : TAB_PATHS.dig
 
     let content
     if (loading) content = <Skeleton height={320} borderRadius={8} />
     else if (!user) content = <DigIntro onCardChange={handleCardChange} />
     else if (tab === 'saved') content = <SavedTab />
     else if (tab === 'weekly') content = <DigSession key="weekly" weekly onCardChange={handleCardChange} />
+    else if (resumePath !== TAB_PATHS.dig) content = <Navigate to={resumePath} replace />
     else {
         // 조건 도구는 시작 전 화면 안에 들어감. 조건만 바뀔 때는 세션을 새로 만들지 않아 고른 칩에 포커스가 남고, 시드가 바뀌면 새 세션
         content = (
@@ -83,7 +88,11 @@ export default function DigPage() {
                         genre={pick.genre}
                         familiarity={pick.familiarity}
                         genres={genres}
-                        onChange={(next) => setSearchParams(digPickParams(next), { replace: true })}
+                        onChange={(next) => {
+                            // 조건을 바꾸면 새 판이라 하던 판으로 되돌아가지 않게 비움
+                            clearDigResume()
+                            setSearchParams(digPickParams(next), { replace: true })
+                        }}
                     />
                 )}
             />

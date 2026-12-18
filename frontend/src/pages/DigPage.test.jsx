@@ -871,6 +871,87 @@ describe('DigPage', () => {
         expect(screen.getByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
     })
 
+    describe('하던 판 이어 듣기', () => {
+        const SEEDED = { ...READY, seedArtist: { name: '검정치마', itunesArtistId: 555 }, cards: [SIMILAR, CHART, FRIEND] }
+        const CARDS = { ...READY, cards: [SIMILAR, CHART, FRIEND] }
+
+        // 첫 곡을 담고 화면을 떠남
+        const leaveAfterOne = async (route, session) => {
+            mockSession(session)
+            const first = renderDig({ route })
+            await first.events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+            await first.events.click(screen.getByRole('button', { name: '담기' }))
+            first.unmount()
+            api.get.mockClear()
+        }
+
+        it('아티스트에서 시작한 판은 조건 없이 들어와도 그 아티스트의 멈춘 카드부터 이어 들음', async () => {
+            await leaveAfterOne('/dig?seed=artist:555', SEEDED)
+
+            const { events, player, getLocation } = renderDig()
+
+            expect(await screen.findByRole('heading', { name: '검정치마에서 시작한 디깅 · 2 / 3' })).toBeInTheDocument()
+            expect(getLocation()).toMatchObject({ pathname: '/dig', search: '?seed=artist%3A555' })
+            expect(sessionCalls()).toHaveLength(0)
+            await events.click(screen.getByRole('button', { name: '이어서 듣기' }))
+            expect(playedIds(player)).toEqual([['102', true]])
+            expect(screen.getByText('2 / 3')).toBeInTheDocument()
+            expect(screen.getByText('담은 곡', { selector: 'p' })).toHaveTextContent('담은 곡 1')
+        })
+
+        it('내 취향으로 새로 디깅을 누르면 하던 판을 지우고 새 묶음을 받음', async () => {
+            await leaveAfterOne('/dig?seed=artist:555', SEEDED)
+            mockSession(READY)
+            const { events, getLocation } = renderDig()
+
+            await events.click(await screen.findByRole('button', { name: '내 취향으로 새로 디깅' }))
+
+            expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
+            expect(getLocation().search).toBe('')
+            expect(sessionCalls()).toHaveLength(1)
+        })
+
+        it('다른 아티스트에서 들어오면 하던 판 대신 그 아티스트로 시작', async () => {
+            await leaveAfterOne('/dig?seed=artist:555', SEEDED)
+            mockSession({ ...SEEDED, seedArtist: { name: '혁오', itunesArtistId: 9 }, cards: [SIMILAR, SIMILAR] })
+
+            renderDig({ route: '/dig?seed=artist:9' })
+
+            expect(await screen.findByRole('heading', { name: '혁오와 비슷한 아티스트의 2곡을 준비했습니다.' })).toBeInTheDocument()
+        })
+
+        it('조건 바꾸기로 멈추면 멈춘 카드부터 잇거나 새로 받을 수 있고, 조건을 바꾸면 하던 판을 잊음', async () => {
+            mockSession(CARDS)
+            const { events, player, getLocation } = renderDig()
+            await events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+            await events.click(screen.getByRole('button', { name: '넘기기' }))
+            await events.click(screen.getByRole('button', { name: '조건 바꾸기' }))
+
+            expect(screen.getByRole('heading', { name: '내 취향 · 2 / 3' })).toBeInTheDocument()
+            await events.click(screen.getByRole('button', { name: '이어서 듣기' }))
+            expect(playedIds(player).at(-1)).toEqual(['102', true])
+
+            await events.click(screen.getByRole('button', { name: '조건 바꾸기' }))
+            await events.click(screen.getByRole('radio', { name: '직접 고르기' }))
+            await waitFor(() => expect(getLocation().search).toBe('?familiarity=NEW'))
+            expect(sessionStorage.getItem('wavespace_dig_resume')).toBeNull()
+        })
+
+        it('다 넘긴 판과 다른 회원의 판은 이어 듣지 않음', async () => {
+            mockSession({ ...SEEDED, cards: [SIMILAR] })
+            const first = renderDig({ route: '/dig?seed=artist:555' })
+            await first.events.click(await screen.findByRole('button', { name: '디깅 시작' }))
+            await first.events.click(screen.getByRole('button', { name: '담기' }))
+            expect(sessionStorage.getItem('wavespace_dig_resume')).toBeNull()
+            first.unmount()
+
+            await leaveAfterOne('/dig?seed=artist:555', SEEDED)
+            mockSession(READY)
+            renderDig({ user: { ...USER, id: 8 } })
+            expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
+        })
+    })
+
     it('판단 저장이 실패하기 전에 화면을 벗어나면 숨겨진 오디오를 다시 재생하지 않음', async () => {
         mockSession(READY)
         let rejectSave

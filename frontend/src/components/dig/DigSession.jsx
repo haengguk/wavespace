@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import api from '../../api/axios'
 import { DIG_FAMILIARITY_ITEMS, digPickParams, feedbackBody, fetchDigSession, fetchWeeklyDig, openWeeklyDig, readDigPick, saveDigFeedback, toDigQueueItem, undoDigFeedback } from '../../api/dig'
+import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
 import { loadCoverTone } from '../../hooks/useCoverTone'
 import usePreviewPrefetch from '../../hooks/usePreviewPrefetch'
@@ -20,6 +21,7 @@ import DigDeckStatus from './DigDeckStatus'
 import DigReady from './DigReady'
 import DigSummary from './DigSummary'
 import { WeeklyReadyNotes, WeeklySummary } from './DigWeekly'
+import { clearDigResume, digResumePath, readDigResume, saveDigResume } from './digResume'
 import { afterFeedback, queueFeedback, withdrawFeedback } from './feedbackQueue'
 import { weeklyItems, weeklyReadyLine, weeklyResumed } from './weeklyDig'
 import { focusOnMount } from './focusOnMount'
@@ -74,9 +76,12 @@ function Panel({ children, className = '' }) {
 // 끝내 저장하지 못한 곡은 카드로 돌아가지 않고 이번 판의 판단에서 빼며 곡 이름으로 알림.
 // 화면이 바탕색을 맞추도록 보이는 카드와 재생 중인지를 onCardChange(card, live)로 알림(카드가 없으면 null). 시작 전은 부채꼴 맨 앞 첫 곡.
 // weekly면 세션 대신 이번 주 묶음을 받아 남은 곡만 넘기고, 준비·요약 문구만 주간용. 카드·판단·재생은 같음.
+// 하던 판은 digResume이 기억해, 같은 조건으로 돌아오면 다시 받지 않고 멈춘 카드부터 이어 듣는 시작 전 화면으로 엶(주간은 서버가 기억).
 // picker는 화면이 만든 내 취향·직접 고르기 조건 도구. 시작 전 틀 안에 두고, 조건이 바뀌어도 이 컴포넌트를 새로 만들지 않고
 // 같은 자리에서 새 묶음을 받아 고른 칩의 초점이 남음
 export default function DigSession({ genres = null, onCardChange, weekly = false, picker = null }) {
+    const navigate = useNavigate()
+    const userId = useAuth().user?.id
     const [searchParams] = useSearchParams()
     const seed = weekly ? null : searchParams.get('seed')
     const { genre: pickGenre, familiarity: pickFamiliarity } = weekly ? NO_PICK : readDigPick(searchParams)
@@ -84,11 +89,17 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const { play, stopHidden } = player
     const toast = useToast()
 
-    const [phase, setPhase] = useState('loading')
+    // 이 조건으로 하던 판. 새로 받기로 하면(load) 비움
+    const [kept, setKept] = useState(() => {
+        const record = weekly ? null : readDigResume(userId)
+        const path = digResumePath({ seed, genre: pickGenre, familiarity: pickFamiliarity })
+        return record && digResumePath(record) === path ? record : null
+    })
+    const [phase, setPhase] = useState(kept ? 'ready' : 'loading')
     const [error, setError] = useState('')
-    const [session, setSession] = useState(null)
-    const [index, setIndex] = useState(0)
-    const [judgments, setJudgments] = useState([])
+    const [session, setSession] = useState(kept?.session ?? null)
+    const [index, setIndex] = useState(kept?.index ?? 0)
+    const [judgments, setJudgments] = useState(kept?.judgments ?? [])
     // 되돌릴 수 있는 직전 한 장. 판단({ card, action })과 그 저장 요청
     const [undoable, setUndoable] = useState(null)
     const [leaving, setLeaving] = useState([])
@@ -100,6 +111,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     // 실패한 화면에서 조건을 바꾸면 이전 오류 문구가 응답이 올 때까지 남지 않도록 바로 불러오는 중으로
     if (prevPick.genre !== pickGenre || prevPick.familiarity !== pickFamiliarity) {
         setPrevPick({ genre: pickGenre, familiarity: pickFamiliarity })
+        setKept(null)
         if (phase === 'error') {
             setPhase('loading')
             setError('')
@@ -135,8 +147,10 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         && (session.requested.genre !== pickGenre || session.requested.familiarity !== pickFamiliarity)
 
     const preview = phase === 'ready' && total > 0
-    const shownCard = inDeck ? cards[index] : preview ? cards[0] : null
-    const upcomingCover = cards[inDeck ? index + 1 : 0]?.song.imageUrl
+    // 멈춘 판은 듣던 카드부터 보임
+    const resumable = preview && index > 0
+    const shownCard = inDeck || preview ? cards[index] : null
+    const upcomingCover = cards[inDeck ? index + 1 : preview ? index : 0]?.song.imageUrl
     const savedCards = judgments.filter((entry) => entry.action === 'SAVE').map((entry) => entry.card)
     usePreviewPrefetch(inDeck ? String(cards[index].song.itunesTrackId) : null, inDeck ? cards[index + 1]?.previewUrl : null)
 
@@ -158,6 +172,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     // 아티스트 시드의 곡을 아직 모으는 중이면 2.5초마다 다시 물음. 끝내 모으는 중이어도 같은 레이블·장르 등으로
     // 채운 카드가 있으면 그 카드로 시작하고, 기다리는 동안 [지금 준비된 곡으로 시작]을 누르면 더 묻지 않음
     useEffect(() => {
+        if (kept) return undefined
         let active = true
         let timer
         startedRef.current = false
@@ -235,9 +250,17 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             cancel()
             window.clearTimeout(timer)
         }
-    }, [weekly, seed, pickGenre, pickFamiliarity, loadKey, stopHidden])
+    }, [kept, weekly, seed, pickGenre, pickFamiliarity, loadKey, stopHidden])
+
+    // 넘기는 동안 그때그때 기억하고, 다 넘기면 지움
+    useEffect(() => {
+        if (weekly || phase !== 'playing') return
+        if (finished) clearDigResume()
+        else saveDigResume(userId, { seed, genre: pickGenre, familiarity: pickFamiliarity, session, index, judgments })
+    }, [weekly, phase, finished, userId, seed, pickGenre, pickFamiliarity, session, index, judgments])
 
     const load = () => {
+        setKept(null)
         setPhase('loading')
         setError('')
         setLoadKey((key) => key + 1)
@@ -273,6 +296,22 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         setPhase('playing')
         playCard(nextCards[0])
         setAnnounce(`${nextCards.length}곡 디깅을 시작합니다. 첫 곡: ${nextCards[0].song.title}`)
+    }
+
+    const resume = () => {
+        window.scrollTo({ top: 0 })
+        startedRef.current = true
+        setLeaving([])
+        setPhase('playing')
+        playCard(cards[index])
+        setAnnounce(`${progressTotal}곡 중 ${judgedBefore + index + 1}번째 곡부터 이어 듣습니다. ${cards[index].song.title}`)
+    }
+
+    // 하던 판을 버리고 새로 받음. 아티스트에서 시작한 판은 조건 도구가 없어 내 취향으로 나가는 길
+    const startOver = () => {
+        clearDigResume()
+        if (seed) navigate('/dig')
+        else load()
     }
 
     // 요약 목록을 내려 [한 번 더]를 누르면 새 카드가 머리글 아래에 가리므로 맨 위로
@@ -554,14 +593,21 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     } else if (preview) {
         body = (
             <DigReady
-                songs={cards.map((card) => card.song)}
+                songs={cards.slice(index).map((card) => card.song)}
                 busy={switching}
-                title={readyLine}
+                title={resumable ? <>{modeLabel} · <span className="whitespace-nowrap">{progress}</span></> : readyLine}
                 picker={pickerSlot}
                 action={switching ? loadingStatus : (
-                    <Button size="lg" onClick={() => start(cards)} className="w-full">
-                        {weekly && weeklyResumed(session) ? '이어서 듣기' : '디깅 시작'}
-                    </Button>
+                    <>
+                        <Button size="lg" onClick={resumable ? resume : () => start(cards)} className="w-full">
+                            {resumable || (weekly && weeklyResumed(session)) ? '이어서 듣기' : '디깅 시작'}
+                        </Button>
+                        {!weekly && (resumable || (seed && kept)) && (
+                            <Button size="lg" variant="secondary" onClick={startOver} className="mt-2 w-full">
+                                {seed ? '내 취향으로 새로 디깅' : '새로 디깅하기'}
+                            </Button>
+                        )}
+                    </>
                 )}
                 notes={(
                     <>
