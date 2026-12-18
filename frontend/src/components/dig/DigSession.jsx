@@ -416,7 +416,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         const card = rateCard
         if (!card) return ''
         const { song } = card
-        const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
+        const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
         try {
             await api.post('/api/reviews', {
                 itunesTrackId: song.itunesTrackId,
@@ -721,7 +721,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                         key={rateCard.song.itunesTrackId}
                         title="평가 남기기"
                         submitLabel="평가 등록"
-                        listenOption={{ defaultRelisten: false }}
+                        withListen
                         target={{
                             title: rateCard.song.title,
                             sub: [rateCard.song.artist, '곡'].filter(Boolean).join(' · '),

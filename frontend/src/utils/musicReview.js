@@ -22,11 +22,11 @@ const notFoundAsNull = (error) => {
 export async function loadMyStatus(option) {
     if (option.kind === 'album') {
         const { data } = await api.get(`/api/albums/${option.itunesId}/status`)
-        return { myReview: data?.myReview ?? null, listenCount: data?.listenCount ?? 0 }
+        return { myReview: data?.myReview ?? null }
     }
     const songId = option.raw?.id
         ?? (await api.get(`/api/songs/itunes/${option.itunesId}`).then((response) => response.data?.id).catch(notFoundAsNull))
-    if (!songId) return { myReview: null, listenCount: 0 }
+    if (!songId) return { myReview: null }
     const { data } = await api.get(`/api/songs/${songId}/status`)
-    return { myReview: data?.myReview ?? null, listenCount: data?.listenCount ?? 0 }
+    return { myReview: data?.myReview ?? null }
 }

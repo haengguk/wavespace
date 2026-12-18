@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays, FileText, Repeat, Star, Trash2 } from 'lucide-react'
+import { CalendarDays, FileText, Star, Trash2 } from 'lucide-react'
 import { deleteListen } from '../../api/listens'
 import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
@@ -16,12 +16,12 @@ import { RowTabSkeleton } from './ProfileSkeletons'
 
 const PAGE_SIZE = 30
 
-// 날짜 | 커버 | 제목·아티스트 | 별점·다시 들음·리뷰 | 메뉴(내 기록만). 휴대폰은 별점 줄을 제목 아래로
+// 날짜 | 커버 | 제목·아티스트 | 별점·리뷰 | 메뉴(내 기록만). 휴대폰은 별점 줄을 제목 아래로
 const GRID = 'grid items-center gap-x-3 py-2.5 sm:gap-x-4'
 const GRID_MINE = `${GRID} grid-cols-[2.5rem_3.25rem_minmax(0,1fr)_auto] sm:grid-cols-[3rem_3.25rem_minmax(0,1fr)_auto_auto]`
 const GRID_READ = `${GRID} grid-cols-[2.5rem_3.25rem_minmax(0,1fr)] sm:grid-cols-[3rem_3.25rem_minmax(0,1fr)_auto]`
 
-// 월 머리글 단위로 묶고 기록 수·다시 들음·평균 별점 요약 계산
+// 월 머리글 단위로 묶고 기록 수·평균 별점 요약 계산
 function groupByMonth(items) {
     const groups = []
     items.forEach((entry) => {
@@ -34,12 +34,11 @@ function groupByMonth(items) {
         }
     })
     return groups.map((group) => {
-        const relistens = group.entries.filter((entry) => entry.relisten).length
         const rated = group.entries.filter((entry) => entry.rating != null)
         const average = rated.length > 0
             ? rated.reduce((sum, entry) => sum + Number(entry.rating), 0) / rated.length
             : null
-        return { ...group, count: group.entries.length, relistens, average }
+        return { ...group, count: group.entries.length, average }
     })
 }
 
@@ -49,7 +48,7 @@ function DiaryRow({ entry, mine, continued, confirming, deleting, error, onEdit,
     const { target } = entry
     const { day, weekday } = listenDayParts(entry.listenedOn)
     const hasRating = entry.rating != null
-    const hasMeta = hasRating || entry.relisten || entry.hasReviewText
+    const hasMeta = hasRating || entry.hasReviewText
     const tall = hasMeta ? 'row-span-2 sm:row-span-1' : ''
 
     return (
@@ -77,11 +76,6 @@ function DiaryRow({ entry, mine, continued, confirming, deleting, error, onEdit,
                             <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
                             <span className="sr-only">별점 </span>
                             <b className="font-semibold tabular-nums">{formatRating(entry.rating)}</b>
-                        </span>
-                    )}
-                    {entry.relisten && (
-                        <span role="img" aria-label="다시 들음" title="다시 들음" className="relative z-10 inline-flex text-mb-text-2">
-                            <Repeat className="h-4 w-4" aria-hidden="true" />
                         </span>
                     )}
                     {entry.hasReviewText && entry.reviewId && (
@@ -184,12 +178,6 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
                         <h3 className="text-sm font-semibold text-mb-text-2">{group.label}</h3>
                         <p className="flex items-center gap-2 text-sm tabular-nums text-mb-text-2">
                             <span>{group.count}건</span>
-                            {group.relistens > 0 && (
-                                <>
-                                    <span aria-hidden="true">·</span>
-                                    <span>다시 들음 {group.relistens}</span>
-                                </>
-                            )}
                             {group.average != null && (
                                 <>
                                     <span aria-hidden="true">·</span>

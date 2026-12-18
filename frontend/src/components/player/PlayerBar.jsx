@@ -203,7 +203,6 @@ export default function PlayerBar({
         if (ratingLoading || !item?.id) return
         setRatingLoading(true)
         let myReview = null
-        let listenCount = 0
         try {
             const songRes = await api.get(`/api/songs/itunes/${item.id}`).catch((err) => {
                 if (err.response?.status === 404) return null
@@ -213,7 +212,6 @@ export default function PlayerBar({
             if (songId) {
                 const statusRes = await api.get(`/api/songs/${songId}/status`)
                 myReview = statusRes.data?.myReview ?? null
-                listenCount = statusRes.data?.listenCount ?? 0
             }
         } catch (fetchError) {
             logError('Failed to check review status from player', fetchError)
@@ -223,7 +221,7 @@ export default function PlayerBar({
             setRatingLoading(false)
         }
         setSheetOpen(false)
-        setRateModal({ item, myReview, listenCount })
+        setRateModal({ item, myReview })
     }
 
     const submitPlayerReview = async (rating, comment, listen, headline) => {
@@ -234,7 +232,7 @@ export default function PlayerBar({
                 await api.put(`/api/reviews/${myReview.id}`, { rating, headline, comment })
                 pendingToastRef.current = reviewSavedMessage({ edited: true, withText: hasReviewText({ headline, comment }) })
             } else {
-                const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
+                const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
                 await api.post('/api/reviews', {
                     itunesTrackId: Number(targetItem.id),
                     title: targetItem.title,
@@ -605,7 +603,7 @@ export default function PlayerBar({
                         initialRating={Number(rateModal.myReview?.rating) || 0}
                         initialHeadline={rateModal.myReview?.headline || ''}
                         initialComment={rateModal.myReview?.comment || ''}
-                        listenOption={rateModal.myReview ? null : { defaultRelisten: rateModal.listenCount > 0 }}
+                        withListen={!rateModal.myReview}
                         target={{
                             title: rateModal.item.title,
                             sub: [rateModal.item.artist, '곡'].filter(Boolean).join(' · '),

@@ -147,12 +147,12 @@ describe('ReviewDialog', () => {
     it('들은 날 선택지가 없는 대상(아티스트·수정)에는 들은 날 영역이 없음', () => {
         render(<Dialog />)
 
-        expect(screen.queryByRole('button', { name: /들은 날|다시 들음/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /들은 날/ })).not.toBeInTheDocument()
     })
 
     it('평점·제목·본문과 들은 날을 정해진 모양으로 넘김', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
-        render(<Dialog listenOption={{ defaultRelisten: false }} onSubmit={onSubmit} />)
+        render(<Dialog withListen onSubmit={onSubmit} />)
         const user = userEvent.setup()
 
         // 보이는 글이 단추 이름에 그대로 들어 있어야 음성 명령으로도 누를 수 있음
@@ -162,21 +162,7 @@ describe('ReviewDialog', () => {
         await user.type(screen.getByLabelText(/리뷰 \(선택\)/), '  다시 들어도 좋은 앨범  ')
         await user.click(screen.getByRole('button', { name: '등록' }))
 
-        expect(onSubmit).toHaveBeenCalledWith(4.5, '다시 들어도 좋은 앨범', { listenedOn: todayIso(), relisten: false }, '한 줄 요약')
-    })
-
-    it('다시 들음은 눌림 상태로 켜고 끔', async () => {
-        const onSubmit = vi.fn().mockResolvedValue('')
-        render(<Dialog initialRating={4} listenOption={{ defaultRelisten: false }} onSubmit={onSubmit} />)
-        const user = userEvent.setup()
-
-        const relisten = screen.getByRole('button', { name: '다시 들음' })
-        expect(relisten).toHaveAttribute('aria-pressed', 'false')
-        await user.click(relisten)
-        expect(relisten).toHaveAttribute('aria-pressed', 'true')
-
-        await user.click(screen.getByRole('button', { name: '등록' }))
-        expect(onSubmit).toHaveBeenCalledWith(4, '', { listenedOn: todayIso(), relisten: true }, '')
+        expect(onSubmit).toHaveBeenCalledWith(4.5, '다시 들어도 좋은 앨범', { listenedOn: todayIso() }, '한 줄 요약')
     })
 
     it('아티스트 사진은 넓은 배치와 좁은 배치 모두 원', () => {
@@ -192,13 +178,12 @@ describe('ReviewDialog', () => {
 
     it('들은 날 기록을 끄면 들은 날 없이 넘기고, 초점은 다시 켜는 단추로 옮김', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
-        render(<Dialog listenOption={{}} onSubmit={onSubmit} />)
+        render(<Dialog withListen onSubmit={onSubmit} />)
         const user = userEvent.setup()
 
         await user.click(await clearListenButton())
 
         expect(screen.getByRole('button', { name: '들은 날 추가' })).toHaveFocus()
-        expect(screen.queryByRole('button', { name: '다시 들음' })).toBeNull()
 
         await user.click(screen.getByRole('radio', { name: '3점' }))
         await user.type(screen.getByLabelText(/리뷰 \(선택\)/), '무난')
@@ -208,7 +193,7 @@ describe('ReviewDialog', () => {
 
     it('들은 날을 다시 켜면 날짜 단추로 초점을 옮기고 고른 값을 그대로 씀', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
-        render(<Dialog initialRating={4} listenOption={{ defaultRelisten: true }} onSubmit={onSubmit} />)
+        render(<Dialog initialRating={4} withListen onSubmit={onSubmit} />)
         const user = userEvent.setup()
 
         await user.click(await clearListenButton())
@@ -216,7 +201,7 @@ describe('ReviewDialog', () => {
         expect(screen.getByRole('button', { name: '들은 날, 오늘 들음' })).toHaveFocus()
 
         await user.click(screen.getByRole('button', { name: '등록' }))
-        expect(onSubmit).toHaveBeenCalledWith(4, '', { listenedOn: todayIso(), relisten: true }, '')
+        expect(onSubmit).toHaveBeenCalledWith(4, '', { listenedOn: todayIso() }, '')
     })
 
     it('별을 올리면 점수도 같은 값으로 미리 보이고, 그동안 오류는 눈에만 감춤', async () => {

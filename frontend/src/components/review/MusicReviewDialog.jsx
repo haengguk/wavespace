@@ -9,7 +9,7 @@ import { hasReviewText } from '../../utils/reviewText'
 import { ReviewDialog } from '../ui'
 
 // 상세 화면 밖에서 곡·앨범을 바로 평가하는 창. 이미 평가했으면 수정으로 엶.
-// picked: { kind: 'song' | 'album', key, title, cover, artist, itunesId, raw, myReview, listenCount }. 뒤의 둘은 loadMyStatus 결과
+// picked: { kind: 'song' | 'album', key, title, cover, artist, itunesId, raw, myReview }. myReview는 loadMyStatus 결과
 export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) {
     const toast = useToast()
     // 평가 창이 닫힌 뒤 띄워야 배경막 아래에 가려지지 않음
@@ -18,7 +18,7 @@ export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) 
     const isAlbum = picked.kind === 'album'
 
     const submit = async (rating, comment, listen, headline) => {
-        const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
+        const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
         let reviewId = myReview?.id
         try {
             if (myReview) {
@@ -67,7 +67,7 @@ export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) 
             initialHeadline={myReview?.headline || ''}
             initialComment={myReview?.comment || ''}
             submitLabel={myReview ? '저장' : '평가 등록'}
-            listenOption={myReview ? null : { defaultRelisten: picked.listenCount > 0 }}
+            withListen={!myReview}
             onBack={onBack}
             onSubmit={submit}
             onClose={close}

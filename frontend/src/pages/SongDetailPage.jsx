@@ -528,7 +528,7 @@ export default function SongDetailPage() {
         if (!songInfo) return '곡 정보를 불러오지 못했습니다.'
 
         const payload = {
-            ...(listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}),
+            ...(listen ? { listenedOn: listen.listenedOn } : {}),
             itunesTrackId: songInfo.itunesTrackId || songInfo.trackId,
             title: songInfo.trackName,
             artist: songInfo.artistName,
@@ -580,7 +580,6 @@ export default function SongDetailPage() {
                     type: 'SONG',
                     itunesId: listenTargetId,
                     listenedOn: listen.listenedOn,
-                    relisten: listen.relisten,
                 })
             }
         } catch (error) {
@@ -1245,7 +1244,6 @@ export default function SongDetailPage() {
                     type="SONG"
                     itunesId={listenTargetId}
                     targetTitle={songInfo.trackName}
-                    defaultRelisten={status.listenCount > 0 || status.reviewed}
                     onSaved={handleListenSaved}
                     onClose={() => {
                         setListenDialogOpen(false)
@@ -1268,7 +1266,7 @@ export default function SongDetailPage() {
                     initialHeadline={dialog.review?.headline || ''}
                     initialComment={dialog.review?.comment || ''}
                     submitLabel={dialog.mode === 'edit' && !dialog.allowListen ? '저장' : '평가 등록'}
-                    listenOption={dialog.mode === 'edit' && !dialog.allowListen ? null : { defaultRelisten: status.listenCount > 0 }}
+                    withListen={dialog.mode !== 'edit' || dialog.allowListen}
                     onSubmit={(rating, comment, listen, headline) => (
                         dialog.mode === 'edit'
                             ? submitReviewEdit(dialog.review.id, rating, comment, headline, listen)

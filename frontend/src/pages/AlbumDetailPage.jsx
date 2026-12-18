@@ -251,11 +251,10 @@ export default function AlbumDetailPage() {
                         type: 'ALBUM',
                         itunesId: Number(itunesCollectionId),
                         listenedOn: listen.listenedOn,
-                        relisten: listen.relisten,
                     })
                 }
             } else {
-                const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
+                const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
                 created = (await api.post(`/api/albums/${itunesCollectionId}/reviews`, { rating, headline, comment, ...listenFields })).data
             }
         } catch (error) {
@@ -842,7 +841,6 @@ export default function AlbumDetailPage() {
                     type="ALBUM"
                     itunesId={Number(itunesCollectionId)}
                     targetTitle={data.title}
-                    defaultRelisten={listenCount > 0 || Boolean(myReview)}
                     onSaved={(result) => {
                         pendingToastRef.current = listenSavedToast(result)
                         status.retry()
@@ -868,7 +866,7 @@ export default function AlbumDetailPage() {
                     initialHeadline={dialog.review?.headline || ''}
                     initialComment={dialog.review?.comment || ''}
                     submitLabel={dialog.mode === 'edit' && !dialog.allowListen ? '저장' : '평가 등록'}
-                    listenOption={dialog.mode === 'edit' && !dialog.allowListen ? null : { defaultRelisten: listenCount > 0 }}
+                    withListen={dialog.mode !== 'edit' || dialog.allowListen}
                     onSubmit={submitReview}
                     onClose={() => {
                         setDialog(null)
