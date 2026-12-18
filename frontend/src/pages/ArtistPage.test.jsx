@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import ScrollManager from '../components/layout/ScrollManager'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { BELOW_LG } from '../hooks/useMediaQuery'
+import { setMediaMatches } from '../test/browserMocks'
 import { mockPageScroll } from '../test/pageScroll'
 import { renderWithProviders } from '../test/render'
 import { clearScrollPositions } from '../utils/scrollPositions'
@@ -100,19 +102,36 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(sheet.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
     })
 
-    it('좁은 화면 홈은 내 평점을 인기 곡 바로 다음, 정보를 맨 뒤에 둠', async () => {
+    it('좁은 화면 홈은 내 평점을 인기 곡 바로 위, 정보를 맨 뒤에 둠', async () => {
+        setMediaMatches(BELOW_LG, true)
         mockApi()
         renderArtist('가수 순서')
 
         await headActions()
         const aside = screen.getByRole('complementary')
-        // 사이드를 풀어 내 평점은 DOM 순서대로 인기 곡 다음, 정보만 order로 맨 뒤
+        // 내 평점은 DOM 순서부터 인기 곡 앞이고, 사이드를 풀어 정보만 order로 맨 뒤
         expect(aside).toHaveClass('max-lg:contents')
         const topTracks = screen.getByRole('heading', { name: '인기 곡' })
         const rating = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
-        expect(topTracks.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(topTracks.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
         const info = screen.getByRole('region', { name: '정보' })
         expect([...aside.children].find((child) => child.contains(info))).toHaveClass('max-lg:order-1')
+    })
+
+    it('좁은 화면의 내 평점은 홈에서는 인기 곡 위, 리뷰 탭에서는 분포 카드 안에 하나만', async () => {
+        setMediaMatches(BELOW_LG, true)
+        mockApi()
+        const { events } = renderArtist('가수 좁은평점', { user: { username: 'me' } })
+
+        await headActions()
+        const groups = () => screen.getAllByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(groups()).toHaveLength(1)
+        expect(screen.getByRole('complementary')).not.toContainElement(groups()[0])
+
+        await events.click(screen.getByRole('tab', { name: /리뷰/ }))
+        const card = (await screen.findAllByRole('heading', { name: '별점 분포' })).map((title) => title.closest('.lg\\:hidden')).find(Boolean)
+        expect(groups()).toHaveLength(1)
+        expect(card).toContainElement(groups()[0])
     })
 
     it('비로그인으로 리뷰 쓰기를 누르면 로그인 화면으로 보내고 돌아올 위치를 남김', async () => {

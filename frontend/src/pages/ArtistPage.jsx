@@ -15,6 +15,7 @@ import useRatingFilter from '../components/song/useRatingFilter'
 import { isCanceled } from '../hooks/useApiData'
 import { useApiList } from '../hooks/useApiList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import ArtistConcerts from '../components/concert/ArtistConcerts'
 import ConcertRow from '../components/concert/ConcertRow'
 import ArtistHero from '../components/artist/ArtistHero'
@@ -382,6 +383,18 @@ function ArtistContent({ artistName, artistId }) {
     const onSelectRating = summary?.writtenReviewCount > 0 ? pickRating : undefined
 
     const { user } = useAuth()
+    const belowLg = useMediaQuery(BELOW_LG)
+    const myRatingProps = {
+        myRating: Number(myReview?.rating) || 0,
+        onQuickRate: reviews.handleQuickRate,
+        ratingBusy: reviews.quickRatingBusy,
+        ratingError: reviews.quickRatingError,
+        locked: reviews.myReviewPending,
+        onDelete: reviews.deleteMyReview,
+        deleting: reviews.myReviewDeleting,
+        withText: hasReviewText(myReview),
+        signedIn: Boolean(user),
+    }
     // 머리 메타 줄: 정보 카드의 iTunes 값 가운데 짧은 것만
     const valueOf = (label) => info.find((item) => item.label === label)?.value
     const metaParts = [
@@ -442,11 +455,17 @@ function ArtistContent({ artistName, artistId }) {
                         <Tabs className="mt-2 md:mt-3" label="아티스트 탭" idBase="artist" value={tab} onChange={setTab} items={tabItems} />
 
                         {/* 넓은 화면은 사이드가 두 행에 걸치므로 남는 높이는 둘째 행(1fr)이 받아 인기 곡과 나머지 사이가 벌어지지 않음.
-                            좁은 화면 홈은 사이드를 풀어(contents) 내 평점은 인기 곡 바로 아래, 정보는 담긴 리스트 뒤로 보냄 */}
+                            좁은 화면 홈은 사이드를 풀어(contents) 정보를 담긴 리스트 뒤로 보냄 */}
                         <div ref={panelRef} {...tabPanelProps('artist', tab)} className="mt-6 grid grid-cols-1 gap-y-12 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
                             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                                 {home ? (
                                     <>
+                                        {/* 좁은 화면은 얇은 한 줄로 맨 위. 초점과 낭독도 보이는 순서를 따르도록 사이드에서 order로 올리지 않고 여기에 그림 */}
+                                        {belowLg && !ratingUnavailable && (
+                                            <Card padded={false} className="mb-8 px-[18px] py-2">
+                                                <MyRating density="inline" {...myRatingProps} />
+                                            </Card>
+                                        )}
                                         <section>
                                             <SectionHeader
                                                 title="인기 곡"
@@ -493,6 +512,7 @@ function ArtistContent({ artistName, artistId }) {
                                             <ArtistReviewsTab
                                                 reviews={reviews}
                                                 unavailable={ratingUnavailable}
+                                                myRating={belowLg ? <MyRating density="compact" {...myRatingProps} /> : null}
                                                 ratingFilter={ratingFilter}
                                                 onSelectRating={onSelectRating}
                                                 onClearRating={() => setRatingFilter(null)}
@@ -518,19 +538,10 @@ function ArtistContent({ artistName, artistId }) {
 
                             {/* 사이드가 화면보다 길어 고정하지 않음. 다른 탭의 좁은 화면에서는 긴 목록 아래 같은 블록이 반복되지 않도록 숨김 */}
                             <aside className={`min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${home ? 'max-lg:contents' : 'hidden lg:block'}`}>
-                                {!ratingUnavailable && (
+                                {/* 좁은 화면은 홈 맨 위나 리뷰 탭 분포 카드에 있으므로 별 입력이 겹치지 않게 그리지 않음 */}
+                                {!ratingUnavailable && !belowLg && (
                                     <Card>
-                                        <MyRating
-                                            myRating={Number(myReview?.rating) || 0}
-                                            onQuickRate={reviews.handleQuickRate}
-                                            ratingBusy={reviews.quickRatingBusy}
-                                            ratingError={reviews.quickRatingError}
-                                            locked={reviews.myReviewPending}
-                                            onDelete={reviews.deleteMyReview}
-                                            deleting={reviews.myReviewDeleting}
-                                            withText={hasReviewText(myReview)}
-                                            signedIn={Boolean(user)}
-                                        />
+                                        <MyRating {...myRatingProps} />
                                     </Card>
                                 )}
                                 {showInfoCard && (

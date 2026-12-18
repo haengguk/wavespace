@@ -18,8 +18,9 @@ function LoadError({ onRetry, className = '', children }) {
 
 // 아티스트 리뷰 탭: 분포(lg부터는 옆 칸 정보 카드에 있어 생략) → 정렬·별점 필터 → 내 리뷰(글이 있을 때만) → 다른 사람 리뷰
 // unavailable: 아티스트 ID를 확인하지 못해 평가를 읽거나 쓸 수 없는 상태
+// myRating: 분포 카드 안에 붙일 내 평점. 옆 칸에 내 평점이 있는 lg부터는 넘기지 않음
 // ratingFilter: 고른 별점(없으면 null). onSelectRating은 글 리뷰가 없어 거를 목록이 없으면 undefined
-export default function ArtistReviewsTab({ reviews, unavailable = false, ratingFilter = null, onSelectRating, onClearRating }) {
+export default function ArtistReviewsTab({ reviews, unavailable = false, myRating = null, ratingFilter = null, onSelectRating, onClearRating }) {
     if (unavailable) {
         return (
             <EmptyState
@@ -47,7 +48,9 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, ratingF
                 onRetry={ratings.retry}
                 selectedRating={ratingFilter}
                 onSelectRating={onSelectRating}
-            />
+            >
+                {myRating}
+            </RatingDistributionCard>
 
             {!empty && (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2 lg:mt-0">
@@ -57,8 +60,8 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, ratingF
             )}
             <RatingFilterCount distribution={summary?.distribution} rating={ratingFilter} />
 
-            {/* 빈 상태에서는 위에 분포가 보일 때만 간격 */}
-            <div className={!empty ? 'mt-4' : summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}>
+            {/* 빈 상태에서는 위에 분포나 내 평점이 보일 때만 간격 */}
+            <div className={!empty ? 'mt-4' : summary?.reviewCount === 0 && !myRating ? '' : 'mt-4 lg:mt-0'}>
                 <ReviewRows myReview={showMyReview ? myReview : null} reviews={others} reviewProps={reviewProps} loading={waiting} />
                 {list.error && !hasLoaded && (
                     <LoadError onRetry={list.reload} className={showMyReview ? 'mt-4' : ''}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
