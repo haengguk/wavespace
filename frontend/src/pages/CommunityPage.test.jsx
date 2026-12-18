@@ -87,6 +87,21 @@ describe('CommunityPage 피드', () => {
         expect(within(item).getByRole('button', { name: "Can't Stop 미리듣기" })).toBeInTheDocument()
     })
 
+    it('본문의 주소는 새 창 링크가 되고, 첫 YouTube 주소는 글 아래에 영상으로도 보임', async () => {
+        answer([{ ...POSTS[1], content: 'https://www.youtube.com/watch?v=_TOu_1zVCUk&list=RDdB1pW4heyu0&index=3\n이거 진짜 좋음 https://example.com/a를 참고' }])
+        const { container, events, getLocation } = renderPage()
+        const item = await itemOf(/이거 진짜 좋음/)
+
+        expect(within(item).getByRole('link', { name: /youtube\.com\/watch/ })).toHaveAttribute('target', '_blank')
+        const link = within(item).getByRole('link', { name: 'https://example.com/a(새 창)' })
+        expect(link).toHaveAttribute('href', 'https://example.com/a')
+        await events.click(link)
+        expect(getLocation().pathname).toBe('/community')
+
+        expect(within(item).getByRole('button', { name: '본문 첫 줄이 제목 영상 재생' })).toBeInTheDocument()
+        expect(container.querySelectorAll('img[src="https://i.ytimg.com/vi/_TOu_1zVCUk/hqdefault.jpg"]')).toHaveLength(1)
+    })
+
     it('링크 복사는 그 글의 주소를 복사', async () => {
         const { events } = renderPage()
         const item = await itemOf('출근길에 우연히 나왔는데 그대로 한 시간을 반복했습니다.')

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
-import { Avatar, Button, ErrorNotice, OverflowMenu, UserLink } from '../ui'
+import { Avatar, Button, ErrorNotice, LinkedText, OverflowMenu, UserLink } from '../ui'
 import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 import { markPointerFocus } from '../ui/pointerFocus'
 import { formatDateTime } from '../../utils/formatDate'
@@ -495,7 +495,7 @@ function CommentItem({
     ) : (
         <>
             <p className={`max-w-[68ch] whitespace-pre-wrap text-body text-mb-text [overflow-wrap:anywhere] ${thread ? 'mt-0.5 leading-[1.55]' : 'mt-2 leading-relaxed'}`}>
-                {comment.content}
+                <LinkedText text={comment.content} />
             </p>
             {(showLike || confirmingDelete) && (
                 <div className={`-mr-3 flex flex-wrap items-center justify-between gap-2 ${thread ? '-ml-2.5 mt-1' : '-ml-2 mt-2'}`}>

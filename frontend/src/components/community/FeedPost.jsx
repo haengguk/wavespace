@@ -8,12 +8,14 @@ import { useCardLink } from '../../hooks/useCardLink'
 import useLikeToggle from '../../hooks/useLikeToggle'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import { firstVideo } from '../../utils/links'
 import { logError } from '../../utils/logError'
 import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
+import SongVideo from '../song/SongVideo'
 import { Avatar, Button, ErrorNotice, ExpandableComment, OverflowMenu, Skeleton, UserLink } from '../ui'
 import { CANVAS_FIELD_CLASS } from '../ui/fieldClass'
 import { openedPointerFocusProps } from '../ui/pointerFocus'
@@ -115,7 +117,7 @@ function EditForm({ post, onSaved, onCancel }) {
     )
 }
 
-// 피드 한 글. 왼쪽 아바타 열(댓글이 있으면 아래로 얇은 선) | 작성자 줄 → 제목 → 본문 세 줄 → 첨부 곡 → 반응.
+// 피드 한 글. 왼쪽 아바타 열(댓글이 있으면 아래로 얇은 선) | 작성자 줄 → 제목 → 본문 세 줄 → 본문에 적힌 첫 YouTube 영상 → 첨부 곡 → 반응.
 // 제목과 본문은 같은 크기로 붙여 대화처럼 읽힘.
 // 빈 곳을 누르면 글 상세, 안쪽 링크·단추는 각자 동작. 수정은 그 자리에서
 export default function FeedPost({ post, now, onUpdated, onRemoved }) {
@@ -135,6 +137,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     const relative = formatRelativeTime(post.createdAt, now)
     const isOwner = Boolean(user?.username) && user.username === post.username
     const isHot = (post.likeCount || 0) + (post.commentCount || 0) >= HOT_POST_SCORE
+    const video = firstVideo(post.content)
     const menuItems = editing ? [] : contentMenuItems({
         user,
         isOwner,
@@ -219,9 +222,11 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
                                     text={post.content}
                                     excerpt={post.content.replace(/\n\s*\n/g, '\n')}
                                     lines={3}
+                                    linkify
                                     className="mt-0.5 whitespace-pre-wrap text-body leading-[1.55] text-mb-text [overflow-wrap:anywhere]"
                                 />
                             )}
+                            {video && <SongVideo key={video.id} videoId={video.id} start={video.start} title={post.title} className="mt-2.5 max-w-[390px] !rounded-[12px]" />}
                             {post.songTitle && <MusicEmbed source={post} className="mt-2.5" />}
 
                             <ReactionRow

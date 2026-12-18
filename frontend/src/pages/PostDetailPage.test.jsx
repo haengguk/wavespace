@@ -84,6 +84,27 @@ describe('PostDetailPage 첨부한 곡', () => {
     })
 })
 
+describe('PostDetailPage 본문의 주소', () => {
+    it('YouTube 영상은 본문과 첨부 곡 사이에 놓이고, 주소도 본문에 링크로 남음', async () => {
+        answerWith({ ...POST, content: '이거 좋아요 https://youtu.be/_TOu_1zVCUk', songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490 })
+        renderPage()
+
+        const link = await screen.findByRole('link', { name: 'https://youtu.be/_TOu_1zVCUk(새 창)' })
+        const video = screen.getByRole('button', { name: '원래 제목 영상 재생' })
+        const song = screen.getByRole('link', { name: 'Wonderwall' })
+        expect(link.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(video.compareDocumentPosition(song) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('영상이 없는 글에는 영상 자리를 두지 않음', async () => {
+        answerWith({ ...POST, content: 'https://example.com 참고' })
+        renderPage()
+
+        expect(await screen.findByRole('link', { name: 'https://example.com(새 창)' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /영상 재생/ })).toBeNull()
+    })
+})
+
 describe('PostDetailPage 읽는 순서', () => {
     it('작성자 → 제목 → 본문 → 첨부 곡 → 날짜·집계 → 반응 → 댓글 순서로 놓임', async () => {
         answerWith({ ...POST, songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490 })

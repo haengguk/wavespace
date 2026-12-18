@@ -18,12 +18,14 @@ import { isSameSong, songChange, songFromPost, songSource } from '../components/
 import SongAttachButton from '../components/community/SongAttachButton'
 import SongPicker from '../components/community/SongPicker'
 import FollowButton from '../components/follow/FollowButton'
-import { Avatar, BackButton, Button, EmptyState, ErrorNotice, OverflowMenu, Skeleton, UserLink } from '../components/ui'
+import SongVideo from '../components/song/SongVideo'
+import { Avatar, BackButton, Button, EmptyState, ErrorNotice, LinkedText, OverflowMenu, Skeleton, UserLink } from '../components/ui'
 import { CANVAS_FIELD_CLASS } from '../components/ui/fieldClass'
 import { openedPointerFocusProps } from '../components/ui/pointerFocus'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { formatDate, formatDateTime } from '../utils/formatDate'
 import { formatRelativeTime } from '../utils/formatRelativeTime'
+import { firstVideo } from '../utils/links'
 import { logError } from '../utils/logError'
 import { WITHDRAWN_NAME, authorName } from '../utils/userName'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -234,6 +236,7 @@ export default function PostDetailPage() {
         )
     }
 
+    const video = firstVideo(post.content)
     const relative = formatRelativeTime(post.createdAt, now)
     // 일주일이 지난 글은 상대 시간도 날짜라, 아래 집계 줄의 날짜와 겹치지 않게 이름만
     const recent = relative !== formatDate(post.createdAt)
@@ -251,7 +254,7 @@ export default function PostDetailPage() {
         <div className={`${PAGE} pt-2 md:pt-4`}>
             <BackButton label="커뮤니티" className="!-ml-[22px]" onClick={() => (isDirectEntry(location) ? navigate('/community') : navigate(-1))} />
 
-            {/* 작성자 → 제목 → 본문 → 첨부 곡 → 날짜·집계 → 선으로 묶은 반응 줄, 바로 아래로 댓글 입력과 댓글 */}
+            {/* 작성자 → 제목 → 본문 → 본문에 적힌 첫 YouTube 영상 → 첨부 곡 → 날짜·집계 → 선으로 묶은 반응 줄, 바로 아래로 댓글 입력과 댓글 */}
             <article className={`mt-2 ${isEditingPost ? 'border-b border-mb-border pb-3' : ''}`}>
                 {isEditingPost ? (
                     <form
@@ -349,7 +352,8 @@ export default function PostDetailPage() {
                         )}
 
                         {post.title && <h1 className="mt-4 text-section font-extrabold leading-[1.35] tracking-[-0.025em] text-mb-text [overflow-wrap:anywhere]">{post.title}</h1>}
-                        <p className={`${post.title ? 'mt-1.5' : 'mt-4'} whitespace-pre-wrap text-base leading-[1.7] text-mb-text [overflow-wrap:anywhere]`}>{post.content}</p>
+                        <p className={`${post.title ? 'mt-1.5' : 'mt-4'} whitespace-pre-wrap text-base leading-[1.7] text-mb-text [overflow-wrap:anywhere]`}><LinkedText text={post.content} /></p>
+                        {video && <SongVideo key={video.id} videoId={video.id} start={video.start} title={post.title} className="mt-4 !rounded-[14px]" />}
                         {post.songTitle && <MusicEmbed source={post} size="lg" backLabel="게시글" className="mt-4" />}
 
                         <p className="mt-4 text-sm text-mb-text-2">
