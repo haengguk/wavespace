@@ -1449,6 +1449,15 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 @keyframes mb-dig-leave-up {
   to { transform: translateY(-24%); opacity: 0; }
 }
+/* 홈 별점 칸의 곡 넘김. 두 곡이 같은 거리와 곡선으로 움직여 글자가 겹치지 않음. 36px은 타일 양쪽 안쪽 여백 */
+.mb-rate-in { animation: mb-rate-in var(--mb-dur-5) var(--mb-ease-expressive) both; }
+.mb-rate-out { pointer-events: none; animation: mb-rate-out var(--mb-dur-5) var(--mb-ease-expressive) both; }
+@keyframes mb-rate-in { from { transform: translateX(calc(100% + 36px)); } }
+@keyframes mb-rate-out { to { transform: translateX(calc(-100% - 36px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .mb-rate-in { animation: none; }
+  .mb-rate-out { display: none; }
+}
 /* 위 줄의 담은 곡 커버. 새로 담긴 커버만 짧게 커지며 들어옴 */
 .mb-dig-kept { animation: mb-dig-kept var(--mb-dur-3) var(--mb-ease-enter) both; }
 @keyframes mb-dig-kept {

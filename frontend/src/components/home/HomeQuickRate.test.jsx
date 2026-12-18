@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
+import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
 import { REVIEW_SAVED_EVENT } from '../../utils/reviewEvents'
 import HomeQuickRate from './HomeQuickRate'
@@ -35,6 +36,8 @@ async function walk(events) {
 describe('HomeQuickRate', () => {
     beforeEach(() => {
         localStorage.clear()
+        // 빠지는 곡의 사본이 남지 않도록. 모션은 따로 확인
+        setReducedMotion(true)
         Object.values(api).forEach((method) => method.mockReset())
         data = { saved: [], reviews: [], picks: range(1, 20), previews: [] }
         api.get.mockImplementation((url) => {
@@ -133,6 +136,23 @@ describe('HomeQuickRate', () => {
         renderRate()
         expect(await screen.findByRole('radiogroup', { name: '곡 1 별점' })).toBeInTheDocument()
         vi.restoreAllMocks()
+    })
+
+    it('넘기면 이전 곡은 낭독과 초점에서 빠진 채 왼쪽으로 빠지고, 움직임이 끝나면 사라짐', async () => {
+        setReducedMotion(false)
+        const { events, container } = renderRate()
+        expect((await screen.findByText('곡 1')).closest('.mb-rate-in')).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '다른 곡' }))
+
+        const leaving = container.querySelector('.mb-rate-out')
+        expect(leaving).toHaveTextContent('곡 1')
+        expect(leaving).toHaveAttribute('aria-hidden', 'true')
+        expect(leaving).toHaveAttribute('inert')
+        expect(container.querySelector('.mb-rate-in')).toHaveTextContent('곡 2')
+        // React는 환경에 따라 접두사가 붙은 이벤트 이름을 씀
+        ;['animationend', 'webkitAnimationEnd'].forEach((type) => fireEvent(leaving, new Event(type, { bubbles: true })))
+        expect(container.querySelector('.mb-rate-out')).toBeNull()
     })
 
     it('별을 누르면 바로 저장해 타임라인에 알리고, 되돌리면 평가를 지움', async () => {

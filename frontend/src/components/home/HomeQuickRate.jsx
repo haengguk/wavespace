@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
 import { useToast } from '../../context/toastState'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import { logError } from '../../utils/logError'
 import { songPayload } from '../../utils/musicReview'
 import { undoQuickRating } from '../../utils/quickRatingUndo'
@@ -20,7 +21,33 @@ const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
 const cover = (song, size) => song.imageUrl?.replace('100x100', `${size}x${size}`)
 
+function SongRow({ song, line, strong = false, quiet = false, preview }) {
+    const songPath = `/songs/${song.trackId}`
+    return (
+        <>
+            <Link to={songPath} tabIndex={-1} aria-hidden="true" className="shrink-0">
+                <CoverArt src={cover(song, 200)} alt="" size={64} />
+            </Link>
+            <div className="min-w-0 flex-1">
+                <Link to={songPath} className="block truncate rounded font-semibold text-mb-text hover:underline">{song.title}</Link>
+                <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
+                <p aria-hidden={quiet || undefined} className={`truncate text-sm ${strong ? 'font-semibold text-mb-text' : 'text-mb-text-2'}`}>{line}</p>
+            </div>
+            {preview && (
+                <PlayButton
+                    variant="round"
+                    playing={preview.playing}
+                    loaded={preview.loaded}
+                    onClick={preview.toggle}
+                    aria-label={preview.playing ? `${song.title} 미리듣기 일시정지` : `${song.title} 미리듣기`}
+                />
+            )}
+        </>
+    )
+}
+
 // 한 곡씩 보이는 별점 타일. 별을 누르면 바로 저장되고, 높이를 바꾸지 않은 채 오른쪽 단추로 다음 곡으로 넘어감.
+// 넘기면 곡 정보만 왼쪽으로 빠지고 다음 곡이 오른쪽에서 이어 들어옴. 별과 단추는 제자리라 연달아 누를 수 있음.
 // 별은 좌우로 밀어서도 고르므로 가로로 넘기는 선반에 넣지 않음(선반을 넘기려다 별점이 저장되는 일 방지)
 function RateTile({ songs, userId }) {
     const toast = useToast()
@@ -28,7 +55,10 @@ function RateTile({ songs, userId }) {
     const nextRef = useRef(null)
     const movedRef = useRef(false)
     const pendingToastRef = useRef('')
+    const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
     const [index, setIndex] = useState(0)
+    // 왼쪽으로 빠지는 중인 이전 곡. 줄인 모션에서는 두지 않고 바로 바꿈
+    const [leaving, setLeaving] = useState(null)
     // 곡 번호 → 이번에 남긴 내 평가
     const [reviews, setReviews] = useState({})
     const [sent, setSent] = useState(null)
@@ -101,6 +131,7 @@ function RateTile({ songs, userId }) {
         if (!review) rememberSkip(userId, song.trackId)
         movedRef.current = true
         setError('')
+        if (!reduced) setLeaving({ song, preview: preview && { ...preview, playing: false } })
         setIndex(index + 1)
     }
 
@@ -125,30 +156,27 @@ function RateTile({ songs, userId }) {
         pendingToastRef.current = ''
     }
 
-    const songPath = `/songs/${song.trackId}`
     const hint = draft === null ? '별을 누르거나 밀면 바로 저장됩니다.' : 'Enter로 저장하고 Esc로 취소합니다.'
     const line = draft !== null ? `${formatRating(draft)}점 · 저장 전` : busy ? '저장 중' : song.source
 
     return (
         <div className="mb-tile px-[18px] pb-3 pt-[18px] md:pb-[18px]">
             <div className="md:flex md:items-center md:gap-8">
-                <div className="flex min-w-0 items-center gap-3.5 md:flex-1">
-                    <Link to={songPath} tabIndex={-1} aria-hidden="true" className="shrink-0">
-                        <CoverArt key={song.trackId} src={cover(song, 200)} alt="" size={64} />
-                    </Link>
-                    <div className="min-w-0 flex-1">
-                        <Link to={songPath} className="block truncate rounded font-semibold text-mb-text hover:underline">{song.title}</Link>
-                        <p className="truncate text-sm text-mb-text-2">{song.artist}</p>
-                        <p aria-hidden={draft !== null || busy || undefined} className={`truncate text-sm ${draft !== null ? 'font-semibold text-mb-text' : 'text-mb-text-2'}`}>{line}</p>
+                {/* 넘어가는 곡이 타일 가장자리에서 잘리도록 안쪽 여백까지 넓힘 */}
+                <div className="relative -mx-[18px] overflow-x-clip px-[18px] md:mr-0 md:min-w-0 md:flex-1 md:pr-1">
+                    <div key={song.trackId} className={`flex items-center gap-3.5 ${index > 0 ? 'mb-rate-in' : ''}`}>
+                        <SongRow song={song} line={line} strong={draft !== null} quiet={draft !== null || busy} preview={preview} />
                     </div>
-                    {preview && (
-                        <PlayButton
-                            variant="round"
-                            playing={preview.playing}
-                            loaded={preview.loaded}
-                            onClick={preview.toggle}
-                            aria-label={preview.playing ? `${song.title} 미리듣기 일시정지` : `${song.title} 미리듣기`}
-                        />
+                    {leaving && (
+                        <div
+                            key={`leaving-${leaving.song.trackId}`}
+                            aria-hidden="true"
+                            inert
+                            onAnimationEnd={(event) => { if (event.target === event.currentTarget) setLeaving(null) }}
+                            className="mb-rate-out absolute inset-x-[18px] top-0 flex items-center gap-3.5 md:right-1"
+                        >
+                            <SongRow song={leaving.song} line={leaving.song.source} preview={leaving.preview} />
+                        </div>
                     )}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between md:mt-0 md:gap-x-5">
