@@ -24,7 +24,9 @@ describe('HomeComposer', () => {
 
         expect(screen.getByRole('button', { name: '방금 들은 곡 평가하기 바로 평가하기' })).toBeInTheDocument()
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/[?]$/)
-        expect(screen.getByRole('link', { name: '새 리스트 만들기' })).toHaveAttribute('href', '/lists/new')
+        const newList = screen.getByRole('link', { name: '새 리스트 만들기' })
+        expect(newList).toHaveAttribute('href', '/lists/new')
+        expect(newList).toHaveClass('hidden', 'lg:inline-flex')
         expect(loadQuickReviewDialog).not.toHaveBeenCalled()
         expect(preloadQuickReview).not.toHaveBeenCalled()
     })

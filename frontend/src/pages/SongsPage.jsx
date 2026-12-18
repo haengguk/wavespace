@@ -2,12 +2,12 @@ import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Clock, Users, X } from 'lucide-react'
 import api from '../api/axios'
+import ShortcutNav from '../components/layout/ShortcutNav'
 import GenreBrowser from '../components/song/GenreBrowser'
 import { genreLabel } from '../utils/genreLabel'
 import { artistSubjectPath } from '../utils/reviewSubject'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../utils/recentSearches'
 import { Avatar, Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, PageHead, SearchInput, SectionHeader, Shelf, ShelfSkeleton, SubjectArt, Tabs, tabPanelProps } from '../components/ui'
-import { chipClass } from '../components/ui/chipClass'
 import { ROW_LINE, ROW_LINK } from '../components/ui/rowClass'
 import { withObjectParticle } from '../utils/korean'
 import { logError } from '../utils/logError'
@@ -24,6 +24,7 @@ const VALID_TYPES = new Set(TYPE_ITEMS.map((item) => item.key))
 const SHORTCUTS = [
     { to: '/rankings', label: '순위' },
     { to: '/new-releases', label: '새 앨범' },
+    { to: '/reviews', label: '리뷰' },
     { to: '/lists', label: '리스트' },
     { to: '/concerts', label: '공연' },
 ]
@@ -137,15 +138,6 @@ function RecentSubjects({ copy, recent }) {
             {recent.state === 'ready' && items.length === 0 && <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />}
             {items.length > 0 && <CoverGrid>{items.map(recentCard)}</CoverGrid>}
         </section>
-    )
-}
-
-// 상단 메뉴가 햄버거 안에 접히는 폭의 입구. 검색 중에도 남겨 입력하는 동안 아래 검색칸이 위로 튀지 않음
-function MusicShortcuts() {
-    return (
-        <nav aria-label="음악 바로가기" className="mb-3 flex flex-wrap gap-x-1.5 gap-y-2 lg:hidden">
-            {SHORTCUTS.map(({ to, label }) => <Link key={to} to={to} className={chipClass(false)}>{label}</Link>)}
-        </nav>
     )
 }
 
@@ -275,7 +267,8 @@ export default function SongsPage() {
                     </Link>
                 )}
             >
-                <MusicShortcuts />
+                {/* 검색 중에도 남겨 입력하는 동안 아래 검색칸이 위로 튀지 않음 */}
+                <ShortcutNav label="음악 바로가기" items={SHORTCUTS} className="mb-3" />
                 <div className="flex flex-col gap-3 md:flex-row md:items-center">
                     <Tabs variant="segment" fill="mobile" size="lg" className="shrink-0 md:h-11 md:items-center" label="검색 대상" idBase="song-search" value={type} onChange={handleTypeChange} items={TYPE_ITEMS} />
                     {type !== 'genre' && (

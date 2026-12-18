@@ -32,9 +32,10 @@ export default function HomeComposer({ username }) {
                     바로 평가하기
                 </span>
             </button>
+            {/* lg 미만은 첫 화면을 평가와 디깅에 쓰고, 리스트는 본문 맨 위 바로가기로 */}
             <Link
                 to="/lists/new"
-                className="mb-tap relative -ml-2.5 mt-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-mb-on-cover-2 transition-colors before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-on-cover-hover hover:text-mb-on-cover lg:mt-3"
+                className="mb-tap relative -ml-2.5 mt-3 hidden h-10 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-mb-on-cover-2 transition-colors before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-on-cover-hover hover:text-mb-on-cover lg:inline-flex"
             >
                 <ListPlus className="h-4 w-4" aria-hidden="true" />
                 새 리스트 만들기

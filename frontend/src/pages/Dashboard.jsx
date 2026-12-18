@@ -8,6 +8,7 @@ import HomeQuickRate from '../components/home/HomeQuickRate'
 import HomeSidebar from '../components/home/HomeSidebar'
 import NewReleases from '../components/home/NewReleases'
 import PopularSongs from '../components/home/PopularSongs'
+import ShortcutNav from '../components/layout/ShortcutNav'
 import { Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
@@ -20,6 +21,12 @@ const ME_URL = '/api/users/me'
 const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
 // 머리의 디깅과 사이드바가 옆 칸에 서는 폭(grid lg 열과 같은 기준)
 const SIDE_BY_SIDE_QUERY = '(min-width: 1024px)'
+// 하단 탭에 없어 햄버거 메뉴로만 가던 화면. 리뷰 화면의 기본은 최신순이라 인기순 주소로
+const SHORTCUTS = [
+    { to: '/reviews?order=popular', label: '인기 리뷰' },
+    { to: '/community', label: '커뮤니티' },
+    { to: '/lists', label: '리스트' },
+]
 const HOME_TAB_KEY = 'wavespace_home_tab'
 const HOME_TABS = [
     { key: 'friends', label: '팔로잉' },
@@ -108,7 +115,8 @@ export default function Dashboard() {
                     <EmailVerifyBanner email={account.email} verified={emailVerified} className="mt-5 md:mt-8" />
                 )}
 
-                <PopularSongs popular={popular} className="mt-10 md:mt-14" />
+                <ShortcutNav label="홈 바로가기" items={SHORTCUTS} className="mt-6 md:mt-8" />
+                <PopularSongs popular={popular} className="mt-7 md:mt-8 lg:mt-14" />
                 <HomeQuickRate
                     userId={user?.id}
                     genres={me.state === 'loading' ? null : me.data?.preferredGenres ?? []}

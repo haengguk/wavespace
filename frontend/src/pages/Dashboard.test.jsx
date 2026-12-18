@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { setMediaMatches } from '../test/browserMocks'
@@ -132,6 +132,17 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(song.compareDocumentPosition(screen.getByRole('heading', { name: '타임라인' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
         expect(requested().filter((url) => url === POPULAR_URL)).toHaveLength(1)
+    })
+
+    it('햄버거 메뉴를 쓰는 폭에서는 인기 곡 위에 인기 리뷰·커뮤니티·리스트 바로가기를 둠', async () => {
+        renderWithProviders(<Dashboard />, { user: USER })
+
+        const nav = screen.getByRole('navigation', { name: '홈 바로가기' })
+        expect(nav).toHaveClass('lg:hidden')
+        // 리뷰 화면의 기본은 최신순
+        expect(within(nav).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]))
+            .toEqual([['인기 리뷰', '/reviews?order=popular'], ['커뮤니티', '/community'], ['리스트', '/lists']])
+        expect(nav.compareDocumentPosition(await screen.findByRole('heading', { name: '지금 인기 곡' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
     it('인기 곡 → 별점 칸 → 새로 나온 앨범 → 타임라인 순서이고, 별점 칸은 위 선반에 있는 곡을 빼고 권함', async () => {

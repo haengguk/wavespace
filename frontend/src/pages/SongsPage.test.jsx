@@ -142,7 +142,7 @@ describe('SongsPage', () => {
         expect(await screen.findByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/artists/Radiohead?id=1')
     })
 
-    it('햄버거 메뉴를 쓰는 폭에서는 제목 아래에 순위·새 앨범·리스트·공연 바로가기를 두고, 검색 중에도 자리를 지킴', async () => {
+    it('햄버거 메뉴를 쓰는 폭에서는 제목 아래에 순위·새 앨범·리뷰·리스트·공연 바로가기를 두고, 검색 중에도 자리를 지킴', async () => {
         mockApi()
         const { events } = renderSongs()
 
@@ -150,7 +150,7 @@ describe('SongsPage', () => {
         expect(nav).toHaveClass('lg:hidden')
         const links = within(nav).getAllByRole('link')
         expect(links.map((link) => [link.textContent, link.getAttribute('href')]))
-            .toEqual([['순위', '/rankings'], ['새 앨범', '/new-releases'], ['리스트', '/lists'], ['공연', '/concerts']])
+            .toEqual([['순위', '/rankings'], ['새 앨범', '/new-releases'], ['리뷰', '/reviews'], ['리스트', '/lists'], ['공연', '/concerts']])
         links.forEach((link) => {
             expect(link).toHaveClass('h-9', 'rounded-full', 'bg-mb-surface-2', 'before:-inset-y-1')
             expect(link).not.toHaveAttribute('aria-current')
