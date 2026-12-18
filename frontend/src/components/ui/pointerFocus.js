@@ -48,5 +48,11 @@ export const dialogPointerFocusProps = {
     },
 }
 
+// 바깥 단추가 초점을 옮겨 주는 입력 면용(onFocus). 눌러서 옮겨 온 초점에는 테두리 없음, 키보드로 들어오면 그림
+export const markPointerFocus = ({ currentTarget }) => {
+    if (openedByPointer()) currentTarget.dataset.pointerFocus = ''
+    else delete currentTarget.dataset.pointerFocus
+}
+
 // 그 자리에서 열리는 편집 폼용. 눌러서 연 폼은 처음 옮겨 준 초점에도 테두리 없음. 열릴 때 한 번만 정하도록 useState 초기값으로 사용
 export const openedPointerFocusProps = () => ({ ...dialogPointerFocusProps, 'data-pointer-focus': openedByPointer() ? '' : undefined })

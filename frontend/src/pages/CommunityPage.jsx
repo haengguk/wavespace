@@ -15,7 +15,7 @@ const TABS_ID = 'community'
 const LOAD_AHEAD = '800px 0px'
 
 // 커뮤니티(/community). 제목과 밑줄 탭이 얹힌 선 하나 아래로 글쓰기 줄과 글이 이어지는 610px 열, 1024px 이상은 오른쪽에 260px 곁들이 칸.
-// 768px 미만은 제목을 숨기고 글 사이 선은 화면 끝까지
+// 768px 미만은 제목을 숨기고 탭 줄 오른쪽에 '글쓰기', 글 사이 선은 화면 끝까지
 export default function CommunityPage() {
     useDocumentTitle('커뮤니티')
     const isDesktop = useMediaQuery('(min-width: 1024px)', true)
@@ -26,6 +26,8 @@ export default function CommunityPage() {
     const list = usePagedList(`/api/board?sort=${param}`, PAGE_SIZE)
     const sentinelRef = useRef(null)
     const loadMoreRef = useRef(list.loadMore)
+    const composerRef = useRef(null)
+    const writeRef = useRef(null)
     useEffect(() => {
         loadMoreRef.current = list.loadMore
     })
@@ -65,11 +67,18 @@ export default function CommunityPage() {
                         <h1 id="community-title" className="sr-only md:not-sr-only md:!pb-2.5 md:text-headline-sm md:font-extrabold md:leading-[1.3] md:tracking-[-0.03em] md:text-mb-text">커뮤니티</h1>
                         <Tabs tight label="게시글 정렬" idBase={TABS_ID} items={SORT_ITEMS} value={sort} onChange={changeSort} />
                     </div>
+                    {/* 비어 있는 작성칸이 초점을 잃고 접혔다가 다시 펼쳐지지 않도록 누르는 동안 초점 유지 */}
+                    <Button
+                        ref={writeRef}
+                        size="sm"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => composerRef.current?.open()}
+                        className="mb-1.5 px-4 md:hidden"
+                    >
+                        글쓰기
+                    </Button>
                 </div>
-                {/* 글쓰기 줄의 안쪽 좌우 여백만큼 밀어 글과 같은 선에 맞춤 */}
-                <div className="-mx-5 lg:-mx-6">
-                    <InlineComposer onPosted={handlePosted} />
-                </div>
+                <InlineComposer ref={composerRef} onPosted={handlePosted} onClosed={() => writeRef.current?.focus({ preventScroll: true })} />
 
                 <div {...tabPanelProps(TABS_ID, sort)} aria-busy={list.loading || undefined} className="-mx-5 md:mx-0">
                     {list.items.length > 0 && (

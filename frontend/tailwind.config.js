@@ -32,6 +32,7 @@ export default {
           "surface-3": "var(--mb-surface-3)",
           border: "var(--mb-border)",
           "input-border": "var(--mb-input-border)",
+          outline: "var(--mb-outline)",
           text: "var(--mb-text)",
           "text-2": "var(--mb-text-2)",
           "text-3": "var(--mb-text-3)",

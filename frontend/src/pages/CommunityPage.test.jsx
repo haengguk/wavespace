@@ -155,6 +155,18 @@ describe('CommunityPage 스레드 모양', () => {
 
         expect(within(item).getByRole('button', { name: "Can't Stop 미리듣기" })).toHaveClass('bg-mb-accent')
     })
+
+    it('정렬 줄의 글쓰기는 작성칸을 펼치고, 취소하면 그 단추로 초점 복귀', async () => {
+        const { events } = renderPage()
+        await itemOf("Can't Stop")
+        const write = screen.getAllByRole('button', { name: '글쓰기' })[0]
+
+        await events.click(write)
+        expect(screen.getByRole('textbox', { name: '제목' })).toHaveFocus()
+        await events.click(screen.getByRole('button', { name: '취소' }))
+
+        expect(write).toHaveFocus()
+    })
 })
 
 describe('CommunityPage 오른쪽 칸', () => {
@@ -210,7 +222,7 @@ describe('CommunityPage 인라인 글쓰기', () => {
         answer()
     })
 
-    it('접힌 칸을 누르면 펼쳐지며 제목으로 가고, 제목 없이 게시하면 제목 줄을 흔들어 알린 뒤 채우면 맨 위에 더함', async () => {
+    it('접힌 칸을 누르면 펼쳐지며 제목으로 가고, 제목 없이 올리면 제목 줄을 흔들어 알린 뒤 채우면 맨 위에 더함', async () => {
         const created = { id: 900, title: 'Wonderwall만 듣는 중', content: '후렴이 좋아요', createdAt: '2026-12-12T09:00:00', userId: ME.id, username: ME.username, likeCount: 0, commentCount: 0 }
         api.post.mockResolvedValue({ data: created })
         const { events } = renderPage()
@@ -222,10 +234,10 @@ describe('CommunityPage 인라인 글쓰기', () => {
         expect(title.closest('[inert]')).toBeNull()
         await waitFor(() => expect(title).toHaveFocus())
         expect(screen.getByRole('button', { name: '곡 첨부' })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: '게시' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '올리기' })).toBeEnabled()
         await events.type(screen.getByRole('textbox', { name: '본문' }), '후렴이 좋아요')
         shake.mockClear()
-        await events.click(screen.getByRole('button', { name: '게시' }))
+        await events.click(screen.getByRole('button', { name: '올리기' }))
         expect(api.post).not.toHaveBeenCalled()
         expect(shake).toHaveBeenCalledTimes(1)
         expect(shake.mock.calls[0][0]).toContainElement(title)
@@ -236,7 +248,7 @@ describe('CommunityPage 인라인 글쓰기', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('제목을 입력해 주세요.')
         await events.type(title, 'Wonderwall만 듣는 중')
         expect(screen.queryByRole('alert')).toBeNull()
-        await events.click(screen.getByRole('button', { name: '게시' }))
+        await events.click(screen.getByRole('button', { name: '올리기' }))
 
         expect(api.post).toHaveBeenCalledWith('/api/board', { title: 'Wonderwall만 듣는 중', content: '후렴이 좋아요' })
         const items = await screen.findAllByRole('article')
@@ -247,7 +259,7 @@ describe('CommunityPage 인라인 글쓰기', () => {
     it('로그인 전에는 누르면 로그인 화면으로', async () => {
         const { events, getLocation } = renderPage(null)
 
-        await events.click(await screen.findByRole('button', { name: /남겨 보세요/ }))
+        await events.click(await screen.findByRole('button', { name: '지금 무엇을 듣고 계신가요?' }))
 
         expect(getLocation().pathname).toBe('/login')
     })

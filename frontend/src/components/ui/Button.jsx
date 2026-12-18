@@ -8,10 +8,12 @@ const SIZES = {
     lg: 'h-12 px-6',
 }
 
+// outline은 회색 면을 쓰지 않는 커뮤니티 전용(DESIGN.md The Community Thread Rule).
 // cover·coverLine은 색 머리 안에서만. 머리 변수(--mb-head-btn 등)가 밝은 머리·어두운 머리를 정함
 const VARIANTS = {
     primary: 'bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover',
     secondary: 'bg-mb-surface-2 text-mb-text hover:bg-mb-surface-3',
+    outline: 'border border-mb-outline bg-mb-surface text-mb-text hover:border-mb-text',
     danger: 'bg-mb-surface-2 text-mb-danger hover:bg-mb-surface-3',
     ghost: 'text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text',
     cover: 'mb-head-btn bg-mb-head-btn text-mb-head-btn-ink',
