@@ -1,5 +1,9 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
+// Tailwind md·lg 바로 아래까지. min-width로 물으면 matchMedia 목업의 기본값(false)이 좁은 화면이 되므로 max-width로 물음
+export const BELOW_MD = '(max-width: 767.98px)'
+export const BELOW_LG = '(max-width: 1023.98px)'
+
 const hasMatchMedia = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
 
 // 미디어 쿼리 일치 여부 구독. matchMedia가 없는 환경은 fallback

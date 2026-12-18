@@ -103,6 +103,15 @@ describe('RatingHistogram', () => {
         expect(barOf(name)).toHaveStyle({ height })
     })
 
+    it('툴팁 자리로 비운 위 여백은 flushTop일 때만 줄이고 compact만으로는 그대로', () => {
+        const { rerender } = render(<RatingHistogram compact distribution={distribution} />)
+        expect(screen.getByRole('list').parentElement).toHaveClass('pt-7')
+
+        rerender(<RatingHistogram compact flushTop distribution={distribution} />)
+        expect(screen.getByRole('list').parentElement).toHaveClass('pt-1')
+        expect(screen.getByRole('list').parentElement).not.toHaveClass('pt-7')
+    })
+
     it('compact는 막대 영역 48px에 최소 높이 6px이고, 고를 수 있어도 아래 안내 문장을 두지 않음', () => {
         const { rerender } = render(<RatingHistogram distribution={distribution} onSelectRating={vi.fn()} />)
         expect(screen.getByRole('list')).toHaveClass('h-24')

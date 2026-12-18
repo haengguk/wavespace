@@ -27,6 +27,16 @@ describe('RatingDistributionCard', () => {
         expect(container).toBeEmptyDOMElement()
     })
 
+    it('내 평점을 넘기면 분포 아래에 붙이고, 평가가 하나도 없어도 같은 자리에 남겨 별 입력이 이어짐', () => {
+        const { rerender } = render(<RatingDistributionCard summary={{ reviewCount: 0, averageRating: 0, distribution: [] }}><input aria-label="내 평점" /></RatingDistributionCard>)
+        const mine = screen.getByRole('textbox', { name: '내 평점' })
+        expect(screen.queryByRole('heading', { name: '별점 분포' })).toBeNull()
+
+        rerender(<RatingDistributionCard summary={SUMMARY}><input aria-label="내 평점" /></RatingDistributionCard>)
+        expect(screen.getByRole('textbox', { name: '내 평점' })).toBe(mine)
+        expect(screen.getByRole('list', { name: /별점 분포/ }).compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
     it('받지 못하면 그 자리에서 알리고 다시 시도', () => {
         const onRetry = vi.fn()
         render(<RatingDistributionCard failed onRetry={onRetry} />)

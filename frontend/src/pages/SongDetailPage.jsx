@@ -61,6 +61,7 @@ import { formatRating, roundToHalf } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
@@ -183,6 +184,8 @@ export default function SongDetailPage() {
     const [videoId, setVideoId] = useState(null)
     const [reviewSort, setReviewSort] = useState('latest')
     const [ratingFilter, setRatingFilter] = useRatingFilter()
+    // 리뷰 화면의 내 평점은 좁으면 분포 카드 안, 넓으면 옆 칸. 숨긴 쪽에도 별 입력이 남지 않도록 하나만 그림
+    const belowLg = useMediaQuery(BELOW_LG)
     // 리뷰 탭은 열 때 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
     // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
     // 리뷰 탭과 인기 리뷰는 글이 있는 것만(hasText). 별점만 남긴 평가는 분포와 평가 수에만 모임
@@ -211,8 +214,8 @@ export default function SongDetailPage() {
     const rememberOpener = useReviewsFocus(tab, bodyStartRef)
     // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
     // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
-    const openReviews = (rating = null) => {
-        rememberOpener(rating == null ? '인기 리뷰 모두 보기' : `${formatRating(rating)}점 `)
+    const openReviews = (rating = null, opener = '인기 리뷰 모두 보기') => {
+        rememberOpener(rating == null ? opener : `${formatRating(rating)}점 `)
         alignBody()
         setSearchParams({ tab: 'reviews', ...(rating != null && { rating }) }, { state: { fromDetail: scrollKeyOf(location) } })
     }
@@ -781,6 +784,17 @@ export default function SongDetailPage() {
     const hasLoadedReviews = reviewList.items.length > 0
     // 별점만 남긴 평가는 카드가 없어 삭제 실패를 '내 별점'에서 알림
     const ratingDeleteError = myReview && !hasReviewText(myReview) && actionError?.key === myReview.id ? actionError.message : ''
+    const myRatingProps = {
+        myRating: myReview ? Number(myReview.rating) : 0,
+        onQuickRate: handleQuickRate,
+        ratingBusy: quickRatingBusy,
+        ratingError: quickRatingError || ratingDeleteError,
+        locked: actionsLocked,
+        onDelete: myReview ? () => handleDeleteReview(myReview.id) : undefined,
+        deleting: Boolean(myReview && reviewActionLoadingId === myReview.id),
+        withText: hasReviewText(myReview),
+        signedIn: Boolean(user),
+    }
     // 아직 리뷰가 없어 DB에 저장되지 않은 곡은 조회할 평점·리뷰가 없으므로 0건으로 확정한다.
     const isUnsavedSong = !songLoading && !resolvedSongId && !songLoadError
     const summaryFailed = summaryError || songLoadError
@@ -1035,15 +1049,8 @@ export default function SongDetailPage() {
                                 onRetry={retrySummary}
                                 // 글 리뷰가 없으면 막대로 열 목록이 없으므로 수치만 보임
                                 onSelectRating={tabReviewCount > 0 ? openReviews : undefined}
-                                myRating={myReview ? Number(myReview.rating) : 0}
-                                onQuickRate={handleQuickRate}
-                                ratingBusy={quickRatingBusy}
-                                ratingError={quickRatingError || ratingDeleteError}
-                                locked={actionsLocked}
-                                onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
-                                deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
-                                withText={hasReviewText(myReview)}
-                                signedIn={Boolean(user)}
+                                onOpenReviews={tabReviewCount > 0 ? (opener) => openReviews(null, opener) : undefined}
+                                {...myRatingProps}
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
@@ -1137,7 +1144,9 @@ export default function SongDetailPage() {
                                 onRetry={retrySummary}
                                 selectedRating={ratingFilter}
                                 onSelectRating={filterByRating}
-                            />
+                            >
+                                {belowLg && <MyRating density="compact" {...myRatingProps} />}
+                            </RatingDistributionCard>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl
                                     label="리뷰 정렬"
@@ -1195,19 +1204,11 @@ export default function SongDetailPage() {
                                     <Skeleton height={124} />
                                 )}
                             </Card>
-                            <Card>
-                                <MyRating
-                                    myRating={myReview ? Number(myReview.rating) : 0}
-                                    onQuickRate={handleQuickRate}
-                                    ratingBusy={quickRatingBusy}
-                                    ratingError={quickRatingError || ratingDeleteError}
-                                    locked={actionsLocked}
-                                    onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
-                                    deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
-                                    withText={hasReviewText(myReview)}
-                                    signedIn={Boolean(user)}
-                                />
-                            </Card>
+                            {!belowLg && (
+                                <Card>
+                                    <MyRating {...myRatingProps} />
+                                </Card>
+                            )}
                         </aside>
                     </div>
                 )}

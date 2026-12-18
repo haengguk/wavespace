@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import ScrollManager from '../components/layout/ScrollManager'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
+import { BELOW_LG, BELOW_MD } from '../hooks/useMediaQuery'
 import { setMediaMatches } from '../test/browserMocks'
 import { mockPageScroll } from '../test/pageScroll'
 import { renderWithProviders } from '../test/render'
@@ -457,6 +458,23 @@ describe('AlbumDetailPage 별점 필터', () => {
             '/api/albums/2001/reviews?hasText=true&sort=createdAt&rating=3.5 page=0',
             '/api/albums/2001/reviews?hasText=true&sort=createdAt page=0',
         ])
+    })
+
+    it('좁은 화면은 분포를 눌러 리뷰 화면을 열고, 내 별점은 분포 카드 안에 하나만. 닫으면 분포 단추로 초점 복귀', async () => {
+        setMediaMatches(BELOW_MD, true)
+        setMediaMatches(BELOW_LG, true)
+        mockAlbumApi()
+        const { events, getLocation } = renderAlbum()
+
+        await events.click(await screen.findByRole('button', { name: '별점별 리뷰 보기' }))
+        expect(getLocation().search).toBe('?tab=reviews')
+        const card = screen.getAllByRole('heading', { level: 2, name: '별점 분포' }).map((title) => title.closest('.lg\\:hidden')).find(Boolean)
+        const groups = screen.getAllByRole('radiogroup', { name: '바로 별점 남기기' })
+        expect(groups).toHaveLength(1)
+        expect(card).toContainElement(groups[0])
+
+        await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: '별점별 리뷰 보기' })).toHaveFocus())
     })
 
     it('좁은 화면은 리뷰 화면 위쪽 낮은 분포로도 별점을 고름', async () => {

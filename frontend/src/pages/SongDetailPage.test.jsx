@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import ScrollManager from '../components/layout/ScrollManager'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
-import { setReducedMotion } from '../test/browserMocks'
+import { BELOW_LG, BELOW_MD } from '../hooks/useMediaQuery'
+import { setMediaMatches, setReducedMotion } from '../test/browserMocks'
 import { mockPageScroll } from '../test/pageScroll'
 import { renderWithProviders } from '../test/render'
 import { clearScrollPositions } from '../utils/scrollPositions'
@@ -95,6 +96,23 @@ describe('SongDetailPage', () => {
 
         const ytCalls = api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/youtube-video'))
         expect(ytCalls).toHaveLength(1)
+    })
+
+    it('좁은 화면은 분포를 눌러 리뷰 화면을 열고, 내 별점은 첫 화면 타일과 리뷰 화면 분포 카드에 하나씩만', async () => {
+        setMediaMatches(BELOW_MD, true)
+        setMediaMatches(BELOW_LG, true)
+        mockSongApi()
+        const { events, getLocation } = renderSong()
+        const groups = () => screen.getAllByRole('radiogroup', { name: '바로 별점 남기기' })
+
+        await events.click(await screen.findByRole('button', { name: '별점별 리뷰 보기' }))
+        expect(getLocation().search).toBe('?tab=reviews')
+        expect(groups()).toHaveLength(1)
+        expect(groups()[0].closest('.lg\\:hidden')).not.toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '곡 정보 보기' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: '별점별 리뷰 보기' })).toHaveFocus())
+        expect(groups()).toHaveLength(1)
     })
 
     it('로그인 사용자는 히어로 별 1탭으로 즉시 평점을 남기고 되돌리기로 취소', async () => {

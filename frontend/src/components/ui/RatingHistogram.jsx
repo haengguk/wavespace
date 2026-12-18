@@ -15,7 +15,8 @@ const tipText = (index, count, unit) => `${formatRating(RATING_VALUES[index])}�
 // unit: 한 대상의 분포는 사람마다 한 번이라 '명', 한 사용자가 여러 대상에 남긴 분포는 '건'
 // onSelectRating이 주어지면 평가가 있는 막대를 클릭·Enter로 선택해 해당 별점만 필터링 가능
 // compact: 옆 칸 정보 카드와 좁은 리뷰 화면용 낮은 분포. 막대 영역 48px이고 막대 아래 안내 문장 생략
-export default function RatingHistogram({ distribution, unit = '명', selectedRating = null, onSelectRating, compact = false, className = '' }) {
+// flushTop: 툴팁 자리로 비워 둔 위 여백(28px)을 줄임. 툴팁이 위로 나가므로 바로 위에 글자가 없고 자르지 않는 상자 안에서만
+export default function RatingHistogram({ distribution, unit = '명', selectedRating = null, onSelectRating, compact = false, flushTop = false, className = '' }) {
     const counts = distributionCounts(distribution)
     const total = counts.reduce((a, b) => a + b, 0)
     const max = Math.max(...counts, SCALE_MIN)
@@ -134,7 +135,7 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
         <div className={className}>
             <div
                 ref={wrapRef}
-                className="relative pt-7"
+                className={`relative ${flushTop ? 'pt-1' : 'pt-7'}`}
                 onPointerLeave={(event) => { if (event.pointerType !== 'touch') hide() }}
                 onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide() }}
             >

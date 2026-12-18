@@ -9,6 +9,7 @@ import { toPreviewQueue, usePlayer } from '../context/playerState'
 import { useApiData } from '../hooks/useApiData'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
@@ -122,6 +123,8 @@ export default function AlbumDetailPage() {
     const status = useApiData(user ? `/api/albums/${itunesCollectionId}/status` : null)
     const [reviewSort, setReviewSort] = useState('createdAt')
     const [ratingFilter, setRatingFilter] = useRatingFilter()
+    // 리뷰 화면의 내 평점은 좁으면 분포 카드 안, 넓으면 옆 칸. 숨긴 쪽에도 별 입력이 남지 않도록 하나만 그림
+    const belowLg = useMediaQuery(BELOW_LG)
     const popular = usePagedList(`/api/albums/${itunesCollectionId}/reviews?hasText=true&sort=likeCount`, POPULAR_POOL)
     const popularReviews = popular.items.filter(hasReviewText).slice(0, POPULAR_COUNT)
     // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
@@ -178,8 +181,8 @@ export default function AlbumDetailPage() {
     const rememberOpener = useReviewsFocus(tab, bodyStartRef)
     // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
     // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
-    const openReviews = (rating = null) => {
-        rememberOpener(rating == null ? '인기 리뷰 모두 보기' : `${formatRating(rating)}점 `)
+    const openReviews = (rating = null, opener = '인기 리뷰 모두 보기') => {
+        rememberOpener(rating == null ? opener : `${formatRating(rating)}점 `)
         alignBody()
         setSearchParams({ tab: 'reviews', ...(rating != null && { rating }) }, { state: { fromDetail: scrollKeyOf(location) } })
     }
@@ -658,6 +661,7 @@ export default function AlbumDetailPage() {
                                 onRetry={ratings.retry}
                                 // 글 리뷰가 없으면 막대로 열 목록이 없으므로 수치만 보임
                                 onSelectRating={summaryReviewCount > 0 ? openReviews : undefined}
+                                onOpenReviews={summaryReviewCount > 0 ? (opener) => openReviews(null, opener) : undefined}
                                 {...myRatingProps}
                                 subject="앨범"
                                 onWrite={openReviewDialog}
@@ -744,7 +748,9 @@ export default function AlbumDetailPage() {
                                 onRetry={ratings.retry}
                                 selectedRating={ratingFilter}
                                 onSelectRating={filterByRating}
-                            />
+                            >
+                                {belowLg && <MyRating density="compact" {...myRatingProps} />}
+                            </RatingDistributionCard>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl label="리뷰 정렬" value={reviewSort} onChange={setReviewSort} items={SORT_ITEMS} />
                                 <RatingFilterChip rating={ratingFilter} onClear={() => setRatingFilter(null)} />
@@ -795,9 +801,11 @@ export default function AlbumDetailPage() {
                                     <Skeleton height={124} />
                                 )}
                             </Card>
-                            <Card>
-                                <MyRating {...myRatingProps} />
-                            </Card>
+                            {!belowLg && (
+                                <Card>
+                                    <MyRating {...myRatingProps} />
+                                </Card>
+                            )}
                         </aside>
                     </div>
                 )}
