@@ -496,7 +496,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         const { events } = renderAlbum({ route: '/albums/2001?tab=reviews' })
 
         expect(await heading('Parachutes 리뷰 2')).toBeInTheDocument()
-        expect(document.title).toBe('Parachutes 리뷰 · Wavespace')
+        await waitFor(() => expect(document.title).toBe('Parachutes 리뷰 · Wavespace'))
         await events.click(screen.getByRole('button', { name: '앨범 정보 보기' }))
         await waitFor(() => expect(document.title).toBe('Parachutes - EP · Coldplay · Wavespace'))
     })

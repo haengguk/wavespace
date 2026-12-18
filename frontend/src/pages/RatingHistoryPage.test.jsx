@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
@@ -80,7 +80,8 @@ describe('RatingHistoryPage', () => {
         renderHistory(14, '', { id: 8, username: 'me' })
 
         expect(await screen.findByRole('heading', { level: 1, name: 'needy님의 평가 기록' })).toBeInTheDocument()
-        expect(document.title).toMatch(/^needy님의 평가 기록 · /)
+        // 문서 제목은 글자가 그려진 뒤의 effect에서 바뀌어 바로 확인하면 이전 제목일 수 있음
+        await waitFor(() => expect(document.title).toMatch(/^needy님의 평가 기록 · /))
     })
 
     it('주소의 정렬·종류를 그대로 요청에 싣고, 결과가 없으면 조건 안내', async () => {
