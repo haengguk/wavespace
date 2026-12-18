@@ -36,6 +36,7 @@ import {
     Skeleton,
     RoundButton,
 } from '../components/ui'
+import ReviewRows from '../components/review/ReviewRows'
 import AlbumTracklist from '../components/song/AlbumTracklist'
 import CloseReviewsButton from '../components/song/CloseReviewsButton'
 import DetailCoverHead from '../components/song/DetailCoverHead'
@@ -508,21 +509,16 @@ export default function AlbumDetailPage() {
         </div>
     )
 
-    const renderReview = (review, id) => (
-        <ReviewCard
-            key={review.id}
-            id={id}
-            review={review}
-            isOwner={Boolean(user) && user.username === review.username}
-            mine={review.id === myReview?.id}
-            reportable
-            busy={busyId === review.id}
-            error={actionError?.key === review.id ? actionError.message : ''}
-            onToggleLike={() => handleToggleLike(review.id)}
-            onEdit={() => setDialog({ mode: 'edit', review })}
-            onDelete={() => handleDelete(review.id)}
-        />
-    )
+    const reviewProps = (review) => ({
+        review,
+        isOwner: Boolean(user) && user.username === review.username,
+        mine: review.id === myReview?.id,
+        busy: busyId === review.id,
+        error: actionError?.key === review.id ? actionError.message : '',
+        onToggleLike: () => handleToggleLike(review.id),
+        onEdit: () => setDialog({ mode: 'edit', review }),
+        onDelete: () => handleDelete(review.id),
+    })
 
     const emptyReviews = (
         <EmptyState
@@ -690,7 +686,7 @@ export default function AlbumDetailPage() {
                                         <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 mb-scrollbar-none md:-mx-10 md:scroll-px-10 md:gap-4 md:px-10 lg:mx-0 lg:grid lg:scroll-px-0 lg:grid-cols-3 lg:overflow-visible lg:px-0">
                                             {popularReviews.map((review) => (
                                                 <div key={review.id} className="flex w-[84%] shrink-0 snap-start md:w-[46%] md:grow lg:w-auto [&>article]:min-w-0 [&>article]:flex-1">
-                                                    {renderReview(review)}
+                                                    <ReviewCard {...reviewProps(review)} />
                                                 </div>
                                             ))}
                                         </div>
@@ -740,7 +736,7 @@ export default function AlbumDetailPage() {
                     // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader title={releaseName.title} suffix={reviewsTitle} action={<CloseReviewsButton label="앨범 정보 보기" onClick={closeReviews} />} />
+                            <SectionHeader context={releaseName.title} title={reviewsTitle} action={<CloseReviewsButton label="앨범 정보 보기" onClick={closeReviews} />} />
                             <RatingDistributionCard
                                 className="mb-6 lg:hidden"
                                 summary={summary}
@@ -755,11 +751,14 @@ export default function AlbumDetailPage() {
                             </div>
                             <RatingFilterCount distribution={summary?.distribution} rating={ratingFilter} />
 
-                            <div className="mt-6 grid gap-4">
-                                {/* 내 리뷰는 정렬과 상관없이 맨 앞 */}
-                                {showMyReview && renderReview(myReview, 'my-review')}
-                                {list.loading && !hasLoadedReviews && <Skeleton height={160} borderRadius={18} />}
-                                {list.error && !hasLoadedReviews && reviewError(list.reload)}
+                            <div className="mt-5">
+                                <ReviewRows
+                                    myReview={showMyReview ? myReview : null}
+                                    reviews={otherReviews}
+                                    reviewProps={reviewProps}
+                                    loading={list.loading && !hasLoadedReviews}
+                                />
+                                {list.error && !hasLoadedReviews && reviewError(list.reload, undefined, showMyReview ? 'mt-4' : '')}
                                 {!list.loading && !list.error && otherReviews.length === 0 && !showMyReview && (
                                     ratingFilter != null ? (
                                         <EmptyState
@@ -770,7 +769,6 @@ export default function AlbumDetailPage() {
                                         />
                                     ) : emptyReviews
                                 )}
-                                {otherReviews.map((review) => renderReview(review))}
                             </div>
                             {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
                             {list.error && hasLoadedReviews && reviewError(list.loadMore, '리뷰를 더 불러오지 못했습니다.', 'mt-4 justify-center')}

@@ -13,7 +13,7 @@ import { formatRating } from '../../utils/rating'
 import { rateLoginState } from '../../utils/resumeRating'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
-import { ReviewCard, ReviewDialog } from '../ui'
+import { ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
     { key: 'recent', label: '최신순' },
@@ -226,21 +226,16 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         }
     }
 
-    const renderReview = (review, id) => (
-        <ReviewCard
-            key={review.id}
-            id={id}
-            review={review}
-            isOwner={Boolean(user) && user.username === review.username}
-            mine={review.id === myReview?.id}
-            reportable
-            busy={busyId === review.id}
-            error={actionError?.key === review.id ? actionError.message : ''}
-            onToggleLike={() => handleToggleLike(review.id)}
-            onEdit={() => setDialog({ mode: 'edit', review })}
-            onDelete={() => handleDelete(review.id)}
-        />
-    )
+    const reviewProps = (review) => ({
+        review,
+        isOwner: Boolean(user) && user.username === review.username,
+        mine: review.id === myReview?.id,
+        busy: busyId === review.id,
+        error: actionError?.key === review.id ? actionError.message : '',
+        onToggleLike: () => handleToggleLike(review.id),
+        onEdit: () => setDialog({ mode: 'edit', review }),
+        onDelete: () => handleDelete(review.id),
+    })
 
     const dialogElement = dialog && (
         <ReviewDialog
@@ -285,7 +280,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         setSort,
         popular,
         list,
-        renderReview,
+        reviewProps,
         dialogElement,
     }
 }

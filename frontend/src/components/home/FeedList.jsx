@@ -10,23 +10,26 @@ export default function FeedList({ className = '', children }) {
     )
 }
 
-export function FeedSkeleton({ count = 3 }) {
+// showSubject는 FeedReview와 같은 뜻
+export function FeedSkeleton({ count = 3, showSubject = true, className = '' }) {
     return (
-        <div aria-busy="true" className="divide-y divide-mb-border border-y border-mb-border">
+        <div aria-busy="true" className={`divide-y divide-mb-border border-y border-mb-border ${className}`}>
             {Array.from({ length: count }, (_, index) => (
                 <div key={index} className="py-6">
                     <div className="flex h-7 items-center gap-2">
                         <Skeleton circle width={28} height={28} />
                         <Skeleton width={140} height={14} />
                     </div>
-                    <div className="mt-3.5 flex items-center gap-3.5 md:gap-4">
-                        <Skeleton containerClassName="h-[60px] w-[60px] shrink-0 leading-none md:h-[72px] md:w-[72px]" height="100%" borderRadius={10} />
-                        <div className="min-w-0 flex-1">
-                            <Skeleton width="45%" height={18} />
-                            <Skeleton width="30%" height={14} />
+                    {showSubject && (
+                        <div className="mt-3.5 flex items-center gap-3.5 md:gap-4">
+                            <Skeleton containerClassName="h-[60px] w-[60px] shrink-0 leading-none md:h-[72px] md:w-[72px]" height="100%" borderRadius={10} />
+                            <div className="min-w-0 flex-1">
+                                <Skeleton width="45%" height={18} />
+                                <Skeleton width="30%" height={14} />
+                            </div>
+                            <Skeleton circle width={44} height={44} />
                         </div>
-                        <Skeleton circle width={44} height={44} />
-                    </div>
+                    )}
                     <Skeleton containerClassName="mt-3.5 block" width={112} height={16} />
                     <Skeleton containerClassName="mt-2.5 block max-w-[65ch]" count={2} />
                 </div>

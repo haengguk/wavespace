@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { clearListSnapshots } from '../../hooks/useListSnapshot'
 import { renderWithProviders } from '../../test/render'
+import FeedReview from '../review/FeedReview'
 import { useArtistReviews } from './useArtistReviews'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -15,14 +16,15 @@ const serverError = (message) => Object.assign(new Error('HTTP 400'), { response
 // 훅이 돌려주는 값을 화면 대신 최소한의 단추로 노출
 function Harness() {
     const reviews = useArtistReviews('혁오', 555)
+    const row = (review) => <FeedReview key={review.id} showSubject={false} {...reviews.reviewProps(review)} />
     return (
         <div>
             <p>내 별점 {reviews.myReview ? reviews.myReview.rating : '없음'}</p>
             <button type="button" onClick={reviews.openDialog}>평가 창 열기</button>
             <button type="button" onClick={() => reviews.handleQuickRate(5)} disabled={reviews.myReviewPending}>바로 5점</button>
             {reviews.quickRatingError && <p role="alert">{reviews.quickRatingError}</p>}
-            <section aria-label="고정된 내 리뷰">{reviews.myReview && reviews.renderReview(reviews.myReview)}</section>
-            <section aria-label="리뷰 목록">{reviews.list.items.map((review) => reviews.renderReview(review))}</section>
+            <section aria-label="고정된 내 리뷰">{reviews.myReview && row(reviews.myReview)}</section>
+            <section aria-label="리뷰 목록">{reviews.list.items.map(row)}</section>
             {!reviews.list.last && <button type="button" onClick={reviews.list.loadMore}>이어 받기</button>}
             {reviews.dialogElement}
         </div>

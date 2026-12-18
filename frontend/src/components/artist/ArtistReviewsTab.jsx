@@ -1,4 +1,5 @@
-import { Button, EmptyState, ErrorNotice, SegmentedControl, Skeleton } from '../ui'
+import { Button, EmptyState, ErrorNotice, SegmentedControl } from '../ui'
+import ReviewRows from '../review/ReviewRows'
 import RatingDistributionCard from '../song/RatingDistributionCard'
 import RatingFilterChip from '../song/RatingFilterChip'
 import RatingFilterCount from '../song/RatingFilterCount'
@@ -27,7 +28,7 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, ratingF
             />
         )
     }
-    const { summary, ratings, list, myReview, renderReview, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
+    const { summary, ratings, list, myReview, reviewProps, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
     const others = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
     const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
@@ -57,11 +58,10 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, ratingF
             <RatingFilterCount distribution={summary?.distribution} rating={ratingFilter} />
 
             {/* 빈 상태에서는 위에 분포가 보일 때만 간격 */}
-            <div className={`grid gap-3 ${!empty ? 'mt-4' : summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}`}>
-                {showMyReview && renderReview(myReview, 'my-review')}
-                {waiting && <Skeleton height={140} borderRadius={18} />}
+            <div className={!empty ? 'mt-4' : summary?.reviewCount === 0 ? '' : 'mt-4 lg:mt-0'}>
+                <ReviewRows myReview={showMyReview ? myReview : null} reviews={others} reviewProps={reviewProps} loading={waiting} />
                 {list.error && !hasLoaded && (
-                    <LoadError onRetry={list.reload}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
+                    <LoadError onRetry={list.reload} className={showMyReview ? 'mt-4' : ''}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
                 )}
                 {empty && (
                     <EmptyState
@@ -79,7 +79,6 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, ratingF
                         onAction={onClearRating}
                     />
                 )}
-                {others.map((review) => renderReview(review))}
             </div>
             {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
             {list.error && hasLoaded && (

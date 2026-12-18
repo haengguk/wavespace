@@ -21,6 +21,7 @@ import ArtistHero from '../components/artist/ArtistHero'
 import SongPreviewButton from '../components/artist/SongPreviewButton'
 import useSongPreview from '../components/artist/useSongPreview'
 import ArtistReviewsTab from '../components/artist/ArtistReviewsTab'
+import ReviewRows from '../components/review/ReviewRows'
 import ArtistInfoCard from '../components/artist/ArtistInfoCard'
 import ArtistLists from '../components/artist/ArtistLists'
 import SimilarArtists from '../components/artist/SimilarArtists'
@@ -578,13 +579,11 @@ function ArtistContent({ artistName, artistId }) {
                                     {previewReviews.length > 0 && (
                                         <section>
                                             <SectionHeader title="인기 리뷰" onMore={() => openTab('reviews', '인기 리뷰 모두 보기')} moreLabel="모두 보기" />
-                                            <div className="grid grid-cols-1 gap-3">
-                                                {previewReviews.map((review, index) => (
-                                                    <div key={review.id} className={`min-w-0 ${index >= HOME_REVIEW_NARROW ? 'max-lg:hidden' : ''}`}>
-                                                        {reviews.renderReview(review)}
-                                                    </div>
-                                                ))}
-                                            </div>
+                                            <ReviewRows
+                                                reviews={previewReviews}
+                                                reviewProps={reviews.reviewProps}
+                                                rowClassName={(index) => (index >= HOME_REVIEW_NARROW ? 'max-lg:hidden' : undefined)}
+                                            />
                                         </section>
                                     )}
                                     {noWrittenReviews && (

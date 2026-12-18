@@ -400,6 +400,8 @@ describe('SongDetailPage 리뷰 화면', () => {
         expect(await screen.findByText(/평가 25개/)).toBeInTheDocument()
         await openReviews(events)
         expect(screen.getByRole('heading', { level: 2, name: 'Yellow 리뷰 4' })).toBeInTheDocument()
+        // 곡 이름은 바로 위 머리에 보이므로 화면에는 숨기고 읽는 이름에만 남김
+        expect(within(screen.getByRole('heading', { level: 2, name: 'Yellow 리뷰 4' })).getByText('Yellow')).toHaveClass('sr-only')
         expect(await screen.findByText('글이 있는 리뷰')).toBeInTheDocument()
         expect(listCalls('latest')[0]).toEqual({ page: 0, size: 20 })
     })

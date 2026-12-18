@@ -18,8 +18,6 @@ function ReviewItem({ item, showAuthor, now }) {
     const { user } = useAuth()
     const toast = useToast()
     const { actor } = item
-    // 목록이 현재 시각을 넘기지 않으면 처음 그린 때를 기준으로
-    const [mountedAt] = useState(() => Date.now())
     const [edited, setEdited] = useState(null)
     const [deleted, setDeleted] = useState(false)
     const [editing, setEditing] = useState(false)
@@ -87,7 +85,7 @@ function ReviewItem({ item, showAuthor, now }) {
                 showAuthor={showAuthor}
                 busy={busy}
                 error={actionError}
-                now={now ?? mountedAt}
+                now={now}
                 onToggleLike={toggleLike}
                 onEdit={() => setEditing(true)}
                 onDelete={handleDelete}

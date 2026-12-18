@@ -32,7 +32,7 @@ const reviewItem = (review) => ({
     },
 })
 
-const openMenu = (events) => events.click(screen.getByRole('button', { name: '더 보기' }))
+const openMenu = (events) => events.click(screen.getByRole('button', { name: '리뷰 메뉴' }))
 const chooseMenu = async (events, name) => {
     await openMenu(events)
     await events.click(screen.getByRole('menuitem', { name }))
@@ -68,12 +68,16 @@ describe('FeedItem', () => {
         expect(body.querySelector('p')).toBeNull()
     })
 
-    it('리뷰 제목 → 별점 → 본문 순서이고 제목과 별점이 리뷰 상세 링크', () => {
+    it('별점은 곡 행에 있고, 그 아래 제목이 리뷰 상세 링크로 본문과 이어짐', () => {
         renderItem(reviewItem({ headline: '다정한 4분', comment: '앨범 안에서 가장 친절한 곡.' }))
 
-        const link = screen.getByRole('link', { name: /다정한 4분/ })
+        const stars = screen.getByRole('img', { name: '5점 만점에 4점' })
+        expect(stars.closest('a')).toBeNull()
+        expect(screen.getByText(/· 곡$/).parentElement).toContainElement(stars)
+
+        const link = screen.getByRole('link', { name: '다정한 4분' })
         expect(link).toHaveAttribute('href', '/reviews/411')
-        expect(link).toHaveTextContent(/^다정한 4분4$/)
+        expect(stars.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(link.nextElementSibling).toHaveTextContent('앨범 안에서 가장 친절한 곡.')
     })
 
@@ -109,7 +113,7 @@ describe('FeedItem', () => {
     it('로그인 전에는 고를 것이 없어 더 보기 단추를 두지 않음', () => {
         renderItem(reviewItem({ rating: 4 }))
 
-        expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+        expect(screen.queryByRole('button', { name: '리뷰 메뉴' })).toBeNull()
     })
 
     it('메뉴의 신고는 신고 창을, 삭제는 확인을 거쳐 지우고 취소하면 초점이 메뉴 단추로 돌아옴', async () => {
@@ -124,7 +128,7 @@ describe('FeedItem', () => {
         await chooseMenu(events, '삭제')
         expect(api.delete).not.toHaveBeenCalled()
         await events.click(screen.getByRole('button', { name: '취소' }))
-        expect(screen.getByRole('button', { name: '더 보기' })).toHaveFocus()
+        expect(screen.getByRole('button', { name: '리뷰 메뉴' })).toHaveFocus()
 
         await chooseMenu(events, '삭제')
         await events.click(screen.getByRole('button', { name: '삭제' }))
@@ -138,7 +142,7 @@ describe('FeedItem', () => {
         await openMenu(events)
         await events.click(screen.getByRole('article'))
         expect(getLocation().pathname).toBe('/')
-        expect(screen.getByRole('button', { name: '더 보기' })).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.getByRole('button', { name: '리뷰 메뉴' })).toHaveAttribute('aria-expanded', 'false')
 
         await events.click(screen.getByRole('article'))
         expect(getLocation().pathname).toBe('/reviews/411')

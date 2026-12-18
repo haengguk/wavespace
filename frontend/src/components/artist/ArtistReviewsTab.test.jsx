@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { renderWithProviders } from '../../test/render'
 import ArtistReviewsTab from './ArtistReviewsTab'
 
 const SUMMARY = { reviewCount: 1, writtenReviewCount: 0, averageRating: 3.5, distribution: [{ rating: 3.5, count: 1 }] }
-const REVIEW = { id: 1, headline: '참 좋다', comment: '' }
+const REVIEW = { id: 1, rating: 4, headline: '참 좋다', comment: '' }
 
-const renderTab = ({ list, summary = SUMMARY, myReview = null, ...props } = {}) => render(
+const renderTab = ({ list, summary = SUMMARY, myReview = null, ...props } = {}) => renderWithProviders(
     <ArtistReviewsTab
         {...props}
         reviews={{
@@ -13,7 +14,7 @@ const renderTab = ({ list, summary = SUMMARY, myReview = null, ...props } = {}) 
             ratings: { state: 'ready', retry: vi.fn() },
             list: { items: [], loading: false, error: false, last: true, reload: vi.fn(), loadMore: vi.fn(), ...list },
             myReview,
-            renderReview: (review) => <article key={review.id}>{review.headline}</article>,
+            reviewProps: (review) => ({ review, mine: review.id === myReview?.id, onToggleLike: vi.fn() }),
             sort: 'recent',
             setSort: vi.fn(),
             writeLabel: '평가하기',
