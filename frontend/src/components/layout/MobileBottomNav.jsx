@@ -9,16 +9,17 @@ import { isSessionUnsettled } from '../../utils/unsettledSession'
 import NavIcon from './NavIcons'
 import { useDockGlass } from './coverHeadStore'
 
-// 햄버거 메뉴로 들어간 화면도 가장 가까운 탭을 켜 현재 위치 유지. 리뷰·리스트·공연은 음악, 회원은 커뮤니티
-const MUSIC_PREFIXES = ['/songs', '/dig', '/rankings', '/new-releases', '/albums', '/artists', '/reviews', '/lists', '/concerts', '/setlists']
-const COMMUNITY_PREFIXES = ['/community', '/board', '/members']
+// 햄버거 메뉴로 들어간 리뷰·리스트·공연은 음악 탭을 켜 현재 위치 유지.
+// 커뮤니티·회원·남의 프로필은 속한 탭이 없어 어느 탭도 켜지 않음
+const MUSIC_PREFIXES = ['/songs', '/rankings', '/new-releases', '/albums', '/artists', '/reviews', '/lists', '/concerts', '/setlists']
+const DIG_PREFIXES = ['/dig']
 
 const matchesPrefix = (pathname, prefixes) => prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
 // 'page'는 탭을 눌러 가는 바로 그 화면에서만. 같은 구역의 다른 화면은 'true'라 낭독기가 '현재 페이지'로 읽지 않음
 const currentMark = (active, pathname, to) => (active ? (pathname === to ? 'page' : 'true') : undefined)
 
-// 둥근 끝에 '커뮤니티'가 닿지 않도록 글자는 12px(본문 메타 하한 14px의 예외)
+// 54px 칸에 아이콘과 이름이 함께 들어가도록 글자는 12px(본문 메타 하한 14px의 예외)
 const TAB_BASE = 'mb-nav-tab relative flex h-[54px] min-w-0 flex-col items-center justify-center gap-1 [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:gap-0.5 rounded-full text-xs font-semibold leading-none focus-visible:outline-offset-[-2px]'
 // 색은 유리 톤(.mb-dock-glass)이 정함
 const TAB_CLASS = (active) => `${TAB_BASE} ${active ? 'text-[color:var(--mb-dock-active)]' : 'text-mb-text-2 hover:text-mb-text'}`
@@ -63,13 +64,11 @@ export default function MobileBottomNav() {
 
     const homeActive = pathname === '/'
     const musicActive = matchesPrefix(pathname, MUSIC_PREFIXES)
+    const digActive = matchesPrefix(pathname, DIG_PREFIXES)
     const meActive = matchesPrefix(pathname, ['/profile', ...(user ? [`/users/${user.id}`] : [])])
-    // 세션을 아직 모르면 내 프로필일 수도 있어 켜지 않음
-    const otherProfile = matchesPrefix(pathname, ['/users']) && !meActive && !unsettled
-    const communityActive = matchesPrefix(pathname, COMMUNITY_PREFIXES) || otherProfile
 
     // 가운데 '평가'는 창을 여는 칸이라 바탕이 놓이지 않음
-    const activeSlot = [homeActive, musicActive, false, communityActive, meActive].indexOf(true)
+    const activeSlot = [homeActive, musicActive, false, digActive, meActive].indexOf(true)
     const rateClass = TAB_CLASS(false)
     const rateLabel = (
         <>
@@ -119,9 +118,9 @@ export default function MobileBottomNav() {
                         {rateLabel}
                     </Link>
                 )}
-                <Link to="/community" aria-current={currentMark(communityActive, pathname, '/community')} className={TAB_CLASS(communityActive)}>
-                    <NavIcon name="chat" />
-                    <span className="mb-nav-label">커뮤니티</span>
+                <Link to="/dig" aria-current={currentMark(digActive, pathname, '/dig')} className={TAB_CLASS(digActive)}>
+                    <NavIcon name="dig" />
+                    <span className="mb-nav-label">디깅</span>
                 </Link>
                 <Link
                     to={member ? '/profile' : '/login'}

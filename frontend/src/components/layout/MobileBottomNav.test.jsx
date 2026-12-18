@@ -72,7 +72,7 @@ describe('MobileBottomNav', () => {
     it('다섯 탭 모두 같은 크기의 채움형 아이콘이고, 평가도 다른 탭과 같은 색을 따름', () => {
         const { container } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/songs' })
         const icons = [...container.querySelectorAll('.mb-nav-tab svg')]
-        expect(icons.map((icon) => icon.dataset.icon)).toEqual(['home', 'compass', 'plus', 'chat', 'person'])
+        expect(icons.map((icon) => icon.dataset.icon)).toEqual(['home', 'compass', 'plus', 'dig', 'person'])
         icons.forEach((icon) => {
             expect(icon).toHaveAttribute('fill', 'currentColor')
             expect(icon).toHaveClass('mb-nav-icon', 'h-[22px]', 'w-[22px]')
@@ -111,7 +111,7 @@ describe('MobileBottomNav', () => {
         const tabs = [...container.querySelectorAll('.mb-nav-tab')]
         expect(tabs).toHaveLength(5)
         tabs.forEach((tab) => expect(tab).toHaveClass('h-[54px]', '[@media(max-height:500px)]:h-11'))
-        expect([...container.querySelectorAll('.mb-nav-label')].map((label) => label.textContent)).toEqual(['홈', '음악', '평가', '커뮤니티', '나'])
+        expect([...container.querySelectorAll('.mb-nav-label')].map((label) => label.textContent)).toEqual(['홈', '음악', '평가', '디깅', '나'])
         expect(screen.getByRole('navigation', { name: '하단 메뉴' })).toHaveClass('mb-bottom-nav')
     })
 
@@ -120,8 +120,9 @@ describe('MobileBottomNav', () => {
         ['/', '홈', 'page'],
         ['/songs', '음악', 'page'],
         ['/songs/945578427', '음악', 'true'],
-        ['/dig', '음악', 'true'],
-        ['/dig/saved', '음악', 'true'],
+        ['/dig', '디깅', 'page'],
+        ['/dig/weekly', '디깅', 'true'],
+        ['/dig/saved', '디깅', 'true'],
         ['/reviews', '음악', 'true'],
         ['/reviews/7', '음악', 'true'],
         ['/lists', '음악', 'true'],
@@ -129,11 +130,6 @@ describe('MobileBottomNav', () => {
         ['/concerts', '음악', 'true'],
         ['/concerts/PF1', '음악', 'true'],
         ['/setlists/abc', '음악', 'true'],
-        ['/community', '커뮤니티', 'page'],
-        ['/board/12', '커뮤니티', 'true'],
-        ['/members', '커뮤니티', 'true'],
-        ['/users/2', '커뮤니티', 'true'],
-        ['/users/12/history', '커뮤니티', 'true'],
         ['/profile', '나', 'page'],
         ['/profile/edit', '나', 'true'],
         ['/users/1', '나', 'true'],
@@ -152,7 +148,7 @@ describe('MobileBottomNav', () => {
         expect(thumb).toHaveStyle({ transform: 'translateX(100%)' })
         expect(thumb).toHaveAttribute('aria-hidden', 'true')
 
-        await events.click(screen.getByRole('link', { name: '커뮤니티' }))
+        await events.click(screen.getByRole('link', { name: '디깅' }))
         expect(container.querySelector('.mb-nav-thumb')).toBe(thumb)
         expect(thumb).toHaveStyle({ transform: 'translateX(300%)' })
         unmount()
@@ -161,11 +157,14 @@ describe('MobileBottomNav', () => {
         expect(privacy.container.querySelector('.mb-nav-thumb')).toBeNull()
     })
 
-    it('어느 구역도 아닌 화면과, 내 프로필인지 아직 모르는 프로필에서는 탭을 켜지 않음', () => {
-        const { unmount } = renderWithProviders(<MobileBottomNav />, { route: '/privacy' })
+    it.each([
+        '/privacy', '/community', '/board/12', '/members', '/users/2', '/users/12/history',
+    ])('속한 탭이 없는 %s에서는 탭을 켜지 않음', (route) => {
+        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route })
         expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)
-        unmount()
+    })
 
+    it('내 프로필인지 아직 모르는 프로필에서는 탭을 켜지 않음', () => {
         expectsSession.mockReturnValue(true)
         renderWithProviders(<MobileBottomNav />, { route: '/users/1', auth: { status: 'loading', loading: true } })
         expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)

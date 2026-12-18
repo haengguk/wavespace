@@ -74,12 +74,15 @@ const MOBILE_RANKING_LINK = {
     isCurrent: (location) => location.pathname === '/rankings',
 }
 
-function MenuLinks({ location, linkClassName, dividerClassName = '', excludeBrowse = false }) {
-    const browseLinks = excludeBrowse ? BROWSE_LINKS.filter((link) => link.key !== 'browse') : BROWSE_LINKS
+// 모바일은 하단 탭에 이미 있는 항목을 시트에서 뺌
+const BOTTOM_TAB_KEYS = ['dig', 'browse']
+
+function MenuLinks({ location, linkClassName, dividerClassName = '', excludeTabs = false }) {
+    const browseLinks = excludeTabs ? BROWSE_LINKS.filter((link) => !BOTTOM_TAB_KEYS.includes(link.key)) : BROWSE_LINKS
     const renderLink = (link) => (
         <li key={link.key}><MenuLink link={link} location={location} linkClassName={linkClassName} /></li>
     )
-    if (excludeBrowse) {
+    if (excludeTabs) {
         return <ul>{[...browseLinks, MOBILE_RANKING_LINK].map(renderLink)}</ul>
     }
     return (
@@ -217,7 +220,7 @@ export function MusicMenu({ linkClassName }) {
 }
 
 // 모바일 시트에서는 접지 않고 '음악' 카테고리 라벨 아래에 한 묶음으로 펼쳐 둠
-export function MusicSheetLinks({ excludeBrowse = false }) {
+export function MusicSheetLinks({ excludeTabs = false }) {
     const location = useLocation()
     const titleId = useId()
     return (
@@ -229,7 +232,7 @@ export function MusicSheetLinks({ excludeBrowse = false }) {
                 <MenuLinks
                     location={location}
                     linkClassName="px-3 text-body hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]"
-                    excludeBrowse={excludeBrowse}
+                    excludeTabs={excludeTabs}
                 />
             </div>
         </div>

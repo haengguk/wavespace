@@ -113,8 +113,8 @@ describe('Navbar', () => {
         await events.click(screen.getByRole('button', { name: '메뉴 열기' }))
         const menu = screen.getByRole('navigation', { name: '모바일 메뉴' })
         expect(within(menu).queryByRole('link', { name: '음악 찾기' })).toBeNull()
-        expect(within(menu).getByRole('link', { name: '디깅' })).toHaveAttribute('href', '/dig')
-        expect(within(menu).queryByRole('link', { name: '커뮤니티' })).toBeNull()
+        expect(within(menu).queryByRole('link', { name: '디깅' })).toBeNull()
+        expect(within(menu).getByRole('link', { name: '커뮤니티' })).toHaveAttribute('href', '/community')
         expect(within(menu).queryByRole('link', { name: '내 프로필' })).toBeNull()
         expect(within(menu).getByRole('link', { name: '회원' })).toHaveAttribute('href', '/members')
         expect(within(menu).getByRole('link', { name: '계정 설정' })).toBeInTheDocument()
@@ -126,6 +126,15 @@ describe('Navbar', () => {
         await events.click(screen.getByRole('link', { name: /홈$/ }))
         expect(getLocation().pathname).toBe('/')
         expect(screen.queryByRole('navigation', { name: '모바일 메뉴' })).toBeNull()
+    })
+
+    it('하단 탭에 없는 커뮤니티는 글 상세(/board)에서도 모바일 메뉴에 현재 위치로 표시', async () => {
+        const { events } = renderWithProviders(<Navbar />, { user: { id: 1, username: 'tester' }, route: '/board/12' })
+
+        await events.click(screen.getByRole('button', { name: '메뉴 열기' }))
+        const menu = within(screen.getByRole('navigation', { name: '모바일 메뉴' }))
+        expect(menu.getByRole('link', { name: '커뮤니티' })).toHaveClass('font-semibold')
+        expect(menu.getByRole('link', { name: '공연' })).not.toHaveClass('font-semibold')
     })
 
     it('모바일 메뉴 서랍은 이름 있는 모달 대화상자이고 Esc로 닫으면 메뉴 단추로 초점 복귀', async () => {

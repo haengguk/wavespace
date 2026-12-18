@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { CloudOff, ListMusic, LogOut, Menu, MessageSquareText, Search, Settings, ShieldCheck, Ticket, User, Users, X } from 'lucide-react'
+import { CloudOff, ListMusic, LogOut, Menu, MessageCircle, MessageSquareText, Search, Settings, ShieldCheck, Ticket, User, Users, X } from 'lucide-react'
 import { SITE_NAME } from '../../brand'
 import { useAuth } from '../../context/authState'
 import useUnreadCount from '../../hooks/useUnreadCount'
@@ -32,10 +32,11 @@ const NAV_LINKS = [
 ]
 // 회원 목록과 관리 화면은 상단 메뉴 줄 대신 프로필 메뉴(데스크톱)와 메뉴 시트(모바일)
 const MEMBERS_LINK = { name: '회원', path: '/members' }
-// 모바일 햄버거 메뉴는 하단 탭바(홈·음악·평가·커뮤니티·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
+// 모바일 햄버거 메뉴는 하단 탭바(홈·음악·평가·디깅·나)와 겹치지 않는 탐색 항목을 통일된 아이콘으로 배치
 const MOBILE_EXTRA_LINKS = [
     { name: '리뷰', path: '/reviews', icon: MessageSquareText },
     { name: '리스트', path: '/lists', icon: ListMusic },
+    { name: '커뮤니티', path: '/community', also: '/board/', icon: MessageCircle },
     { name: '공연', path: '/concerts', icon: Ticket },
     { name: '회원', path: '/members', icon: Users },
 ]
@@ -421,16 +422,17 @@ export default function Navbar() {
                         {/* 대화상자 밖 머리글의 닫기(X) 단추에 닿지 못하는 스크린리더용 닫기. Tab 순서에는 넣지 않음 */}
                         <button type="button" tabIndex={-1} onClick={closeSheet} className="sr-only">메뉴 닫기</button>
                         <nav aria-label="모바일 메뉴">
-                            <MusicSheetLinks excludeBrowse />
+                            <MusicSheetLinks excludeTabs />
                             <div className="mt-1.5 border-t border-mb-border/80 pt-1.5">
                                 {MOBILE_EXTRA_LINKS.map((link) => {
                                     const Icon = link.icon
+                                    const isHere = (isActive) => isActive || Boolean(link.also && location.pathname.startsWith(link.also))
                                     return (
-                                        <NavLink key={link.path} to={link.path} className={mobileSheetLinkClass}>
+                                        <NavLink key={link.path} to={link.path} className={({ isActive }) => mobileSheetLinkClass({ isActive: isHere(isActive) })}>
                                             {({ isActive }) => (
                                                 <>
                                                     <Icon
-                                                        className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
+                                                        className={`h-[18px] w-[18px] shrink-0 ${isHere(isActive) ? 'text-mb-accent-text' : 'text-mb-text-2 group-hover:text-mb-text'}`}
                                                         strokeWidth={2}
                                                         aria-hidden="true"
                                                     />

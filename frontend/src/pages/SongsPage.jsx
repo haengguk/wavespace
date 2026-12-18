@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Disc3, Users, X } from 'lucide-react'
+import { ChevronRight, Clock, Users, X } from 'lucide-react'
 import api from '../api/axios'
 import GenreBrowser from '../components/song/GenreBrowser'
 import { genreLabel } from '../utils/genreLabel'
@@ -292,17 +292,6 @@ export default function SongsPage() {
                 </div>
                 {type !== 'genre' && !hasQuery && recents.length > 0 && (
                     <RecentSearches terms={recents} onPick={handlePickRecent} onRemove={handleRemoveRecent} />
-                )}
-                {/* 모바일은 상단 음악 메뉴가 없어 음악 탭이 디깅의 입구 */}
-                {!hasQuery && (
-                    <Link
-                        to="/dig"
-                        className="mb-more mt-5 flex min-h-[52px] items-center gap-3 border-y border-mb-border py-2.5 text-body font-semibold text-mb-text md:hidden"
-                    >
-                        <Disc3 className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
-                        <span className="min-w-0 flex-1">30초 미리듣기로 새 곡을 디깅해 보세요</span>
-                        <ChevronRight className="mb-more-arrow h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
-                    </Link>
                 )}
             </PageHead>
 
