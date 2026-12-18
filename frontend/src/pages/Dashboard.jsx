@@ -4,6 +4,7 @@ import AllFeed from '../components/home/AllFeed'
 import { FeedSkeleton } from '../components/home/FeedList'
 import FriendsFeed from '../components/home/FriendsFeed'
 import HomeHead from '../components/home/HomeHead'
+import HomeQuickRate from '../components/home/HomeQuickRate'
 import HomeSidebar from '../components/home/HomeSidebar'
 import NewReleases from '../components/home/NewReleases'
 import PopularSongs from '../components/home/PopularSongs'
@@ -108,6 +109,12 @@ export default function Dashboard() {
                 )}
 
                 <PopularSongs popular={popular} className="mt-10 md:mt-14" />
+                <HomeQuickRate
+                    userId={user?.id}
+                    genres={me.state === 'loading' ? null : me.data?.preferredGenres ?? []}
+                    popular={popular}
+                    className="mt-10 md:mt-14"
+                />
                 <NewReleases className="mt-10 md:mt-14" />
 
                 <div className="mt-10 grid grid-cols-1 gap-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
