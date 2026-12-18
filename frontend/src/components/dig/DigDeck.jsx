@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import useSwipe, { leaveStyle, leaveTimeout, stackTransform } from '../../hooks/useSwipe'
 import DigCard from './DigCard'
+import useSwipeHint from './useSwipeHint'
 
 const VISIBLE = 3
 
@@ -72,6 +73,7 @@ export default function DigDeck({ cards, index, leaving, onLeft, onSwipe, picked
     const deckRef = useRef(null)
     const front = cards[index]
     const swipe = useSwipe(deckRef, { onSwipe, cardKey: front ? cardKey(front) : null })
+    useSwipeHint(deckRef)
     const stack = [
         ...leaving.map((leave) => ({ card: leave.card, position: leave.position, leave })),
         ...cards.slice(index, index + VISIBLE).map((card, depth) => ({ card, position: index + depth, depth })),

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { CoverArt } from '../ui'
 import { largeCover } from './largeCover'
+import { SWIPE_GUIDE } from './useSwipeHint'
 
 const MAX_COVERS = 3
 
@@ -14,10 +15,10 @@ function recentCovers(saved) {
     return slots
 }
 
-// 위 줄 왼쪽 한 자리(높이 32px 안). 담은 곡이 있으면 곡 수와 작은 커버, 터치 기기에서 첫 판단 전이면 미는 방향, 그 밖에는 조건 이름.
+// 위 줄 왼쪽 한 자리(높이 32px 안). 담은 곡이 있으면 곡 수와 작은 커버, 터치 기기나 휴대폰 폭에서 첫 판단 전이면 미는 방향, 그 밖에는 조건 이름.
 // 담김·되돌림은 화면의 낭독 안내가 이미 읽으므로 여기에는 라이브 영역을 두지 않음
 export default function DigDeckStatus({ modeLabel, untouched, saved }) {
-    const touch = useMediaQuery('(pointer: coarse)')
+    const guide = useMediaQuery(SWIPE_GUIDE)
 
     if (saved.length > 0) {
         return (
@@ -33,7 +34,7 @@ export default function DigDeckStatus({ modeLabel, untouched, saved }) {
             </div>
         )
     }
-    if (touch && untouched) {
+    if (guide && untouched) {
         return (
             <p className="flex min-w-0 items-center gap-1.5 overflow-x-clip whitespace-nowrap">
                 <span className="sr-only">{modeLabel}</span>

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlayerContext } from '../../context/playerState'
+import { setMediaMatches, setReducedMotion } from '../../test/browserMocks'
 import DigDeck from './DigDeck'
+import { SWIPE_GUIDE } from './useSwipeHint'
 
 const cards = Array.from({ length: 6 }, (_, index) => ({
     source: 'CHART',
@@ -136,5 +138,81 @@ describe('DigDeck', () => {
         const covers = [0, 1, 2].map((index) => wrapper(index).querySelector('img'))
         expect(covers.map((img) => img.getAttribute('loading'))).toEqual(['eager', 'eager', 'lazy'])
         expect(covers.map((img) => img.classList.contains('shadow-none'))).toEqual([false, false, true])
+    })
+
+    describe('밀기 안내', () => {
+        const HINT_KEY = 'wavespace_dig_swipe_hint'
+        const open = () => {
+            const view = setup({ index: 0, leaving: [] }, playing(0, 0))
+            return { ...view, hinting: () => view.container.querySelector('.mb-dig-deck').hasAttribute('data-hint') }
+        }
+
+        beforeEach(() => {
+            vi.useFakeTimers()
+            setMediaMatches(SWIPE_GUIDE, true)
+        })
+
+        it('처음 보는 기기에서 0.6초 뒤 한 번 움직이고, 앞 카드의 움직임이 끝나면 멈춤', () => {
+            const { hinting, wrapper } = open()
+            vi.advanceTimersByTime(599)
+            expect(hinting()).toBe(false)
+            expect(localStorage.getItem(HINT_KEY)).toBeNull()
+            vi.advanceTimersByTime(1)
+            expect(hinting()).toBe(true)
+            expect(localStorage.getItem(HINT_KEY)).toBe('1')
+
+            // 라벨·뒤 카드의 끝은 지나침
+            fireEvent.animationEnd(wrapper(0).querySelector('[data-stamp="left"]'))
+            fireEvent.animationEnd(wrapper(1))
+            expect(hinting()).toBe(true)
+            fireEvent.animationEnd(wrapper(0))
+            expect(hinting()).toBe(false)
+        })
+
+        it('한 번 본 기기에서는 다시 나오지 않음', () => {
+            localStorage.setItem(HINT_KEY, '1')
+            const { hinting } = open()
+            vi.advanceTimersByTime(1000)
+            expect(hinting()).toBe(false)
+        })
+
+        it.each([
+            ['화면을 누르면', () => fireEvent.pointerDown(document.body)],
+            ['키를 치면', () => fireEvent.keyDown(document.body, { key: 'ArrowRight' })],
+        ])('움직이는 중에 %s 바로 멈추고 카드에 쓴 값을 남기지 않음', (_, act) => {
+            const { hinting, wrapper } = open()
+            vi.advanceTimersByTime(600)
+            act()
+            expect(hinting()).toBe(false)
+            expect(wrapper(0).style.transform).toBe('')
+            expect(wrapper(0).style.transition).toBe('')
+        })
+
+        it('움직이기 전에 조작하면 이번에는 나오지 않고 다음 디깅에서 나옴', () => {
+            const { hinting } = open()
+            fireEvent.pointerDown(document.body)
+            vi.advanceTimersByTime(1000)
+            expect(hinting()).toBe(false)
+            expect(localStorage.getItem(HINT_KEY)).toBeNull()
+        })
+
+        it('데스크톱 폭의 마우스 화면과 움직임 줄이기 설정에서는 나오지 않고 기록도 남기지 않음', () => {
+            setMediaMatches(SWIPE_GUIDE, false)
+            const desktop = open()
+            setMediaMatches(SWIPE_GUIDE, true)
+            setReducedMotion(true)
+            const reduced = open()
+            vi.advanceTimersByTime(1000)
+            expect([desktop.hinting(), reduced.hinting()]).toEqual([false, false])
+            expect(localStorage.getItem(HINT_KEY)).toBeNull()
+        })
+
+        it('기록을 남길 수 없으면 디깅마다 되풀이되지 않도록 보여 주지 않음', () => {
+            const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('저장 불가') })
+            const { hinting } = open()
+            vi.advanceTimersByTime(1000)
+            expect(hinting()).toBe(false)
+            write.mockRestore()
+        })
     })
 })

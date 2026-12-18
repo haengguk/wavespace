@@ -6,6 +6,7 @@ import { IDLE_PROGRESS, PlayerContext } from '../../context/playerState'
 import { setMediaMatches } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
 import DigSession from './DigSession'
+import { SWIPE_GUIDE } from './useSwipeHint'
 import { clearFeedback } from './feedbackQueue'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -307,8 +308,8 @@ describe('DigSession', () => {
             expect(held.defaultPrevented).toBe(true)
         })
 
-        it('터치 기기는 첫 판단 전에 미는 방향을 알리고, 담은 곡이 없으면 조건 이름, 담으면 곡 수와 최근 커버 세 장', async () => {
-            setMediaMatches('(pointer: coarse)', true)
+        it('터치 기기와 휴대폰 폭은 첫 판단 전에 미는 방향을 알리고, 담은 곡이 없으면 조건 이름, 담으면 곡 수와 최근 커버 세 장', async () => {
+            setMediaMatches(SWIPE_GUIDE, true)
             const { container } = await start(['하나', '둘', '셋', '넷', '다섯', '여섯'])
             const covers = () => [...container.querySelectorAll('.mb-dig-kept img')].map((img) => img.getAttribute('src').match(/test\/(\d)/)[1])
             expect(screen.getByText('밀어서 넘기기 · 담기')).toBeInTheDocument()

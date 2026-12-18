@@ -26,6 +26,7 @@ import { clearDigResume, digResumePath, readDigResume, saveDigResume } from './d
 import { afterFeedback, queueFeedback, withdrawFeedback } from './feedbackQueue'
 import { weeklyItems, weeklyReadyLine, weeklyResumed } from './weeklyDig'
 import { focusOnMount } from './focusOnMount'
+import { SWIPE_GUIDE } from './useSwipeHint'
 
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
@@ -89,7 +90,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const player = usePlayer()
     const { play, stopHidden } = player
     const toast = useToast()
-    const touch = useMediaQuery('(pointer: coarse)')
+    const swipeGuide = useMediaQuery(SWIPE_GUIDE)
 
     // 이 조건으로 하던 판. 새로 받기로 하면(load) 비움
     const [kept, setKept] = useState(() => {
@@ -615,7 +616,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                     <>
                         {/* 조건 도구가 펼쳐져도 시작 단추가 한 화면에 들도록 설명은 단추 아래 */}
                         <p>
-                            {touch
+                            {swipeGuide
                                 ? '한 곡씩 30초 듣습니다. 카드를 왼쪽으로 밀면 넘기고, 오른쪽으로 밀면 담습니다.'
                                 : '한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.'}
                         </p>

@@ -1418,6 +1418,32 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 .mb-dig-stamp { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
 .mb-dig-deck[data-dragging] .mb-dig-stamp { transition: none; }
+/* 첫 디깅에서 한 번 보여 주는 밀기 안내(useSwipeHint). 직접 끌 때와 같은 기울기·라벨로 오른쪽 담기, 왼쪽 넘기기를 거쳐 제자리.
+   40px은 라벨이 또렷하면서 카드가 화면 밖으로 크게 나가지 않는 거리 */
+.mb-dig-deck[data-hint] .mb-dig-card { --hint-ms: 1800ms; --hint-ease: cubic-bezier(0.35, 0, 0.35, 1); }
+.mb-dig-deck[data-hint] [data-front] { animation: mb-dig-hint-card var(--hint-ms) var(--hint-ease) both; }
+.mb-dig-deck[data-hint] [data-depth='1'] { --depth: 1; animation: mb-dig-hint-back var(--hint-ms) var(--hint-ease) both; }
+.mb-dig-deck[data-hint] [data-depth='2'] { --depth: 2; animation: mb-dig-hint-back var(--hint-ms) var(--hint-ease) both; }
+.mb-dig-deck[data-hint] [data-front] [data-stamp='right'] { animation: mb-dig-hint-right var(--hint-ms) linear both; }
+.mb-dig-deck[data-hint] [data-front] [data-stamp='left'] { animation: mb-dig-hint-left var(--hint-ms) linear both; }
+@keyframes mb-dig-hint-card {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20%, 36% { transform: translateX(40px) rotate(2.8deg); }
+  64%, 80% { transform: translateX(-40px) rotate(-2.8deg); }
+}
+/* 뒤 카드 자리는 useSwipe의 stackTransform과 같은 식. 앞 카드가 40px 밀린 만큼(0.37칸) 앞으로 */
+@keyframes mb-dig-hint-back {
+  0%, 50%, 100% { transform: translateY(calc(var(--dig-stack) * var(--depth))) scale(calc(1 - 0.05 * var(--depth))); }
+  20%, 36%, 64%, 80% { transform: translateY(calc(var(--dig-stack) * (var(--depth) - 0.37))) scale(calc(1 - 0.05 * (var(--depth) - 0.37))); }
+}
+@keyframes mb-dig-hint-right {
+  0%, 6%, 47%, 100% { opacity: 0; }
+  18%, 37% { opacity: 1; }
+}
+@keyframes mb-dig-hint-left {
+  0%, 53%, 92%, 100% { opacity: 0; }
+  62%, 81% { opacity: 1; }
+}
 /* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서
    놓은 속도를 이어받은 시간과 곡선(--leave-ms·--leave-ease)으로 출발. 끄느라 쓴 위치가 지워지며 생기는 전환은 끔 */
 .mb-dig-leave {
