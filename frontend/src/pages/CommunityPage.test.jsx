@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { clearListSnapshots } from '../hooks/useListSnapshot'
 import { shake } from '../utils/kick'
@@ -40,18 +40,23 @@ describe('CommunityPage 피드', () => {
         answer()
     })
 
-    it('최신 탭으로 시작하고 인기 탭을 누르면 인기순으로 다시 받음', async () => {
+    it('최신순으로 시작하고 인기를 누르면 맨 위에서 인기순으로 다시 받음', async () => {
         const { events } = renderPage()
         await itemOf('출근길에 우연히 나왔는데 그대로 한 시간을 반복했습니다.')
 
-        expect(screen.getByRole('tab', { name: '최신' })).toHaveAttribute('aria-selected', 'true')
+        const sort = screen.getByRole('tablist', { name: '게시글 정렬' })
+        expect(within(sort).getByRole('tab', { name: '최신' })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByRole('tabpanel', { name: '최신' })).toBeInTheDocument()
         expect(api.get).toHaveBeenCalledWith('/api/board?sort=createdAt,desc', expect.objectContaining({ params: { page: 0, size: 20 } }))
-        await events.click(screen.getByRole('tab', { name: '인기' }))
+        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+        await events.click(within(sort).getByRole('tab', { name: '인기' }))
 
         await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/board?sort=likeCount,desc&sort=createdAt,desc', expect.anything()))
+        expect(scrollTo).toHaveBeenCalledWith(0, 0)
+        scrollTo.mockRestore()
     })
 
-    it('정렬 알약은 화살표로도 바꾸고, 고른 정렬은 다시 들어와도 유지', async () => {
+    it('정렬은 화살표로도 바꾸고, 고른 정렬은 다시 들어와도 유지', async () => {
         const { events, unmount } = renderPage()
         await itemOf('출근길에 우연히 나왔는데 그대로 한 시간을 반복했습니다.')
 
@@ -98,7 +103,7 @@ describe('CommunityPage 피드', () => {
         const { events } = renderPage()
         const item = await itemOf('둘째 줄', { exact: false })
 
-        await events.click(within(item).getByRole('button', { name: '더 보기' }))
+        await events.click(within(item).getByRole('button', { name: '게시글 메뉴' }))
         await events.click(screen.getByRole('menuitem', { name: '수정' }))
         const title = within(item).getByRole('textbox', { name: '제목' })
         expect(title).toHaveValue('본문 첫 줄이 제목')
@@ -117,13 +122,82 @@ describe('CommunityPage 피드', () => {
         expect(api.put).toHaveBeenCalledWith('/api/board/502', { title: '새 제목', content: '본문 첫 줄이 제목\n둘째 줄' })
         expect(await screen.findByRole('heading', { name: '새 제목' })).toBeInTheDocument()
 
-        await events.click(within(item).getByRole('button', { name: '더 보기' }))
+        await events.click(within(item).getByRole('button', { name: '게시글 메뉴' }))
         await events.click(screen.getByRole('menuitem', { name: '삭제' }))
         expect(api.delete).not.toHaveBeenCalled()
         await events.click(within(item).getByRole('button', { name: '삭제' }))
 
         expect(api.delete).toHaveBeenCalledWith('/api/board/502')
         await waitFor(() => expect(screen.queryByText('고친 본문')).toBeNull())
+    })
+})
+
+describe('CommunityPage 스레드 모양', () => {
+    beforeEach(() => {
+        sessionStorage.clear()
+        clearListSnapshots()
+        api.get.mockReset()
+        answer()
+    })
+
+    it('댓글이 있는 글에만 아바타 아래로 이어지는 선을 그림', async () => {
+        renderPage()
+        const withReplies = await itemOf("Can't Stop")
+        const alone = screen.getByRole('heading', { name: '본문 첫 줄이 제목' }).closest('article')
+
+        expect(withReplies.firstElementChild.lastElementChild).toHaveClass('flex-1')
+        expect(alone.firstElementChild.children).toHaveLength(1)
+    })
+
+    it('첨부 곡의 미리듣기는 멈춰 있을 때도 검정', async () => {
+        renderPage()
+        const item = await itemOf("Can't Stop")
+
+        expect(within(item).getByRole('button', { name: "Can't Stop 미리듣기" })).toHaveClass('bg-mb-accent')
+    })
+})
+
+describe('CommunityPage 오른쪽 칸', () => {
+    const MENTIONED = [{ songId: 6, itunesTrackId: 1525933490, title: 'Wonderwall', artist: 'Oasis', imageUrl: null, authorCount: 3, postCount: 4 }]
+    const POPULAR = [{ id: 8, itunesTrackId: 1065973699, title: 'Yellow', artist: 'Coldplay', imageUrl: null }]
+    const answerSidebar = (mentioned) => api.get.mockImplementation((url) => {
+        if (url.startsWith('/api/board/popular-songs')) return mentioned instanceof Error ? Promise.reject(mentioned) : Promise.resolve({ data: mentioned })
+        if (url.startsWith('/api/songs/popular')) return Promise.resolve({ data: POPULAR })
+        return Promise.resolve({ data: { content: url.startsWith('/api/board') ? POSTS : [], last: true } })
+    })
+
+    beforeEach(() => {
+        sessionStorage.clear()
+        clearListSnapshots()
+        api.get.mockReset()
+        const list = window.matchMedia
+        vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query === '(min-width: 1024px)' ? { ...list(query), matches: true, addEventListener: () => {}, removeEventListener: () => {} } : list(query)))
+    })
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('최근 30일에 많이 언급된 곡과 글 수를 보이고, 인기 곡은 받지 않음', async () => {
+        answerSidebar(MENTIONED)
+        renderPage()
+        const aside = await screen.findByRole('complementary', { name: '커뮤니티 둘러보기' })
+
+        expect(await within(aside).findByRole('heading', { name: '요즘 많이 언급된 곡' })).toBeInTheDocument()
+        expect(within(aside).getByText('최근 30일')).toBeInTheDocument()
+        expect(within(aside).getByRole('link', { name: 'Wonderwall' })).toHaveAttribute('href', '/songs/1525933490')
+        expect(within(aside).getByText('글 4')).toBeInTheDocument()
+        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/songs/popular'))).toBe(false)
+    })
+
+    it.each([
+        ['비어 있으면', []],
+        ['불러오지 못하면', new Error('Network Error')],
+    ])('많이 언급된 곡이 %s 지금 인기 곡으로 채움', async (_, mentioned) => {
+        answerSidebar(mentioned)
+        renderPage()
+
+        expect(await screen.findByRole('heading', { name: '지금 인기 곡' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Yellow' })).toHaveAttribute('href', '/songs/1065973699')
+        expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings')
+        expect(screen.queryByRole('heading', { name: '요즘 많이 언급된 곡' })).toBeNull()
     })
 })
 

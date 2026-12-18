@@ -39,7 +39,7 @@ export const pointerFocusProps = {
     },
 }
 
-// 대화상자용. 캡처 단계라 창을 쓰는 쪽이 넘긴 onKeyDown·onPointerDown을 덮지 않고 함께 실행.
+// 대화상자와 입력 면용. 캡처 단계라 쓰는 쪽이 넘긴 onKeyDown·onPointerDown을 덮지 않고 함께 실행.
 // 눌러도 단추에 초점을 주지 않는 Safari에서는 초점이 잠깐 창 밖으로 빠지므로 세그먼트와 달리 blur에는 표식 유지
 export const dialogPointerFocusProps = {
     onPointerDownCapture: pointerFocusProps.onPointerDown,
@@ -47,3 +47,6 @@ export const dialogPointerFocusProps = {
         if (!isTyping(event)) pointerFocusProps.onKeyDown(event)
     },
 }
+
+// 그 자리에서 열리는 편집 폼용. 눌러서 연 폼은 처음 옮겨 준 초점에도 테두리 없음. 열릴 때 한 번만 정하도록 useState 초기값으로 사용
+export const openedPointerFocusProps = () => ({ ...dialogPointerFocusProps, 'data-pointer-focus': openedByPointer() ? '' : undefined })

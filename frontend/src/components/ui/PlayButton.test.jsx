@@ -21,6 +21,13 @@ describe('PlayButton', () => {
         expect(screen.getByRole('button', { name: '다른 곡 미리듣기' }).querySelector('.animate-spin')).toBeNull()
     })
 
+    it('solid는 멈춰 있을 때도 검정, 기본은 회색', () => {
+        render(<><PlayButton solid aria-label="첨부 곡" /><PlayButton aria-label="다른 곡" /></>)
+
+        expect(screen.getByRole('button', { name: '첨부 곡' })).toHaveClass('bg-mb-accent')
+        expect(screen.getByRole('button', { name: '다른 곡' })).toHaveClass('bg-mb-surface-2')
+    })
+
     it('소리가 나오면 파형', () => {
         renderButtons(false)
 

@@ -8,6 +8,7 @@ import NowPlayingBars from './NowPlayingBars'
 // variant "pill": 곡·앨범 히어로 메타데이터 아래 알약형 미리듣기 버튼(가상 44px 터치 높이)
 // variant "cover": 목록 커버(44px) 위를 덮는 단추. 마우스는 줄(.group)에 올리거나 초점·재생 중일 때 반투명 검정 막과 함께,
 //   터치 기기는 커버를 가리지 않도록 막 없이 작은 원만 늘 보임. 초점은 막이 없는 흰 커버에서도 보이도록 흰 선 바깥에 검정 선을 겹침
+// solid: 멈춰 있을 때도 검정(커뮤니티 첨부 곡)
 // 이름(미리듣기↔일시정지)이 재생 상태를 알리므로 aria-pressed는 쓰지 않음. 플레이어 바 재생 단추와 같은 방식, 상태 이중 낭독 방지
 // data-playing은 바깥에서 재생 중인 단추를 골라 숨기지 않도록 하는 표식
 export default function PlayButton({
@@ -17,6 +18,7 @@ export default function PlayButton({
     disabled = false,
     ariaDisabled = false,
     variant = 'subtle',
+    solid = false,
     label,
     onClick,
     onPointerEnter,
@@ -30,7 +32,7 @@ export default function PlayButton({
     const cover = variant === 'cover'
     const round = variant === 'round'
     // 경계선 없이 채움만. 재생 중은 검정, 플레이어에 올라 멈춘 곡은 한 단계 진한 채움
-    const tone = playing
+    const tone = playing || solid
         ? 'bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover'
         : loaded
             ? 'bg-mb-surface-3 text-mb-text hover:bg-mb-accent hover:text-mb-accent-ink'

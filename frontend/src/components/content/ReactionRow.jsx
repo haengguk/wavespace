@@ -41,10 +41,10 @@ function ShareButton({ url }) {
 
 // 리뷰·커뮤니티 목록이 함께 쓰는 반응 줄: 좋아요 · 댓글 · 링크 복사. 단추 안쪽 여백만큼 왼쪽으로 당겨 아이콘을 위 글과 같은 선에 맞춤.
 // url은 글의 상세 주소
-export default function ReactionRow({ url, likeCount, liked, commentCount, onToggleLike }) {
+export default function ReactionRow({ url, likeCount, liked, commentCount, onToggleLike, className = 'mt-3' }) {
     const comments = commentCount || 0
     return (
-        <div className="-ml-2.5 mt-3 flex items-center gap-1">
+        <div className={`-ml-2.5 flex items-center gap-1 ${className}`}>
             <LikeButton quiet label="좋아요" count={likeCount} liked={liked} onClick={onToggleLike} />
             <Link to={`${url}#comments`} aria-label={`댓글 ${comments}개 보기`} className={`${REACTION_QUIET} text-mb-text-2`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
