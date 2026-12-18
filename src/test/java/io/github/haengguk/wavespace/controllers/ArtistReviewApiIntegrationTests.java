@@ -304,7 +304,6 @@ class ArtistReviewApiIntegrationTests {
         // (4 + 8) / 2 / 2 = 3.0
         assertThat(target.get("averageRating").asDouble()).isEqualTo(3.0);
         assertThat(detail.get("comment").asText()).isEqualTo("바뀐 생각");
-        assertThat(detail.get("listening").isNull()).isTrue();
 
         authorized(put("/api/reviews/{id}", reviewId), bobToken, """
                 {"rating":5}

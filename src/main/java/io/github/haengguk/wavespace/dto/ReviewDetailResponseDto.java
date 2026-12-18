@@ -8,7 +8,6 @@ import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.User;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 // 리뷰 고유 주소 화면용 응답. 곡·앨범·아티스트 리뷰를 같은 모양의 target으로 내려 줌
@@ -23,10 +22,10 @@ public record ReviewDetailResponseDto(
         int commentCount,
         boolean liked,
         Author author,
-        Target target,
-        Listening listening) {
+        Target target) {
 
-    public record Author(Long id, String username, String avatarPath) {
+    // followedByMe는 조회한 회원이 작성자를 팔로우하는지. 비로그인·본인·탈퇴 회원이면 false
+    public record Author(Long id, String username, String avatarPath, boolean followedByMe) {
     }
 
     // 곡 리뷰일 때만 songId가 채워짐. itunesId는 곡은 트랙 ID, 앨범은 컬렉션 ID, 아티스트는 아티스트 ID
@@ -45,25 +44,22 @@ public record ReviewDetailResponseDto(
             ArtistBannerDto artistBanner) {
     }
 
-    // 작성자가 이 대상을 들은 기록의 수와 마지막 날짜. 기록이 없으면 응답의 listening 자체가 null
-    public record Listening(long count, LocalDate lastListenedOn) {
-    }
-
     // 아티스트는 집계를 저장하지 않으므로 호출자가 센 평가 수·평균을 받음. 곡·앨범 리뷰에서는 쓰지 않음
     public record SubjectStats(int reviewCount, double averageRating) {
     }
 
     // artistImage·artistBanner는 아티스트 리뷰일 때 응답에 쓸 사진과 배경. 고르는 규칙은 ArtistMediaResolver
-    public static ReviewDetailResponseDto from(Review review, boolean liked, Listening listening,
+    public static ReviewDetailResponseDto from(Review review, boolean liked, boolean followedByMe,
             SubjectStats artistStats, ArtistImageDto artistImage, ArtistBannerDto artistBanner) {
         return new ReviewDetailResponseDto(review.getId(), review.getRating(), review.getHeadline(),
                 review.getComment(),
                 review.getCreatedAt(), review.getUpdatedAt(), review.getLikeCount(), review.getCommentCount(), liked,
-                authorOf(review.getUser()), targetOf(review, artistStats, artistImage, artistBanner), listening);
+                authorOf(review.getUser(), followedByMe), targetOf(review, artistStats, artistImage, artistBanner));
     }
 
-    private static Author authorOf(User user) {
-        return user == null ? null : new Author(user.getId(), user.getDisplayName(), user.getAvatarPath());
+    private static Author authorOf(User user, boolean followedByMe) {
+        return user == null ? null
+                : new Author(user.getId(), user.getDisplayName(), user.getAvatarPath(), followedByMe);
     }
 
     private static Target targetOf(Review review, SubjectStats artistStats, ArtistImageDto artistImage,

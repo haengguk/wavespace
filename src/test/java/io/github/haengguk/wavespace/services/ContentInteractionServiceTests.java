@@ -19,6 +19,7 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ActivityRepository;
 import io.github.haengguk.wavespace.repositories.AlbumRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
+import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.ListenStats;
@@ -118,7 +119,7 @@ class ContentInteractionServiceTests {
                 mock(ListenService.class), mock(ReviewBrowseRepository.class), mock(ArtistRepository.class),
                 mock(ItunesArtistResolver.class), FIXED_CLOCK, new ReviewTrendingProperties(7, 2),
                 new ArtistMediaResolver(new FanartProperties("", "", null, null, 0, null, null, null)),
-                mock(ArtistDigTrackOnDemandService.class));
+                mock(ArtistDigTrackOnDemandService.class), mock(FollowRepository.class));
         postService = new PostService(postRepository, songService, postLikeRepository, userRepository, transactionTemplate,
                 activityRepository, mock(NotificationService.class), mock(SongRepository.class), Clock.systemDefaultZone(), 30);
         postCommentService = new PostCommentService(postRepository, postCommentRepository, postCommentLikeRepository,
