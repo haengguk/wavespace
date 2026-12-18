@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
 import { FeedSkeleton } from '../components/home/FeedList'
@@ -55,7 +55,10 @@ export default function Dashboard() {
     // 머리 색과 첫 화면을 함께 정하므로 여기서 받음
     const dig = useWeeklySummary(user?.id)
     const popularSongs = useApiData(POPULAR_SONGS_URL)
-    const popular = { state: popularSongs.state, songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId) }
+    const popular = useMemo(() => ({
+        state: popularSongs.state,
+        songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId),
+    }), [popularSongs.state, popularSongs.data])
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
     const profileUserId = user?.id ?? me.data?.id ?? null
     const profile = useApiData(profileUserId ? `/api/users/${profileUserId}` : null)

@@ -23,6 +23,7 @@ function mockApi() {
         if (url === '/api/users/7') return Promise.resolve({ data: { id: 7, followingCount: 0 } })
         if (url === DIG_URL) return Promise.resolve({ data: { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 9, songs: [{ itunesTrackId: 1, title: 'Ditto', artist: 'NewJeans', imageUrl: null }] } })
         if (url === POPULAR_URL) return Promise.resolve({ data: { content: [{ itunesTrackId: 11, title: '인기 곡', artist: '가수', imageUrl: null, averageRating: 4.4, reviewCount: 8 }] } })
+        if (url.startsWith('/api/music/previews')) return Promise.resolve({ data: [] })
         if (url.startsWith('/api/feed')) return Promise.resolve({ data: { items: [], nextCursor: null } })
         return Promise.resolve({ data: { content: [] } })
     })

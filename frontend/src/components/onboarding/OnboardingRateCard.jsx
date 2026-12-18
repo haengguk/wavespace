@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Star, X } from 'lucide-react'
 import { formatRating } from '../../utils/rating'
-import { CoverArt, ErrorNotice, PlayButton, RatingInput } from '../ui'
+import { CoverArt, CoverPlay, ErrorNotice, RatingInput } from '../ui'
 
 // item: { trackId, title, artist, imageUrl }, entry: { reviewId, rating } | undefined, preview: useSongPreview 결과(미리듣기가 없는 곡은 null)
 export default function OnboardingRateCard({ item, entry, preview, starSize = 28, busy, error, onRate, onClear, onOpenReview }) {
@@ -46,18 +46,7 @@ export default function OnboardingRateCard({ item, entry, preview, starSize = 28
                         {formatRating(rating)}
                     </span>
                 )}
-                {/* 평가 창을 여는 커버 단추와 겹쳐 넣지 않고 형제로. 마우스는 커버에 올리거나 초점·재생 중일 때, 터치 기기는 늘 보임 */}
-                {preview && (
-                    <span className={`absolute bottom-2 right-2 rounded-full bg-mb-surface transition-opacity duration-150 group-hover:opacity-100 has-[:focus-visible]:opacity-100 ${preview.playing ? '' : '[@media(hover:hover)_and_(pointer:fine)]:opacity-0'}`}>
-                        <PlayButton
-                            playing={preview.playing}
-                            loaded={preview.loaded}
-                            onClick={preview.toggle}
-                            aria-label={preview.playing ? `${item.title} 미리듣기 일시정지` : `${item.title} 미리듣기`}
-                            className="shadow-sm ring-1 ring-black/10"
-                        />
-                    </span>
-                )}
+                {preview && <CoverPlay preview={preview} title={item.title} className="absolute bottom-2 right-2" />}
             </div>
             <p className="mt-2 truncate text-title font-semibold text-mb-text">{item.title}</p>
             <p className="truncate text-sm text-mb-text-2">{item.artist}</p>
