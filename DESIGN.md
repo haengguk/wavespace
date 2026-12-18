@@ -253,7 +253,7 @@ Spacing: xs 8px, sm 12px, md 16px, lg 24px, gutter 40px, section 56px
 Radius: thumb 6px, cover 10px, row 10px, tooltip 8px, segment 8px, segment-track 10px, field 12px, dialog 16px, tile 18px, pill 9999px
 North Star: "커버가 칠한 머리, 조용한 본문"
 Rules:
-- The Two Layers Rule. 커버가 있는 화면은 상단 막대까지 감싸는 커버 색 머리 + 흰 무채색 본문으로 짠다. 커버가 없는 화면은 흰 머리(24px 제목). 둘은 직선으로 나뉘고 그라데이션으로 섞지 않는다. 이미 고른 이미지가 우선이다. 아티스트 배경 사진이 있으면 사진 띠, 리스트 R2 배너가 있으면 배너 + 흰 머리를 쓰고, 없을 때만 색 머리를 쓴다. 프로필은 최애 4선 1번 곡 색 머리.
+- The Two Layers Rule. 커버가 있는 화면은 상단 막대까지 감싸는 커버 색 머리 + 흰 무채색 본문으로 짠다. 커버가 없는 화면은 흰 머리(24px 제목). 둘은 직선으로 나뉘고 그라데이션으로 섞지 않는다. 이미 고른 이미지가 우선이다. 아티스트 배경 사진이 있으면 사진 띠, 리스트 R2 배너가 있으면 배너 + 흰 머리를 쓰고, 없을 때만 색 머리를 쓴다. 프로필은 최애 4선 1번 곡 색 머리, 리뷰 화면은 맨 위에 크게 싣는 리뷰의 커버 색 머리.
 - The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 관리 콘솔은 The Admin Console Rule, 떠 있는 하단 막대는 The Dock Glass Rule).
 - The Muted Cover Rule. 커버 대표색을 원색 그대로 칠하지 않는다. OKLCH 밝기 `L' = clamp(L − 0.08, 0.30, 0.70)`, 채도 `C' = min(C × 0.75, 0.12)`, 색상 유지(노랑 `#fdc903` → 머스타드 `#bc9a39`).
 - The Contrast Flip Rule. 머리 글자·아이콘·버튼은 머리 면 명도에 따라 검정 `#111111` 또는 흰색 중 대비가 큰 쪽을 쓰고 4.5:1 이상을 지킨다. 둘 다 못 미치면 면 밝기를 내린다.
