@@ -68,6 +68,10 @@ describe('Cloudflare Pages 보안 헤더', () => {
         hosts.forEach((host) => expect(policy['connect-src'].split(' ')).toContain(host))
     })
 
+    it('음악 검색이 브라우저에서 바로 물어보는 iTunes 주소가 connect-src에 있음', () => {
+        expect(policyOf('Content-Security-Policy-Report-Only')['connect-src'].split(' ')).toContain('https://itunes.apple.com')
+    })
+
     it('Pages가 끼워 넣는 방문 통계 스크립트의 호스트가 두 정책의 script-src에 있고, 결과를 보낼 우리 주소가 connect-src에 있음', () => {
         for (const name of ['Content-Security-Policy', 'Content-Security-Policy-Report-Only']) {
             expect(policyOf(name)['script-src'].split(' ')).toContain('https://static.cloudflareinsights.com')
