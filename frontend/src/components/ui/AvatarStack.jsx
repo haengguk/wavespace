@@ -1,31 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import api from '../../api/axios'
-import { useAuth } from '../../context/authState'
 import { isCanceled } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
 import Avatar from './Avatar'
+import UserLink from './UserLink'
 
+// 탈퇴한 사람이 맨 앞이어도 대표를 찾을 수 있게 몇 명 더 받음
 const SIZE = 5
 
-const uniqueReviewers = (reviews) => {
-    const seen = new Set()
-    return reviews
-        .filter((review) => {
-            const key = review.userId ?? `name:${review.username}`
-            if (seen.has(key)) return false
-            seen.add(key)
-            return true
-        })
-        .map((review) => ({ userId: review.userId, username: review.username || WITHDRAWN_NAME, avatarPath: review.avatarPath }))
-}
+const latestMember = (reviews) => reviews.find((review) => review.userId && review.username && review.username !== WITHDRAWN_NAME) ?? null
 
-// 곡·앨범을 평가한 최근 회원을 겹쳐 보여 줌. 별점만 남긴 평가도 포함이라 글 리뷰만 보이는 리뷰 탭으로 잇지 않음. 평가가 없으면 줄 자체를 그리지 않음.
-// reviewsUrl은 곡·앨범의 리뷰 목록 주소(쿼리 없이)
+const Count = ({ value }) => <b className="font-semibold tabular-nums text-mb-text">{value.toLocaleString()}</b>
+
+// 곡·앨범을 가장 최근에 평가한 회원 한 명과 나머지 인원. 별점만 남긴 평가도 포함이라 글 리뷰만 보이는 리뷰 탭으로 잇지 않음.
+// 평가가 없으면 줄 자체를 그리지 않음. reviewsUrl은 곡·앨범의 리뷰 목록 주소(쿼리 없이, 기본 정렬이 최신순)
 export default function AvatarStack({ reviewsUrl, refreshKey, className = '' }) {
-    const { user } = useAuth()
-    const [data, setData] = useState({ reviewsUrl: null, people: [], total: 0 })
+    const [data, setData] = useState({ reviewsUrl: null, person: null, total: 0 })
 
     useEffect(() => {
         if (!reviewsUrl) return undefined
@@ -35,7 +26,7 @@ export default function AvatarStack({ reviewsUrl, refreshKey, className = '' }) 
                 if (controller.signal.aborted) return
                 setData({
                     reviewsUrl,
-                    people: uniqueReviewers(response.data.content || []),
+                    person: latestMember(response.data.content || []),
                     total: response.data.totalElements ?? 0,
                 })
             })
@@ -45,38 +36,30 @@ export default function AvatarStack({ reviewsUrl, refreshKey, className = '' }) 
         return () => controller.abort()
     }, [reviewsUrl, refreshKey])
 
-    if (data.reviewsUrl !== reviewsUrl || data.people.length === 0) return null
+    const { person, total } = data
+    if (data.reviewsUrl !== reviewsUrl || total === 0) return null
 
-    const rest = Math.max(0, data.total - data.people.length)
+    if (!person) {
+        return <p className={`text-sm text-mb-text-2 ${className}`}><Count value={total} />명이 평가했습니다</p>
+    }
+
+    const rest = Math.max(0, total - 1)
 
     return (
-        // 칸이 좁으면 이름표와 얼굴 사이에서만 줄을 바꾸고, 얼굴과 '외 N명'은 한 묶음으로 유지
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
-            <span className="shrink-0 text-sm text-mb-text-2">평가한 사람</span>
-            <div className="flex items-center gap-3">
-                <ul className="flex items-center">
-                    {data.people.map((person, index) => {
-                        const linked = person.userId && person.username !== WITHDRAWN_NAME
-                        const to = user?.username === person.username ? '/profile' : `/users/${person.userId}`
-                        const face = <Avatar name={person.username} path={person.avatarPath} size={28} className="ring-2 ring-mb-bg" />
-                        return (
-                            <li key={person.userId ?? `${person.username}-${index}`} className={`mb-stack-item relative ${index > 0 ? '-ml-2 [@media(pointer:coarse)]:-ml-1' : ''}`}>
-                                {linked ? (
-                                    <Link to={to} aria-label={`${person.username} 프로필`} className="block rounded-full">{face}</Link>
-                                ) : (
-                                    <span role="img" aria-label={person.username} className="block">{face}</span>
-                                )}
-                                <span
-                                    aria-hidden="true"
-                                    className="mb-stack-tip pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 h-6 -translate-x-1/2 whitespace-nowrap rounded-md bg-mb-text px-2 text-sm leading-6 text-white"
-                                >
-                                    {person.username}
-                                </span>
-                            </li>
-                        )
-                    })}
-                </ul>
-                {rest > 0 && <span className="whitespace-nowrap text-sm text-mb-text-2">외 {rest}명</span>}
+        <div className={`flex items-center gap-2 text-sm text-mb-text-2 ${className}`}>
+            <UserLink decorative userId={person.userId} username={person.username} className="shrink-0 rounded-full">
+                <Avatar name={person.username} path={person.avatarPath} size={24} />
+            </UserLink>
+            {/* 좁은 화면은 한 줄로 두고 긴 이름만 말줄임. md부터는 평균 아래 200px 칸이라 이름 자리가 남지 않으므로 어절 단위로 줄바꿈 */}
+            <div className="flex min-w-0 md:block md:break-keep md:[overflow-wrap:anywhere]">
+                <span className="mb-hit-box min-w-0 truncate md:m-0 md:overflow-visible md:whitespace-normal md:p-0">
+                    <UserLink userId={person.userId} username={person.username} className="mb-hit font-semibold text-mb-text hover:underline">
+                        {person.username}
+                    </UserLink>
+                </span>
+                <span className="shrink-0">
+                    님{rest > 0 ? <> 외 <Count value={rest} />명이</> : '이'} 평가했습니다
+                </span>
             </div>
         </div>
     )

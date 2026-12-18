@@ -727,20 +727,6 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-preview { animation: mb-preview-in var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
 .mb-preview[data-placement='top'] { animation-name: mb-preview-in-up; }
 
-/* 아바타 스택: 가리킨 아바타 3px, 이웃 1px 올라가고 이름 툴팁이 뜬다 */
-.mb-stack-item { transition: transform var(--mb-dur-3) var(--mb-ease-standard); }
-.mb-stack-tip { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
-.mb-stack-item:has(:focus-visible) { z-index: 1; transform: translateY(-3px); }
-.mb-stack-item:has(:focus-visible) .mb-stack-tip { opacity: 1; }
-.mb-stack-item:has(:focus-visible) + .mb-stack-item,
-.mb-stack-item:has(+ .mb-stack-item :focus-visible) { transform: translateY(-1px); }
-@media (hover: hover) {
-  .mb-stack-item:hover { z-index: 1; transform: translateY(-3px); }
-  .mb-stack-item:hover .mb-stack-tip { opacity: 1; }
-  .mb-stack-item:hover + .mb-stack-item,
-  .mb-stack-item:has(+ .mb-stack-item:hover) { transform: translateY(-1px); }
-}
-
 /* 더 보기 화살표:링크나 버튼에 올리거나 포커스하면 2px 오른쪽으로 */
 .mb-more-arrow { transition: transform var(--mb-dur-2) var(--mb-ease-standard); }
 @media (hover: hover) {
@@ -1347,9 +1333,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-range::-webkit-slider-thumb { transition: none; }
   .mb-range::-moz-range-thumb { transition: none; }
   .mb-preview, .mb-preview[data-placement='top'] { animation: mb-step-fade var(--mb-dur-2) linear both; }
-  .mb-stack-item { transition: none; }
-  .mb-stack-item, .mb-stack-item:hover, .mb-stack-item:hover + .mb-stack-item, .mb-stack-item:has(+ .mb-stack-item:hover),
-  .mb-stack-item:has(:focus-visible), .mb-stack-item:has(:focus-visible) + .mb-stack-item, .mb-stack-item:has(+ .mb-stack-item :focus-visible) { transform: none; }
   .mb-tab-indicator[data-dir], .mb-seg-indicator[data-dir], .mb-nav-thumb { transition: none; }
   .mb-toast { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-toast[data-closing] { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
