@@ -62,7 +62,7 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         vi.unstubAllGlobals()
     })
 
-    it('좁은 화면은 머리의 디깅을 한 줄로 두고, 오른쪽 목록은 화면에 가까워지기 전까지 요청하지 않음', async () => {
+    it('좁은 화면은 머리의 디깅을 낮은 카드로 두고, 오른쪽 목록은 화면에 가까워지기 전까지 요청하지 않음', async () => {
         const observers = stubObserver()
         renderWithProviders(<Dashboard />, { user: USER })
 

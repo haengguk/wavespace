@@ -51,48 +51,58 @@ function digView({ state, data }) {
     }
 }
 
-const largeCover = (url) => url?.replace('100x100', '400x400')
+const sizedCover = (url, size) => url?.replace('100x100', `${size}x${size}`)
 
-function CoverFan({ songs }) {
+function CoverFan({ songs, size = 400 }) {
     return (
         <div aria-hidden="true" className="relative aspect-square w-full">
             {songs.slice(1, 3).map((song, index) => (
                 <CoverArt
                     key={song.itunesTrackId}
-                    src={largeCover(song.imageUrl)}
+                    src={sizedCover(song.imageUrl, size)}
                     shadow=""
                     className={`absolute inset-0 w-full ${FAN_BACK[index]}`}
                 />
             )).reverse()}
-            <CoverArt src={largeCover(songs[0].imageUrl)} priority shadow="mb-cover-lift-head" className="absolute inset-0 w-full" />
+            <CoverArt src={sizedCover(songs[0].imageUrl, size)} priority shadow="mb-cover-lift-head" className="absolute inset-0 w-full" />
         </div>
     )
 }
 
-// lg 미만은 첫 화면에 인기 곡이 걸리도록 한 줄로 줄임. 주 단추는 위의 '바로 평가하기' 하나라 여기는 옆 칸과 같은 선 단추
+// lg 미만은 낮은 카드. 주소창이 보이는 작은 폰에서도 첫 화면에 인기 곡이 걸리도록 높이를 104px로 묶음.
+// 주 단추는 위의 '바로 평가하기' 하나라 여기는 옆 칸과 같은 선 단추이고, 카드 전체가 링크라 이름은 낭독기에만
 function DigRow({ view }) {
     return (
         <section aria-labelledby="home-dig">
             <h2 id="home-dig" className="sr-only">{view.title}</h2>
             <Link
                 to={view.to}
-                className="mb-tap grid max-w-[520px] grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-mb-on-cover-hover p-2.5 hover:bg-mb-surface-3"
+                className="mb-tap grid min-h-[104px] max-w-[520px] grid-cols-[80px_minmax(0,1fr)_44px] items-center gap-3.5 rounded-2xl bg-mb-on-cover-hover p-4 hover:bg-mb-surface-3"
             >
                 {view.songs[0] ? (
-                    <CoverArt src={view.songs[0].imageUrl?.replace('100x100', '200x200')} alt="" size={48} priority />
+                    <span className="block w-[72px]"><CoverFan songs={view.songs} size={200} /></span>
                 ) : (
-                    <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-md bg-mb-on-cover-hover"><Disc3 className="h-6 w-6" /></span>
+                    <span aria-hidden="true" className="grid h-[72px] w-[72px] place-items-center rounded-[10px] bg-mb-on-cover-hover"><Disc3 className="h-8 w-8" /></span>
                 )}
                 <span className="min-w-0">
-                    <span className="block truncate text-title font-bold">{view.rowTitle}</span>
-                    <span className="block truncate text-sm text-mb-text-2">{view.rowText}</span>
+                    <span className="block truncate text-body font-bold">{view.rowTitle}</span>
+                    <span className="line-clamp-2 text-balance text-sm text-[color:var(--mb-on-cover-2-fill)]">{view.rowText}</span>
+                    {view.total > 0 && <Progress view={view} className="mt-2" />}
                 </span>
-                <span className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-mb-on-cover shadow-[inset_0_0_0_1.5px_var(--mb-on-cover-line)]">
-                    <Play className="h-3.5 w-3.5 fill-current max-[379px]:hidden" aria-hidden="true" />
-                    {view.rowAction ?? view.action}
+                <span className="grid h-11 w-11 place-items-center rounded-full text-mb-on-cover shadow-[inset_0_0_0_1.5px_var(--mb-on-cover-line)]">
+                    <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+                    <span className="sr-only">{view.rowAction ?? view.action}</span>
                 </span>
             </Link>
         </section>
+    )
+}
+
+function Progress({ view, className = '' }) {
+    return (
+        <div aria-hidden="true" className={`h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--mb-on-cover)_22%,transparent)] ${className}`}>
+            <div className="h-full rounded-full bg-mb-on-cover" style={{ width: `${(view.heard / view.total) * 100}%` }} />
+        </div>
     )
 }
 
@@ -105,11 +115,7 @@ function DigCard({ view }) {
                 <h2 id="home-dig" className="text-stat font-extrabold tracking-[-0.02em]">{view.title}</h2>
                 <p className="mt-1 text-body text-mb-on-cover-2">{view.text}</p>
                 {view.detail && <p className="text-body text-mb-on-cover-2">{view.detail}</p>}
-                {view.total > 0 && (
-                    <div aria-hidden="true" className="mt-3.5 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--mb-on-cover)_22%,transparent)]">
-                        <div className="h-full rounded-full bg-mb-on-cover" style={{ width: `${(view.heard / view.total) * 100}%` }} />
-                    </div>
-                )}
+                {view.total > 0 && <Progress view={view} className="mt-3.5" />}
                 {view.next && (
                     <p className="mt-4 text-sm text-mb-on-cover-2">
                         다음 곡
@@ -125,10 +131,10 @@ function DigCard({ view }) {
     )
 }
 
-// 홈 머리의 이번 주 디깅. 읽는 동안 한 줄짜리는 같은 높이의 빈 줄, 옆 칸은 왼쪽 글이 높이를 정하므로 빈칸
+// 홈 머리의 이번 주 디깅. 읽는 동안 낮은 카드는 같은 높이의 빈 카드, 옆 칸은 왼쪽 글이 높이를 정하므로 빈칸
 export default function HomeDig({ summary, compact }) {
     if (summary.state === 'loading') {
-        return <div aria-busy="true" className={compact ? 'h-[68px] max-w-[520px] rounded-2xl bg-mb-on-cover-hover' : undefined} />
+        return <div aria-busy="true" className={compact ? 'h-[104px] max-w-[520px] rounded-2xl bg-mb-on-cover-hover' : undefined} />
     }
     const view = digView(summary)
     return compact ? <DigRow view={view} /> : <DigCard view={view} />

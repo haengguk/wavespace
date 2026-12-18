@@ -51,14 +51,25 @@ describe('HomeDig', () => {
         expect(within(dig).getByRole('link', { name: '디깅 시작' })).toHaveAttribute('href', '/dig')
     })
 
-    it('좁은 화면은 다음 곡과 남은 수를 담은 줄 전체가 링크 하나', () => {
-        renderDig(READY, { compact: true })
+    it('좁은 화면은 다음 곡, 남은 수, 진행 막대를 담은 카드 전체가 링크 하나', () => {
+        const { container } = renderDig(READY, { compact: true })
 
         const link = within(section('이번 주 디깅')).getByRole('link')
         expect(link).toHaveAttribute('href', '/dig/weekly')
         expect(link).toHaveTextContent('Ditto · NewJeans')
         expect(link).toHaveTextContent('이번 주 디깅 · 9곡 남음')
         expect(link).toHaveTextContent('이어서 듣기')
+        expect(container.querySelector('[style*="width: 40%"]')).not.toBeNull()
+        // 커버 세 장 부채꼴. 주소가 없는 한 장은 기본 그림
+        expect(container.querySelectorAll('img')).toHaveLength(2)
+    })
+
+    it('좁은 화면은 읽는 동안 받은 뒤와 같은 높이로 자리를 잡아 아래가 밀리지 않음', () => {
+        const loading = renderDig(null, { state: 'loading', compact: true })
+        expect(loading.container.querySelector('[aria-busy="true"]')).toHaveClass('h-[104px]')
+        loading.unmount()
+        renderDig(READY, { compact: true })
+        expect(screen.getByRole('link')).toHaveClass('min-h-[104px]')
     })
 
     it.each([
