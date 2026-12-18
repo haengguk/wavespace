@@ -239,6 +239,26 @@ describe('PostDetailPage 글 수정 취소', () => {
         expect(screen.getByRole('heading', { level: 1, name: '원래 제목' })).toBeInTheDocument()
     })
 
+    it('곡만 빼도 고친 것으로 보고, 저장하면 곡을 뺀 글로 바뀜', async () => {
+        const withSong = { ...POST, songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490 }
+        answerWith(withSong)
+        api.put.mockReset()
+        api.put.mockResolvedValue({ data: POST })
+        const { events } = renderPage()
+
+        await openMenu(events, '수정')
+        expect(screen.getByRole('button', { name: '곡 바꾸기' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '첨부한 곡 빼기' }))
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('heading', { name: '고친 내용을 버리시겠습니까?' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '계속 수정' }))
+        await events.click(screen.getByRole('button', { name: '저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/board/3', { title: POST.title, content: POST.content, removeSong: true })
+        expect(await screen.findByRole('heading', { level: 1, name: '원래 제목' })).toBeInTheDocument()
+        expect(screen.queryByText('Wonderwall')).toBeNull()
+    })
+
     it('고친 내용이 없으면 확인 없이 바로 수정을 닫음', async () => {
         const { events } = renderPage()
 

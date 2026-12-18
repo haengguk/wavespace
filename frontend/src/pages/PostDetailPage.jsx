@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import api from '../api/axios'
@@ -13,6 +14,9 @@ import { REACTION } from '../components/content/reactionClass'
 import ReportDialog from '../components/content/ReportDialog'
 import UnsavedDialog from '../components/content/UnsavedDialog'
 import MusicEmbed from '../components/community/MusicEmbed'
+import { isSameSong, songChange, songFromPost, songSource } from '../components/community/songAttachment'
+import SongAttachButton from '../components/community/SongAttachButton'
+import SongPicker from '../components/community/SongPicker'
 import FollowButton from '../components/follow/FollowButton'
 import { Avatar, BackButton, Button, EmptyState, ErrorNotice, OverflowMenu, Skeleton, UserLink } from '../components/ui'
 import { CANVAS_FIELD_CLASS } from '../components/ui/fieldClass'
@@ -63,12 +67,17 @@ export default function PostDetailPage() {
     const [discardAsk, setDiscardAsk] = useState(false)
     const [editTitle, setEditTitle] = useState('')
     const [editContent, setEditContent] = useState('')
+    // 수정을 시작할 때의 곡과 지금 고른 곡
+    const [attachedSong, setAttachedSong] = useState(null)
+    const [editSong, setEditSong] = useState(null)
+    const [pickerOpen, setPickerOpen] = useState(false)
+    const editContentRef = useRef(null)
     const [postActionLoading, setPostActionLoading] = useState(false)
     const [confirmPostDelete, setConfirmPostDelete] = useState(false)
     const [reporting, setReporting] = useState(false)
     const menuButtonRef = useRef(null)
     const [postError, setPostError] = useState('')
-    const editDirty = isEditingPost && Boolean(post) && (editTitle !== (post.title || '') || editContent !== (post.content || ''))
+    const editDirty = isEditingPost && Boolean(post) && (editTitle !== (post.title || '') || editContent !== (post.content || '') || !isSameSong(attachedSong, editSong))
     const { pending: unsavedPending, confirmLeave, stay } = useUnsavedGuard(editDirty)
 
     const goLogin = () => navigate('/login', { state: { from: location } })
@@ -125,6 +134,9 @@ export default function PostDetailPage() {
     const startPostEdit = () => {
         setEditTitle(post.title)
         setEditContent(post.content)
+        const song = songFromPost(post)
+        setAttachedSong(song)
+        setEditSong(song)
         setConfirmPostDelete(false)
         setPostError('')
         setEditFocusProps(openedPointerFocusProps())
@@ -154,6 +166,7 @@ export default function PostDetailPage() {
             const res = await api.put(`/api/board/${postId}`, {
                 title: editTitle.trim(),
                 content: editContent.trim(),
+                ...songChange(attachedSong, editSong),
             })
             setPost(res.data)
             setIsEditingPost(false)
@@ -164,6 +177,15 @@ export default function PostDetailPage() {
         } finally {
             setPostActionLoading(false)
         }
+    }
+
+    const pickEditSong = (picked) => {
+        // 곡 찾기 창이 사라진 뒤에야 바깥 입력칸이 초점을 받음
+        flushSync(() => {
+            setEditSong(picked)
+            setPickerOpen(false)
+        })
+        editContentRef.current?.focus({ preventScroll: true })
     }
 
     const handleDeletePost = async () => {
@@ -257,6 +279,7 @@ export default function PostDetailPage() {
                         <div aria-hidden="true" className="mx-2 mt-0.5 h-px bg-mb-border" />
                         <label htmlFor="edit-content" className="sr-only">본문</label>
                         <textarea
+                            ref={editContentRef}
                             id="edit-content"
                             value={editContent}
                             onChange={(e) => setEditContent(e.target.value)}
@@ -264,12 +287,22 @@ export default function PostDetailPage() {
                             className={`${CANVAS_FIELD_CLASS} mt-1 max-h-[60dvh] min-h-40 resize-none py-2 text-base leading-[1.7] [field-sizing:content]`}
                             required
                         />
+                        {editSong && (
+                            <MusicEmbed
+                                source={songSource(editSong)}
+                                onRemove={() => { setEditSong(null); editContentRef.current?.focus({ preventScroll: true }) }}
+                                className="mx-2 mt-2"
+                            />
+                        )}
                         <ErrorNotice className="mx-2 mt-2">{postError}</ErrorNotice>
-                        <div className="mt-3 flex items-center justify-end gap-1.5 px-2 pb-1">
-                            <Button variant="ghost" size="sm" onClick={cancelPostEdit} disabled={postActionLoading}>취소</Button>
-                            <Button type="submit" size="sm" loading={postActionLoading} disabled={!editTitle.trim() || !editContent.trim()} className="px-4">
-                                {postActionLoading ? '저장 중' : '저장'}
-                            </Button>
+                        <div className="mt-3 flex items-center justify-between gap-2 px-2 pb-1">
+                            <SongAttachButton song={editSong} onClick={() => setPickerOpen(true)} />
+                            <div className="flex items-center gap-1.5">
+                                <Button variant="ghost" size="sm" onClick={cancelPostEdit} disabled={postActionLoading}>취소</Button>
+                                <Button type="submit" size="sm" loading={postActionLoading} disabled={!editTitle.trim() || !editContent.trim()} className="px-4">
+                                    {postActionLoading ? '저장 중' : '저장'}
+                                </Button>
+                            </div>
                         </div>
                     </form>
                 ) : (
@@ -355,6 +388,7 @@ export default function PostDetailPage() {
                 count={post.commentCount}
                 onChanged={fetchPost}
             />
+            {pickerOpen && <SongPicker song={editSong} onPick={pickEditSong} onClose={() => setPickerOpen(false)} />}
             {reporting && <ReportDialog targetType="POST" targetId={post.id} onClose={() => setReporting(false)} />}
             {unsavedPending && <UnsavedDialog onStay={stay} onLeave={confirmLeave} />}
             {discardAsk && (

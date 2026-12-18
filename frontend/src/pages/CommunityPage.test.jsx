@@ -213,6 +213,68 @@ describe('CommunityPage 오른쪽 칸', () => {
     })
 })
 
+describe('CommunityPage 글 수정의 첨부 곡', () => {
+    const MINE = { ...POSTS[0], userId: ME.id, username: ME.username }
+    const SONG = { trackId: 1440843974, trackName: 'Hotline Bling', artistName: 'Drake', artworkUrl100: null }
+
+    beforeEach(() => {
+        sessionStorage.clear()
+        clearListSnapshots()
+        api.get.mockReset()
+        api.put.mockReset()
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url.startsWith('/api/board') ? { content: [MINE], last: true } : url === '/api/music/search' ? [SONG] : { content: [] },
+        }))
+    })
+
+    const openEdit = async (events) => {
+        const item = await itemOf("Can't Stop")
+        await events.click(within(item).getByRole('button', { name: '게시글 메뉴' }))
+        await events.click(screen.getByRole('menuitem', { name: '수정' }))
+        return item
+    }
+
+    it('곡을 빼고 저장하면 곡 없는 글이 됨', async () => {
+        api.put.mockResolvedValue({ data: { ...MINE, songTitle: null, songArtist: null, songItunesTrackId: null } })
+        const { events } = renderPage()
+        const item = await openEdit(events)
+
+        await events.click(within(item).getByRole('button', { name: '첨부한 곡 빼기' }))
+        expect(within(item).getByRole('button', { name: '곡 첨부' })).toBeInTheDocument()
+        await events.click(within(item).getByRole('button', { name: '저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/board/501', { title: MINE.title, content: MINE.content, removeSong: true })
+        await waitFor(() => expect(within(item).queryByRole('button', { name: '저장' })).toBeNull())
+        expect(within(item).queryByText("Can't Stop")).toBeNull()
+    })
+
+    it('다른 곡으로 바꾸면 그 곡을 함께 보내고, 고른 뒤 본문으로 초점을 옮김', async () => {
+        api.put.mockResolvedValue({ data: { ...MINE, songTitle: SONG.trackName, songArtist: SONG.artistName, songItunesTrackId: SONG.trackId } })
+        const { events } = renderPage()
+        const item = await openEdit(events)
+
+        await events.click(within(item).getByRole('button', { name: '곡 바꾸기' }))
+        await events.type(screen.getByRole('textbox', { name: '곡 검색' }), 'hotline')
+        await events.click(await screen.findByRole('button', { name: /Hotline Bling/ }))
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(within(item).getByRole('textbox', { name: '본문' })).toHaveFocus()
+        await events.click(within(item).getByRole('button', { name: '저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/board/501', expect.objectContaining({ itunesTrackId: SONG.trackId, songTitle: SONG.trackName }))
+        expect(await within(item).findByRole('link', { name: 'Hotline Bling' })).toHaveAttribute('href', `/songs/${SONG.trackId}`)
+    })
+
+    it('곡을 건드리지 않으면 곡 필드를 보내지 않음', async () => {
+        api.put.mockResolvedValue({ data: MINE })
+        const { events } = renderPage()
+        const item = await openEdit(events)
+
+        await events.click(within(item).getByRole('button', { name: '저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/board/501', { title: MINE.title, content: MINE.content })
+    })
+})
+
 describe('CommunityPage 인라인 글쓰기', () => {
     beforeEach(() => {
         sessionStorage.clear()

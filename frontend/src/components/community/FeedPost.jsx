@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
@@ -17,6 +18,9 @@ import { Avatar, Button, ErrorNotice, ExpandableComment, OverflowMenu, Skeleton,
 import { CANVAS_FIELD_CLASS } from '../ui/fieldClass'
 import { openedPointerFocusProps } from '../ui/pointerFocus'
 import MusicEmbed from './MusicEmbed'
+import { songChange, songFromPost, songSource } from './songAttachment'
+import SongAttachButton from './SongAttachButton'
+import SongPicker from './SongPicker'
 import { shake } from '../../utils/kick'
 
 const HOT_POST_SCORE = 10
@@ -24,10 +28,14 @@ const HOT_POST_SCORE = 10
 function EditForm({ post, onSaved, onCancel }) {
     const [title, setTitle] = useState(post.title || '')
     const [content, setContent] = useState(post.content || '')
+    const [attached] = useState(() => songFromPost(post))
+    const [song, setSong] = useState(attached)
+    const [pickerOpen, setPickerOpen] = useState(false)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
     const [titleMissing, setTitleMissing] = useState(false)
     const titleRef = useRef(null)
+    const contentRef = useRef(null)
     const [pointerFocus] = useState(openedPointerFocusProps)
 
     const save = async (event) => {
@@ -42,7 +50,7 @@ function EditForm({ post, onSaved, onCancel }) {
         setSaving(true)
         setError('')
         try {
-            const response = await api.put(`/api/board/${post.id}`, { title: title.trim(), content: content.trim() })
+            const response = await api.put(`/api/board/${post.id}`, { title: title.trim(), content: content.trim(), ...songChange(attached, song) })
             onSaved(response.data)
         } catch (err) {
             logError(err)
@@ -51,36 +59,59 @@ function EditForm({ post, onSaved, onCancel }) {
         }
     }
 
+    const pick = (picked) => {
+        // 곡 찾기 창이 사라진 뒤에야 바깥 입력칸이 초점을 받음
+        flushSync(() => {
+            setSong(picked)
+            setPickerOpen(false)
+        })
+        contentRef.current?.focus({ preventScroll: true })
+    }
+
     return (
-        <form onSubmit={save} {...pointerFocus} className="-mx-2 mt-1">
-            <label htmlFor={`edit-title-${post.id}`} className="sr-only">제목</label>
-            <input
-                ref={titleRef}
-                id={`edit-title-${post.id}`}
-                value={title}
-                onChange={(e) => { setTitle(e.target.value); setTitleMissing(false) }}
-                maxLength={255}
-                placeholder={titleMissing ? '제목을 입력해 주세요' : '제목'}
-                aria-invalid={titleMissing || undefined}
-                aria-describedby={titleMissing ? `edit-title-error-${post.id}` : undefined}
-                className={`${CANVAS_FIELD_CLASS} py-2 text-base font-bold ${titleMissing ? 'placeholder:!text-mb-danger' : ''}`}
-            />
-            {titleMissing && <p id={`edit-title-error-${post.id}`} role="alert" className="sr-only">제목을 입력해 주세요.</p>}
-            <div aria-hidden="true" className="mx-2 h-px bg-mb-border" />
-            <label htmlFor={`edit-content-${post.id}`} className="sr-only">본문</label>
-            <textarea
-                id={`edit-content-${post.id}`}
-                autoFocus
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className={`${CANVAS_FIELD_CLASS} mt-1 max-h-[50dvh] min-h-24 resize-none py-2 text-base leading-[1.65] [field-sizing:content] md:text-body`}
-            />
-            <ErrorNotice className="mx-2 mt-2">{error}</ErrorNotice>
-            <div className="mt-3 flex items-center justify-end gap-1.5 px-2 pb-1.5">
-                <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>취소</Button>
-                <Button type="submit" size="sm" loading={saving} disabled={!content.trim()} className="px-4">{saving ? '저장 중' : '저장'}</Button>
-            </div>
-        </form>
+        <>
+            <form onSubmit={save} {...pointerFocus} className="-mx-2 mt-1">
+                <label htmlFor={`edit-title-${post.id}`} className="sr-only">제목</label>
+                <input
+                    ref={titleRef}
+                    id={`edit-title-${post.id}`}
+                    value={title}
+                    onChange={(e) => { setTitle(e.target.value); setTitleMissing(false) }}
+                    maxLength={255}
+                    placeholder={titleMissing ? '제목을 입력해 주세요' : '제목'}
+                    aria-invalid={titleMissing || undefined}
+                    aria-describedby={titleMissing ? `edit-title-error-${post.id}` : undefined}
+                    className={`${CANVAS_FIELD_CLASS} py-2 text-base font-bold ${titleMissing ? 'placeholder:!text-mb-danger' : ''}`}
+                />
+                {titleMissing && <p id={`edit-title-error-${post.id}`} role="alert" className="sr-only">제목을 입력해 주세요.</p>}
+                <div aria-hidden="true" className="mx-2 h-px bg-mb-border" />
+                <label htmlFor={`edit-content-${post.id}`} className="sr-only">본문</label>
+                <textarea
+                    ref={contentRef}
+                    id={`edit-content-${post.id}`}
+                    autoFocus
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    className={`${CANVAS_FIELD_CLASS} mt-1 max-h-[50dvh] min-h-24 resize-none py-2 text-base leading-[1.65] [field-sizing:content] md:text-body`}
+                />
+                {song && (
+                    <MusicEmbed
+                        source={songSource(song)}
+                        onRemove={() => { setSong(null); contentRef.current?.focus({ preventScroll: true }) }}
+                        className="mx-2 mt-2"
+                    />
+                )}
+                <ErrorNotice className="mx-2 mt-2">{error}</ErrorNotice>
+                <div className="mt-3 flex items-center justify-between gap-2 px-2 pb-1.5">
+                    <SongAttachButton song={song} onClick={() => setPickerOpen(true)} />
+                    <div className="flex items-center gap-1.5">
+                        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>취소</Button>
+                        <Button type="submit" size="sm" loading={saving} disabled={!content.trim()} className="px-4">{saving ? '저장 중' : '저장'}</Button>
+                    </div>
+                </div>
+            </form>
+            {pickerOpen && <SongPicker song={song} onPick={pick} onClose={() => setPickerOpen(false)} />}
+        </>
     )
 }
 
