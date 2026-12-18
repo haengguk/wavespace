@@ -38,14 +38,15 @@ export function useCoverHeadState() {
 const DOCK_LINE = 44
 
 // 색 면의 아래 끝(endRef)이 탭바 가운데보다 아래에 있는 동안만 overDock.
-// 위로 한없이 넓힌 판정 구간이라, 멀리 내려갔다가 한 번에 맨 위로 돌아와도 겹침이 반드시 바뀌어 다시 알려 옴
+// 위로 한없이 넓힌 판정 구간이라, 멀리 내려갔다가 한 번에 맨 위로 돌아와도 겹침이 반드시 바뀌어 다시 알려 옴.
+// root를 비우면 다른 출처의 iframe(휴대폰 미리보기 도구) 안에서 rootMargin이 무시돼, 흰 본문에서 거꾸로 어두워짐
 export function useOverDock(owner, endRef) {
     useEffect(() => {
         const end = endRef.current
         if (!end || typeof IntersectionObserver === 'undefined') return undefined
         const observer = new IntersectionObserver(([entry]) => {
             setCoverHead(owner, { overDock: !entry.isIntersecting })
-        }, { rootMargin: `1000000px 0px -${DOCK_LINE}px 0px` })
+        }, { root: document, rootMargin: `1000000px 0px -${DOCK_LINE}px 0px` })
         observer.observe(end)
         return () => observer.disconnect()
     }, [owner, endRef])

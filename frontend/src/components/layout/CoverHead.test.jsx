@@ -41,7 +41,7 @@ describe('CoverHead', () => {
     it('머리 끝이 탭바 가운데보다 아래인 동안은 하단 막대도, 상단 막대보다 아래인 동안은 상단 막대도 머리 위로 알림', () => {
         const observers = []
         vi.stubGlobal('IntersectionObserver', class {
-            constructor(callback, { rootMargin }) { Object.assign(this, { callback, rootMargin }); observers.push(this) }
+            constructor(callback, { root, rootMargin }) { Object.assign(this, { callback, root, rootMargin }); observers.push(this) }
             observe() {}
             disconnect() {}
         })
@@ -50,6 +50,8 @@ describe('CoverHead', () => {
             const { unmount } = render(<CoverHead tone={PHOTO_TONE} aria-label="머리" />)
             const [dock, bar] = ['1000000px 0px -44px 0px', '-64px 0px 1000000px 0px'].map((margin) => observers.find((item) => item.rootMargin === margin))
             expect(state.result.current).toMatchObject({ overHead: true, overDock: false })
+            // 다른 출처의 iframe에서는 root가 문서일 때만 여백이 적용됨
+            expect([dock.root, bar.root]).toEqual([document, document])
 
             act(() => dock.callback([{ isIntersecting: false }]))
             expect(state.result.current.overDock).toBe(true)

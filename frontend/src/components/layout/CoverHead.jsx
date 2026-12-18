@@ -54,7 +54,7 @@ export default function CoverHead({ cover, tone: fixedTone, underBar = false, cl
         // 아래로 한없이 넓힌 판정 구간. 머리 끝이 화면보다 아래인 짧은 화면에서 한 번에 맨 위로 돌아와도 다시 알려 옴
         const observer = new IntersectionObserver(([entry]) => {
             setCoverHead(owner, { overHead: entry.isIntersecting })
-        }, { rootMargin: `-${BAR_HEIGHT}px 0px 1000000px 0px` })
+        }, { root: document, rootMargin: `-${BAR_HEIGHT}px 0px 1000000px 0px` })
         observer.observe(end)
         return () => observer.disconnect()
     }, [owner])
