@@ -6,7 +6,8 @@ import ConcertCard from './ConcertCard'
 import SetlistRow from './SetlistRow'
 import { KopisCredit, SetlistFmCredit } from './SourceCredit'
 
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4'
+// lg부터 오른쪽 320px 칸이 생겨 본문이 좁아지므로 네 칸은 xl부터
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 xl:grid-cols-4'
 
 // setlist.fm은 한 번에 20개. 더 보기로 받은 페이지는 묶음째 이어 붙임
 function useArtistSetlists(artistName, artistId) {

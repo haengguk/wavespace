@@ -4,30 +4,41 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import useSwipe, {
     dragAxis,
     labelOpacity,
+    leaveMotion,
     releaseVelocity,
+    stackTransform,
     swipeDirection,
     swipeRotation,
     swipeThreshold,
 } from './useSwipe'
 
-function Harness({ onSwipe, onInnerClick = () => {} }) {
+function Harness({ onSwipe, onInnerClick = () => {}, cardKey = 'a' }) {
     const rootRef = useRef(null)
-    const handlers = useSwipe(rootRef, { onSwipe })
+    const handlers = useSwipe(rootRef, { onSwipe, cardKey })
     return (
         <div ref={rootRef} data-testid="root">
             <div data-testid="card" {...handlers}>
                 <p onClick={onInnerClick}>카드 본문</p>
                 <button type="button">재생</button>
+                <span data-stamp="right">담기</span>
+                <span data-stamp="left">넘기기</span>
             </div>
+            <div data-testid="back" data-depth="1" style={{ transform: stackTransform(1) }} />
         </div>
     )
 }
 
 const setup = (onSwipe = vi.fn(() => true), props = {}) => {
-    render(<Harness onSwipe={onSwipe} {...props} />)
+    const { rerender } = render(<Harness onSwipe={onSwipe} {...props} />)
     const card = screen.getByTestId('card')
     card.getBoundingClientRect = () => ({ width: 360, height: 500, top: 0, left: 0, right: 360, bottom: 500, x: 0, y: 0 })
-    return { card, root: screen.getByTestId('root'), onSwipe }
+    return {
+        card,
+        root: screen.getByTestId('root'),
+        back: screen.getByTestId('back'),
+        onSwipe,
+        changeCard: (cardKey) => rerender(<Harness onSwipe={onSwipe} {...props} cardKey={cardKey} />),
+    }
 }
 
 const nextFrame = () => new Promise((resolve) => { window.requestAnimationFrame(resolve) })
@@ -71,13 +82,51 @@ describe('스와이프 판정', () => {
         expect(releaseVelocity([{ x: 0, t: 0 }])).toBe(0)
     })
 
-    it('회전은 ±12도까지, 라벨은 진행률 0.25부터 나타남', () => {
+    it('회전은 ±12도까지, 라벨은 진행률 0.15부터 나타남', () => {
         expect(swipeRotation(100)).toBeCloseTo(7)
         expect(swipeRotation(500)).toBe(12)
         expect(swipeRotation(-500)).toBe(-12)
-        expect(labelOpacity(0.2)).toBe(0)
-        expect(labelOpacity(0.625)).toBeCloseTo(0.5)
+        expect(labelOpacity(0.15)).toBe(0)
+        expect(labelOpacity(0.575)).toBeCloseTo(0.5)
         expect(labelOpacity(1)).toBe(1)
+    })
+})
+
+describe('퇴장 시간과 곡선', () => {
+    // 첫 조절점의 기울기가 출발 속도, 시간은 남은 거리(카드 폭의 140% - 끈 거리) 기준
+    const startSpeed = ({ x, width }, { duration, easing }) => {
+        const [x1, y1] = easing.match(/[\d.]+/g).map(Number)
+        return ((y1 / x1) * (width * 1.4 - Math.abs(x))) / (duration / 1000)
+    }
+
+    it('놓은 속도로 남은 거리를 가는 시간이 범위 안이면 그 속도 그대로 일정하게 감', () => {
+        const release = { x: 130, velocity: 1800, width: 360 }
+        const motion = leaveMotion(release)
+        expect(motion.duration).toBe(Math.round(((360 * 1.4 - 130) / 1800) * 1000))
+        expect(startSpeed(release, motion)).toBeCloseTo(1800, -2)
+    })
+
+    it('시간은 160~260ms로 제한하고, 조금 느리게 놓아도 출발 속도는 손가락과 같음', () => {
+        const release = { x: -130, velocity: -1200, width: 360 }
+        const motion = leaveMotion(release)
+        expect(motion.duration).toBe(260)
+        expect(startSpeed(release, motion)).toBeCloseTo(1200, -2)
+        expect(leaveMotion({ x: 130, velocity: 9000, width: 360 }).duration).toBe(160)
+    })
+
+    it('멈췄다 놓거나 되돌아오며 놓아도 평균의 0.7배로 출발해 멈칫하지 않고, 세게 튕겨도 1.3배를 넘지 않음', () => {
+        const average = (release, motion) => (release.width * 1.4 - Math.abs(release.x)) / (motion.duration / 1000)
+        for (const velocity of [0, -500]) {
+            const release = { x: 130, velocity, width: 360 }
+            const motion = leaveMotion(release)
+            expect(startSpeed(release, motion) / average(release, motion)).toBeCloseTo(0.7, 2)
+        }
+        const flick = { x: 60, velocity: 9000, width: 360 }
+        expect(startSpeed(flick, leaveMotion(flick)) / average(flick, leaveMotion(flick))).toBeCloseTo(1.3, 2)
+    })
+
+    it('카드 폭을 모르면 가장 긴 시간과 일정한 속도', () => {
+        expect(leaveMotion({ x: 130, velocity: 1200, width: 0 })).toEqual({ duration: 260, easing: 'cubic-bezier(0.333, 0.333, 0.667, 0.667)' })
     })
 })
 
@@ -86,8 +135,10 @@ describe('useSwipe', () => {
         vi.useRealTimers()
     })
 
-    it('끄는 동안 위치·회전·라벨을 CSS 변수로 쓰고, 임계 거리를 넘겨 놓으면 그 방향으로 넘김', async () => {
-        const { card, root, onSwipe } = setup()
+    it('끄는 동안 위치·회전·라벨을 해당 요소에만 쓰고, 임계 거리를 넘겨 놓으면 그 방향으로 넘김', async () => {
+        const { card, root, back, onSwipe } = setup()
+        const save = screen.getByText('담기')
+        const skip = screen.getByText('넘기기')
 
         fireEvent.pointerDown(card, { pointerId: 1, clientX: 100, clientY: 100, button: 0, pointerType: 'touch' })
         fireEvent.pointerMove(card, { pointerId: 1, clientX: 112, clientY: 101 })
@@ -95,16 +146,43 @@ describe('useSwipe', () => {
         await nextFrame()
 
         expect(root).toHaveAttribute('data-dragging')
-        expect(root.style.getPropertyValue('--drag-x')).toBe('60px')
-        expect(Number(root.style.getPropertyValue('--drag-save'))).toBeGreaterThan(0)
-        expect(root.style.getPropertyValue('--drag-skip')).toBe('0')
+        expect(card.style.transform).toBe(`translateX(60px) rotate(${swipeRotation(60)}deg)`)
+        expect(back.style.transform).toBe(stackTransform(1 - 60 / 108))
+        expect(Number(save.style.opacity)).toBeCloseTo(labelOpacity(60 / 108))
+        expect(skip.style.opacity).toBe('0')
+        // 묶음에 변수를 쓰면 카드 세 장을 프레임마다 다시 계산
+        expect(root.getAttribute('style')).toBeNull()
 
         fireEvent.pointerMove(card, { pointerId: 1, clientX: 250, clientY: 104 })
         fireEvent.pointerUp(card, { pointerId: 1, clientX: 250, clientY: 104 })
 
-        expect(onSwipe).toHaveBeenCalledWith('right', { x: 150, rotate: swipeRotation(150), label: 1 })
+        expect(onSwipe).toHaveBeenCalledWith('right', {
+            x: 150,
+            rotate: swipeRotation(150),
+            velocity: expect.any(Number),
+            duration: expect.any(Number),
+            easing: expect.stringMatching(/^cubic-bezier\(/),
+        })
         expect(root).not.toHaveAttribute('data-dragging')
-        expect(root.style.getPropertyValue('--drag-x')).toBe('')
+        expect(card.style.transform).toBe('')
+        expect(save.style.opacity).toBe('')
+        expect(back.style.transform).toBe(stackTransform(1))
+    })
+
+    it('끄는 사이 앞 카드가 바뀌면 끌기를 그만두고, 다음 끌기를 막지 않음', async () => {
+        const { card, root, onSwipe, changeCard } = setup()
+        fireEvent.pointerDown(card, { pointerId: 1, clientX: 100, clientY: 100, button: 0 })
+        fireEvent.pointerMove(card, { pointerId: 1, clientX: 160, clientY: 100 })
+        await nextFrame()
+
+        changeCard('b')
+        expect(root).not.toHaveAttribute('data-dragging')
+        expect(card.style.transform).toBe('')
+
+        fireEvent.pointerDown(card, { pointerId: 2, clientX: 100, clientY: 100, button: 0 })
+        fireEvent.pointerMove(card, { pointerId: 2, clientX: 250, clientY: 100 })
+        fireEvent.pointerUp(card, { pointerId: 2, clientX: 250, clientY: 100 })
+        expect(onSwipe).toHaveBeenCalledOnce()
     })
 
     it('천천히 끌어 임계 거리에 못 미치면 넘기지 않고 제자리로 돌아감', () => {
@@ -127,8 +205,8 @@ describe('useSwipe', () => {
         firePointerAt(card, 'pointermove', { pointerId: 1, clientX: 60, clientY: 100 }, 1040)
         firePointerAt(card, 'pointerup', { pointerId: 1, clientX: 60, clientY: 100 }, 1050)
 
-        // 짧게 튕기면 라벨이 다 나타나기 전이라 떠나는 카드도 그 불투명도에서 이어 감
-        expect(onSwipe).toHaveBeenCalledWith('left', expect.objectContaining({ x: -40, label: labelOpacity(40 / 108) }))
+        // 마지막 이동 뒤 놓기까지의 시간도 속도에 들어감
+        expect(onSwipe).toHaveBeenCalledWith('left', expect.objectContaining({ x: -40, velocity: -800 }))
     })
 
     it('세로로 먼저 움직이면 이후 가로로 멀리 끌어도 카드를 잡지 않음', () => {

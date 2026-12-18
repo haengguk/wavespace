@@ -17,6 +17,7 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ActivityRepository;
 import io.github.haengguk.wavespace.repositories.AlbumRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
+import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
 import io.github.haengguk.wavespace.repositories.PostCommentLikeRepository;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -89,14 +91,15 @@ class OwnershipAuthorizationTests {
     @BeforeEach
     void setUp() {
         postService = new PostService(postRepository, songService, postLikeRepository, userRepository, transactionTemplate,
-                activityRepository, mock(NotificationService.class), mock(SongRepository.class), Clock.systemDefaultZone(), 30);
+                activityRepository, mock(NotificationService.class), mock(SongRepository.class), mock(FollowRepository.class),
+                Clock.systemDefaultZone(), 30);
         reviewService = new ReviewService(reviewRepository, songService, reviewLikeRepository, transactionTemplate,
                 userRepository, activityRepository,
                 mock(AlbumService.class), mock(AlbumRepository.class), mock(NotificationService.class),
                 mock(ListenService.class), mock(ReviewBrowseRepository.class), mock(ArtistRepository.class),
                 mock(ItunesArtistResolver.class), Clock.systemDefaultZone(), new ReviewTrendingProperties(7, 2),
                 new ArtistMediaResolver(new FanartProperties("", "", null, null, 0, null, null, null)),
-                mock(ArtistDigTrackOnDemandService.class));
+                mock(ArtistDigTrackOnDemandService.class), mock(FollowRepository.class));
         postCommentService = new PostCommentService(postRepository, postCommentRepository, postCommentLikeRepository,
                 userRepository, mock(NotificationService.class));
     }
@@ -110,6 +113,7 @@ class OwnershipAuthorizationTests {
 
         PostRequestDto request = new PostRequestDto();
         request.setTitle("바꾸려는 제목");
+        runTransactionCallbacks();
         assertThatThrownBy(() -> postService.updatePostById(10L, request, other.getId()))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
@@ -199,6 +203,7 @@ class OwnershipAuthorizationTests {
         request.setTitle("수정한 제목");
         request.setContent("수정한 내용");
         when(postRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(post));
+        runTransactionCallbacks();
 
         PostResponseDto result = postService.updatePostById(10L, request, owner.getId());
 
@@ -282,6 +287,11 @@ class OwnershipAuthorizationTests {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
 
         assertThat(comment.getComment()).isNull();
+    }
+
+    private void runTransactionCallbacks() {
+        when(transactionTemplate.execute(any())).thenAnswer(invocation ->
+                invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
     }
 
     private User user(Long id) {

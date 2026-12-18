@@ -158,6 +158,8 @@ describe('ListDetailPage 더 보기 메뉴와 아래쪽 구성', () => {
         expect(within(others).getAllByRole('listitem')).toHaveLength(1)
         expect(within(others).queryByRole('link', { name: 'me' })).not.toBeInTheDocument()
         const comments = screen.getByRole('region', { name: /^댓글/ })
+        expect(within(comments).getByRole('heading', { name: /^댓글/ })).not.toHaveClass('sr-only')
+        expect(within(comments).getByPlaceholderText('me님에게 댓글 남기기')).toBeInTheDocument()
         expect(comments.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 })
@@ -233,6 +235,18 @@ describe('ListDetailPage 정렬과 필터', () => {
         expect(getLocation().search).toBe('?sort=title')
         expect(screen.getByRole('combobox', { name: '정렬 제목순' })).toHaveFocus()
         expect(screen.queryByText(/개 중/)).toBeNull()
+    })
+
+    it('주소로 바로 들어와 보기 방식과 필터를 바꾼 뒤에도 뒤로는 앱 밖이 아니라 리스트 목록으로 감', async () => {
+        const { events, getLocation } = open()
+
+        await events.click(await screen.findByRole('button', { name: '목록으로 보기' }))
+        await events.click(screen.getByRole('combobox', { name: '발매 연도 전체' }))
+        await events.click(screen.getByRole('option', { name: '2010년대' }))
+        expect(getLocation().search).toBe('?view=rows&year=2010s')
+
+        await events.click(screen.getByRole('button', { name: '리스트' }))
+        expect(getLocation().pathname).toBe('/lists')
     })
 
     it('전체로 되돌리면 주소에서 빠지고, 맞는 항목이 없으면 안내를 보임', async () => {

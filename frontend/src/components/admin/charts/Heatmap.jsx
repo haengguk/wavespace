@@ -10,8 +10,8 @@ import useElementWidth from './useElementWidth'
 const ROW = '1.5rem'
 const GAP = 2
 const TIP_GAP = 4
-// 재방문 표와 같은 농도 단계(adminStats INTENSITY_STEPS) 중 0건은 10%, 나머지는 최댓값의 세 구간에 25·45·70%
-const STEPS = [1, 2, 3, 4]
+// 재방문 표와 같은 농도 단계(adminStats INTENSITY_STEPS). 0건은 색 없는 첫 단계라 값이 있는 칸과 갈리고, 나머지는 최댓값의 세 구간에 진한 세 단계
+const STEPS = [0, 2, 3, 4]
 const levelOf = (value, max) => (value <= 0 || max <= 0 ? 0 : Math.min(3, Math.ceil((value / max) * 3)))
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)

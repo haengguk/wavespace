@@ -159,12 +159,18 @@ public class DigPoolRepository {
     }
 
     // 등록됐지만 대표곡을 모은 적 없는 아티스트. 응답에서 빠졌거나 조회에 실패해 미룬 아티스트는 뒤로
-    public List<UncollectedArtist> findUncollectedArtists() {
+    // 아직 조회한 적 없는 아티스트 중에서는 먼저 모을 하위 장르가 앞
+    public List<UncollectedArtist> findUncollectedArtists(int prioritySubgenreId) {
         return jdbc.query("""
                 SELECT artist.id, artist.itunes_artist_id FROM artists artist
                 WHERE artist.dig_status = 'PENDING'
-                ORDER BY artist.dig_checked_at ASC NULLS FIRST, artist.id
-                """, (rs, row) -> new UncollectedArtist(rs.getLong("id"), rs.getLong("itunes_artist_id")));
+                ORDER BY artist.dig_checked_at ASC NULLS FIRST,
+                         EXISTS (SELECT 1 FROM artist_subgenres subgenre
+                                 WHERE subgenre.itunes_artist_id = artist.itunes_artist_id
+                                   AND subgenre.subgenre_id = :prioritySubgenreId) DESC,
+                         artist.id
+                """, new MapSqlParameterSource("prioritySubgenreId", prioritySubgenreId),
+                (rs, row) -> new UncollectedArtist(rs.getLong("id"), rs.getLong("itunes_artist_id")));
     }
 
     // 곡에서 읽은 하위 장르가 하나도 없는 아티스트의 대표곡 장르 이름

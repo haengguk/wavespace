@@ -34,9 +34,11 @@
 
 .lv-ink-2 { color: var(--lv-ink-2); }
 .lv-btn { background-color: var(--lv-btn); color: var(--lv-btn-ink); }
-.lv-btn:hover { background-color: color-mix(in srgb, var(--lv-btn) 88%, var(--lv-btn-ink)); }
 .lv-fill { background-color: var(--lv-fill); color: var(--lv-ink); }
-.lv-fill:hover { background-color: color-mix(in srgb, var(--lv-fill), var(--lv-ink) 8%); }
+@media (hover: hover) and (pointer: fine) {
+  .lv-btn:hover { background-color: color-mix(in srgb, var(--lv-btn) 88%, var(--lv-btn-ink)); }
+  .lv-fill:hover { background-color: color-mix(in srgb, var(--lv-fill), var(--lv-ink) 8%); }
+}
 
 .lv-focus:focus-visible {
   outline: 2px solid var(--lv-ink, var(--mb-text));
@@ -118,6 +120,14 @@
   pointer-events: none;
 }
 .lv-glow[data-on] { opacity: 1; }
+/* 휴대폰은 무대가 낮고 커버가 가운데를 거의 덮어 광원이 커버 밖으로 덜 나옴. 범위를 넓히고 조금 진하게 */
+@media (max-width: 767px) {
+  .lv-glow {
+    inset: -22% -10% -6%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--lv-glow) 52%, transparent), transparent 100%);
+    filter: blur(28px);
+  }
+}
 
 /* 평점 분포 막대 */
 .lv-bar { transform-origin: 50% 100%; }
@@ -242,6 +252,10 @@
   }
   .lv-reveal[data-media],
   .lv-st[data-media] { transition-duration: 850ms; }
+  /* 세로로 쌓이는 폭은 그림이 늦게 나타나면 화면이 통째로 비어 보이므로 짧게(STACKED_QUERY와 같은 폭) */
+  @media (max-width: 1023px) {
+    .lv-st[data-media] { transition-duration: 500ms; }
+  }
   .lv-reveal:not([data-in]),
   .lv-stagger:not([data-in]) .lv-st,
   .lv-st[data-wait] {
@@ -258,7 +272,9 @@
   .lv-panel[data-dir='next'] { animation: lv-in-next 560ms var(--mb-ease-expressive) both; }
   .lv-panel[data-dir='prev'] { animation: lv-in-prev 560ms var(--mb-ease-expressive) both; }
   .lv-heart svg { transition: transform var(--mb-spring-pop-time) var(--mb-spring-pop); }
-  .lv-heart:hover svg { transform: scale(1.12); }
+  @media (hover: hover) and (pointer: fine) {
+    .lv-heart:hover svg { transform: scale(1.12); }
+  }
   .lv-heart[data-on] svg { animation: lv-pop var(--mb-spring-pop-time) var(--mb-spring-pop); }
 }
 

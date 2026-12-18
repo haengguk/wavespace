@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { setMediaMatches } from '../test/browserMocks'
@@ -10,8 +10,9 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete:
 const USER = { id: 7, username: 'listener', role: 'USER' }
 const DIG_URL = '/api/dig/weekly/summary'
 const POPULAR_URL = '/api/songs/popular?size=6'
-// 오른쪽 줄 목록 3개
+// 오른쪽 줄 목록 4개
 const SIDE_URLS = [
+    '/api/concerts?status=UPCOMING&foreignTour=true&page=0&size=3',
     '/api/lists?sort=popular&size=3',
     '/api/users/me/follow-suggestions?size=3',
     '/api/board?size=4&sort=createdAt,desc',
@@ -23,6 +24,7 @@ function mockApi() {
         if (url === '/api/users/7') return Promise.resolve({ data: { id: 7, followingCount: 0 } })
         if (url === DIG_URL) return Promise.resolve({ data: { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 9, songs: [{ itunesTrackId: 1, title: 'Ditto', artist: 'NewJeans', imageUrl: null }] } })
         if (url === POPULAR_URL) return Promise.resolve({ data: { content: [{ itunesTrackId: 11, title: '인기 곡', artist: '가수', imageUrl: null, averageRating: 4.4, reviewCount: 8 }] } })
+        if (url.startsWith('/api/music/previews')) return Promise.resolve({ data: [] })
         if (url.startsWith('/api/feed')) return Promise.resolve({ data: { items: [], nextCursor: null } })
         return Promise.resolve({ data: { content: [] } })
     })
@@ -62,7 +64,7 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         vi.unstubAllGlobals()
     })
 
-    it('좁은 화면은 머리의 디깅을 한 줄로 두고, 오른쪽 목록은 화면에 가까워지기 전까지 요청하지 않음', async () => {
+    it('좁은 화면은 머리의 디깅을 낮은 카드로 두고, 오른쪽 목록은 화면에 가까워지기 전까지 요청하지 않음', async () => {
         const observers = stubObserver()
         renderWithProviders(<Dashboard />, { user: USER })
 
@@ -130,6 +132,38 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(song.compareDocumentPosition(screen.getByRole('heading', { name: '타임라인' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
         expect(requested().filter((url) => url === POPULAR_URL)).toHaveLength(1)
+    })
+
+    it('햄버거 메뉴를 쓰는 폭에서는 인기 곡 위에 인기 리뷰·커뮤니티·리스트 바로가기를 둠', async () => {
+        renderWithProviders(<Dashboard />, { user: USER })
+
+        const nav = screen.getByRole('navigation', { name: '홈 바로가기' })
+        expect(nav).toHaveClass('lg:hidden')
+        // 리뷰 화면의 기본은 최신순
+        expect(within(nav).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]))
+            .toEqual([['인기 리뷰', '/reviews?order=popular'], ['커뮤니티', '/community'], ['리스트', '/lists']])
+        expect(nav.compareDocumentPosition(await screen.findByRole('heading', { name: '지금 인기 곡' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('인기 곡 → 별점 칸 → 새로 나온 앨범 → 타임라인 순서이고, 별점 칸은 위 선반에 있는 곡을 빼고 권함', async () => {
+        const base = api.get.getMockImplementation()
+        const pick = (id, title) => ({ itunesTrackId: id, title, artist: '가수', genre: 'K-Pop', imageUrl: null })
+        api.get.mockImplementation((url) => {
+            if (url === '/api/users/me') return Promise.resolve({ data: { id: 7, email: 'listener@example.test', emailVerified: true, preferredGenres: ['KPOP', 'ROCK'] } })
+            if (url.startsWith('/api/songs/popular?genres=KPOP,ROCK')) return Promise.resolve({ data: { content: [pick(11, '인기 곡'), pick(12, '권하는 곡')] } })
+            if (url.startsWith('/api/albums/new-releases')) return Promise.resolve({ data: { items: [{ itunesCollectionId: 31, title: '새 앨범 - EP', artist: '가수', releaseDate: '2026-12-10', recordType: 'EP', chartRank: 2 }] } })
+            return base(url)
+        })
+        renderWithProviders(<Dashboard />, { user: USER })
+
+        const rate = await screen.findByRole('radiogroup', { name: '권하는 곡 별점' })
+        const album = await screen.findByRole('link', { name: '새 앨범' })
+        expect(album).toHaveAttribute('href', '/albums/31')
+        const order = [await screen.findByRole('link', { name: '인기 곡' }), rate, album, screen.getByRole('heading', { name: '타임라인' })]
+        order.slice(1).forEach((node, index) => {
+            expect(order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        })
+        expect(screen.getByRole('link', { name: '새로 나온 앨범 모두 보기' })).toHaveAttribute('href', '/new-releases')
     })
 
     it('이메일 안내는 내 정보를 기다리지 않고 세션 값으로 처음부터 자리를 잡고, 받은 값이 다르면 그 값을 따름', async () => {

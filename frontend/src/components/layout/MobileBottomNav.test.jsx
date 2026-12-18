@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import { OPEN_QUICK_REVIEW_EVENT } from '../../utils/quickReview'
+import { FALLBACK_DARK, FALLBACK_LIGHT } from '../../utils/coverTone'
 import { expectsSession } from '../../utils/sessionHint'
 import MobileBottomNav from './MobileBottomNav'
+import { clearCoverHead, setCoverHead } from './coverHeadStore'
 
 vi.mock('../../utils/sessionHint', () => ({ expectsSession: vi.fn(() => false) }))
 
@@ -64,8 +66,53 @@ describe('MobileBottomNav', () => {
         renderWithProviders(<MobileBottomNav />, { route: '/songs' })
         const discover = screen.getByRole('link', { name: '음악' })
         expect(discover).toHaveAttribute('href', '/songs')
-        expect(discover.querySelector('svg.lucide-compass')).not.toBeNull()
-        expect(discover.querySelector('svg.lucide-search')).toBeNull()
+        expect(discover.querySelector('svg[data-icon="compass"]')).not.toBeNull()
+    })
+
+    it('다섯 탭 모두 같은 크기의 채움형 아이콘이고, 평가도 다른 탭과 같은 색을 따름', () => {
+        const { container } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/songs' })
+        const icons = [...container.querySelectorAll('.mb-nav-tab svg')]
+        expect(icons.map((icon) => icon.dataset.icon)).toEqual(['home', 'compass', 'plus', 'dig', 'person'])
+        icons.forEach((icon) => {
+            expect(icon).toHaveAttribute('fill', 'currentColor')
+            expect(icon).toHaveClass('mb-nav-icon', 'h-[22px]', 'w-[22px]')
+        })
+        expect(screen.getByRole('button', { name: '곡·앨범 평가하기' })).toHaveClass('text-mb-text-2')
+    })
+
+    it('어두운 색 면이 탭바 자리까지 내려온 동안만 그 색을 머금은 어두운 유리', () => {
+        renderWithProviders(<MobileBottomNav />, { route: '/songs' })
+        const nav = screen.getByRole('navigation', { name: '하단 메뉴' })
+        const tint = () => nav.style.getPropertyValue('--mb-dock-tint')
+        // 투명 테두리를 빼면 높이가 64px보다 2px 낮아져 --mb-bottom-nav-h와 어긋남
+        expect(nav).toHaveClass('mb-dock-glass', 'border', 'border-transparent', 'p-1')
+        expect(nav).toHaveAttribute('data-tone', 'light')
+
+        act(() => setCoverHead('head', { tone: FALLBACK_DARK }))
+        expect(nav).toHaveAttribute('data-tone', 'light')
+
+        act(() => setCoverHead('head', { overDock: true }))
+        expect(nav).toHaveAttribute('data-tone', 'dark')
+        expect(tint()).toBe(FALLBACK_DARK.cover)
+
+        act(() => setCoverHead('head', { tone: FALLBACK_LIGHT }))
+        expect(nav).toHaveAttribute('data-tone', 'light')
+        expect(tint()).toBe('')
+
+        act(() => setCoverHead('head', { tone: FALLBACK_DARK, slow: true }))
+        expect(nav).toHaveAttribute('data-slow')
+        act(() => clearCoverHead('head'))
+        expect(nav).toHaveAttribute('data-tone', 'light')
+        expect(nav).not.toHaveAttribute('data-slow')
+    })
+
+    it('낮은 화면에서는 탭을 44px로 줄이고, 아이콘만 남는 폭에서도 이름은 낭독기에 남도록 글자를 따로 묶음', () => {
+        const { container } = renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route: '/songs' })
+        const tabs = [...container.querySelectorAll('.mb-nav-tab')]
+        expect(tabs).toHaveLength(5)
+        tabs.forEach((tab) => expect(tab).toHaveClass('h-[54px]', '[@media(max-height:500px)]:h-11'))
+        expect([...container.querySelectorAll('.mb-nav-label')].map((label) => label.textContent)).toEqual(['홈', '음악', '평가', '디깅', '나'])
+        expect(screen.getByRole('navigation', { name: '하단 메뉴' })).toHaveClass('mb-bottom-nav')
     })
 
     // [주소, 켜질 탭, aria-current]. 탭의 목적지 화면만 page, 같은 구역의 다른 화면은 true
@@ -73,8 +120,9 @@ describe('MobileBottomNav', () => {
         ['/', '홈', 'page'],
         ['/songs', '음악', 'page'],
         ['/songs/945578427', '음악', 'true'],
-        ['/dig', '음악', 'true'],
-        ['/dig/saved', '음악', 'true'],
+        ['/dig', '디깅', 'page'],
+        ['/dig/weekly', '디깅', 'true'],
+        ['/dig/saved', '디깅', 'true'],
         ['/reviews', '음악', 'true'],
         ['/reviews/7', '음악', 'true'],
         ['/lists', '음악', 'true'],
@@ -82,11 +130,6 @@ describe('MobileBottomNav', () => {
         ['/concerts', '음악', 'true'],
         ['/concerts/PF1', '음악', 'true'],
         ['/setlists/abc', '음악', 'true'],
-        ['/community', '커뮤니티', 'page'],
-        ['/board/12', '커뮤니티', 'true'],
-        ['/members', '커뮤니티', 'true'],
-        ['/users/2', '커뮤니티', 'true'],
-        ['/users/12/history', '커뮤니티', 'true'],
         ['/profile', '나', 'page'],
         ['/profile/edit', '나', 'true'],
         ['/users/1', '나', 'true'],
@@ -96,7 +139,7 @@ describe('MobileBottomNav', () => {
 
         const marked = screen.getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))
         expect(marked.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([[name, current]])
-        expect(marked[0]).toHaveClass('text-mb-accent-text')
+        expect(marked[0]).toHaveClass('text-[color:var(--mb-dock-active)]')
     })
 
     it('둥근 바탕은 고른 탭 자리로 옮겨 가고, 켜진 탭이 없으면 놓이지 않음', async () => {
@@ -105,7 +148,7 @@ describe('MobileBottomNav', () => {
         expect(thumb).toHaveStyle({ transform: 'translateX(100%)' })
         expect(thumb).toHaveAttribute('aria-hidden', 'true')
 
-        await events.click(screen.getByRole('link', { name: '커뮤니티' }))
+        await events.click(screen.getByRole('link', { name: '디깅' }))
         expect(container.querySelector('.mb-nav-thumb')).toBe(thumb)
         expect(thumb).toHaveStyle({ transform: 'translateX(300%)' })
         unmount()
@@ -114,11 +157,14 @@ describe('MobileBottomNav', () => {
         expect(privacy.container.querySelector('.mb-nav-thumb')).toBeNull()
     })
 
-    it('어느 구역도 아닌 화면과, 내 프로필인지 아직 모르는 프로필에서는 탭을 켜지 않음', () => {
-        const { unmount } = renderWithProviders(<MobileBottomNav />, { route: '/privacy' })
+    it.each([
+        '/privacy', '/community', '/board/12', '/members', '/users/2', '/users/12/history',
+    ])('속한 탭이 없는 %s에서는 탭을 켜지 않음', (route) => {
+        renderWithProviders(<MobileBottomNav />, { user: { id: 1, username: 'tester' }, route })
         expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)
-        unmount()
+    })
 
+    it('내 프로필인지 아직 모르는 프로필에서는 탭을 켜지 않음', () => {
         expectsSession.mockReturnValue(true)
         renderWithProviders(<MobileBottomNav />, { route: '/users/1', auth: { status: 'loading', loading: true } })
         expect(screen.getAllByRole('link').some((link) => link.hasAttribute('aria-current'))).toBe(false)

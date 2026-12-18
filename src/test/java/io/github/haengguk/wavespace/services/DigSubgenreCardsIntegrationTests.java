@@ -31,12 +31,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DigSubgenreCardsIntegrationTests extends DigCardsTestBase {
 
     private static final String DISCO = AppleSubgenre.DISCO.getItunesName();
+    private static final String J_POP = AppleSubgenre.J_POP.getItunesName();
 
     // 하위 장르는 다른 테스트가 쓰지 않아 통째로 비움
     @BeforeEach
     void setUp() {
         jdbc.update("DELETE FROM artist_subgenres");
-        fixture.clearGenres(List.of(DISCO, "Trot", "트로트"));
+        fixture.clearGenres(List.of(DISCO, J_POP, "Trot", "트로트"));
     }
 
     @Test
@@ -145,6 +146,55 @@ class DigSubgenreCardsIntegrationTests extends DigCardsTestBase {
     }
 
     @Test
+    void J팝을_고르면_하위_장르가_J팝인_아티스트와_J팝_인기곡이_나오고_애니메이션_곡은_섞이지_않는다() {
+        long me = fixture.user("jpop-pick");
+        TestArtist seed = fixture.artist("Seed", J_POP);
+        fixture.rate(me, seed, 1);
+        fixture.subgenre(seed, AppleSubgenre.J_POP);
+        long seedOther = fixture.song(seed.itunesId(), J_POP);
+        fixture.digTrack(seed.id(), seedOther, 2);
+        TestArtist sameSubgenre = artists(1, AppleSubgenre.J_POP).get(0);
+        TestArtist top = fixture.artist("J-Pop Top", J_POP);
+        fixture.genreTop("JPOP", top.songId(), 1);
+        // J-Pop 인기곡에 나왔지만 모아 둔 대표곡은 애니메이션 장르뿐인 아티스트
+        TestArtist anime = fixture.artist("Anime Artist", "Anime");
+        fixture.subgenre(anime, AppleSubgenre.J_POP);
+
+        Map<Long, DigCardDto> fresh = byArtist(service(0, true)
+                .getPickSession(me, PreferredGenre.JPOP, DigFamiliarity.NEW, 12).cards());
+        Map<Long, DigCardDto> familiar = byArtist(service(0, true)
+                .getPickSession(me, PreferredGenre.JPOP, DigFamiliarity.FAMILIAR, 12).cards());
+
+        assertThat(fresh).containsOnlyKeys(sameSubgenre.itunesId(), top.itunesId());
+        assertThat(fresh.get(sameSubgenre.itunesId()).source()).isEqualTo(DigSource.SUBGENRE_ARTIST);
+        assertThat(fresh.get(top.itunesId()).source()).isEqualTo(DigSource.GENRE_TOP);
+        assertThat(fresh.values()).allMatch(card -> card.reason().genreLabel().equals("J-Pop"));
+        assertThat(familiar.get(seed.itunesId()).source()).isEqualTo(DigSource.KNOWN_ARTIST);
+        assertThat(familiar.get(seed.itunesId()).song().itunesTrackId()).isEqualTo(fixture.trackIdOf(seedOther));
+        assertThat(familiar).doesNotContainKey(anime.itunesId());
+    }
+
+    @Test
+    void J팝을_선호_장르로_고르면_J팝_인기곡과_차트_곡이_선호_장르_카드로_나온다() {
+        long me = fixture.user("jpop-preferred");
+        fixture.preferredGenre(me, "JPOP");
+        TestArtist top = fixture.artist("J-Pop Top", J_POP);
+        fixture.genreTop("JPOP", top.songId(), 1);
+        TestArtist charted = fixture.artist("J-Pop Chart", J_POP);
+        TestArtist offGenre = fixture.artist("Pop Chart", "Pop");
+        chart(charted, 1);
+        chart(offGenre, 2);
+
+        Map<Long, DigCardDto> cards = byArtist(service(0, true).getTasteSession(me, 12).cards());
+
+        assertThat(cards.get(top.itunesId()).source()).isEqualTo(DigSource.GENRE_TOP);
+        assertThat(cards.get(top.itunesId()).reason().genreLabel()).isEqualTo("J-Pop");
+        assertThat(cards.get(charted.itunesId()).source()).isEqualTo(DigSource.GENRE_CHART);
+        assertThat(cards.get(charted.itunesId()).reason().genreLabel()).isEqualTo("J-Pop");
+        assertThat(cards.get(offGenre.itunesId()).source()).isEqualTo(DigSource.CHART);
+    }
+
+    @Test
     void 주간_디깅의_장르_자리에도_하위_장르가_같은_아티스트가_들어간다() {
         long me = fixture.user("subgenre-weekly");
         TestArtist seed = fixture.artist("Seed", DigFixture.UNNAMED_GENRE);
@@ -247,6 +297,13 @@ class DigSubgenreCardsIntegrationTests extends DigCardsTestBase {
             fixture.subgenre(artist, subgenre);
             return artist;
         }).toList();
+    }
+
+    private void chart(TestArtist artist, int rank) {
+        jdbc.update("""
+                INSERT INTO chart_entries (country, chart_type, rank, song_id, fetched_at)
+                VALUES ('KR', 'SONGS', ?, ?, LOCALTIMESTAMP)
+                """, rank, artist.songId());
     }
 
     private List<ChartRow> genreSongs(long userId, String salt, int limit) {

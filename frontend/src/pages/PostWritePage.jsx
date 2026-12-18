@@ -3,8 +3,9 @@ import { useLocation } from 'react-router-dom'
 import { Music, X } from 'lucide-react'
 import api from '../api/axios'
 import AttachedSongCard from '../components/board/AttachedSongCard'
+import { songPayload } from '../components/community/songAttachment'
+import SongPicker from '../components/community/SongPicker'
 import UnsavedDialog from '../components/content/UnsavedDialog'
-import PickDialog from '../components/profile/PickDialog'
 import { useToast } from '../context/toastState'
 import { BackButton, Button, ErrorNotice, SubmitButton, Tooltip } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -18,9 +19,8 @@ import { MOD_KEY } from '../utils/platform'
 const TITLE_MAX = 255
 // 게시됨 표시를 잠깐 보여 준 뒤 이동
 const DONE_HOLD_MS = 500
-const SONG_ONLY = ['SONG']
 
-// 곡 상세에서 넘어온 iTunes 곡과 검색 대화상자의 결과를 같은 첨부 형식으로 맞춤
+// 곡 상세에서 넘어온 iTunes 곡을 첨부 형식으로 맞춤
 function fromTrack(track) {
     if (!track?.trackId) return null
     return {
@@ -29,17 +29,6 @@ function fromTrack(track) {
         artist: track.artistName,
         imageUrl: track.artworkUrl100,
         previewUrl: track.previewUrl,
-    }
-}
-
-function fromPicked(item) {
-    const raw = item.raw ?? {}
-    return {
-        itunesTrackId: item.itunesId,
-        title: item.title,
-        artist: item.artist,
-        imageUrl: item.cover,
-        previewUrl: raw.previewUrl,
     }
 }
 
@@ -71,7 +60,7 @@ export default function PostWritePage() {
     const dirty = status === 'idle' && (title.trim() !== '' || content.trim() !== '')
     const { pending, confirmLeave, stay, leave } = useUnsavedGuard(dirty)
 
-    // 제목·본문 칸은 내용만큼 늘어나 칸 안에서 스크롤이 생기지 않음. 제목도 글 상세처럼 여러 줄로 줄바꿈
+    // 제목·본문 칸은 내용만큼 늘어나 칸 안에서 스크롤이 생기지 않음. 제목도 여러 줄로 줄바꿈
     useLayoutEffect(() => {
         [titleRef.current, contentRef.current].forEach((field) => {
             if (!field) return
@@ -101,8 +90,8 @@ export default function PostWritePage() {
         }
     }
 
-    const handlePick = (item) => {
-        setSong(fromPicked(item))
+    const handlePick = (picked) => {
+        setSong(picked)
         setSongKey((key) => key + 1)
         setPickerOpen(false)
         contentRef.current?.focus({ preventScroll: true })
@@ -125,13 +114,7 @@ export default function PostWritePage() {
             const payload = {
                 title: title.trim(),
                 content: content.trim(),
-                ...(song && {
-                    itunesTrackId: Number(song.itunesTrackId),
-                    songTitle: song.title,
-                    songArtist: song.artist,
-                    songImageUrl: song.imageUrl,
-                    previewUrl: song.previewUrl,
-                }),
+                ...songPayload(song),
             }
             const response = await api.post('/api/board', payload)
             setStatus('done')
@@ -186,7 +169,7 @@ export default function PostWritePage() {
                     </div>
                 </div>
 
-                {/* 종이 없이 흰 바탕에 바로 씀. 글 상세와 같은 열 폭·글자 크기라 쓰는 모습이 올라갈 모습과 같음 */}
+                {/* 종이 없이 흰 바탕에 바로 씀 */}
                 <div className="mx-auto flex w-full max-w-[760px] flex-1 cursor-text flex-col px-5 pb-10 pt-8 md:px-6 md:pt-12 [@media(max-height:500px)]:pb-4 [@media(max-height:500px)]:pt-4" onClick={focusBody}>
                     {song && (
                         <AttachedSongCard
@@ -223,7 +206,7 @@ export default function PostWritePage() {
                         aria-describedby={attempted && errors.title ? 'post-title-error' : undefined}
                         autoComplete="off"
                         placeholder="제목"
-                        className="w-full resize-none overflow-hidden bg-transparent text-headline font-bold leading-tight tracking-[-0.03em] text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-display-md"
+                        className="w-full resize-none overflow-hidden bg-transparent text-headline font-extrabold leading-[1.2] tracking-[-0.035em] text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-display-md"
                     />
                     {attempted && <ErrorNotice id="post-title-error" className="mt-2">{errors.title}</ErrorNotice>}
 
@@ -239,7 +222,7 @@ export default function PostWritePage() {
                         aria-describedby={attempted && errors.content ? 'post-content-error' : undefined}
                         rows={low ? 4 : 8}
                         placeholder={song ? '이 곡에 대한 이야기를 자유롭게 적어 보세요.' : '요즘 듣는 음악, 추천하고 싶은 앨범을 자유롭게 적어 보세요.'}
-                        className="mt-4 min-h-[200px] [@media(max-height:500px)]:min-h-[120px] w-full resize-none overflow-hidden bg-transparent text-lead leading-[1.75] text-mb-text placeholder:text-mb-text-2 focus:outline-none"
+                        className="mt-4 min-h-[200px] [@media(max-height:500px)]:min-h-[120px] w-full resize-none overflow-hidden bg-transparent text-lead leading-[1.82] text-mb-text placeholder:text-mb-text-2 focus:outline-none"
                     />
                     <ErrorNotice className="mt-4">{submitError}</ErrorNotice>
                 </div>
@@ -261,18 +244,7 @@ export default function PostWritePage() {
                 </div>
             </form>
 
-            {pickerOpen && (
-                <PickDialog
-                    title="첨부할 곡 찾기"
-                    hint="이야기할 곡의 제목이나 아티스트를 입력하세요"
-                    placeholder="곡 제목 또는 아티스트"
-                    types={SONG_ONLY}
-                    takenKeys={new Set(song ? [`SONG:${song.itunesTrackId}`] : [])}
-                    takenLabel="첨부됨"
-                    onPick={handlePick}
-                    onClose={closePicker}
-                />
-            )}
+            {pickerOpen && <SongPicker song={song} onPick={handlePick} onClose={closePicker} />}
             {pending && (
                 <UnsavedDialog
                     title="쓰던 글을 두고 나가시겠습니까?"

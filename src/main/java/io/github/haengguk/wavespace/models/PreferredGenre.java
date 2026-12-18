@@ -2,13 +2,16 @@ package io.github.haengguk.wavespace.models;
 
 import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-// 선호 장르 선택지. iTunes 장르명은 소문자로 비교하며 영문과 한국 스토어 표기를 함께 둔다.
+// 선호 장르. iTunes 장르명은 소문자로 비교하며 영문과 한국 스토어 표기를 함께 둔다.
 @Getter
 public enum PreferredGenre {
     KPOP("K-Pop", List.of("K-Pop", "케이팝")),
+    // 두 스토어의 이름이 같음. Anime와 Enka는 묶지 않음
+    JPOP("J-Pop", List.of("J-Pop")),
     POP("팝", List.of("Pop", "팝")),
     HIPHOP("힙합/랩", List.of("Hip-Hop/Rap", "Hip-Hop", "Rap", "힙합/랩")),
     RNB("R&B/소울", List.of("R&B/Soul", "Soul", "R&B/소울", "소울")),
@@ -24,6 +27,16 @@ public enum PreferredGenre {
     private final String label;
     private final List<String> itunesGenres;
 
+    // 화면에서 고를 수 있는 장르. 발라드는 그렇게 분류된 곡이 한 곡도 없어 골라도 다른 장르 곡만 나오므로 제외.
+    // 예전에 고른 회원의 저장값을 읽을 수 있도록 상수는 유지
+    public static List<PreferredGenre> selectable() {
+        return Arrays.stream(values()).filter(PreferredGenre::isSelectable).toList();
+    }
+
+    public boolean isSelectable() {
+        return this != BALLAD;
+    }
+
     public static Optional<PreferredGenre> findByCode(String code) {
         for (PreferredGenre genre : values()) {
             if (genre.name().equals(code)) {
@@ -33,7 +46,7 @@ public enum PreferredGenre {
         return Optional.empty();
     }
 
-    // 화면에 보일 장르 이름. 열두 가지에 묶이지 않는 장르는 iTunes 이름 그대로, 비어 있으면 null
+    // 화면에 보일 장르 이름. 위 장르에 묶이지 않는 장르는 iTunes 이름 그대로, 비어 있으면 null
     public static String labelOf(String itunesGenre) {
         if (itunesGenre == null || itunesGenre.isBlank()) {
             return null;

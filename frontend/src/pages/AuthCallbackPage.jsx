@@ -4,7 +4,7 @@ import AuthCard from '../components/auth/AuthCard'
 import { useAuth } from '../context/authState'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useNoIndex from '../hooks/useNoIndex'
-import { afterLoginPath } from '../utils/authRedirect'
+import { afterLoginPath, afterLoginState } from '../utils/authRedirect'
 import { safeNextPath } from '../utils/socialLogin'
 
 // 소셜 로그인을 마치고 돌아오는 곳. 서버가 심은 리프레시 쿠키로 앱 시작 때의 세션 복구가 로그인 상태를 만들어 주므로
@@ -20,7 +20,8 @@ export default function AuthCallbackPage() {
     useEffect(() => {
         if (status === 'authenticated') {
             // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄
-            navigate(afterLoginPath(user, next), { replace: true })
+            const path = afterLoginPath(user, next)
+            navigate(path, { replace: true, state: afterLoginState(path, next) })
         } else if (status === 'anonymous') {
             navigate('/login?oauthError=failed', { replace: true })
         }

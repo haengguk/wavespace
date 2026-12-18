@@ -10,7 +10,11 @@ import CommandPalette from './CommandPalette'
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
 vi.mock('../../hooks/useApiData', () => ({ useApiData: vi.fn() }))
 
-const EMPTY = { albums: [], songs: [], artists: [], people: [], lists: [], error: false, peopleError: false, listsError: false, stale: false }
+const LOADED = { songs: false, albums: false, people: false, lists: false }
+const EMPTY = {
+    albums: [], songs: [], artists: [], people: [], lists: [], loading: LOADED, stale: false,
+    error: false, songsError: false, albumsError: false, peopleError: false, listsError: false,
+}
 
 const RESULTS = {
     ...EMPTY,
@@ -51,7 +55,7 @@ describe('CommandPalette', () => {
         useApiData.mockReturnValue({ data: null, state: 'error' })
     })
 
-    it('입력하면 앨범·곡·아티스트·회원 묶음으로 보여 주고 회원 전체 보기 행을 둠', async () => {
+    it('입력하면 곡·아티스트·앨범·회원 묶음으로 보여 주고 회원 전체 보기 행을 둠', async () => {
         results()
         const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
 
@@ -77,9 +81,11 @@ describe('CommandPalette', () => {
 
         await events.tab()
         expect(dialog).toHaveAttribute('data-tabbing')
+        expect(dialog).not.toHaveAttribute('data-pointer-focus')
 
         await events.click(input())
         expect(dialog).not.toHaveAttribute('data-tabbing')
+        expect(dialog).toHaveAttribute('data-pointer-focus')
     })
 
     it('방향키로 활성 행을 옮기고 Enter로 그 화면에 가며 최근 검색에 남김', async () => {
@@ -88,15 +94,15 @@ describe('CommandPalette', () => {
         const { events, getLocation } = renderWithProviders(<CommandPalette onClose={onClose} />)
 
         await events.type(input(), 'aespa')
-        expect(activeOption()).toHaveTextContent('Armageddon')
-        await events.keyboard('{ArrowDown}{ArrowDown}')
-        expect(activeOption()).toHaveTextContent('Whiplash')
-        await events.keyboard('{ArrowUp}')
         expect(activeOption()).toHaveTextContent('Supernova')
+        await events.keyboard('{ArrowDown}{ArrowDown}')
+        expect(activeOption().id).toBe('palette-option-a-aespa')
+        await events.keyboard('{ArrowUp}')
+        expect(activeOption()).toHaveTextContent('Whiplash')
 
         await events.keyboard('{Enter}')
 
-        expect(getLocation().pathname).toBe('/songs/11')
+        expect(getLocation().pathname).toBe('/songs/12')
         expect(readRecentSearches()).toEqual(['aespa'])
         expect(onClose).toHaveBeenCalled()
     })
@@ -232,13 +238,13 @@ describe('CommandPalette', () => {
 
         const listbox = screen.getByRole('listbox', { name: '전체 검색 결과' })
         expect(within(listbox).getAllByRole('group').map((group) => document.getElementById(group.getAttribute('aria-labelledby'))?.textContent ?? group.getAttribute('aria-label')))
-            .toEqual(['아티스트', '앨범', '곡', '다른 아티스트', '회원', '더 보기'])
+            .toEqual(['아티스트', '곡', '다른 아티스트', '앨범', '회원', '더 보기'])
         expect(within(listbox).getAllByRole('option', { name: 'aespa' })).toHaveLength(1)
         expect(activeOption()).toBe(within(within(listbox).getByRole('group', { name: '아티스트' })).getByRole('option', { name: 'aespa' }))
-        expect(announcement()).toHaveTextContent('전체 탭: 아티스트 1명, 앨범 1개, 곡 2개, 다른 아티스트 1명, 회원 1명')
+        expect(announcement()).toHaveTextContent('전체 탭: 아티스트 1명, 곡 2개, 다른 아티스트 1명, 앨범 1개, 회원 1명')
 
         await events.keyboard('{ArrowDown}')
-        expect(activeOption()).toHaveTextContent('Armageddon')
+        expect(activeOption()).toHaveTextContent('Supernova')
         await events.keyboard('{ArrowUp}{Enter}')
         expect(getLocation().pathname).toBe('/artists/aespa')
     })
@@ -255,12 +261,41 @@ describe('CommandPalette', () => {
         expect(screen.queryByRole('option', { name: 'aespa' })).toBeNull()
     })
 
+    it('한글 별칭으로 찾은 아티스트를 맨 위에 올리고 iTunes ID를 붙여 이동하며, 아래 묶음의 같은 이름은 뺌', async () => {
+        results({ query: '에스파', namedArtist: { name: 'aespa', itunesArtistId: 1540251304 }, artists: ['aespa', 'NCT'] })
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), '에스파')
+
+        expect(activeOption()).toBe(within(screen.getByRole('group', { name: '아티스트' })).getByRole('option', { name: 'aespa' }))
+        expect(within(screen.getByRole('group', { name: '다른 아티스트' })).getAllByRole('option').map((option) => option.textContent))
+            .toEqual([expect.stringContaining('NCT')])
+
+        await events.keyboard('{Enter}')
+        expect(`${getLocation().pathname}${getLocation().search}`).toBe('/artists/aespa?id=1540251304')
+    })
+
+    it('찾은 곡에 이름이 같은 아티스트가 있으면 별칭으로 찾은 다른 아티스트보다 먼저', async () => {
+        results({
+            query: '조지',
+            namedArtist: { name: 'Joji', itunesArtistId: 2 },
+            songs: [{ key: 's-1', to: '/songs/1', title: 'Boat', artist: '조지', cover: null }],
+            artists: ['조지'],
+        })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+
+        await events.type(input(), '조지')
+
+        expect(activeOption()).toHaveTextContent('조지')
+        expect(screen.queryByRole('option', { name: 'Joji' })).toBeNull()
+    })
+
     it('이름 일부만 같거나 새 검색어의 결과가 아직 오지 않았으면 아티스트를 올리지 않음', async () => {
         results({ query: 'aesp', stale: true })
         const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
         await events.type(input(), 'aespa')
 
-        expect(activeOption()).toHaveTextContent('Armageddon')
+        expect(activeOption()).toHaveTextContent('Supernova')
         expect(screen.getByRole('group', { name: '곡' }).compareDocumentPosition(screen.getByRole('group', { name: '아티스트' })))
             .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
@@ -268,6 +303,203 @@ describe('CommandPalette', () => {
         results({ query: 'aespa!' })
         await events.type(input(), '!')
         expect(activeOption()).toHaveTextContent('aespa')
+    })
+
+    describe('검색어와 제목이 같은 곡·앨범', () => {
+        const KARMA = {
+            query: 'karma police',
+            albums: [
+                { key: 'c1', to: '/albums/1', title: 'Karma Police - EP', sub: 'Radiohead · 1997', cover: null, raw: { reviewCount: 0 } },
+                { key: 'c2', to: '/albums/2', title: 'Karma Police (feat. Lissie) - Single', sub: 'AG · 2023', cover: null, raw: {} },
+            ],
+            songs: [
+                { key: 't1', to: '/songs/1', lead: true, state: { track: {} }, title: 'Karma Police', artist: 'Pierce the Veil', cover: null, raw: { reviewCount: 0 } },
+                { key: 's2', to: '/songs/2', title: 'Karma Police', artist: 'Radiohead', cover: null, raw: { reviewCount: 5 } },
+                { key: 't3', to: '/songs/3', state: { track: {} }, title: 'Karma Police (Live)', artist: 'Radiohead', cover: null, raw: {} },
+            ],
+            artists: ['Pierce the Veil', 'Radiohead'],
+            people: [],
+        }
+        const groupNames = () => within(screen.getByRole('listbox')).getAllByRole('group')
+            .map((group) => document.getElementById(group.getAttribute('aria-labelledby'))?.textContent ?? group.getAttribute('aria-label'))
+        const best = () => within(screen.getByRole('group', { name: '가장 잘 맞는 결과' })).getAllByRole('option')
+        const search = async (overrides, text = overrides.query) => {
+            results(overrides)
+            const view = renderWithProviders(<CommandPalette onClose={() => {}} />)
+            await view.events.type(input(), text)
+            return view
+        }
+
+        it('평가가 가장 많은 하나를 맨 위에 올리고 아래 묶음에서는 빼며, 순서·개수·안내·방향키가 이어짐', async () => {
+            const { events, getLocation } = await search(KARMA, 'Karma-Police')
+
+            expect(groupNames()).toEqual(['가장 잘 맞는 결과', '곡', '아티스트', '앨범', '더 보기'])
+            expect(best().map((option) => option.textContent)).toEqual(['Karma Police곡 · Radiohead'])
+            expect(within(screen.getByRole('group', { name: '곡' })).getAllByRole('option').map((option) => option.textContent))
+                .toEqual(['Karma PolicePierce the Veil', 'Karma Police (Live)Radiohead'])
+            expect(activeOption()).toBe(best()[0])
+            expect(screen.getByRole('tab', { name: '음악 7' })).toBeInTheDocument()
+            expect(announcement()).toHaveTextContent('전체 탭: 가장 잘 맞는 결과 1개, 곡 2개, 아티스트 2명, 앨범 2개')
+
+            await events.keyboard('{ArrowDown}')
+            expect(activeOption()).toHaveTextContent('Pierce the Veil')
+            await events.keyboard('{ArrowUp}{Enter}')
+            expect(getLocation().pathname).toBe('/songs/2')
+        })
+
+        it('앨범은 이름 끝의 형태 표시를 떼고 비교하고, 평가가 곡보다 많으면 앨범을 올림', async () => {
+            await search({ ...KARMA, albums: [{ ...KARMA.albums[0], raw: { reviewCount: 6 } }, KARMA.albums[1]] })
+
+            expect(best().map((option) => option.textContent)).toEqual(['Karma Police - EP앨범 · Radiohead · 1997'])
+            expect(within(screen.getByRole('group', { name: '앨범' })).getAllByRole('option')).toHaveLength(1)
+            expect(within(screen.getByRole('group', { name: '곡' })).getAllByRole('option')).toHaveLength(3)
+        })
+
+        it('평가 수가 같으면 곡이 먼저이고, 곡 검색 맨 앞이 다른 제목이면 앨범 검색 맨 앞의 같은 제목을 올림', async () => {
+            const { unmount } = await search({ ...KARMA, songs: [KARMA.songs[0], KARMA.songs[2]] })
+            expect(best()[0]).toHaveTextContent('Karma Police곡 · Pierce the Veil')
+            unmount()
+
+            await search({
+                ...KARMA,
+                query: 'ok computer',
+                albums: [{ key: 'c3', to: '/albums/3', title: 'OK Computer', sub: 'Radiohead · 1997', cover: null, raw: { reviewCount: 0 } }],
+                songs: [
+                    { ...KARMA.songs[2], key: 't4', lead: true, title: 'Let Down' },
+                    { ...KARMA.songs[2], key: 't5', title: 'Ok Computer', artist: 'Lemaitre' },
+                ],
+            })
+            expect(best()[0]).toHaveTextContent('OK Computer앨범 · Radiohead · 1997')
+            expect(screen.queryByRole('group', { name: '앨범' })).toBeNull()
+        })
+
+        it('평가가 없는 곡·앨범은 iTunes 검색 맨 앞이 아니면 올리지 않아 첫 줄과 Enter가 곡 묶음 그대로', async () => {
+            const night = {
+                ...KARMA,
+                query: '밤편지',
+                albums: [
+                    { ...KARMA.albums[0], title: 'Through the Night - Single', sub: 'IU · 2017' },
+                    { ...KARMA.albums[1], title: '밤편지 - Single', sub: 'EL · 2021' },
+                ],
+                songs: [
+                    { ...KARMA.songs[0], key: 't6', title: 'Through the Night', artist: 'IU' },
+                    { ...KARMA.songs[0], key: 't7', to: '/songs/7', lead: undefined, title: '밤편지', artist: '피아노 가이' },
+                ],
+            }
+            const { events, getLocation, unmount } = await search(night)
+            expect(groupNames()).toEqual(['곡', '아티스트', '앨범', '더 보기'])
+            expect(activeOption()).toHaveTextContent('Through the NightIU')
+            await events.keyboard('{Enter}')
+            expect(getLocation().pathname).toBe('/songs/1')
+            unmount()
+
+            // 평가가 하나라도 있으면 맨 앞이 아니어도 올림
+            await search({ ...night, songs: [night.songs[0], { ...night.songs[1], raw: { reviewCount: 1 } }] })
+            expect(best().map((option) => option.textContent)).toEqual(['밤편지곡 · 피아노 가이'])
+        })
+
+        it('서비스에 있는 곡도 평가가 없으면 iTunes 검색 맨 앞과 같은 곡일 때만 올림', async () => {
+            const own = { ...KARMA.songs[1], raw: { reviewCount: 0 } }
+            const others = [{ ...KARMA.songs[0], lead: undefined }, KARMA.songs[2]]
+            const { unmount } = await search({ ...KARMA, albums: [KARMA.albums[1]], songs: [{ ...own, lead: true }, ...others] })
+            expect(best().map((option) => option.textContent)).toEqual(['Karma Police곡 · Radiohead'])
+            unmount()
+
+            await search({ ...KARMA, albums: [KARMA.albums[1]], songs: [own, others[0], { ...others[1], lead: true }] })
+            expect(groupNames()).toEqual(['곡', '아티스트', '앨범', '더 보기'])
+        })
+
+        it('이름이 같은 아티스트가 있거나 제목이 일부만 같으면 올리지 않고, 새 결과가 오기 전의 입력과는 비교하지 않음', async () => {
+            const { unmount } = await search({ ...KARMA, artists: ['Karma Police'] })
+            expect(groupNames()).toEqual(['아티스트', '곡', '앨범', '더 보기'])
+            unmount()
+
+            await search({ ...KARMA, query: 'karma', stale: true }, 'karma police')
+            expect(groupNames()).toEqual(['곡', '아티스트', '앨범', '더 보기'])
+            expect(activeOption()).toHaveTextContent('Pierce the Veil')
+        })
+
+        it('음악 탭에서도 올리고 회원 탭에서는 올리지 않음', async () => {
+            const { events } = await search(KARMA)
+
+            await events.click(screen.getByRole('tab', { name: /^음악/ }))
+            expect(best()).toHaveLength(1)
+            await events.click(screen.getByRole('tab', { name: /^회원/ }))
+            expect(screen.queryByRole('group', { name: '가장 잘 맞는 결과' })).toBeNull()
+        })
+    })
+
+    describe('묶음이 차례로 도착할 때', () => {
+        const LOADING = { songs: true, albums: true, people: true, lists: true }
+        const names = () => within(screen.getByRole('listbox')).getAllByRole('group')
+            .map((group) => document.getElementById(group.getAttribute('aria-labelledby'))?.textContent ?? group.getAttribute('aria-label'))
+
+        it('이름이 같은 아티스트를 먼저 보이고, 먼저 온 묶음도 앞 묶음이 올 때까지 숨김. 다 올 때까지 검색 중으로 알림', async () => {
+            results({ query: '에스파', namedArtist: { name: 'aespa', itunesArtistId: 1 }, songs: [], artists: [], loading: { ...LOADING, people: false } })
+            const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+            await events.type(input(), '에스파')
+
+            expect(names()).toEqual(['아티스트', '더 보기'])
+            expect(announcement()).toHaveTextContent('검색 중입니다')
+            expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true')
+            expect(screen.queryByText(/없습니다/)).toBeNull()
+
+            // 회원 탭은 앞 묶음이 없어 바로 보임
+            await events.click(screen.getByRole('tab', { name: /^회원/ }))
+            expect(names()).toEqual(['회원', '더 보기'])
+            await events.click(screen.getByRole('tab', { name: '전체' }))
+
+            await events.keyboard('{Enter}')
+            expect(getLocation().pathname).toBe('/artists/aespa')
+        })
+
+        it('곡이 오면 앨범을 기다리지 않고 보이고, 앨범이 늦으면 회원도 함께 기다림', async () => {
+            results({ query: 'aespa', loading: { ...LOADED, albums: true } })
+            const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+            await events.type(input(), 'aespa')
+
+            expect(names()).toEqual(['아티스트', '곡', '더 보기'])
+            expect(within(screen.getByRole('tab', { name: /^음악/ })).getByText('4')).toHaveClass('invisible')
+
+            results({ query: 'aespa!' })
+            await events.type(input(), '!')
+            expect(names()).toEqual(['아티스트', '곡', '앨범', '회원', '더 보기'])
+            expect(announcement()).toHaveTextContent('전체 탭: 아티스트 1명')
+        })
+
+        it('뒤 묶음이 늦게 와도 활성 행으로 화면을 되돌리지 않고, 방향키로 옮기면 따라감', async () => {
+            const follow = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+            results({ query: 'aespa', loading: { ...LOADED, people: true } })
+            const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+            await events.type(input(), 'aespa')
+            follow.mockClear()
+
+            // 띄어쓰기는 검색어가 같아 다시 그리기만 함
+            results({ query: 'aespa' })
+            await events.type(input(), ' ')
+            expect(names()).toContain('회원')
+            expect(follow).not.toHaveBeenCalled()
+
+            await events.keyboard('{ArrowDown}')
+            expect(follow).toHaveBeenCalledTimes(1)
+            follow.mockRestore()
+        })
+    })
+
+    it('iTunes 곡·앨범 검색만 실패하면 무엇이 빠졌는지 알리고 다시 시도를 두며, 회원 탭에는 보이지 않음', async () => {
+        const retry = vi.fn()
+        results({ query: 'aespa', songsError: true, albumsError: true, albums: [], retry })
+        const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'aespa')
+
+        expect(screen.getByRole('alert')).toHaveTextContent('일부 곡과 앨범을 불러오지 못했습니다.')
+        expect(screen.getByRole('option', { name: /Supernova/ })).toBeInTheDocument()
+        expect(screen.getByRole('tab', { name: '음악' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '다시 시도' }))
+        expect(retry).toHaveBeenCalledTimes(1)
+
+        await events.click(screen.getByRole('tab', { name: /^회원/ }))
+        expect(screen.queryByRole('alert')).toBeNull()
     })
 
     it('음악 탭도 회원·리스트처럼 개수를 보이고 10개가 넘으면 10+, 전체 탭은 숫자 없음', async () => {
@@ -338,7 +570,7 @@ describe('CommandPalette', () => {
             useApiData.mockReturnValue(popular)
             renderWithProviders(<CommandPalette onClose={() => {}} />)
 
-            expect(screen.getByText('앨범, 곡, 아티스트, 회원, 리스트 이름을 입력하세요')).toBeInTheDocument()
+            expect(screen.getByText('곡, 아티스트, 앨범, 회원, 리스트 이름을 입력하세요')).toBeInTheDocument()
             expect(screen.queryAllByRole('option')).toHaveLength(0)
         })
 

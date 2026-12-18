@@ -34,6 +34,15 @@ describe('FollowButton', () => {
         resolve({ data: null })
     })
 
+    it('커뮤니티(line)에서는 팔로우가 검정, 팔로잉이 선 단추', () => {
+        const { unmount } = renderWithProviders(<FollowButton userId={7} username="friend" emphasis="line" />, { user: ME })
+        expect(screen.getByRole('button', { name: '팔로우, friend' })).toHaveClass('bg-mb-accent')
+        unmount()
+
+        renderWithProviders(<FollowButton userId={7} username="friend" emphasis="line" followed />, { user: ME })
+        expect(screen.getByRole('button', { name: '팔로잉, friend' })).toHaveClass('border-mb-outline')
+    })
+
     it('포커스·hover에도 보이는 글자를 바꾸지 않아 보이는 글자가 늘 이름 앞에 들어감', async () => {
         const { events } = renderWithProviders(
             <FollowButton userId={7} username="friend" followed />,
@@ -81,9 +90,9 @@ describe('FollowButton', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent(message)
     })
 
-    it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳을 남김', async () => {
+    it('로그인하지 않았으면 요청 없이 로그인 화면으로 보내고 돌아올 곳과 누구를 팔로우하려 했는지 남김', async () => {
         const { events, getLocation } = renderWithProviders(
-            <FollowButton userId={7} username="friend" />,
+            <FollowButton userId={7} username="friend" avatarPath="/uploads/friend.webp" />,
             { route: '/users/7' },
         )
 
@@ -91,6 +100,10 @@ describe('FollowButton', () => {
 
         expect(getLocation().pathname).toBe('/login')
         expect(getLocation().state.from.pathname).toBe('/users/7')
+        expect(getLocation().state.prompt).toEqual({
+            member: { username: 'friend', avatarPath: '/uploads/friend.webp' },
+            message: '로그인하면 friend님을 팔로우할 수 있습니다.',
+        })
         expect(api.put).not.toHaveBeenCalled()
     })
 

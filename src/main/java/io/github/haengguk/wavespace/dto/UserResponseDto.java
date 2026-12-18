@@ -8,7 +8,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 
 @Getter
@@ -56,7 +55,7 @@ public class UserResponseDto {
         dto.setListenLaterCount(listenLaterCount);
         dto.setListCount(listCount);
         // 선택지 순서로 정렬해 응답을 안정적으로 유지
-        dto.setPreferredGenres(Arrays.stream(PreferredGenre.values())
+        dto.setPreferredGenres(PreferredGenre.selectable().stream()
                 .filter(user.getPreferredGenres()::contains)
                 .map(Enum::name)
                 .toList());

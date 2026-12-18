@@ -48,8 +48,8 @@ function SummaryBody({ range }) {
     if (!result.data) {
         return (
             <div aria-busy="true">
-                <Skeleton height={112} borderRadius={18} />
-                <Skeleton height={220} borderRadius={18} containerClassName="mt-3 block" />
+                <Skeleton height={112} borderRadius={14} />
+                <Skeleton height={220} borderRadius={14} containerClassName="mt-3 block" />
             </div>
         )
     }

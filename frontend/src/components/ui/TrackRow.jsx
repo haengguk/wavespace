@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import { AudioLines, Star } from 'lucide-react'
+import { formatAverage } from '../../utils/rating'
 import { formatTrackTime } from '../../utils/trackTime'
 import ArtistLink from './ArtistLink'
 import PlayButton from './PlayButton'
+import { ROW_HOVER } from './rowClass'
 
 // artist 자리에 앨범 이름을 넣는 화면도 있어 artistTo를 준 경우만 아티스트 링크
 export default function TrackRow({
@@ -25,7 +27,7 @@ export default function TrackRow({
     return (
         <div
             aria-current={current ? 'true' : undefined}
-            className={`relative flex min-h-12 items-center gap-3 px-4 py-2 ${to && !current ? 'hover:bg-mb-surface-2' : ''}`}
+            className={`relative flex min-h-12 items-center gap-3 px-4 py-2 ${to && !current ? ROW_HOVER : ''}`}
         >
             {/* 지금 보고 있는 곡은 바탕 띠 대신 번호 자리에 아이콘 */}
             {index !== undefined && (
@@ -47,16 +49,14 @@ export default function TrackRow({
             </div>
             {/* 평점은 평가가 있는 행만, 재생 시간 앞에. 빈 칸을 늘 잡아 두면 좁은 화면에서 제목이 잘림 */}
             {reviewCount > 0 && (
-                <span className="flex shrink-0 items-center gap-1 text-sm">
+                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-mb-text">
                     <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
-                    <span className="font-semibold text-mb-text">
-                        {Number(averageRating || 0).toFixed(1)}
-                        {!compact && <span className="font-normal text-mb-text-2"> / 5</span>}
-                    </span>
+                    <span className="sr-only">평균 평점 </span>
+                    {formatAverage(averageRating)}
                 </span>
             )}
             {/* 사이드바처럼 좁은 곳에서는 제목 폭 확보를 위해 재생 시간 생략 */}
-            {!compact && <span className="hidden w-12 shrink-0 text-right text-sm text-mb-text-2 sm:block">{formatTrackTime(durationMs)}</span>}
+            {!compact && <span className="hidden w-12 shrink-0 text-right text-sm text-mb-text-2 md:block">{formatTrackTime(durationMs)}</span>}
             {/* 재생 중인 곡은 파형 막대, 그 위에 올리면 일시정지 아이콘. 플레이어에 올라 있지만 멈춘 곡은 한 단계 진한 채움 */}
             {onPreview && (
                 <PlayButton
@@ -64,7 +64,7 @@ export default function TrackRow({
                     loaded={loaded}
                     disabled={!previewUrl}
                     onClick={onPreview}
-                    aria-label={!previewUrl ? `${title} 미리듣기 없음` : playing ? `${title} 일시정지` : `${title} 미리듣기`}
+                    aria-label={!previewUrl ? `${title} 미리듣기 없음` : playing ? `${title} 미리듣기 일시정지` : `${title} 미리듣기`}
                     className="z-10"
                 />
             )}

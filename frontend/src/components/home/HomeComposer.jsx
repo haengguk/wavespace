@@ -26,15 +26,16 @@ export default function HomeComposer({ username }) {
                 // 머리 색과 상관없이 흰 입력칸이라 안쪽은 본문 색(mb-paper), 초점 고리만 머리 글자색
                 className="mb-paper mb-tap group mt-5 flex h-14 w-full max-w-[520px] items-center gap-3 rounded-full bg-mb-surface pl-[18px] pr-1.5 text-left shadow-[inset_0_0_0_1px_rgba(17,17,17,0.08)] focus-visible:outline-mb-on-cover lg:mt-8 lg:h-[60px] lg:pl-[22px] lg:pr-2"
             >
-                <span className="min-w-0 flex-1 truncate text-body font-medium text-mb-text-2">곡이나 앨범 이름으로 찾기</span>{' '}
+                <span className="min-w-0 flex-1 truncate text-body font-medium text-mb-text-2">방금 들은 곡 평가하기</span>{' '}
                 <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-mb-accent px-4 text-title font-semibold text-mb-accent-ink transition-colors group-hover:bg-[color-mix(in_srgb,var(--mb-accent)_88%,var(--mb-accent-ink))]">
                     <Star className="h-4 w-4 fill-current max-[379px]:hidden" aria-hidden="true" />
                     바로 평가하기
                 </span>
             </button>
+            {/* lg 미만은 첫 화면을 평가와 디깅에 쓰고, 리스트는 본문 맨 위 바로가기로 */}
             <Link
                 to="/lists/new"
-                className="mb-tap relative -ml-2.5 mt-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-mb-on-cover-2 transition-colors before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-on-cover-hover hover:text-mb-on-cover lg:mt-3"
+                className="mb-tap relative -ml-2.5 mt-3 hidden h-10 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-mb-on-cover-2 transition-colors before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] hover:bg-mb-on-cover-hover hover:text-mb-on-cover lg:inline-flex"
             >
                 <ListPlus className="h-4 w-4" aria-hidden="true" />
                 새 리스트 만들기

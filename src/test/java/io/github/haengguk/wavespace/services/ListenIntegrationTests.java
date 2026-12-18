@@ -7,7 +7,6 @@ import io.github.haengguk.wavespace.dto.ListenCreateResponseDto;
 import io.github.haengguk.wavespace.dto.ListenLaterItemResponseDto;
 import io.github.haengguk.wavespace.dto.ListenRequestDto;
 import io.github.haengguk.wavespace.dto.ListenUpdateRequestDto;
-import io.github.haengguk.wavespace.dto.ReviewDetailResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ReviewResponseDto;
 import io.github.haengguk.wavespace.dto.SongStatusResponseDto;
@@ -346,22 +345,6 @@ class ListenIntegrationTests {
         assertThat(userService.getMyInfo(alice.getId()).getListenLaterCount()).isEqualTo(1);
         assertThat(userService.getPublicProfile(alice.getId(), bob.getId()).getListenCount()).isEqualTo(2);
         assertThat(userService.getPublicProfile(alice.getId(), null).getListenLaterCount()).isEqualTo(1);
-    }
-
-    @Test
-    void 리뷰_상세에_작성자의_들은_기록_요약이_담기고_기록이_없으면_null이다() {
-        long trackId = nextId();
-        ReviewResponseDto review = reviewService.addReview(reviewRequest(trackId, 4, null, false), alice.getId());
-
-        ReviewDetailResponseDto before = reviewService.getReviewDetail(review.getId(), bob.getId());
-        assertThat(before.listening()).isNull();
-
-        listenService.create(alice.getId(), song(trackId, today.minusDays(6), false));
-        listenService.create(alice.getId(), song(trackId, today.minusDays(2), true));
-
-        ReviewDetailResponseDto after = reviewService.getReviewDetail(review.getId(), bob.getId());
-        assertThat(after.listening().count()).isEqualTo(2);
-        assertThat(after.listening().lastListenedOn()).isEqualTo(today.minusDays(2));
     }
 
     private ListenRequestDto song(long trackId, LocalDate date, boolean relisten) {

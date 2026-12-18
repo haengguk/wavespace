@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SegmentedControl from './SegmentedControl'
 import Tabs from './Tabs'
 import { tabPanelProps } from './tabIds'
@@ -12,9 +12,9 @@ const ITEMS = [
     { key: 'rating', label: '평점순' },
 ]
 
-function Segmented() {
+function Segmented(props) {
     const [value, setValue] = useState('hot')
-    return <SegmentedControl label="정렬" items={ITEMS} value={value} onChange={setValue} />
+    return <SegmentedControl label="정렬" items={ITEMS} value={value} onChange={setValue} {...props} />
 }
 
 function TabbedPanel() {
@@ -69,6 +69,26 @@ describe('SegmentedControl', () => {
         await user.keyboard('{ArrowRight}')
         expect(group).not.toHaveAttribute('data-pointer-focus')
     })
+
+    it('기본은 흰 면에 옅은 그림자, ink는 선택 칩처럼 강조 면에 강조 글자이고 그림자 없음', async () => {
+        const { container, rerender } = render(<Segmented />)
+        const indicator = () => container.querySelector('.mb-seg-indicator')
+        const user = userEvent.setup()
+
+        expect(indicator()).toHaveClass('bg-mb-surface')
+        expect(indicator().className).toContain('shadow-')
+        expect(screen.getByRole('radio', { name: '화제순' })).toHaveClass('text-mb-text')
+
+        rerender(<Segmented variant="ink" />)
+        expect(indicator()).toHaveClass('bg-mb-accent')
+        expect(indicator()).not.toHaveClass('bg-mb-surface')
+        expect(indicator().className).not.toContain('shadow-')
+
+        await user.click(screen.getByRole('radio', { name: '최신순' }))
+        expect(screen.getByRole('radio', { name: '최신순' })).toHaveClass('text-mb-accent-ink', 'focus-visible:outline-mb-accent-ink')
+        expect(screen.getByRole('radio', { name: '화제순' })).toHaveClass('text-mb-text-2')
+        expect(screen.getByRole('radio', { name: '화제순' })).not.toHaveClass('text-mb-accent-ink')
+    })
 })
 
 function FillTabs({ fill }) {
@@ -110,6 +130,54 @@ describe('Tabs', () => {
         expect(list.scrollLeft).toBe(60)
     })
 
+    describe('오른쪽 흐림', () => {
+        let resize
+        // 탭 넷이 같은 폭으로 놓인 줄. scrollWidth는 밑줄 표시자가 줄 밖으로 나간 만큼 커질 수 있음
+        const layout = ({ clientWidth, tabWidth, scrollWidth = Math.max(clientWidth, tabWidth * 4), scrollLeft = 0 }) => {
+            setGeometry(screen.getByRole('tablist'), { clientWidth, scrollWidth, scrollLeft })
+            screen.getAllByRole('tab').forEach((tab, index) => setGeometry(tab, { offsetLeft: index * tabWidth, offsetWidth: tabWidth }))
+        }
+        const faded = () => screen.getByRole('tablist').className.includes('mask-image')
+
+        beforeEach(() => {
+            const callbacks = new Set()
+            resize = () => act(() => callbacks.forEach((callback) => callback()))
+            vi.stubGlobal('ResizeObserver', class {
+                constructor(callback) { this.callback = callback }
+                observe() { callbacks.add(this.callback) }
+                disconnect() { callbacks.delete(this.callback) }
+            })
+        })
+        afterEach(() => vi.unstubAllGlobals())
+
+        it('넘치는 줄은 끝까지 넘기기 전에만 흐림', () => {
+            render(<FillTabs />)
+            layout({ clientWidth: 180, tabWidth: 60 })
+            resize()
+            expect(faded()).toBe(true)
+
+            layout({ clientWidth: 180, tabWidth: 60, scrollLeft: 60 })
+            fireEvent.scroll(screen.getByRole('tablist'))
+            expect(faded()).toBe(false)
+        })
+
+        it('줄 폭이 바뀌는 순간 옛 자리에 있는 밑줄이 줄 밖으로 나가도 흐림 없음', async () => {
+            render(<FillTabs />)
+            await userEvent.setup().click(screen.getAllByRole('tab')[3])
+
+            // 뒤에서 연 탭은 폭 0으로 먼저 그려지고, 폭이 잡힐 때 밑줄은 아직 right: -134px
+            layout({ clientWidth: 400, tabWidth: 100, scrollWidth: 534 })
+            resize()
+            expect(faded()).toBe(false)
+        })
+
+        it('밑줄 스프링이 줄 끝을 넘는 동안 다시 그려도 흐림 없음', () => {
+            const { rerender } = render(<FillTabs />)
+            layout({ clientWidth: 400, tabWidth: 100, scrollWidth: 410 })
+            rerender(<FillTabs fill />)
+            expect(faded()).toBe(false)
+        })
+    })
 
     it('고른 탭과 패널이 id로 이어짐', () => {
         render(<TabbedPanel />)

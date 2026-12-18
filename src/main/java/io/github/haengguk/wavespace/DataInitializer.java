@@ -81,7 +81,7 @@ public class DataInitializer implements CommandLineRunner {
             new SeedUser("한강러너", "러닝 템포에 맞는 곡을 찾는 중입니다. 추천 환영해요.",
                     PreferredGenre.ELECTRONIC, PreferredGenre.POP),
             new SeedUser("june_notes", "I keep a small notebook of lyrics that got me through the year.",
-                    PreferredGenre.FOLK, PreferredGenre.BALLAD),
+                    PreferredGenre.FOLK, PreferredGenre.ALTERNATIVE),
             new SeedUser("소리수집가", "처음 듣는 노래에 별점 매기는 게 취미입니다.",
                     PreferredGenre.ALTERNATIVE, PreferredGenre.POP));
 

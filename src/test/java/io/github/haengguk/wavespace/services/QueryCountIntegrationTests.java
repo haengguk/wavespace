@@ -223,6 +223,15 @@ class QueryCountIntegrationTests {
     }
 
     @Test
+    void 게시글_상세는_로그인한_다른_회원에게만_팔로우_여부를_더_조회한다() {
+        User other = userRepository.save(new User("query-other-" + SEQUENCE.incrementAndGet(), "password"));
+        // 게시글 + 작성자 + 곡 + 좋아요 여부 + 팔로우 여부. 작성자 본인은 팔로우 여부, 비로그인은 좋아요 여부까지 생략
+        assertQueryCount(5, () -> postService.getPostResponseDtoById(post.getId(), other.getId()));
+        assertQueryCount(4, () -> postService.getPostResponseDtoById(post.getId(), viewer.getId()));
+        assertQueryCount(3, () -> postService.getPostResponseDtoById(post.getId(), null));
+    }
+
+    @Test
     void 내_게시글_목록은_곡을_함께_조회한다() {
         assertQueryCount(1, () -> userService.getMyPosts(viewer.getId()));
     }

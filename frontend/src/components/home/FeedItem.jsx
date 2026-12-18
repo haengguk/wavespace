@@ -13,13 +13,12 @@ import FeedReview from '../review/FeedReview'
 // 수정할 때만 필요해 홈 진입 묶음에서 분리
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
-// 피드·탐색·프로필 리뷰를 FeedReview 단일 문법으로 렌더링. 좋아요·본인 수정/삭제·타인 신고 지원
-function ReviewItem({ item, showAuthor, now }) {
+// 피드·탐색·프로필 리뷰의 공통 동작(좋아요·본인 수정/삭제·타인 신고). 보이는 모양은 view가 맡음
+function ReviewItem({ item, showAuthor, now, view }) {
+    const View = view
     const { user } = useAuth()
     const toast = useToast()
     const { actor } = item
-    // 목록이 현재 시각을 넘기지 않으면 처음 그린 때를 기준으로
-    const [mountedAt] = useState(() => Date.now())
     const [edited, setEdited] = useState(null)
     const [deleted, setDeleted] = useState(false)
     const [editing, setEditing] = useState(false)
@@ -81,13 +80,13 @@ function ReviewItem({ item, showAuthor, now }) {
 
     return (
         <>
-            <FeedReview
+            <View
                 review={cardReview}
                 isOwner={isOwner}
                 showAuthor={showAuthor}
                 busy={busy}
                 error={actionError}
-                now={now ?? mountedAt}
+                now={now}
                 onToggleLike={toggleLike}
                 onEdit={() => setEditing(true)}
                 onDelete={handleDelete}
@@ -118,9 +117,10 @@ function ReviewItem({ item, showAuthor, now }) {
     )
 }
 
-// showAuthor: 프로필처럼 모두 한 사람의 글이면 꺼서 날짜만. now: 상대 시각의 기준. 목록에서 한 번만 구해 모든 카드에 같은 값
-export default function FeedItem({ item, showAuthor = true, now }) {
+// showAuthor: 프로필처럼 모두 한 사람의 글이면 꺼서 날짜만. now: 상대 시각의 기준. 목록에서 한 번만 구해 모든 카드에 같은 값.
+// as: 같은 props를 받는 다른 줄 모양(리뷰 탐색의 ReviewLine)
+export default function FeedItem({ item, showAuthor = true, now, as = FeedReview }) {
     // 피드는 평가만 내려옴. 다른 종류가 섞여 와도 그리지 않음
-    if (item.type === 'REVIEW' && item.review) return <ReviewItem item={item} showAuthor={showAuthor} now={now} />
+    if (item.type === 'REVIEW' && item.review) return <ReviewItem item={item} showAuthor={showAuthor} now={now} view={as} />
     return null
 }

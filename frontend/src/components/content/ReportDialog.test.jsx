@@ -31,6 +31,27 @@ describe('ReportDialog', () => {
         expect(api.post).not.toHaveBeenCalled()
     })
 
+    it('아무것도 고르지 않았으면 바로 닫히고, 사유를 고른 뒤에는 확인을 거쳐 닫힘', async () => {
+        const first = renderDialog()
+        await first.events.click(screen.getByRole('button', { name: '취소' }))
+        await waitFor(() => expect(first.onClose).toHaveBeenCalledTimes(1))
+        expect(screen.queryByRole('heading', { name: '신고를 그만두시겠습니까?' })).toBeNull()
+        first.unmount()
+
+        const { events, onClose } = renderDialog()
+        await events.click(screen.getByRole('radio', { name: '광고·도배' }))
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('heading', { name: '신고를 그만두시겠습니까?' })).toBeInTheDocument()
+
+        await events.click(screen.getByRole('button', { name: '계속 쓰기' }))
+        expect(onClose).not.toHaveBeenCalled()
+        expect(screen.getByRole('radio', { name: '광고·도배' })).toBeChecked()
+
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        await events.click(screen.getByRole('button', { name: '버리고 닫기' }))
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    })
+
     it('고른 사유와 앞뒤 공백을 뺀 상세 내용을 보내고 접수됨으로 바뀌며, 닫기로 끝남', async () => {
         api.post.mockResolvedValue({})
         const { events, onClose } = renderDialog({ targetType: 'POST_COMMENT', targetId: 31 })

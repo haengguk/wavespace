@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { MoreHorizontal, Star } from 'lucide-react'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import { formatAverage } from '../../utils/rating'
 import { releaseTitle } from '../../utils/release'
 import { formatTrackTime } from '../../utils/trackTime'
@@ -12,18 +13,19 @@ const ROW = `group ${ROW_LINE} flex min-h-[60px] items-center gap-3 py-2 md:grid
 
 export default function ArtistSongRow({ song, preview, onMenu }) {
     const { title, album, itunesCollectionId, releaseYear, averageRating, reviewCount, durationMs } = song
+    const wide = useMediaQuery('(min-width: 768px)')
     return (
         <li className={ROW}>
             <span className="relative h-11 w-11 shrink-0">
                 <CoverArt src={song.imageUrl} alt="" size={44} />
                 <SongPreviewButton song={song} preview={preview} variant="cover" />
             </span>
-            {/* 좁은 화면은 제목 아래 앨범(줄 링크에 덮여 글자로만), md부터는 묶음을 풀어 두 칸 */}
+            {/* 좁은 화면은 제목 아래 앨범(줄 링크에 덮여 눌리지 않으므로 링크가 아닌 글자), md부터는 묶음을 풀어 두 칸 */}
             <div className="min-w-0 flex-1 md:contents">
                 <Link to={`/songs/${song.itunesTrackId || song.id}`} className={`block truncate font-semibold text-mb-text ${ROW_LINK}`}>{title}</Link>
                 <p className="truncate text-sm text-mb-text-2">
-                    {album && (itunesCollectionId
-                        ? <Link to={`/albums/${itunesCollectionId}`} className="hover:text-mb-text hover:underline md:relative md:z-10">{releaseTitle(album)}</Link>
+                    {album && (wide && itunesCollectionId
+                        ? <Link to={`/albums/${itunesCollectionId}`} className="relative z-10 hover:text-mb-text hover:underline">{releaseTitle(album)}</Link>
                         : releaseTitle(album))}
                     {album && releaseYear ? ' · ' : ''}
                     {releaseYear}

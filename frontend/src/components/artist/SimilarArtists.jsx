@@ -12,7 +12,7 @@ function SimilarRow({ artist }) {
         <li>
             <Link
                 to={artistSubjectPath(artist.name, artist.itunesArtistId)}
-                className="mb-press flex items-center gap-3 px-3 py-2.5 hover:bg-mb-surface-2"
+                className="flex items-center gap-3 px-3 py-2.5 hover:bg-mb-surface-2"
             >
                 <SubjectArt shape="round" name={artist.name} photo={artist.image} size={48} className="shrink-0" />
                 <span className="min-w-0">

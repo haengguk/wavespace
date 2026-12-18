@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import OverflowMenu from './OverflowMenu'
@@ -45,6 +45,39 @@ describe('OverflowMenu', () => {
         expect(onDelete).toHaveBeenCalledTimes(1)
         expect(onEdit).not.toHaveBeenCalled()
         expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it('메뉴가 열린 채 단추에서 벗어났다 다시 올려도 툴팁이 메뉴 위에 겹치지 않음', () => {
+        vi.useFakeTimers()
+        renderMenu()
+        const wrapper = trigger().parentElement
+        const tip = wrapper.querySelector('.mb-tooltip')
+        fireEvent.click(trigger())
+
+        fireEvent.pointerLeave(wrapper)
+        fireEvent.pointerEnter(wrapper, { pointerType: 'mouse' })
+        act(() => { vi.advanceTimersByTime(1000) })
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+        expect(tip).not.toHaveAttribute('data-open')
+    })
+
+    it('아래 자리가 모자라면 위로 열되, 넘친 부분을 자르는 줄 안이라 위에서 잘리면 아래로 엶', async () => {
+        const rect = (top, bottom) => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top })
+        const low = rect(window.innerHeight - 60, window.innerHeight - 16)
+        const openAt = async (style) => {
+            const { events, unmount } = renderWithProviders(
+                <div data-testid="row" style={style}><OverflowMenu items={[{ key: 'report', label: '신고', onSelect: vi.fn() }]} /></div>,
+            )
+            screen.getByTestId('row').getBoundingClientRect = () => rect(low.top - 10, low.bottom + 100)
+            trigger().getBoundingClientRect = () => low
+            await events.click(trigger())
+            const { className } = screen.getByRole('menu')
+            unmount()
+            return className
+        }
+
+        expect(await openAt({})).toContain('bottom-full')
+        expect(await openAt({ overflowY: 'auto' })).toContain('top-full')
     })
 
     it('바깥을 누르면 닫힘', async () => {

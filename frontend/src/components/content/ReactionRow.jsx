@@ -9,7 +9,7 @@ import { REACTION_QUIET } from './reactionClass'
 
 const COPIED_MS = 2000
 
-function ShareButton({ url }) {
+function ShareButton({ url, className = '' }) {
     const toast = useToast()
     const [copied, setCopied] = useState(false)
     const timerRef = useRef(null)
@@ -30,7 +30,7 @@ function ShareButton({ url }) {
     return (
         <>
             <Tooltip label={copied ? '복사됨' : '링크 복사'}>
-                <button type="button" onClick={copy} aria-label="링크 복사" className={`${REACTION_QUIET} min-w-11 justify-center text-mb-text-2`}>
+                <button type="button" onClick={copy} aria-label="링크 복사" className={`${REACTION_QUIET} min-w-11 justify-center text-mb-text-2 ${className}`}>
                     <IconSwap from={Link2} to={Check} done={copied} />
                 </button>
             </Tooltip>
@@ -40,17 +40,17 @@ function ShareButton({ url }) {
 }
 
 // 리뷰·커뮤니티 목록이 함께 쓰는 반응 줄: 좋아요 · 댓글 · 링크 복사. 단추 안쪽 여백만큼 왼쪽으로 당겨 아이콘을 위 글과 같은 선에 맞춤.
-// url은 글의 상세 주소
-export default function ReactionRow({ url, likeCount, liked, commentCount, onToggleLike }) {
+// url은 글의 상세 주소. 작성자와 한 줄에 놓는 좁은 자리에서는 shareClassName으로 링크 복사를 숨김
+export default function ReactionRow({ url, likeCount, liked, commentCount, onToggleLike, shareClassName, className = 'mt-3' }) {
     const comments = commentCount || 0
     return (
-        <div className="-ml-2.5 mt-3 flex items-center gap-1">
+        <div className={`-ml-2.5 flex items-center gap-1 ${className}`}>
             <LikeButton quiet label="좋아요" count={likeCount} liked={liked} onClick={onToggleLike} />
             <Link to={`${url}#comments`} aria-label={`댓글 ${comments}개 보기`} className={`${REACTION_QUIET} text-mb-text-2`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 {comments}
             </Link>
-            <ShareButton url={url} />
+            <ShareButton url={url} className={shareClassName} />
         </div>
     )
 }

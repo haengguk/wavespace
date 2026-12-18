@@ -1,22 +1,24 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Clock, Disc3, Link2, ListPlus, MoreHorizontal, Play, Share2, Star } from 'lucide-react'
+import { Clock, Link2, ListPlus, Play, Share2, Star } from 'lucide-react'
 import { addListenLater, removeListenLater } from '../../api/listens'
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
 import { logError } from '../../utils/logError'
+import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import AddToListDialog from '../lists/AddToListDialog'
+import HeadActionError from '../song/HeadActionError'
 import HeadActionRow from '../song/HeadActionRow'
 import { HEAD_PILL } from '../song/headClass'
-import { ActionSheet, Button, ErrorNotice, NowPlayingBars, RoundButton } from '../ui'
+import { ActionSheet, Button, NowPlayingBars, RoundButton } from '../ui'
 
 // 같은 이름의 다른 아티스트와 섞이지 않고 OG 미리보기가 붙도록 주소창 값 대신 ID가 든 주소로 공유
 const artistShareUrl = (artistName, artistId) =>
     `${window.location.origin}/artists/${encodeURIComponent(artistName)}${artistId ? `?id=${artistId}` : ''}`
 
-// 아티스트 머리의 버튼 줄: 평가(주) · 미리듣기(선) · 리스트에 담기 · 나중에 듣기 · 동작 더 보기(디깅·복사·공유).
+// 아티스트 머리의 버튼 줄: 평가(주) · 미리듣기(선) · 리스트에 담기 · 나중에 듣기 · 디깅 · 동작 더 보기(복사·공유).
 // artistId: 확인된 iTunes 아티스트 ID, photo: 리스트 담기 창에 보일 아티스트 사진, idSettled: 프로필 조회가 끝나 ID 확인 여부가 정해진 상태,
 // preview: useArtistPreview 결과. 미리듣기 출처를 표기하는 정보 카드와 공유
 export default function ArtistHeadActions({ artistName, artistId, photo, idSettled, preview, reviews }) {
@@ -68,13 +70,19 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     }
 
     // 로그인 후 이 아티스트 화면으로 복귀
-    const requireLogin = () => navigate('/login', { state: { from: location } })
+    const requireLogin = (message) => navigate('/login', {
+        state: loginPromptState(location, { title: artistName, photo, shape: 'round' }, message),
+    })
 
     const listenLater = Boolean(user) && Boolean(status.data?.listenLater)
+    // 담았는지 처음 확인하기 전. 이미 담은 아티스트를 다시 담지 않게 잠금
+    const listenLaterPending = Boolean(user) && !status.data && status.state === 'loading'
+    // 내 평가를 확인하기 전이나 지우는 중. 이미 쓴 리뷰를 모른 채 빈 창이 열리지 않게 잠금. 비로그인은 로그인 화면으로 이어지므로 열어 둠
+    const rateLocked = Boolean(user) && (reviews.myReviewPending || reviews.myReviewDeleting)
 
     const toggleListenLater = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listenLater('이 아티스트'))
             return
         }
         if (listenLaterBusy) return
@@ -100,16 +108,13 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
 
     const openListDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.addToList('이 아티스트'))
             return
         }
         setListDialogOpen(true)
     }
 
-    const dig = { key: 'dig', label: '이 아티스트에서 디깅', leading: <Disc3 className="h-4 w-4" aria-hidden="true" /> }
     const moreItems = [
-        // 이 아티스트와 비슷한 아티스트의 곡으로만 한 판. 비로그인은 디깅 소개 화면에서 로그인 뒤 같은 주소로 돌아옴
-        artistId ? { ...dig, to: `/dig?seed=artist:${artistId}` } : { ...dig, disabled: true },
         { key: 'copy', label: '링크 복사', leading: <Link2 className="h-4 w-4" aria-hidden="true" />, onClick: copyLink },
         ...(canShare ? [{ key: 'share', label: '공유', leading: <Share2 className="h-4 w-4" aria-hidden="true" />, onClick: share }] : []),
     ]
@@ -117,22 +122,23 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     return (
         <>
             <HeadActionRow
+                dig={{ label: '이 아티스트에서 디깅', artistId }}
+                onMore={setMenuAnchor}
+                moreOpen={Boolean(menuAnchor)}
                 tools={(
                     <>
-                        <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog} disabled={!artistId}>
+                        <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog} disabled={!artistId}>
                             <ListPlus aria-hidden="true" />
                         </RoundButton>
                         <RoundButton
                             tone="cover"
                             label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                            caption="나중에"
                             active={listenLater}
                             onClick={toggleListenLater}
-                            disabled={!artistId || listenLaterBusy}
+                            disabled={!artistId || listenLaterBusy || listenLaterPending}
                         >
                             <Clock aria-hidden="true" />
-                        </RoundButton>
-                        <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
-                            <MoreHorizontal aria-hidden="true" />
                         </RoundButton>
                     </>
                 )}
@@ -142,7 +148,7 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
                     size="lg"
                     className={HEAD_PILL}
                     onClick={reviews.openDialog}
-                    disabled={unavailable}
+                    disabled={unavailable || rateLocked}
                 >
                     <Star className="h-4 w-4 fill-current" aria-hidden="true" />
                     {reviews.writeLabel}
@@ -164,8 +170,7 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
             {unavailable && (
                 <p className="mt-3 text-sm text-mb-text-2">아티스트를 확인하지 못해 리뷰를 쓰거나 담을 수 없습니다.</p>
             )}
-            {/* 빨간 오류 글자는 색·사진 머리 위에서 대비가 모자라 흰 면 위에 */}
-            {error && <ErrorNotice className="mt-3 rounded-md bg-white px-2.5 py-1.5 text-left">{error}</ErrorNotice>}
+            <HeadActionError>{error}</HeadActionError>
             {menuAnchor && (
                 <ActionSheet anchor={menuAnchor} title={artistName} sub="아티스트" items={moreItems} onClose={() => setMenuAnchor(null)} />
             )}

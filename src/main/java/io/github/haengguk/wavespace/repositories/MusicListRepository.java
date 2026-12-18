@@ -100,6 +100,18 @@ public interface MusicListRepository extends JpaRepository<MusicList, Long> {
             """)
     List<MusicList> findPublicByAlbum(@Param("collectionId") Long collectionId, Pageable pageable);
 
+    // 아티스트 자체나 그 아티스트의 곡·앨범 가운데 하나라도 담은 리스트를 한 번씩. 같은 이름과 섞이지 않게 iTunes 아티스트 ID로 비교.
+    // 항목은 곡·앨범·아티스트 중 하나만 채워지므로, 안쪽 조인으로 묶이면 모두 빠지는 or 조건 대신 종류별로 확인
+    @Query("""
+            select l from MusicList l join fetch l.user
+            where l.deletedAt is null and l.itemCount > 0 and l.isPrivate = false
+            and (exists (select 1 from MusicListItem i where i.list = l and i.artist.itunesArtistId = :itunesArtistId)
+                or exists (select 1 from MusicListItem i where i.list = l and i.song.itunesArtistId = :itunesArtistId)
+                or exists (select 1 from MusicListItem i where i.list = l and i.album.itunesArtistId = :itunesArtistId))
+            order by l.likeCount desc, l.id desc
+            """)
+    List<MusicList> findPublicByArtist(@Param("itunesArtistId") Long itunesArtistId, Pageable pageable);
+
     // 알림 요약용 일괄 조회. 빈 리스트도 포함하고 삭제된 리스트만 제외
     List<MusicList> findByIdInAndDeletedAtIsNull(Collection<Long> ids);
 

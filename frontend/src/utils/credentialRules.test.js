@@ -25,7 +25,7 @@ describe('validateUsername', () => {
             expect(validateUsername(value)).toBe('')
         })
         ;['a', 'a'.repeat(21), 'wave space', 'wave-space', 'ㅎㅎ', 'wave!', '😀😀'].forEach((value) => {
-            expect(validateUsername(value)).toMatch(/^사용자 이름은 /)
+            expect(validateUsername(value)).not.toBe('')
         })
     })
 
@@ -33,9 +33,28 @@ describe('validateUsername', () => {
         expect(validateUsername('')).toBe('사용자 이름을 입력해 주세요.')
     })
 
-    it('형식 오류는 서버 문구와 같은 표기', () => {
-        expect(validateUsername('a')).toBe('사용자 이름은 2~20자의 한글, 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.')
+    it('안내가 늘 보이는 칸이라 규칙을 되풀이하지 않고 어긋난 점만 알림', () => {
+        expect(validateUsername('a')).toBe('사용자 이름을 2자 이상 입력해 주세요.')
+        expect(validateUsername('a'.repeat(21))).toBe('사용자 이름은 20자까지 사용할 수 있습니다.')
+        expect(validateUsername('wave space')).toBe('사용자 이름에 쓸 수 없는 문자나 공백이 있습니다.')
+    })
+})
+
+describe('아이디·비밀번호 형식 오류 문구', () => {
+    it('안내가 없을 수 있는 화면에는 규칙 전체를 알림(아이디는 서버 문구와 같은 표기)', () => {
         expect(validateLoginId('a')).toBe('아이디는 4~30자의 영문 소문자, 숫자, 밑줄(_)만 사용할 수 있습니다.')
+        expect(validatePassword('a')).toBe('비밀번호는 8~72자로 입력해 주세요.')
+    })
+
+    it('안내가 늘 보이는 화면에는 어긋난 점만 알림', () => {
+        const brief = { hintVisible: true }
+        expect(validateLoginId('abc', brief)).toBe('아이디를 4자 이상 입력해 주세요.')
+        expect(validateLoginId('a'.repeat(31), brief)).toBe('아이디는 30자까지 사용할 수 있습니다.')
+        expect(validateLoginId('파도', brief)).toBe('아이디에 쓸 수 없는 문자나 공백이 있습니다.')
+        expect(validatePassword('a'.repeat(7), brief)).toBe('비밀번호를 8자 이상 입력해 주세요.')
+        expect(validatePassword('a'.repeat(73), brief)).toBe('비밀번호는 72자까지 사용할 수 있습니다.')
+        ;['wave', ''].forEach((value) => expect(validateLoginId(value, brief)).toBe(validateLoginId(value)))
+        ;['가'.repeat(25), ''].forEach((value) => expect(validatePassword(value, brief)).toBe(validatePassword(value)))
     })
 })
 

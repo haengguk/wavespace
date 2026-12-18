@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -825,6 +826,66 @@ class MusicListApiIntegrationTests {
     }
 
     @Test
+    void 아티스트_상세용_담긴_리스트는_곡_앨범_아티스트_중_하나라도_든_공개_리스트를_한_번씩_인기순으로_준다() throws Exception {
+        long artistId = base + 50;
+        artistRepository.save(new Artist(artistId, "담긴 아티스트"));
+        long withSong = createList(owner, "곡만 든 리스트");
+        addItem(owner, withSong, "SONG", base + 1);
+        long withAlbum = createList(other, "앨범만 든 리스트");
+        addItem(other, withAlbum, "ALBUM", base + 2);
+        long withArtist = createList(owner, "아티스트가 든 리스트");
+        addItem(owner, withArtist, "ARTIST", artistId);
+        long withAll = createList(other, "셋이 함께 든 리스트");
+        addItem(other, withAll, "SONG", base + 1);
+        addItem(other, withAll, "ALBUM", base + 2);
+        addItem(other, withAll, "ARTIST", artistId);
+        linkToArtist(base + 1, base + 2, artistId);
+        setLikeCount(withAll, 9);
+        setLikeCount(withAlbum, 7);
+        setLikeCount(withArtist, 5);
+        setLikeCount(withSong, 3);
+
+        assertThat(listIdsByArtist("담긴 아티스트", artistId, 20))
+                .containsExactly(withAll, withAlbum, withArtist, withSong);
+        // 찾는 기준은 주소의 이름이 아니라 iTunes 아티스트 ID
+        assertThat(listIdsByArtist("다른 이름", artistId, 20))
+                .containsExactly(withAll, withAlbum, withArtist, withSong);
+        assertThat(listIdsByArtist("담긴 아티스트", artistId, 2)).containsExactly(withAll, withAlbum);
+        assertThat(listIdsByArtist("담긴 아티스트", artistId, null)).hasSize(3);
+        mockMvc.perform(get("/api/artists/{name}/lists", "담긴 아티스트").param("artistId", String.valueOf(artistId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("셋이 함께 든 리스트"))
+                .andExpect(jsonPath("$[0].itemCount").value(3))
+                .andExpect(jsonPath("$[0].owner.id").value(other.getId()));
+    }
+
+    @Test
+    void 아티스트_상세용_담긴_리스트는_비공개와_빈_리스트와_같은_이름의_다른_아티스트를_뺀다() throws Exception {
+        long artistId = base + 50;
+        long namesakeId = base + 51;
+        artistRepository.save(new Artist(artistId, "같은 이름"));
+        artistRepository.save(new Artist(namesakeId, "같은 이름"));
+        long visible = createList(owner, "보이는 리스트");
+        addItem(owner, visible, "ARTIST", artistId);
+        long hidden = createList(owner, "비공개 리스트");
+        addItem(owner, hidden, "ARTIST", artistId);
+        jdbcTemplate.update("update lists set is_private = true where id = ?", hidden);
+        long emptied = createList(owner, "비운 리스트");
+        addItem(owner, emptied, "ARTIST", artistId);
+        mockMvc.perform(authorized(put("/api/lists/" + emptied + "/items"), owner, "[]")).andExpect(status().isOk());
+        long namesake = createList(other, "동명이인 리스트");
+        addItem(other, namesake, "ARTIST", namesakeId);
+        addItem(other, namesake, "SONG", base + 1);
+        addItem(other, namesake, "ALBUM", base + 2);
+        linkToArtist(base + 1, base + 2, namesakeId);
+
+        assertThat(listIdsByArtist("같은 이름", artistId, 20)).containsExactly(visible);
+        assertThat(listIdsByArtist("같은 이름", namesakeId, 20)).containsExactly(namesake);
+        assertThat(listIdsByArtist("없는 아티스트", Long.MAX_VALUE, 20)).isEmpty();
+        mockMvc.perform(get("/api/artists/{name}/lists", "같은 이름")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 내_리스트_조회는_곡_앨범이_담겼는지_contains로_표시한다() throws Exception {
         long withSong = createList(owner, "곡이 있음");
         long withoutSong = createList(owner, "곡이 없음");
@@ -976,6 +1037,31 @@ class MusicListApiIntegrationTests {
             builder.contentType(MediaType.APPLICATION_JSON).content(body);
         }
         return builder;
+    }
+
+    // 가짜 iTunes 조회는 모든 곡·앨범에 같은 아티스트 번호를 주므로, 담은 뒤 이 테스트의 아티스트로 바꿈
+    private void linkToArtist(long itunesTrackId, long itunesCollectionId, long itunesArtistId) {
+        jdbcTemplate.update("update songs set itunes_artist_id = ? where itunes_track_id = ?",
+                itunesArtistId, itunesTrackId);
+        jdbcTemplate.update("update albums set itunes_artist_id = ? where itunes_collection_id = ?",
+                itunesArtistId, itunesCollectionId);
+    }
+
+    private void setLikeCount(long listId, int likeCount) {
+        jdbcTemplate.update("update lists set like_count = ? where id = ?", likeCount, listId);
+    }
+
+    private List<Long> listIdsByArtist(String name, long itunesArtistId, Integer size) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/artists/{name}/lists", name)
+                .param("artistId", String.valueOf(itunesArtistId));
+        if (size != null) {
+            request.param("size", String.valueOf(size));
+        }
+        String body = mockMvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Long> ids = new ArrayList<>();
+        objectMapper.readTree(body).forEach(list -> ids.add(list.get("id").asLong()));
+        return ids;
     }
 
     private int countItems(long listId) {

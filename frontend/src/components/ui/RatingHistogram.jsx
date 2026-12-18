@@ -4,16 +4,22 @@ import { RATING_VALUES, distributionCounts, formatRating } from '../../utils/rat
 
 const TIP_PADDING = 16
 const TIP_GAP = 4
+// 한두 명뿐인 분포가 꽉 찬 막대로 보이지 않도록 막대 높이의 기준은 최소 5명
+const SCALE_MIN = 5
+// 마우스를 올린 막대만 또렷하게. 누를 수 있는 막대끼리만, 마우스가 있는 기기에서만
+const HOVER_DIM = '[@media(hover:hover)]:[[role=list]:has(button:hover)_button:not(:hover)>&]:opacity-50'
 
 const tipText = (index, count, unit) => `${formatRating(RATING_VALUES[index])}점 · ${count}${unit}`
 
 // distribution: API의 [{ rating, count }] 10칸(0.5점부터 5점까지)
 // unit: 한 대상의 분포는 사람마다 한 번이라 '명', 한 사용자가 여러 대상에 남긴 분포는 '건'
 // onSelectRating이 주어지면 평가가 있는 막대를 클릭·Enter로 선택해 해당 별점만 필터링 가능
-export default function RatingHistogram({ distribution, unit = '명', selectedRating = null, onSelectRating, className = '' }) {
+// compact: 옆 칸 정보 카드와 좁은 리뷰 화면용 낮은 분포. 막대 영역 48px이고 막대 아래 안내 문장 생략
+// flushTop: 툴팁 자리로 비워 둔 위 여백(28px)을 줄임. 툴팁이 위로 나가므로 바로 위에 글자가 없고 자르지 않는 상자 안에서만
+export default function RatingHistogram({ distribution, unit = '명', selectedRating = null, onSelectRating, compact = false, flushTop = false, className = '' }) {
     const counts = distributionCounts(distribution)
     const total = counts.reduce((a, b) => a + b, 0)
-    const max = Math.max(...counts, 1)
+    const max = Math.max(...counts, SCALE_MIN)
     const summary = total === 0
         ? '아직 평가가 없습니다'
         : `별점 분포: ${counts.map((c, i) => `${formatRating(RATING_VALUES[i])}점 ${c}${unit}`).join(', ')}`
@@ -79,24 +85,20 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
         columnRefs.current[target]?.focus()
     }
 
-    // 터치는 hover가 없어 첫 탭은 수치 툴팁 표시, 같은 막대 두 번째 탭에서 별점 필터 토글(마우스는 즉시 필터)
+    // 누를 수 있는 막대는 터치도 첫 탭에 바로 별점 필터 토글. 터치는 hover가 없으므로 고른 막대의 수치 툴팁을 함께 표시하고,
+    // 누를 수 없는 막대는 첫 탭에 툴팁 표시, 두 번째 탭에 숨김
     const touchRef = useRef({ touch: false, wasShown: false })
     const handlePointerDown = (event, index) => {
         touchRef.current = { touch: event.pointerType === 'touch', wasShown: tip.visible && tip.index === index }
     }
     const handleClick = (index) => {
-        if (touchRef.current.touch) {
-            if (!touchRef.current.wasShown) {
-                show(index)
-                return
-            }
-            if (onSelectRating && counts[index] > 0) toggleRating(index)
-            hide()
-            return
+        const { touch, wasShown } = touchRef.current
+        const selectable = Boolean(onSelectRating) && counts[index] > 0
+        if (touch) {
+            if (selectable ? selectedRating === RATING_VALUES[index] : wasShown) hide()
+            else show(index)
         }
-        if (onSelectRating && counts[index] > 0) {
-            toggleRating(index)
-        }
+        if (selectable) toggleRating(index)
     }
 
     // 히스토그램 바깥을 탭하면 툴팁 숨김
@@ -133,12 +135,12 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
         <div className={className}>
             <div
                 ref={wrapRef}
-                className="relative pt-7"
+                className={`relative ${flushTop ? 'pt-1' : 'pt-7'}`}
                 onPointerLeave={(event) => { if (event.pointerType !== 'touch') hide() }}
                 onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide() }}
             >
                 {/* 막대 사이 4px는 칸 사이 간격이 아니라 칸 안쪽 여백. 빈틈 없이 눌리고, 양 끝 막대는 바깥으로 2px 넓힌 만큼 제자리 */}
-                <div className="-mx-0.5 flex h-24 items-end" role="list" aria-label={summary}>
+                <div className={`-mx-0.5 flex items-end ${compact ? 'h-12' : 'h-24'}`} role="list" aria-label={summary}>
                     {counts.map((count, i) => {
                         const ratingValue = RATING_VALUES[i]
                         const selectable = Boolean(onSelectRating) && count > 0
@@ -146,8 +148,9 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                         const dimmed = selectedRating != null && !selected
                         const bar = (
                             <div
-                                // 표가 없는 칸은 3px 회색 바닥선만. 앰버는 실제 평가가 있는 칸에만
-                                className={`mb-bar w-full transition-colors ${count === 0 ? 'h-[3px] rounded-sm bg-mb-border' : `rounded-t ${selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'}`}`}
+                                // 표가 없는 칸은 3px 회색 바닥선만. 앰버는 실제 평가가 있는 칸에만.
+                                // 낮은 분포의 6%는 바닥선보다 낮으므로 최소 높이 6px
+                                className={`mb-bar w-full transition-[background-color,opacity] ${count === 0 ? 'h-[3px] rounded-sm bg-mb-border' : `rounded-t ${compact ? 'min-h-1.5' : ''} ${selected ? 'bg-mb-accent' : dimmed ? 'bg-mb-star opacity-35' : 'bg-mb-star'} ${selectable && selectedRating == null ? HOVER_DIM : ''}`}`}
                                 style={count === 0 ? undefined : { height: `${Math.max((count / max) * 100, 6)}%` }}
                             />
                         )
@@ -217,11 +220,15 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                 <span className="inline-flex items-center gap-0.5">0.5<Star className="h-3 w-3 fill-current" /></span>
                 <span className="inline-flex items-center gap-0.5">5<Star className="h-3 w-3 fill-current" /></span>
             </div>
-            {onSelectRating && (
+            {onSelectRating && !compact && (
                 <p className="mt-1.5 text-sm text-mb-text-2">
-                    {selectedRating != null
-                        ? `${formatRating(selectedRating)}점 리뷰 필터 적용 중`
-                        : '막대를 눌러 해당 별점 리뷰만 볼 수 있습니다.'}
+                    {selectedRating != null ? (
+                        <>
+                            {formatRating(selectedRating)}점
+                            <span className="[@media(hover:hover)]:hidden"> · {counts[RATING_VALUES.indexOf(selectedRating)]}{unit} ·</span>
+                            {' 리뷰 필터 적용 중'}
+                        </>
+                    ) : '막대를 눌러 해당 별점 리뷰만 볼 수 있습니다.'}
                 </p>
             )}
         </div>

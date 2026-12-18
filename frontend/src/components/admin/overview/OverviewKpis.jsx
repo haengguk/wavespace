@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, OctagonAlert, TriangleAlert } from 'lucide-react'
 import { Skeleton } from '../../ui'
 import BarSeries from '../charts/BarSeries'
 import ChartCard from '../charts/ChartCard'
@@ -21,6 +21,12 @@ const addSeries = (a, b) => a.map((point, index) => {
 
 const sumOrNull = (a, b) => (a == null || b == null ? null : a + b)
 
+// 할 일의 무게. 대기 신고는 호박, 연속 실패는 빨강 막대 + 아이콘, 실패는 글자도 빨강
+const ATTENTION = {
+    warn: { Icon: TriangleAlert, color: 'var(--mb-viz-warn)', text: 'text-mb-text' },
+    danger: { Icon: OctagonAlert, color: 'var(--mb-viz-danger)', text: 'text-mb-danger' },
+}
+
 export function AttentionList({ attention, generatedAt }) {
     const base = new Date(generatedAt).getTime()
     const rows = []
@@ -28,6 +34,7 @@ export function AttentionList({ attention, generatedAt }) {
         const oldest = attention.oldestPendingReportAt
         rows.push({
             key: 'reports',
+            level: 'warn',
             to: '/admin/reports',
             text: `처리 대기 신고 ${formatCount(attention.pendingReportTargets)}건`,
             meta: oldest ? `가장 오래된 신고 ${formatRelativeTime(oldest, base)}` : null,
@@ -36,6 +43,7 @@ export function AttentionList({ attention, generatedAt }) {
     attention.failingJobs.forEach((job) => {
         rows.push({
             key: `job-${job.job}`,
+            level: 'danger',
             to: `/admin/jobs#${job.job}`,
             text: `${JOB_LABELS[job.job] ?? job.job} ${job.consecutiveFailures}회 연속 실패`,
             meta: null,
@@ -47,18 +55,23 @@ export function AttentionList({ attention, generatedAt }) {
     }
 
     return (
-        <ul className={`divide-y divide-mb-border overflow-hidden ${CARD}`}>
-            {rows.map((row) => (
-                <li key={row.key}>
-                    <Link to={row.to} className={ROW_LINK}>
-                        <span className="min-w-0 flex-1 text-body text-mb-text">
-                            <span className="font-semibold">{row.text}</span>
-                            {row.meta && <span className="text-mb-text-2"> · {row.meta}</span>}
-                        </span>
-                        <ChevronRight className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
-                    </Link>
-                </li>
-            ))}
+        <ul className={`mb-admin-attention divide-y divide-mb-border overflow-hidden ${CARD}`}>
+            {rows.map((row) => {
+                const { Icon, color, text } = ATTENTION[row.level]
+                return (
+                    <li key={row.key}>
+                        <Link to={row.to} className={ROW_LINK}>
+                            <span aria-hidden="true" className="h-5 w-[3px] shrink-0 rounded-full" style={{ background: color }} />
+                            <Icon className="h-5 w-5 shrink-0" style={{ color }} aria-hidden="true" />
+                            <span className="min-w-0 flex-1 text-body text-mb-text">
+                                <span className={`font-semibold ${text}`}>{row.text}</span>
+                                {row.meta && <span className="text-mb-text-2"> · {row.meta}</span>}
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
+                        </Link>
+                    </li>
+                )
+            })}
         </ul>
     )
 }
@@ -166,6 +179,7 @@ export function KpiSection({ overview, trends }) {
                         previous={card.previous}
                         unit={card.noun}
                         compareLabel={`이전 ${days}일`}
+                        goodWhen="up"
                         note={card.note?.(kpis)}
                         trend={card.points?.map((point) => point.value)}
                         onSelect={() => setOpen((current) => (current === card.key ? null : card.key))}
@@ -211,7 +225,7 @@ export function KpiSkeleton() {
     return (
         <div aria-busy="true">
             <Skeleton width={260} />
-            <div className="mt-2 grid grid-cols-2 gap-0.5 overflow-hidden rounded-[18px] bg-mb-bg md:grid-cols-3 xl:grid-cols-6">
+            <div className="mb-admin-kpis mt-2 grid grid-cols-2 gap-px overflow-hidden md:grid-cols-3 xl:grid-cols-6">
                 {KPI_METRICS.map((metric) => (
                     <div key={metric.key} className="bg-[var(--mb-fill)] px-4 py-4 md:px-5">
                         <Skeleton width={64} />

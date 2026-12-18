@@ -8,11 +8,13 @@ const STRETCHED = "after:absolute after:inset-0 after:rounded after:content-['']
 
 // reviewCount가 1 이상일 때만 별점 통계를 표시. 평가가 없으면 meta(발매 연도·장르 등)로 대체하고 없으면 비움
 // artistTo가 있으면 아티스트 이름을 아티스트 화면 링크로. art를 주면 커버 대신 그 이미지(아티스트 원형 사진 등)
-// action은 커버 오른쪽 위 모서리에 겹치는 단추(CoverAction)
-export default function CoverCard({ to, state, cover, art, title, artist, artistTo, averageRating, reviewCount, meta, action, footer }) {
-    const titleClass = 'mt-2 line-clamp-2 font-semibold leading-snug text-mb-text'
+// action은 커버 오른쪽 위, play는 오른쪽 아래 모서리에 겹치는 단추(CoverAction, CoverPlay).
+// 커버를 감싼 상자는 올리면 움직여 쌓임 순서가 갇히므로 두 단추 모두 그 밖에 둠
+// 제목 줄 수가 달라도 별점·정보 줄이 같은 높이에 오도록 카드를 줄 높이만큼 채우고 아래에 붙임
+export default function CoverCard({ to, state, cover, art, title, artist, artistTo, averageRating, reviewCount, meta, action, play, footer }) {
+    const titleClass = 'mt-2 line-clamp-2 font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]'
     return (
-        <div className={`min-w-0 ${to ? 'group relative' : ''}`}>
+        <div className={`flex h-full min-w-0 flex-col ${to ? 'group relative' : ''}`}>
             <div className={to ? 'mb-cover-lift' : undefined}>
                 {art ?? <CoverArt src={cover} alt="" className="w-full" />}
             </div>
@@ -34,15 +36,22 @@ export default function CoverCard({ to, state, cover, art, title, artist, artist
                     </p>
                 </div>
             )}
-            {reviewCount > 0 ? (
-                <p className="mt-1 flex items-center gap-1 text-sm text-mb-text-2">
-                    <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
-                    <span><b className="font-semibold">{Number(averageRating || 0).toFixed(1)}</b> · 리뷰 <b className="font-semibold">{reviewCount}</b></span>
-                </p>
-            ) : meta ? (
-                <p className="mt-1 truncate text-sm text-mb-text-2">{meta}</p>
-            ) : null}
-            {footer}
+            <div className="mt-auto">
+                {reviewCount > 0 ? (
+                    <p className="mt-1 flex items-center gap-1 text-sm text-mb-text-2">
+                        <Star className="h-3.5 w-3.5 fill-mb-star text-mb-star-edge" aria-hidden="true" />
+                        <span><b className="font-semibold">{Number(averageRating || 0).toFixed(1)}</b> · 리뷰 <b className="font-semibold">{reviewCount}</b></span>
+                    </p>
+                ) : meta ? (
+                    <p className="mt-1 truncate text-sm text-mb-text-2">{meta}</p>
+                ) : null}
+                {footer}
+            </div>
+            {play && (
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex aspect-square items-end justify-end p-2">
+                    <div className="pointer-events-auto flex">{play}</div>
+                </div>
+            )}
         </div>
     )
 }

@@ -1,21 +1,30 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star, X } from 'lucide-react'
+import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, Play, Star } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { toPreviewQueue, usePlayer } from '../context/playerState'
+import ReviewRows from '../components/review/ReviewRows'
 import AlbumTracklist from '../components/song/AlbumTracklist'
 import CloseReviewsButton from '../components/song/CloseReviewsButton'
 import DetailCoverHead from '../components/song/DetailCoverHead'
 import DetailSkeleton from '../components/song/DetailSkeleton'
+import HeadActionError from '../components/song/HeadActionError'
 import HeadActionRow from '../components/song/HeadActionRow'
+import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
+import reviewsLabel from '../components/song/reviewsLabel'
+import RatingDistributionCard from '../components/song/RatingDistributionCard'
+import RatingFilterChip from '../components/song/RatingFilterChip'
+import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useBodyStart from '../components/song/useBodyStart'
+import useRatingFilter from '../components/song/useRatingFilter'
+import useReviewsFocus from '../components/song/useReviewsFocus'
 import SongPostsCard from '../components/song/SongPostsCard'
 import SongVideo from '../components/song/SongVideo'
 import AddToListDialog from '../components/lists/AddToListDialog'
@@ -35,7 +44,6 @@ import {
     InfoGrid,
     ListenLinks,
     NowPlayingBars,
-    RatingStars,
     PreviewCredit,
     RatingHistogram,
     RoundButton,
@@ -46,13 +54,16 @@ import {
     Skeleton,
     LikeIcon,
 } from '../components/ui'
+import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { undoQuickRating } from '../utils/quickRatingUndo'
-import { formatAverage, formatRating, roundToHalf } from '../utils/rating'
+import { formatRating, roundToHalf } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
 import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
+import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
 import { genreLabel } from '../utils/genreLabel'
@@ -157,7 +168,9 @@ export default function SongDetailPage() {
         ? resolvedSongRecord.id
         : null
     const [songLoading, setSongLoading] = useState(true)
-    useDocumentTitle(songInfo?.trackName ? `${songInfo.trackName} · ${songInfo.artistName}` : '곡 상세')
+    useDocumentTitle(songInfo?.trackName
+        ? (tab === 'reviews' ? `${songInfo.trackName} 리뷰` : `${songInfo.trackName} · ${songInfo.artistName}`)
+        : '곡 상세')
     const [songLoadError, setSongLoadError] = useState(false)
     const [retryKey, setRetryKey] = useState(0)
     const pendingRef = useRef(false)
@@ -170,9 +183,11 @@ export default function SongDetailPage() {
     const [likeCount, setLikeCount] = useState(location.state?.track?.likeCount || 0)
     const [videoId, setVideoId] = useState(null)
     const [reviewSort, setReviewSort] = useState('latest')
-    const [ratingFilter, setRatingFilter] = useState(null)
+    const [ratingFilter, setRatingFilter] = useRatingFilter()
+    // 리뷰 화면의 내 평점은 좁으면 분포 카드 안, 넓으면 옆 칸. 숨긴 쪽에도 별 입력이 남지 않도록 하나만 그림
+    const belowLg = useMediaQuery(BELOW_LG)
     // 리뷰 탭은 열 때 페이지 단위로 이어 받고, 홈의 인기 리뷰는 좋아요순 상위 몇 건만 따로 조회.
-    // 별점 필터는 서버가 거르므로 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
+    // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
     // 리뷰 탭과 인기 리뷰는 글이 있는 것만(hasText). 별점만 남긴 평가는 분포와 평가 수에만 모임
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
     const reviewList = usePagedList(resolvedSongId && tab === 'reviews' ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
@@ -190,40 +205,38 @@ export default function SongDetailPage() {
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
     const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
-    const reviewsTitle = tabReviewCount != null ? `리뷰 ${tabReviewCount}` : '리뷰'
     // 저장된 곡은 itunesCollectionId, iTunes 조회 결과는 collectionId로 온다.
     const collectionId = songInfo?.itunesCollectionId || songInfo?.collectionId || null
     const albumLink = collectionId ? `/albums/${collectionId}` : null
     const album = useApiData(albumLink ? `/api/albums/${collectionId}` : null)
 
     const { bodyStartRef, alignBody, alignReturn } = useBodyStart(tab)
+    const rememberOpener = useReviewsFocus(tab, bodyStartRef)
     // 탭 줄이 없으므로 뒤로 가기로 돌아오도록 새 기록으로 엶. 별점을 주면 그 별점만.
     // fromDetail은 돌아갈 첫 화면의 스크롤 기록 열쇠
-    const openReviews = (rating = null) => {
-        setRatingFilter(rating)
+    const openReviews = (rating = null, opener = '인기 리뷰 모두 보기') => {
+        rememberOpener(rating == null ? opener : `${formatRating(rating)}점 `)
         alignBody()
-        setSearchParams({ tab: 'reviews' }, { state: { fromDetail: scrollKeyOf(location) } })
+        setSearchParams({ tab: 'reviews', ...(rating != null && { rating }) }, { state: { fromDetail: scrollKeyOf(location) } })
     }
     const closeReviews = () => {
-        setRatingFilter(null)
         // 주소로 바로 들어왔으면 돌아갈 기록이 없어 지금 기록을 바꿈
         if (location.state?.fromDetail) {
             alignReturn(location.state.fromDetail)
             navigate(-1)
         } else {
             alignBody()
-            setSearchParams({}, { replace: true })
+            setSearchParams({}, { replace: true, state: replacedState(location) })
         }
     }
 
     // 로그인 후 이 곡으로 돌아오도록 현재 위치를 넘김. 로그인하면 기록이 하나 늘어
     // 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
     const loginReturn = location.state?.fromDetail ? { ...location, state: null } : location
-    const requireLogin = () => navigate('/login', { state: { from: loginReturn } })
+    const loginSubject = { title: songInfo?.trackName, cover: songInfo?.artworkUrl100 }
+    const requireLogin = (message) => navigate('/login', { state: loginPromptState(loginReturn, loginSubject, message) })
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
-    const requireRateLogin = (rating) => navigate('/login', {
-        state: rateLoginState(loginReturn, { title: songInfo?.trackName, cover: songInfo?.artworkUrl100 }, rating),
-    })
+    const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
 
     const refreshSummary = async (songId) => {
         try {
@@ -286,6 +299,9 @@ export default function SongDetailPage() {
     }
     const statusKey = userId && resolvedSongId ? `${userId}:${resolvedSongId}` : null
     const statusPending = statusKey !== null && statusLoadedFor !== statusKey
+    // 곡이나 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 좋아요·나중에 듣기·평가를 잠금.
+    // 비로그인은 확인할 내 상태가 없어 조회 중에도 열어 둠
+    const actionsLocked = songLoadError || statusPending || (Boolean(user) && songLoading)
 
     useEffect(() => {
         if (!itunesTrackId) {
@@ -393,12 +409,15 @@ export default function SongDetailPage() {
 
     const handleToggleLike = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.like('이 곡'))
             return
         }
 
         const songId = await ensureSongId()
-        if (!songId) return
+        if (!songId) {
+            toast('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
+            return
+        }
 
         setActionError(null)
         try {
@@ -423,7 +442,7 @@ export default function SongDetailPage() {
 
     const handleToggleListenLater = async () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listenLater('이 곡'))
             return
         }
 
@@ -449,7 +468,7 @@ export default function SongDetailPage() {
 
     const openListenDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.listen())
             return
         }
         setListenDialogOpen(true)
@@ -464,7 +483,7 @@ export default function SongDetailPage() {
 
     const handleToggleReviewLike = async (reviewId) => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.like('이 리뷰'))
             return
         }
 
@@ -509,7 +528,7 @@ export default function SongDetailPage() {
         if (!songInfo) return '곡 정보를 불러오지 못했습니다.'
 
         const payload = {
-            ...(listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}),
+            ...(listen ? { listenedOn: listen.listenedOn } : {}),
             itunesTrackId: songInfo.itunesTrackId || songInfo.trackId,
             title: songInfo.trackName,
             artist: songInfo.artistName,
@@ -561,7 +580,6 @@ export default function SongDetailPage() {
                     type: 'SONG',
                     itunesId: listenTargetId,
                     listenedOn: listen.listenedOn,
-                    relisten: listen.relisten,
                 })
             }
         } catch (error) {
@@ -711,9 +729,10 @@ export default function SongDetailPage() {
         }
     }
 
+    const direct = isDirectEntry(location)
     const goBack = () => {
         // 외부에서 바로 들어온 경우에는 되돌아갈 기록이 없어 곡 목록으로 이동
-        if (location.key === 'default') {
+        if (direct) {
             navigate('/songs')
         } else {
             navigate(-1)
@@ -722,13 +741,13 @@ export default function SongDetailPage() {
     const backButton = (
         <BackButton
             onClick={goBack}
-            label={location.state?.backLabel || (location.key === 'default' ? '음악' : '뒤로')}
+            label={location.state?.backLabel || (direct ? '음악' : '뒤로')}
         />
     )
 
     if (!songInfo) {
         if (songLoading) {
-            return <DetailSkeleton label="곡 정보" top={backButton} metaLines={2} tools={4} />
+            return <DetailSkeleton label="곡 정보" top={backButton} metaLines={2} tools={4} digLabel="이 곡에서 디깅" />
         }
         if (songLoadError) {
             return (
@@ -764,6 +783,17 @@ export default function SongDetailPage() {
     const hasLoadedReviews = reviewList.items.length > 0
     // 별점만 남긴 평가는 카드가 없어 삭제 실패를 '내 별점'에서 알림
     const ratingDeleteError = myReview && !hasReviewText(myReview) && actionError?.key === myReview.id ? actionError.message : ''
+    const myRatingProps = {
+        myRating: myReview ? Number(myReview.rating) : 0,
+        onQuickRate: handleQuickRate,
+        ratingBusy: quickRatingBusy,
+        ratingError: quickRatingError || ratingDeleteError,
+        locked: actionsLocked,
+        onDelete: myReview ? () => handleDeleteReview(myReview.id) : undefined,
+        deleting: Boolean(myReview && reviewActionLoadingId === myReview.id),
+        withText: hasReviewText(myReview),
+        signedIn: Boolean(user),
+    }
     // 아직 리뷰가 없어 DB에 저장되지 않은 곡은 조회할 평점·리뷰가 없으므로 0건으로 확정한다.
     const isUnsavedSong = !songLoading && !resolvedSongId && !songLoadError
     const summaryFailed = summaryError || songLoadError
@@ -776,8 +806,16 @@ export default function SongDetailPage() {
         }
     }
     const summaryData = isUnsavedSong ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
+    // 글 리뷰가 없으면 별점으로 거를 목록이 없으므로 막대는 수치만
+    const filterByRating = tabReviewCount > 0 ? setRatingFilter : undefined
     const listLoading = !isUnsavedSong && reviewList.loading
     const listFailed = !isUnsavedSong && reviewList.error
+    const reviewsTitle = reviewsLabel({
+        writtenCount: tabReviewCount,
+        ratingFilter,
+        shownCount: (showMyReview ? 1 : 0) + otherReviews.length,
+        complete: reviewList.last && !listLoading && !listFailed,
+    })
     const popularReviews = isUnsavedSong ? [] : (popular.data?.content || []).filter(hasReviewText).slice(0, POPULAR_COUNT)
     const popularLoading = !isUnsavedSong && popular.state === 'loading'
     const popularFailed = !isUnsavedSong && popular.state === 'error'
@@ -791,6 +829,8 @@ export default function SongDetailPage() {
     const trackLine = songInfo.collectionName
         ? `${songInfo.collectionName}${currentTrack?.trackNumber ? `의 ${currentTrack.trackNumber}번 트랙` : ' 수록'}`
         : null
+    // 한 곡짜리 앨범은 지금 이 곡뿐이라 수록곡 목록을 따로 두지 않음
+    const showTracklist = albumTracks.length > 1
     const tracklistHeading = `${songInfo.collectionName || '앨범'} 수록곡`
 
     // 앨범 수록곡 응답에 미리듣기 주소가 있어 앨범 순서대로 이어 듣기. 앨범 정보가 없으면 이 곡 하나만 재생
@@ -818,7 +858,7 @@ export default function SongDetailPage() {
 
     const openListDialog = () => {
         if (!user) {
-            requireLogin()
+            requireLogin(loginMessage.addToList('이 곡'))
             return
         }
         setListDialogOpen(true)
@@ -831,7 +871,7 @@ export default function SongDetailPage() {
             label: status.listenCount > 0 ? `들은 날 기록 · ${status.listenCount}회` : '들은 날 기록',
             leading: <Headphones className="h-4 w-4" aria-hidden="true" />,
             onClick: openListenDialog,
-            disabled: songLoadError || statusPending,
+            disabled: actionsLocked,
         },
         { key: 'copy', label: '링크 복사', leading: <Link2 className="h-4 w-4" aria-hidden="true" />, onClick: copyLink },
     ]
@@ -843,21 +883,16 @@ export default function SongDetailPage() {
         </div>
     )
 
-    const renderReview = (review, id) => (
-        <ReviewCard
-            key={review.id}
-            id={id}
-            review={review}
-            isOwner={Boolean(user) && user.username === review.username}
-            mine={review.id === myReview?.id}
-            reportable
-            busy={reviewActionLoadingId === review.id}
-            error={actionError?.key === review.id ? actionError.message : ''}
-            onToggleLike={guarded(() => handleToggleReviewLike(review.id))}
-            onEdit={() => setDialog({ mode: 'edit', review })}
-            onDelete={() => handleDeleteReview(review.id)}
-        />
-    )
+    const reviewProps = (review) => ({
+        review,
+        isOwner: Boolean(user) && user.username === review.username,
+        mine: review.id === myReview?.id,
+        busy: reviewActionLoadingId === review.id,
+        error: actionError?.key === review.id ? actionError.message : '',
+        onToggleLike: guarded(() => handleToggleReviewLike(review.id)),
+        onEdit: () => setDialog({ mode: 'edit', review }),
+        onDelete: () => handleDeleteReview(review.id),
+    })
 
     const emptyReviews = (
         <EmptyState
@@ -895,64 +930,68 @@ export default function SongDetailPage() {
                     <CoverArt src={artworkUrl} alt={`${songInfo.trackName || '곡'} 커버`} priority shadow="mb-cover-lift-head" className="w-full" />
                 )}
                 actions={(
-                    <HeadActionRow
-                        tools={(
-                            <>
-                                <RoundButton
-                                    tone="cover"
-                                    label={isUnsavedSong ? '리뷰를 남기면 좋아요를 쓸 수 있습니다' : `좋아요 ${likeCount}`}
-                                    pressed={isUnsavedSong ? undefined : status.liked}
-                                    aria-disabled={isUnsavedSong || undefined}
-                                    disabled={songLoadError || statusPending}
-                                    onClick={isUnsavedSong ? undefined : guarded(handleToggleLike)}
-                                >
-                                    <LikeIcon icon={Heart} liked={status.liked} />
-                                </RoundButton>
-                                <RoundButton tone="cover" label="리스트에 담기" onClick={openListDialog}>
-                                    <ListPlus aria-hidden="true" />
-                                </RoundButton>
-                                <RoundButton
-                                    tone="cover"
-                                    label={status.listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
-                                    active={status.listenLater}
-                                    disabled={songLoadError || statusPending}
-                                    onClick={guarded(handleToggleListenLater)}
-                                >
-                                    <Clock aria-hidden="true" />
-                                </RoundButton>
-                                <RoundButton tone="cover" label="동작 더 보기" aria-haspopup="dialog" onClick={(event) => setMenuAnchor(event.currentTarget)}>
-                                    <MoreHorizontal aria-hidden="true" />
-                                </RoundButton>
-                            </>
-                        )}
-                    >
-                        <Button
-                            variant="cover"
-                            size="lg"
-                            className={HEAD_PILL}
-                            // 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 잠금
-                            disabled={statusPending || Boolean(myReview && reviewActionLoadingId === myReview.id)}
-                            onClick={openReviewDialog}
+                    <>
+                        <HeadActionRow
+                            dig={artistId || songLoading ? { label: '이 곡에서 디깅', artistId } : null}
+                            onMore={setMenuAnchor}
+                            moreOpen={Boolean(menuAnchor)}
+                            tools={(
+                                <>
+                                    <RoundButton
+                                        tone="cover"
+                                        label={isUnsavedSong ? '리뷰를 남기면 좋아요를 쓸 수 있습니다' : `좋아요 ${likeCount}`}
+                                        caption="좋아요"
+                                        pressed={isUnsavedSong ? undefined : status.liked}
+                                        aria-disabled={isUnsavedSong || undefined}
+                                        disabled={actionsLocked}
+                                        onClick={isUnsavedSong ? undefined : guarded(handleToggleLike)}
+                                    >
+                                        <LikeIcon icon={Heart} liked={status.liked} />
+                                    </RoundButton>
+                                    <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog}>
+                                        <ListPlus aria-hidden="true" />
+                                    </RoundButton>
+                                    <RoundButton
+                                        tone="cover"
+                                        label={status.listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
+                                        caption="나중에"
+                                        active={status.listenLater}
+                                        disabled={actionsLocked}
+                                        onClick={guarded(handleToggleListenLater)}
+                                    >
+                                        <Clock aria-hidden="true" />
+                                    </RoundButton>
+                                </>
+                            )}
                         >
-                            <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-                            {writeLabel}
-                        </Button>
-                        {(previewUrl || previewPending) && (
                             <Button
-                                variant="coverLine"
+                                variant="cover"
                                 size="lg"
                                 className={HEAD_PILL}
-                                disabled={!previewUrl}
-                                onClick={togglePreview}
-                                aria-label={previewPlaying ? `${songInfo.trackName} 미리듣기 일시정지` : `${songInfo.trackName} 미리듣기`}
+                                disabled={actionsLocked || Boolean(myReview && reviewActionLoadingId === myReview.id)}
+                                onClick={openReviewDialog}
                             >
-                                {previewPlaying
-                                    ? <NowPlayingBars />
-                                    : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-                                {previewPlaying ? '일시정지' : '미리듣기'}
+                                <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                                {writeLabel}
                             </Button>
-                        )}
-                    </HeadActionRow>
+                            {(previewUrl || previewPending) && (
+                                <Button
+                                    variant="coverLine"
+                                    size="lg"
+                                    className={HEAD_PILL}
+                                    disabled={!previewUrl}
+                                    onClick={togglePreview}
+                                    aria-label={previewPlaying ? `${songInfo.trackName} 미리듣기 일시정지` : `${songInfo.trackName} 미리듣기`}
+                                >
+                                    {previewPlaying
+                                        ? <NowPlayingBars />
+                                        : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
+                                    {previewPlaying ? '일시정지' : '미리듣기'}
+                                </Button>
+                            )}
+                        </HeadActionRow>
+                        <HeadActionError>{actionError?.key === 'panel' ? actionError.message : ''}</HeadActionError>
+                    </>
                 )}
             >
                 <h1 className={HEAD_TITLE}>
@@ -980,12 +1019,7 @@ export default function SongDetailPage() {
                 <p className={HEAD_SCORE}>
                     {summaryData && (
                         <>
-                            {summaryData.reviewCount > 0 && (
-                                <>
-                                    <RatingStars value={summaryData.averageRating} />
-                                    <span className="text-headline font-bold leading-none tracking-[-0.02em] text-mb-text">{formatAverage(summaryData.averageRating)}</span>
-                                </>
-                            )}
+                            {summaryData.reviewCount > 0 && <HeadAverage value={summaryData.averageRating} />}
                             <span className="text-sm text-mb-text-2">
                                 {/* 별점만 남긴 평가도 세는 수라 '평가'. 0개면 아래 통합 타일이 안내 */}
                                 {summaryData.reviewCount > 0 ? `평가 ${summaryData.reviewCount}개` : '아직 평가가 없습니다'}
@@ -1014,15 +1048,8 @@ export default function SongDetailPage() {
                                 onRetry={retrySummary}
                                 // 글 리뷰가 없으면 막대로 열 목록이 없으므로 수치만 보임
                                 onSelectRating={tabReviewCount > 0 ? openReviews : undefined}
-                                myRating={myReview ? Number(myReview.rating) : 0}
-                                onQuickRate={handleQuickRate}
-                                ratingBusy={quickRatingBusy}
-                                ratingError={quickRatingError || ratingDeleteError}
-                                locked={statusPending}
-                                onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
-                                deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
-                                withText={hasReviewText(myReview)}
-                                signedIn={Boolean(user)}
+                                onOpenReviews={tabReviewCount > 0 ? (opener) => openReviews(null, opener) : undefined}
+                                {...myRatingProps}
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
@@ -1049,7 +1076,7 @@ export default function SongDetailPage() {
                                         <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 mb-scrollbar-none md:-mx-10 md:scroll-px-10 md:gap-4 md:px-10 lg:mx-0 lg:grid lg:scroll-px-0 lg:grid-cols-3 lg:overflow-visible lg:px-0">
                                             {popularReviews.map((review) => (
                                                 <div key={review.id} className="flex w-[84%] shrink-0 snap-start md:w-[46%] md:grow lg:w-auto [&>article]:min-w-0 [&>article]:flex-1">
-                                                    {renderReview(review)}
+                                                    <ReviewCard {...reviewProps(review)} />
                                                 </div>
                                             ))}
                                         </div>
@@ -1059,15 +1086,23 @@ export default function SongDetailPage() {
                         </section>
 
                         {/* 수록곡이 있으면 수록곡 | 정보 340px, 없으면 정보가 전체 폭에서 두 열 */}
-                        <div className={`mt-12 grid grid-cols-1 gap-10 md:mt-14 ${albumTracks.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12' : ''}`}>
-                            {albumTracks.length > 0 && (
-                                <AlbumTracklist tracks={albumTracks} currentTrackId={listenTargetId} cover={album.data?.imageUrl} heading={tracklistHeading} />
+                        <div className={`mt-12 grid grid-cols-1 gap-10 md:mt-14 ${showTracklist ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12' : ''}`}>
+                            {showTracklist && (
+                                <AlbumTracklist
+                                    key={listenTargetId}
+                                    tracks={albumTracks}
+                                    currentTrackId={listenTargetId}
+                                    cover={album.data?.imageUrl}
+                                    heading={tracklistHeading}
+                                    collapsible
+                                    className="min-w-0"
+                                />
                             )}
                             <section aria-labelledby="info-heading">
                                 <h2 id="info-heading" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">정보</h2>
                                 <InfoGrid
                                     single
-                                    className={albumTracks.length > 0 ? '' : 'md:grid-cols-2 md:gap-x-12'}
+                                    className={showTracklist ? '' : 'md:grid-cols-2 md:gap-x-12'}
                                     items={[
                                         { label: '앨범', value: albumLink && songInfo.collectionName ? <Link to={albumLink} className="mb-hit rounded underline decoration-mb-border underline-offset-4 hover:decoration-current">{songInfo.collectionName}</Link> : songInfo.collectionName },
                                         { label: '트랙', value: currentTrack?.trackNumber ? `${currentTrack.trackNumber}번` : null },
@@ -1080,9 +1115,9 @@ export default function SongDetailPage() {
                                 />
                                 <div className="mt-5 flex flex-col items-start gap-1">
                                     <ListenLinks appleMusicUrl={songInfo.storeUrl} artist={songInfo.artistName} title={songInfo.trackName} />
-                                    {previewUrl && albumQueue.length === 0 && <PreviewCredit />}
+                                    {/* 수록곡 목록이 있으면 출처는 그 아래에 있음 */}
+                                    {previewUrl && !(showTracklist && albumQueue.length > 0) && <PreviewCredit />}
                                 </div>
-                                {actionError?.key === 'panel' && <ErrorNotice className="mt-2">{actionError.message}</ErrorNotice>}
                             </section>
                         </div>
 
@@ -1100,7 +1135,17 @@ export default function SongDetailPage() {
                     // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader title={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
+                            <SectionHeader context={songInfo.trackName || '제목 정보 없음'} title={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
+                            <RatingDistributionCard
+                                className="mb-6 lg:hidden"
+                                summary={summaryData}
+                                failed={summaryFailed}
+                                onRetry={retrySummary}
+                                selectedRating={ratingFilter}
+                                onSelectRating={filterByRating}
+                            >
+                                {belowLg && <MyRating density="compact" {...myRatingProps} />}
+                            </RatingDistributionCard>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <SegmentedControl
                                     label="리뷰 정렬"
@@ -1108,25 +1153,18 @@ export default function SongDetailPage() {
                                     onChange={setReviewSort}
                                     items={SORT_ITEMS}
                                 />
-                                {ratingFilter != null && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setRatingFilter(null)}
-                                        aria-label={`${formatRating(ratingFilter)}점 필터 해제`}
-                                        className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-mb-accent px-3.5 text-sm font-semibold text-mb-accent-ink before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-mb-accent-hover"
-                                    >
-                                        <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                                        {formatRating(ratingFilter)}점만 보기
-                                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                )}
+                                <RatingFilterChip rating={ratingFilter} onClear={() => setRatingFilter(null)} />
                             </div>
+                            <RatingFilterCount distribution={summaryData?.distribution} rating={ratingFilter} />
 
-                            <div className="mt-6 grid gap-4">
-                                {/* 내 리뷰는 정렬과 상관없이 맨 앞 */}
-                                {showMyReview && renderReview(myReview, 'my-review')}
-                                {listLoading && !hasLoadedReviews && <Skeleton height={160} borderRadius={18} />}
-                                {listFailed && !hasLoadedReviews && reviewsError(reviewList.reload)}
+                            <div className="mt-5">
+                                <ReviewRows
+                                    myReview={showMyReview ? myReview : null}
+                                    reviews={otherReviews}
+                                    reviewProps={reviewProps}
+                                    loading={listLoading && !hasLoadedReviews}
+                                />
+                                {listFailed && !hasLoadedReviews && reviewsError(reviewList.reload, undefined, showMyReview ? 'mt-4' : '')}
                                 {!listLoading && !listFailed && otherReviews.length === 0 && !showMyReview && (
                                     ratingFilter != null ? (
                                         <EmptyState
@@ -1137,7 +1175,6 @@ export default function SongDetailPage() {
                                         />
                                     ) : emptyReviews
                                 )}
-                                {otherReviews.map((review) => renderReview(review))}
                             </div>
                             {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
                             {listFailed && hasLoadedReviews && reviewsError(reviewList.loadMore, '리뷰를 더 불러오지 못했습니다.', 'mt-4 justify-center')}
@@ -1158,7 +1195,7 @@ export default function SongDetailPage() {
                                     <RatingHistogram
                                         distribution={summaryData.distribution}
                                         selectedRating={ratingFilter}
-                                        onSelectRating={setRatingFilter}
+                                        onSelectRating={filterByRating}
                                     />
                                 ) : summaryFailed ? (
                                     <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>
@@ -1166,19 +1203,11 @@ export default function SongDetailPage() {
                                     <Skeleton height={124} />
                                 )}
                             </Card>
-                            <Card>
-                                <MyRating
-                                    myRating={myReview ? Number(myReview.rating) : 0}
-                                    onQuickRate={handleQuickRate}
-                                    ratingBusy={quickRatingBusy}
-                                    ratingError={quickRatingError || ratingDeleteError}
-                                    locked={statusPending}
-                                    onDelete={myReview ? () => handleDeleteReview(myReview.id) : undefined}
-                                    deleting={Boolean(myReview && reviewActionLoadingId === myReview.id)}
-                                    withText={hasReviewText(myReview)}
-                                    signedIn={Boolean(user)}
-                                />
-                            </Card>
+                            {!belowLg && (
+                                <Card>
+                                    <MyRating {...myRatingProps} />
+                                </Card>
+                            )}
                         </aside>
                     </div>
                 )}
@@ -1215,7 +1244,6 @@ export default function SongDetailPage() {
                     type="SONG"
                     itunesId={listenTargetId}
                     targetTitle={songInfo.trackName}
-                    defaultRelisten={status.listenCount > 0 || status.reviewed}
                     onSaved={handleListenSaved}
                     onClose={() => {
                         setListenDialogOpen(false)
@@ -1238,7 +1266,7 @@ export default function SongDetailPage() {
                     initialHeadline={dialog.review?.headline || ''}
                     initialComment={dialog.review?.comment || ''}
                     submitLabel={dialog.mode === 'edit' && !dialog.allowListen ? '저장' : '평가 등록'}
-                    listenOption={dialog.mode === 'edit' && !dialog.allowListen ? null : { defaultRelisten: status.listenCount > 0 }}
+                    withListen={dialog.mode !== 'edit' || dialog.allowListen}
                     onSubmit={(rating, comment, listen, headline) => (
                         dialog.mode === 'edit'
                             ? submitReviewEdit(dialog.review.id, rating, comment, headline, listen)

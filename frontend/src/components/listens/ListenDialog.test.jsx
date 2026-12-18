@@ -31,24 +31,22 @@ describe('ListenDialog', () => {
         api.post.mockResolvedValue({ data: result })
         const { events, onSaved, onClose } = renderDialog()
 
-        await events.click(screen.getByRole('checkbox', { name: '다시 들음' }))
         await events.click(save())
 
-        expect(api.post).toHaveBeenCalledWith('/api/listens', { type: 'SONG', itunesId: 101, listenedOn: todayIso(), relisten: true })
+        expect(api.post).toHaveBeenCalledWith('/api/listens', { type: 'SONG', itunesId: 101, listenedOn: todayIso() })
         await waitFor(() => expect(onSaved).toHaveBeenCalledWith(result))
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     })
 
-    it('기존 기록은 저장된 날짜와 다시 들음에서 시작해 그 기록만 바꿈', async () => {
+    it('기존 기록은 저장된 날짜에서 시작해 그 기록만 바꾸고, 화면에 없는 예전 다시 들음 값은 지우지 않음', async () => {
         api.put.mockResolvedValue({ data: { id: 5 } })
         const { events, onSaved } = renderDialog({ listen: { id: 5, listenedOn: '2026-11-30', relisten: true } })
 
         expect(screen.getByRole('heading', { name: '들은 날 바꾸기' })).toBeInTheDocument()
-        expect(screen.getByRole('checkbox', { name: '다시 들음' })).toBeChecked()
-        await events.click(screen.getByRole('checkbox', { name: '다시 들음' }))
+        expect(screen.queryByRole('checkbox')).toBeNull()
         await events.click(save())
 
-        expect(api.put).toHaveBeenCalledWith('/api/listens/5', { listenedOn: '2026-11-30', relisten: false })
+        expect(api.put).toHaveBeenCalledWith('/api/listens/5', { listenedOn: '2026-11-30', relisten: true })
         expect(api.post).not.toHaveBeenCalled()
         await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ id: 5 }))
     })

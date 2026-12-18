@@ -90,12 +90,12 @@ export default function BarSeries({
                 >
                     {width > 0 && (
                         <svg width={width} height={height} aria-hidden="true" className="block overflow-visible">
-                            <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-border)" />
+                            <line x1="0" x2={width} y1="0.5" y2="0.5" stroke="var(--mb-viz-grid)" />
                             {points.map((point, index) => {
                                 if (point.value == null) return null
                                 const x = index * slot + (slot - barWidth) / 2
                                 if (point.value === 0) {
-                                    return <rect key={point.date} x={x} y={height - ZERO_MARK} width={barWidth} height={ZERO_MARK} fill="var(--mb-border)" />
+                                    return <rect key={point.date} x={x} y={height - ZERO_MARK} width={barWidth} height={ZERO_MARK} fill="var(--mb-viz-zero)" />
                                 }
                                 const barHeight = Math.max((point.value / max) * height, 3)
                                 return (

@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Disc3, Users, X } from 'lucide-react'
+import { ChevronRight, Clock, Users, X } from 'lucide-react'
 import api from '../api/axios'
+import ShortcutNav from '../components/layout/ShortcutNav'
 import GenreBrowser from '../components/song/GenreBrowser'
 import { genreLabel } from '../utils/genreLabel'
 import { artistSubjectPath } from '../utils/reviewSubject'
@@ -20,6 +21,13 @@ const TYPE_ITEMS = [
     { key: 'genre', label: '장르' },
 ]
 const VALID_TYPES = new Set(TYPE_ITEMS.map((item) => item.key))
+const SHORTCUTS = [
+    { to: '/rankings', label: '순위' },
+    { to: '/new-releases', label: '새 앨범' },
+    { to: '/reviews', label: '리뷰' },
+    { to: '/lists', label: '리스트' },
+    { to: '/concerts', label: '공연' },
+]
 const SEARCH_META = {
     song: { placeholder: '곡 제목 또는 아티스트를 입력하세요', label: '곡 제목 또는 아티스트 검색', unit: '곡' },
     album: { placeholder: '앨범 제목 또는 아티스트를 입력하세요', label: '앨범 제목 또는 아티스트 검색', unit: '개' },
@@ -259,6 +267,8 @@ export default function SongsPage() {
                     </Link>
                 )}
             >
+                {/* 검색 중에도 남겨 입력하는 동안 아래 검색칸이 위로 튀지 않음 */}
+                <ShortcutNav label="음악 바로가기" items={SHORTCUTS} className="mb-3" />
                 <div className="flex flex-col gap-3 md:flex-row md:items-center">
                     <Tabs variant="segment" fill="mobile" size="lg" className="shrink-0 md:h-11 md:items-center" label="검색 대상" idBase="song-search" value={type} onChange={handleTypeChange} items={TYPE_ITEMS} />
                     {type !== 'genre' && (
@@ -275,17 +285,6 @@ export default function SongsPage() {
                 </div>
                 {type !== 'genre' && !hasQuery && recents.length > 0 && (
                     <RecentSearches terms={recents} onPick={handlePickRecent} onRemove={handleRemoveRecent} />
-                )}
-                {/* 모바일은 상단 음악 메뉴가 없어 음악 탭이 디깅의 입구 */}
-                {!hasQuery && (
-                    <Link
-                        to="/dig"
-                        className="mb-more mt-5 flex min-h-[52px] items-center gap-3 border-y border-mb-border py-2.5 text-body font-semibold text-mb-text md:hidden"
-                    >
-                        <Disc3 className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />
-                        <span className="min-w-0 flex-1">30초 미리듣기로 새 곡을 디깅해 보세요</span>
-                        <ChevronRight className="mb-more-arrow h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
-                    </Link>
                 )}
             </PageHead>
 

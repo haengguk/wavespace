@@ -35,17 +35,25 @@ describe('KpiCard', () => {
         expect(screen.queryByText(/늘어남|줄어듦/)).not.toBeInTheDocument()
     })
 
-    it('줄어야 좋은 지표가 늘면 진한 글자와 "나빠짐"', () => {
+    it('줄어야 좋은 지표가 늘면 빨강 굵은 글자와 "나빠짐"', () => {
         const { container } = render(<KpiCard label="처리 대기 신고" value={4} previous={2} unit="건" goodWhen="down" />)
 
-        expect(container.querySelector('[data-verdict="bad"]')).toHaveClass('font-semibold')
+        expect(container.querySelector('[data-verdict="bad"]')).toHaveClass('font-semibold', 'text-mb-danger')
         expect(screen.getByText(/2건 늘어남, 나빠짐/)).toBeInTheDocument()
     })
 
-    it('좋은 방향이면 강조하지 않음', () => {
+    it('좋은 방향이면 초록 굵은 글자와 "좋아짐"', () => {
         const { container } = render(<KpiCard label="신규 가입" value={6} previous={2} goodWhen="up" />)
 
-        expect(container.querySelector('[data-verdict="good"]')).not.toHaveClass('font-semibold')
+        expect(container.querySelector('[data-verdict="good"]')).toHaveClass('font-semibold', 'text-[color:var(--mb-adm-good-text)]')
+        expect(screen.getByText(/4 늘어남, 좋아짐/)).toBeInTheDocument()
+    })
+
+    it('방향을 정하지 않은 지표의 증감은 보조 글자 그대로', () => {
+        const { container } = render(<KpiCard label="판단" value={6} previous={2} />)
+
+        expect(container.querySelector('[data-verdict]')).toBeNull()
+        expect(screen.getByText(/4 늘어남/).parentElement).toHaveClass('text-mb-text-2')
     })
 
     it('흐름이 있으면 마지막 칸을 강조한 스파크라인을 바닥에 둠', () => {

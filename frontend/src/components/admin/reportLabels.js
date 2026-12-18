@@ -9,7 +9,7 @@ export const TARGET_TYPE_LABEL = {
     REVIEW_COMMENT: '리뷰 댓글',
 }
 
-// 신고 화면(ReportButton)의 긴 사유를 목록용으로 줄인 이름
+// 신고 화면(ReportDialog)의 긴 사유를 목록용으로 줄인 이름
 export const REASON_LABEL = {
     COPYRIGHT: '저작권',
     PRIVACY: '개인정보·명예훼손',

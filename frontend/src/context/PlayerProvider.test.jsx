@@ -1,9 +1,9 @@
 import { Profiler } from 'react'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../test/render'
 import { PlayerProvider } from './PlayerProvider'
-import { usePlayer, usePlayerProgress } from './playerState'
+import { usePlayer, usePlayerBuffering, usePlayerProgress } from './playerState'
 import { SESSION_CLEARED_EVENT } from '../utils/authChannel'
 
 const QUEUE = [
@@ -13,6 +13,7 @@ const QUEUE = [
 
 // 재생 위치가 바뀔 때 재생 위치를 구독하지 않은 컴포넌트가 다시 그려지는지 세는 용도
 const harnessRender = vi.fn()
+const loadedCheck = vi.fn()
 
 function PlayerHarness() {
     const player = usePlayer()
@@ -26,6 +27,7 @@ function PlayerHarness() {
             <button type="button" onClick={() => player.toggle()}>toggle</button>
             <button type="button" onClick={() => player.seek(12)}>seek-12</button>
             <button type="button" onClick={() => player.stopHidden()}>stop-hidden</button>
+            <button type="button" onClick={() => loadedCheck(player.isFullyLoaded())}>check-loaded</button>
         </div>
     )
 }
@@ -35,12 +37,17 @@ function ProgressProbe() {
     return <p data-testid="progress">{`${progress.id ?? 'none'} ${progress.current}/${progress.duration}`}</p>
 }
 
+function BufferingProbe() {
+    return <p data-testid="buffering">{String(usePlayerBuffering())}</p>
+}
+
 const renderPlayer = () => renderWithProviders(
     <PlayerProvider>
         <Profiler id="harness" onRender={harnessRender}>
             <PlayerHarness />
         </Profiler>
         <ProgressProbe />
+        <BufferingProbe />
     </PlayerProvider>,
 )
 
@@ -215,6 +222,19 @@ describe('PlayerProvider', () => {
         fire('seeked')
         expect(screen.getByTestId('progress')).toHaveTextContent('102 12/30')
     })
+    it('받은 구간이 곡 끝에 닿아야 지금 곡을 다 받은 것으로 봄', async () => {
+        const { events } = renderPlayer()
+        await events.click(screen.getByRole('button', { name: 'play-hidden' }))
+        const audio = document.querySelector('audio')
+        Object.defineProperty(audio, 'duration', { value: 30, configurable: true })
+
+        for (const [end, loaded] of [[0, false], [12, false], [29.9, true]]) {
+            Object.defineProperty(audio, 'buffered', { value: { length: end ? 1 : 0, end: () => end }, configurable: true })
+            await events.click(screen.getByRole('button', { name: 'check-loaded' }))
+            expect(loadedCheck).toHaveBeenLastCalledWith(loaded)
+        }
+    })
+
     it('세션을 비웠다는 알림을 받으면 앞 사용자가 틀던 미리듣기를 멈추고 플레이어를 닫음', async () => {
         const { events } = renderPlayer()
 
@@ -225,5 +245,142 @@ describe('PlayerProvider', () => {
 
         expect(pauseSpy).toHaveBeenCalled()
         await waitFor(() => expect(screen.getByTestId('current')).toHaveTextContent('none'))
+    })
+
+    describe('소리를 기다리는 동안', () => {
+        const SLOW = '불러오는 중입니다'
+        const press = (name) => fireEvent.click(screen.getByRole('button', { name }))
+        const pass = (ms) => act(() => { vi.advanceTimersByTime(ms) })
+        const buffering = () => screen.getByTestId('buffering').textContent
+        const setReady = (value) => Object.defineProperty(document.querySelector('audio'), 'readyState', { value, configurable: true })
+
+        beforeEach(() => {
+            vi.useFakeTimers()
+        })
+
+        afterEach(() => {
+            vi.useRealTimers()
+        })
+
+        // 지연 로딩된 막대가 붙을 때까지 마이크로태스크를 흘려보냄
+        const startWaiting = async () => {
+            renderPlayer()
+            press('play-first')
+            await act(async () => { await Promise.resolve() })
+            fire('waiting')
+        }
+
+        it('0.3초 안에 소리가 나오면 표시하지 않고, 길어지면 표시한 뒤 소리가 나오는 즉시 거둠', async () => {
+            await startWaiting()
+            pass(250)
+            fire('playing')
+            pass(5000)
+            expect(buffering()).toBe('false')
+
+            fire('waiting')
+            const rendersBefore = harnessRender.mock.calls.length
+            pass(300)
+            expect(buffering()).toBe('true')
+            expect(document.documentElement).toHaveAttribute('data-player-buffering')
+            // 재생 상태 값은 그대로라 컨텍스트만 쓰는 화면은 다시 그리지 않음
+            expect(screen.getByTestId('playing')).toHaveTextContent('true')
+            expect(harnessRender.mock.calls.length).toBe(rendersBefore)
+
+            fire('playing')
+            expect(buffering()).toBe('false')
+            expect(document.documentElement).not.toHaveAttribute('data-player-buffering')
+        })
+
+        it('3초를 넘기면 막대가 문구로 알리고, 소리가 나오면 아티스트로 돌아옴', async () => {
+            await startWaiting()
+            const status = within(screen.getByRole('region', { name: '미리듣기 플레이어' })).getByRole('status')
+            pass(2900)
+            expect(status).toBeEmptyDOMElement()
+            expect(screen.getAllByText('가수 A')).toHaveLength(2)
+
+            pass(200)
+            expect(status).toHaveTextContent(SLOW)
+            expect(screen.queryByText('가수 A')).toBeNull()
+
+            fire('canplay')
+            expect(status).toBeEmptyDOMElement()
+            expect(screen.getAllByText('가수 A')).toHaveLength(2)
+        })
+
+        it('stalled는 이어서 낼 소리가 없을 때만 기다림으로 봄', async () => {
+            renderPlayer()
+            press('play-hidden')
+            setReady(4)
+            fire('stalled')
+            pass(1000)
+            expect(buffering()).toBe('false')
+
+            setReady(1)
+            fire('stalled')
+            pass(1000)
+            expect(buffering()).toBe('true')
+        })
+
+        it.each([
+            ['일시정지', () => press('toggle')],
+            ['곡 바꾸기', () => press('play-hidden')],
+            ['오류', () => fire('error')],
+            ['곡 끝', () => fire('ended')],
+            ['다음 곡', () => fireEvent.click(screen.getAllByRole('button', { name: '다음 곡' })[0])],
+            ['닫기', () => fireEvent.click(screen.getAllByRole('button', { name: '미리듣기 닫기' })[0])],
+        ])('%s 뒤에는 기다리는 표시와 예약이 남지 않음', async (_, leave) => {
+            await startWaiting()
+            pass(3100)
+            expect(buffering()).toBe('true')
+
+            leave()
+            expect(buffering()).toBe('false')
+            pass(5000)
+            expect(buffering()).toBe('false')
+            expect(screen.queryByText(SLOW)).toBeNull()
+        })
+
+        it('다시 튼 곡을 소리가 오기 전에 멈춰도 오류로 알리지 않음', async () => {
+            await startWaiting()
+            press('toggle')
+            playSpy.mockImplementationOnce(function playMock() {
+                Object.defineProperty(this, 'paused', { value: false, configurable: true })
+                this.dispatchEvent(new Event('play'))
+                return Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+            })
+            press('toggle')
+            press('toggle')
+            await act(async () => { await Promise.resolve() })
+
+            expect(screen.getByTestId('playing')).toHaveTextContent('false')
+            expect(screen.getByTestId('error')).toHaveTextContent('none')
+        })
+
+        it('이전 곡과 반복으로 다시 시작한 곡도 처음부터 다시 셈', async () => {
+            await startWaiting()
+            fireEvent.click(screen.getAllByRole('button', { name: '다음 곡' })[0])
+            fireEvent.click(screen.getByRole('button', { name: '반복' }))
+            fire('waiting')
+            pass(400)
+            expect(buffering()).toBe('true')
+
+            fireEvent.click(screen.getByRole('button', { name: '이전 곡' }))
+            expect(screen.getByTestId('current')).toHaveTextContent('첫 번째 곡')
+            expect(buffering()).toBe('false')
+            fireEvent.click(screen.getAllByRole('button', { name: '다음 곡' })[0])
+            fire('waiting')
+            pass(400)
+            expect(buffering()).toBe('true')
+
+            // 마지막 곡이 끝나면 반복으로 첫 곡부터
+            fire('ended')
+            expect(screen.getByTestId('current')).toHaveTextContent('첫 번째 곡')
+            expect(buffering()).toBe('false')
+            fire('waiting')
+            pass(200)
+            expect(buffering()).toBe('false')
+            pass(200)
+            expect(buffering()).toBe('true')
+        })
     })
 })

@@ -61,7 +61,7 @@ export default function EmailVerifyBanner({ email, verified, onRegister, classNa
                         ? '이메일을 인증하면 비밀번호를 잊어도 다시 설정할 수 있습니다.'
                         : '이메일을 등록하면 비밀번호를 잊어도 다시 설정할 수 있습니다.'}
                 </p>
-                <div className="-ml-3 flex flex-wrap items-center sm:shrink-0 sm:flex-row-reverse sm:flex-nowrap">
+                <div className={email ? '-ml-3 flex flex-wrap items-center sm:shrink-0 sm:flex-row-reverse sm:flex-nowrap' : 'flex pb-2.5 pt-2 sm:shrink-0 sm:py-0'}>
                     {email ? (
                         <>
                             <Button
@@ -77,9 +77,9 @@ export default function EmailVerifyBanner({ email, verified, onRegister, classNa
                             <MailWaitStatus id={WAIT_STATUS_ID} remaining={mailWait.remaining} total={mailWait.total} className="pl-3 max-[367px]:pb-2" />
                         </>
                     ) : onRegister ? (
-                        <Button variant="ghost" size="sm" onClick={onRegister}>이메일 등록</Button>
+                        <Button variant="secondary" size="sm" className="px-4" onClick={onRegister}>이메일 등록</Button>
                     ) : (
-                        <Button variant="ghost" size="sm" to="/profile/edit" state={{ focus: 'email' }}>이메일 등록</Button>
+                        <Button variant="secondary" size="sm" className="px-4" to="/profile/edit" state={{ focus: 'email' }}>이메일 등록</Button>
                     )}
                 </div>
             </div>

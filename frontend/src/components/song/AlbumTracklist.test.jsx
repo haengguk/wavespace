@@ -52,4 +52,33 @@ describe('AlbumTracklist 접기', () => {
         renderWithProviders(<AlbumTracklist tracks={tracks(14)} />)
         expect(screen.queryByRole('button', { name: /모두 보기/ })).not.toBeInTheDocument()
     })
+
+    it('현재 곡이 접히는 줄에 있으면 처음부터 펼치고, 보이는 줄이면 접어 둠', () => {
+        const last = renderWithProviders(<AlbumTracklist tracks={tracks(12)} currentTrackId="1008" collapsible />)
+        expect(screen.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true')
+        expect(hidden('트랙 9')).toBe(false)
+        expect(hidden('트랙 12')).toBe(false)
+        last.unmount()
+
+        renderWithProviders(<AlbumTracklist tracks={tracks(12)} currentTrackId={1007} collapsible />)
+        expect(screen.getByRole('button', { name: '12곡 모두 보기' })).toHaveAttribute('aria-expanded', 'false')
+        expect(hidden('트랙 8')).toBe(false)
+        expect(hidden('트랙 9')).toBe(true)
+    })
+
+    it('디스크가 여럿이면 접는 기준은 트랙 번호가 아니라 앞에서부터 센 줄', () => {
+        const discs = [...tracks(6), ...tracks(6).map((track, index) => ({
+            ...track, itunesTrackId: 2000 + index, discNumber: 2, title: `둘째 장 ${index + 1}`,
+        }))]
+        renderWithProviders(<AlbumTracklist tracks={discs} currentTrackId={2002} collapsible />)
+        expect(screen.getByRole('button', { name: '접기' })).toBeInTheDocument()
+    })
+
+    it('디스크 사이에도 줄 사이와 같은 구분선을 그음', () => {
+        const discs = [...tracks(2), { ...tracks(1)[0], itunesTrackId: 2000, discNumber: 2, title: '둘째 장' }]
+        renderWithProviders(<AlbumTracklist tracks={discs} />)
+        const second = screen.getByRole('heading', { name: '디스크 2' }).parentElement
+        expect(second.previousElementSibling).toContainElement(screen.getByRole('heading', { name: '디스크 1' }))
+        expect(second.parentElement).toHaveClass('divide-y', 'divide-mb-border')
+    })
 })

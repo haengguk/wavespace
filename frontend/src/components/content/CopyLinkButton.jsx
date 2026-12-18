@@ -5,7 +5,7 @@ import { logError } from '../../utils/logError'
 import { IconSwap, SwapText } from '../ui'
 import { REACTION } from './reactionClass'
 
-// 현재 주소를 복사하고 2초 동안 "복사됨"으로 바뀜. 실패하면 토스트로 알림.
+// 현재 주소를 복사하고 2초 동안 "복사됨"으로 바뀜. 실패하면 토스트로 알림
 export default function CopyLinkButton() {
     const toast = useToast()
     const [copied, setCopied] = useState(false)
@@ -26,7 +26,7 @@ export default function CopyLinkButton() {
 
     return (
         <>
-            <button type="button" onClick={copy} className={`${REACTION} text-mb-text-2 hover:text-mb-text`}>
+            <button type="button" onClick={copy} className={`${REACTION} text-mb-text-2`}>
                 <IconSwap from={Link2} to={Check} done={copied} />
                 <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>
             </button>

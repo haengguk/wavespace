@@ -170,6 +170,15 @@ public class MusicListController {
         return ResponseEntity.ok(musicListService.getListsByAlbum(itunesCollectionId, size));
     }
 
+    // 이름은 주소 모양만 맞추고 조회는 iTunes 아티스트 ID로만
+    @GetMapping("/api/artists/{artistName}/lists")
+    public ResponseEntity<List<MusicListSummaryResponseDto>> getListsByArtist(
+            @PathVariable("artistName") String artistName,
+            @RequestParam("artistId") Long artistId,
+            @RequestParam(value = "size", defaultValue = DEFAULT_RELATED_SIZE) int size) {
+        return ResponseEntity.ok(musicListService.getListsByArtist(artistId, size));
+    }
+
     private Long viewerIdOf(AuthUser authUser) {
         return authUser == null ? null : authUser.id();
     }

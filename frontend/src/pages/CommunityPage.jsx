@@ -3,23 +3,22 @@ import { SORT_ITEMS, SORT_STORAGE_KEY, readSavedSort, saveBoardFilter } from '..
 import CommunitySidebar from '../components/community/CommunitySidebar'
 import FeedPost, { FeedPostsSkeleton } from '../components/community/FeedPost'
 import InlineComposer from '../components/community/InlineComposer'
-import SplitToggle from '../components/community/SplitToggle'
-import { Button, ErrorNotice, tabPanelProps } from '../components/ui'
+import { Button, ErrorNotice, Tabs } from '../components/ui'
+import { tabPanelProps } from '../components/ui/tabIds'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery from '../hooks/useMediaQuery'
 import { usePagedList } from '../hooks/usePagedList'
 
 const PAGE_SIZE = 20
-const TABS_ID = 'community-sort'
+const TABS_ID = 'community'
 // 끝에 닿기 전에 다음 쪽을 미리 받아 스크롤이 끊기지 않게
 const LOAD_AHEAD = '800px 0px'
 
-// 커뮤니티(/community). 데스크톱은 가운데 640px 피드 | 세로 헤어라인 | 300px 오른쪽 칸, 모바일은 피드 한 열.
-// 큰 머리 대신 맨 위에 붙는 정렬 알약과 글쓰기 줄로 바로 피드가 시작
+// 커뮤니티(/community). 제목과 밑줄 탭이 얹힌 선 하나 아래로 글쓰기 줄과 글이 이어지는 610px 열, 1024px 이상은 오른쪽에 260px 곁들이 칸.
+// 768px 미만은 제목을 숨기고 탭 줄 오른쪽에 '글쓰기', 글 사이 선은 화면 끝까지
 export default function CommunityPage() {
     useDocumentTitle('커뮤니티')
     const isDesktop = useMediaQuery('(min-width: 1024px)', true)
-    const low = useMediaQuery('(max-height: 500px)')
     // 글을 보고 돌아와도 고른 정렬 유지
     const [sort, setSort] = useState(readSavedSort)
     const [now] = useState(() => Date.now())
@@ -27,6 +26,8 @@ export default function CommunityPage() {
     const list = usePagedList(`/api/board?sort=${param}`, PAGE_SIZE)
     const sentinelRef = useRef(null)
     const loadMoreRef = useRef(list.loadMore)
+    const composerRef = useRef(null)
+    const writeRef = useRef(null)
     useEffect(() => {
         loadMoreRef.current = list.loadMore
     })
@@ -59,19 +60,29 @@ export default function CommunityPage() {
     const firstLoad = list.loading && list.items.length === 0
 
     return (
-        <div className="mx-auto flex w-full max-w-[941px] justify-center">
-            <section aria-labelledby="community-title" className="min-h-[calc(100dvh-4rem)] min-w-0 flex-1 lg:max-w-[640px] lg:border-r lg:border-mb-border">
-                <h1 id="community-title" className="sr-only">커뮤니티</h1>
-                {/* 확대하거나 가로로 든 낮은 화면(높이 500px 이하)에서는 글이 보일 자리를 남기려고 고정 해제 */}
-                <div data-scroll-inset={low ? undefined : 'community-sort'} className="sticky top-16 z-20 flex justify-center border-b border-mb-border mb-glass py-3 [@media(max-height:500px)]:static">
-                    <SplitToggle items={SORT_ITEMS} value={sort} onChange={changeSort} label="게시글 정렬" idBase={TABS_ID} />
+        <div className="mx-auto max-w-[658px] px-5 pb-8 md:px-6 md:pb-16 lg:grid lg:max-w-[974px] lg:grid-cols-[minmax(0,610px)_260px] lg:justify-between">
+            <section aria-labelledby="community-title" className="min-w-0">
+                <div className="-mx-5 flex items-end justify-between gap-3 border-b border-mb-border px-5 pt-2 md:mx-0 md:px-0 md:pt-5">
+                    <div className="-mb-px flex items-end gap-5">
+                        <h1 id="community-title" className="sr-only md:not-sr-only md:!pb-2.5 md:text-headline-sm md:font-extrabold md:leading-[1.3] md:tracking-[-0.03em] md:text-mb-text">커뮤니티</h1>
+                        <Tabs tight label="게시글 정렬" idBase={TABS_ID} items={SORT_ITEMS} value={sort} onChange={changeSort} />
+                    </div>
+                    {/* 비어 있는 작성칸이 초점을 잃고 접혔다가 다시 펼쳐지지 않도록 누르는 동안 초점 유지 */}
+                    <Button
+                        ref={writeRef}
+                        size="sm"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => composerRef.current?.open()}
+                        className="mb-1.5 px-4 md:hidden"
+                    >
+                        글쓰기
+                    </Button>
                 </div>
+                <InlineComposer ref={composerRef} onPosted={handlePosted} onClosed={() => writeRef.current?.focus({ preventScroll: true })} />
 
-                <InlineComposer onPosted={handlePosted} />
-
-                <div {...tabPanelProps(TABS_ID, sort)} aria-busy={list.loading || undefined}>
+                <div {...tabPanelProps(TABS_ID, sort)} aria-busy={list.loading || undefined} className="-mx-5 md:mx-0">
                     {list.items.length > 0 && (
-                        <ul className="divide-y divide-mb-border border-b border-mb-border">
+                        <ul className="divide-y divide-mb-border">
                             {list.items.map((post) => (
                                 <FeedPost
                                     key={post.id}
@@ -83,12 +94,12 @@ export default function CommunityPage() {
                             ))}
                         </ul>
                     )}
-                    {list.loading && <FeedPostsSkeleton count={firstLoad ? 4 : 2} />}
+                    {list.loading && <FeedPostsSkeleton count={firstLoad ? 4 : 2} className={firstLoad ? '' : 'border-t border-mb-border'} />}
                     {!list.loading && !list.error && list.items.length === 0 && (
-                        <p className="px-5 py-12 text-center text-body text-mb-text-2 lg:px-6">아직 글이 없습니다. 첫 이야기를 남겨 보세요.</p>
+                        <p className="py-12 text-center text-body text-mb-text-2">아직 글이 없습니다. 첫 이야기를 남겨 보세요.</p>
                     )}
                     {list.error && (
-                        <div className="flex items-center justify-center gap-2 px-5 py-8">
+                        <div className="flex items-center justify-center gap-2 py-8">
                             <ErrorNotice>글을 불러오지 못했습니다.</ErrorNotice>
                             <Button variant="ghost" className="h-11 px-3" onClick={list.items.length > 0 ? list.loadMore : list.reload}>다시 시도</Button>
                         </div>
@@ -98,10 +109,8 @@ export default function CommunityPage() {
             </section>
 
             {isDesktop && (
-                <aside aria-label="커뮤니티 둘러보기" className="w-[300px] shrink-0 pl-8">
-                    <div className="sticky top-16">
-                        <CommunitySidebar />
-                    </div>
+                <aside aria-label="커뮤니티 둘러보기" className="sticky top-20 self-start pt-4">
+                    <CommunitySidebar />
                 </aside>
             )}
         </div>

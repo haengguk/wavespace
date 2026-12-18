@@ -1,11 +1,13 @@
 package io.github.haengguk.wavespace.config;
 
+import io.github.haengguk.wavespace.models.PreferredGenre;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.scheduling.support.CronExpression;
 
 import java.time.Duration;
 import java.time.LocalTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 // 곡 풀 확장 설정. iTunes·위키데이터·ListenBrainz 호출 간격은 기존 배치 호출기와 공유
@@ -26,7 +28,9 @@ public record CatalogExpandProperties(
         // 실행당 읽을 하위 장르 인기곡 피드 수. 공식 안내가 없는 구형 피드라 0으로 끌 수 있게 둠
         @DefaultValue("30") int feedsPerRun,
         // 대표곡을 모은 아티스트가 이 수에 이르면 후보와 대표곡을 더 모으지 않음
-        @DefaultValue("3000") int maxArtists,
+        @DefaultValue("4200") int maxArtists,
+        // J-Pop 다음으로 한 명씩 번갈아 먼저 모을 선호 장르. 비우면 끔
+        @DefaultValue({"JAZZ", "ELECTRONIC", "ROCK", "POP"}) List<PreferredGenre> boostedGenres,
         // 이름·장르로 거르지 않을 iTunes 아티스트 ID. 이름이 잡음과 같은 실제 아티스트용
         @DefaultValue List<Long> allowedArtistIds) {
 
@@ -46,6 +50,7 @@ public record CatalogExpandProperties(
         require(feedsPerRun >= 0, "feeds-per-run은 0 이상이어야 합니다.");
         require(allowedArtistIds.stream().allMatch(id -> id > 0), "allowed-artist-ids는 양수여야 합니다.");
         allowedArtistIds = List.copyOf(allowedArtistIds);
+        boostedGenres = List.copyOf(new LinkedHashSet<>(boostedGenres));
     }
 
     private static void require(boolean valid, String message) {

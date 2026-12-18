@@ -63,7 +63,7 @@ export function DigKpis({ data }) {
 }
 
 export function DigKpiSkeleton() {
-    return <Skeleton height={176} borderRadius={18} />
+    return <Skeleton height={176} borderRadius={14} />
 }
 
 const FUNNEL_STEPS = [

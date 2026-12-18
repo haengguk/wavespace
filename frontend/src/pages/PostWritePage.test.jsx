@@ -50,7 +50,7 @@ describe('PostWritePage 쓰는 영역', () => {
         expect(screen.getByRole('textbox', { name: '본문' })).toHaveFocus()
     })
 
-    it('곡 상세에서 붙여 온 곡은 테두리 없는 곡 줄로 보이고 빼기를 누르면 사라짐', async () => {
+    it('곡 상세에서 붙여 온 곡은 곡 줄로 보이고 빼기를 누르면 사라짐', async () => {
         const { events } = renderWrite({ song: SONG })
         const attached = screen.getByRole('group', { name: '첨부한 곡' })
 

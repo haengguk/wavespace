@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.config;
 
+import io.github.haengguk.wavespace.models.PreferredGenre;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -30,7 +31,12 @@ class CatalogExpandPropertiesTests {
         assertThat(properties.artistsPerRun()).isEqualTo(300);
         assertThat(properties.domesticPerRun()).isEqualTo(90);
         assertThat(properties.similarPerRun()).isEqualTo(100);
-        assertThat(properties.maxArtists()).isEqualTo(3000);
+        assertThat(properties.maxArtists()).isEqualTo(4200);
+        assertThat(properties.boostedGenres()).containsExactly(PreferredGenre.JAZZ, PreferredGenre.ELECTRONIC,
+                PreferredGenre.ROCK, PreferredGenre.POP);
+        assertThat(bind(Map.of("boosted-genres", "")).boostedGenres()).isEmpty();
+        assertThat(bind(Map.of("boosted-genres", "jazz, FOLK, JAZZ")).boostedGenres())
+                .containsExactly(PreferredGenre.JAZZ, PreferredGenre.FOLK);
         assertThat(properties.feedsPerRun()).isEqualTo(30);
         assertThat(properties.allowedArtistIds()).isEmpty();
         // 환경 변수를 비워 두면 빈 문자열로 들어옴

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { logError } from '../utils/logError'
@@ -34,6 +34,25 @@ describe('useRetainedData', () => {
         await waitFor(() => expect(result.current.data).toEqual(['셋째']))
         expect(result.current.error).toBe(false)
         expect(logError).not.toHaveBeenCalled()
+    })
+
+    it('reload는 보던 목록을 흐리거나 지우지 않고 다시 받으며, 실패해도 그대로 유지', async () => {
+        api.get.mockResolvedValueOnce({ data: ['첫째'] })
+        const { result } = renderHook(() => useRetainedData('/api/reviews', '실패'))
+        await waitFor(() => expect(result.current.data).toEqual(['첫째']))
+
+        api.get.mockResolvedValueOnce({ data: ['둘째', '첫째'] })
+        act(() => result.current.reload())
+        expect(result.current.busy).toBe(false)
+        expect(result.current.data).toEqual(['첫째'])
+        await waitFor(() => expect(result.current.data).toEqual(['둘째', '첫째']))
+        expect(result.current.changed).toBe(false)
+
+        api.get.mockRejectedValueOnce(new Error('Network Error'))
+        act(() => result.current.reload())
+        await waitFor(() => expect(logError).toHaveBeenCalled())
+        expect(result.current.error).toBe(false)
+        expect(result.current.data).toEqual(['둘째', '첫째'])
     })
 
     it('실패하면 상태 코드를 남기고 403은 forbidden', async () => {

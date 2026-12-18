@@ -116,7 +116,7 @@ export default function ListBannerPicker({ value, onChange }) {
                     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[31.5%] bg-black/40" />
                     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[31.5%] bg-black/40" />
                     {/* 포인터를 올리거나 단추에 초점이 오면 나타남. 호버가 없는 터치 기기는 늘 보임 */}
-                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0">
                         <button type="button" onClick={openPicker} className={OVERLAY_BUTTON} aria-describedby={error ? errorId : undefined}>변경</button>
                         <button type="button" onClick={remove} className={OVERLAY_BUTTON}>삭제</button>
                     </div>

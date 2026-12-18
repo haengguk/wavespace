@@ -78,7 +78,7 @@ function WritingRow({ writing, thisYear }) {
             <AdminBadge>{TARGET_TYPE_LABEL[writing.type] ?? writing.type}</AdminBadge>
             <span className={`min-w-0 flex-1 truncate text-body ${writing.deleted ? 'text-mb-text-2' : 'text-mb-text'}`}>{text}</span>
             {writing.hiddenByAdmin
-                ? <AdminBadge tone="soft">관리자가 숨김</AdminBadge>
+                ? <AdminBadge tone="info">관리자가 숨김</AdminBadge>
                 : writing.deleted && <AdminBadge>삭제됨</AdminBadge>}
             <time dateTime={writing.createdAt} className="shrink-0 text-sm tabular-nums text-mb-text-2">{formatShortDate(writing.createdAt, thisYear)}</time>
         </>
@@ -111,7 +111,7 @@ export function RecentWritingsCard({ user, thisYear }) {
 }
 
 const REPORT_STATUS = {
-    RECEIVED: { tone: 'soft', label: '접수' },
+    RECEIVED: { tone: 'info', label: '접수' },
     HIDDEN: { tone: 'plain', label: '숨김' },
     DISMISSED: { tone: 'plain', label: '기각' },
 }

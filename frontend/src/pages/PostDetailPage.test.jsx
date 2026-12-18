@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import { renderWithProviders } from '../test/render'
 import PostDetailPage from './PostDetailPage'
@@ -76,9 +76,159 @@ describe('PostDetailPage 첨부한 곡', () => {
         answerWith({ ...POST, songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490, songItunesArtistId: 512633 })
         renderPage()
 
-        expect(await screen.findByRole('link', { name: 'Wonderwall' })).toHaveAttribute('href', '/songs/1525933490')
+        const song = await screen.findByRole('link', { name: 'Wonderwall' })
+        expect(song).toHaveAttribute('href', '/songs/1525933490')
+        expect(song.closest('.mb-tile')).toBeNull()
         expect(screen.getByRole('link', { name: 'Oasis' })).toHaveAttribute('href', '/artists/Oasis?id=512633')
         expect(screen.getByRole('button', { name: /Wonderwall.*미리듣기/ })).toBeInTheDocument()
+    })
+})
+
+describe('PostDetailPage 본문의 주소', () => {
+    it('YouTube 영상은 본문과 첨부 곡 사이에 놓이고, 주소도 본문에 링크로 남음', async () => {
+        answerWith({ ...POST, content: '이거 좋아요 https://youtu.be/_TOu_1zVCUk', songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490 })
+        renderPage()
+
+        const link = await screen.findByRole('link', { name: 'https://youtu.be/_TOu_1zVCUk(새 창)' })
+        const video = screen.getByRole('button', { name: '원래 제목 영상 재생' })
+        const song = screen.getByRole('link', { name: 'Wonderwall' })
+        expect(link.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(video.compareDocumentPosition(song) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('영상이 없는 글에는 영상 자리를 두지 않음', async () => {
+        answerWith({ ...POST, content: 'https://example.com 참고' })
+        renderPage()
+
+        expect(await screen.findByRole('link', { name: 'https://example.com(새 창)' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /영상 재생/ })).toBeNull()
+    })
+})
+
+describe('PostDetailPage 읽는 순서', () => {
+    it('작성자 → 제목 → 본문 → 첨부 곡 → 날짜·집계 → 반응 → 댓글 순서로 놓임', async () => {
+        answerWith({ ...POST, songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490 })
+        renderPage()
+        const order = [
+            await screen.findByText(AUTHOR.username),
+            screen.getByRole('heading', { level: 1, name: '원래 제목' }),
+            screen.getByText('원래 본문'),
+            screen.getByRole('link', { name: 'Wonderwall' }),
+            screen.getByText(/좋아요 0 · 댓글 0/),
+            screen.getByRole('button', { name: '게시글 좋아요 0' }),
+            screen.getByRole('textbox', { name: '댓글' }),
+        ]
+
+        order.slice(1).forEach((node, index) => {
+            expect(order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        })
+    })
+})
+
+describe('PostDetailPage 작성자 줄의 시간', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it.each([
+        ['일주일 안이면 상대 시간을 보이고', '2026-12-02T10:00:00', '1일 전'],
+        ['지나면 아래 집계 줄의 날짜와 겹치지 않게 뺌', '2026-12-20T10:00:00', null],
+    ])('%s', async (_, now, shown) => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
+        answerWith(POST)
+        const { container } = renderPage()
+        await screen.findByRole('heading', { level: 1, name: '원래 제목' })
+
+        const times = [...container.querySelectorAll('article time')].map((node) => node.textContent)
+        expect(times).toEqual(shown ? [shown, '2026.12.01 10:00'] : ['2026.12.01 10:00'])
+    })
+})
+
+describe('PostDetailPage 댓글로 이어지기', () => {
+    const OTHER = { id: 9, username: 'other' }
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        answerWith(POST)
+    })
+
+    it('반응 줄의 댓글을 누르면 바로 아래 입력칸으로 초점을 옮김', async () => {
+        const { events } = renderPage(OTHER)
+
+        await events.click(await screen.findByRole('link', { name: '댓글 0개 보기' }))
+
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveFocus()
+    })
+
+    it('입력 안내는 작성자 이름으로 권하고, 내 글이거나 탈퇴한 회원의 글이면 일반 안내', async () => {
+        const first = renderPage(OTHER)
+        expect(await screen.findByPlaceholderText('june_notes님에게 댓글 남기기')).toBeInTheDocument()
+        first.unmount()
+
+        const second = renderPage(AUTHOR)
+        expect(await screen.findByPlaceholderText('댓글을 입력해 주세요')).toBeInTheDocument()
+        second.unmount()
+
+        answerWith({ ...POST, userId: null, username: null })
+        renderPage(OTHER)
+        expect(await screen.findByPlaceholderText('댓글을 입력해 주세요')).toBeInTheDocument()
+    })
+})
+
+describe('PostDetailPage 작성자 팔로우', () => {
+    const OTHER = { id: 9, username: 'other' }
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+        api.put.mockReset()
+    })
+
+    it('팔로우를 누르면 바로 팔로잉으로 바뀌고, 이미 팔로우한 작성자는 팔로잉으로 시작', async () => {
+        api.put.mockResolvedValue({})
+        answerWith({ ...POST, followedByMe: false })
+        const { events, unmount } = renderPage(OTHER)
+        await events.click(await screen.findByRole('button', { name: '팔로우, june_notes' }))
+        expect(api.put).toHaveBeenCalledWith('/api/users/7/follow')
+        expect(screen.getByRole('button', { name: '팔로잉, june_notes' })).toBeInTheDocument()
+        unmount()
+
+        answerWith({ ...POST, followedByMe: true })
+        renderPage(OTHER)
+        expect(await screen.findByRole('button', { name: '팔로잉, june_notes' })).toBeInTheDocument()
+    })
+
+    it('좋아요가 실패해 되돌아가도 그 사이 바꾼 팔로우는 그대로', async () => {
+        api.put.mockResolvedValue({})
+        let failLike
+        api.post.mockReturnValue(new Promise((_, reject) => { failLike = reject }))
+        answerWith({ ...POST, followedByMe: false })
+        const { events } = renderPage(OTHER)
+        await events.click(await screen.findByRole('button', { name: '게시글 좋아요 0' }))
+        await events.click(screen.getByRole('button', { name: '팔로우, june_notes' }))
+
+        failLike(new Error('Network Error'))
+
+        expect(await screen.findByText('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '게시글 좋아요 0' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '팔로잉, june_notes' })).toBeInTheDocument()
+    })
+
+    it('비로그인은 로그인 화면으로 보내고, 내 글과 탈퇴한 작성자에는 단추가 없음', async () => {
+        answerWith(POST)
+        const guest = renderPage(null)
+        await guest.events.click(await screen.findByRole('button', { name: '팔로우, june_notes' }))
+        expect(guest.getLocation().pathname).toBe('/login')
+        guest.unmount()
+
+        const mine = renderPage()
+        await screen.findByRole('article')
+        expect(screen.queryByRole('button', { name: /팔로우/ })).toBeNull()
+        mine.unmount()
+
+        answerWith({ ...POST, username: '탈퇴한 사용자' })
+        renderPage(OTHER)
+        await screen.findByRole('article')
+        expect(screen.queryByRole('button', { name: /팔로우/ })).toBeNull()
     })
 })
 
@@ -110,6 +260,26 @@ describe('PostDetailPage 글 수정 취소', () => {
         expect(screen.getByRole('heading', { level: 1, name: '원래 제목' })).toBeInTheDocument()
     })
 
+    it('곡만 빼도 고친 것으로 보고, 저장하면 곡을 뺀 글로 바뀜', async () => {
+        const withSong = { ...POST, songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490 }
+        answerWith(withSong)
+        api.put.mockReset()
+        api.put.mockResolvedValue({ data: POST })
+        const { events } = renderPage()
+
+        await openMenu(events, '수정')
+        expect(screen.getByRole('button', { name: '곡 바꾸기' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '첨부한 곡 빼기' }))
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('heading', { name: '고친 내용을 버리시겠습니까?' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '계속 수정' }))
+        await events.click(screen.getByRole('button', { name: '저장' }))
+
+        expect(api.put).toHaveBeenCalledWith('/api/board/3', { title: POST.title, content: POST.content, removeSong: true })
+        expect(await screen.findByRole('heading', { level: 1, name: '원래 제목' })).toBeInTheDocument()
+        expect(screen.queryByText('Wonderwall')).toBeNull()
+    })
+
     it('고친 내용이 없으면 확인 없이 바로 수정을 닫음', async () => {
         const { events } = renderPage()
 
@@ -132,5 +302,15 @@ describe('PostDetailPage 뒤로 단추', () => {
 
         expect(await screen.findByRole('button', { name: '커뮤니티' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: '뒤로' })).toBeNull()
+    })
+
+    it('주소로 바로 들어와 댓글로 내려간 뒤에도 앱 밖이 아니라 커뮤니티로 감', async () => {
+        answerWith(POST)
+        const { events, getLocation } = renderPage(null)
+
+        await events.click(await screen.findByRole('link', { name: '댓글 0개 보기' }))
+        expect(getLocation().hash).toBe('#comments')
+        await events.click(screen.getByRole('button', { name: '커뮤니티' }))
+        expect(getLocation().pathname).toBe('/community')
     })
 })

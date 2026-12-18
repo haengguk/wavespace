@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { pointerFocusProps } from './pointerFocus'
 import { tabId } from './tabIds'
 
-function measure(tab, list, underline) {
+function measure(tab, list, underline, inset = 0) {
     if (underline) {
-        return { left: tab.offsetLeft, right: list.clientWidth - tab.offsetLeft - tab.offsetWidth }
+        return { left: tab.offsetLeft + inset, right: list.clientWidth - tab.offsetLeft - tab.offsetWidth + inset }
     }
     return { x: tab.offsetLeft, y: tab.offsetTop, width: tab.offsetWidth, height: tab.offsetHeight }
 }
@@ -12,8 +12,9 @@ function measure(tab, list, underline) {
 // variant "underline": 목록·프로필·아티스트 상세 탭, "segment": 묶음 선택.
 // fill: true는 모든 폭에서 균등 분할, "mobile"은 모바일(<md)만 균등 분할하고 데스크톱은 콘텐츠 폭 유지
 // size "lg"는 큰 세그먼트(칸 높이 34px, 좌우 22px)
+// tight: 밑줄이 글자 폭만 한 좁은 밑줄 탭(커뮤니티 정렬). 좌우 8px은 눌림 영역이고 아래 선은 감싼 쪽이 그림
 // 항목의 count는 라벨 옆 뮤트 숫자. 0이거나 아직 모르면 생략
-export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, size = 'md', className = '' }) {
+export default function Tabs({ items, value, onChange, variant = 'underline', label, idBase, fill = false, size = 'md', tight = false, className = '' }) {
     const refs = useRef([])
     const listRef = useRef(null)
     const indicatorRef = useRef(null)
@@ -23,6 +24,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     const activeIndexRef = useRef(-1)
     const [fadeRight, setFadeRight] = useState(false)
     const underline = variant !== 'segment'
+    const inset = tight ? 8 : 0
     const fullFill = fill === true
     const mobileFill = fill === 'mobile'
     const activeIndex = items.findIndex((item) => item.key === value)
@@ -40,7 +42,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 previousIndexRef.current = -1
                 return
             }
-            const geometry = measure(tab, list, underline)
+            const geometry = measure(tab, list, underline, inset)
             const previous = previousIndexRef.current
             const current = activeIndexRef.current
 
@@ -75,7 +77,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 else if (tabRight > list.scrollLeft + list.clientWidth) list.scrollLeft = tabRight - list.clientWidth
             }
         }
-    }, [activeIndex, underline, items])
+    }, [activeIndex, underline, inset, items])
 
     // 글꼴 로딩이나 창 크기로 탭 치수가 바뀌면 전환 없이 다시 맞춘다. 가로 스크롤 가능 시 오른쪽 페이드 힌트 갱신
     useEffect(() => {
@@ -86,14 +88,16 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
                 setFadeRight(false)
                 return
             }
-            setFadeRight(list.scrollWidth - list.clientWidth - list.scrollLeft > 4)
+            // 폭이 막 바뀐 순간의 옛 밑줄이나 끝을 넘는 스프링도 scrollWidth를 늘리므로, 밑줄을 뺀 마지막 탭의 끝으로 판단
+            const last = refs.current[items.length - 1]
+            setFadeRight(Boolean(last) && last.offsetLeft + last.offsetWidth - list.clientWidth - list.scrollLeft > 4)
         }
         updateFade()
         const observer = new ResizeObserver(() => {
             updateFade()
             const tab = refs.current[activeIndexRef.current]
             if (!tab) return
-            if (JSON.stringify(measure(tab, list, underline)) !== placedRef.current) placeRef.current?.(false)
+            if (JSON.stringify(measure(tab, list, underline, inset)) !== placedRef.current) placeRef.current?.(false)
         })
         observer.observe(list)
         refs.current.forEach((tab) => tab && observer.observe(tab))
@@ -102,7 +106,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
             observer.disconnect()
             list.removeEventListener('scroll', updateFade)
         }
-    }, [underline, items])
+    }, [underline, inset, items])
 
     const handleKeyDown = (event, index) => {
         if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
@@ -119,7 +123,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
     const segmentWidth = fullFill ? 'flex w-full' : mobileFill ? 'flex w-full md:inline-flex md:w-auto' : 'inline-flex'
     const wrapper = variant === 'segment'
         ? `relative ${segmentWidth} gap-1 rounded-[10px] bg-mb-surface-2 p-1`
-        : `relative flex overflow-x-auto mb-scrollbar-none ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} border-b border-mb-border`
+        : `relative flex overflow-x-auto mb-scrollbar-none ${fadeRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]' : ''} ${tight ? '-mx-2 gap-1' : 'border-b border-mb-border'}`
 
     return (
         <div ref={listRef} role="tablist" aria-label={label} {...(variant === 'segment' ? pointerFocusProps : {})} className={`${wrapper} ${className}`}>
@@ -133,7 +137,7 @@ export default function Tabs({ items, value, onChange, variant = 'underline', la
             {items.map((item, index) => {
                 const active = item.key === value
                 // fill 칸은 똑같이 나누되 글자 폭 아래로는 줄지 않음
-                const underlineSize = fullFill
+                const underlineSize = tight ? 'shrink-0 px-2' : fullFill
                     ? 'min-w-fit flex-1 whitespace-nowrap px-1 sm:px-2'
                     : mobileFill
                         ? 'min-w-fit flex-1 whitespace-nowrap px-1 md:flex-none md:shrink-0 md:px-5'

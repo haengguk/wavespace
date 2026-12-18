@@ -91,8 +91,8 @@ function SummaryBody() {
     if (!result.data) {
         return (
             <div aria-busy="true" className="grid gap-3 md:grid-cols-5">
-                <Skeleton height={300} borderRadius={18} containerClassName="md:col-span-3" />
-                <Skeleton height={300} borderRadius={18} containerClassName="md:col-span-2" />
+                <Skeleton height={300} borderRadius={14} containerClassName="md:col-span-3" />
+                <Skeleton height={300} borderRadius={14} containerClassName="md:col-span-2" />
             </div>
         )
     }

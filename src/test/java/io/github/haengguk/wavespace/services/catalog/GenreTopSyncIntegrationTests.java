@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 class GenreTopSyncIntegrationTests {
 
     private static final AtomicLong IDS = new AtomicLong(System.nanoTime() % 1_000_000_000L * 1_000 + 900);
+    private static final int J_POP = 27;
     private static final int JAZZ = 11;
     private static final int CLASSICAL = 5;
     private static final int ROCK = 21;
@@ -125,6 +126,21 @@ class GenreTopSyncIntegrationTests {
 
         assertThat(genreTop("ROCK")).containsExactly(a, d, b, c, e);
         verify(itunesClient, never()).lookupMany(anyList(), any());
+    }
+
+    @Test
+    void J팝_인기곡은_J팝_피드의_순위대로_모은다() {
+        long existing = existingSong("기존 곡");
+        long fresh = newTrackId();
+        ItunesResultDto track = track(fresh, "새 곡");
+        track.setPrimaryGenreName("J-Pop");
+        store.put(fresh, track);
+        feeds.put(J_POP, List.of(fresh, existing));
+
+        GenreTopSyncService.SyncResult result = syncService.sync();
+
+        assertThat(genreTop("JPOP")).containsExactly(fresh, existing);
+        assertThat(result.genresUpdated()).isEqualTo(1);
     }
 
     @Test

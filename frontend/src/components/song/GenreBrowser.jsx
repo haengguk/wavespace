@@ -86,7 +86,7 @@ function GenreChips({ genres, current, onSelect }) {
     )
 }
 
-// 장르 탭. 순위·리뷰의 장르 조건과 같은 열두 가지. iTunes 장르 이름을 그대로 늘어놓으면 수십 개라 고르기 어려움.
+// 장르 탭. 순위·리뷰의 장르 조건과 같은 목록. iTunes 장르 이름을 그대로 늘어놓으면 수십 개라 고르기 어려움.
 // 고르지 않았거나 모르는 값이면 첫 장르를 보여 들어오자마자 곡이 있게 함
 export default function GenreBrowser({ selected, onSelect }) {
     const { data, state, retry } = useApiData('/api/genres/preferred')

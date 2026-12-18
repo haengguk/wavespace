@@ -8,7 +8,7 @@ export const OPERATOR = {
     rightsContactEmail: RIGHTS_CONTACT_EMAIL,
     // 두 문서를 고치는 때가 달라 시행일도 따로
     termsEffectiveDate: '2026년 12월 9일',
-    privacyEffectiveDate: '2026년 12월 16일',
+    privacyEffectiveDate: '2026년 12월 19일',
     retentionAfterWithdrawal: '탈퇴 후 법령에 따라 별도로 보존하는 개인정보는 없습니다.',
     // Oracle Cloud 계정의 계약 법인명과 그 개인정보 문의처
     hostingProcessor: '한국오라클 유한회사 (Oracle Korea Ltd.)',

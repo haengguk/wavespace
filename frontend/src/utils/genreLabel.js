@@ -1,6 +1,7 @@
-// 화면에 보일 장르 이름. 순위 필터와 같은 이름이 되도록 백엔드 PreferredGenre의 열두 묶음과 같은 표 사용
+// 화면에 보일 장르 이름. 순위 필터와 같은 이름이 되도록 백엔드 PreferredGenre와 같은 표 사용
 const GROUPS = [
     ['K-Pop', ['K-Pop', '케이팝']],
+    ['J-Pop', ['J-Pop']],
     ['팝', ['Pop', '팝']],
     ['힙합/랩', ['Hip-Hop/Rap', 'Hip-Hop', 'Rap', '힙합/랩']],
     ['R&B/소울', ['R&B/Soul', 'Soul', 'R&B/소울', '소울']],
@@ -14,7 +15,7 @@ const GROUPS = [
     ['포크/어쿠스틱', ['Folk', 'Singer/Songwriter', 'Country', '포크', '싱어송라이터', '컨트리']],
 ]
 
-// 열두 묶음 밖 장르의 한글 이름. 표시 전용이라 필터 값·백엔드 표와 무관. 표에 없는 장르는 원래 이름 그대로
+// 위 묶음 밖 장르의 한글 이름. 표시 전용이라 필터 값·백엔드 표와 무관. 표에 없는 장르는 원래 이름 그대로
 const OTHER_NAMES = [
     ['한국 록', ['Korean Rock']],
     ['한국 힙합', ['Korean Hip-Hop']],

@@ -48,7 +48,7 @@ export function ItemGrid({ items, numbered = false, preview = false }) {
                         {/* 링크 안에 단추를 둘 수 없어 커버와 같은 정사각 층을 겹치고 단추만 눌리게 둠 */}
                         {target && (
                             <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
-                                <span className="pointer-events-auto absolute bottom-2 right-2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 has-[[data-playing]]:opacity-100 [@media(hover:none)]:opacity-100">
+                                <span className="pointer-events-auto absolute bottom-2 right-2 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 has-[[data-playing]]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0">
                                     <PreviewButton target={target} title={item.title} className="shadow-sm ring-1 ring-black/10" />
                                 </span>
                             </div>

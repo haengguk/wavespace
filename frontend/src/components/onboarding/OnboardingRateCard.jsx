@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { Star, X } from 'lucide-react'
 import { formatRating } from '../../utils/rating'
-import { CoverArt, ErrorNotice, RatingInput } from '../ui'
+import { CoverArt, CoverPlay, ErrorNotice, RatingInput } from '../ui'
 
-// item: { trackId, title, artist, imageUrl }, entry: { reviewId, rating } | undefined
-export default function OnboardingRateCard({ item, entry, starSize = 28, busy, error, onRate, onClear, onOpenReview }) {
+// item: { trackId, title, artist, imageUrl }, entry: { reviewId, rating } | undefined, preview: useSongPreview 결과(미리듣기가 없는 곡은 null)
+export default function OnboardingRateCard({ item, entry, preview, starSize = 28, busy, error, onRate, onClear, onOpenReview }) {
     const rating = entry?.rating || 0
     const cover = item.imageUrl?.replace('100x100', '300x300')
     const coverButtonRef = useRef(null)
@@ -26,7 +26,7 @@ export default function OnboardingRateCard({ item, entry, starSize = 28, busy, e
     return (
         <li className="min-w-0">
             {/* 평가하면 표지에 금빛 고리와 오른쪽 위 점수 알약이 톡 나타남 */}
-            <div className="relative">
+            <div className="group relative">
                 <button
                     ref={coverButtonRef}
                     type="button"
@@ -46,6 +46,7 @@ export default function OnboardingRateCard({ item, entry, starSize = 28, busy, e
                         {formatRating(rating)}
                     </span>
                 )}
+                {preview && <CoverPlay preview={preview} title={item.title} className="absolute bottom-2 right-2" />}
             </div>
             <p className="mt-2 truncate text-title font-semibold text-mb-text">{item.title}</p>
             <p className="truncate text-sm text-mb-text-2">{item.artist}</p>

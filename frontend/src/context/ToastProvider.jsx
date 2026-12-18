@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
-import { ToastContext } from './toastState'
+import { ToastContext, ToastDismissContext } from './toastState'
 
 const SHORT_MS = 4000
 const LONG_MS = 6000
@@ -16,13 +16,24 @@ const CLEAR_GAP = 8
 const ACTION_CLASS = "relative inline-flex h-9 shrink-0 items-center rounded px-2 text-title font-semibold text-white hover:bg-white/10 focus-visible:outline-white before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']"
 
 // 알림마다 새로 마운트되므로 정지·남은 시간 상태가 알림 단위로 초기화. 터치 기기는 탭으로 일시정지, X 버튼으로 즉시 닫기 지원
-function ToastItem({ item, onDone }) {
-    const [closing, setClosing] = useState(false)
+function ToastItem({ item, onDone, lostFocusRef }) {
+    const [closed, setClosing] = useState(false)
+    const closing = closed || Boolean(item.dismissed)
     const [hovered, setHovered] = useState(false)
     const [focused, setFocused] = useState(false)
     const [touchPaused, setTouchPaused] = useState(false)
     const remainingRef = useRef(item.action || item.secondaryAction ? ACTION_MS : item.message.length > LONG_TEXT ? LONG_MS : SHORT_MS)
     const paused = hovered || focused || touchPaused
+    const rootRef = useRef(null)
+    const closeRef = useRef(null)
+
+    // 초점이 있던 알림이 같은 종류의 새 알림으로 바뀌면 초점이 본문으로 떨어지지 않도록 새 알림의 닫기 단추로 이어 줌
+    useLayoutEffect(() => {
+        const root = rootRef.current
+        if (item.replacedId && lostFocusRef.current === item.replacedId) closeRef.current.focus()
+        lostFocusRef.current = null
+        return () => { if (root.contains(document.activeElement)) lostFocusRef.current = item.id }
+    }, [item.id, item.replacedId, lostFocusRef])
 
     useEffect(() => {
         if (closing || paused) return undefined
@@ -36,9 +47,9 @@ function ToastItem({ item, onDone }) {
 
     useEffect(() => {
         if (!closing) return undefined
-        const timer = setTimeout(onDone, EXIT_MS)
+        const timer = setTimeout(() => onDone(item.id), EXIT_MS)
         return () => clearTimeout(timer)
-    }, [closing, onDone])
+    }, [closing, onDone, item.id])
 
     const { action, secondaryAction, tone } = item
     const isError = tone === 'error'
@@ -57,6 +68,7 @@ function ToastItem({ item, onDone }) {
 
     return (
         <div
+            ref={rootRef}
             role={isError ? 'alert' : undefined}
             data-closing={closing || undefined}
             onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }}
@@ -70,11 +82,12 @@ function ToastItem({ item, onDone }) {
             onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}
             className={`mb-toast pointer-events-auto flex min-h-11 w-fit max-w-[464px] flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg py-2 pl-4 pr-2 text-body leading-snug text-white ${isError ? 'bg-mb-danger' : 'bg-mb-text'}`}
         >
-            <span className="min-w-0 flex-1">{item.message}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.message}</span>
             <div className="ml-auto flex shrink-0 items-center gap-1">
                 {secondaryAction && renderAction(secondaryAction)}
                 {action && renderAction(action)}
                 <button
+                    ref={closeRef}
                     type="button"
                     onClick={() => setClosing(true)}
                     aria-label="알림 닫기"
@@ -118,10 +131,11 @@ function useClearOfActions(active) {
     return boxRef
 }
 
-// 토스트 알림 큐. 한 번에 하나만 표시
+// 토스트 알림 큐. 한 번에 하나만 표시. key가 같은 알림이 보이거나 기다리는 중이면 줄을 서지 않고 그 자리에서 새 알림으로 교체
 export function ToastProvider({ children }) {
     const [queue, setQueue] = useState([])
     const idRef = useRef(0)
+    const lostFocusRef = useRef(null)
     const current = queue[0]
     const boxRef = useClearOfActions(current?.id)
 
@@ -129,26 +143,42 @@ export function ToastProvider({ children }) {
         idRef.current += 1
         const item = {
             id: idRef.current,
+            key: options.key || null,
             message,
             tone: options.tone || 'default',
             action: options.action || null,
             secondaryAction: options.secondaryAction || null,
         }
-        setQueue((prev) => (prev.length > 0 && prev[prev.length - 1].message === message ? prev : [...prev, item]))
+        setQueue((prev) => {
+            if (item.key && prev.some((queued) => queued.key === item.key)) {
+                return prev.map((queued) => (queued.key === item.key ? { ...item, replacedId: queued.id } : queued))
+            }
+            return prev.length > 0 && prev[prev.length - 1].message === message ? prev : [...prev, item]
+        })
     }, [])
 
-    const handleDone = useCallback(() => setQueue((prev) => prev.slice(1)), [])
+    // 보이는 알림은 닫히는 모션을 거쳐 빠지고, 기다리던 알림은 바로 빠짐
+    const dismiss = useCallback((key) => setQueue((prev) => (
+        prev.some((queued) => queued.key === key)
+            ? prev
+                .filter((queued, index) => index === 0 || queued.key !== key)
+                .map((queued) => (queued.key === key ? { ...queued, dismissed: true } : queued))
+            : prev
+    )), [])
+
+    // 닫히는 사이 같은 종류의 새 알림으로 바뀌었으면 새 알림은 남기도록 id로 제거
+    const handleDone = useCallback((id) => setQueue((prev) => prev.filter((queued) => queued.id !== id)), [])
     const currentIsError = current?.tone === 'error'
 
     // 일반 알림은 늘 붙어 있는 polite 영역에 넣어 낭독 누락 방지, 오류는 그 밖에서 자체 alert로. 라이브 영역 중첩 없음
     return (
         <ToastContext.Provider value={toast}>
-            {children}
+            <ToastDismissContext.Provider value={dismiss}>{children}</ToastDismissContext.Provider>
             <div ref={boxRef} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mb-bottom-h)+16px+var(--toast-lift,0px))] z-[70] flex justify-center px-4">
                 <div role="status" aria-live="polite" className="flex justify-center">
-                    {current && !currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} />}
+                    {current && !currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} lostFocusRef={lostFocusRef} />}
                 </div>
-                {currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} />}
+                {currentIsError && <ToastItem key={current.id} item={current} onDone={handleDone} lostFocusRef={lostFocusRef} />}
             </div>
         </ToastContext.Provider>
     )

@@ -31,6 +31,26 @@ describe('RecentActivity', () => {
         expect(api.get).toHaveBeenCalledWith('/api/users/7/activities', expect.objectContaining({ params: { size: 10 } }))
     })
 
+    it('타일의 이름에는 화면에 보이는 제목·아티스트·별점이 모두 들어감', async () => {
+        const review = { rating: 4.5, comment: '좋음' }
+        api.get.mockResolvedValue({
+            data: {
+                items: [
+                    { activityId: 1, review: { ...review, id: 1, targetType: 'ALBUM', albumTitle: 'OK Computer', albumArtist: 'Radiohead' } },
+                    { activityId: 2, review: { ...review, id: 2, targetType: 'ARTIST', artistName: 'Frank Ocean', comment: '' } },
+                    { ...activity(3), activityId: 3 },
+                ],
+                nextCursor: null,
+            },
+        })
+        renderWithProviders(<RecentActivity userId={10} />)
+
+        const links = await screen.findAllByRole('link', { name: /점 평가/ })
+        expect(links[0]).toHaveAccessibleName('앨범 OK Computer, Radiohead, 4.5점 평가, 리뷰 있음')
+        expect(links[1]).toHaveAccessibleName('아티스트 Frank Ocean, 4.5점 평가')
+        expect(links[2]).toHaveAccessibleName('곡 3, 가수, 4점 평가')
+    })
+
     it('다음 페이지가 없으면 끝 더 보기 카드를 숨김', async () => {
         api.get.mockResolvedValue({ data: { items: [1, 2, 3].map(activity), nextCursor: null } })
         renderWithProviders(<RecentActivity userId={9} />)

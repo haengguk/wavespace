@@ -3,12 +3,12 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import api from '../api/axios'
 import AuthCard from '../components/auth/AuthCard'
 import SocialLoginButtons from '../components/auth/SocialLoginButtons'
-import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS, SubjectArt } from '../components/ui'
+import { Avatar, Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS, SubjectArt } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
-import { afterLoginPath } from '../utils/authRedirect'
-import { formatRating } from '../utils/rating'
+import { afterLoginPath, afterLoginState } from '../utils/authRedirect'
+import { loginMessage } from '../utils/loginPrompt'
 import { returnPath, returnState } from '../utils/resumeRating'
 import { oauthErrorMessage } from '../utils/socialLogin'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -20,6 +20,9 @@ const NOTICE_TEXT = {
 }
 
 const FIELD = `mt-2 h-11 ${SOFT_FIELD_CLASS}`
+const FIELD_IDS = { loginId: 'login-username', password: 'login-password' }
+const EMPTY_MESSAGES = { loginId: '아이디 또는 이메일을 입력해 주세요.', password: '비밀번호를 입력해 주세요.' }
+const NO_ERRORS = { loginId: '', password: '' }
 
 // 정지 안내 뒤에 붙이는 문의 경로. 운영자 연락처는 개인정보처리방침·푸터와 같은 값
 const SUSPENSION_CONTACT = `문의: ${operatorValue(CONTACT_EMAIL, '연락처')}`
@@ -27,6 +30,7 @@ const SUSPENSION_CONTACT = `문의: ${operatorValue(CONTACT_EMAIL, '연락처')}
 export default function LoginPage() {
     useDocumentTitle('로그인')
     const [formData, setFormData] = useState({ loginId: '', password: '' })
+    const [fieldErrors, setFieldErrors] = useState(NO_ERRORS)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
     const navigate = useNavigate()
@@ -46,6 +50,10 @@ export default function LoginPage() {
     // 평가하려다 온 경우 무엇을 이어서 하는지 보이고, 고른 별점을 돌아갈 화면으로 넘김
     const resume = from?.pathname ? location.state?.resume ?? null : null
     const destinationState = resume ? returnState(from, resume) : undefined
+    // 좋아요·리스트 담기·팔로우 등 다른 동작을 하려다 온 경우의 안내
+    const prompt = resume
+        ? { ...resume, message: loginMessage.resumeRating(resume.rating) }
+        : from?.pathname ? location.state?.prompt ?? null : null
 
     useEffect(() => {
         if (!searchParams.has('oauthError')) return
@@ -54,23 +62,48 @@ export default function LoginPage() {
         setSearchParams(rest, { replace: true })
     }, [searchParams, setSearchParams])
 
+    const update = (name, value) => {
+        setFormData((prev) => ({ ...prev, [name]: value }))
+        setFieldErrors((prev) => ({ ...prev, [name]: '' }))
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault()
-        setLoading(true)
         setError('')
 
+        // 브라우저가 자동으로 채운 값은 입력 이벤트 없이 칸에만 있을 수 있어 실제 칸의 값을 사용
+        const fieldValue = (name) => document.getElementById(FIELD_IDS[name]).value
+        const credentials = { loginId: fieldValue('loginId'), password: fieldValue('password') }
+        setFormData(credentials)
+        const nextErrors = {
+            loginId: credentials.loginId.trim() ? '' : EMPTY_MESSAGES.loginId,
+            password: credentials.password ? '' : EMPTY_MESSAGES.password,
+        }
+        setFieldErrors(nextErrors)
+        const emptyField = Object.keys(FIELD_IDS).find((name) => nextErrors[name])
+        if (emptyField) {
+            document.getElementById(FIELD_IDS[emptyField]).focus()
+            return
+        }
+
+        setLoading(true)
         try {
-            const response = await api.post('/api/auth/login', formData)
+            const response = await api.post('/api/auth/login', credentials)
             const auth = response.data
             if (!auth?.accessToken || !auth.user) {
                 setError('로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                setLoading(false)
                 return
             }
             login(auth)
 
-            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄
+            // 이메일 인증 대기·온보딩 미완료 계정은 로그인 직후에만 그 화면으로 보냄.
+            // 다음 화면을 받는 동안 이 화면이 남아 있으므로 loading은 켜 둠. 끄면 아래 Navigate가 목적지를 덮어씀
             const next = afterLoginPath(auth.user, destination)
-            navigate(next, { replace: true, state: next === destination ? destinationState : undefined })
+            const state = next === destination
+                ? destinationState
+                : afterLoginState(next, resume ? returnPath(destination, resume) : destination)
+            navigate(next, { replace: true, state })
         } catch (err) {
             logError(err)
             const status = err.response?.status
@@ -86,7 +119,6 @@ export default function LoginPage() {
                         : '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
                 )
             }
-        } finally {
             setLoading(false)
         }
     }
@@ -103,31 +135,34 @@ export default function LoginPage() {
                 <p role="status" className="mt-3 text-body text-mb-text-2">{NOTICE_TEXT[notice]}</p>
             )}
             <ErrorNotice className="mt-3">{oauthError}</ErrorNotice>
-            {resume && (
+            {prompt && (
                 <div className="mt-4 flex items-center gap-3">
-                    <SubjectArt shape={resume.shape} name={resume.title} src={resume.cover} photo={resume.photo} size={48} className="shrink-0" />
+                    {prompt.member
+                        ? <Avatar name={prompt.member.username} path={prompt.member.avatarPath} size={48} />
+                        : <SubjectArt shape={prompt.shape} name={prompt.title} src={prompt.cover} photo={prompt.photo} size={48} className="shrink-0" />}
                     <div className="min-w-0">
-                        <p className="truncate text-title font-semibold text-mb-text">{resume.title}</p>
-                        <p className="text-sm text-mb-text-2">
-                            로그인하면 {resume.rating > 0 ? `${formatRating(resume.rating)}점 평가를` : '평가를'} 이어서 할 수 있습니다.
-                        </p>
+                        {prompt.title && <p className="truncate text-title font-semibold text-mb-text">{prompt.title}</p>}
+                        <p className="text-sm text-mb-text-2 [overflow-wrap:anywhere]">{prompt.message}</p>
                     </div>
                 </div>
             )}
             <SocialLoginButtons redirect={resume ? returnPath(destination, resume) : destination} />
-            <form onSubmit={handleSubmit} className="mt-5">
+            <form onSubmit={handleSubmit} className="mt-5" noValidate>
                 <label htmlFor="login-username" className="block text-title font-semibold">아이디 또는 이메일</label>
                 <input
                     id="login-username"
                     type="text"
                     value={formData.loginId}
-                    onChange={(e) => setFormData({ ...formData, loginId: e.target.value })}
+                    onChange={(e) => update('loginId', e.target.value)}
                     className={FIELD}
                     autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
+                    aria-invalid={Boolean(fieldErrors.loginId)}
+                    aria-describedby={fieldErrors.loginId ? 'login-username-error' : undefined}
                     required
                 />
+                <ErrorNotice id="login-username-error" className="mt-1">{fieldErrors.loginId}</ErrorNotice>
 
                 <label htmlFor="login-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <PasswordInput
@@ -135,10 +170,13 @@ export default function LoginPage() {
                     id="login-password"
                     className="mt-2"
                     value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    onChange={(e) => update('password', e.target.value)}
                     autoComplete="current-password"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
                     required
                 />
+                <ErrorNotice id="login-password-error" className="mt-1">{fieldErrors.password}</ErrorNotice>
 
                 <ErrorNotice className="mt-3">{error}</ErrorNotice>
 

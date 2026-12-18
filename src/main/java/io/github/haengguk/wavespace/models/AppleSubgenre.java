@@ -18,14 +18,15 @@ import static io.github.haengguk.wavespace.models.PreferredGenre.ELECTRONIC;
 import static io.github.haengguk.wavespace.models.PreferredGenre.FOLK;
 import static io.github.haengguk.wavespace.models.PreferredGenre.HIPHOP;
 import static io.github.haengguk.wavespace.models.PreferredGenre.JAZZ;
+import static io.github.haengguk.wavespace.models.PreferredGenre.JPOP;
 import static io.github.haengguk.wavespace.models.PreferredGenre.KPOP;
 import static io.github.haengguk.wavespace.models.PreferredGenre.POP;
 import static io.github.haengguk.wavespace.models.PreferredGenre.RNB;
 import static io.github.haengguk.wavespace.models.PreferredGenre.ROCK;
 import static io.github.haengguk.wavespace.models.PreferredGenre.SOUNDTRACK;
 
-// 디깅에 쓰는 Apple 하위 장르. 목록은 Apple 장르표(ws/genres?id=34)에서 선호 장르에 이어지는 것과 J-Pop·트로트·국악이고,
-// 한국 외 지역 장르, 운동·웨딩 같은 용도별 장르, 인기곡 피드가 비어 있는 장르는 뺌(2026-12-16 확인).
+// 디깅에 쓰는 Apple 하위 장르. 목록은 Apple 장르표(ws/genres?id=34)에서 선호 장르에 이어지는 것과 트로트·국악이고,
+// J-Pop을 뺀 해외 지역 장르, 운동·웨딩 같은 용도별 장르, 인기곡 피드가 비어 있는 장르는 뺌(2026-12-16 확인).
 // 값은 장르 ID, 선호 장르(없으면 null), 기본 스토어 이름, 한국 스토어 이름, 화면 이름(한국 스토어 이름과 다를 때만).
 // 화면 이름은 프론트의 장르 이름표(genreLabel.js)와 같은 표기
 @Getter
@@ -170,7 +171,7 @@ public enum AppleSubgenre {
     TRADITIONAL_FOLK(1067, FOLK, "Traditional Folk", "트래디셔널 포크", "전통 포크"),
     KOREAN_FOLK_POP(1252, FOLK, "Korean Folk-Pop", "한국 포크 팝"),
     SINGER_SONGWRITER(1160, FOLK, "Singer/Songwriter", "싱어송라이터"),
-    J_POP(27, null, "J-Pop", "J-Pop"),
+    J_POP(27, JPOP, "J-Pop", "J-Pop"),
     TROT(1261, null, "Trot", "트로트"),
     KOREAN(1243, null, "Korean", "한국 음악", "국악"),
     KOREAN_CLASSICAL(1244, null, "Korean Classical", "한국 전통 음악"),

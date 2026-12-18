@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
-import { Avatar, Button, ErrorNotice, OverflowMenu, UserLink } from '../ui'
+import { Avatar, Button, ErrorNotice, LinkedText, OverflowMenu, UserLink } from '../ui'
+import { markPointerFocus } from '../ui/pointerFocus'
 import { formatDateTime } from '../../utils/formatDate'
+import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
 import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
@@ -13,11 +15,11 @@ import LikeButton from './LikeButton'
 import { DeleteConfirm } from './OwnerActions'
 import ReportDialog from './ReportDialog'
 
-// 입력 상자는 회색 면 하나. 안쪽 입력칸은 테두리·바탕 없이 면에 녹이고, 초점은 면의 옅은 고리로 표시
-const COMPOSER = 'mb-tile rounded-[14px] p-3.5'
-const COMPOSER_FOCUS = 'transition-shadow focus-within:ring-1 focus-within:ring-black/15'
+// 흰 바탕에 녹인 입력칸. 초점은 키보드로 들어왔을 때만 안쪽 테두리이고, 좌우 8px은 그 테두리와 글자 사이.
 // 768px 미만 16px은 iOS Safari 확대 방지(FIELD_CLASS와 같은 기준)
-const COMPOSER_FIELD = 'block w-full border-0 bg-transparent p-0 text-base leading-relaxed text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-body'
+const FIELD = 'block w-full min-w-0 resize-none rounded-[10px] border-0 bg-transparent px-2 text-base leading-relaxed text-mb-text placeholder:text-mb-text-2 focus-visible:outline-offset-[-2px] md:text-body'
+// 새 댓글 칸은 한 줄로 시작해 쓰는 만큼 늘어남. 안쪽 여백 5px은 한 줄일 때 옆 단추(36px)와 높이를 맞추는 값
+const NEW_COMMENT_FIELD = `${FIELD} max-h-[min(15rem,40dvh)] min-h-9 flex-1 overflow-y-auto py-[5px] [field-sizing:content]`
 const COMMENT_PAGE_SIZE = 50
 const COMMENT_ANCHOR = /^#comment-(\d+)$/
 // 알림 등으로 들어온 댓글을 강조해 두는 시간
@@ -31,12 +33,15 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 
 // 게시글·리스트 공용 댓글 영역. baseUrl 아래 /comments 를 쓰며, 댓글 좋아요는 withLikes 일 때만 그림.
 // onChanged 는 댓글을 더하거나 지운 뒤 부모가 댓글 수를 다시 읽도록 알림.
+// 상자 없이 얇은 선으로만 나눈 입력 줄과 아바타 열 댓글. 글·리뷰 상세는 본문 반응 줄(DetailReactions)에 바로 이어져 제목을 화면 읽기에만 두고,
+// titled 는 다른 묶음 뒤에 따로 놓이는 리스트 상세처럼 제목이 보여야 하는 화면용.
 // foldAt 은 처음에 보일 댓글 수. 댓글 아래에 다른 내용이 이어지는 화면에서 나머지를 '댓글 더 보기'로 접음.
-export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, foldAt = 0, className = 'mt-5 md:mt-8' }) {
+export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, foldAt = 0, titled = false, placeholder = '댓글을 입력해 주세요', className = '' }) {
     const navigate = useNavigate()
     const location = useLocation()
     const navigationType = useNavigationType()
     const { user } = useAuth()
+    const [now] = useState(() => Date.now())
     // 뒤로·앞으로 가기로 돌아온 화면은 보던 위치 복원이 우선이라 주소 조각 이동 생략
     const [restoring] = useState(() => navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)))
 
@@ -58,6 +63,23 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const newCommentRef = useRef(null)
     const [commentError, setCommentError] = useState('')
     const [unfolded, setUnfolded] = useState(false)
+
+    // field-sizing을 모르는 브라우저(iOS Safari)에서도 늘어나도록 내용 높이를 직접 지정. 등록해 비워지면 한 줄로 복귀
+    const fitNewComment = useCallback(() => {
+        const field = newCommentRef.current
+        if (!field) return
+        field.style.height = 'auto'
+        field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`
+    }, [])
+
+    useLayoutEffect(() => {
+        fitNewComment()
+    }, [newComment, fitNewComment])
+
+    useEffect(() => {
+        window.addEventListener('resize', fitNewComment)
+        return () => window.removeEventListener('resize', fitNewComment)
+    }, [fitNewComment])
 
     const commentsUrl = `${baseUrl}/comments`
     // 특정 댓글을 가리키는 주소로 들어오면 접지 않음
@@ -228,7 +250,12 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const handleAddComment = async (e) => {
         e.preventDefault()
 
-        if (!newComment.trim()) return
+        // '등록'은 비어 있어도 검정으로 켜 두므로 보내는 대신 입력칸으로
+        if (!newComment.trim()) {
+            setNewComment('')
+            newCommentRef.current?.focus()
+            return
+        }
         if (!user) {
             goLogin()
             return
@@ -318,35 +345,36 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
 
     return (
         <section id="comments" className={`scroll-mt-20 ${className}`} aria-labelledby="comments-title">
-            <h2 id="comments-title" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">댓글 {count ?? comments.length}</h2>
+            <h2 id="comments-title" className={titled ? 'mb-2 text-headline-sm font-bold tracking-[-0.02em] text-mb-text' : 'sr-only'}>댓글 {count ?? comments.length}</h2>
 
             {user ? (
-                // 상자의 여백을 눌러도 입력칸으로
+                // 여백을 눌러도 입력칸으로
                 <form
                     onSubmit={handleAddComment}
+                    onFocus={markPointerFocus}
                     onClick={(event) => { if (!event.target.closest('button, textarea')) newCommentRef.current?.focus() }}
-                    className={`${COMPOSER} ${COMPOSER_FOCUS} cursor-text`}
+                    className="flex cursor-text items-start gap-1 border-b border-mb-border py-3"
                 >
+                    <Avatar name={user.username} path={user.avatarPath} size={32} className="mt-0.5" />
                     <label htmlFor="new-comment" className="sr-only">댓글</label>
                     <textarea
                         ref={newCommentRef}
                         id="new-comment"
-                        className={`${COMPOSER_FIELD} h-20 resize-none`}
-                        placeholder="댓글을 입력해 주세요"
+                        rows={1}
+                        className={NEW_COMMENT_FIELD}
+                        placeholder={placeholder}
                         value={newComment}
                         onChange={(e) => setNewComment(e.target.value)}
                         disabled={commentLoading}
                     />
-                    <div className="mt-2 flex justify-end">
-                        <Button type="submit" loading={commentLoading} disabled={!newComment.trim()}>
-                            {commentLoading ? '등록 중' : '등록'}
-                        </Button>
-                    </div>
+                    <Button type="submit" size="sm" loading={commentLoading} className="shrink-0 self-end px-4">
+                        {commentLoading ? '등록 중' : '등록'}
+                    </Button>
                 </form>
             ) : (
-                <div className={`${COMPOSER} flex flex-wrap items-center justify-between gap-3`}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-mb-border py-3">
                     <p className="text-sm text-mb-text-2">로그인하면 댓글을 남길 수 있습니다.</p>
-                    <Button onClick={goLogin} className="ml-auto">로그인</Button>
+                    <Button size="sm" onClick={goLogin} className="ml-auto px-4">로그인</Button>
                 </div>
             )}
 
@@ -359,14 +387,14 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             )}
 
             {comments.length > 0 ? (
-                // 댓글은 타일이 아니라 흰 바탕 + 헤어라인 줄 목록
-                <ul className="mt-4 divide-y divide-mb-border border-y border-mb-border">
+                <ul className="divide-y divide-mb-border border-b border-mb-border">
                     {(folded ? comments.slice(0, foldAt) : comments).map((comment, index) => (
                         <CommentItem
                             key={comment.id}
                             comment={comment}
                             user={user}
                             withLikes={withLikes}
+                            now={now}
                             tabIndex={foldAt > 0 && index === foldAt ? -1 : undefined}
                             editing={editingCommentId === comment.id}
                             editValue={editingComment}
@@ -385,8 +413,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                     ))}
                 </ul>
             ) : (
-                // 입력 타일 바로 아래라 타일을 하나 더 쌓지 않고 한 줄 안내
-                !commentsFailed && <p className="mt-4 text-body text-mb-text-2">{user ? '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.' : '아직 댓글이 없습니다.'}</p>
+                !commentsFailed && <p className="py-8 text-center text-sm text-mb-text-2">{user ? '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.' : '아직 댓글이 없습니다.'}</p>
             )}
             {(folded || !commentsLast) && (
                 <div className="mt-4 flex justify-center">
@@ -401,9 +428,10 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
 }
 
 // 댓글 한 줄. 수정·삭제(작성자)와 신고(다른 회원)는 작성자 줄 끝 ··· 메뉴로, 삭제 확인은 반응 줄 오른쪽.
+// 아바타가 왼쪽 열을 차지하고 이름·글·반응이 오른쪽 한 줄에 맞춰 시작.
 // 수정을 마치거나 취소해 누른 단추가 사라지면 초점을 ··· 단추로 복귀
 function CommentItem({
-    comment, user, withLikes, tabIndex, editing, editValue, onEditValue, busy, confirmingDelete,
+    comment, user, withLikes, now, tabIndex, editing, editValue, onEditValue, busy, confirmingDelete,
     onEdit, onCancelEdit, onSave, onRequestDelete, onConfirmDelete, onCancelDelete, onReport, onLike,
 }) {
     const menuButtonRef = useRef(null)
@@ -423,59 +451,62 @@ function CommentItem({
     }, [editing])
 
     return (
-        <li id={`comment-${comment.id}`} tabIndex={tabIndex} className="mb-anchor scroll-mt-24 py-4">
-            <div className="flex items-center gap-2">
-                <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
-                    <Avatar name={name} path={comment.avatarPath} size={32} />
-                </UserLink>
-                <p className="min-w-0 flex-1 text-sm text-mb-text-2">
-                    <UserLink userId={comment.userId} username={comment.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
-                    {' · '}{formatDateTime(comment.createdAt)}
-                </p>
-                <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-2 -mr-3" />
-            </div>
-
-            {editing ? (
-                <div className={`mt-2 ${COMPOSER} ${COMPOSER_FOCUS}`}>
-                    <label htmlFor={`edit-comment-${comment.id}`} className="sr-only">댓글 수정</label>
-                    {/* 크기 조절 손잡이 대신 지원 브라우저에서는 글 길이만큼 늘어남(화면 절반까지) */}
-                    <textarea
-                        id={`edit-comment-${comment.id}`}
-                        autoFocus
-                        value={editValue}
-                        onChange={(e) => onEditValue(e.target.value)}
-                        className={`${COMPOSER_FIELD} max-h-[50dvh] min-h-24 resize-none [field-sizing:content]`}
-                    />
-                    <div className="mt-2 flex justify-end gap-2">
-                        <Button variant="secondary" onClick={onCancelEdit}>취소</Button>
-                        <Button onClick={onSave} loading={busy} disabled={!editValue.trim()}>
-                            {busy ? '저장 중' : '저장'}
-                        </Button>
-                    </div>
-                </div>
-            ) : (
-                <>
-                    <p className="mt-2 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:anywhere]">
-                        {comment.content}
+        <li id={`comment-${comment.id}`} tabIndex={tabIndex} className={`mb-anchor flex scroll-mt-24 gap-3 pt-3.5 ${showLike ? 'pb-2' : 'pb-3.5'}`}>
+            <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0 self-start">
+                <Avatar name={name} path={comment.avatarPath} size={32} />
+            </UserLink>
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 text-sm text-mb-text-2">
+                        <UserLink userId={comment.userId} username={comment.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
+                        {' · '}
+                        <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>{formatRelativeTime(comment.createdAt, now)}</time>
                     </p>
-                    {(showLike || confirmingDelete) && (
-                        <div className="-ml-2 -mr-3 mt-2 flex flex-wrap items-center justify-between gap-2">
-                            {showLike ? (
-                                <LikeButton label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} onClick={onLike} />
-                            ) : <span />}
-                            {confirmingDelete && (
-                                <DeleteConfirm
-                                    itemLabel="댓글"
-                                    loading={busy}
-                                    onConfirm={onConfirmDelete}
-                                    onCancel={onCancelDelete}
-                                    returnFocusRef={menuButtonRef}
-                                />
-                            )}
+                    <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-3 -mr-3" />
+                </div>
+
+                {editing ? (
+                    <div onFocus={markPointerFocus} className="mt-2 rounded-[12px] border border-mb-outline p-1.5">
+                        <label htmlFor={`edit-comment-${comment.id}`} className="sr-only">댓글 수정</label>
+                        {/* 크기 조절 손잡이 대신 지원 브라우저에서는 글 길이만큼 늘어남(화면 절반까지) */}
+                        <textarea
+                            id={`edit-comment-${comment.id}`}
+                            autoFocus
+                            value={editValue}
+                            onChange={(e) => onEditValue(e.target.value)}
+                            className={`${FIELD} max-h-[50dvh] min-h-16 py-1.5 [field-sizing:content]`}
+                        />
+                        <div className="mt-1 flex justify-end gap-1.5">
+                            <Button variant="ghost" size="sm" onClick={onCancelEdit}>취소</Button>
+                            <Button size="sm" onClick={onSave} loading={busy} disabled={!editValue.trim()} className="px-4">
+                                {busy ? '저장 중' : '저장'}
+                            </Button>
                         </div>
-                    )}
-                </>
-            )}
+                    </div>
+                ) : (
+                    <>
+                        <p className="mt-0.5 max-w-[68ch] whitespace-pre-wrap text-body leading-[1.55] text-mb-text [overflow-wrap:anywhere]">
+                            <LinkedText text={comment.content} />
+                        </p>
+                        {(showLike || confirmingDelete) && (
+                            <div className="-ml-2.5 -mr-3 mt-1 flex flex-wrap items-center justify-between gap-2">
+                                {showLike ? (
+                                    <LikeButton quiet label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} onClick={onLike} />
+                                ) : <span />}
+                                {confirmingDelete && (
+                                    <DeleteConfirm
+                                        itemLabel="댓글"
+                                        loading={busy}
+                                        onConfirm={onConfirmDelete}
+                                        onCancel={onCancelDelete}
+                                        returnFocusRef={menuButtonRef}
+                                    />
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
         </li>
     )
 }

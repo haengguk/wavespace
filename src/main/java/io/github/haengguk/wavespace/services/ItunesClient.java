@@ -24,6 +24,7 @@ public class ItunesClient {
     private static final String SERVICE_NAME = "iTunes";
     private static final int SEARCH_LIMIT = 50;
     private static final int ALBUM_LIMIT = 10;
+    private static final int ARTIST_LIMIT = 5;
     // lookup 한 번에 묶어 보내는 ID 수
     public static final int LOOKUP_BATCH_SIZE = 50;
     // 아티스트 최근 앨범 lookup 한 번에 묶는 아티스트 수. limit는 아티스트마다 적용
@@ -86,6 +87,23 @@ public class ItunesClient {
                         .queryParam("term", artistName)
                         .queryParam("entity", "album")
                         .queryParam("limit", ALBUM_LIMIT)
+                        .build())
+                .retrieve()
+                .body(ItunesResponseDto.class));
+
+        return resultsOf(response);
+    }
+
+    // 한글 이름으로도 찾음('빈지노' → Beenzino). 이름이 비슷한 다른 아티스트도 섞여 오므로 같은 사람인지는 호출자가 확인
+    @Cacheable(cacheNames = CacheConfig.ITUNES_ARTISTS, key = "#term.trim().toLowerCase()")
+    public List<ItunesResultDto> searchArtists(String term) {
+        ItunesResponseDto response = call(() -> restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/search")
+                        .queryParam("term", term)
+                        .queryParam("media", "music")
+                        .queryParam("entity", "musicArtist")
+                        .queryParam("limit", ARTIST_LIMIT)
                         .build())
                 .retrieve()
                 .body(ItunesResponseDto.class));

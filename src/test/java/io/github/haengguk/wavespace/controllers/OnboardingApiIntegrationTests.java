@@ -16,7 +16,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -57,11 +59,12 @@ class OnboardingApiIntegrationTests {
     void 선호_장르를_통째로_교체하고_선택지_순서로_돌려준다() throws Exception {
         User user = saveUser();
 
-        saveGenres(user, "[\"ROCK\",\"KPOP\",\"ROCK\"]")
+        saveGenres(user, "[\"ROCK\",\"JPOP\",\"KPOP\",\"ROCK\"]")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.genres[0]").value("KPOP"))
-                .andExpect(jsonPath("$.genres[1]").value("ROCK"))
-                .andExpect(jsonPath("$.genres", hasSize(2)));
+                .andExpect(jsonPath("$.genres[1]").value("JPOP"))
+                .andExpect(jsonPath("$.genres[2]").value("ROCK"))
+                .andExpect(jsonPath("$.genres", hasSize(3)));
         saveGenres(user, "[\"JAZZ\"]").andExpect(status().isOk());
 
         me(user).andExpect(jsonPath("$.preferredGenres[0]").value("JAZZ"))
@@ -122,7 +125,23 @@ class OnboardingApiIntegrationTests {
                 .andExpect(jsonPath("$", hasSize(12)))
                 .andExpect(jsonPath("$[0].code").value("KPOP"))
                 .andExpect(jsonPath("$[0].label").value("K-Pop"))
-                .andExpect(jsonPath("$[11].code").value("FOLK"));
+                .andExpect(jsonPath("$[1].code").value("JPOP"))
+                .andExpect(jsonPath("$[1].label").value("J-Pop"))
+                .andExpect(jsonPath("$[11].code").value("FOLK"))
+                .andExpect(jsonPath("$[*].code", not(hasItem("BALLAD"))));
+    }
+
+    @Test
+    void 선택지에서_뺀_발라드는_고를_수_없고_예전에_고른_값은_응답에서_빠진다() throws Exception {
+        User user = saveUser();
+        saveGenres(user, "[\"BALLAD\"]").andExpect(status().isBadRequest());
+
+        jdbcTemplate.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'BALLAD'), (?, 'JAZZ')",
+                user.getId(), user.getId());
+
+        me(user).andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredGenres", hasSize(1)))
+                .andExpect(jsonPath("$.preferredGenres[0]").value("JAZZ"));
     }
 
     private ResultActions me(User user) throws Exception {

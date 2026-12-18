@@ -22,6 +22,7 @@ import { afterLoginPath } from '../utils/authRedirect'
 import { EMAIL_HINT, validateEmail } from '../utils/emailRules'
 import { logError } from '../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../utils/rateLimit'
+import useAfterPress from '../hooks/useAfterPress'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUsernameAvailability from '../hooks/useUsernameAvailability'
 
@@ -30,6 +31,7 @@ const HINT = 'mt-1 text-sm text-mb-text-2'
 const FIELDS = ['loginId', 'password', 'username', 'email']
 const UNTOUCHED = Object.fromEntries(FIELDS.map((name) => [name, false]))
 const ALL_TOUCHED = Object.fromEntries(FIELDS.map((name) => [name, true]))
+const RULES_VISIBLE = { hintVisible: true }
 // 로그인 아이디는 확인 API가 없어 제출 뒤 409로만 알 수 있으므로, 서버 문구로 어느 칸인지 가려 그 칸에 붙임
 const CONFLICT_FIELDS = {
     '이미 사용 중인 아이디입니다.': 'loginId',
@@ -50,23 +52,30 @@ export default function SignupPage() {
     const navigate = useNavigate()
     const { login } = useAuth()
     const availability = useUsernameAvailability(formData.username)
+    const afterPress = useAfterPress()
 
     const fieldErrors = {
-        loginId: validateLoginId(formData.loginId) || serverErrors.loginId || '',
-        password: validatePassword(formData.password),
+        loginId: validateLoginId(formData.loginId, RULES_VISIBLE) || serverErrors.loginId || '',
+        password: validatePassword(formData.password, RULES_VISIBLE),
         // 서버가 이미 쓸 수 없다고 답한 이름은 제출 전에 막음
         username: validateUsername(formData.username) || serverErrors.username
             || (availability.status === 'unavailable' ? availability.message : ''),
         email: validateEmail(formData.email),
     }
     const shown = Object.fromEntries(FIELDS.map((name) => [name, touched[name] ? fieldErrors[name] : '']))
-    const touch = (name) => setTouched((prev) => ({ ...prev, [name]: true }))
+    const touch = (name) => afterPress(() => setTouched((prev) => ({ ...prev, [name]: true })))
+    const describedBy = (name) => `signup-${name}-note${shown[name] ? ` signup-${name}-error` : ''}`
     const update = (name, value) => {
         setFormData((prev) => ({ ...prev, [name]: value }))
         setServerErrors((prev) => (prev[name] ? { ...prev, [name]: '' } : prev))
     }
     const agreementsComplete = Object.values(agreements).every(Boolean)
     const agreementsError = agreementsTouched && !agreementsComplete ? '필수 약관에 모두 동의해 주세요.' : ''
+    const changeAgreements = (next) => {
+        setAgreements(next)
+        // 다 채운 뒤 하나를 다시 꺼도, 묶음을 떠나거나 제출할 때까지 오류를 미룸
+        if (Object.values(next).every(Boolean)) setAgreementsTouched(false)
+    }
 
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -75,7 +84,7 @@ export default function SignupPage() {
         const invalidField = FIELDS.find((name) => fieldErrors[name])
         if (invalidField || !agreementsComplete) {
             setTouched(ALL_TOUCHED)
-            setAgreementsTouched(true)
+            setAgreementsTouched(!agreementsComplete)
             const firstMissing = Object.keys(agreements).find((key) => !agreements[key])
             document.getElementById(invalidField ? `signup-${invalidField}` : `signup-agree-${firstMissing}`)?.focus()
             return
@@ -156,12 +165,11 @@ export default function SignupPage() {
                     autoCapitalize="none"
                     spellCheck={false}
                     aria-invalid={Boolean(shown.loginId)}
-                    aria-describedby="signup-loginId-note"
+                    aria-describedby={describedBy('loginId')}
                     required
                 />
-                {shown.loginId
-                    ? <ErrorNotice id="signup-loginId-note" className="mt-1">{shown.loginId}</ErrorNotice>
-                    : <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. <span className="min-[360px]:block">{LOGIN_ID_HINT}</span></p>}
+                <p id="signup-loginId-note" className={HINT}>로그인할 때만 쓰고 다른 사람에게 보이지 않습니다. <span className="min-[360px]:block">{LOGIN_ID_HINT}</span></p>
+                <ErrorNotice id="signup-loginId-error" className="mt-1">{shown.loginId}</ErrorNotice>
 
                 <label htmlFor="signup-password" className="mt-4 block text-title font-semibold">비밀번호</label>
                 <PasswordInput
@@ -173,12 +181,11 @@ export default function SignupPage() {
                     onBlur={() => touch('password')}
                     autoComplete="new-password"
                     aria-invalid={Boolean(shown.password)}
-                    aria-describedby="signup-password-note"
+                    aria-describedby={describedBy('password')}
                     required
                 />
-                {shown.password
-                    ? <ErrorNotice id="signup-password-note" className="mt-1">{shown.password}</ErrorNotice>
-                    : <p id="signup-password-note" className={HINT}>{PASSWORD_HINT}</p>}
+                <p id="signup-password-note" className={HINT}>{PASSWORD_HINT}</p>
+                <ErrorNotice id="signup-password-error" className="mt-1">{shown.password}</ErrorNotice>
 
                 <UsernameField
                     id="signup-username"
@@ -202,16 +209,16 @@ export default function SignupPage() {
                     className={FIELD}
                     autoComplete="email"
                     aria-invalid={Boolean(shown.email)}
-                    aria-describedby="signup-email-note"
+                    aria-describedby={describedBy('email')}
                     required
                 />
-                {shown.email
-                    ? <ErrorNotice id="signup-email-note" className="mt-1">{shown.email}</ErrorNotice>
-                    : <p id="signup-email-note" className={HINT}>{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>}
+                <p id="signup-email-note" className={HINT}>{EMAIL_HINT} 인증 메일을 보내 드립니다.</p>
+                <ErrorNotice id="signup-email-error" className="mt-1">{shown.email}</ErrorNotice>
 
                 <SignupAgreements
                     value={agreements}
-                    onChange={(next) => { setAgreements(next); setAgreementsTouched(true) }}
+                    onChange={changeAgreements}
+                    onLeave={() => setAgreementsTouched(true)}
                     error={agreementsError}
                     noteId="signup-agreements-note"
                 />

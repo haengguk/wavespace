@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button, InfoGrid } from '../../ui'
+import AdminBadge from '../AdminBadge'
 import JobRunHistory from './JobRunHistory'
 import JobRunStats from './JobRunStats'
 import RunStrip from './RunStrip'
@@ -19,13 +20,15 @@ function scheduleLine(job, today) {
     return `${job.schedule} · 다음 실행 ${formatRunMoment(job.nextRunAt, today)}`
 }
 
+function StatusBadge({ status, children }) {
+    return <AdminBadge tone={runStatusTone(status)} size="sm" dot>{children}</AdminBadge>
+}
+
 // 오른쪽 결과 한 줄. 실행 중이면 경과만, 아니면 마지막 실행의 시각 · 결과 · 걸린 시간
 function ResultLine({ job, today, now }) {
     if (job.running) {
         return (
-            <span className={runStatusTone('RUNNING')}>
-                실행 중 · {formatElapsed(job.running.startedAt, now)}
-            </span>
+            <StatusBadge status="RUNNING">실행 중 · {formatElapsed(job.running.startedAt, now)}</StatusBadge>
         )
     }
     const run = job.lastRun
@@ -38,13 +41,11 @@ function ResultLine({ job, today, now }) {
     // 건너뜀은 연속 실패를 끊지 않아, 마지막이 건너뜀이어도 남은 실패를 함께 보임
     const failingBehind = !failed && job.consecutiveFailures > 0
     return (
-        <span className="text-mb-text-2">
-            {formatRunMoment(run.startedAt, today)}
-            {' · '}<span className={runStatusTone(run.status)}>{status}</span>
-            {duration && ` · ${duration}`}
-            {failingBehind && (
-                <>{' · '}<span className={runStatusTone('FAILED')}>실패 {job.consecutiveFailures}회 연속</span></>
-            )}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-mb-text-2 md:justify-end">
+            <span>{formatRunMoment(run.startedAt, today)}</span>
+            <StatusBadge status={run.status}>{status}</StatusBadge>
+            {duration && <span>{duration}</span>}
+            {failingBehind && <StatusBadge status="FAILED">실패 {job.consecutiveFailures}회 연속</StatusBadge>}
         </span>
     )
 }
@@ -118,7 +119,7 @@ export default function JobRow({ job, today, now, expanded, onToggle, onRun }) {
 
             <div id={panelId} className="mb-reveal" data-open={expanded || undefined} inert={!expanded}>
                 <div className="min-h-0 overflow-hidden">
-                    <div className="border-t border-mb-border px-4 pb-5 pt-1 md:px-5">
+                    <div className="mb-admin-panel px-4 pb-5 pt-1 md:px-5">
                         <JobRunStats runs={job.recentRuns} counts={job.runs30d} className="mb-2 mt-4" />
                         {gauges.length > 0 && <InfoGrid items={gauges} className="text-sm [&_dt]:shrink-0 [&_dt]:whitespace-nowrap [&_dt]:font-normal [&_dt]:text-mb-text-2 [&_dd]:text-mb-text" />}
                         {opened && <JobRunHistory key={historyKey} job={job.job} today={today} />}

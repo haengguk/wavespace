@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeChange, limitStatus, shareText, sweepsOf } from './chartFormat'
-import { categoryTone, ordinalTone } from './vizColors'
+import { categoryTone } from './vizColors'
 
 describe('describeChange', () => {
     it('이전 값이 10 미만이면 차이 개수', () => {
@@ -59,11 +59,5 @@ describe('vizColors', () => {
     it('범주 색은 5개까지만, 넘으면 기타로 접도록 오류', () => {
         expect(categoryTone(0).fill).toBe('var(--mb-viz-1)')
         expect(() => categoryTone(5)).toThrow(RangeError)
-    })
-
-    it('순서 램프의 가장 밝은 단계만 검정 글자', () => {
-        expect(ordinalTone(0).ink).toBe('var(--mb-accent-ink)')
-        expect(ordinalTone(3).ink).toBe('var(--mb-ink)')
-        expect(ordinalTone(9)).toBe(ordinalTone(3))
     })
 })

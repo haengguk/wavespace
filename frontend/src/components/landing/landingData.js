@@ -123,7 +123,7 @@ export const FEATURES = [
         icon: Star,
         fallback: COVERS.shivers,
         title: '들은 날의 별점과 한 줄이 쌓입니다.',
-        text: '0.5점부터 5점까지 반 개 단위로 매기고, 들은 날과 다시 들은 음악을 함께 남깁니다. 리뷰에는 좋아요와 댓글이 이어집니다.',
+        text: '0.5점부터 5점까지 반 개 단위로 매기고, 들은 날을 함께 남깁니다. 리뷰에는 좋아요와 댓글이 이어집니다.',
         more: { to: '/reviews', label: '리뷰 둘러보기' },
     },
     {

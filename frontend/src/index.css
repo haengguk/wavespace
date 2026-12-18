@@ -15,6 +15,8 @@
     --mb-fill-deep: #dcdce1;
     --mb-border: #e8e8ed;
     --mb-input-border: var(--mb-input-line);
+    /* 커뮤니티의 흰 바탕 선 단추 테두리 */
+    --mb-outline: #d4d4d8;
     --mb-text: #111111;
     --mb-text-2: #6e6e73;
     /* 꺼진 주 단추 글자 전용. 읽히는 글자에는 쓰지 않음 */
@@ -43,21 +45,14 @@
     --mb-viz-3: #00b894;
     --mb-viz-4: #f2a600;
     --mb-viz-5: #ee7fac;
-    /* 단계형(퍼널 등) 순서 램프. 가장 밝은 끝도 회색 타일 위 2.46:1 */
-    --mb-viz-ord-1: #111111;
-    --mb-viz-ord-2: #3d3d3d;
-    --mb-viz-ord-3: #6b6b6b;
-    --mb-viz-ord-4: #9e9e9e;
     /* 강조하지 않는 비교 구간(스파크라인의 지난 칸 등) */
     --mb-viz-muted: #c7c7cc;
     /* 한도 근접 경고 채움. 실패·초과는 --mb-danger */
     --mb-viz-warn: var(--mb-amber-edge);
-    /* 워터폴의 줄어든 몫. 늘어난 몫은 검정, 기준 시점은 --mb-viz-ord-4. 회색 타일 위 4.5:1 */
+    /* 워터폴의 줄어든 몫. 회색 타일 위 4.5:1 */
     --mb-viz-down: #e11d48;
     /* 회색 타일 위 막대·게이지의 빈 트랙. 타일 안 surface-2(#e8e8ed)는 바탕과 1.08:1이라 모니터에 따라 묻혀 한 단계 진하게 */
     --mb-viz-track: #d8d8dd;
-    /* 평소 상태(작업 실행 성공)처럼 물러나 있어야 하는 채움. 부분 성공·실패가 바로 눈에 걸리도록 검정 대신 */
-    --mb-viz-quiet: #a1a1aa;
 
     /* 아바타 데이터 색 10쌍(바탕 / 글자, 모두 7:1 이상). 작성자 구별 전용이라 버튼·배지에 쓰지 않음 */
     --mb-avatar-blue: #dbeafe;
@@ -190,8 +185,11 @@
   outline-offset: 2px;
 }
 
-/* 세그먼트에서 눌러서 고른 칸, 눌러서 연 선택 상자 항목은 바탕 면으로만 구분. 초점 테두리는 키보드로 옮길 때만(components/ui/pointerFocus.js, Select.jsx) */
+/* 세그먼트에서 눌러서 고른 칸, 눌러서 연 선택 상자 항목은 바탕 면으로만 구분하고, 눌러서 연 대화상자는 옮겨 준 초점에 테두리 없음.
+   초점 테두리는 키보드로 옮길 때만(components/ui/pointerFocus.js, DialogShell.jsx, Select.jsx) */
 [data-pointer-focus] :focus-visible { outline: none; }
+/* 별점·기간 고르기처럼 숨긴 라디오 대신 감싼 칸이 그리는 테두리. :has()를 모르는 브라우저가 위 규칙까지 버리지 않도록 따로 둠 */
+[data-pointer-focus] :is(span, label):has(:focus-visible) { outline: none; }
 
 /* 라우트 이동 때 프로그램으로 옮긴 제목 포커스에는 고리를 그리지 않는다. */
 h1[tabindex='-1']:focus-visible {
@@ -242,8 +240,10 @@ h1[tabindex='-1']:focus-visible {
 /* 하단 탭바 아이콘 눌림: 라벨 글자는 번지지 않게 아이콘만 살짝 축소 */
 .mb-nav-icon { transition: transform var(--mb-dur-2) var(--mb-ease-enter); }
 .mb-nav-tab:active .mb-nav-icon { transform: scale(0.86); }
-/* 고른 탭의 둥근 바탕은 하나가 탭 사이를 옮겨 다님 */
-.mb-nav-thumb { transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle); }
+/* 고른 탭의 둥근 바탕은 하나가 탭 사이를 옮겨 다님. 양 끝 탭에서 유리 밖으로 튀어나오지 않도록 넘침이 가장 작은 스프링 */
+.mb-nav-thumb {
+  transition: transform var(--mb-spring-fade-time) var(--mb-spring-fade), background-color var(--mb-dock-time, 240ms) var(--mb-ease-enter), box-shadow var(--mb-dock-time, 240ms) var(--mb-ease-enter);
+}
 
 /* 리뷰 카드: 카드 전체가 리뷰 상세 링크. 흰 카드는 포인터를 올리면 바탕만 surface-2로.
    카드가 surface-2가 되면 안쪽 단추의 같은 색 호버가 묻히므로 안쪽 호버는 한 단계 진한 bg.
@@ -338,6 +338,8 @@ h1[tabindex='-1']:focus-visible {
 }
 .mb-eq i:nth-child(2) { animation-duration: 700ms; animation-delay: -200ms; }
 .mb-eq i:nth-child(3) { animation-duration: 1100ms; animation-delay: -450ms; }
+/* 소리를 기다리는 동안에는 파형도 멈춤 */
+html[data-player-buffering] .mb-eq i { animation-play-state: paused; }
 
 /* 미리듣기 막대: 아래에서 올라오고 닫을 때는 짧은 exit 곡선. 넘침이 있으면 아래 틈이 보여 넘침 없는 감속 곡선 사용 */
 .mb-player { animation: mb-player-in var(--mb-dur-5) var(--mb-ease-expressive) both; }
@@ -360,7 +362,7 @@ h1[tabindex='-1']:focus-visible {
     bottom: calc(var(--mb-bottom-nav-h) + 8px);
     max-width: 480px;
     margin-inline: auto;
-    border: 1px solid var(--mb-border);
+    border: 1px solid transparent;
     border-radius: 9999px;
     animation-name: mb-player-float-in;
   }
@@ -423,6 +425,171 @@ html[data-player][data-bottom-nav] {
     --mb-player-h: calc(97px + env(safe-area-inset-bottom));
   }
 }
+/* 세로 500px 이하(가로로 눕힌 휴대폰, 200% 이상 확대)는 읽을 자리부터 확보.
+   상단 막대는 고정을 풀어 본문과 함께 올라가고, 그 아래에 붙던 화면 자체의 막대는 화면 맨 위로 */
+@media (max-height: 500px) {
+  .mb-topbar { position: relative; }
+  [data-scroll-inset='write-bar'],
+  [data-scroll-inset='list-bar'] { top: 0; }
+}
+/* 하단 탭은 54px로 얇게, 미리듣기 막대는 탭 위가 아니라 옆에 놓아 한 줄만 차지 */
+@media (max-height: 500px) and (max-width: 1023.98px) {
+  /* 막대 아래로 펼치는 메뉴·알림이 열린 동안은 막대와 떨어지지 않게 고정 유지. 막대 안에서 여는 대화상자는 제외 */
+  .mb-topbar:has([aria-expanded='true']:not(dialog *)) { position: sticky; }
+  :root {
+    --mb-dock-gap: max(8px, calc(env(safe-area-inset-bottom) - 8px));
+    --mb-dock-left: max(8px, env(safe-area-inset-left));
+    --mb-dock-right: max(8px, env(safe-area-inset-right));
+    --mb-dock-nav-w: max(310px, 44%);
+  }
+  html[data-bottom-nav] { --mb-bottom-nav-h: calc(54px + var(--mb-dock-gap)); }
+  html[data-player][data-bottom-nav] { --mb-player-h: 0px; }
+  html[data-bottom-nav] .mb-bottom-nav {
+    left: var(--mb-dock-left);
+    right: var(--mb-dock-right);
+  }
+  html[data-player] .mb-bottom-nav {
+    right: auto;
+    width: var(--mb-dock-nav-w);
+    max-width: none;
+    margin-inline: 0;
+  }
+  html[data-bottom-nav] .mb-player {
+    left: calc(var(--mb-dock-left) + var(--mb-dock-nav-w) + 8px);
+    right: var(--mb-dock-right);
+    bottom: var(--mb-dock-gap);
+    max-width: none;
+    margin-inline: 0;
+  }
+  html[data-bottom-nav] .mb-player-row { height: 52px; }
+}
+@media (max-height: 500px) and (max-width: 767.98px) {
+  html[data-bottom-nav] .mb-player-more { display: none; }
+}
+/* 제목이 들어갈 폭이 없으면 커버(누르면 펼침)·재생·닫기만. 오류는 커버 자리의 빨간 아이콘이 알림 */
+@media (max-height: 500px) and (max-width: 639.98px) {
+  :root {
+    --mb-dock-player-w: 152px;
+    --mb-dock-nav-w: calc(100% - var(--mb-dock-left) - var(--mb-dock-right) - 8px - var(--mb-dock-player-w));
+  }
+  html[data-bottom-nav] .mb-player-row {
+    gap: 4px;
+    padding-right: 2px;
+  }
+  html[data-bottom-nav] .mb-player-info,
+  html[data-bottom-nav] .mb-player-next,
+  html[data-bottom-nav] .mb-player-alert + * { display: none; }
+  html[data-bottom-nav] .mb-player-alert { display: flex; }
+}
+/* 탭 이름이 겹치는 폭에서는 아이콘만 보이고 이름은 낭독기에 남김 */
+@media (max-height: 500px) and (max-width: 479.98px) {
+  :root { --mb-dock-player-w: 140px; }
+  html[data-bottom-nav] .mb-player-toggle {
+    width: 40px;
+    height: 40px;
+  }
+  html[data-bottom-nav] .mb-player-close { width: 36px; }
+  html[data-player] .mb-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* 떠 있는 하단 탭바·미리듣기 막대의 유리. 하단 탭이 있는 1024px 미만에서만 쓰고, 붙은 막대와 데스크톱 막대는 .mb-glass 그대로.
+   밝은 유리는 검은 커버가 지나가도 활성 탭이 4.5:1이 되도록 뒤 배경의 어두운 쪽을 contrast·brightness로 끌어올린 뒤 흰색 70%.
+   바탕은 단색만. 그라데이션은 밝은 유리 ↔ 어두운 유리 전환이 한 번에 끊김. 흐림 함수도 두 톤이 같은 순서여야 이어서 바뀜 */
+@media (max-width: 1023.98px) {
+  html[data-bottom-nav] .mb-dock-glass {
+    --mb-dock-time: 240ms;
+    --mb-dock-active: #1e40af;
+    --mb-dock-thumb: rgba(17, 17, 17, 0.085);
+    --mb-dock-thumb-line: rgba(255, 255, 255, 0.4);
+    --mb-dock-ring: 0.9;
+    --mb-dock-edge: rgba(17, 17, 17, 0.07);
+    --mb-dock-shadow: rgba(0, 0, 0, 0.2);
+    /* 채움과 선이 겹치는 아이콘(다음 곡)이 두 톤으로 보이지 않도록 보조 글자는 불투명 */
+    --mb-text-2: #404043;
+    --mb-surface-2: rgba(17, 17, 17, 0.085);
+    --mb-border: rgba(17, 17, 17, 0.14);
+    --mb-danger: #a31515;
+    background-color: rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(22px) saturate(210%) contrast(45%) brightness(135%);
+    backdrop-filter: blur(22px) saturate(210%) contrast(45%) brightness(135%);
+    box-shadow: 0 0 0 1px var(--mb-dock-edge), 0 12px 32px -12px var(--mb-dock-shadow);
+    transition: background-color var(--mb-dock-time) var(--mb-ease-enter), -webkit-backdrop-filter var(--mb-dock-time) var(--mb-ease-enter), backdrop-filter var(--mb-dock-time) var(--mb-ease-enter), box-shadow var(--mb-dock-time) var(--mb-ease-enter);
+  }
+  /* 바로 아래 탭바를 그림자로 덮지 않도록 짧게 */
+  html[data-bottom-nav] .mb-player.mb-dock-glass { box-shadow: 0 0 0 1px var(--mb-dock-edge), 0 4px 10px -6px var(--mb-dock-shadow); }
+  html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] {
+    --mb-dock-active: #93c5fd;
+    --mb-dock-thumb: color-mix(in srgb, color-mix(in srgb, var(--mb-dock-tint, #18181b) 28%, #0d0d0f) 67%, transparent);
+    --mb-dock-thumb-line: rgba(255, 255, 255, 0.16);
+    --mb-dock-ring: 0.34;
+    --mb-dock-edge: rgba(0, 0, 0, 0.16);
+    --mb-dock-shadow: rgba(0, 0, 0, 0.5);
+    --mb-text: #ffffff;
+    --mb-text-2: #f0f0f3;
+    --mb-surface-2: rgba(255, 255, 255, 0.14);
+    --mb-border: rgba(255, 255, 255, 0.24);
+    --mb-danger: #ffc2bb;
+    --mb-accent: #ffffff;
+    --mb-accent-hover: #e8e8ed;
+    --mb-accent-ink: var(--mb-ink);
+    --mb-tip-bg: #ffffff;
+    --mb-tip-ink: var(--mb-ink);
+    background-color: color-mix(in srgb, color-mix(in srgb, var(--mb-dock-tint, #18181b) 45%, #0d0d0f) 76%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(195%) contrast(100%) brightness(106%);
+    backdrop-filter: blur(22px) saturate(195%) contrast(100%) brightness(106%);
+  }
+  /* 디깅은 카드를 넘길 때 아래 바탕과 같은 속도 */
+  html[data-bottom-nav] .mb-dock-glass[data-slow] { --mb-dock-time: 450ms; }
+  /* 유리 모서리의 반사광. 투명 테두리 자리에 1px 고리만 남김 */
+  html[data-bottom-nav] .mb-dock-glass::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.25) 45%, rgba(255, 255, 255, 0.6) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: var(--mb-dock-ring);
+    pointer-events: none;
+    transition: opacity var(--mb-dock-time) var(--mb-ease-enter);
+  }
+  html[data-bottom-nav] .mb-dock-glass .mb-nav-thumb {
+    background-color: var(--mb-dock-thumb);
+    box-shadow: inset 0 0 0 1px var(--mb-dock-thumb-line);
+  }
+  /* 글자·아이콘·단추도 유리와 같은 속도. 먼저 바뀌면 그동안 바탕에 묻힘. 눌림 축소(.mb-press)의 속도는 유지 */
+  html[data-bottom-nav] .mb-dock-glass :is([class*='text-mb-'], [class*='bg-mb-'], .mb-nav-tab):not(.mb-press) {
+    transition: color var(--mb-dock-time) var(--mb-ease-enter), background-color var(--mb-dock-time) var(--mb-ease-enter);
+  }
+  html[data-bottom-nav] .mb-dock-glass .mb-press { transition-duration: var(--mb-dur-2), var(--mb-dock-time), var(--mb-dock-time); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (max-width: 1023.98px) {
+    html[data-bottom-nav] .mb-dock-glass { background-color: var(--mb-paper); }
+    html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] { background-color: color-mix(in srgb, var(--mb-dock-tint, #18181b) 45%, #0d0d0f); }
+  }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-transparency: reduce) {
+  html[data-bottom-nav] .mb-dock-glass,
+  html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] {
+    background-color: var(--mb-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-bottom-nav] .mb-dock-glass[data-tone='dark'] { background-color: color-mix(in srgb, var(--mb-dock-tint, #18181b) 45%, #0d0d0f); }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+  html[data-bottom-nav] .mb-dock-glass,
+  html[data-bottom-nav] .mb-dock-glass[data-slow] { --mb-dock-time: 0ms; }
+}
 body { padding-bottom: var(--mb-bottom-h); }
 /* 키보드 초점·앵커 이동이 고정 머리글(64px)과 하단 탭·미리듣기 막대 아래로 숨지 않도록 스크롤 여백 확보.
    화면 자체의 고정 막대는 data-scroll-inset 표시가 있는 동안 그 높이(테두리 포함)만큼 추가 */
@@ -434,16 +601,19 @@ html {
   scroll-padding-top: calc(4rem + 8px + var(--mb-inset-top));
   scroll-padding-bottom: calc(var(--mb-bottom-h) + 8px + var(--mb-inset-bottom));
 }
+/* 상단 막대가 고정되지 않는 낮은 화면 */
+@media (max-height: 500px) {
+  html { scroll-padding-top: calc(8px + var(--mb-inset-top)); }
+}
 /* 글쓰기: 상단 작성 바 h-14 + 아래 테두리, 하단 도구줄 44px 단추 + py-2 + 위 테두리 */
 html:has([data-scroll-inset='write-bar']) { --mb-inset-top: 57px; }
 html:has([data-scroll-inset='write-tools']) { --mb-inset-bottom: 61px; }
-/* 커뮤니티: 정렬 막대 34px 단추 + py-3 + 아래 테두리 */
-html:has([data-scroll-inset='community-sort']) { --mb-inset-top: 59px; }
 /* 리스트 편집: 1024px 미만 상단 저장 막대 44px 단추 + py-2 + 아래 테두리 */
 @media (max-width: 1023.98px) {
   html:has([data-scroll-inset='list-bar']) { --mb-inset-top: 61px; }
 }
-/* 온보딩: 하단 고정 막대 h-16(640px부터 72px) + 위 테두리 + 안전 영역, 저장 오류가 있으면 pt-3 + 두 줄 40px 추가 */
+/* 온보딩: 1024px 미만의 하단 고정 막대 h-16(640px부터 72px) + 위 테두리 + 안전 영역, 저장 오류가 있으면 pt-3 + 두 줄 40px 추가.
+   1024px부터는 막대가 작업 영역 아래 칸이라 겹치지 않고 문서 스크롤도 없어 이 값이 쓰이지 않음 */
 html:has([data-scroll-inset='onboarding-bar']) { --mb-inset-bottom: calc(65px + var(--mb-onboarding-pb)); }
 html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: calc(117px + var(--mb-onboarding-pb)); }
 @media (min-width: 640px) {
@@ -509,7 +679,7 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 .mb-range:focus-visible::-moz-range-thumb,
 .mb-range:active::-moz-range-thumb { transform: scale(1); }
 
-/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 줄에 올리면 장마다 4px씩 settle로 벌어짐 */
+/* 리스트 겹친 커버: 장마다 --fan-step만큼 오른쪽에 놓고 경계는 바탕색 외곽선. 줄에 올리면 장마다 2px씩 settle로 벌어짐 */
 .mb-fan { display: flex; }
 .mb-fan-item {
   width: var(--fan-size);
@@ -524,7 +694,7 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 }
 .mb-fan-item + .mb-fan-item { margin-left: calc(var(--fan-step) - var(--fan-size)); }
 @media (hover: hover) {
-  .group:hover .mb-fan .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 4px)); }
+  .group:hover .mb-fan .mb-fan-item { transform: translateX(calc(var(--fan-i, 0) * 2px)); }
 }
 
 /* 리스트 탐색 줄: 휴대폰은 커버 다섯 칸이 줄 폭을 채우는 격자라 끝 장이 잘리지 않음 */
@@ -556,20 +726,6 @@ html:has([data-scroll-inset='onboarding-bar'][data-error]) { --mb-inset-bottom: 
 }
 .mb-preview { animation: mb-preview-in var(--mb-spring-fade-time) var(--mb-spring-fade) both; }
 .mb-preview[data-placement='top'] { animation-name: mb-preview-in-up; }
-
-/* 아바타 스택: 가리킨 아바타 3px, 이웃 1px 올라가고 이름 툴팁이 뜬다 */
-.mb-stack-item { transition: transform var(--mb-dur-3) var(--mb-ease-standard); }
-.mb-stack-tip { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
-.mb-stack-item:has(:focus-visible) { z-index: 1; transform: translateY(-3px); }
-.mb-stack-item:has(:focus-visible) .mb-stack-tip { opacity: 1; }
-.mb-stack-item:has(:focus-visible) + .mb-stack-item,
-.mb-stack-item:has(+ .mb-stack-item :focus-visible) { transform: translateY(-1px); }
-@media (hover: hover) {
-  .mb-stack-item:hover { z-index: 1; transform: translateY(-3px); }
-  .mb-stack-item:hover .mb-stack-tip { opacity: 1; }
-  .mb-stack-item:hover + .mb-stack-item,
-  .mb-stack-item:has(+ .mb-stack-item:hover) { transform: translateY(-1px); }
-}
 
 /* 더 보기 화살표:링크나 버튼에 올리거나 포커스하면 2px 오른쪽으로 */
 .mb-more-arrow { transition: transform var(--mb-dur-2) var(--mb-ease-standard); }
@@ -884,32 +1040,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 }
 
-/* 리뷰 본문 입력: 테두리 선 대신 고리와 채운 배경으로 넓어 보이게. 고리는 입력칸 3:1 기준인 input-border,
-   포커스는 전역 outline 대신 바깥 고리 */
-/* 일반 입력칸(FIELD_CLASS·날짜 칸)과 같은 흰 바탕 + 1px 필드 테두리 + 12px 라운드 */
-.mb-textarea {
-  padding: 16px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--mb-surface);
-  color: var(--mb-text);
-  font-size: 0.9375rem;
-  line-height: 1.65;
-  box-shadow: 0 0 0 1px var(--mb-input-border);
-  transition: box-shadow var(--mb-dur-2) ease, background-color var(--mb-dur-2) ease;
-}
-.mb-textarea::placeholder { color: var(--mb-text-2); }
-/* iOS Safari의 포커스 확대 방지. 공용 입력칸(FIELD_CLASS)과 같은 기준 */
-@media (max-width: 767px) {
-  .mb-textarea { font-size: 1rem; }
-}
-.mb-textarea:hover { box-shadow: 0 0 0 1px var(--mb-text-2); }
-.mb-textarea:focus-visible {
-  outline: none;
-  background: var(--mb-surface);
-  box-shadow: 0 0 0 1px var(--mb-accent), 0 0 0 4px var(--mb-accent-soft);
-}
-
 /* 들은 날 달력: 최상위 층 popover라 위치는 DatePickerField가 fixed 좌표로 지정. 열림·닫힘은 @starting-style로 처리 */
 /* 짧은 화면에서 잘리지 않도록 높이 상한과 내부 스크롤. 열 때 DatePickerField가 보이는 영역 높이로 다시 지정 */
 .mb-date-popover {
@@ -919,6 +1049,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 연도·월 목록이 열린 동안 Radix가 body의 누름을 막아도 달력은 눌리게. 막히면 달력 안을 눌러도 바깥으로 쳐서 달력까지 닫힘 */
+  pointer-events: auto;
   padding: 12px;
   border: 1px solid var(--mb-border);
   border-radius: 8px;
@@ -966,7 +1098,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   color: var(--mb-surface);
   font-weight: 600;
 }
-.mb-date-popover .rdp-dropdown_root { font-weight: 600; }
 .mb-date-popover .rdp-chevron { fill: var(--mb-text-2); }
 
 @keyframes mb-step-fade {
@@ -996,26 +1127,152 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 .mb-step-in-next { animation: mb-step-in-next 380ms var(--mb-spring-fade) both; }
 .mb-step-in-prev { animation: mb-step-in-prev 380ms var(--mb-spring-fade) both; }
 
-/* 온보딩 첫 화면 표지 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리.
-   멀수록 작고 낮고 더 기울어짐. 휴대폰은 바깥 두 장(data-outer) 숨김 */
-.mb-cover-arc { position: relative; height: 104px; }
+/* 온보딩 틀. 1024px부터 왼쪽 스테이지(화면이 넓을수록 비율이 줄어 1024px 39%, 1920px 31%) | 오른쪽 작업 영역.
+   두 칸 사이와 작업 영역 양옆 여백(--mb-onboarding-gutter)이 같아 내용이 스테이지에 붙어 보임. 1920px보다 넓으면 틀째 가운데.
+   높이를 재생 막대만큼 뺀 화면에 맞추고 오른쪽 안에서만 스크롤.
+   틀이 이미 재생 막대 높이를 빼므로 본문 아래 여백은 없애고, 문서 스크롤이 없으니 비워 둔 스크롤바 자리도 쓰지 않음 */
+@media (min-width: 1024px) {
+  .mb-onboarding-frame {
+    display: grid;
+    --mb-onboarding-gutter: clamp(32px, 2.9vw, 56px);
+    grid-template-columns: clamp(400px, calc(22vw + 172px), 600px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-width: 1920px;
+    height: calc(100dvh - var(--mb-player-h));
+    margin-inline: auto;
+  }
+  html:has([data-onboarding-frame]) { scrollbar-gutter: auto; }
+  body:has([data-onboarding-frame]) { padding-bottom: 0; }
+}
+
+/* 스테이지 색 면. 커버 색 변수를 등록한 색 변수로 옮겨 바탕·글자·채움·로고가 함께 450ms로 넘어감(등록 안 한 변수는 즉시 바뀜).
+   등록 변수 초기값은 var()를 받지 않아 색을 알기 전의 연회색 값을 그대로 적음 */
+@property --mb-stage-bg { syntax: '<color>'; inherits: true; initial-value: #f3f4f6; }
+@property --mb-stage-ink { syntax: '<color>'; inherits: true; initial-value: #111111; }
+@property --mb-stage-ink-2 { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.72); }
+@property --mb-stage-fill { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.08); }
+@property --mb-stage-line { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, 0.3); }
+
+.mb-stage {
+  --mb-stage-bg: var(--mb-cover);
+  --mb-stage-ink: var(--mb-on-cover);
+  --mb-stage-ink-2: var(--mb-on-cover-2-fill);
+  --mb-stage-fill: var(--mb-on-cover-hover);
+  --mb-stage-line: var(--mb-on-cover-line);
+  --mb-text: var(--mb-stage-ink);
+  --mb-text-2: var(--mb-stage-ink-2);
+  --mb-surface-2: var(--mb-stage-fill);
+  --mb-border: var(--mb-stage-line);
+  --mb-logo: var(--mb-stage-ink);
+  container: mb-stage / inline-size;
+  overflow: hidden;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background-color: var(--mb-stage-bg);
+  color: var(--mb-stage-ink);
+}
+/* 안쪽 크기를 패널 높이에도 맞춤(cqh). 그래도 모자라게 낮은 화면은 잘리는 대신 패널 안에서 스크롤 */
+@media (min-width: 1024px) {
+  .mb-stage {
+    container-type: size;
+    overflow: hidden auto;
+    padding: 28px;
+    border-radius: 24px;
+  }
+  .mb-stage::-webkit-scrollbar-track { background: transparent; }
+  .mb-stage::-webkit-scrollbar-thumb { background: var(--mb-stage-line); }
+}
+@media (min-width: 1280px) {
+  .mb-stage { padding: 32px 36px; }
+}
+/* 마무리 단계의 아바타. 한 줄로 압축한 좁은 화면과, 재생 막대까지 열려 패널이 낮은 노트북에서는 이름이 든 제목만 */
+.mb-stage-badge { display: none; }
+@media (min-width: 1024px) {
+  @container mb-stage (min-height: 600px) {
+    .mb-stage-badge { display: block; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mb-stage {
+    transition:
+      --mb-stage-bg 450ms var(--mb-ease-enter),
+      --mb-stage-ink 450ms var(--mb-ease-enter),
+      --mb-stage-ink-2 450ms var(--mb-ease-enter),
+      --mb-stage-fill 450ms var(--mb-ease-enter),
+      --mb-stage-line 450ms var(--mb-ease-enter);
+  }
+  .mb-stage [role='img'] img { transition: filter 450ms var(--mb-ease-enter); }
+}
+
+/* 커버 부채. --i는 가운데에서 떨어진 칸(음수 왼쪽), --d는 그 거리, --n은 놓인 순서. 멀수록 작고 낮고 더 기울어짐.
+   --size가 가운데 커버 크기, --spread가 이웃 커버와의 간격(크기의 비율). 기본 간격에서는 전체 폭이 크기의 약 2.6배라 감싼 컨테이너 폭의
+   36%를 넘지 않게 함. 칸은 커버가 바뀌어도 그대로라 그림만 바뀜 */
+.mb-cover-arc { --size: min(104px, 36cqw); position: relative; height: calc(var(--size) * 1.1); }
 .mb-cover-arc > * {
   position: absolute;
   top: 0;
   left: 50%;
-  width: calc(104px - var(--d) * 17px);
-  height: calc(104px - var(--d) * 17px);
-  transform: translateX(calc(-50% + var(--i) * 50px)) translateY(calc(var(--d) * var(--d) * 3px)) rotate(calc(var(--i) * 4deg));
+  z-index: calc(10 - var(--d));
+  width: calc(var(--size) * (1 - var(--d) * 0.14));
+  height: calc(var(--size) * (1 - var(--d) * 0.14));
+  transform: translateX(calc(-50% + var(--i) * var(--size) * var(--spread, 0.45))) translateY(calc(var(--d) * var(--d) * var(--size) * 0.03)) rotate(calc(var(--i) * 4deg));
 }
-.mb-cover-arc > [data-outer] { display: none; }
-@media (min-width: 640px) {
-  .mb-cover-arc { height: 132px; }
-  .mb-cover-arc > * {
-    width: calc(132px - var(--d) * 18px);
-    height: calc(132px - var(--d) * 18px);
-    transform: translateX(calc(-50% + var(--i) * 66px)) translateY(calc(var(--d) * var(--d) * 4px)) rotate(calc(var(--i) * 4deg));
+/* 스테이지의 부채. 좁은 화면은 한 줄로 겹친 작은 커버 */
+.mb-stage-arc > * {
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--mb-stage-fill);
+  box-shadow: 0 18px 32px -18px color-mix(in srgb, var(--mb-cover-shade) 80%, transparent);
+}
+/* 최근 평가한 곡 칸. 좁은 화면은 48px 한 줄 */
+.mb-stage-slots { display: flex; gap: 8px; }
+.mb-stage-slots > * {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+/* 글이 쓰고 남은 높이를 커버가 모두 차지. 그 칸의 폭과 높이에 커버 크기를 맞추므로 글이 길거나 화면이 낮으면 저절로 작아짐 */
+@media (min-width: 1024px) {
+  .mb-stage-covers {
+    display: grid;
+    flex: 1 1 130px;
+    min-height: 130px;
+    align-items: center;
+    container-type: size;
   }
-  .mb-cover-arc > [data-outer] { display: block; }
+  /* 간격을 좁혀 전체 폭이 크기의 약 2.2배. 바깥 커버는 패널 가장자리에서 잘려 나가며 좁은 패널에서도 가운데 커버를 크게 유지 */
+  .mb-stage-arc { --size: min(60cqw, 88cqh); --spread: 0.36; }
+  /* 방금 평가한 곡(data-lead)이 두 줄을 차지하는 큰 칸. 전체 비율이 약 3:2 */
+  .mb-stage-slots {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+    width: min(100cqw, 148cqh);
+  }
+  .mb-stage-slots > * {
+    order: var(--rank);
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 16px;
+  }
+  .mb-stage-slots > [data-lead] { grid-row: span 2; aspect-ratio: auto; }
+}
+@media (max-width: 1023.98px) {
+  .mb-stage-arc { display: flex; height: auto; min-height: 44px; }
+  .mb-stage-arc > * {
+    position: relative;
+    left: auto;
+    z-index: calc(10 - var(--n));
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    box-shadow: none;
+    transform: none;
+  }
+  .mb-stage-arc > * + * { margin-left: -12px; }
 }
 
 .mb-progress-fill {
@@ -1076,9 +1333,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-range::-webkit-slider-thumb { transition: none; }
   .mb-range::-moz-range-thumb { transition: none; }
   .mb-preview, .mb-preview[data-placement='top'] { animation: mb-step-fade var(--mb-dur-2) linear both; }
-  .mb-stack-item { transition: none; }
-  .mb-stack-item, .mb-stack-item:hover, .mb-stack-item:hover + .mb-stack-item, .mb-stack-item:has(+ .mb-stack-item:hover),
-  .mb-stack-item:has(:focus-visible), .mb-stack-item:has(:focus-visible) + .mb-stack-item, .mb-stack-item:has(+ .mb-stack-item :focus-visible) { transform: none; }
   .mb-tab-indicator[data-dir], .mb-seg-indicator[data-dir], .mb-nav-thumb { transition: none; }
   .mb-toast { animation: mb-step-fade var(--mb-dur-2) linear both; }
   .mb-toast[data-closing] { animation: mb-step-fade-out var(--mb-dur-2) linear both; }
@@ -1151,28 +1405,60 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   transform-origin: 50% 100%;
   transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft);
 }
-/* 앞 카드 끌기. 위치·회전·라벨은 useSwipe가 묶음 요소에 쓰는 CSS 변수를 따라감 */
+/* 앞 카드 끌기. 위치·회전·라벨은 useSwipe가 해당 요소에 직접 씀 */
 @media (pointer: fine) {
   .mb-dig-card[data-front] { cursor: grab; }
 }
 .mb-dig-deck[data-dragging],
 .mb-dig-deck[data-dragging] * { cursor: grabbing; user-select: none; }
-.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; }
-.mb-dig-deck[data-dragging] .mb-dig-card[data-front] {
-  transform: translateX(var(--drag-x, 0px)) rotate(var(--drag-r, 0deg));
-}
+.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; will-change: transform; }
 /* 임계 거리 전에 놓으면 제자리로 */
 .mb-dig-deck[data-settling] .mb-dig-card[data-front] {
   transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
 }
-.mb-dig-stamp { transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
+.mb-dig-stamp { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
 .mb-dig-deck[data-dragging] .mb-dig-stamp { transition: none; }
-/* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서 출발 */
+/* 첫 디깅에서 한 번 보여 주는 밀기 안내(useSwipeHint). 직접 끌 때와 같은 기울기·라벨로 오른쪽 담기, 왼쪽 넘기기를 거쳐 제자리.
+   40px은 라벨이 또렷하면서 카드가 화면 밖으로 크게 나가지 않는 거리 */
+.mb-dig-deck[data-hint] .mb-dig-card { --hint-ms: 1800ms; --hint-ease: cubic-bezier(0.35, 0, 0.35, 1); }
+.mb-dig-deck[data-hint] [data-front] { animation: mb-dig-hint-card var(--hint-ms) var(--hint-ease) both; }
+.mb-dig-deck[data-hint] [data-depth='1'] { --depth: 1; animation: mb-dig-hint-back var(--hint-ms) var(--hint-ease) both; }
+.mb-dig-deck[data-hint] [data-depth='2'] { --depth: 2; animation: mb-dig-hint-back var(--hint-ms) var(--hint-ease) both; }
+.mb-dig-deck[data-hint] [data-front] [data-stamp='right'] { animation: mb-dig-hint-right var(--hint-ms) linear both; }
+.mb-dig-deck[data-hint] [data-front] [data-stamp='left'] { animation: mb-dig-hint-left var(--hint-ms) linear both; }
+@keyframes mb-dig-hint-card {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20%, 36% { transform: translateX(40px) rotate(2.8deg); }
+  64%, 80% { transform: translateX(-40px) rotate(-2.8deg); }
+}
+/* 뒤 카드 자리는 useSwipe의 stackTransform과 같은 식. 앞 카드가 40px 밀린 만큼(0.37칸) 앞으로 */
+@keyframes mb-dig-hint-back {
+  0%, 50%, 100% { transform: translateY(calc(var(--dig-stack) * var(--depth))) scale(calc(1 - 0.05 * var(--depth))); }
+  20%, 36%, 64%, 80% { transform: translateY(calc(var(--dig-stack) * (var(--depth) - 0.37))) scale(calc(1 - 0.05 * (var(--depth) - 0.37))); }
+}
+@keyframes mb-dig-hint-right {
+  0%, 6%, 47%, 100% { opacity: 0; }
+  18%, 37% { opacity: 1; }
+}
+@keyframes mb-dig-hint-left {
+  0%, 53%, 92%, 100% { opacity: 0; }
+  62%, 81% { opacity: 1; }
+}
+/* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서
+   놓은 속도를 이어받은 시간과 곡선(--leave-ms·--leave-ease)으로 출발. 끄느라 쓴 위치가 지워지며 생기는 전환은 끔 */
 .mb-dig-leave {
   pointer-events: none;
   transform-origin: 50% 100%;
-  animation: mb-dig-leave-right var(--mb-dur-3) var(--mb-ease-exit) forwards;
+  transition: none;
+  will-change: transform;
+  animation: mb-dig-leave-right var(--leave-ms, var(--mb-dur-3)) var(--leave-ease, var(--mb-ease-exit)) forwards;
 }
+/* 떠나는 카드가 더 길면 퇴장이 끝난 뒤에야 묶음이 줄어 아래 단추가 뒤늦게 움직이므로 높이 계산에서 빼고, 카드는 제 내용 높이를 유지 */
+.mb-dig-leave { contain: size; }
+.mb-dig-leave > article { min-height: max-content; }
+/* 짧게 튕겨 라벨이 다 나타나지 않았어도 정해진 순간에는 고른 쪽을 또렷하게 */
+.mb-dig-leave[data-dir='right'] [data-stamp='right'],
+.mb-dig-leave[data-dir='left'] [data-stamp='left'] { opacity: 1; transition: none; }
 .mb-dig-leave[data-dir='left'] { animation-name: mb-dig-leave-left; }
 .mb-dig-leave[data-dir='up'] { animation-name: mb-dig-leave-up; }
 /* 처음부터 흐려지면 떠나는 카드 글자가 앞 카드 글자 위로 비쳐 겹치므로 후반에만 투명 */
@@ -1188,6 +1474,21 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 @keyframes mb-dig-leave-up {
   to { transform: translateY(-24%); opacity: 0; }
+}
+/* 홈 별점 칸의 곡 넘김. 두 곡이 같은 거리와 곡선으로 움직여 글자가 겹치지 않음. 36px은 타일 양쪽 안쪽 여백 */
+.mb-rate-in { animation: mb-rate-in var(--mb-dur-5) var(--mb-ease-expressive) both; }
+.mb-rate-out { pointer-events: none; animation: mb-rate-out var(--mb-dur-5) var(--mb-ease-expressive) both; }
+@keyframes mb-rate-in { from { transform: translateX(calc(100% + 36px)); } }
+@keyframes mb-rate-out { to { transform: translateX(calc(-100% - 36px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .mb-rate-in { animation: none; }
+  .mb-rate-out { display: none; }
+}
+/* 위 줄의 담은 곡 커버. 새로 담긴 커버만 짧게 커지며 들어옴 */
+.mb-dig-kept { animation: mb-dig-kept var(--mb-dur-3) var(--mb-ease-enter) both; }
+@keyframes mb-dig-kept {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
 }
 /* 시작 전 커버 부채꼴. 가운데 맨 앞이 첫 곡이고 바깥 칸일수록 낮게 처지며 기욺. 회전 중심을 커버 아래에 두어 펼친 패처럼.
    맨 바깥 커버의 아래 모서리(처짐 2칸 + 14도 회전으로 커버 크기의 13%)가 상자 바닥에 닿도록 띄워 아래 제목과 겹치지 않음.
@@ -1226,7 +1527,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   .mb-dig-card,
   .mb-dig-deck[data-settling] .mb-dig-card[data-front] { transition: none; }
   .mb-dig-leave { display: none; }
-  .mb-dig-fan[data-swapped] { animation: none; }
+  .mb-dig-fan[data-swapped],
+  .mb-dig-kept { animation: none; }
 }
 
 @layer components {
@@ -1251,19 +1553,6 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
     --mb-border: var(--mb-fill-deep);
   }
 
-  /* 커뮤니티 정렬 분할 알약. 반쪽마다 1px 테두리 면(p-px) 위에 흰 단추를 얹고, 고른 쪽 테두리만 로고 파랑에서 헤어라인 색으로 옅어짐.
-     그라데이션 없음 규칙의 유일한 예외 */
-  .mb-split-edge { background: var(--mb-border); }
-  .mb-split-edge[data-active][data-side='left'] {
-    background: linear-gradient(to right, var(--mb-logo), color-mix(in srgb, var(--mb-logo) 45%, transparent), var(--mb-border));
-  }
-  .mb-split-edge[data-active][data-side='right'] {
-    background: linear-gradient(to left, var(--mb-logo), color-mix(in srgb, var(--mb-logo) 45%, transparent), var(--mb-border));
-  }
-  .mb-split-tab { color: var(--mb-text); }
-  .mb-split-tab:hover { color: color-mix(in srgb, var(--mb-logo) 80%, transparent); }
-  .mb-split-tab[aria-selected='true'] { color: var(--mb-logo); }
-
   /* 메뉴·선택창·미리보기처럼 잠깐 떠 있는 흰 면. 흰 바탕 위 가장자리는 아주 옅은 고리로만 */
   .mb-float {
     border-radius: 16px;
@@ -1272,11 +1561,13 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   }
 
   /* 머리 주 버튼 hover는 바탕을 글자색 쪽으로 12% */
-  .mb-head-btn:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink));
+  @media (hover: hover) {
+    .mb-head-btn:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--mb-head-btn) 88%, var(--mb-head-btn-ink));
+    }
   }
 
-  /* 상단 막대·플레이어·모바일 하단 막대와, 상단 막대에 붙는 커뮤니티 정렬 막대 전용. 95%는 어두운 커버가 지나갈 때 보조 글자 4.5:1 유지 값 */
+  /* 상단 막대·플레이어·모바일 하단 막대 전용. 95%는 어두운 커버가 지나갈 때 보조 글자 4.5:1 유지 값 */
   .mb-glass {
     background-color: rgba(255, 255, 255, 0.95);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -1382,6 +1673,17 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 /* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시. 디깅에서는 아래 바탕과 같은 속도 */
 .mb-topbar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }
 .mb-topbar[data-slow] { transition-duration: 450ms; }
+/* 막대 안 글자·칸·로고도 바탕과 같은 속도와 곡선. 바로 바뀌거나 늦게 따라오면 어두운 머리를 벗어나는 동안 글자가 바탕에 묻힘.
+   물려받은 색에 걸면 부모를 뒤쫓아 더 늦어지므로 자기 색이 있는 것만. 눌림 축소(.mb-tap)의 속도는 유지하고 펼친 메뉴는 제외 */
+.mb-topbar-row :is([class*='text-mb-'], [class*='bg-mb-'], kbd, img, rect):not(.mb-tap, .mb-float *) {
+  transition: color 200ms var(--mb-ease-enter), background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), fill 200ms var(--mb-ease-enter), filter 200ms var(--mb-ease-enter);
+}
+.mb-topbar-row .mb-tap:not(.mb-float *) {
+  transition-duration: var(--mb-dur-1), 200ms, 200ms, 200ms;
+  transition-timing-function: var(--mb-ease-enter);
+}
 @media (prefers-reduced-motion: reduce) {
   .mb-topbar { transition: none; }
+  .mb-topbar-row :is([class*='text-mb-'], [class*='bg-mb-'], kbd, img, rect):not(.mb-float *),
+  .mb-topbar-row .mb-tap:not(.mb-float *) { transition-duration: 0ms; }
 }

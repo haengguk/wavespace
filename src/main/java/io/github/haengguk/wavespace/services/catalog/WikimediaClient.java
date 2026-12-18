@@ -5,7 +5,9 @@ import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.InfoClai
 import io.github.haengguk.wavespace.services.catalog.WikidataInfoParser.RelatedEntity;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.HtmlUtils;
 
@@ -17,8 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-// 위키데이터와 위키미디어 공용의 일반 API 클라이언트. 항목은 이름이 아닌 Apple Music 아티스트 ID(P2850)로만 검색
-// HTTP 오류는 호출 제한 처리를 위해 감싸지 않고 그대로 던진다.
+// 위키데이터와 위키미디어 공용의 일반 API 클라이언트.
+// 항목은 이름이 아닌 Apple Music 아티스트 ID(P2850)나 MusicBrainz 아티스트 ID(P434)로만 검색.
+// HTTP 오류는 호출 제한 처리를 위해 감싸지 않고 그대로 던짐
 @Component
 public class WikimediaClient {
 
@@ -26,9 +29,12 @@ public class WikimediaClient {
     static final String COMMONS_API = "https://commons.wikimedia.org/w/api.php";
     private static final int MAX_SEARCH_RESULTS = 2;
     private static final int MAX_AUTHOR_LENGTH = 255;
+    // 검색 서버 혼잡, 호출 제한, 복제 지연. 본문으로 오지만 잠시 뒤 다시 부르면 되는 오류
+    private static final Set<String> TRANSIENT_ERRORS = Set.of("cirrussearch-too-busy-error", "ratelimited", "maxlag");
 
     static final String PHOTO_PROPERTY = "P18";
     static final String MUSICBRAINZ_ARTIST_PROPERTY = "P434";
+    static final String APPLE_MUSIC_ARTIST_PROPERTY = "P2850";
     static final String BIRTH_NAME_PROPERTY = "P1477";
     static final String COMMONS_CATEGORY_PROPERTY = "P373";
     static final String PAGE_BANNER_PROPERTY = "P948";
@@ -70,10 +76,19 @@ public class WikimediaClient {
         this.restClient = configured.build();
     }
 
-    // 같은 ID를 가진 항목이 정확히 하나일 때만 돌려준다. 없거나 둘 이상이면 비어 있다.
     public Optional<String> findItemByAppleMusicArtistId(long artistId) {
+        return findSingleItem(APPLE_MUSIC_ARTIST_PROPERTY, String.valueOf(artistId));
+    }
+
+    // Apple Music ID가 적히지 않은 항목용. 국내 인디 아티스트처럼 MusicBrainz ID만 적힌 항목이 있음
+    public Optional<String> findItemByMusicbrainzId(String musicbrainzId) {
+        return findSingleItem(MUSICBRAINZ_ARTIST_PROPERTY, musicbrainzId);
+    }
+
+    // 같은 ID를 가진 항목이 정확히 하나일 때만 사용. 없거나 둘 이상이면 빈 값
+    private Optional<String> findSingleItem(String property, String value) {
         JsonNode body = get(WIKIDATA_API + "?action=query&list=search&srsearch={query}&srlimit="
-                + MAX_SEARCH_RESULTS + "&format=json&formatversion=2", "haswbstatement:P2850=" + artistId);
+                + MAX_SEARCH_RESULTS + "&format=json&formatversion=2", "haswbstatement:" + property + "=" + value);
         List<String> items = new ArrayList<>();
         for (JsonNode hit : body.path("query").path("search")) {
             String title = hit.path("title").asText("");
@@ -181,9 +196,15 @@ public class WikimediaClient {
         if (body == null) {
             throw new IllegalStateException("위키미디어 응답이 비어 있습니다.");
         }
-        // MediaWiki는 오류도 200으로 돌려주므로 본문의 error를 확인한다.
+        // MediaWiki는 오류도 200으로 돌려주므로 본문의 error를 확인
         if (body.has("error")) {
-            throw new IllegalStateException("위키미디어 API 오류: " + body.path("error").path("code").asText("unknown"));
+            String code = body.path("error").path("code").asText("unknown");
+            if (TRANSIENT_ERRORS.contains(code)) {
+                // 일시 오류 하나로 수집 전체가 끊기지 않도록 호출기가 다시 시도하는 503으로 바꿈
+                throw HttpServerErrorException.create(HttpStatus.SERVICE_UNAVAILABLE, code, HttpHeaders.EMPTY,
+                        new byte[0], null);
+            }
+            throw new IllegalStateException("위키미디어 API 오류: " + code);
         }
         return body;
     }

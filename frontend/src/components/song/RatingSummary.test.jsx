@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BELOW_MD } from '../../hooks/useMediaQuery'
+import { setMediaMatches } from '../../test/browserMocks'
 import RatingSummary, { MyRating } from './RatingSummary'
 
 const empty = { reviewCount: 0, averageRating: 0, distribution: [] }
@@ -38,7 +40,7 @@ describe('RatingSummary', () => {
         expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toBeInTheDocument()
     })
 
-    it('삭제 확인은 별점만이면 내 평가, 글이 있으면 내 리뷰와 별점도 지워진다는 안내', async () => {
+    it('삭제 확인은 별점만이면 내 평가, 글이 있으면 리뷰와 별점을 함께 지운다고 물음', async () => {
         const events = userEvent.setup()
         const { rerender } = render(<RatingSummary summary={rated} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
 
@@ -46,7 +48,7 @@ describe('RatingSummary', () => {
         expect(screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })).toBeInTheDocument()
 
         rerender(<RatingSummary summary={rated} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} withText />)
-        expect(screen.getByRole('group', { name: '내 리뷰를 삭제하시겠습니까? 별점도 함께 지워집니다.' })).toBeInTheDocument()
+        expect(screen.getByRole('group', { name: '리뷰와 별점을 삭제하시겠습니까?' })).toBeInTheDocument()
     })
 })
 
@@ -133,5 +135,133 @@ describe('MyRating 키보드', () => {
         await events.tab({ shift: true })
         await events.keyboard('{ArrowRight}{Enter}')
         expect(onQuickRate).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('RatingSummary 좁은 화면', () => {
+    beforeEach(() => setMediaMatches(BELOW_MD, true))
+
+    const myRatingGroup = () => screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+    const tile = () => myRatingGroup().closest('.mb-tile')
+
+    it('타일 하나에 평균·인원·낮은 분포·내 별점을 두고, 최근 평가자는 타일 바로 아래', () => {
+        render(
+            <RatingSummary summary={{ ...rated, reviewCount: 1288 }} myRating={0} onQuickRate={vi.fn()} onSelectRating={vi.fn()}>
+                <p>최근 평가자</p>
+            </RatingSummary>,
+        )
+
+        expect(tile()).toContainElement(screen.getByText('5점 만점에 4.5점'))
+        expect(tile()).toContainElement(screen.getByText('평가 1,288명'))
+        expect(tile()).toContainElement(screen.getByRole('list', { name: /별점 분포/ }))
+        expect(tile().nextElementSibling).toHaveTextContent('최근 평가자')
+        expect(screen.getByRole('list', { name: /별점 분포/ })).toHaveClass('h-12')
+    })
+
+    it('막대는 고르지 않고 분포 전체가 리뷰 화면을 여는 단추. 글 리뷰가 없으면 단추도 없음', async () => {
+        const onOpenReviews = vi.fn()
+        const onSelectRating = vi.fn()
+        const { rerender } = render(<RatingSummary summary={rated} myRating={0} onQuickRate={vi.fn()} onSelectRating={onSelectRating} onOpenReviews={onOpenReviews} />)
+
+        expect(screen.queryByRole('button', { name: '4.5점 2명' })).toBeNull()
+        await userEvent.setup().click(screen.getByRole('button', { name: '별점별 리뷰 보기' }))
+        // 돌아올 때 초점을 되돌리도록 단추 이름을 넘김
+        expect(onOpenReviews).toHaveBeenCalledExactlyOnceWith('별점별 리뷰 보기')
+        expect(onSelectRating).not.toHaveBeenCalled()
+
+        rerender(<RatingSummary summary={rated} myRating={0} onQuickRate={vi.fn()} />)
+        expect(screen.queryByRole('button', { name: '별점별 리뷰 보기' })).toBeNull()
+    })
+
+    it('첫 평가로 빈 타일에서 통합 타일로 바뀌어도 같은 별 입력과 초점 유지', async () => {
+        const events = userEvent.setup()
+        const api = { calls: [] }
+        render(<Quick api={api} />)
+        const group = myRatingGroup()
+
+        await events.click(screen.getByRole('radio', { name: '4점' }))
+        expect(screen.getByRole('status')).toHaveTextContent('저장 중')
+        await act(async () => { api.finish(true) })
+
+        expect(screen.getByText('평가 3명')).toBeInTheDocument()
+        expect(myRatingGroup()).toBe(group)
+        expect(screen.getByRole('radio', { name: '4점' })).toHaveFocus()
+    })
+
+    it('화면 폭이 바뀌어도 고르던 별점 유지', async () => {
+        const events = userEvent.setup()
+        render(<RatingSummary summary={rated} myRating={3} onQuickRate={vi.fn()} />)
+
+        screen.getByRole('radio', { name: '3점' }).focus()
+        await events.keyboard('{ArrowRight}')
+        expect(screen.getByText('3.5점 · 저장 전')).toBeInTheDocument()
+
+        act(() => setMediaMatches(BELOW_MD, false))
+        expect(screen.getByText('5점 만점')).toBeInTheDocument()
+        expect(screen.getByText('3.5점 · 저장 전')).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: '3.5점' })).toHaveFocus()
+    })
+})
+
+describe('MyRating 좁은 배치', () => {
+    it('compact는 제목 줄에 상태를 두고 안내는 낭독기에만, 키보드로 고르는 동안에는 보임', async () => {
+        const events = userEvent.setup()
+        const { rerender } = render(<MyRating density="compact" myRating={0} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+
+        expect(screen.getByText('눌러서 평가')).toBeInTheDocument()
+        expect(screen.queryByText('아직 평가하지 않았습니다.')).toBeNull()
+        expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toHaveClass('sr-only')
+        expect(screen.queryByRole('button', { name: '삭제' })).toBeNull()
+
+        rerender(<MyRating density="compact" myRating={4.5} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+        expect(screen.getByRole('heading', { name: '내 별점' }).parentElement).toHaveTextContent('내 별점4.5점')
+        expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument()
+
+        screen.getByRole('radio', { name: '4.5점' }).focus()
+        await events.keyboard('{ArrowRight}')
+        expect(screen.getByText('5점 · 저장 전')).toBeInTheDocument()
+        expect(screen.getByText('Enter로 저장하고 Esc로 취소합니다.')).not.toHaveClass('sr-only')
+    })
+
+    it('로그인 전이면 눌러서 평가 대신 로그인 후 평가, 내 평가를 확인하기 전에는 상태를 말하지 않음', () => {
+        const { rerender } = render(<MyRating density="compact" myRating={0} onQuickRate={vi.fn()} signedIn={false} />)
+        expect(screen.getByText('로그인 후 평가')).toBeInTheDocument()
+
+        rerender(<MyRating key="locked" density="compact" myRating={0} onQuickRate={vi.fn()} locked />)
+        expect(screen.queryByText(/평가$/)).toBeNull()
+    })
+
+    it.each(['default', 'compact'])('%s의 삭제 확인은 제목 줄 자리에 겹쳐 별과 안내를 밀지 않음', async (density) => {
+        const events = userEvent.setup()
+        render(<MyRating density={density} myRating={4} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+
+        const confirm = screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })
+        expect(confirm).toHaveClass('absolute')
+        expect(confirm.parentElement).toContainElement(screen.getByRole('heading', { name: '내 별점', hidden: true }))
+        expect(confirm.parentElement).not.toContainElement(screen.getByRole('radiogroup', { name: '바로 별점 남기기' }))
+        expect(screen.getByText('별을 누르거나 밀면 바로 저장됩니다.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '취소' })).toHaveFocus()
+    })
+
+    it('inline은 제목과 별만 두고, 평가한 뒤에는 점수를 글자로 되풀이하지 않고 제목 밑에 삭제만 더함', async () => {
+        const events = userEvent.setup()
+        const { rerender } = render(<MyRating density="inline" myRating={0} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+        const group = screen.getByRole('radiogroup', { name: '바로 별점 남기기' })
+        // 반쪽 별의 눌림 폭 24px을 지키도록 별 칸은 줄이지 않음
+        expect(group.firstElementChild).toHaveStyle({ width: '48px' })
+        expect(screen.queryByRole('button', { name: '삭제' })).toBeNull()
+
+        rerender(<MyRating density="inline" myRating={4.5} onQuickRate={vi.fn()} onDelete={vi.fn()} />)
+        expect(screen.getByRole('radiogroup', { name: '바로 별점 남기기' })).toBe(group)
+        expect(screen.getByRole('radio', { name: '4.5점' })).toBeChecked()
+        expect(screen.queryByText(/^[\d.]+점$/)).toBeNull()
+        expect(screen.getByRole('button', { name: '삭제' }).parentElement).toContainElement(screen.getByRole('heading', { name: '내 별점' }))
+
+        await events.click(screen.getByRole('button', { name: '삭제' }))
+        expect(screen.getByRole('group', { name: '내 평가를 삭제하시겠습니까?' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '취소' }))
+        expect(screen.getByRole('button', { name: '삭제' })).toHaveFocus()
     })
 })

@@ -15,18 +15,32 @@ import ReportDialog from '../content/ReportDialog'
 import { Avatar, ErrorNotice, ExpandableComment, OverflowMenu, RatingLine, UserLink } from '../ui'
 import SubjectRow from './SubjectRow'
 
-// 피드 한 줄: 작성자 줄 → 곡·앨범·아티스트 행 → 리뷰 제목·별점·본문 → 반응. 모두 같은 왼쪽 선에서 시작하고 구분선은 FeedList가 맡음.
-// 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작. showAuthor를 끄면 첫 줄은 날짜와 메뉴만
-export default function FeedReview({ review, isOwner = false, showAuthor = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete }) {
+// 리뷰 한 줄: 작성자 줄 → 곡·앨범·아티스트 행(별점 포함) → 리뷰 제목·본문 → 반응. 모두 같은 왼쪽 선에서 시작하고 구분선은 FeedList가 맡음.
+// 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작. showAuthor를 끄면 첫 줄은 날짜와 메뉴만.
+// 곡·앨범·아티스트 화면처럼 대상이 이미 보이는 목록은 showSubject를 꺼 그 행 자리에 별점만 남김.
+// mine은 여러 사람의 리뷰가 섞인 목록에서 내 것을 알리는 '내 리뷰' 표시. now는 상대 시각의 기준이고 없으면 처음 그린 때
+export default function FeedReview({ review, isOwner = false, mine = false, showAuthor = true, showSubject = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete }) {
     const { user } = useAuth()
     const menuButtonRef = useRef(null)
     const [confirming, setConfirming] = useState(false)
     const [reporting, setReporting] = useState(false)
+    const [mountedAt] = useState(() => Date.now())
     const reviewUrl = `/reviews/${review.id}`
     const openReview = useCardLink(reviewUrl)
-    const subject = reviewSubject(review)
     const comment = (review.comment || '').trim()
-    const written = formatRelativeTime(review.createdAt, now)
+    const written = formatRelativeTime(review.createdAt, now ?? mountedAt)
+    const stars = <RatingLine value={review.rating} size="sm" className="shrink-0" />
+    // 글자 제목이 없으면 별점이 리뷰 상세 링크를 맡음. 안이 별 대체 문구뿐이라 목적지를 앞에 붙인 이름 지정.
+    // z-10은 행 전체를 덮는 곡 링크 위로 올리기
+    const rating = review.headline ? stars : (
+        <Link
+            to={reviewUrl}
+            aria-label={`리뷰 보기, 5점 만점에 ${formatRating(roundToHalf(review.rating))}점`}
+            className="mb-hit z-10 inline-flex shrink-0 rounded"
+        >
+            {stars}
+        </Link>
+    )
 
     const menuItems = contentMenuItems({
         user,
@@ -53,6 +67,7 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
                                 </UserLink>
                             </span>
                         )}
+                        {mine && <span className="shrink-0 rounded-full bg-mb-accent px-2 py-0.5 text-xs font-semibold text-mb-accent-ink">내 리뷰</span>}
                         {written && (
                             <>
                                 {showAuthor && <span aria-hidden="true">·</span>}
@@ -62,27 +77,26 @@ export default function FeedReview({ review, isOwner = false, showAuthor = true,
                             </>
                         )}
                     </div>
-                    <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-2 -mr-3" />
+                    {/* 같은 화면에 목록·본문의 '더 보기'가 있어 이름으로 구별 */}
+                    <OverflowMenu label="리뷰 메뉴" items={menuItems} buttonRef={menuButtonRef} className="-my-2 -mr-3" />
                 </div>
 
-                <SubjectRow source={review} subject={subject} className="mt-3.5" />
+                {showSubject
+                    ? <SubjectRow source={review} subject={reviewSubject(review)} className="mt-3.5" rating={rating} />
+                    : <div className="mt-3 flex">{rating}</div>}
 
-                {/* 글자 제목이 없으면 링크 안이 별 대체 문구뿐이라 목적지를 앞에 붙인 이름 지정 */}
-                <Link
-                    to={reviewUrl}
-                    aria-label={review.headline ? undefined : `리뷰 보기, 5점 만점에 ${formatRating(roundToHalf(review.rating))}점`}
-                    className="mb-hit mt-3.5 block rounded text-mb-text"
-                >
-                    {review.headline && <p className="max-w-[65ch] text-base font-[650] leading-snug [overflow-wrap:anywhere]">{review.headline}</p>}
-                    <RatingLine value={review.rating} size="sm" className={`flex ${review.headline ? 'mt-2' : ''}`} />
-                </Link>
+                {review.headline && (
+                    <Link to={reviewUrl} className={`mb-hit ${showSubject ? 'mt-4' : 'mt-2.5'} block max-w-[34em] rounded text-section font-extrabold leading-snug tracking-[-0.025em] text-mb-text [overflow-wrap:anywhere]`}>
+                        {review.headline}
+                    </Link>
+                )}
                 {/* 접힌 다섯 줄에서만 문단 사이 빈 줄을 줄이고, 펼치면 쓴 그대로 */}
                 {comment !== '' && (
                     <ExpandableComment
                         text={comment}
                         excerpt={comment.replace(/\n\s*\n/g, '\n')}
                         lines={5}
-                        className="mt-2.5 max-w-[65ch] whitespace-pre-wrap text-body leading-[1.6] text-mb-text [overflow-wrap:break-word]"
+                        className={`${review.headline ? 'mt-2' : showSubject ? 'mt-3.5' : 'mt-2.5'} max-w-[65ch] whitespace-pre-wrap text-body leading-[1.6] text-mb-text [overflow-wrap:break-word]`}
                     />
                 )}
 

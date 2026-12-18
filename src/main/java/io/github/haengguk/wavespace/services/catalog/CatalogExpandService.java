@@ -3,7 +3,9 @@ package io.github.haengguk.wavespace.services.catalog;
 import io.github.haengguk.wavespace.config.CatalogExpandProperties;
 import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
+import io.github.haengguk.wavespace.models.AppleSubgenre;
 import io.github.haengguk.wavespace.models.CandidateRejectReason;
+import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository;
 import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository.DueCandidate;
@@ -25,7 +27,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -182,13 +188,61 @@ public class CatalogExpandService {
         tally.interrupted |= candidates.interrupted();
     }
 
+    // 아직 조회한 적 없는 우선 장르 후보, 늘릴 장르 후보 순서이고 둘 다 국내·해외 몫에 들지 않음.
+    // 나머지 자리는 몫을 나눠 고름
+    private List<Target> targets(int limit) {
+        Map<Long, DueCandidate> chosen = new LinkedHashMap<>();
+        candidateRepository.findUntriedBySubgenres(List.of(ArtistCandidateCollector.PRIORITY_SUBGENRE.getId()), limit)
+                .forEach(candidate -> chosen.put(candidate.itunesArtistId(), candidate));
+        addBoosted(chosen, limit);
+        List<Target> targets = new ArrayList<>(chosen.values().stream().map(CatalogExpandService::target).toList());
+        targets.addAll(sharedTargets(limit - targets.size(), chosen.keySet()));
+        return targets;
+    }
+
+    // 장르 목록의 뒤쪽이 상한에 걸려 빠지지 않도록 늘릴 장르마다 한 명씩 번갈아 고름.
+    // 후보가 먼저 떨어진 장르의 자리는 남은 장르가 채움
+    private void addBoosted(Map<Long, DueCandidate> chosen, int limit) {
+        // 다른 장르에서 이미 고른 후보를 건너뛰어도 모자라지 않을 만큼 읽음
+        int rows = limit + chosen.size();
+        List<Iterator<DueCandidate>> queues = properties.boostedGenres().stream()
+                .map(genre -> candidateRepository.findUntriedBySubgenres(subgenreIds(genre), rows).iterator())
+                .collect(Collectors.toCollection(ArrayList::new));
+        while (chosen.size() < limit && !queues.isEmpty()) {
+            for (Iterator<DueCandidate> queue : List.copyOf(queues)) {
+                if (chosen.size() < limit && !addNext(queue, chosen)) {
+                    queues.remove(queue);
+                }
+            }
+        }
+    }
+
+    private static boolean addNext(Iterator<DueCandidate> queue, Map<Long, DueCandidate> chosen) {
+        while (queue.hasNext()) {
+            DueCandidate candidate = queue.next();
+            if (chosen.putIfAbsent(candidate.itunesArtistId(), candidate) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 한국 장르는 국내 몫으로 따로 모으므로 제외
+    private static List<Integer> subgenreIds(PreferredGenre genre) {
+        return Arrays.stream(AppleSubgenre.values())
+                .filter(subgenre -> subgenre.getPreferredGenre() == genre && !subgenre.isKorean())
+                .map(AppleSubgenre::getId)
+                .toList();
+    }
+
     // 등록됐지만 대표곡을 모은 적 없는 아티스트가 먼저, 그다음 오래 기다린 후보.
     // 국내와 해외의 몫을 나눠 고르고 한쪽이 모자라면 다른 쪽이 채움
-    private List<Target> targets(int limit) {
-        if (limit == 0) {
+    private List<Target> sharedTargets(int limit, Set<Long> chosen) {
+        if (limit <= 0) {
             return List.of();
         }
-        List<UncollectedArtist> registered = poolRepository.findUncollectedArtists();
+        List<UncollectedArtist> registered = poolRepository.findUncollectedArtists(
+                ArtistCandidateCollector.PRIORITY_SUBGENRE.getId());
         Set<Long> domesticIds = digCandidateRepository.findDomesticItunesArtistIds(
                 registered.stream().map(UncollectedArtist::itunesArtistId).toList(),
                 digProperties.domesticLabels().stream().map(ArtistNames::normalize)
@@ -200,8 +254,8 @@ public class CatalogExpandService {
             boolean korean = domesticIds.contains(artist.itunesArtistId());
             (korean ? domestic : overseas).add(new Target(artist.itunesArtistId(), korean, artist.id(), null));
         }
-        domestic.addAll(candidates(true, limit));
-        overseas.addAll(candidates(false, limit));
+        domestic.addAll(candidates(true, limit, chosen));
+        overseas.addAll(candidates(false, limit, chosen));
 
         long quota = Math.round((double) properties.domesticPerRun() * limit / properties.artistsPerRun());
         int overseasCount = (int) Math.min(limit - Math.min(quota, domestic.size()), overseas.size());
@@ -209,11 +263,18 @@ public class CatalogExpandService {
         return spread(domestic.subList(0, domesticCount), overseas.subList(0, overseasCount));
     }
 
-    private List<Target> candidates(boolean domestic, int limit) {
+    // 이미 고른 후보를 빼고도 limit명이 되도록 그만큼 더 읽음
+    private List<Target> candidates(boolean domestic, int limit, Set<Long> chosen) {
         return candidateRepository.findDue(domestic, now().minus(TOO_FEW_SONGS_RECHECK),
-                        properties.allowedArtistIds(), limit).stream()
-                .map(candidate -> new Target(candidate.itunesArtistId(), domestic, null, candidate))
+                        properties.allowedArtistIds(), limit + chosen.size()).stream()
+                .filter(candidate -> !chosen.contains(candidate.itunesArtistId()))
+                .limit(limit)
+                .map(CatalogExpandService::target)
                 .toList();
+    }
+
+    private static Target target(DueCandidate candidate) {
+        return new Target(candidate.itunesArtistId(), candidate.domestic(), null, candidate);
     }
 
     // 도중에 멈춰도 국내 비율이 유지되도록 두 목록을 길이에 맞춰 고르게 섞음. 각 목록의 순서는 유지

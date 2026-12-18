@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { endsWithHangulSyllable, endsWithIncompleteHangul } from '../../utils/hangulInput'
+import { SOFT_FOCUS_CLASS } from './fieldClass'
 
 const SIZE_CLASSES = {
     md: {
@@ -96,7 +97,7 @@ export default function SearchInput({
                 aria-label={label}
                 autoComplete={autoComplete}
                 spellCheck={spellCheck}
-                className={`w-full rounded-xl border-0 bg-mb-surface-2 text-mb-text placeholder:text-mb-text-2 [&::-webkit-search-cancel-button]:hidden ${styles.input}`}
+                className={`w-full rounded-xl border-0 bg-mb-surface-2 text-mb-text placeholder:text-mb-text-2 [&::-webkit-search-cancel-button]:hidden ${SOFT_FOCUS_CLASS} ${styles.input}`}
             />
             {input && (
                 <button

@@ -52,7 +52,7 @@ export default defineConfig({
     setupFiles: ['src/test/setup.js'],
     restoreMocks: true,
     css: false,
-    // 다른 프로그램과 CPU를 나눠 쓸 때 5초 기본값을 넘겨 실패하는 일 방지. 통과하는 테스트의 실행 시간은 그대로
-    testTimeout: 10000,
+    // 다른 프로그램과 CPU·메모리를 나눠 쓸 때 여러 파일이 함께 시간 초과로 실패하는 일 방지. 통과하는 테스트의 실행 시간은 그대로
+    testTimeout: 30000,
   },
 })

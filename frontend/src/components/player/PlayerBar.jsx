@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronUp, ListMusic, LoaderCircle, Pause, Play, Repeat, SkipBack, SkipForward, Star, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronUp, CircleAlert, ListMusic, LoaderCircle, Pause, Play, Repeat, SkipBack, SkipForward, Star, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { usePlayerProgress } from '../../context/playerState'
@@ -9,6 +9,7 @@ import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
+import { useDockGlass } from '../layout/coverHeadStore'
 import { Button, CoverArt, DialogShell, ErrorNotice, NowPlayingBars, PreviewCredit, Tooltip } from '../ui'
 
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
@@ -24,6 +25,7 @@ const ICON_BUTTON = 'mb-press relative flex h-11 w-11 shrink-0 items-center just
 
 // 360px 폭 축소 막대에 잘리지 않고 들어가는 길이(그보다 좁으면 두 줄). 온전한 문장은 펼친 시트와 낭독기가 전함
 const SHORT_ERROR = '재생하지 못했습니다'
+const SLOW_NOTICE = '불러오는 중입니다'
 
 // 글자 없는 단추. 막대가 화면 아래에 붙어 있어 이름표는 위로
 function IconButton({ label, align, className = '', children, ...rest }) {
@@ -33,6 +35,18 @@ function IconButton({ label, align, className = '', children, ...rest }) {
                 {children}
             </button>
         </Tooltip>
+    )
+}
+
+// 소리를 기다리는 동안은 아이콘 자리만 회전 원(줄인 모션에서는 멈춘 원). 단추 이름은 그대로라 누르면 일시정지
+function ToggleIcon({ playing, buffering }) {
+    const icon = !playing ? 'play' : buffering ? 'loading' : 'pause'
+    return (
+        <span key={icon} className="mb-pop flex">
+            {icon === 'play' && <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
+            {icon === 'loading' && <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:!animate-none" aria-hidden="true" />}
+            {icon === 'pause' && <Pause className="h-5 w-5 fill-current" aria-hidden="true" />}
+        </span>
     )
 }
 
@@ -113,6 +127,8 @@ export default function PlayerBar({
     queue = [],
     index = 0,
     playing,
+    buffering = false,
+    slow = false,
     hasNext,
     repeat,
     volume,
@@ -130,6 +146,7 @@ export default function PlayerBar({
     onClose,
 }) {
     const { user } = useAuth()
+    const glass = useDockGlass()
     const toast = useToast()
     const navigate = useNavigate()
     const location = useLocation()
@@ -186,7 +203,6 @@ export default function PlayerBar({
         if (ratingLoading || !item?.id) return
         setRatingLoading(true)
         let myReview = null
-        let listenCount = 0
         try {
             const songRes = await api.get(`/api/songs/itunes/${item.id}`).catch((err) => {
                 if (err.response?.status === 404) return null
@@ -196,7 +212,6 @@ export default function PlayerBar({
             if (songId) {
                 const statusRes = await api.get(`/api/songs/${songId}/status`)
                 myReview = statusRes.data?.myReview ?? null
-                listenCount = statusRes.data?.listenCount ?? 0
             }
         } catch (fetchError) {
             logError('Failed to check review status from player', fetchError)
@@ -206,7 +221,7 @@ export default function PlayerBar({
             setRatingLoading(false)
         }
         setSheetOpen(false)
-        setRateModal({ item, myReview, listenCount })
+        setRateModal({ item, myReview })
     }
 
     const submitPlayerReview = async (rating, comment, listen, headline) => {
@@ -217,7 +232,7 @@ export default function PlayerBar({
                 await api.put(`/api/reviews/${myReview.id}`, { rating, headline, comment })
                 pendingToastRef.current = reviewSavedMessage({ edited: true, withText: hasReviewText({ headline, comment }) })
             } else {
-                const listenFields = listen ? { listenedOn: listen.listenedOn, relisten: listen.relisten } : {}
+                const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
                 await api.post('/api/reviews', {
                     itunesTrackId: Number(targetItem.id),
                     title: targetItem.title,
@@ -240,36 +255,49 @@ export default function PlayerBar({
 
     const silent = muted || volume === 0
     const hasQueue = queue.length > 1
+    const slowNotice = slow && !error ? SLOW_NOTICE : ''
 
     return (
         <>
+            {/* mb-dock-glass는 하단 탭 위에 떠 있는 동안만 mb-glass를 대신함(index.css) */}
             <div
                 role="region"
                 aria-label="미리듣기 플레이어"
                 data-closing={closing || undefined}
-                className="mb-player fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] mb-glass border-t border-mb-border pb-[var(--mb-player-safe-pb)]"
+                {...glass}
+                className="mb-player mb-dock-glass fixed inset-x-0 bottom-[var(--mb-bottom-nav-h)] z-[45] mb-glass border-t border-mb-border pb-[var(--mb-player-safe-pb)]"
             >
                 <MobileTopProgress />
+                {/* 시트가 열리면 막대가 낭독기에서 빠지므로 시트 안에도 같은 자리를 둠 */}
+                <p role="status" className="sr-only">{slowNotice}</p>
 
                 {/* 모바일 축소 바: 곡 제목이 압착되지 않도록 좌측 정보 영역을 넓히고 누르면 재생 시트 확장 */}
-                <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 pl-3 pr-2 lg:hidden">
+                <div className="mb-player-row mx-auto flex h-14 max-w-[1200px] items-center gap-2 pl-3 pr-2 lg:hidden">
                     <button
                         type="button"
                         onClick={() => setSheetOpen(true)}
                         aria-haspopup="dialog"
-                        aria-label={`${item.title} 플레이어 펼치기`}
+                        aria-label={`${[item.title, item.artist].filter(Boolean).join(' ')}, 플레이어 펼치기`}
                         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 text-left focus-visible:outline-offset-[-2px]"
                     >
+                        {error && (
+                            <span className="mb-player-alert hidden h-10 w-10 shrink-0 items-center justify-center text-mb-danger">
+                                <CircleAlert className="h-6 w-6" aria-hidden="true" />
+                            </span>
+                        )}
                         <CoverArt src={item.cover} alt="" size={40} className="shrink-0" />
-                        <span className="min-w-0 flex-1">
+                        <span className="mb-player-info min-w-0 flex-1">
                             <span className="block truncate text-title font-semibold leading-5 text-mb-text">{item.title}</span>
                             {error ? (
                                 <span className="mb-fade-in block truncate text-sm font-medium leading-5 text-mb-danger max-[359px]:whitespace-normal max-[359px]:leading-4">{SHORT_ERROR}</span>
+                            ) : slowNotice ? (
+                                <span className="mb-fade-in block truncate text-sm leading-5 text-mb-text-2 max-[359px]:whitespace-normal max-[359px]:leading-4">{slowNotice}</span>
                             ) : (
                                 <span className="block truncate text-sm leading-5 text-mb-text-2">{item.artist}</span>
                             )}
                         </span>
-                        <ChevronUp className="h-4 w-4 shrink-0 text-mb-text-2" aria-hidden="true" />
+                        {/* 360px 폭에서 문구가 잘리지 않도록 화살표 자리까지 사용 */}
+                        <ChevronUp className={`mb-player-more h-4 w-4 shrink-0 text-mb-text-2 ${slowNotice ? 'max-[374px]:hidden' : ''}`} aria-hidden="true" />
                     </button>
                     {error && <p role="alert" className="sr-only">{error}</p>}
 
@@ -278,20 +306,16 @@ export default function PlayerBar({
                             type="button"
                             onClick={onToggle}
                             aria-label={playing ? '일시정지' : '재생'}
-                            className="mb-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover"
+                            className="mb-player-toggle mb-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mb-accent text-mb-accent-ink hover:bg-mb-accent-hover"
                         >
-                            <span key={playing ? 'pause' : 'play'} className="mb-pop flex">
-                                {playing
-                                    ? <Pause className="h-5 w-5 fill-current" aria-hidden="true" />
-                                    : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
-                            </span>
+                            <ToggleIcon playing={playing} buffering={buffering} />
                         </button>
                         {hasNext && (
-                            <IconButton label="다음 곡" onClick={onNext}>
+                            <IconButton label="다음 곡" onClick={onNext} className="mb-player-next">
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
                             </IconButton>
                         )}
-                        <IconButton label="미리듣기 닫기" align="end" onClick={onClose}>
+                        <IconButton label="미리듣기 닫기" align="end" onClick={onClose} className="mb-player-close">
                             <X className="h-5 w-5" aria-hidden="true" />
                         </IconButton>
                     </div>
@@ -308,6 +332,8 @@ export default function PlayerBar({
                             </Link>
                             {error ? (
                                 <ErrorNotice truncate>{error}</ErrorNotice>
+                            ) : slowNotice ? (
+                                <p aria-hidden="true" className="mb-fade-in truncate text-sm leading-5 text-mb-text-2">{slowNotice}</p>
                             ) : (
                                 <p className="truncate text-sm leading-5 text-mb-text-2">{item.artist}</p>
                             )}
@@ -326,11 +352,7 @@ export default function PlayerBar({
                                 aria-label={playing ? '일시정지' : '재생'}
                                 className="mb-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                             >
-                                <span key={playing ? 'pause' : 'play'} className="mb-pop flex">
-                                    {playing
-                                        ? <Pause className="h-5 w-5 fill-current" aria-hidden="true" />
-                                        : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
-                                </span>
+                                <ToggleIcon playing={playing} buffering={buffering} />
                             </button>
                             <IconButton label="다음 곡" onClick={onNext} disabled={!hasNext} className="[@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10">
                                 <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
@@ -458,7 +480,8 @@ export default function PlayerBar({
                     onClose={() => setSheetOpen(false)}
                     aria-labelledby="player-sheet-title"
                 >
-                    <div className="flex max-h-[85dvh] flex-col">
+                    {/* 낮은 화면은 목록 칸에 남는 높이가 없어 시트 전체를 스크롤 */}
+                    <div className="flex max-h-[85dvh] flex-col [@media(max-height:500px)]:max-h-none">
                         <div className="flex items-start gap-3 px-5 pb-3 pt-4">
                             <CoverArt src={item.cover?.replace('100x100', '300x300')} alt="" size={68} className="shrink-0" />
                             <div className="min-w-0 flex-1">
@@ -470,7 +493,10 @@ export default function PlayerBar({
                                 >
                                     {item.title}
                                 </Link>
-                                <p className="mt-0.5 truncate text-body text-mb-text-2">{item.artist}</p>
+                                {slowNotice
+                                    ? <p aria-hidden="true" className="mb-fade-in mt-0.5 truncate text-body text-mb-text-2">{slowNotice}</p>
+                                    : <p className="mt-0.5 truncate text-body text-mb-text-2">{item.artist}</p>}
+                                <p role="status" className="sr-only">{slowNotice}</p>
                                 <PreviewCredit className="mt-1" />
                             </div>
                             <button
@@ -511,11 +537,7 @@ export default function PlayerBar({
                                     aria-label={playing ? '일시정지' : '재생'}
                                     className="mb-press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-mb-accent text-white hover:bg-mb-accent-hover"
                                 >
-                                    <span key={playing ? 'pause' : 'play'} className="mb-pop flex">
-                                        {playing
-                                            ? <Pause className="h-5 w-5 fill-current" aria-hidden="true" />
-                                            : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
-                                    </span>
+                                    <ToggleIcon playing={playing} buffering={buffering} />
                                 </button>
                                 <button type="button" onClick={onNext} disabled={!hasNext} aria-label="다음 곡" className={ICON_BUTTON}>
                                     <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
@@ -540,7 +562,7 @@ export default function PlayerBar({
                                     <p className="text-title font-semibold text-mb-text">재생 목록</p>
                                     <span className="text-sm tabular-nums text-mb-text-2">{index + 1} / {queue.length}</span>
                                 </div>
-                                <ol className="min-h-0 flex-1 divide-y divide-mb-border/60 overflow-y-auto overscroll-contain pb-2">
+                                <ol className="min-h-0 flex-1 divide-y divide-mb-border/60 overflow-y-auto overscroll-contain pb-2 [@media(max-height:500px)]:overflow-visible">
                                     {queue.map((track, trackIndex) => {
                                         const active = trackIndex === index
                                         return (
@@ -581,7 +603,7 @@ export default function PlayerBar({
                         initialRating={Number(rateModal.myReview?.rating) || 0}
                         initialHeadline={rateModal.myReview?.headline || ''}
                         initialComment={rateModal.myReview?.comment || ''}
-                        listenOption={rateModal.myReview ? null : { defaultRelisten: rateModal.listenCount > 0 }}
+                        withListen={!rateModal.myReview}
                         target={{
                             title: rateModal.item.title,
                             sub: [rateModal.item.artist, '곡'].filter(Boolean).join(' · '),

@@ -103,6 +103,50 @@ describe('CommentSection 댓글 작성 실패', () => {
     })
 })
 
+describe('CommentSection 새 댓글 칸 높이', () => {
+    // 줄 수만큼 늘어나는 내용 높이 흉내. 한 줄 36px, 줄마다 26px
+    const mockLines = () => vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+        .mockImplementation(function lines() { return 10 + this.value.split('\n').length * 26 })
+
+    it('한 줄로 시작해 쓰는 만큼 늘어나고, 등록하면 한 줄로 돌아감', async () => {
+        mockLines()
+        api.post.mockResolvedValue({ data: { id: 3, content: '한 줄', username: 'me', userId: 1, createdAt: '2026-12-17T10:00:00' } })
+        const { events } = renderComments()
+        const field = await screen.findByRole('textbox', { name: '댓글' })
+
+        expect(field).toHaveAttribute('rows', '1')
+        expect(field).toHaveStyle({ height: '36px' })
+
+        await events.type(field, '한 줄{Enter}두 줄{Enter}세 줄')
+        expect(field).toHaveStyle({ height: '88px' })
+
+        await events.click(screen.getByRole('button', { name: '등록' }))
+        await waitFor(() => expect(field).toBeEnabled())
+        expect(field).toHaveValue('')
+        expect(field).toHaveStyle({ height: '36px' })
+    })
+
+    it('등록에 실패해 글을 되돌리면 높이도 되돌림', async () => {
+        mockLines()
+        api.post.mockRejectedValue(new Error('Network Error'))
+        const { events } = renderComments()
+        const field = await screen.findByRole('textbox', { name: '댓글' })
+
+        await events.type(field, '한 줄{Enter}두 줄')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        await waitFor(() => expect(field).toHaveValue('한 줄\n두 줄'))
+        expect(field).toHaveStyle({ height: '62px' })
+    })
+
+    it('작게 보이는 등록 단추도 눌리는 높이는 44px', async () => {
+        renderComments()
+
+        // 보이는 36px(h-9)에 위아래 4px씩 가상 요소
+        expect(await screen.findByRole('button', { name: '등록' })).toHaveClass('h-9', 'before:-inset-y-1')
+    })
+})
+
 describe('CommentSection 댓글 없음', () => {
     it.each([
         ['회원에게는 첫 댓글을 권하고', { id: 1, username: 'me' }, '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.'],
@@ -237,5 +281,45 @@ describe('CommentSection 댓글 더 보기 메뉴', () => {
         await rowOf('탈퇴한 회원 댓글')
 
         expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+    })
+})
+
+describe('CommentSection 모양', () => {
+    const renderLines = (props) => {
+        api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
+        return renderWithProviders(<CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes count={2} {...props} />, { user: { id: 1, username: 'me' } })
+    }
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('제목은 화면 읽기에만 두고 회색 상자를 쓰지 않음', async () => {
+        const { container } = renderLines()
+        await screen.findByText(COMMENTS[0].content)
+
+        expect(screen.getByRole('heading', { name: '댓글 2' })).toHaveClass('sr-only')
+        expect(container.querySelector('.mb-tile')).toBeNull()
+    })
+
+    it('등록은 비어 있어도 켜 두고, 누르면 보내는 대신 입력칸으로', async () => {
+        const { events } = renderLines()
+        const submit = screen.getByRole('button', { name: '등록' })
+        expect(submit).toBeEnabled()
+
+        await events.type(screen.getByRole('textbox', { name: '댓글' }), '   ')
+        await events.click(submit)
+
+        expect(api.post).not.toHaveBeenCalled()
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveFocus()
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveValue('')
+    })
+
+    it('titled면 제목이 화면에 보임', async () => {
+        renderLines({ titled: true })
+        await screen.findByText(COMMENTS[0].content)
+
+        expect(screen.getByRole('heading', { name: '댓글 2' })).not.toHaveClass('sr-only')
     })
 })

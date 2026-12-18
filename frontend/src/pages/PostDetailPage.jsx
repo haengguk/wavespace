@@ -1,41 +1,48 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
-import CommentLink from '../components/content/CommentLink'
 import CommentSection from '../components/content/CommentSection'
 import { contentMenuItems } from '../components/content/contentMenu'
-import CopyLinkButton from '../components/content/CopyLinkButton'
-import LikeButton from '../components/content/LikeButton'
+import DetailReactions from '../components/content/DetailReactions'
 import { DeleteConfirm } from '../components/content/OwnerActions'
 import ReportDialog from '../components/content/ReportDialog'
 import UnsavedDialog from '../components/content/UnsavedDialog'
-import SubjectRow from '../components/review/SubjectRow'
-import { Avatar, BackButton, Button, EmptyState, ErrorNotice, OverflowMenu, Skeleton, UserLink, FIELD_CLASS } from '../components/ui'
-import { formatDateTime } from '../utils/formatDate'
+import MusicEmbed from '../components/community/MusicEmbed'
+import { isSameSong, songChange, songFromPost, songSource } from '../components/community/songAttachment'
+import SongAttachButton from '../components/community/SongAttachButton'
+import SongPicker from '../components/community/SongPicker'
+import FollowButton from '../components/follow/FollowButton'
+import SongVideo from '../components/song/SongVideo'
+import { Avatar, BackButton, Button, EmptyState, ErrorNotice, LinkedText, OverflowMenu, Skeleton, UserLink } from '../components/ui'
+import { CANVAS_FIELD_CLASS } from '../components/ui/fieldClass'
+import { openedPointerFocusProps } from '../components/ui/pointerFocus'
+import { isDirectEntry } from '../utils/directEntry'
+import { formatDate, formatDateTime } from '../utils/formatDate'
+import { formatRelativeTime } from '../utils/formatRelativeTime'
+import { firstVideo } from '../utils/links'
 import { logError } from '../utils/logError'
-import { reviewSubject } from '../utils/reviewSubject'
-import { authorName } from '../utils/userName'
+import { WITHDRAWN_NAME, authorName } from '../utils/userName'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 
-// 목록 화면과 달리 사이드바 없이 본문·댓글을 가운데 760px 한 열로
-const PAGE = 'mx-auto max-w-[840px] px-5 pb-8 md:px-10 md:pb-16'
-const FIELD = `${FIELD_CLASS} py-2`
+// 피드와 같은 대화 폭의 가운데 620px 한 열
+const PAGE = 'mx-auto max-w-[660px] px-5 pb-8 md:pb-16'
 
 function PostDetailSkeleton() {
     return (
-        <div className={`${PAGE} pt-2 md:pt-6`} aria-busy="true">
-            <div className="mt-[60px] flex items-center gap-3 md:mt-[68px]">
-                <Skeleton circle width={48} height={48} />
+        <div className={`${PAGE} pt-2 md:pt-4`} aria-busy="true">
+            <div className="mt-[52px] flex items-center gap-3">
+                <Skeleton circle width={40} height={40} />
                 <div>
-                    <Skeleton width={120} height={17} />
-                    <Skeleton width={90} height={14} />
+                    <Skeleton width={120} height={15} />
+                    <Skeleton width={70} height={14} />
                 </div>
             </div>
-            <Skeleton containerClassName="mt-6 block" width="70%" height={36} />
-            <Skeleton containerClassName="mt-4 block" count={4} height={18} />
+            <Skeleton containerClassName="mt-4 block" width="60%" height={20} />
+            <Skeleton containerClassName="mt-3 block" count={3} height={17} />
         </div>
     )
 }
@@ -49,20 +56,27 @@ export default function PostDetailPage() {
 
     const [post, setPost] = useState(null)
     useDocumentTitle(post?.title || '게시글')
+    const [now] = useState(() => Date.now())
     const [loading, setLoading] = useState(true)
     const [loadError, setLoadError] = useState('')
     const hasPostRef = useRef(false)
     const likePendingRef = useRef(false)
     const [isEditingPost, setIsEditingPost] = useState(false)
+    const [editFocusProps, setEditFocusProps] = useState(null)
     const [discardAsk, setDiscardAsk] = useState(false)
     const [editTitle, setEditTitle] = useState('')
     const [editContent, setEditContent] = useState('')
+    // 수정을 시작할 때의 곡과 지금 고른 곡
+    const [attachedSong, setAttachedSong] = useState(null)
+    const [editSong, setEditSong] = useState(null)
+    const [pickerOpen, setPickerOpen] = useState(false)
+    const editContentRef = useRef(null)
     const [postActionLoading, setPostActionLoading] = useState(false)
     const [confirmPostDelete, setConfirmPostDelete] = useState(false)
     const [reporting, setReporting] = useState(false)
     const menuButtonRef = useRef(null)
     const [postError, setPostError] = useState('')
-    const editDirty = isEditingPost && Boolean(post) && (editTitle !== (post.title || '') || editContent !== (post.content || ''))
+    const editDirty = isEditingPost && Boolean(post) && (editTitle !== (post.title || '') || editContent !== (post.content || '') || !isSameSong(attachedSong, editSong))
     const { pending: unsavedPending, confirmLeave, stay } = useUnsavedGuard(editDirty)
 
     const goLogin = () => navigate('/login', { state: { from: location } })
@@ -94,7 +108,7 @@ export default function PostDetailPage() {
         if (likePendingRef.current) return
         likePendingRef.current = true
 
-        const previousPost = { ...post }
+        const previousPost = post
         setPostError('')
         setPost((prev) => ({
             ...prev,
@@ -108,7 +122,8 @@ export default function PostDetailPage() {
         } catch (err) {
             logError(err)
             setPostError(err.response?.data?.message || '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-            setPost(previousPost)
+            // 그 사이 바뀌었을 수 있는 팔로우 여부는 그대로 두고 좋아요만 되돌림
+            setPost((prev) => ({ ...prev, liked: previousPost.liked, likeCount: previousPost.likeCount }))
         } finally {
             likePendingRef.current = false
         }
@@ -118,8 +133,12 @@ export default function PostDetailPage() {
     const startPostEdit = () => {
         setEditTitle(post.title)
         setEditContent(post.content)
+        const song = songFromPost(post)
+        setAttachedSong(song)
+        setEditSong(song)
         setConfirmPostDelete(false)
         setPostError('')
+        setEditFocusProps(openedPointerFocusProps())
         setIsEditingPost(true)
     }
 
@@ -146,6 +165,7 @@ export default function PostDetailPage() {
             const res = await api.put(`/api/board/${postId}`, {
                 title: editTitle.trim(),
                 content: editContent.trim(),
+                ...songChange(attachedSong, editSong),
             })
             setPost(res.data)
             setIsEditingPost(false)
@@ -156,6 +176,15 @@ export default function PostDetailPage() {
         } finally {
             setPostActionLoading(false)
         }
+    }
+
+    const pickEditSong = (picked) => {
+        // 곡 찾기 창이 사라진 뒤에야 바깥 입력칸이 초점을 받음
+        flushSync(() => {
+            setEditSong(picked)
+            setPickerOpen(false)
+        })
+        editContentRef.current?.focus({ preventScroll: true })
     }
 
     const handleDeletePost = async () => {
@@ -173,6 +202,8 @@ export default function PostDetailPage() {
         }
     }
 
+
+    const handleFollowChange = (followedByMe) => setPost((current) => ({ ...current, followedByMe }))
 
     const isPostOwner = Boolean(user?.username && post?.username === user.username)
 
@@ -194,6 +225,12 @@ export default function PostDetailPage() {
         )
     }
 
+    const video = firstVideo(post.content)
+    const relative = formatRelativeTime(post.createdAt, now)
+    // 일주일이 지난 글은 상대 시간도 날짜라, 아래 집계 줄의 날짜와 겹치지 않게 이름만
+    const recent = relative !== formatDate(post.createdAt)
+    const author = authorName(post.username)
+    const canFollow = Boolean(post.userId) && post.username !== WITHDRAWN_NAME
     const menuItems = contentMenuItems({
         user,
         isOwner: isPostOwner,
@@ -203,35 +240,11 @@ export default function PostDetailPage() {
     })
 
     return (
-        <div className={`${PAGE} pt-2 md:pt-6`}>
-            <BackButton label="커뮤니티" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/community'))} />
+        <div className={`${PAGE} pt-2 md:pt-4`}>
+            <BackButton label="커뮤니티" className="!-ml-[22px]" onClick={() => (isDirectEntry(location) ? navigate('/community') : navigate(-1))} />
 
-            <article className="mt-4 md:mt-6">
-                <div className="flex items-center gap-3">
-                    <UserLink decorative userId={post.userId} username={post.username} className="shrink-0 rounded-full">
-                        <Avatar name={authorName(post.username)} path={post.avatarPath} size={48} />
-                    </UserLink>
-                    <div className="min-w-0 flex-1">
-                        <p className="mb-hit-box truncate text-lead font-semibold leading-snug text-mb-text">
-                            <UserLink userId={post.userId} username={post.username} className="mb-hit hover:underline">{authorName(post.username)}</UserLink>
-                        </p>
-                        <p className="mt-0.5 text-sm text-mb-text-2">
-                            <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>
-                        </p>
-                    </div>
-                    {!isEditingPost && <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-mr-3 self-start" />}
-                </div>
-                {confirmPostDelete && (
-                    <DeleteConfirm
-                        itemLabel="게시글"
-                        loading={postActionLoading}
-                        onConfirm={handleDeletePost}
-                        onCancel={() => setConfirmPostDelete(false)}
-                        returnFocusRef={menuButtonRef}
-                        className="-mr-3 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
-                    />
-                )}
-
+            {/* 작성자 → 제목 → 본문 → 본문에 적힌 첫 YouTube 영상 → 첨부 곡 → 날짜·집계 → 선으로 묶은 반응 줄, 바로 아래로 댓글 입력과 댓글 */}
+            <article className={`mt-2 ${isEditingPost ? 'border-b border-mb-border pb-3' : ''}`}>
                 {isEditingPost ? (
                     <form
                         onSubmit={handleUpdatePost}
@@ -241,49 +254,106 @@ export default function PostDetailPage() {
                                 event.currentTarget.requestSubmit()
                             }
                         }}
-                        className="mt-6"
+                        {...editFocusProps}
+                        className="-mx-2"
                     >
-                        <label htmlFor="edit-title" className="block text-title font-semibold">제목</label>
+                        <label htmlFor="edit-title" className="sr-only">제목</label>
                         <input
                             id="edit-title"
                             autoFocus
                             type="text"
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
-                            className={`${FIELD} mt-2`}
+                            placeholder="제목"
+                            className={`${CANVAS_FIELD_CLASS} py-2 text-section font-extrabold tracking-[-0.025em]`}
                             required
                         />
-                        <label htmlFor="edit-content" className="mt-4 block text-title font-semibold">본문</label>
+                        <div aria-hidden="true" className="mx-2 mt-0.5 h-px bg-mb-border" />
+                        <label htmlFor="edit-content" className="sr-only">본문</label>
                         <textarea
+                            ref={editContentRef}
                             id="edit-content"
                             value={editContent}
                             onChange={(e) => setEditContent(e.target.value)}
-                            className={`${FIELD} mt-2 min-h-64 resize-y leading-relaxed`}
+                            placeholder="본문"
+                            className={`${CANVAS_FIELD_CLASS} mt-1 max-h-[60dvh] min-h-40 resize-none py-2 text-base leading-[1.7] [field-sizing:content]`}
                             required
                         />
-                        <ErrorNotice className="mt-2">{postError}</ErrorNotice>
-                        <div className="mt-4 flex justify-end gap-2">
-                            <Button variant="secondary" onClick={cancelPostEdit} disabled={postActionLoading}>취소</Button>
-                            <Button type="submit" loading={postActionLoading} disabled={!editTitle.trim() || !editContent.trim()}>
-                                {postActionLoading ? '저장 중' : '변경 저장'}
-                            </Button>
+                        {editSong && (
+                            <MusicEmbed
+                                source={songSource(editSong)}
+                                onRemove={() => { setEditSong(null); editContentRef.current?.focus({ preventScroll: true }) }}
+                                className="mx-2 mt-2"
+                            />
+                        )}
+                        <ErrorNotice className="mx-2 mt-2">{postError}</ErrorNotice>
+                        <div className="mt-3 flex items-center justify-between gap-2 px-2 pb-1">
+                            <SongAttachButton song={editSong} onClick={() => setPickerOpen(true)} />
+                            <div className="flex items-center gap-1.5">
+                                <Button variant="ghost" size="sm" onClick={cancelPostEdit} disabled={postActionLoading}>취소</Button>
+                                <Button type="submit" size="sm" loading={postActionLoading} disabled={!editTitle.trim() || !editContent.trim()} className="px-4">
+                                    {postActionLoading ? '저장 중' : '저장'}
+                                </Button>
+                            </div>
                         </div>
                     </form>
                 ) : (
                     <>
-                        <h1 className="mt-6 text-headline font-bold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:text-display-md">{post.title}</h1>
-                        <p className="mt-4 max-w-[68ch] whitespace-pre-wrap text-lead leading-[1.75] text-mb-text [overflow-wrap:anywhere]">{post.content}</p>
-                        {post.songTitle && (
-                            <SubjectRow source={post} subject={reviewSubject(post)} linkState={{ backLabel: '게시글' }} className="mt-8" />
-                        )}
-
-                        <div className="mt-8 border-y border-mb-border py-2">
-                            <div className="-ml-2 flex flex-wrap items-center gap-1">
-                                <LikeButton label="게시글 좋아요" count={post.likeCount} liked={post.liked} onClick={handlePostLike} />
-                                <CommentLink to="#comments" replace count={post.commentCount} />
-                                <CopyLinkButton />
+                        <div className="flex items-center gap-3">
+                            <UserLink decorative userId={post.userId} username={post.username} className="shrink-0 rounded-full">
+                                <Avatar name={author} path={post.avatarPath} size={40} />
+                            </UserLink>
+                            <div className="min-w-0 flex-1">
+                                <p className="text-body leading-tight [overflow-wrap:anywhere]">
+                                    <UserLink userId={post.userId} username={post.username} className="mb-hit font-bold text-mb-text hover:underline">{author}</UserLink>
+                                </p>
+                                {recent && (
+                                    <p className="mt-0.5 text-sm leading-tight text-mb-text-2">
+                                        <time dateTime={post.createdAt}>{relative}</time>
+                                    </p>
+                                )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                                {canFollow && (
+                                    <FollowButton
+                                        userId={post.userId}
+                                        username={post.username}
+                                        avatarPath={post.avatarPath}
+                                        followed={Boolean(post.followedByMe)}
+                                        onChange={handleFollowChange}
+                                        emphasis="line"
+                                        size="sm"
+                                        className="!min-w-[72px]"
+                                    />
+                                )}
+                                <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-1 -mr-3" />
                             </div>
                         </div>
+                        {confirmPostDelete && (
+                            <DeleteConfirm
+                                itemLabel="게시글"
+                                loading={postActionLoading}
+                                onConfirm={handleDeletePost}
+                                onCancel={() => setConfirmPostDelete(false)}
+                                returnFocusRef={menuButtonRef}
+                                className="-mr-3 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+                            />
+                        )}
+
+                        {post.title && <h1 className="mt-4 text-section font-extrabold leading-[1.35] tracking-[-0.025em] text-mb-text [overflow-wrap:anywhere]">{post.title}</h1>}
+                        <p className={`${post.title ? 'mt-1.5' : 'mt-4'} whitespace-pre-wrap text-base leading-[1.7] text-mb-text [overflow-wrap:anywhere]`}><LinkedText text={post.content} /></p>
+                        {video && <SongVideo key={video.id} videoId={video.id} start={video.start} title={post.title} className="mt-4 !rounded-[14px]" />}
+                        {post.songTitle && <MusicEmbed source={post} size="lg" backLabel="게시글" className="mt-4" />}
+
+                        <DetailReactions
+                            likeLabel="게시글 좋아요"
+                            likeCount={post.likeCount}
+                            liked={post.liked}
+                            onLike={handlePostLike}
+                            commentCount={post.commentCount}
+                            meta={<time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>}
+                            className="mt-4"
+                        />
                         <ErrorNotice className="mt-2">{postError}</ErrorNotice>
                     </>
                 )}
@@ -294,16 +364,17 @@ export default function PostDetailPage() {
                 baseUrl={`/api/board/${postId}`}
                 reportType="POST_COMMENT"
                 withLikes
+                placeholder={canFollow && !isPostOwner ? `${author}님에게 댓글 남기기` : undefined}
                 count={post.commentCount}
                 onChanged={fetchPost}
-                className="mt-12"
             />
+            {pickerOpen && <SongPicker song={editSong} onPick={pickEditSong} onClose={() => setPickerOpen(false)} />}
             {reporting && <ReportDialog targetType="POST" targetId={post.id} onClose={() => setReporting(false)} />}
             {unsavedPending && <UnsavedDialog onStay={stay} onLeave={confirmLeave} />}
             {discardAsk && (
                 <UnsavedDialog
                     title="고친 내용을 버리시겠습니까?"
-                    description="지금 취소하면 이 글에서 고친 제목과 내용이 사라집니다."
+                    description="지금 취소하면 이 글에서 고친 내용이 사라집니다."
                     leaveLabel="고친 내용 버리기"
                     stayLabel="계속 수정"
                     onStay={() => setDiscardAsk(false)}

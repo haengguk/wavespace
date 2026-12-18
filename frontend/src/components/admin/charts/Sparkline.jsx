@@ -76,7 +76,7 @@ function Line({ values, height, last }) {
     )
 }
 
-// 방향만 보이는 작은 추이. 축·눈금 없음, 마지막 칸만 강조색, 그 전은 회색.
+// 방향만 보이는 작은 추이. 축·눈금 없음, 마지막 칸만 강조색, 그 전은 청회색.
 // 하루 0~3건이 대부분이라 기본은 막대(선은 없는 흐름을 그려 냄). 선은 값이 이어지는 지표(걸린 시간·평균 평점)에만.
 // values: 숫자 또는 null(기록 전, 빈칸). label이 있으면 그림 하나로 읽히고 없으면 장식으로 숨김
 export default function Sparkline({ values, variant = 'bar', height = 28, label, className = '' }) {

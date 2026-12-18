@@ -7,11 +7,11 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 // 줄마다 따로 재면 막대 시작이 어긋나므로 목록 하나의 격자를 줄들이 subgrid로 나눠 씀
 export const LIST_COLUMNS = 'grid grid-cols-[fit-content(7.5rem)_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[fit-content(10rem)_minmax(0,1fr)_auto]'
 
-// 채움은 상태를 따름(보통 검정 → 경고 → 위험). 트랙은 같은 회색 계열 한 단계 진한 칸(--mb-viz-track)
+// 채움은 상태를 따름(보통 강조색 → 경고 → 위험). 트랙은 옅은 청회색(--mb-viz-track)
 const STATUS = {
     ok: { fill: 'var(--mb-accent)', Icon: null },
     warn: { fill: 'var(--mb-viz-warn)', Icon: TriangleAlert },
-    danger: { fill: 'var(--mb-danger)', Icon: OctagonAlert },
+    danger: { fill: 'var(--mb-viz-danger)', Icon: OctagonAlert },
 }
 
 // 상태는 색만으로 두지 않고 아이콘과 글자를 함께

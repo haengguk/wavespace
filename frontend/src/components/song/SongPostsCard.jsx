@@ -58,7 +58,7 @@ export default function SongPostsCard({ songId, song, className = '' }) {
                 <ul className="-my-2 divide-y divide-mb-border">
                     {posts.map((post) => (
                         <li key={post.id}>
-                            <Link to={`/board/${post.id}`} className="block rounded py-2 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+                            <Link to={`/board/${post.id}`} className="-mx-2 block rounded-[10px] px-2 py-2 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                                 <span className="block truncate text-title font-semibold text-mb-text">{post.title}</span>
                                 <span className="block truncate text-sm text-mb-text-2">
                                     {authorName(post.username)} · {formatDate(post.createdAt)}

@@ -1,0 +1,182 @@
+/* 관리자 콘솔(/admin/*) 전용 가독성 예외. 조각 CSS라 관리 화면을 떠난 뒤에도 문서에 남으므로 모든 규칙은 .mb-admin-theme 안에서만 적용 */
+.mb-admin-theme {
+  /* 표면: 옅은 회색 바탕 위 흰 카드. .mb-tile이 안쪽 면·구분선을 fill 단계에서 가져가므로 단계 값만 교체 */
+  --mb-bg: #f3f4f6;
+  --mb-surface-2: #e6e8ee;
+  --mb-surface-3: #d8dce5;
+  --mb-border: #d4d8e0;
+  --mb-fill: #ffffff;
+  --mb-fill-strong: #f4f5f7;
+  --mb-fill-deep: #e5e7eb;
+  --mb-adm-line: #d4d8e0;
+  --mb-adm-control-line: #c9cfd9;
+
+  --mb-text-2: #575760;
+  --mb-accent: #1d4ed8;
+  --mb-accent-hover: #1e40af;
+  --mb-accent-text: #1d4ed8;
+  --mb-accent-ink: #ffffff;
+  --mb-accent-soft: #eff6ff;
+
+  /* 글자용 빨강. 막대·점은 --mb-viz-danger, 흰 글자를 얹는 진한 면은 --mb-adm-danger-solid */
+  --mb-danger: #b91c1c;
+  --mb-adm-danger-solid: #c62828;
+  --mb-adm-good-text: #047857;
+  --mb-adm-warn-text: #92400e;
+
+  /* 차트. 범주 5색(--mb-viz-1~5)은 index.css 값 그대로 */
+  --mb-viz-ok: #059669;
+  --mb-viz-warn: var(--mb-amber-edge);
+  --mb-viz-danger: #dc2626;
+  --mb-viz-down: #dc2626;
+  --mb-viz-base: #64748b;
+  --mb-viz-muted: #7b8798;
+  --mb-viz-track: #e2e8f0;
+  --mb-viz-grid: #e2e5ec;
+  --mb-viz-zero: #94a3b8;
+
+  /* 농도 램프(재방문 표·히트맵). 단계마다 글자색을 짝지어 모두 6.7:1 이상 */
+  --mb-heat-0: #f1f5f9;
+  --mb-heat-0-ink: #52525b;
+  --mb-heat-1: #dbeafe;
+  --mb-heat-1-ink: #1e3a8a;
+  --mb-heat-2: #bfdbfe;
+  --mb-heat-2-ink: #1e3a8a;
+  --mb-heat-3: #60a5fa;
+  --mb-heat-3-ink: #0f172a;
+  --mb-heat-4: #1d4ed8;
+  --mb-heat-4-ink: #ffffff;
+}
+
+.mb-admin-theme .mb-tile {
+  border: 1px solid var(--mb-adm-line);
+  border-radius: 14px;
+}
+
+/* 확인 창은 index.css의 흰 면 리셋이 --mb-fill을 다시 읽음. 흰 카드 값이 새어 들어가면 안쪽 회색 면이 사라지므로 원래 단계로 되돌리고,
+   강조색과 보조 글자만 콘솔 값 유지 */
+.mb-admin-theme :is(.mb-dialog, .mb-float) {
+  --mb-fill: #f5f5f7;
+  --mb-fill-strong: #e8e8ed;
+  --mb-fill-deep: #dcdce1;
+  --mb-text-2: #575760;
+  --mb-accent: #1d4ed8;
+  --mb-accent-hover: #1e40af;
+  --mb-accent-text: #1d4ed8;
+}
+
+/* 카드 안 중첩 박스(신고 내용·최근 실행)와 펼친 행 패널 */
+.mb-admin-theme .mb-admin-nest {
+  --mb-border: #e5e7eb;
+  border: 1px solid #e2e5ec;
+  background-color: #f7f7f9;
+}
+.mb-admin-theme .mb-admin-panel {
+  --mb-fill: #fafbfc;
+  border-top: 1px solid #e5e7eb;
+  background-color: var(--mb-fill);
+}
+
+/* 지표 칸 묶음. 칸 사이 선은 바탕색이 아니라 칸마다 그려, 큰 글자에서 줄바꿈된 빈칸이 회색 덩어리로 남지 않게 함 */
+.mb-admin-theme .mb-admin-kpis {
+  --mb-border: #e5e7eb;
+  --mb-surface-2: var(--mb-fill-strong);
+  border: 1px solid var(--mb-adm-line);
+  border-radius: 14px;
+  background-color: var(--mb-fill);
+}
+.mb-admin-theme .mb-admin-kpis > * { box-shadow: 0 0 0 1px var(--mb-adm-line); }
+/* 묶음 모서리 칸에서도 파란 테두리가 잘리지 않게 묶음 안쪽과 같은 반경 */
+.mb-admin-theme .mb-admin-kpis > [data-selected] {
+  --mb-fill: #eff6ff;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px var(--mb-adm-line), inset 0 0 0 1.5px var(--mb-accent);
+}
+@media (hover: hover) {
+  .mb-admin-theme .mb-admin-kpis > button:not([data-selected]):hover { --mb-fill: #f8fafc; }
+}
+
+/* 확인할 일. 빨간 테두리 카드 안에서 구분선·hover도 같은 색조 */
+.mb-admin-theme .mb-admin-attention {
+  --mb-border: #fee2e2;
+  --mb-surface-2: #fef2f2;
+  border-color: #fecaca;
+}
+
+/* 상태 배지. 바탕·테두리·글자·점이 한 벌이고 뜻은 늘 글자가 함께 전함 */
+.mb-admin-theme .mb-admin-chip {
+  --chip-dot: #7b8798;
+  border: 1px solid #d4d8e0;
+  background-color: #f1f2f5;
+  color: #52525b;
+}
+.mb-admin-theme .mb-admin-chip[data-tone='info'] {
+  --chip-dot: #1d4ed8;
+  border-color: #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e40af;
+}
+.mb-admin-theme .mb-admin-chip[data-tone='ok'] {
+  --chip-dot: #059669;
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+.mb-admin-theme .mb-admin-chip[data-tone='warn'] {
+  --chip-dot: #b57600;
+  border-color: #fcd34d;
+  background-color: #fffbeb;
+  color: #92400e;
+}
+.mb-admin-theme .mb-admin-chip[data-tone='danger'] {
+  --chip-dot: #dc2626;
+  border-color: #fecaca;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+.mb-admin-theme .mb-admin-chip-dot { background-color: var(--chip-dot); }
+
+/* 상단 막대의 알림 배지와 같은 부품이지만 콘솔 탭에서는 처리 대기를 빨강으로 */
+.mb-admin-theme .mb-admin-count {
+  background-color: var(--mb-adm-danger-solid);
+  color: #ffffff;
+}
+
+/* 정지 중 안내 */
+.mb-admin-theme .mb-admin-alert {
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  background-color: #fef2f2;
+  color: #991b1b;
+}
+
+/* 공용 컨트롤(components/ui)은 일반 화면과 함께 쓰므로 여기서만 덮어씀. 선택자가 공용 컴포넌트의 클래스에 기대므로 adminTheme.test.jsx가 어긋남을 잡음 */
+.mb-admin-theme .mb-tap.rounded-full.bg-mb-surface-2 {
+  border: 1px solid var(--mb-adm-control-line);
+  background-color: #ffffff;
+}
+.mb-admin-theme .mb-tap.rounded-full.bg-mb-surface-2.text-mb-danger {
+  border-color: #fca5a5;
+  background-color: #fef2f2;
+}
+@media (hover: hover) {
+  .mb-admin-theme .mb-tap.rounded-full.bg-mb-surface-2:hover:not(:disabled) { background-color: #f3f4f6; }
+  .mb-admin-theme .mb-tap.rounded-full.bg-mb-surface-2.text-mb-danger:hover:not(:disabled) {
+    background-color: #fee2e2;
+    color: #991b1b;
+  }
+}
+
+/* 분할 선택 트랙. 바탕 위에서는 --mb-surface-2, 카드와 확인 창 안에서는 한 단계 옅게 */
+.mb-admin-theme :is([role='radiogroup'].bg-mb-surface-2, .mb-admin-seg) { border: 1px solid var(--mb-adm-line); }
+.mb-admin-theme :is(.mb-tile, .mb-dialog) :is([role='radiogroup'].bg-mb-surface-2, .mb-admin-seg) { background-color: #eceef2; }
+
+.mb-admin-theme form[role='search'] input[type='search'] {
+  border: 1px solid var(--mb-adm-control-line);
+  background-color: #ffffff;
+}
+
+/* 스켈레톤은 놓인 면마다 1.2:1 안팎으로 보이게 */
+.mb-admin-theme .react-loading-skeleton { background-color: #dadee6; }
+.mb-admin-theme :is(.mb-tile, .mb-admin-kpis) .react-loading-skeleton { background-color: #e5e7eb; }
+.mb-admin-theme .mb-admin-nest .react-loading-skeleton { background-color: #dce1e9; }

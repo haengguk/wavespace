@@ -38,7 +38,7 @@ class AppleSubgenreTests {
 
     @ParameterizedTest
     @CsvSource({"Korean Rock,KOREAN_ROCK", "한국 록,KOREAN_ROCK", "korean indie,KOREAN_INDIE", "인디 록,INDIE_ROCK",
-            "Funk,FUNK", "Punk,PUNK", "K-Pop,K_POP", "공연장 록,ARENA_ROCK"})
+            "Funk,FUNK", "Punk,PUNK", "K-Pop,K_POP", "J-Pop,J_POP", "공연장 록,ARENA_ROCK"})
     void 곡의_장르_이름은_두_스토어_표기로_하위_장르를_찾는다(String genre, AppleSubgenre expected) {
         assertThat(AppleSubgenre.findByItunesName(genre)).contains(expected);
     }

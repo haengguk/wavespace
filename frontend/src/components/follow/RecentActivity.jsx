@@ -12,11 +12,11 @@ const MOBILE_LIMIT = 10
 const LIST_LAYOUT = PROFILE_ACTIVITY_LIST
 const TILE_ITEM_CLASS = 'w-[132px] shrink-0 snap-start sm:w-auto sm:min-w-0 sm:shrink'
 
-// 곡은 "제목, 아티스트", 앨범·아티스트는 종류를 앞에 붙여 읽음
+// 곡은 "제목, 아티스트", 앨범은 종류를 앞에 붙여 "앨범 제목, 아티스트", 아티스트는 종류와 이름만 읽음
 function subjectLabel(subject) {
-    if (subject.kind === 'ALBUM') return `앨범 ${subject.title}`
     if (subject.kind === 'ARTIST') return `아티스트 ${subject.title}`
-    return `${subject.title ?? '곡'}${subject.sub ? `, ${subject.sub}` : ''}`
+    const title = subject.kind === 'ALBUM' ? `앨범 ${subject.title}` : subject.title ?? '곡'
+    return [title, subject.artist?.name].filter(Boolean).join(', ')
 }
 
 // 격자의 4열(sm)·5열(md)·4열(lg)·6열(xl)을 넘는 칸 숨김

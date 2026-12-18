@@ -33,6 +33,18 @@ describe('AdminLayout', () => {
         expect(screen.getAllByRole('link').map((link) => link.textContent).slice(0, 5)).toEqual(['개요', '디깅', '콘텐츠', '카탈로그', '신고'])
     })
 
+    it('콘솔 전체를 관리자 색 범위로 감싸고, 구분선은 대시보드와 운영 탭 사이 하나이며 낭독기에는 숨김', () => {
+        const { container } = renderAt('/admin')
+        const nav = screen.getByRole('navigation', { name: '관리 메뉴' })
+
+        expect(nav.parentElement).toHaveClass('mb-admin-theme', 'min-h-dvh')
+        expect(nav.parentElement).toContainElement(screen.getByText('개요 본문'))
+        const dividers = container.querySelectorAll('li[aria-hidden="true"]')
+        expect(dividers).toHaveLength(1)
+        expect(dividers[0].previousElementSibling).toHaveTextContent('카탈로그')
+        expect(dividers[0].nextElementSibling).toHaveTextContent('신고')
+    })
+
     it('신고 배지처럼 늦게 들어온 칸에 밀려 지금 탭이 가려지면 다시 보이게 넘김', () => {
         const callbacks = []
         vi.stubGlobal('ResizeObserver', class {

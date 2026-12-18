@@ -285,7 +285,7 @@ function App() {
                 </ProtectedRoute>
               )}
             />
-            <Route path="/board/:postId" element={<NumericRoute param="postId"><PostDetailPage /></NumericRoute>} />
+            <Route path="/board/:postId" element={<NumericRoute param="postId" remount><PostDetailPage /></NumericRoute>} />
 
             <Route
               path="/profile"

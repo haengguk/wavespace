@@ -51,7 +51,7 @@ describe('PlayerBar 모바일 시트 평가', () => {
         api.get.mockRejectedValue(Object.assign(new Error('server'), { response: { status: 500 } }))
         const { events } = renderBar()
 
-        await events.click(screen.getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(screen.getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         const sheet = screen.getByRole('dialog')
         await events.click(within(sheet).getByRole('button', { name: '이 곡 평가하기' }))
 
@@ -64,7 +64,7 @@ describe('PlayerBar 모바일 시트 평가', () => {
         api.get.mockRejectedValue(Object.assign(new Error('not found'), { response: { status: 404 } }))
         const { events } = renderBar()
 
-        await events.click(screen.getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(screen.getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         await events.click(within(screen.getByRole('dialog')).getByRole('button', { name: '이 곡 평가하기' }))
 
         expect(await screen.findByRole('heading', { name: '평가 남기기' })).toBeInTheDocument()
@@ -123,9 +123,65 @@ describe('PlayerBar 단추 이름표와 오류', () => {
         expect(alert).toHaveClass('sr-only')
         // 이름이 정해진 단추 안의 글자는 낭독기에 전해지지 않아 알림은 단추 밖
         expect(alert.closest('button')).toBeNull()
+        // 문구가 들어갈 폭이 없는 낮은 화면에서 커버 자리에 대신 보이는 아이콘
+        expect(bar.querySelector('.mb-player-alert')).toHaveClass('hidden', 'text-mb-danger')
 
-        await events.click(within(bar).getByRole('button', { name: '첫 곡 플레이어 펼치기' }))
+        await events.click(within(bar).getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
         expect(within(screen.getByRole('dialog')).getByText(error)).toBeVisible()
+    })
+
+    it('축소 막대의 단추는 낮은 화면에서 칸을 줄이는 규칙(index.css)이 찾는 표식을 가짐', () => {
+        const { container } = renderBar({ hasNext: true })
+        const row = container.querySelector('.mb-player-row')
+        // 어두운 유리에서는 단추가 흰색이 되므로 아이콘 색도 단추 짝을 따름
+        expect(within(row).getByRole('button', { name: '일시정지' })).toHaveClass('mb-player-toggle', 'bg-mb-accent', 'text-mb-accent-ink')
+        expect(within(row).getByRole('button', { name: '다음 곡' })).toHaveClass('mb-player-next')
+        expect(within(row).getByRole('button', { name: '미리듣기 닫기' })).toHaveClass('mb-player-close')
+        expect(row.querySelector('.mb-player-info')).toHaveTextContent('첫 곡')
+        expect(row.querySelector('.mb-player-alert')).toBeNull()
+    })
+})
+
+describe('PlayerBar 소리를 기다리는 동안', () => {
+    it('재생 단추는 이름과 크기를 유지한 채 아이콘 자리만 회전 원으로 바꿈', () => {
+        const { container } = renderBar({ buffering: true })
+
+        const buttons = screen.getAllByRole('button', { name: '일시정지' })
+        expect(buttons).toHaveLength(2)
+        buttons.forEach((button) => {
+            const icon = button.querySelector('svg')
+            expect(icon).toHaveClass('lucide-loader-circle', 'h-5', 'w-5', 'animate-spin', 'motion-reduce:!animate-none')
+            expect(button.querySelector('.lucide-pause')).toBeNull()
+        })
+        expect(buttons[0]).toHaveClass('h-11', 'w-11')
+        expect(container.querySelector('[role="status"]')).toBeEmptyDOMElement()
+    })
+
+    it('멈춘 곡은 회전 원 대신 재생 아이콘', () => {
+        renderBar({ playing: false, buffering: true })
+        screen.getAllByRole('button', { name: '재생' }).forEach((button) => {
+            expect(button.querySelector('.lucide-play')).not.toBeNull()
+            expect(button.querySelector('.animate-spin')).toBeNull()
+        })
+    })
+
+    it('오래 걸리면 축소·펼친 플레이어의 아티스트 자리에 보이고, 낭독은 열린 쪽의 알림 자리 하나가 맡음', async () => {
+        const { events } = renderBar({ buffering: true, slow: true })
+        const bar = screen.getByRole('region', { name: '미리듣기 플레이어' })
+        expect(within(bar).queryByText('가수')).toBeNull()
+        expect(within(bar).getByRole('status')).toHaveTextContent('불러오는 중입니다')
+
+        await events.click(within(bar).getByRole('button', { name: '첫 곡 가수, 플레이어 펼치기' }))
+        const sheet = screen.getByRole('dialog')
+        expect(within(sheet).queryByText('가수')).toBeNull()
+        expect(within(sheet).getByRole('status')).toHaveTextContent('불러오는 중입니다')
+        expect(within(sheet).getByRole('button', { name: '일시정지' }).querySelector('.animate-spin')).not.toBeNull()
+    })
+
+    it('오류가 나면 기다리는 문구보다 오류를 보임', () => {
+        renderBar({ slow: true, error: '이 곡의 미리듣기를 불러오지 못했습니다.' })
+        expect(screen.queryByText('불러오는 중입니다')).toBeNull()
+        expect(screen.getByText('재생하지 못했습니다')).toBeInTheDocument()
     })
 })
 

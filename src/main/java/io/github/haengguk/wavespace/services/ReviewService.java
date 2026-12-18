@@ -25,7 +25,7 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ActivityRepository;
 import io.github.haengguk.wavespace.repositories.AlbumRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
-import io.github.haengguk.wavespace.repositories.ListenStats;
+import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository;
 import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository.ReviewBrowseFilter;
 import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository.TrendingWindow;
@@ -90,6 +90,7 @@ public class ReviewService {
     private final ReviewTrendingProperties trendingProperties;
     private final ArtistMediaResolver artistMedia;
     private final ArtistDigTrackOnDemandService digTrackOnDemand;
+    private final FollowRepository followRepository;
 
     public ReviewService(ReviewRepository reviewRepository, SongService songService,
             ReviewLikeRepository reviewLikeRepository, TransactionTemplate transactionTemplate,
@@ -98,7 +99,7 @@ public class ReviewService {
             ListenService listenService, ReviewBrowseRepository reviewBrowseRepository,
             ArtistRepository artistRepository, ItunesArtistResolver artistResolver, Clock clock,
             ReviewTrendingProperties trendingProperties, ArtistMediaResolver artistMedia,
-            ArtistDigTrackOnDemandService digTrackOnDemand) {
+            ArtistDigTrackOnDemandService digTrackOnDemand, FollowRepository followRepository) {
         this.reviewRepository = reviewRepository;
         this.songService = songService;
         this.albumService = albumService;
@@ -116,6 +117,7 @@ public class ReviewService {
         this.trendingProperties = trendingProperties;
         this.artistMedia = artistMedia;
         this.digTrackOnDemand = digTrackOnDemand;
+        this.followRepository = followRepository;
     }
 
     // 곡 조회·생성(외부 호출 포함)은 트랜잭션 밖에서 끝내고, 리뷰 저장만 하나의 트랜잭션으로 묶는다.
@@ -254,12 +256,12 @@ public class ReviewService {
     }
 
 
-    // 삭제된 리뷰는 없는 리뷰와 같게 404. 로그인한 경우에만 좋아요 여부 조회
+    // 삭제된 리뷰는 없는 리뷰와 같게 404. 로그인한 경우에만 좋아요·작성자 팔로우 여부 조회
     public ReviewDetailResponseDto getReviewDetail(Long id, Long viewerId) {
         Review review = reviewRepository.findDetailByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 리뷰가 없습니다."));
         boolean liked = findLikedReviewIds(viewerId, List.of(review)).contains(id);
-        return ReviewDetailResponseDto.from(review, liked, listeningOf(review), artistStatsOf(review),
+        return ReviewDetailResponseDto.from(review, liked, isFollowedBy(viewerId, review.getUser()), artistStatsOf(review),
                 artistMedia.image(review.getArtist()), artistMedia.banner(review.getArtist()));
     }
 
@@ -280,20 +282,10 @@ public class ReviewService {
         return average == null ? 0.0 : Math.round(average * 10.0) / 10.0;
     }
 
-    // 작성자가 이 대상을 들은 기록. 없으면 null
-    private ReviewDetailResponseDto.Listening listeningOf(Review review) {
-        if (review.getUser() == null) {
-            return null;
-        }
-        Long authorId = review.getUser().getId();
-        ListenStats stats = switch (review.getSubjectType()) {
-            case ALBUM -> listenService.statsOfAlbum(authorId, review.getAlbum().getId());
-            case SONG -> listenService.statsOfSong(authorId, review.getSong().getId());
-            // 아티스트는 들은 기록 대상이 아님
-            case ARTIST -> null;
-        };
-        return stats == null || stats.countOrZero() == 0 ? null
-                : new ReviewDetailResponseDto.Listening(stats.countOrZero(), stats.lastListenedOn());
+    // 본인과 탈퇴 회원은 팔로우 대상이 아니라 조회하지 않음
+    private boolean isFollowedBy(Long viewerId, User author) {
+        return viewerId != null && author != null && !author.isWithdrawn() && !viewerId.equals(author.getId())
+                && followRepository.existsByFollowerIdAndFolloweeId(viewerId, author.getId());
     }
 
     // rating이 있으면 그 별점 리뷰만, hasText면 글 있는 리뷰만 같은 정렬로. 크기가 1보다 작으면 기본값, 상한 초과는 상한으로 맞춤
@@ -423,15 +415,22 @@ public class ReviewService {
                 distribution.average(), distribution.buckets(), myReview);
     }
 
-    // 정렬은 popular(좋아요 → 댓글 → 최신) 또는 recent. 마지막 id로 페이지 사이 순서 고정.
+    // 정렬은 popular(좋아요 → 댓글 → 최신) 또는 recent. 마지막 id로 페이지 사이 순서 고정. rating이 있으면 그 별점만.
     // 별점만 남긴 평가는 빈 카드가 되므로 hasText 지정과 관계없이 늘 글 있는 리뷰만
-    public Page<ReviewResponseDto> getReviewsByArtist(Long itunesArtistId, String sort, int page, int size,
-            Long viewerId) {
+    public Page<ReviewResponseDto> getReviewsByArtist(Long itunesArtistId, String sort, BigDecimal rating, int page,
+            int size, Long viewerId) {
+        Byte ratingHalf = ratingHalfFilter(rating);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_ARTIST_REVIEW_PAGE_SIZE),
                 artistReviewSort(sort));
         return artistRepository.findByItunesArtistId(itunesArtistId)
-                .map(artist -> withLiked(reviewRepository.findWrittenByArtistId(artist.getId(), pageable), viewerId))
+                .map(artist -> withLiked(findArtistReviews(artist.getId(), ratingHalf, pageable), viewerId))
                 .orElseGet(() -> new PageImpl<>(List.of(), pageable, 0));
+    }
+
+    private Page<Review> findArtistReviews(Long artistId, Byte ratingHalf, Pageable pageable) {
+        return ratingHalf == null
+                ? reviewRepository.findWrittenByArtistId(artistId, pageable)
+                : reviewRepository.findWrittenByArtistIdAndRatingHalf(artistId, ratingHalf, pageable);
     }
 
     private Sort artistReviewSort(String sort) {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -43,6 +43,23 @@ describe('RatingInput', () => {
         expect(onChange).toHaveBeenLastCalledWith(3.5)
         await user.keyboard('{ArrowLeft}{ArrowLeft}')
         expect(onChange).toHaveBeenLastCalledWith(2.5)
+    })
+
+    it.each([
+        ['touch', [3.5]],
+        ['pen', [3.5]],
+        ['mouse', []],
+    ])('%s로 좌우로 밀었다 떼면 %j를 알림', (pointerType, picked) => {
+        const onChange = vi.fn()
+        render(<Controlled onChange={onChange} />)
+        const group = screen.getByRole('radiogroup', { name: '별점' })
+        vi.spyOn(group, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 240 })
+
+        fireEvent.pointerDown(group, { pointerType, pointerId: 1, clientX: 20, clientY: 10 })
+        fireEvent.pointerMove(group, { pointerType, pointerId: 1, clientX: 160, clientY: 10 })
+        fireEvent.pointerUp(group, { pointerType, pointerId: 1, clientX: 160, clientY: 10 })
+
+        expect(onChange.mock.calls.map(([rating]) => rating)).toEqual(picked)
     })
 
     it('정수 입력은 별 하나가 라디오 하나', () => {

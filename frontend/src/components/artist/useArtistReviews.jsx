@@ -7,23 +7,24 @@ import { useApiData } from '../../hooks/useApiData'
 import { usePagedList } from '../../hooks/usePagedList'
 import useResumeRating from '../../hooks/useResumeRating'
 import { logError } from '../../utils/logError'
+import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import { undoQuickRating } from '../../utils/quickRatingUndo'
 import { formatRating } from '../../utils/rating'
 import { rateLoginState } from '../../utils/resumeRating'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
-import { ReviewCard, ReviewDialog } from '../ui'
+import { ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
     { key: 'recent', label: '최신순' },
     { key: 'popular', label: '인기순' },
 ]
-const PREVIEW_COUNT = 2
+const PREVIEW_COUNT = 5
 const PAGE_SIZE = 10
 
 // 아티스트 직접 평가의 요약·목록·작성 흐름. 머리 숫자, 홈 미리보기, 리뷰 탭이 같은 상태를 공유.
-// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기
-export function useArtistReviews(artistName, artistId, artistImage = null) {
+// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기. ratingFilter는 리뷰 탭 목록에만 걸고 홈의 인기 리뷰는 그대로
+export function useArtistReviews(artistName, artistId, artistImage = null, ratingFilter = null) {
     const { user } = useAuth()
     const toast = useToast()
     const navigate = useNavigate()
@@ -34,10 +35,13 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
     const ratings = useApiData(base ? `${base}/ratings?${query}` : null)
     const [sort, setSort] = useState('recent')
     const popular = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=popular` : null, PREVIEW_COUNT)
-    const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}` : null, PAGE_SIZE)
+    // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
+    const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
+    const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}${ratingQuery}` : null, PAGE_SIZE)
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
+    const likePendingRef = useRef(false)
     const [actionError, setActionError] = useState(null)
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
@@ -52,17 +56,21 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         ? '로그인하고 평가하기'
         : myReview ? '내 평가 수정' : reviewCount === 0 ? '첫 평가 남기기' : '평가하기'
 
-    // 로그인 후 이 아티스트 화면으로 복귀
-    const requireLogin = () => navigate('/login', { state: { from: location } })
+    // 로그인 후 이 아티스트 화면으로 복귀. 로그인하면 기록이 하나 늘어 한 칸 뒤가 첫 화면이 아니게 되므로 fromDetail은 빼고 넘김
+    const loginReturn = location.state?.fromDetail ? { ...location, state: null } : location
+    const loginSubject = { title: artistName, photo: artistImage, shape: 'round' }
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
-    const requireRateLogin = (rating) => navigate('/login', {
-        state: rateLoginState(location, { title: artistName, photo: artistImage, shape: 'round' }, rating),
-    })
+    const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
+
+    // 더 보기로 읽은 범위를 유지한 채 다시 받음
+    const refreshReviews = () => {
+        popular.refresh()
+        list.refresh()
+    }
 
     const refreshAll = () => {
         ratings.retry()
-        popular.reload()
-        list.reload()
+        refreshReviews()
     }
 
     // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
@@ -199,35 +207,35 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
 
     const handleToggleLike = async (reviewId) => {
         if (!user) {
-            requireLogin()
+            navigate('/login', { state: loginPromptState(loginReturn, loginSubject, loginMessage.like('이 리뷰')) })
             return
         }
+        if (likePendingRef.current) return
+        likePendingRef.current = true
         setActionError(null)
         try {
             await api.post(`/api/reviews/${reviewId}/like`)
-            popular.reload()
-            list.reload()
+            refreshReviews()
+            // 맨 앞에 고정된 내 리뷰는 목록이 아니라 평점 요약에서 옴
+            if (reviewId === myReview?.id) ratings.retry()
         } catch (error) {
             logError('Review like failed', error)
             setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
+        } finally {
+            likePendingRef.current = false
         }
     }
 
-    const renderReview = (review, id) => (
-        <ReviewCard
-            key={review.id}
-            id={id}
-            review={review}
-            isOwner={Boolean(user) && user.username === review.username}
-            mine={review.id === myReview?.id}
-            reportable
-            busy={busyId === review.id}
-            error={actionError?.key === review.id ? actionError.message : ''}
-            onToggleLike={() => handleToggleLike(review.id)}
-            onEdit={() => setDialog({ mode: 'edit', review })}
-            onDelete={() => handleDelete(review.id)}
-        />
-    )
+    const reviewProps = (review) => ({
+        review,
+        isOwner: Boolean(user) && user.username === review.username,
+        mine: review.id === myReview?.id,
+        busy: busyId === review.id,
+        error: actionError?.key === review.id ? actionError.message : '',
+        onToggleLike: () => handleToggleLike(review.id),
+        onEdit: () => setDialog({ mode: 'edit', review }),
+        onDelete: () => handleDelete(review.id),
+    })
 
     const dialogElement = dialog && (
         <ReviewDialog
@@ -272,7 +280,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null) {
         setSort,
         popular,
         list,
-        renderReview,
+        reviewProps,
         dialogElement,
     }
 }

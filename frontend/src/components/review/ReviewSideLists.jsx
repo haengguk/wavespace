@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Avatar, RatingStars, SectionHeader, SubjectArt } from '../ui'
+import { Avatar, RatingLine, SectionHeader, SubjectArt } from '../ui'
 import { useApiList } from '../../hooks/useApiList'
 import { SUBJECT_KIND_LABEL, reviewSubject, reviewTargetPath } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
@@ -21,7 +21,13 @@ function othersUrlOf(target) {
     if (target.type === 'ARTIST') {
         return `/api/artists/${encodeURIComponent(target.title)}/reviews?artistId=${target.itunesId}&sort=popular&size=${FETCHED}`
     }
-    return `/api/songs/${target.songId}/reviews?sort=likeCount,desc&size=${FETCHED}`
+    return `/api/reviews?songId=${target.songId}&hasText=true&sort=likes&size=${FETCHED}`
+}
+
+// 대상 화면의 리뷰 탭 주소. 아티스트 주소에는 ?id=가 이미 붙어 있을 수 있음
+function reviewsPathOf(target) {
+    const path = reviewTargetPath(target)
+    return path && `${path}${path.includes('?') ? '&' : '?'}tab=reviews`
 }
 
 // 두 블록 모두 48px 그림 + 글로 행 구조를 맞춤(다른 리뷰는 작성자 얼굴, 최근 리뷰는 대상 커버)
@@ -30,19 +36,18 @@ function ReviewRow({ review, withCover }) {
     const hasText = Boolean(review.comment?.trim())
     return (
         <li>
-            <Link to={`/reviews/${review.id}`} className="flex gap-3 px-1 py-3.5 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
+            <Link to={`/reviews/${review.id}`} className="flex gap-3 rounded-xl px-2 py-3 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                 {withCover
                     ? <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover?.replace('100x100', '200x200')} photo={subject.photo} size={48} />
                     : <Avatar name={authorName(review.username)} path={review.avatarPath} size={48} className="shrink-0" />}
                 <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2">
                         <span className="min-w-0 truncate font-semibold text-mb-text">{withCover ? subject.title : authorName(review.username)}</span>
-                        <RatingStars value={review.rating} size="sm" />
+                        <RatingLine value={review.rating} size="sm" />
                     </span>
-                    <span className="mt-1 line-clamp-2 text-body leading-snug text-mb-text [overflow-wrap:anywhere]">
-                        {hasText ? review.comment : review.headline}
-                    </span>
-                    <span className="mt-1 block text-sm text-mb-text-2">좋아요 {review.likeCount || 0}</span>
+                    {review.headline && <span className="mt-1 line-clamp-2 text-body font-semibold leading-snug text-mb-text [overflow-wrap:anywhere]">{review.headline}</span>}
+                    {hasText && <span className="mt-1 line-clamp-2 text-body leading-snug text-mb-text [overflow-wrap:anywhere]">{review.comment}</span>}
+                    <span className="mt-1 block text-sm text-mb-text-2">좋아요 {(review.likeCount || 0).toLocaleString()}</span>
                 </span>
             </Link>
         </li>
@@ -52,16 +57,16 @@ function ReviewRow({ review, withCover }) {
 function Block({ title, reviews, withCover, moreTo }) {
     if (reviews.length === 0) return null
     return (
-        <section>
-            <SectionHeader title={title} to={moreTo} moreLabel="모두 보기" />
-            <ul className="divide-y divide-mb-border border-y border-mb-border">
+        <section className="mb-tile px-3 pb-2 pt-5">
+            <SectionHeader small title={title} to={moreTo} moreLabel="모두 보기" className="!mb-1.5 px-2" />
+            <ul>
                 {reviews.map((review) => <ReviewRow key={review.id} review={review} withCover={withCover} />)}
             </ul>
         </section>
     )
 }
 
-// 같은 대상의 인기 리뷰와 작성자의 최근 리뷰. 지금 보는 리뷰는 제외하고 없으면 해당 섹션을 숨김
+// 같은 대상의 인기 리뷰와 작성자의 최근 리뷰를 회색 타일 하나씩에 담음. 지금 보는 리뷰는 제외하고 없으면 해당 타일을 숨김
 export default function ReviewSideLists({ review, className = '' }) {
     const { target, author } = review
     const othersUrl = othersUrlOf(target)
@@ -71,12 +76,11 @@ export default function ReviewSideLists({ review, className = '' }) {
     if (others.length === 0 && recent.length === 0) return null
 
     return (
-        <div className={`space-y-8 ${className}`}>
+        <div className={`space-y-4 ${className}`}>
             <Block
                 title={`이 ${SUBJECT_KIND_LABEL[target.type] ?? '곡'}의 다른 리뷰`}
                 reviews={others}
-                // 곡·앨범은 리뷰 탭이 있음. 아티스트 화면에는 리뷰 탭이 없어 링크 생략
-                moreTo={target.type === 'ARTIST' ? undefined : `${reviewTargetPath(target)}?tab=reviews`}
+                moreTo={reviewsPathOf(target)}
             />
             <Block title={`${author?.username ? `${author.username}님` : '작성자'}의 최근 리뷰`} reviews={recent} withCover />
         </div>

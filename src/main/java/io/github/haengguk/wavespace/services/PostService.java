@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.models.PostLike;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ActivityRepository;
+import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.PostLikeRepository;
 import io.github.haengguk.wavespace.repositories.PostRepository;
 import io.github.haengguk.wavespace.repositories.SongMention;
@@ -52,6 +53,7 @@ public class PostService {
     private final ActivityRepository activityRepository;
     private final NotificationService notificationService;
     private final SongRepository songRepository;
+    private final FollowRepository followRepository;
     private final Clock clock;
     private final int popularSongsDays;
 
@@ -63,6 +65,7 @@ public class PostService {
             ActivityRepository activityRepository,
             NotificationService notificationService,
             SongRepository songRepository,
+            FollowRepository followRepository,
             Clock clock,
             @Value("${wavespace.board.popular-songs-days:30}") int popularSongsDays) {
         this.postRepository = postRepository;
@@ -73,6 +76,7 @@ public class PostService {
         this.activityRepository = activityRepository;
         this.notificationService = notificationService;
         this.songRepository = songRepository;
+        this.followRepository = followRepository;
         this.clock = clock;
         this.popularSongsDays = popularSongsDays;
     }
@@ -167,7 +171,13 @@ public class PostService {
     @Transactional(readOnly = true)
     public PostResponseDto getPostResponseDtoById(Long id, Long viewerId) {
         Post post = getPostById(id);
-        return PostResponseDto.from(post, findLikedPostIds(viewerId, List.of(post)).contains(id));
+        return PostResponseDto.from(post, findLikedPostIds(viewerId, List.of(post)).contains(id),
+                isFollowedBy(viewerId, post.getUser()));
+    }
+
+    private boolean isFollowedBy(Long viewerId, User author) {
+        return viewerId != null && author != null && !author.isWithdrawn() && !viewerId.equals(author.getId())
+                && followRepository.existsByFollowerIdAndFolloweeId(viewerId, author.getId());
     }
 
     @Transactional
@@ -183,14 +193,30 @@ public class PostService {
         getPostById(id).markDeleted();
     }
 
-    @Transactional
+    // 글 작성과 같은 이유로 곡 조회·생성은 트랜잭션 밖. 남의 글 수정 요청이 외부 곡 조회까지 가지 않도록 작성자 먼저 확인
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PostResponseDto updatePostById(Long id, PostRequestDto postRequestDto, Long userId) {
+        Long itunesTrackId = postRequestDto.getItunesTrackId();
+        if (itunesTrackId == null) {
+            return transactionTemplate.execute(status -> applyUpdate(id, postRequestDto, null, userId));
+        }
+        transactionTemplate.executeWithoutResult(status -> validateWriter(getPostById(id), userId));
+        Song song = songService.findOrCreate(itunesTrackId);
+        return transactionTemplate.execute(status -> applyUpdate(id, postRequestDto, song, userId));
+    }
+
+    private PostResponseDto applyUpdate(Long id, PostRequestDto postRequestDto, Song song, Long userId) {
         Post existingPost = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 게시글이 없습니다."));
 
         validateWriter(existingPost, userId);
 
         existingPost.update(postRequestDto.getTitle(), postRequestDto.getContent());
+        if (song != null) {
+            existingPost.setSong(song);
+        } else if (postRequestDto.isRemoveSong()) {
+            existingPost.setSong(null);
+        }
         return PostResponseDto.from(existingPost, findLikedPostIds(userId, List.of(existingPost)).contains(id));
     }
 

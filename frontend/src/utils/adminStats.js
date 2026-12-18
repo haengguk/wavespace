@@ -74,9 +74,8 @@ export const formatCount = (value) => Number(value ?? 0).toLocaleString('ko-KR')
 // 적은 표본은 비율 대신 n/N
 export const formatShare = ({ count, of, ratio }) => (ratio == null ? `${count}/${of}` : `${Math.round(ratio * 100)}%`)
 
-// 강조색(검정) 진하기 5단계(0·10·25·45·70%), 바탕은 표를 감싼 회색 타일 색이라 0%는 타일과 같음.
-// 글자는 70% 단계만 흰색(7.4:1), 나머지는 본문색(45%에서 5.7:1)
-export const INTENSITY_STEPS = [0, 0.1, 0.25, 0.45, 0.7]
+// 파랑 농도 5단계. 바탕과 글자색은 admin.css의 --mb-heat-* 한 쌍
+export const INTENSITY_STEPS = [0, 1, 2, 3, 4]
 export const intensityStep = (share) => {
     if (!share || share <= 0) return 0
     if (share < 0.15) return 1
@@ -84,4 +83,5 @@ export const intensityStep = (share) => {
     if (share < 0.5) return 3
     return 4
 }
-export const intensityColor = (step) => `color-mix(in srgb, var(--mb-accent) ${INTENSITY_STEPS[step] * 100}%, var(--mb-fill))`
+export const intensityColor = (step) => `var(--mb-heat-${step})`
+export const intensityInk = (step) => `var(--mb-heat-${step}-ink)`

@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
 import { FeedSkeleton } from '../components/home/FeedList'
 import FriendsFeed from '../components/home/FriendsFeed'
 import HomeHead from '../components/home/HomeHead'
+import HomeQuickRate from '../components/home/HomeQuickRate'
 import HomeSidebar from '../components/home/HomeSidebar'
+import NewReleases from '../components/home/NewReleases'
 import PopularSongs from '../components/home/PopularSongs'
+import ShortcutNav from '../components/layout/ShortcutNav'
 import { Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
@@ -18,6 +21,12 @@ const ME_URL = '/api/users/me'
 const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
 // 머리의 디깅과 사이드바가 옆 칸에 서는 폭(grid lg 열과 같은 기준)
 const SIDE_BY_SIDE_QUERY = '(min-width: 1024px)'
+// 하단 탭에 없어 햄버거 메뉴로만 가던 화면. 리뷰 화면의 기본은 최신순이라 인기순 주소로
+const SHORTCUTS = [
+    { to: '/reviews?order=popular', label: '인기 리뷰' },
+    { to: '/community', label: '커뮤니티' },
+    { to: '/lists', label: '리스트' },
+]
 const HOME_TAB_KEY = 'wavespace_home_tab'
 const HOME_TABS = [
     { key: 'friends', label: '팔로잉' },
@@ -55,7 +64,10 @@ export default function Dashboard() {
     // 머리 색과 첫 화면을 함께 정하므로 여기서 받음
     const dig = useWeeklySummary(user?.id)
     const popularSongs = useApiData(POPULAR_SONGS_URL)
-    const popular = { state: popularSongs.state, songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId) }
+    const popular = useMemo(() => ({
+        state: popularSongs.state,
+        songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId),
+    }), [popularSongs.state, popularSongs.data])
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
     const profileUserId = user?.id ?? me.data?.id ?? null
     const profile = useApiData(profileUserId ? `/api/users/${profileUserId}` : null)
@@ -103,7 +115,15 @@ export default function Dashboard() {
                     <EmailVerifyBanner email={account.email} verified={emailVerified} className="mt-5 md:mt-8" />
                 )}
 
-                <PopularSongs popular={popular} className="mt-10 md:mt-14" />
+                <ShortcutNav label="홈 바로가기" items={SHORTCUTS} className="mt-6 md:mt-8" />
+                <PopularSongs popular={popular} className="mt-7 md:mt-8 lg:mt-14" />
+                <HomeQuickRate
+                    userId={user?.id}
+                    genres={me.state === 'loading' ? null : me.data?.preferredGenres ?? []}
+                    popular={popular}
+                    className="mt-10 md:mt-14"
+                />
+                <NewReleases className="mt-10 md:mt-14" />
 
                 <div className="mt-10 grid grid-cols-1 gap-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
                     <div className="min-w-0">

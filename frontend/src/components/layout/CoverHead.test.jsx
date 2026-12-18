@@ -38,6 +38,36 @@ describe('CoverHead', () => {
         expect(state.result.current.clearBar).toBe(false)
     })
 
+    it('머리 끝이 탭바 가운데보다 아래인 동안은 하단 막대도, 상단 막대보다 아래인 동안은 상단 막대도 머리 위로 알림', () => {
+        const observers = []
+        vi.stubGlobal('IntersectionObserver', class {
+            constructor(callback, { root, rootMargin }) { Object.assign(this, { callback, root, rootMargin }); observers.push(this) }
+            observe() {}
+            disconnect() {}
+        })
+        try {
+            const state = renderHook(() => useCoverHeadState())
+            const { unmount } = render(<CoverHead tone={PHOTO_TONE} aria-label="머리" />)
+            const [dock, bar] = ['1000000px 0px -44px 0px', '-64px 0px 1000000px 0px'].map((margin) => observers.find((item) => item.rootMargin === margin))
+            expect(state.result.current).toMatchObject({ overHead: true, overDock: false })
+            // 다른 출처의 iframe에서는 root가 문서일 때만 여백이 적용됨
+            expect([dock.root, bar.root]).toEqual([document, document])
+
+            act(() => dock.callback([{ isIntersecting: false }]))
+            expect(state.result.current.overDock).toBe(true)
+            act(() => dock.callback([{ isIntersecting: true }]))
+            expect(state.result.current.overDock).toBe(false)
+            act(() => bar.callback([{ isIntersecting: false }]))
+            expect(state.result.current.overHead).toBe(false)
+
+            act(() => dock.callback([{ isIntersecting: false }]))
+            unmount()
+            expect(state.result.current).toMatchObject({ tone: null, overDock: false })
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
     it('사진이 붙는 순간에만 안쪽 단추의 색 전환을 끄고 바로 되돌림', () => {
         const flushed = []
         const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function read() {

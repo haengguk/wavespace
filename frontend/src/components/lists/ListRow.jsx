@@ -5,8 +5,8 @@ import { ROW_LINE, ROW_LINK } from '../ui/rowClass'
 import CoverFan from './CoverFan'
 
 // 휴대폰은 커버 띠 → 제목·설명 → 작성자 | 반응. md부터 커버 띠 | 제목·설명·작성자 | 반응 세 칸이고
-// 커버 띠 칸은 커버 수만큼만 차지해, 한두 장뿐이어도 제목이 커버 바로 옆에 붙음
-const GRID = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-5 md:grid-cols-[auto_minmax(0,1fr)_auto]'
+// 커버 띠 칸은 네 장이 다 찬 폭(CoverFan의 72px + 20px × 3)으로 고정. 커버 수와 상관없이 줄마다 같은 세로선에서 제목 시작
+const GRID = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-5 md:grid-cols-[132px_minmax(0,1fr)_auto]'
 const FAN_CELL = 'col-span-2 md:col-span-1 md:row-span-2 md:self-center'
 
 // 리스트 탐색·프로필과 리스트 상세의 '다른 리스트' 한 줄. 제목 링크가 줄 전체를 덮고 작성자와 댓글만 그 위층. 설명 전문은 리스트 상세가 맡음.

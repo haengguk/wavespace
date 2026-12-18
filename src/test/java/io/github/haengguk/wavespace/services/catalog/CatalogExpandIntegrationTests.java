@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.config.WikimediaProperties;
 import io.github.haengguk.wavespace.dto.ArtistSeed;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
+import io.github.haengguk.wavespace.models.AppleSubgenre;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.models.MbidSource;
@@ -624,6 +625,106 @@ class CatalogExpandIntegrationTests {
     }
 
     @Test
+    void J_Pop_후보는_늦게_찾았어도_먼저_모으고_남은_자리만_국내와_해외가_나눈다() {
+        for (int id = 101; id <= 110; id++) {
+            candidate(id, true, null);
+            candidate(id + 100, false, null);
+            songs(id, 3);
+            songs(id + 100, 3);
+        }
+        registeredWithSongs(1, 2);
+        jpop(301, 302, 303);
+
+        ExpandResult result = service("feeds-per-run=0", "artists-per-run=10", "domestic-per-run=3").expand();
+
+        // J-Pop 셋을 뺀 일곱 자리에서 국내 몫은 둘(7 × 3/10)
+        assertThat(result.artistsFound()).isEqualTo(10);
+        assertThat(collected()).containsExactly(1L, 2L, 101L, 102L, 201L, 202L, 203L, 301L, 302L, 303L);
+    }
+
+    @Test
+    void J_Pop_다음에는_늘릴_장르에서_한_명씩_번갈아_고르고_등록된_아티스트와_국내_후보는_그_뒤다() {
+        registeredWithSongs(1, 2);
+        candidate(101, true, null);
+        songs(101, 3);
+        feed(AppleSubgenre.HOUSE, 401, 402, 403, 404, 405);
+        feed(AppleSubgenre.BOP, 501, 502, 503, 504, 505);
+        feed(AppleSubgenre.GLAM_ROCK, 601);
+        jpop(301);
+
+        service("feeds-per-run=0", "artists-per-run=8", "domestic-per-run=3").expand();
+
+        // 록이 먼저 떨어진 뒤의 자리는 재즈와 일렉트로닉이 나눠 채움
+        assertThat(collected()).containsExactly(301L, 401L, 402L, 403L, 501L, 502L, 503L, 601L);
+
+        service("feeds-per-run=0", "artists-per-run=8", "domestic-per-run=3").expand();
+
+        assertThat(collected()).contains(404L, 405L, 504L, 505L, 1L, 2L, 101L);
+    }
+
+    @Test
+    void 늘릴_장르_안에서는_하위_장르마다_앞_순위부터_고르고_두_장르에_나온_아티스트는_한_번만_고른다() {
+        feed(AppleSubgenre.BOP, 501, 502, 503);
+        feed(AppleSubgenre.COOL_JAZZ, 511, 512, 513);
+        feed(AppleSubgenre.HOUSE, 501, 401);
+
+        service("feeds-per-run=0", "artists-per-run=4", "domestic-per-run=0").expand();
+
+        // 재즈 501, 일렉트로닉은 이미 고른 501을 건너뛴 401, 재즈 511, 일렉트로닉이 떨어져 재즈 502
+        assertThat(collected()).containsExactly(401L, 501L, 502L, 511L);
+    }
+
+    @Test
+    void 늘릴_장르를_비우면_예전처럼_등록된_아티스트와_국내_해외_몫으로_고른다() {
+        registeredWithSongs(1, 1);
+        candidate(201, false, null);
+        songs(201, 3);
+        feed(AppleSubgenre.BOP, 501);
+
+        service("feeds-per-run=0", "artists-per-run=2", "domestic-per-run=0", "boosted-genres=").expand();
+
+        assertThat(collected()).containsExactly(1L, 201L);
+    }
+
+    @Test
+    void 상한까지_남은_자리가_적으면_J_Pop_후보가_그_자리를_채운다() {
+        artist(901, UUID.randomUUID().toString(), "FOUND");
+        candidate(201, false, null);
+        songs(201, 3);
+        jpop(301, 302);
+
+        service("feeds-per-run=0", "max-artists=3").expand();
+
+        assertThat(collected()).contains(301L, 302L).doesNotContain(201L);
+    }
+
+    @Test
+    void J_Pop_후보의_조회가_계속_실패해도_다음_실행은_다른_후보로_나아간다() {
+        candidate(201, false, null);
+        songs(201, 3);
+        jpop(301, 302);
+        when(itunesClient.lookupArtistTopTracks(List.of(301L, 302L), null))
+                .thenThrow(new ResourceAccessException("down"));
+
+        ExpandResult failed = service("feeds-per-run=0", "artists-per-run=2", "domestic-per-run=0").expand();
+        assertThat(failed.interrupted()).isTrue();
+        assertThat(collected()).isEmpty();
+
+        service("feeds-per-run=0", "artists-per-run=1", "domestic-per-run=0").expand();
+        assertThat(collected()).containsExactly(201L);
+    }
+
+    @Test
+    void 이미_등록된_J_Pop_아티스트도_조회한_적_없는_아티스트_중_먼저_모은다() {
+        registeredWithSongs(1, 3);
+        jdbc.update("INSERT INTO artist_subgenres (itunes_artist_id, subgenre_id, origin) VALUES (3, 27, 'FEED')");
+
+        service("feeds-per-run=0", "artists-per-run=1", "domestic-per-run=0").expand();
+
+        assertThat(collected()).containsExactly(3L);
+    }
+
+    @Test
     void 모은_아티스트가_상한에_이르면_후보와_대표곡은_건너뛰고_유사_연결만_계속한다() {
         registeredWithSongs(1, 5);
         artist(901, UUID.randomUUID().toString(), "FOUND");
@@ -697,6 +798,24 @@ class CatalogExpandIntegrationTests {
                 INSERT INTO artist_candidates (itunes_artist_id, name, origin, domestic, musicbrainz_id, found_at)
                 VALUES (?, '후보', 'WIKIDATA', ?, ?, TIMESTAMP '2026-12-01 00:00:00')
                 """, itunesArtistId, domestic, mbid);
+    }
+
+    private void jpop(long... itunesArtistIds) {
+        feed(AppleSubgenre.J_POP, itunesArtistIds);
+    }
+
+    // 다른 후보보다 늦게 하위 장르 피드에서 순위대로 찾은 후보
+    private void feed(AppleSubgenre subgenre, long... itunesArtistIds) {
+        for (long id : itunesArtistIds) {
+            jdbc.update("""
+                    INSERT INTO artist_candidates (itunes_artist_id, name, origin, domestic, found_at)
+                    VALUES (?, '후보', 'GENRE_FEED', FALSE, TIMESTAMP '2026-12-10 00:00:00')
+                    ON CONFLICT (itunes_artist_id) DO NOTHING
+                    """, id);
+            jdbc.update("INSERT INTO artist_subgenres (itunes_artist_id, subgenre_id, origin) VALUES (?, ?, 'FEED')",
+                    id, subgenre.getId());
+            songs(id, 3);
+        }
     }
 
     private String candidate(long itunesArtistId) {

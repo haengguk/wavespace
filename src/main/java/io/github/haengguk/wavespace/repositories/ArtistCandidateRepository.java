@@ -8,6 +8,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -119,8 +121,37 @@ public class ArtistCandidateRepository {
                         .addValue("tooFewSongsBefore", Timestamp.valueOf(tooFewSongsBefore))
                         .addValue("allowed", allowedItunesArtistIds.isEmpty() ? List.of(-1L) : allowedItunesArtistIds)
                         .addValue("limit", limit),
-                (rs, row) -> new DueCandidate(rs.getLong("id"), rs.getLong("itunes_artist_id"),
-                        rs.getString("name"), rs.getBoolean("domestic"), rs.getString("musicbrainz_id")));
+                ArtistCandidateRepository::dueCandidate);
+    }
+
+    // 이 하위 장르들의 후보 가운데 아직 조회한 적 없는 후보.
+    // 후보 ID는 피드 순위대로 매겨지므로 하위 장르마다 앞 순위부터 번갈아 나옴.
+    // 조회에 실패하거나 응답에서 빠진 후보까지 앞에 두면 매번 같은 자리에서 멈추므로 findDue의 차례를 기다림
+    public List<DueCandidate> findUntriedBySubgenres(Collection<Integer> subgenreIds, int limit) {
+        if (limit <= 0 || subgenreIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT id, itunes_artist_id, name, domestic, musicbrainz_id
+                FROM (SELECT candidate.id, candidate.itunes_artist_id, candidate.name, candidate.domestic,
+                             candidate.musicbrainz_id,
+                             ROW_NUMBER() OVER (PARTITION BY subgenre.subgenre_id ORDER BY candidate.id) AS place
+                      FROM artist_candidates candidate
+                      JOIN artist_subgenres subgenre ON subgenre.itunes_artist_id = candidate.itunes_artist_id
+                                                    AND subgenre.subgenre_id IN (:subgenreIds)
+                      WHERE candidate.status = 'PENDING' AND candidate.checked_at IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM artists artist
+                                        WHERE artist.itunes_artist_id = candidate.itunes_artist_id)) ranked
+                GROUP BY id, itunes_artist_id, name, domestic, musicbrainz_id
+                ORDER BY MIN(place), id
+                LIMIT :limit
+                """, new MapSqlParameterSource("subgenreIds", subgenreIds).addValue("limit", limit),
+                ArtistCandidateRepository::dueCandidate);
+    }
+
+    private static DueCandidate dueCandidate(ResultSet rs, int row) throws SQLException {
+        return new DueCandidate(rs.getLong("id"), rs.getLong("itunes_artist_id"), rs.getString("name"),
+                rs.getBoolean("domestic"), rs.getString("musicbrainz_id"));
     }
 
     public void accept(long id, LocalDateTime checkedAt) {

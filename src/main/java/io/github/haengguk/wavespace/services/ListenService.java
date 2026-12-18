@@ -15,7 +15,6 @@ import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.AlbumRepository;
 import io.github.haengguk.wavespace.repositories.ListenLaterRepository;
 import io.github.haengguk.wavespace.repositories.ListenRepository;
-import io.github.haengguk.wavespace.repositories.ListenStats;
 import io.github.haengguk.wavespace.repositories.ListenedReview;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
@@ -178,15 +177,6 @@ public class ListenService {
         return listens.map(listen -> DiaryEntryResponseDto.of(listen, listen.getAlbum() != null
                 ? byAlbum.get(listen.getAlbum().getId())
                 : bySong.get(listen.getSong().getId())));
-    }
-
-    // 곡·앨범 하나에 대한 사용자의 기록 수와 마지막 날짜
-    public ListenStats statsOfSong(Long userId, Long songId) {
-        return listenRepository.findStatsBySong(userId, songId);
-    }
-
-    public ListenStats statsOfAlbum(Long userId, Long albumId) {
-        return listenRepository.findStatsByAlbum(userId, albumId);
     }
 
     // 1900-01-01 이상, 오늘(한국 시간) 이하만 허용. 외부 호출과 저장 전에 먼저 거름

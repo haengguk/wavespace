@@ -3,6 +3,7 @@ import { Link, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
 import RouteFocus from '../components/layout/RouteFocus'
+import { setMediaMatches } from '../test/browserMocks'
 import { renderWithProviders } from '../test/render'
 import ListEditorPage from './ListEditorPage'
 
@@ -132,7 +133,8 @@ describe('ListEditorPage 항목 저장', () => {
         expect(screen.queryByText(/리스트를 저장하지 못했습니다/)).not.toBeInTheDocument()
 
         ;[1, 2, 3].forEach((index) => itemPosts[index].resolve({ data: { itemId: itemIdOf(index) } }))
-        expect(await screen.findByText(/리스트는 만들어졌으니 저장을 다시 누르면 이어서 반영합니다/)).toBeInTheDocument()
+        const notice = await screen.findByText(/리스트는 만들어졌으니 저장을 다시 누르면 이어서 반영합니다/)
+        expect(notice.closest('[data-scroll-inset="list-bar"]')).not.toBeNull()
         expect(api.put).not.toHaveBeenCalled()
 
         // 단추 문구는 저장 중 문구에서 원래 문구로 늦게 돌아옴
@@ -147,6 +149,195 @@ describe('ListEditorPage 항목 저장', () => {
         await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
         expect(api.post.mock.calls.filter(([url]) => url === '/api/lists')).toHaveLength(1)
         expect(api.put).toHaveBeenCalledWith('/api/lists/50/items', PICKED.map((_, index) => ({ itemId: itemIdOf(index), note: null })))
+    })
+})
+
+describe('ListEditorPage 빈 양식', () => {
+    const MUSIC_MISSING = '음악을 담아 주세요.'
+    const TITLE_MISSING = '제목을 입력해 주세요.'
+
+    beforeEach(() => {
+        api.post.mockReset()
+    })
+
+    const renderEditor = () => renderWithProviders(<ListEditorPage />, {
+        route: '/lists/new',
+        path: '/lists/new',
+        user: { id: 1, username: 'me' },
+    })
+    const addButton = () => screen.getByRole('button', { name: /이 리스트에 음악 담기/ })
+    const titleBox = () => screen.getByRole('textbox', { name: /제목/ })
+    const pickMusic = async (events) => {
+        await events.click(addButton())
+        await events.click(screen.getByRole('button', { name: '고른 음악 담기' }))
+    }
+
+    it('담은 음악이 없어도 만들기 단추는 켜져 있음', () => {
+        renderEditor()
+
+        expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '리스트 만들기' })).toBeEnabled()
+    })
+
+    it('음악 없이 누르면 보내지 않고 음악 탭으로 옮겨 담기 칸에서 이유를 알림', async () => {
+        const { events } = renderEditor()
+        await events.click(screen.getByRole('tab', { name: '정보' }))
+        await events.type(titleBox(), '겨울 노래')
+
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+
+        expect(screen.getByRole('tab', { name: '음악' })).toHaveAttribute('aria-selected', 'true')
+        await waitFor(() => expect(addButton()).toHaveFocus())
+        expect(addButton()).toHaveAccessibleDescription(MUSIC_MISSING)
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(MUSIC_MISSING)
+        expect(alert.closest('[data-scroll-inset="list-bar"]')).not.toBeNull()
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('둘 다 비었으면 음악부터 알리고, 담은 뒤 다시 누르면 제목으로 옮김', async () => {
+        const { events } = renderEditor()
+
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+        await waitFor(() => expect(addButton()).toHaveFocus())
+        expect(screen.getByText(MUSIC_MISSING)).toBeInTheDocument()
+
+        await pickMusic(events)
+        expect(screen.queryByText(MUSIC_MISSING)).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+        expect(screen.getByRole('tab', { name: '정보' })).toHaveAttribute('aria-selected', 'true')
+        await waitFor(() => expect(titleBox()).toHaveFocus())
+        expect(titleBox()).toHaveAccessibleDescription(TITLE_MISSING)
+        expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('담았던 음악을 모두 빼도 다시 누르기 전에는 알리지 않음', async () => {
+        const { events } = renderEditor()
+        await events.click(screen.getByRole('button', { name: '만들기' }))
+        await pickMusic(events)
+
+        for (const { title } of PICKED) await events.click(screen.getByRole('button', { name: `${title} 빼기` }))
+
+        expect(screen.getByText('리스트가 비어 있습니다')).toBeInTheDocument()
+        expect(screen.queryByText(MUSIC_MISSING)).toBeNull()
+    })
+
+    it('1024px 이상은 저장 단추 위에서 알림', async () => {
+        setMediaMatches('(min-width: 1024px)', true)
+        const { events } = renderEditor()
+        await events.type(titleBox(), '겨울 노래')
+        const submit = screen.getByRole('button', { name: '리스트 만들기' })
+
+        await events.click(submit)
+
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(MUSIC_MISSING)
+        expect(alert.nextElementSibling).toBe(submit)
+        expect(screen.getByText('리스트가 비어 있습니다')).toHaveClass('text-mb-danger')
+        await waitFor(() => expect(addButton()).toHaveFocus())
+        expect(api.post).not.toHaveBeenCalled()
+    })
+})
+
+describe('ListEditorPage 저장 실패 안내', () => {
+    const LIST = {
+        id: 5,
+        title: '겨울 노래',
+        description: '',
+        ranked: false,
+        private: false,
+        pinned: false,
+        bannerPath: null,
+        owner: { username: 'me' },
+        items: [{ itemId: 1, type: 'SONG', itunesId: 100, title: '곡 1', artist: '가수', imageUrl: null, artistImage: null, note: null }],
+    }
+    const REASON = '지금은 저장할 수 없습니다.'
+    const failure = () => Object.assign(new Error('500'), { response: { status: 500, data: { message: REASON } } })
+    const inBar = (node) => node.closest('[data-scroll-inset="list-bar"]') !== null
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.put.mockReset()
+        api.get.mockResolvedValue({ data: LIST })
+        api.put.mockRejectedValue(failure())
+    })
+
+    const openEditor = async () => {
+        const result = renderWithProviders(<ListEditorPage />, { route: '/lists/5/edit', path: '/lists/:listId/edit', user: { id: 1, username: 'me' } })
+        expect(await screen.findByRole('textbox', { name: /제목/ })).toHaveValue(LIST.title)
+        return result
+    }
+    // 첫째는 1024px 미만 고정 막대, 둘째는 1024px 이상 정보 칸의 단추
+    const saveButtons = () => screen.getAllByRole('button', { name: '저장' })
+
+    it('좁은 화면은 어느 탭에서나 보이도록 고정 막대에 한 번만 알림', async () => {
+        const { events } = await openEditor()
+
+        await events.click(saveButtons()[0])
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent(REASON)
+        expect(inBar(alert)).toBe(true)
+        expect(alert.closest('section')).toBeNull()
+        expect(screen.getByRole('tab', { name: /음악/ })).toHaveAttribute('aria-selected', 'true')
+
+        await events.click(screen.getByRole('tab', { name: '정보' }))
+        expect(screen.getAllByRole('alert')).toEqual([alert])
+    })
+
+    it('1024px 이상은 정보 칸의 저장 단추 위에 한 번만 알림', async () => {
+        setMediaMatches('(min-width: 1024px)', true)
+        const { events } = await openEditor()
+        const save = saveButtons()[1]
+
+        await events.click(save)
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent(REASON)
+        expect(inBar(alert)).toBe(false)
+        expect(alert.closest('section')).toContainElement(save)
+    })
+
+    it('다시 누르면 이전 안내를 지우고, 또 실패하면 다시 알림', async () => {
+        const { events } = await openEditor()
+        await events.click(saveButtons()[0])
+        await screen.findByRole('alert')
+
+        let fail
+        api.put.mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(failure()) }))
+        await events.click((await screen.findAllByRole('button', { name: '저장' }))[0])
+        expect(screen.queryByRole('alert')).toBeNull()
+
+        fail()
+        expect(await screen.findByRole('alert')).toHaveTextContent(REASON)
+    })
+
+    it('실패한 뒤 제목을 지우고 다시 누르면 제목 안내만 남음', async () => {
+        const { events } = await openEditor()
+        await events.click(saveButtons()[0])
+        await screen.findByRole('alert')
+
+        await events.clear(screen.getByRole('textbox', { name: /제목/ }))
+        await events.click((await screen.findAllByRole('button', { name: '저장' }))[0])
+
+        expect(screen.getByRole('alert')).toHaveTextContent('제목을 입력해 주세요.')
+    })
+
+    it('안내로 높아진 고정 막대만큼 스크롤 여백을 늘리고, 안내가 사라지면 되돌림', async () => {
+        const { events } = await openEditor()
+        const bar = document.querySelector('[data-scroll-inset="list-bar"]')
+        Object.defineProperty(bar, 'offsetHeight', { value: 89 })
+        const inset = () => document.documentElement.style.getPropertyValue('--mb-inset-top')
+        expect(inset()).toBe('')
+
+        await events.click(saveButtons()[0])
+        await screen.findByRole('alert')
+        expect(inset()).toBe('89px')
+
+        api.put.mockReturnValueOnce(new Promise(() => {}))
+        await events.click((await screen.findAllByRole('button', { name: '저장' }))[0])
+        expect(inset()).toBe('')
     })
 })
 

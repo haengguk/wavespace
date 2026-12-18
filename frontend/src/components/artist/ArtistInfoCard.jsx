@@ -101,18 +101,19 @@ function artistInfoItems(info, itunes) {
 
 // 아티스트 사이드의 정보 카드: 별점 분포 → 정보 행 → 듣는 곳과 출처.
 // info: 프로필의 위키데이터 정보(없으면 iTunes 행만), itunesItems: 장르·첫 발매·앨범 행,
-// unavailable: iTunes 아티스트 ID를 확인하지 못해 분포를 그릴 수 없는 상태
-export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, info, itunesItems, artistName, artistId, preview, media }) {
+// unavailable: iTunes 아티스트 ID를 확인하지 못해 분포를 그릴 수 없는 상태,
+// selectedRating·onSelectRating: 리뷰 탭의 별점 필터. 글 리뷰가 없으면 onSelectRating 없이 수치만
+export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, selectedRating, onSelectRating, info, itunesItems, artistName, artistId, preview, media }) {
     return (
         <section aria-labelledby="artist-info-heading">
             <Card>
-                <h2 id="artist-info-heading" className="mb-3 text-lg font-semibold text-mb-text">정보</h2>
+                <h2 id="artist-info-heading" className="mb-3 text-lead font-semibold text-mb-text">정보</h2>
                 {summary ? (
-                    <RatingHistogram distribution={summary.distribution} />
+                    <RatingHistogram compact distribution={summary.distribution} selectedRating={selectedRating} onSelectRating={onSelectRating} />
                 ) : ratingsFailed ? (
                     <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>
                 ) : !unavailable && (
-                    <Skeleton height={124} />
+                    <Skeleton height={100} />
                 )}
                 <InfoGrid items={artistInfoItems(info, itunesItems)} single className={unavailable ? 'text-sm' : 'mt-3 text-sm'} />
                 {/* 듣는 곳과 출처는 카드 맨 아래 한 묶음. 정보 행마다 아래 선이 있어 마지막 행의 선이 구분선 */}

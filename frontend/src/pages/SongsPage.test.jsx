@@ -142,6 +142,27 @@ describe('SongsPage', () => {
         expect(await screen.findByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/artists/Radiohead?id=1')
     })
 
+    it('햄버거 메뉴를 쓰는 폭에서는 제목 아래에 순위·새 앨범·리뷰·리스트·공연 바로가기를 두고, 검색 중에도 자리를 지킴', async () => {
+        mockApi()
+        const { events } = renderSongs()
+
+        const nav = screen.getByRole('navigation', { name: '음악 바로가기' })
+        expect(nav).toHaveClass('lg:hidden')
+        const links = within(nav).getAllByRole('link')
+        expect(links.map((link) => [link.textContent, link.getAttribute('href')]))
+            .toEqual([['순위', '/rankings'], ['새 앨범', '/new-releases'], ['리뷰', '/reviews'], ['리스트', '/lists'], ['공연', '/concerts']])
+        links.forEach((link) => {
+            expect(link).toHaveClass('h-9', 'rounded-full', 'bg-mb-surface-2', 'before:-inset-y-1')
+            expect(link).not.toHaveAttribute('aria-current')
+        })
+        expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(nav)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(nav.compareDocumentPosition(screen.getByRole('tablist', { name: '검색 대상' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+        await events.type(screen.getByRole('searchbox', { name: '곡 제목 또는 아티스트 검색' }), 'aespa{enter}')
+        expect(await screen.findByRole('link', { name: 'Supernova' })).toBeInTheDocument()
+        expect(screen.getByRole('navigation', { name: '음악 바로가기' })).toBe(nav)
+    })
+
     it('인기 앨범은 있을 때만 최근 평가 위에 선반으로 보임', async () => {
         mockApi({ '/api/albums/popular': () => Promise.resolve({ data: [{ itunesCollectionId: 1, title: '앨범 1', artist: '가수', reviewCount: 0 }] }) })
         const { unmount } = renderSongs('/songs?type=album')

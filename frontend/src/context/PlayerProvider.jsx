@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SESSION_CLEARED_EVENT } from '../utils/authChannel'
-import { IDLE_PROGRESS, PlayerContext } from './playerState'
+import { IDLE_PROGRESS, PlayerBufferingContext, PlayerContext } from './playerState'
 
 // 재생 전까지 초기 번들에서 분리
 const PlayerBar = lazy(() => import('../components/player/PlayerBar'))
@@ -8,6 +8,13 @@ const PlayerBar = lazy(() => import('../components/player/PlayerBar'))
 const RESTART_AFTER_S = 3
 const EXIT_MS = 150
 const VOLUME_KEY = 'mb-player-volume'
+// 소리를 기다리는 표시까지의 시간. 짧은 끊김에는 깜빡이지 않고, 길어지면 문구로도 알림
+const BUFFERING_AFTER_MS = 300
+const SLOW_AFTER_MS = 3000
+// 받은 구간의 끝과 곡 길이는 소수점 아래에서 어긋날 수 있음
+const LOADED_MARGIN_S = 0.5
+// HTMLMediaElement.HAVE_FUTURE_DATA
+const HAVE_FUTURE_DATA = 3
 
 const readVolume = () => {
     try {
@@ -21,6 +28,8 @@ const readVolume = () => {
 const largeArtwork = (url) => (url ? url.replace(/\/\d+x\d+bb\./, '/300x300bb.') : null)
 
 const PROGRESS_EVENTS = ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked', 'emptied']
+// 소리가 나오거나 더 기다릴 일이 없어지는 순간
+const WAIT_END_EVENTS = ['playing', 'canplay', 'pause', 'ended', 'emptied', 'error']
 
 // 앱 전체에서 오디오 하나만 재생. 화면을 옮겨도 재생이 이어지도록 라우트 바깥에 둠.
 // iOS Safari는 사용자 동작 안에서 시작한 play()만 허용하므로 재생 시작은 모두 클릭 처리 안에서 바로 호출
@@ -31,11 +40,14 @@ export function PlayerProvider({ children }) {
     const repeatRef = useRef(false)
     const hideBarRef = useRef(false)
     const closeTimerRef = useRef(0)
+    const waitTimersRef = useRef([])
     const progressRef = useRef(IDLE_PROGRESS)
     const progressListenersRef = useRef(new Set())
     const [queue, setQueue] = useState([])
     const [index, setIndex] = useState(0)
     const [playing, setPlaying] = useState(false)
+    // 소리를 기다리는 정도: '' | 'buffering' | 'slow'
+    const [waiting, setWaiting] = useState('')
     const [repeat, setRepeat] = useState(false)
     const [closing, setClosing] = useState(false)
     const [error, setError] = useState('')
@@ -44,6 +56,17 @@ export function PlayerProvider({ children }) {
     const [hideBar, setHideBar] = useState(false)
 
     const current = queue[index] || null
+
+    const endWait = useCallback(() => {
+        waitTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+        waitTimersRef.current = []
+        setWaiting('')
+    }, [])
+
+    const fail = useCallback((message) => {
+        endWait()
+        setError(message)
+    }, [endWait])
 
     const startAt = useCallback((nextQueue, nextIndex, { allowPausedOnBlock = false, onBlocked } = {}) => {
         const audio = audioRef.current
@@ -56,6 +79,7 @@ export function PlayerProvider({ children }) {
         setIndex(nextIndex)
         setClosing(false)
         setError('')
+        endWait()
         audio.src = item.previewUrl
         audio.play().catch((reason) => {
             // 다른 곡을 바로 이어 누르면 앞선 재생 요청이 중단되며 AbortError가 나는 것은 정상
@@ -65,9 +89,9 @@ export function PlayerProvider({ children }) {
                 onBlocked?.()
                 return
             }
-            setError('미리듣기를 재생하지 못했습니다.')
+            fail('미리듣기를 재생하지 못했습니다.')
         })
-    }, [])
+    }, [endWait, fail])
 
     // hideBar는 화면이 직접 재생 조작을 그리는 곳(디깅)용. 하단 바와 data-player 표시 없이 같은 오디오로 재생
     const play = useCallback((nextQueue, nextIndex = 0, { hideBar: hidden = false, allowPausedOnBlock = false, onBlocked } = {}) => {
@@ -81,11 +105,14 @@ export function PlayerProvider({ children }) {
         if (!audio || !queueRef.current.length) return
         if (audio.paused) {
             setError('')
-            audio.play().catch(() => setError('미리듣기를 재생하지 못했습니다.'))
+            audio.play().catch((reason) => {
+                // 소리가 오기 전에 다시 멈추면 나는 AbortError는 정상
+                if (reason?.name !== 'AbortError') fail('미리듣기를 재생하지 못했습니다.')
+            })
         } else {
             audio.pause()
         }
-    }, [])
+    }, [fail])
 
     const next = useCallback(() => {
         const list = queueRef.current
@@ -132,6 +159,7 @@ export function PlayerProvider({ children }) {
     const close = useCallback(() => {
         const audio = audioRef.current
         audio?.pause()
+        endWait()
         setClosing(true)
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         window.clearTimeout(closeTimerRef.current)
@@ -148,7 +176,7 @@ export function PlayerProvider({ children }) {
             audio?.removeAttribute('src')
             audio?.load()
         }, reduce || hideBarRef.current ? 0 : EXIT_MS)
-    }, [])
+    }, [endWait])
 
     // 로그아웃·세션 만료 때 앞 사용자가 틀던 미리듣기 정지
     useEffect(() => {
@@ -171,6 +199,12 @@ export function PlayerProvider({ children }) {
 
     const getProgress = useCallback(() => progressRef.current, [])
 
+    // 지금 곡을 끝까지 받았는지. 다음 곡을 미리 받는 화면이 지금 곡과 대역폭을 나눠 쓰지 않게 하는 데 사용
+    const isFullyLoaded = useCallback(() => {
+        const { buffered, duration } = audioRef.current ?? {}
+        return Boolean(buffered?.length) && buffered.end(buffered.length - 1) >= duration - LOADED_MARGIN_S
+    }, [])
+
     // 재생 위치는 오디오 이벤트로 한 곳에서만 읽고, 바뀐 경우에만 구독자에게 알림
     useEffect(() => {
         const audio = audioRef.current
@@ -187,6 +221,31 @@ export function PlayerProvider({ children }) {
         PROGRESS_EVENTS.forEach((type) => audio.addEventListener(type, update))
         return () => PROGRESS_EVENTS.forEach((type) => audio.removeEventListener(type, update))
     }, [])
+
+    // stalled는 이미 받아 둔 소리가 나오는 중에도 올 수 있어 이어서 낼 소리가 없을 때만 기다림으로 봄
+    useEffect(() => {
+        const audio = audioRef.current
+        if (!audio) return undefined
+        const beginWait = () => {
+            if (audio.paused || waitTimersRef.current.length > 0) return
+            waitTimersRef.current = [
+                window.setTimeout(() => setWaiting('buffering'), BUFFERING_AFTER_MS),
+                window.setTimeout(() => setWaiting('slow'), SLOW_AFTER_MS),
+            ]
+        }
+        const onStalled = () => {
+            if (audio.readyState < HAVE_FUTURE_DATA) beginWait()
+        }
+        audio.addEventListener('waiting', beginWait)
+        audio.addEventListener('stalled', onStalled)
+        WAIT_END_EVENTS.forEach((type) => audio.addEventListener(type, endWait))
+        return () => {
+            audio.removeEventListener('waiting', beginWait)
+            audio.removeEventListener('stalled', onStalled)
+            WAIT_END_EVENTS.forEach((type) => audio.removeEventListener(type, endWait))
+            endWait()
+        }
+    }, [endWait])
 
     useEffect(() => () => window.clearTimeout(closeTimerRef.current), [])
 
@@ -205,6 +264,15 @@ export function PlayerProvider({ children }) {
         else root.removeAttribute('data-player')
         return () => root.removeAttribute('data-player')
     }, [open])
+
+    // 화면마다 있는 재생 중 파형이 소리 없이 움직이지 않도록 루트에 표시
+    const buffering = waiting !== ''
+    useEffect(() => {
+        if (!buffering) return undefined
+        const root = document.documentElement
+        root.setAttribute('data-player-buffering', '')
+        return () => root.removeAttribute('data-player-buffering')
+    }, [buffering])
 
     // 잠금 화면·이어폰 버튼에서도 조작할 수 있도록 미디어 세션 연결
     useEffect(() => {
@@ -256,11 +324,14 @@ export function PlayerProvider({ children }) {
         isCurrent,
         subscribeProgress,
         getProgress,
-    }), [current, playing, error, play, toggle, seek, close, stopHidden, isCurrent, subscribeProgress, getProgress])
+        isFullyLoaded,
+    }), [current, playing, error, play, toggle, seek, close, stopHidden, isCurrent, subscribeProgress, getProgress, isFullyLoaded])
 
     return (
         <PlayerContext.Provider value={value}>
-            {children}
+            <PlayerBufferingContext.Provider value={buffering}>
+                {children}
+            </PlayerBufferingContext.Provider>
             <audio
                 ref={audioRef}
                 preload="none"
@@ -278,6 +349,8 @@ export function PlayerProvider({ children }) {
                         queue={queue}
                         index={index}
                         playing={playing}
+                        buffering={buffering}
+                        slow={waiting === 'slow'}
                         hasNext={index < queue.length - 1 || (repeat && queue.length > 1)}
                         repeat={repeat}
                         volume={volume}

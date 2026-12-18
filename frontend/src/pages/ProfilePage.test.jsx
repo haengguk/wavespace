@@ -81,7 +81,7 @@ describe('ProfilePage', () => {
 
     it.each([
         ['소개 수정', '/profile/edit', { focus: 'bio' }],
-        ['선호 장르 바꾸기', '/welcome/3', { returnTo: '/profile' }],
+        ['선호 장르 바꾸기', '/welcome/genres', { returnTo: '/profile' }],
         ['계정 설정', '/profile/edit', null],
     ])('톱니바퀴 메뉴의 %s 항목으로 이동', async (name, path, state) => {
         const { events, getLocation } = renderWithProviders(<ProfilePage />, { ...ME, route: '/profile' })

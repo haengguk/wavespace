@@ -16,7 +16,7 @@ export default function HomeHead({ user, dig, popular, compact }) {
     const none = cover === NO_COVER
     return (
         <CoverHead cover={none ? null : cover} tone={none ? FALLBACK_DARK : undefined}>
-            <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-3 px-5 pb-7 pt-6 md:px-10 md:pb-10 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12 lg:pb-16 lg:pt-14 xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-16">
+            <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-5 px-5 pb-7 pt-6 md:px-10 md:pb-10 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12 lg:pb-16 lg:pt-14 xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-16">
                 <HomeComposer username={user?.username} />
                 <HomeDig summary={dig} compact={compact} />
             </div>

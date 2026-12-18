@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterLoginPath, isPendingAllowedPath } from './authRedirect'
+import { afterLoginPath, afterLoginState, isPendingAllowedPath } from './authRedirect'
 
 describe('afterLoginPath', () => {
     it('이메일 인증 대기가 온보딩보다 먼저', () => {
@@ -16,6 +16,19 @@ describe('afterLoginPath', () => {
         expect(afterLoginPath({ emailVerificationPending: false, onboardingCompleted: true }, '/reviews'))
             .toBe('/reviews')
         expect(afterLoginPath({ onboardingCompleted: true })).toBe('/')
+    })
+})
+
+describe('afterLoginState', () => {
+    it('온보딩으로 먼저 보낼 때만 원래 가려던 곳을 함께 넘김', () => {
+        expect(afterLoginState('/welcome/1', '/songs/7?rate=4')).toEqual({ returnTo: '/songs/7?rate=4' })
+        expect(afterLoginState('/welcome/1')).toBeUndefined()
+        expect(afterLoginState('/reviews', '/reviews')).toBeUndefined()
+        expect(afterLoginState('/verify-email/pending', '/reviews')).toBeUndefined()
+    })
+
+    it('가려던 곳이 온보딩 안이면 넘기지 않음', () => {
+        expect(afterLoginState('/welcome/1', '/welcome/3')).toBeUndefined()
     })
 })
 

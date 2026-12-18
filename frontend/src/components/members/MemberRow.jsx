@@ -57,6 +57,7 @@ export default function MemberRow({ member, sort, self, followed, onFollowChange
                 <FollowButton
                     userId={member.id}
                     username={member.username}
+                    avatarPath={member.avatarPath}
                     followed={followed}
                     onChange={onFollowChange}
                     emphasis="quiet"

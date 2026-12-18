@@ -39,8 +39,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
-// 아티스트 사진·배경·별칭·정보 카드를 위키데이터 P2850 ID로만 찾아 반영. 이름으로는 맞추지 않음
+// 아티스트 사진·배경·별칭·정보 카드를 위키데이터 P2850 ID로 찾고, 없으면 MBID(P434)로 찾아 반영. 이름만으로는 맞추지 않음
 // MBID는 위키데이터 P434를 먼저 쓰고, 없으면 MusicBrainz의 Apple Music 링크 관계로 보완.
 // 링크도 없으면 MusicBrainz 이름 검색 후보 가운데 음반 제목이 겹치는 아티스트 하나만 채택
 // Fanart.tv는 키가 있을 때만 그 MBID로 조회하고, 위키미디어 결과와 따로 저장
@@ -137,9 +138,10 @@ public class ArtistImageSyncService {
     }
 
     // 1차 조회 결과와 2차 조회에 넘길 위키데이터 항목. complete면 2차 조회 없음(위키미디어를 쓰지 않는 경우).
-    // profileDeferred면 Fanart.tv 사진이 화면에 쓰여 위키미디어 프로필 사진 확인을 2차로 미룬 상태
+    // profileDeferred면 Fanart.tv 사진이 화면에 쓰여 위키미디어 프로필 사진 확인을 2차로 미룬 상태.
+    // mbidToTrace는 2차에서 위키데이터 항목을 찾을 MBID. 이미 찾았거나 찾을 수 없으면 null
     record FirstStage(ArtistLookup lookup, Optional<WikidataEntity> entity, String wikidataId,
-            String profileFile, boolean profileDeferred, boolean complete) {
+            String mbidToTrace, boolean profileDeferred, boolean complete) {
     }
 
     // 1차 저장을 마친 아티스트의 남은 2차 작업. 즉시 수집 큐가 다른 아티스트를 먼저 처리하려고 뒤로 미룰 수 있음
@@ -305,24 +307,57 @@ public class ArtistImageSyncService {
         Optional<WikidataEntity> entity = item.isEmpty()
                 ? Optional.empty()
                 : wikimediaCaller.call(() -> wikimediaClient.findEntity(item.get()));
-        String wikidataId = entity.map(WikidataEntity::id).orElse(item.orElse(null));
-        String profileFile = entity.map(WikidataEntity::imageFile).orElse(null);
         // 위키데이터에 MBID가 없으면 MusicBrainz 확인까지 1차에 포함. 2차로 미루면 위키미디어 사진 뒤 Fanart.tv 사진으로 바뀜
         MbidLookup mbid = artist.getMbidSource() == MbidSource.MANUAL
                 ? MbidLookup.unknown()
                 : lookUpMusicbrainzId(artist, entity, state);
-        FanartLookup fanart = lookUpFanart(musicbrainzIdAfter(artist, mbid), state);
+        String musicbrainzId = musicbrainzIdAfter(artist, mbid);
+        FanartLookup fanart = lookUpFanart(musicbrainzId, state);
         boolean fanartShown = fanart != null && fanart.thumbUrl() != null;
-        ImageLookup image = fanartShown ? null : lookUpImage(wikidataId, profileFile);
+        // 위키데이터에 Apple Music ID가 없는 아티스트는 MBID로 한 번 더 찾음.
+        // Fanart.tv 사진이 화면에 쓰이면 첫 사진이 늦지 않도록 2차로 미룸
+        String mbidToTrace = item.isEmpty() ? musicbrainzId : null;
+        if (mbidToTrace != null && !fanartShown) {
+            entity = traceEntity(artist, mbidToTrace);
+            mbidToTrace = null;
+        }
+        String wikidataId = entity.map(WikidataEntity::id).orElse(item.orElse(null));
+        ImageLookup image = fanartShown ? null : lookUpImage(wikidataId, profileFile(entity));
         return new FirstStage(new ArtistLookup(image, null, mbid, null, fanart, null), entity, wikidataId,
-                profileFile, fanartShown, false);
+                mbidToTrace, fanartShown, false);
+    }
+
+    // MBID로 찾은 위키데이터 항목. 공동 명의의 Apple Music 페이지가 MusicBrainz에서 참여자 한 명에 이어진 경우가 있어
+    // (Lainey Wilson & John Mayer → Lainey Wilson), 항목의 이름이나 별칭이 iTunes 이름과 같을 때만 사용
+    private Optional<WikidataEntity> traceEntity(Artist artist, String musicbrainzId) {
+        Optional<String> item = wikimediaCaller.call(() -> wikimediaClient.findItemByMusicbrainzId(musicbrainzId));
+        if (item.isEmpty()) {
+            return Optional.empty();
+        }
+        return wikimediaCaller.call(() -> wikimediaClient.findEntity(item.get()))
+                .filter(entity -> hasName(entity, artist.getName()));
+    }
+
+    private static boolean hasName(WikidataEntity entity, String itunesName) {
+        String name = ArtistNames.normalize(itunesName);
+        return !name.isEmpty() && Stream.concat(entity.labels().stream(), entity.aliases().stream())
+                .map(ArtistNames::normalize)
+                .anyMatch(name::equals);
+    }
+
+    private static String profileFile(Optional<WikidataEntity> entity) {
+        return entity.map(WikidataEntity::imageFile).orElse(null);
     }
 
     // 1차에서 정한 MBID·Fanart.tv는 다시 저장하지 않음(MbidLookup.unknown, fanart null로 기존 값 유지)
     private ArtistLookup lookUpRest(Artist artist, FirstStage first) {
-        Optional<WikidataEntity> entity = first.entity();
-        ImageLookup image = first.profileDeferred() ? lookUpImage(first.wikidataId(), first.profileFile()) : null;
-        BannerLookup banner = lookUpBanner(entity, first.profileFile(), artistNames(artist.getName(), entity));
+        Optional<WikidataEntity> entity = first.mbidToTrace() == null
+                ? first.entity()
+                : traceEntity(artist, first.mbidToTrace());
+        String wikidataId = entity.map(WikidataEntity::id).orElse(first.wikidataId());
+        String profileFile = profileFile(entity);
+        ImageLookup image = first.profileDeferred() ? lookUpImage(wikidataId, profileFile) : null;
+        BannerLookup banner = lookUpBanner(entity, profileFile, artistNames(artist.getName(), entity));
         return new ArtistLookup(image, banner, MbidLookup.unknown(), aliasCandidates(artist.getName(), entity), null,
                 lookUpInfo(entity));
     }

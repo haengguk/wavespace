@@ -1,4 +1,7 @@
 import { Check, LoaderCircle } from 'lucide-react'
+import useAfterPress from '../../hooks/useAfterPress'
+import ErrorNotice from '../ui/ErrorNotice'
+import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 
 const AVAILABLE_TEXT = '사용할 수 있는 이름입니다.'
 
@@ -20,8 +23,8 @@ function StatusMark({ status }) {
     )
 }
 
-// 공개 사용자 이름 입력칸. 확인 표시는 칸 안에 두고,
-// 안내·오류·확인 결과는 칸 아래 한 자리에서 하나만 보여 줌
+// 공개 사용자 이름 입력칸. 확인 표시는 칸 안에 두고, 안내는 쓸 수 있는 이름일 때만 확인 결과로 바뀜.
+// 오류는 안내를 지우지 않고 그 아래에 따로 보여 줌
 export default function UsernameField({
     id,
     label = '사용자 이름',
@@ -34,10 +37,11 @@ export default function UsernameField({
     autoFocus = false,
     className = '',
 }) {
+    const afterPress = useAfterPress()
     const noteId = `${id}-note`
+    const errorId = `${id}-error`
     const shownError = error || (availability.status === 'unavailable' ? availability.message : '')
     const available = !shownError && availability.status === 'available'
-    const note = shownError || (available ? AVAILABLE_TEXT : hint)
 
     // 확인 표시·여백을 눌러도 입력칸으로 커서를 옮김
     const focusInput = (event) => {
@@ -52,20 +56,20 @@ export default function UsernameField({
             {/* SOFT_FIELD_CLASS와 같은 회색 면. 확인 표시를 칸 안에 두려고 겉 칸이 고리를 맡음 */}
             <div
                 onMouseDown={focusInput}
-                className={`mt-2 flex h-11 cursor-text items-center rounded-[12px] bg-mb-surface-2 ring-1 transition-shadow ${shownError ? 'ring-mb-danger' : 'ring-transparent focus-within:ring-black/15'}`}
+                className={`mt-2 flex h-11 cursor-text items-center rounded-[12px] bg-mb-surface-2 ${shownError ? 'ring-1 ring-mb-danger transition-shadow focus-within:ring-2' : SOFT_GROUP_FOCUS_CLASS}`}
             >
                 <input
                     id={id}
                     type="text"
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
-                    onBlur={onBlur}
+                    onBlur={() => afterPress(() => onBlur?.())}
                     autoFocus={autoFocus}
                     autoComplete="nickname"
                     autoCapitalize="none"
                     spellCheck={false}
                     aria-invalid={Boolean(shownError)}
-                    aria-describedby={noteId}
+                    aria-describedby={shownError ? `${noteId} ${errorId}` : noteId}
                     className="h-full min-w-0 flex-1 rounded-[12px] bg-transparent pl-3.5 pr-2 text-base text-mb-text outline-none placeholder:text-mb-text-2 focus-visible:outline-none md:text-body"
                 />
                 <StatusMark status={shownError ? 'idle' : availability.status} />
@@ -73,10 +77,11 @@ export default function UsernameField({
             <p
                 id={noteId}
                 aria-live="polite"
-                className={`mt-1 text-sm ${shownError ? 'text-mb-danger' : available ? 'text-mb-accent-text' : 'text-mb-text-2'}`}
+                className={`mt-1 text-sm ${available ? 'text-mb-accent-text' : 'text-mb-text-2'}`}
             >
-                {note}
+                {available ? AVAILABLE_TEXT : hint}
             </p>
+            <ErrorNotice id={errorId} className="mt-1">{shownError}</ErrorNotice>
         </div>
     )
 }
