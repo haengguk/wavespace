@@ -197,6 +197,35 @@ class ReviewDetailApiIntegrationTests {
     }
 
     @Test
+    void 리뷰_제목은_40자까지만_받고_네_요청_모두_같게_검증한다() throws Exception {
+        String max = "가".repeat(40);
+        String body = "{\"rating\":4,\"headline\":\"%s\"}";
+        String over = body.formatted("가".repeat(41));
+        String message = "제목은 40자 이내로 입력해주세요.";
+
+        authorized(post("/api/reviews"), author, "{\"itunesTrackId\":%d,\"rating\":4,\"headline\":\"%s\"}"
+                .formatted(SEQUENCE.incrementAndGet(), "가".repeat(41)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+        authorized(post("/api/albums/" + SEQUENCE.incrementAndGet() + "/reviews"), author, over)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+        authorized(post("/api/artists/{name}/reviews", "가수").param("artistId", "1"), author, over)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+
+        long songReviewId = idOf(authorized(post("/api/reviews"), author,
+                "{\"itunesTrackId\":%d,\"rating\":4,\"headline\":\"%s\"}".formatted(SEQUENCE.incrementAndGet(), max))
+                .andExpect(status().isCreated()));
+        authorized(put("/api/reviews/" + songReviewId), author, over)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+
+        mockMvc.perform(get("/api/reviews/" + songReviewId))
+                .andExpect(jsonPath("$.headline").value(max));
+    }
+
+    @Test
     void 리뷰_목록_응답에_댓글_수와_수정_시각이_들어_있다() throws Exception {
         long trackId = SEQUENCE.incrementAndGet();
         long reviewId = createSongReview(author, trackId, "감상");

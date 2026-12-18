@@ -19,9 +19,11 @@ import { formatRating } from '../../utils/rating'
 import { listenDayLabel, MIN_LISTEN_DATE, todayIso, validateListenDate } from '../../utils/listenDate'
 
 const MAX_COMMENT = 3000
-const MAX_HEADLINE = 100
+// 피드와 리뷰 머리에 크게 실리는 글이라 두 줄 안팎으로 제한. 서버 검증과 같은 값
+const MAX_HEADLINE = 40
 // 남은 글자가 이만큼 이하일 때만 카운터를 보임
 const COUNTER_FROM = 300
+const HEADLINE_COUNTER_FROM = 10
 // 등록됨 표시를 잠깐 보여 준 뒤 닫는다
 const DONE_HOLD_MS = 500
 const RATING_ERROR_ID = 'review-rating-error'
@@ -47,6 +49,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
     const ratingRef = useRef(null)
     const commentRef = useRef(null)
     const counterRef = useRef(null)
+    const headlineCounterRef = useRef(null)
     const listenRef = useRef(null)
     const [rating, setRating] = useState(initialRating)
     const [headline, setHeadline] = useState(initialHeadline)
@@ -66,6 +69,8 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
     const edited = rating !== initialRating || headline.trim() !== initialHeadline.trim() || comment.trim() !== initialComment.trim()
     const remaining = MAX_COMMENT - comment.length
     const showCounter = remaining <= COUNTER_FROM
+    const headlineRemaining = MAX_HEADLINE - headline.length
+    const showHeadlineCounter = headlineRemaining <= HEADLINE_COUNTER_FROM
 
     // 글이 칸보다 길 때만 높이를 지정해 창을 키움. 남는 높이를 채우고 모자라면 줄이는 일은 flex가 맡고, 줄어든 칸은 안에서 스크롤.
     // 닫힌 대화상자는 높이를 잴 수 없어 연 직후에도 다시 맞춤
@@ -113,17 +118,16 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
     }
 
     // 한도에서 더 입력하려 하면 카운터를 튕겨 알린다. 조합 중인 글자와 선택 영역 교체는 제외한다.
-    const handleKeyDown = (event) => {
+    const kickWhenFull = (event, counter) => {
         if (event.repeat) return
-        const field = event.currentTarget
+        const { value, maxLength, selectionStart, selectionEnd } = event.currentTarget
         const typing = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
-        if (typing && !event.nativeEvent.isComposing && comment.length >= MAX_COMMENT && field.selectionStart === field.selectionEnd) {
-            kick(counterRef.current)
-        }
+        if (typing && !event.nativeEvent.isComposing && value.length >= maxLength && selectionStart === selectionEnd) kick(counter.current)
     }
-    const handlePaste = (event) => {
-        const room = MAX_COMMENT - comment.length + (event.currentTarget.selectionEnd - event.currentTarget.selectionStart)
-        if (event.clipboardData.getData('text').length > room) kick(counterRef.current)
+    const kickWhenCut = (event, counter) => {
+        const { value, maxLength, selectionStart, selectionEnd } = event.currentTarget
+        const room = maxLength - value.length + (selectionEnd - selectionStart)
+        if (event.clipboardData.getData('text').length > room) kick(counter.current)
     }
 
     const handleFormKeyDown = (event) => {
@@ -264,16 +268,31 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                             <div className="flex min-h-[181px] flex-auto flex-col rounded-[18px] bg-mb-surface-2">
                                 {withHeadline && (
                                     <>
-                                        <label htmlFor="review-headline" className="sr-only">제목 (선택)</label>
-                                        <input
-                                            id="review-headline"
-                                            value={headline}
-                                            onChange={(event) => setHeadline(event.target.value)}
-                                            maxLength={MAX_HEADLINE}
-                                            placeholder="한 줄 제목 (선택)"
-                                            autoComplete="off"
-                                            className={`${CANVAS_FIELD} h-[52px] shrink-0 text-lead font-semibold`}
-                                        />
+                                        <label htmlFor="review-headline" className="sr-only">제목 또는 한 줄 평 (선택)</label>
+                                        <div className="relative shrink-0">
+                                            <input
+                                                id="review-headline"
+                                                value={headline}
+                                                onChange={(event) => setHeadline(event.target.value)}
+                                                onKeyDown={(event) => kickWhenFull(event, headlineCounterRef)}
+                                                onPaste={(event) => kickWhenCut(event, headlineCounterRef)}
+                                                aria-describedby={showHeadlineCounter ? 'review-headline-counter' : undefined}
+                                                maxLength={MAX_HEADLINE}
+                                                placeholder="제목 또는 한 줄 평 (선택)"
+                                                autoComplete="off"
+                                                className={`${CANVAS_FIELD} h-[52px] text-lead font-semibold ${showHeadlineCounter ? 'pr-[84px]' : ''}`}
+                                            />
+                                            {/* 글자 수가 다가올 때만 칸 오른쪽에 나타나 줄 높이가 바뀌지 않음 */}
+                                            <span
+                                                ref={headlineCounterRef}
+                                                id="review-headline-counter"
+                                                data-on={showHeadlineCounter || undefined}
+                                                aria-hidden={!showHeadlineCounter || undefined}
+                                                className="mb-counter pointer-events-none absolute right-[18px] top-4 text-sm leading-5 text-mb-text-2"
+                                            >
+                                                <RollingNumber value={Math.max(headlineRemaining, 0)} />자 남음
+                                            </span>
+                                        </div>
                                         <div className="mx-[18px] h-px shrink-0 bg-mb-border" />
                                     </>
                                 )}
@@ -283,8 +302,8 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
                                     ref={commentRef}
                                     value={comment}
                                     onChange={(event) => setComment(event.target.value)}
-                                    onKeyDown={handleKeyDown}
-                                    onPaste={handlePaste}
+                                    onKeyDown={(event) => kickWhenFull(event, counterRef)}
+                                    onPaste={(event) => kickWhenCut(event, counterRef)}
                                     aria-describedby={showCounter ? 'review-counter' : undefined}
                                     maxLength={MAX_COMMENT}
                                     rows={8}

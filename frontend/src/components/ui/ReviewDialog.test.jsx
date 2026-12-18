@@ -73,6 +73,21 @@ describe('ReviewDialog', () => {
         expect(screen.getByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 앨범에 대한 생각을 남겨 주세요. (선택)')
     })
 
+    it('제목은 40자까지 받고, 10자 이하로 남았을 때만 남은 글자 수를 알림', async () => {
+        render(<Dialog initialHeadline={'가'.repeat(29)} />)
+        const user = userEvent.setup()
+        const field = screen.getByRole('textbox', { name: '제목 또는 한 줄 평 (선택)' })
+        expect(field).toHaveAttribute('placeholder', '제목 또는 한 줄 평 (선택)')
+        expect(field).not.toHaveAccessibleDescription()
+
+        await user.type(field, '나')
+        expect(field).toHaveAccessibleDescription('10자 남음')
+
+        await user.type(field, '다'.repeat(20))
+        expect(field.value).toHaveLength(40)
+        expect(field).toHaveAccessibleDescription('0자 남음')
+    })
+
     it('본문을 비워도 평점만으로 제출 가능', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
         render(<Dialog onSubmit={onSubmit} />)

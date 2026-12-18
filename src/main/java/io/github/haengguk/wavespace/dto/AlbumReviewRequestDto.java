@@ -17,7 +17,7 @@ public class AlbumReviewRequestDto {
     @HalfStarRating
     private BigDecimal rating;
 
-    @Size(max = 100, message = "제목은 100자 이내로 입력해주세요.")
+    @Size(max = 40, message = "제목은 40자 이내로 입력해주세요.")
     private String headline;
 
     @Size(max = 3000, message = "리뷰는 3000자 이내로 입력해주세요.")
