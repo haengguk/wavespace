@@ -34,6 +34,15 @@ describe('FollowButton', () => {
         resolve({ data: null })
     })
 
+    it('커뮤니티(line)에서는 팔로우가 검정, 팔로잉이 선 단추', () => {
+        const { unmount } = renderWithProviders(<FollowButton userId={7} username="friend" emphasis="line" />, { user: ME })
+        expect(screen.getByRole('button', { name: '팔로우, friend' })).toHaveClass('bg-mb-accent')
+        unmount()
+
+        renderWithProviders(<FollowButton userId={7} username="friend" emphasis="line" followed />, { user: ME })
+        expect(screen.getByRole('button', { name: '팔로잉, friend' })).toHaveClass('border-mb-outline')
+    })
+
     it('포커스·hover에도 보이는 글자를 바꾸지 않아 보이는 글자가 늘 이름 앞에 들어감', async () => {
         const { events } = renderWithProviders(
             <FollowButton userId={7} username="friend" followed />,

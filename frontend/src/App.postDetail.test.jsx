@@ -83,7 +83,7 @@ describe('글 상세에서 다른 글로 이동', () => {
         await openMenu(events, '수정')
         expect(screen.getByLabelText('제목')).toHaveValue(SECOND.title)
         expect(screen.getByLabelText('본문')).toHaveValue(SECOND.content)
-        await events.click(screen.getByRole('button', { name: '변경 저장' }))
+        await events.click(screen.getByRole('button', { name: '저장' }))
         await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/api/board/18', { title: SECOND.title, content: SECOND.content }))
     })
 

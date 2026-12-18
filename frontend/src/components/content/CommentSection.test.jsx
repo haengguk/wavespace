@@ -283,3 +283,42 @@ describe('CommentSection 댓글 더 보기 메뉴', () => {
         expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
     })
 })
+
+describe('CommentSection 스레드 모양', () => {
+    const renderThread = (user = { id: 1, username: 'me' }) => {
+        api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
+        return renderWithProviders(<CommentSection variant="thread" baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes count={2} />, { user })
+    }
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('제목은 화면 읽기에만 두고 회색 상자를 쓰지 않음', async () => {
+        const { container } = renderThread()
+        await screen.findByText(COMMENTS[0].content)
+
+        expect(screen.getByRole('heading', { name: '댓글 2' })).toHaveClass('sr-only')
+        expect(container.querySelector('.mb-tile')).toBeNull()
+    })
+
+    it('등록은 비어 있어도 켜 두고, 누르면 보내는 대신 입력칸으로', async () => {
+        const { events } = renderThread()
+        const submit = screen.getByRole('button', { name: '등록' })
+        expect(submit).toBeEnabled()
+
+        await events.type(screen.getByRole('textbox', { name: '댓글' }), '   ')
+        await events.click(submit)
+
+        expect(api.post).not.toHaveBeenCalled()
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveFocus()
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveValue('')
+    })
+
+    it('기본 모양에서는 전처럼 비어 있으면 등록이 꺼짐', () => {
+        renderComments()
+
+        expect(screen.getByRole('button', { name: '등록' })).toBeDisabled()
+    })
+})

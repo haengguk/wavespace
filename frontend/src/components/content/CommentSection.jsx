@@ -5,7 +5,9 @@ import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { Avatar, Button, ErrorNotice, OverflowMenu, UserLink } from '../ui'
 import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
+import { markPointerFocus } from '../ui/pointerFocus'
 import { formatDateTime } from '../../utils/formatDate'
+import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
 import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
@@ -20,6 +22,8 @@ const COMPOSER = 'mb-tile rounded-[14px] p-3.5'
 const COMPOSER_FIELD = 'block w-full border-0 bg-transparent p-0 text-base leading-relaxed text-mb-text placeholder:text-mb-text-2 focus:outline-none md:text-body'
 // 새 댓글 칸은 한 줄로 시작해 쓰는 만큼 늘어남. 안쪽 여백 5px은 한 줄일 때 옆 단추(36px)와 높이를 맞추는 값
 const NEW_COMMENT_FIELD = `${COMPOSER_FIELD} max-h-[min(15rem,40dvh)] min-h-9 min-w-0 flex-1 resize-none overflow-y-auto py-[5px] [field-sizing:content]`
+// 커뮤니티 글 상세(thread)의 입력칸. 흰 바탕에 녹이고 초점은 키보드로 들어왔을 때만 안쪽 테두리. 좌우 8px은 그 테두리와 글자 사이
+const THREAD_FIELD = 'block w-full min-w-0 resize-none rounded-[10px] border-0 bg-transparent px-2 text-base leading-relaxed text-mb-text placeholder:text-mb-text-2 focus-visible:outline-offset-[-2px] md:text-body'
 const COMMENT_PAGE_SIZE = 50
 const COMMENT_ANCHOR = /^#comment-(\d+)$/
 // 알림 등으로 들어온 댓글을 강조해 두는 시간
@@ -33,12 +37,15 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 
 // 게시글·리스트 공용 댓글 영역. baseUrl 아래 /comments 를 쓰며, 댓글 좋아요는 withLikes 일 때만 그림.
 // onChanged 는 댓글을 더하거나 지운 뒤 부모가 댓글 수를 다시 읽도록 알림.
+// variant thread 는 커뮤니티 글 상세: 회색 상자와 보이는 제목 없이 본문 반응 줄에 바로 이어지는 입력 줄과 아바타 열 댓글.
 // foldAt 은 처음에 보일 댓글 수. 댓글 아래에 다른 내용이 이어지는 화면에서 나머지를 '댓글 더 보기'로 접음.
-export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, foldAt = 0, className = 'mt-5 md:mt-8' }) {
+export default function CommentSection({ baseUrl, reportType, withLikes = false, count, onChanged, foldAt = 0, variant = 'default', placeholder = '댓글을 입력해 주세요', className = variant === 'thread' ? '' : 'mt-5 md:mt-8' }) {
     const navigate = useNavigate()
     const location = useLocation()
     const navigationType = useNavigationType()
     const { user } = useAuth()
+    const thread = variant === 'thread'
+    const [now] = useState(() => Date.now())
     // 뒤로·앞으로 가기로 돌아온 화면은 보던 위치 복원이 우선이라 주소 조각 이동 생략
     const [restoring] = useState(() => navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)))
 
@@ -247,7 +254,12 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const handleAddComment = async (e) => {
         e.preventDefault()
 
-        if (!newComment.trim()) return
+        // thread의 '등록'은 비어 있어도 켜 두므로 보내는 대신 입력칸으로
+        if (!newComment.trim()) {
+            setNewComment('')
+            newCommentRef.current?.focus()
+            return
+        }
         if (!user) {
             goLogin()
             return
@@ -337,34 +349,36 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
 
     return (
         <section id="comments" className={`scroll-mt-20 ${className}`} aria-labelledby="comments-title">
-            <h2 id="comments-title" className="mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text">댓글 {count ?? comments.length}</h2>
+            <h2 id="comments-title" className={thread ? 'sr-only' : 'mb-4 text-headline-sm font-bold tracking-[-0.02em] text-mb-text'}>댓글 {count ?? comments.length}</h2>
 
             {user ? (
-                // 상자의 여백을 눌러도 입력칸으로
+                // 여백을 눌러도 입력칸으로
                 <form
                     onSubmit={handleAddComment}
+                    onFocus={thread ? markPointerFocus : undefined}
                     onClick={(event) => { if (!event.target.closest('button, textarea')) newCommentRef.current?.focus() }}
-                    className={`${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS} flex cursor-text items-end gap-3`}
+                    className={thread ? 'flex cursor-text items-start gap-1 border-b border-mb-border py-3' : `${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS} flex cursor-text items-end gap-3`}
                 >
+                    {thread && <Avatar name={user.username} path={user.avatarPath} size={32} className="mt-0.5" />}
                     <label htmlFor="new-comment" className="sr-only">댓글</label>
                     <textarea
                         ref={newCommentRef}
                         id="new-comment"
                         rows={1}
-                        className={NEW_COMMENT_FIELD}
-                        placeholder="댓글을 입력해 주세요"
+                        className={thread ? `${THREAD_FIELD} max-h-[min(15rem,40dvh)] min-h-9 flex-1 overflow-y-auto py-[5px] [field-sizing:content]` : NEW_COMMENT_FIELD}
+                        placeholder={placeholder}
                         value={newComment}
                         onChange={(e) => setNewComment(e.target.value)}
                         disabled={commentLoading}
                     />
-                    <Button type="submit" size="sm" loading={commentLoading} disabled={!newComment.trim()} className="shrink-0">
+                    <Button type="submit" size="sm" loading={commentLoading} disabled={!thread && !newComment.trim()} className={thread ? 'shrink-0 self-end px-4' : 'shrink-0'}>
                         {commentLoading ? '등록 중' : '등록'}
                     </Button>
                 </form>
             ) : (
-                <div className={`${COMPOSER} flex flex-wrap items-center justify-between gap-3`}>
+                <div className={thread ? 'flex flex-wrap items-center justify-between gap-3 border-b border-mb-border py-3' : `${COMPOSER} flex flex-wrap items-center justify-between gap-3`}>
                     <p className="text-sm text-mb-text-2">로그인하면 댓글을 남길 수 있습니다.</p>
-                    <Button onClick={goLogin} className="ml-auto">로그인</Button>
+                    <Button size={thread ? 'sm' : 'md'} onClick={goLogin} className={thread ? 'ml-auto px-4' : 'ml-auto'}>로그인</Button>
                 </div>
             )}
 
@@ -378,13 +392,15 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
 
             {comments.length > 0 ? (
                 // 댓글은 타일이 아니라 흰 바탕 + 헤어라인 줄 목록
-                <ul className="mt-4 divide-y divide-mb-border border-y border-mb-border">
+                <ul className={`divide-y divide-mb-border border-mb-border ${thread ? 'border-b' : 'mt-4 border-y'}`}>
                     {(folded ? comments.slice(0, foldAt) : comments).map((comment, index) => (
                         <CommentItem
                             key={comment.id}
                             comment={comment}
                             user={user}
                             withLikes={withLikes}
+                            thread={thread}
+                            now={now}
                             tabIndex={foldAt > 0 && index === foldAt ? -1 : undefined}
                             editing={editingCommentId === comment.id}
                             editValue={editingComment}
@@ -404,7 +420,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                 </ul>
             ) : (
                 // 입력 타일 바로 아래라 타일을 하나 더 쌓지 않고 한 줄 안내
-                !commentsFailed && <p className="mt-4 text-body text-mb-text-2">{user ? '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.' : '아직 댓글이 없습니다.'}</p>
+                !commentsFailed && <p className={thread ? 'py-8 text-center text-sm text-mb-text-2' : 'mt-4 text-body text-mb-text-2'}>{user ? '아직 댓글이 없습니다. 첫 댓글을 남겨 보세요.' : '아직 댓글이 없습니다.'}</p>
             )}
             {(folded || !commentsLast) && (
                 <div className="mt-4 flex justify-center">
@@ -419,9 +435,10 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
 }
 
 // 댓글 한 줄. 수정·삭제(작성자)와 신고(다른 회원)는 작성자 줄 끝 ··· 메뉴로, 삭제 확인은 반응 줄 오른쪽.
+// thread는 아바타가 왼쪽 열을 차지하고 이름·글·반응이 오른쪽 한 줄에 맞춰 시작.
 // 수정을 마치거나 취소해 누른 단추가 사라지면 초점을 ··· 단추로 복귀
 function CommentItem({
-    comment, user, withLikes, tabIndex, editing, editValue, onEditValue, busy, confirmingDelete,
+    comment, user, withLikes, thread, now, tabIndex, editing, editValue, onEditValue, busy, confirmingDelete,
     onEdit, onCancelEdit, onSave, onRequestDelete, onConfirmDelete, onCancelDelete, onReport, onLike,
 }) {
     const menuButtonRef = useRef(null)
@@ -440,60 +457,88 @@ function CommentItem({
         wasEditingRef.current = editing
     }, [editing])
 
+    const avatar = (
+        <UserLink decorative userId={comment.userId} username={comment.username} className={thread ? 'shrink-0 self-start' : 'shrink-0'}>
+            <Avatar name={name} path={comment.avatarPath} size={32} />
+        </UserLink>
+    )
+    const byline = (
+        <p className="min-w-0 flex-1 text-sm text-mb-text-2">
+            <UserLink userId={comment.userId} username={comment.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
+            {' · '}
+            {thread
+                ? <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>{formatRelativeTime(comment.createdAt, now)}</time>
+                : formatDateTime(comment.createdAt)}
+        </p>
+    )
+    const body = editing ? (
+        <div
+            onFocus={thread ? markPointerFocus : undefined}
+            className={thread ? 'mt-2 rounded-[12px] border border-mb-outline p-1.5' : `mt-2 ${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS}`}
+        >
+            <label htmlFor={`edit-comment-${comment.id}`} className="sr-only">댓글 수정</label>
+            {/* 크기 조절 손잡이 대신 지원 브라우저에서는 글 길이만큼 늘어남(화면 절반까지) */}
+            <textarea
+                id={`edit-comment-${comment.id}`}
+                autoFocus
+                value={editValue}
+                onChange={(e) => onEditValue(e.target.value)}
+                className={thread ? `${THREAD_FIELD} max-h-[50dvh] min-h-16 py-1.5 [field-sizing:content]` : `${COMPOSER_FIELD} max-h-[50dvh] min-h-24 resize-none [field-sizing:content]`}
+            />
+            <div className={`flex justify-end ${thread ? 'mt-1 gap-1.5' : 'mt-2 gap-2'}`}>
+                <Button variant={thread ? 'ghost' : 'secondary'} size={thread ? 'sm' : 'md'} onClick={onCancelEdit}>취소</Button>
+                <Button size={thread ? 'sm' : 'md'} onClick={onSave} loading={busy} disabled={!editValue.trim()} className={thread ? 'px-4' : ''}>
+                    {busy ? '저장 중' : '저장'}
+                </Button>
+            </div>
+        </div>
+    ) : (
+        <>
+            <p className={`max-w-[68ch] whitespace-pre-wrap text-body text-mb-text [overflow-wrap:anywhere] ${thread ? 'mt-0.5 leading-[1.55]' : 'mt-2 leading-relaxed'}`}>
+                {comment.content}
+            </p>
+            {(showLike || confirmingDelete) && (
+                <div className={`-mr-3 flex flex-wrap items-center justify-between gap-2 ${thread ? '-ml-2.5 mt-1' : '-ml-2 mt-2'}`}>
+                    {showLike ? (
+                        <LikeButton quiet={thread} label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} onClick={onLike} />
+                    ) : <span />}
+                    {confirmingDelete && (
+                        <DeleteConfirm
+                            itemLabel="댓글"
+                            loading={busy}
+                            onConfirm={onConfirmDelete}
+                            onCancel={onCancelDelete}
+                            returnFocusRef={menuButtonRef}
+                        />
+                    )}
+                </div>
+            )}
+        </>
+    )
+
+    if (thread) {
+        return (
+            <li id={`comment-${comment.id}`} tabIndex={tabIndex} className="mb-anchor flex scroll-mt-24 gap-3 pb-2 pt-3.5">
+                {avatar}
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        {byline}
+                        <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-3 -mr-3" />
+                    </div>
+                    {body}
+                </div>
+            </li>
+        )
+    }
+
     return (
         <li id={`comment-${comment.id}`} tabIndex={tabIndex} className="mb-anchor scroll-mt-24 py-4">
             <div className="flex items-center gap-2">
-                <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0">
-                    <Avatar name={name} path={comment.avatarPath} size={32} />
-                </UserLink>
-                <p className="min-w-0 flex-1 text-sm text-mb-text-2">
-                    <UserLink userId={comment.userId} username={comment.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
-                    {' · '}{formatDateTime(comment.createdAt)}
-                </p>
+                {avatar}
+                {byline}
                 <OverflowMenu items={menuItems} buttonRef={menuButtonRef} className="-my-2 -mr-3" />
             </div>
-
-            {editing ? (
-                <div className={`mt-2 ${COMPOSER} ${SOFT_GROUP_FOCUS_CLASS}`}>
-                    <label htmlFor={`edit-comment-${comment.id}`} className="sr-only">댓글 수정</label>
-                    {/* 크기 조절 손잡이 대신 지원 브라우저에서는 글 길이만큼 늘어남(화면 절반까지) */}
-                    <textarea
-                        id={`edit-comment-${comment.id}`}
-                        autoFocus
-                        value={editValue}
-                        onChange={(e) => onEditValue(e.target.value)}
-                        className={`${COMPOSER_FIELD} max-h-[50dvh] min-h-24 resize-none [field-sizing:content]`}
-                    />
-                    <div className="mt-2 flex justify-end gap-2">
-                        <Button variant="secondary" onClick={onCancelEdit}>취소</Button>
-                        <Button onClick={onSave} loading={busy} disabled={!editValue.trim()}>
-                            {busy ? '저장 중' : '저장'}
-                        </Button>
-                    </div>
-                </div>
-            ) : (
-                <>
-                    <p className="mt-2 max-w-[68ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:anywhere]">
-                        {comment.content}
-                    </p>
-                    {(showLike || confirmingDelete) && (
-                        <div className="-ml-2 -mr-3 mt-2 flex flex-wrap items-center justify-between gap-2">
-                            {showLike ? (
-                                <LikeButton label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} onClick={onLike} />
-                            ) : <span />}
-                            {confirmingDelete && (
-                                <DeleteConfirm
-                                    itemLabel="댓글"
-                                    loading={busy}
-                                    onConfirm={onConfirmDelete}
-                                    onCancel={onCancelDelete}
-                                    returnFocusRef={menuButtonRef}
-                                />
-                            )}
-                        </div>
-                    )}
-                </>
-            )}
+            {body}
         </li>
     )
 }
