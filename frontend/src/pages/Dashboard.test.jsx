@@ -10,8 +10,9 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete:
 const USER = { id: 7, username: 'listener', role: 'USER' }
 const DIG_URL = '/api/dig/weekly/summary'
 const POPULAR_URL = '/api/songs/popular?size=6'
-// 오른쪽 줄 목록 3개
+// 오른쪽 줄 목록 4개
 const SIDE_URLS = [
+    '/api/concerts?status=UPCOMING&foreignTour=true&page=0&size=3',
     '/api/lists?sort=popular&size=3',
     '/api/users/me/follow-suggestions?size=3',
     '/api/board?size=4&sort=createdAt,desc',

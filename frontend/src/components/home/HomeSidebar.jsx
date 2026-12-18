@@ -2,11 +2,15 @@ import { Link } from 'react-router-dom'
 import { Heart, MessageCircle } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
 import useNearViewport from '../../hooks/useNearViewport'
+import ConcertRow from '../concert/ConcertRow'
+import { KopisCredit } from '../concert/SourceCredit'
 import MoreLink from '../content/MoreLink'
 import FollowButton from '../follow/FollowButton'
 import { suggestionReason } from '../follow/suggestionReason'
 import { Avatar, ErrorNotice, Skeleton, UserLink } from '../ui'
 
+// 예정 공연은 가까운 순이라 거르지 않으면 늘 내일의 작은 공연만 보임. 수가 적은 내한 공연으로 좁힘
+const CONCERTS_URL = '/api/concerts?status=UPCOMING&foreignTour=true&page=0&size=3'
 const POPULAR_LISTS_URL = '/api/lists?sort=popular&size=3'
 const SUGGESTIONS_URL = '/api/users/me/follow-suggestions?size=3'
 const POSTS_URL = '/api/board?size=4&sort=createdAt,desc'
@@ -14,7 +18,7 @@ const POSTS_URL = '/api/board?size=4&sort=createdAt,desc'
 const pageItems = (data) => (Array.isArray(data) ? data : data?.content || [])
 
 // 오른쪽 묶음 공통 틀. 부가 영역이라 비면 통째로 숨기고 오류는 한 줄로만 알림
-function Panel({ title, to, state, empty, children }) {
+function Panel({ title, to, state, empty, footer, children }) {
     if (state === 'ready' && empty) return null
     return (
         <section>
@@ -25,11 +29,22 @@ function Panel({ title, to, state, empty, children }) {
             {state === 'loading' && <Skeleton height={190} borderRadius={10} />}
             {state === 'error' && <ErrorNotice>불러오지 못했습니다.</ErrorNotice>}
             {state === 'ready' && <ul className="divide-y divide-mb-border border-y border-mb-border">{children}</ul>}
+            {state === 'ready' && footer}
         </section>
     )
 }
 
 const STAT_CLASS = 'inline-flex shrink-0 items-center gap-1'
+
+function UpcomingConcerts() {
+    const { data, state } = useApiData(CONCERTS_URL)
+    const concerts = data?.items ?? []
+    return (
+        <Panel title="다가오는 내한 공연" to="/concerts?foreign=1" state={state} empty={concerts.length === 0} footer={<KopisCredit className="mt-3" />}>
+            {concerts.map((concert) => <ConcertRow key={concert.kopisId} concert={concert} />)}
+        </Panel>
+    )
+}
 
 function PopularLists() {
     const { data, state } = useApiData(POPULAR_LISTS_URL)
@@ -109,6 +124,7 @@ export default function HomeSidebar({ lazy = false }) {
         <div ref={ref} className="space-y-11">
             {near && (
                 <>
+                    <UpcomingConcerts />
                     <PopularLists />
                     <RecommendedUsers />
                     <RecentPosts />

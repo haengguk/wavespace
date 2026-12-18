@@ -8,8 +8,9 @@ vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), dele
 
 const USER = { id: 7, username: 'listener', role: 'USER' }
 
-const mock = ({ lists = [], people = [], posts = [] }) => {
+const mock = ({ lists = [], people = [], posts = [], concerts = [] }) => {
     api.get.mockImplementation((url) => {
+        if (url.startsWith('/api/concerts')) return Promise.resolve({ data: { items: concerts } })
         if (url.startsWith('/api/lists')) return lists instanceof Error ? Promise.reject(lists) : Promise.resolve({ data: { content: lists } })
         if (url.startsWith('/api/users/me/follow-suggestions')) return Promise.resolve({ data: people })
         return Promise.resolve({ data: { content: posts } })
@@ -33,6 +34,28 @@ describe('HomeSidebar', () => {
         expect(post).toHaveAttribute('href', '/board/5')
         expect(within(post).getByText('개 댓글', { exact: false })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '인기 리스트 모두 보기' })).toHaveAttribute('href', '/lists')
+    })
+
+    it('내한 공연 줄 목록에 KOPIS 출처를 함께 두고, 모두 보기는 내한 조건이 켜진 공연 화면으로 감', async () => {
+        mock({
+            concerts: [{ kopisId: 'PF1', title: '펜트하우스 내한 공연', startDate: '2026-12-19', endDate: '2026-12-19', status: 'UPCOMING', area: '서울특별시', venueName: '예스24 라이브홀', posterUrl: null }],
+        })
+        renderWithProviders(<HomeSidebar />, { user: USER })
+
+        const concert = await screen.findByRole('link', { name: /펜트하우스 내한 공연/ })
+        expect(concert).toHaveAttribute('href', '/concerts/PF1')
+        expect(api.get.mock.calls.map(([url]) => url)).toContain('/api/concerts?status=UPCOMING&foreignTour=true&page=0&size=3')
+        expect(screen.getByRole('link', { name: '다가오는 내한 공연 모두 보기' })).toHaveAttribute('href', '/concerts?foreign=1')
+        expect(screen.getByRole('link', { name: /공연예술통합전산망/ })).toHaveAttribute('href', 'https://www.kopis.or.kr')
+    })
+
+    it('공연이 없으면 출처까지 통째로 숨김', async () => {
+        mock({ posts: [{ id: 5, title: '요즘 듣는 국내 밴드', commentCount: 0 }] })
+        renderWithProviders(<HomeSidebar />, { user: USER })
+
+        await screen.findByRole('link', { name: /요즘 듣는 국내 밴드/ })
+        expect(screen.queryByRole('heading', { name: '다가오는 내한 공연' })).toBeNull()
+        expect(screen.queryByRole('link', { name: /공연예술통합전산망/ })).toBeNull()
     })
 
     it('비어 있는 묶음은 숨기고 실패한 묶음은 한 줄로 알림', async () => {
