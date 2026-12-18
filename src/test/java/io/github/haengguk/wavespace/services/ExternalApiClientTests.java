@@ -161,6 +161,23 @@ class ExternalApiClientTests {
     }
 
     @Test
+    void 아티스트_이름_검색은_아티스트만_요청하고_한_번_찾은_이름은_다시_요청하지_않는다() {
+        itunesServer.expect(once(), requestTo(containsString("/search")))
+                .andExpect(queryParam("entity", "musicArtist"))
+                .andExpect(queryParam("limit", "5"))
+                .andExpect(request -> assertThat(request.getURI().getQuery()).contains("term=빈지노"))
+                .andRespond(withSuccess("""
+                        {"resultCount":1,"results":[{"wrapperType":"artist","artistId":526024054,"artistName":"Beenzino"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        itunesClient.searchArtists("빈지노");
+
+        assertThat(itunesClient.searchArtists(" 빈지노 ")).extracting(ItunesResultDto::getArtistName)
+                .containsExactly("Beenzino");
+        itunesServer.verify();
+    }
+
+    @Test
     void 실패한_iTunes_응답은_캐시하지_않는다() {
         itunesServer.expect(once(), method(HttpMethod.GET)).andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
         itunesServer.expect(once(), method(HttpMethod.GET))

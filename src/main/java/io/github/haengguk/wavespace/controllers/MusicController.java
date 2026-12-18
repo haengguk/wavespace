@@ -1,6 +1,8 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto;
+import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto;
 import io.github.haengguk.wavespace.dto.YoutubeVideoResponse;
 import io.github.haengguk.wavespace.services.MusicSearchService;
 import io.github.haengguk.wavespace.services.YoutubeService;
@@ -28,6 +30,19 @@ public class MusicController {
             @RequestParam(value = "type", required = false) String type) {
         List<ItunesResponseDto.ItunesResultDto> results = musicSearchService.searchMusic(term, type);
         return ResponseEntity.ok(results);
+    }
+
+    // 이름이 비슷한 iTunes 아티스트. 서비스에 저장된 이름만 찾는 /api/artists/search와 다름
+    @GetMapping("/artists")
+    public List<ArtistSearchResponseDto> searchArtists(@RequestParam("term") String term) {
+        return musicSearchService.searchArtists(term);
+    }
+
+    @GetMapping("/ratings")
+    public MusicRatingsResponseDto getRatings(
+            @RequestParam(value = "trackIds", defaultValue = "") List<Long> trackIds,
+            @RequestParam(value = "collectionIds", defaultValue = "") List<Long> collectionIds) {
+        return musicSearchService.getRatings(trackIds, collectionIds);
     }
 
     @GetMapping("/youtube-video")

@@ -2,8 +2,13 @@ package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.dto.ArtistInfoDto;
 import io.github.haengguk.wavespace.dto.ArtistProfileResponseDto;
+import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
+import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto;
+import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto.Rating;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Album;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.ArtistImageStatus;
@@ -33,6 +38,7 @@ import java.util.stream.Collectors;
 public class MusicSearchService {
 
     private static final String CLEANED = "cleaned";
+    private static final int MAX_RATING_IDS = 100;
 
     private final ItunesClient itunesClient;
     private final SongRepository songRepository;
@@ -111,6 +117,33 @@ public class MusicSearchService {
         }
         // 리뷰가 달린 버전을 대표로 고를 수 있도록 통계를 채운 뒤 중복 제거
         return SearchResultDuplicates.representatives(results);
+    }
+
+    public List<ArtistSearchResponseDto> searchArtists(String term) {
+        if (term == null || term.isBlank()) {
+            return List.of();
+        }
+        return itunesClient.searchArtists(term).stream()
+                .filter(result -> result.getArtistId() != null && result.getArtistName() != null)
+                .map(result -> new ArtistSearchResponseDto(result.getArtistName(), result.getArtistId()))
+                .toList();
+    }
+
+    // 브라우저가 iTunes에서 직접 받은 검색 결과에 붙일 리뷰 통계. 한 번에 받는 번호 수는 iTunes 검색 결과 수에 여유를 둔 값
+    public MusicRatingsResponseDto getRatings(List<Long> trackIds, List<Long> collectionIds) {
+        if (trackIds.size() > MAX_RATING_IDS || collectionIds.size() > MAX_RATING_IDS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "한 번에 " + MAX_RATING_IDS + "개까지 조회할 수 있습니다.");
+        }
+        List<Rating> songs = trackIds.isEmpty() ? List.of() : songRepository.findByItunesTrackIdIn(trackIds).stream()
+                .filter(song -> song.getReviewCount() > 0)
+                .map(Rating::from)
+                .toList();
+        List<Rating> albums = collectionIds.isEmpty() ? List.of()
+                : albumRepository.findByItunesCollectionIdIn(collectionIds).stream()
+                .filter(album -> album.getReviewCount() > 0)
+                .map(Rating::from)
+                .toList();
+        return new MusicRatingsResponseDto(songs, albums);
     }
 
     // 저장된 앨범의 통계는 캐시된 결과가 아니라 복사본에만 채움. 앨범 id는 IN 쿼리 한 번으로 조회

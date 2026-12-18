@@ -319,6 +319,12 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(get("/api/music/search")
                         .param("term", "oasis"))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/music/artists").param("term", "oasis")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/music/ratings").param("trackIds", "1,2")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/music/ratings")).andExpect(status().isOk());
+        verify(musicSearchService).getRatings(List.of(1L, 2L), List.of());
+        verify(musicSearchService).getRatings(List.of(), List.of());
+        mockMvc.perform(get("/api/music/ratings").param("trackIds", "abc")).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -17,6 +17,7 @@ public class CacheConfig {
 
     public static final String ITUNES_SEARCH = "itunesSearch";
     public static final String ITUNES_ALBUMS = "itunesAlbums";
+    public static final String ITUNES_ARTISTS = "itunesArtists";
     public static final String ITUNES_ARTIST_ALBUMS = "itunesArtistAlbums";
     public static final String ITUNES_ARTIST_SONGS = "itunesArtistSongs";
     public static final String ITUNES_ALBUM = "itunesAlbum";
@@ -34,8 +35,11 @@ public class CacheConfig {
     public CacheManager cacheManager() {
         SimpleCacheManager cacheManager = new SimpleCacheManager();
         cacheManager.setCaches(List.of(
-                cache(ITUNES_SEARCH, Duration.ofMinutes(10), 1_000),
-                cache(ITUNES_ALBUMS, Duration.ofMinutes(30), 500),
+                // iTunes 호출 한도(분당 약 20회)를 모든 방문자가 나눠 쓰므로 이름 검색은 iTunes 응답의 max-age와 같은 하루 보관.
+                // 곡 검색은 한 항목이 최대 50곡이라 1,000개면 60MB 안팎
+                cache(ITUNES_SEARCH, Duration.ofHours(24), 1_000),
+                cache(ITUNES_ALBUMS, Duration.ofHours(24), 1_000),
+                cache(ITUNES_ARTISTS, Duration.ofHours(24), 2_000),
                 cache(ITUNES_ARTIST_ALBUMS, Duration.ofMinutes(30), 500),
                 // 한 항목이 최대 100곡이라 다른 캐시보다 항목 수를 작게
                 cache(ITUNES_ARTIST_SONGS, Duration.ofMinutes(30), 200),

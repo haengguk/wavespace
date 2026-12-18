@@ -1,6 +1,10 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
+import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto;
+import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto.Rating;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.models.Album;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.AlbumRepository;
@@ -13,11 +17,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -64,6 +71,48 @@ class MusicSearchServiceTests {
         assertThat(results.get(0).getReviewCount()).isEqualTo(2);
         assertThat(results.get(0).getAverageRating()).isEqualTo(3.5);
         assertThat(cached.getReviewCount()).isZero();
+    }
+
+    @Test
+    void 아티스트_이름_검색은_iTunes_순서대로_이름과_ID만_돌려주고_ID가_없는_항목은_뺀다() {
+        ItunesResultDto beenzino = new ItunesResultDto();
+        beenzino.setArtistId(526024054L);
+        beenzino.setArtistName("Beenzino");
+        ItunesResultDto unknown = new ItunesResultDto();
+        unknown.setArtistName("ID 없음");
+        when(itunesClient.searchArtists("빈지노")).thenReturn(List.of(beenzino, unknown));
+
+        assertThat(musicSearchService.searchArtists("빈지노"))
+                .containsExactly(new ArtistSearchResponseDto("Beenzino", 526024054L));
+        assertThat(musicSearchService.searchArtists(" ")).isEmpty();
+    }
+
+    @Test
+    void 리뷰_통계는_리뷰가_있는_곡과_앨범만_iTunes_번호로_돌려준다() {
+        Song rated = new Song();
+        rated.setItunesTrackId(11L);
+        rated.applyReviewStats(3, 4.5);
+        Song unrated = new Song();
+        unrated.setItunesTrackId(12L);
+        Album album = new Album();
+        album.setItunesCollectionId(50L);
+        album.applyReviewStats(2, 3.5);
+        when(songRepository.findByItunesTrackIdIn(List.of(11L, 12L))).thenReturn(List.of(rated, unrated));
+        when(albumRepository.findByItunesCollectionIdIn(List.of(50L))).thenReturn(List.of(album));
+
+        assertThat(musicSearchService.getRatings(List.of(11L, 12L), List.of(50L))).isEqualTo(
+                new MusicRatingsResponseDto(List.of(new Rating(11L, 3, 4.5)), List.of(new Rating(50L, 2, 3.5))));
+    }
+
+    @Test
+    void 리뷰_통계는_한_번에_100개까지만_받고_번호가_없으면_조회하지_않는다() {
+        List<Long> tooMany = LongStream.rangeClosed(1, 101).boxed().toList();
+
+        assertThatThrownBy(() -> musicSearchService.getRatings(tooMany, List.of())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> musicSearchService.getRatings(List.of(), tooMany)).isInstanceOf(BusinessException.class);
+        assertThat(musicSearchService.getRatings(List.of(), List.of()))
+                .isEqualTo(new MusicRatingsResponseDto(List.of(), List.of()));
+        verifyNoInteractions(songRepository, albumRepository);
     }
 
     @Test
