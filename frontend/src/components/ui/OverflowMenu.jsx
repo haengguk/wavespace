@@ -10,6 +10,14 @@ const BOTTOM_SPACE = 104
 const LEFT_MENU_WIDTH = 192
 const EDGE_SPACE = 16
 
+// 넘친 부분을 자르는 조상(가로로 넘기는 줄 등)의 위쪽 끝. 그 선을 넘겨 위로 열면 메뉴가 잘림
+const clipTopOf = (node) => {
+    for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        if (/auto|scroll|hidden|clip/.test(getComputedStyle(parent).overflowY)) return parent.getBoundingClientRect().top
+    }
+    return -Infinity
+}
+
 const KEY_STEPS = { ArrowDown: 1, ArrowUp: -1 }
 
 // 글자 없는 ··· 단추(icon으로 바꿀 수 있음)로 여는 작은 메뉴. items: [{ key, label, icon, danger, onSelect }], 비면 그리지 않음.
@@ -31,10 +39,11 @@ export default function OverflowMenu({ items, label = '더 보기', icon = MoreH
     const menuItems = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])]
 
     const show = ({ last = false } = {}) => {
-        const { bottom, left } = triggerRef.current.getBoundingClientRect()
+        const { top, bottom, left } = triggerRef.current.getBoundingClientRect()
+        const height = items.length * ITEM_HEIGHT
         // 화면 오른쪽을 넘는 만큼만 왼쪽으로
         setShift(Math.min(0, window.innerWidth - EDGE_SPACE - LEFT_MENU_WIDTH - left))
-        setAbove(window.innerHeight - bottom < items.length * ITEM_HEIGHT + BOTTOM_SPACE)
+        setAbove(window.innerHeight - bottom < height + BOTTOM_SPACE && top - clipTopOf(triggerRef.current) > height)
         focusLastRef.current = last
         setState('open')
     }

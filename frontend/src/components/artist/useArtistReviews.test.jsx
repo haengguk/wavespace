@@ -185,7 +185,8 @@ describe('useArtistReviews', () => {
         })
 
         const card = within(inList().getByRole('article'))
-        await events.click(card.getByRole('button', { name: '삭제' }))
+        await events.click(card.getByRole('button', { name: '리뷰 메뉴' }))
+        await events.click(card.getByRole('menuitem', { name: '삭제' }))
         await events.click(card.getByRole('button', { name: '삭제' }))
         expect(await card.findByRole('alert')).toHaveTextContent('잠시 지울 수 없습니다.')
         expect(screen.getByText('내 별점 4')).toBeInTheDocument()

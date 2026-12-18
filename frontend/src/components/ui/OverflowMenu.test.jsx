@@ -61,6 +61,25 @@ describe('OverflowMenu', () => {
         expect(tip).not.toHaveAttribute('data-open')
     })
 
+    it('아래 자리가 모자라면 위로 열되, 넘친 부분을 자르는 줄 안이라 위에서 잘리면 아래로 엶', async () => {
+        const rect = (top, bottom) => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top })
+        const low = rect(window.innerHeight - 60, window.innerHeight - 16)
+        const openAt = async (style) => {
+            const { events, unmount } = renderWithProviders(
+                <div data-testid="row" style={style}><OverflowMenu items={[{ key: 'report', label: '신고', onSelect: vi.fn() }]} /></div>,
+            )
+            screen.getByTestId('row').getBoundingClientRect = () => rect(low.top - 10, low.bottom + 100)
+            trigger().getBoundingClientRect = () => low
+            await events.click(trigger())
+            const { className } = screen.getByRole('menu')
+            unmount()
+            return className
+        }
+
+        expect(await openAt({})).toContain('bottom-full')
+        expect(await openAt({ overflowY: 'auto' })).toContain('top-full')
+    })
+
     it('바깥을 누르면 닫힘', async () => {
         const { events } = renderMenu()
         await events.click(trigger())
