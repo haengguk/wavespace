@@ -8,7 +8,7 @@ export const PALETTE_DIALOG = {
 }
 
 // 전체 탭 입력칸 안내. 대체 입력칸도 같은 글자로 시작
-export const PALETTE_ALL_PLACEHOLDER = '앨범, 곡, 아티스트, 회원, 리스트 이름'
+export const PALETTE_ALL_PLACEHOLDER = '곡, 아티스트, 앨범, 회원, 리스트 이름'
 
 export const PALETTE_BODY_CLASS = 'flex max-h-[inherit] flex-col max-md:h-full max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]'
 // 창을 열면 입력칸에 초점이 바로 가고 글자 입력칸은 눌러서 열어도 :focus-visible이라, 고리는 Tab으로 옮겨 다닐 때만(data-tabbing) 표시.

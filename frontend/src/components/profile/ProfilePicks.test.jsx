@@ -54,7 +54,7 @@ describe('ProfilePicks 편집 모드 토글', () => {
 
         await events.click(await screen.findByRole('button', { name: '3번째 최애 추가' }))
         const dialog = screen.getByRole('dialog', { name: '3번째 최애 추가' })
-        expect(within(dialog).getByText('최애에 추가할 앨범이나 곡을 찾아 주세요')).toBeInTheDocument()
+        expect(within(dialog).getByText('최애에 추가할 곡이나 앨범을 찾아 주세요')).toBeInTheDocument()
         await events.click(within(dialog).getByRole('button', { name: '닫기' }))
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 

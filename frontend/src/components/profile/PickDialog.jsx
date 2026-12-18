@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { withAndParticle } from '../../utils/korean'
+import { searchFailureText } from '../../utils/searchResults'
 import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
 import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 
@@ -33,8 +34,8 @@ const ALL_TYPES = ['ALBUM', 'SONG']
 // types로 고를 수 있는 종류 제한. 곡만 받는 글 첨부 등에 사용
 export default function PickDialog({
     title,
-    hint = '앨범이나 곡 이름을 입력하세요',
-    placeholder = '앨범이나 곡 이름',
+    hint = '곡이나 앨범 이름을 입력하세요',
+    placeholder = '곡이나 앨범 이름',
     types = ALL_TYPES,
     takenKeys,
     takenLabel = '이미 고름',
@@ -47,21 +48,23 @@ export default function PickDialog({
     const inputRef = useRef(null)
     const [query, setQuery] = useState('')
     const trimmed = query.trim()
-    const { albums, songs, error, stale } = useSearchResults(query)
+    const withAlbums = types.includes('ALBUM')
+    const { albums, songs, loading, error, songsError, albumsError, stale } = useSearchResults(query, withAlbums ? {} : { albumLimit: 0 })
 
     // iTunes 번호가 없는 내부 곡은 서버에 보낼 수 없어 제외
-    const albumItems = types.includes('ALBUM') ? albums.map((album) => ({ ...album, type: 'ALBUM' })) : []
+    const albumItems = albums.map((album) => ({ ...album, type: 'ALBUM' }))
     const songItems = types.includes('SONG')
         ? songs.filter((song) => song.itunesId).map((song) => ({ ...song, sub: song.artist, type: 'SONG' }))
         : []
-    const searchLabel = types.length === 1 && types[0] === 'SONG' ? '곡 검색' : '앨범, 곡 검색'
+    const searchLabel = types.length === 1 && types[0] === 'SONG' ? '곡 검색' : '곡, 앨범 검색'
     const found = trimmed !== '' && !stale
-    const noMatch = found && !error && albumItems.length === 0 && songItems.length === 0
-    const loadingEmpty = trimmed !== '' && stale && albumItems.length === 0 && songItems.length === 0
+    const failure = searchFailureText({ songs: songItems, songsError, albumsError })
+    const noMatch = found && !loading.albums && !error && !failure && albumItems.length === 0 && songItems.length === 0
+    const loadingEmpty = trimmed !== '' && (stale || loading.albums) && albumItems.length === 0 && songItems.length === 0
 
     const groups = [
-        { title: '앨범', items: albumItems },
         { title: '곡', items: songItems },
+        { title: '앨범', items: albumItems },
     ].filter((group) => group.items.length > 0)
 
     return (
@@ -112,12 +115,12 @@ export default function PickDialog({
                         </div>
                     )}
                     {noMatch && <p className="px-5 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
-                    {found && error && <ErrorNotice className="px-5 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
+                    {found && (error || failure) && <ErrorNotice className="px-5 pt-4">{error ? '검색하지 못했습니다.' : failure} 잠시 후 다시 시도해 주세요.</ErrorNotice>}
                     <p className="sr-only" role="status">
                         {!trimmed ? ''
-                            : stale ? '검색 중입니다'
+                            : stale || loading.albums ? '검색 중입니다'
                                 : error ? '검색하지 못했습니다'
-                                    : types.includes('ALBUM') ? `앨범 ${albumItems.length}개, 곡 ${songItems.length}개` : `곡 ${songItems.length}개`}
+                                    : withAlbums ? `곡 ${songItems.length}개, 앨범 ${albumItems.length}개` : `곡 ${songItems.length}개`}
                     </p>
                     {trimmed !== '' && groups.map((group) => (
                         <section key={group.title}>

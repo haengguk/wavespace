@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { withAndParticle } from '../../utils/korean'
+import { searchFailureText } from '../../utils/searchResults'
 import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt } from '../ui'
 import { itemKey, itemSub } from './listItemUtils'
 
@@ -79,7 +80,7 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
     const trimmed = query.trim()
     const albumsOpen = expanded.albums === trimmed
     const songsOpen = expanded.songs === trimmed
-    const { albums, songs, moreAlbums, moreSongs, error, stale } = useSearchResults(query, {
+    const { albums, songs, moreAlbums, moreSongs, loading, error, songsError, albumsError, stale } = useSearchResults(query, {
         albumLimit: albumsOpen ? MORE_ALBUMS : BASE_ALBUMS,
         songLimit: songsOpen ? MORE_SONGS : BASE_SONGS,
     })
@@ -114,8 +115,9 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
     const albumEntries = albums.map(fromAlbum)
     const songEntries = songs.filter((song) => song.itunesId).map(fromSong)
     const found = trimmed !== '' && !stale
-    const noMatch = found && !error && albumEntries.length === 0 && songEntries.length === 0
-    const loadingEmpty = trimmed !== '' && stale && albumEntries.length === 0 && songEntries.length === 0
+    const failure = searchFailureText({ songs: songEntries, songsError, albumsError })
+    const noMatch = found && !loading.albums && !error && !failure && albumEntries.length === 0 && songEntries.length === 0
+    const loadingEmpty = trimmed !== '' && (stale || loading.albums) && albumEntries.length === 0 && songEntries.length === 0
 
     return (
         <DialogShell
@@ -149,13 +151,13 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                         <input
                             type="text"
                             ref={inputRef}
-                            aria-label="앨범, 곡 검색"
+                            aria-label="곡, 앨범 검색"
                             value={query}
                             onChange={(event) => {
                                 setQuery(event.target.value)
                                 setAnnouncement('')
                             }}
-                            placeholder="앨범이나 곡 이름"
+                            placeholder="곡이나 앨범 이름"
                             autoComplete="off"
                             spellCheck={false}
                             className="h-full min-w-0 flex-1 bg-transparent text-base text-mb-text placeholder:text-mb-text-2 focus-visible:outline-none"
@@ -166,7 +168,7 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
 
                 <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-3" aria-busy={stale || undefined}>
                     {!trimmed && (selection.length === 0 ? (
-                        <p className="px-4 py-10 text-center text-mb-text-2">리스트에 담을 앨범이나 곡 이름을 입력하세요</p>
+                        <p className="px-4 py-10 text-center text-mb-text-2">리스트에 담을 곡이나 앨범 이름을 입력하세요</p>
                     ) : (
                         <section aria-labelledby="list-picker-selected">
                             <h3 id="list-picker-selected" className="px-4 pb-1 pt-2 text-lg font-semibold">
@@ -185,24 +187,11 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                         </div>
                     )}
                     {noMatch && <p className="px-4 pt-4 text-mb-text-2">{withAndParticle(`‘${trimmed}’`)} 맞는 결과가 없습니다.</p>}
-                    {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
+                    {found && (error || failure) && <ErrorNotice className="px-4 pt-4">{error ? '검색하지 못했습니다.' : failure} 잠시 후 다시 시도해 주세요.</ErrorNotice>}
 
-                    {trimmed && albumEntries.length > 0 && (
-                        <section aria-labelledby="list-picker-albums">
-                            <h3 id="list-picker-albums" className="px-4 pb-1 pt-2 text-lg font-semibold">앨범</h3>
-                            <ul>
-                                {albumEntries.map((entry) => (
-                                    <PickRow key={itemKey(entry)} entry={entry} sub={entry.artist} checked={selectedKeys.has(itemKey(entry))} onToggle={toggle} />
-                                ))}
-                            </ul>
-                            {moreAlbums && !albumsOpen && (
-                                <MoreButton onClick={() => setExpanded((prev) => ({ ...prev, albums: trimmed }))}>앨범 더 보기…</MoreButton>
-                            )}
-                        </section>
-                    )}
                     {trimmed && songEntries.length > 0 && (
                         <section aria-labelledby="list-picker-songs">
-                            <h3 id="list-picker-songs" className="px-4 pb-1 pt-4 text-lg font-semibold">곡</h3>
+                            <h3 id="list-picker-songs" className="px-4 pb-1 pt-2 text-lg font-semibold">곡</h3>
                             <ul>
                                 {songEntries.map((entry) => (
                                     <PickRow key={itemKey(entry)} entry={entry} sub={entry.artist} checked={selectedKeys.has(itemKey(entry))} onToggle={toggle} />
@@ -213,11 +202,24 @@ export default function ListMusicPicker({ initial, max, onDone, onClose }) {
                             )}
                         </section>
                     )}
+                    {trimmed && albumEntries.length > 0 && (
+                        <section aria-labelledby="list-picker-albums">
+                            <h3 id="list-picker-albums" className="px-4 pb-1 pt-4 text-lg font-semibold">앨범</h3>
+                            <ul>
+                                {albumEntries.map((entry) => (
+                                    <PickRow key={itemKey(entry)} entry={entry} sub={entry.artist} checked={selectedKeys.has(itemKey(entry))} onToggle={toggle} />
+                                ))}
+                            </ul>
+                            {moreAlbums && !albumsOpen && (
+                                <MoreButton onClick={() => setExpanded((prev) => ({ ...prev, albums: trimmed }))}>앨범 더 보기…</MoreButton>
+                            )}
+                        </section>
+                    )}
                     <p className="sr-only" role="status">
                         {announcement || (!trimmed ? ''
-                            : stale ? '검색 중입니다'
+                            : stale || loading.albums ? '검색 중입니다'
                                 : error ? '검색하지 못했습니다'
-                                    : `앨범 ${albumEntries.length}개, 곡 ${songEntries.length}개`)}
+                                    : `곡 ${songEntries.length}개, 앨범 ${albumEntries.length}개`)}
                     </p>
                 </div>
             </div>

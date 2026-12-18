@@ -564,7 +564,7 @@ function ListEditor({ listId }) {
                         <div className="mt-3 border-y border-mb-border py-14 text-center">
                             {/* 낮은 화면은 담기 칸으로 옮겨 가며 저장 단추 위 안내가 화면 밖으로 밀려나, 담기 칸 아래에서도 이유가 보이게 강조 */}
                             <p className={musicError ? 'text-mb-danger' : 'text-mb-text'}>리스트가 비어 있습니다</p>
-                            <p className="mt-1 text-sm text-mb-text-2">위 검색창에서 앨범이나 곡을 찾아 여러 개를 한 번에 담을 수 있습니다.</p>
+                            <p className="mt-1 text-sm text-mb-text-2">위 검색창에서 곡이나 앨범을 찾아 여러 개를 한 번에 담을 수 있습니다.</p>
                         </div>
                     ) : (
                         // 담은 음악은 회색 상자 대신 흰 바탕 + 헤어라인 줄 목록

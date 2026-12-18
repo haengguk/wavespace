@@ -12,7 +12,7 @@ vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put:
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
 vi.mock('../../utils/logError', () => ({ logError: vi.fn() }))
 
-const EMPTY = { albums: [], songs: [], error: false, stale: false }
+const EMPTY = { albums: [], songs: [], loading: { songs: false, albums: false, people: false, lists: false }, error: false, stale: false }
 const USER = { id: 1, username: 'me' }
 
 const song = (id, title) => ({ type: 'SONG', itunesId: id, songId: id + 1000, title, artist: '가수', imageUrl: null, releaseYear: 2015 })
@@ -51,6 +51,20 @@ describe('QuickReviewDialog', () => {
         expect(screen.getByText('검색하지 못했습니다')).toHaveAttribute('role', 'status')
         expect(screen.queryByText(/앨범 0개/)).toBeNull()
         expect(screen.getByRole('alert')).toHaveTextContent('검색하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    })
+
+    it('검색 결과는 곡을 앨범보다 먼저 보이고, 앨범 검색만 실패하면 알림', async () => {
+        const song = { key: 's-1', itunesId: '11', title: 'Supernova', artist: 'aespa', cover: null }
+        useSearchResults.mockReturnValue({ ...EMPTY, songs: [song], albums: [{ key: 'c-1', itunesId: '1', title: 'Armageddon', sub: 'aespa', cover: null }] })
+        const { events, unmount } = open()
+        await events.type(screen.getByRole('searchbox', { name: '곡, 앨범 검색' }), 'aespa')
+        expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['곡', '앨범'])
+        unmount()
+
+        useSearchResults.mockReturnValue({ ...EMPTY, songs: [song], albumsError: true })
+        const failed = open()
+        await failed.events.type(screen.getByRole('searchbox', { name: '곡, 앨범 검색' }), 'aespa')
+        expect(screen.getByRole('alert')).toHaveTextContent('앨범을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
     })
 
     it('검색어를 입력하면 공용 지우기 단추가 나오고, 누르면 비우고 입력칸으로 초점 복귀', async () => {

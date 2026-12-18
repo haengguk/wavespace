@@ -7,6 +7,7 @@ import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { releaseTitle } from '../../utils/release'
 import { artistSubjectPath } from '../../utils/reviewSubject'
+import { searchFailureText, splitArtists } from '../../utils/searchResults'
 import { titleKey } from '../../utils/songIdentity'
 import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
 import PaletteCloseButton from './PaletteCloseButton'
@@ -37,8 +38,8 @@ const POPULAR_URL = `/api/songs/popular?size=${POPULAR_SIZE}`
 const SHOWN_MORE = 10
 const FETCH_SIZE = SHOWN_MORE + 1
 const SCOPES = [
-    { key: 'all', label: '전체', none: '결과가', hint: '앨범, 곡, 아티스트, 회원, 리스트 이름을', placeholder: PALETTE_ALL_PLACEHOLDER, limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
-    { key: 'music', label: '음악', none: '음악이', hint: '앨범, 곡, 아티스트 이름을', placeholder: '앨범, 곡, 아티스트 이름', limits: { album: 10, song: 12, artist: 3 } },
+    { key: 'all', label: '전체', none: '결과가', hint: '곡, 아티스트, 앨범, 회원, 리스트 이름을', placeholder: PALETTE_ALL_PLACEHOLDER, limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
+    { key: 'music', label: '음악', none: '음악이', hint: '곡, 아티스트, 앨범 이름을', placeholder: '곡, 아티스트, 앨범 이름', limits: { album: 10, song: 12, artist: 3 } },
     { key: 'people', label: '회원', none: '회원이', hint: '회원 사용자 이름을', placeholder: '사용자 이름', limits: { person: SHOWN_MORE }, failed: '회원을' },
     { key: 'lists', label: '리스트', none: '리스트가', hint: '리스트 제목을', placeholder: '리스트 제목', limits: { list: SHOWN_MORE }, failed: '리스트를' },
 ]
@@ -47,26 +48,26 @@ const GROUPS = [
     { id: 'palette-popular', title: '지금 인기 곡', kind: 'popular', unit: '개' },
     { id: 'palette-match', title: '아티스트', kind: 'match', unit: '명' },
     { id: 'palette-best', title: '가장 잘 맞는 결과', kind: 'best', unit: '개' },
-    { id: 'palette-albums', title: '앨범', kind: 'album', unit: '개' },
     { id: 'palette-songs', title: '곡', kind: 'song', unit: '개' },
     { id: 'palette-artists', title: '아티스트', kind: 'artist', unit: '명' },
+    { id: 'palette-albums', title: '앨범', kind: 'album', unit: '개' },
     { id: 'palette-people', title: '회원', kind: 'person', unit: '명' },
     { id: 'palette-lists', title: '리스트', kind: 'list', unit: '개' },
 ]
 
 const GROUP_TITLE_CLASS = 'px-4 pb-1 pt-3 text-sm font-semibold text-mb-text-2'
 
-const countLabel = (items) => (items.length > SHOWN_MORE ? `${SHOWN_MORE}+` : String(items.length))
+// 전체 탭에서 묶음이 놓이는 순서. 아티스트 묶음은 곡에서 뽑으므로 곡과 함께 옴
+const SECTIONS = [['songs', 'song'], ['albums', 'album'], ['people', 'person'], ['lists', 'list']]
 
-// 검색어와 이름이 같은 아티스트 하나를 따로 꺼냄. 부분 일치는 제외.
-// artists에는 앞쪽 곡의 아티스트만 있어 제목에 검색어가 든 다른 곡이 앞을 채우면 빠지므로 나머지 곡에서도 찾음.
-// 찾은 곡에 없으면 서비스가 아는 별칭으로 찾은 아티스트(named). iTunes가 '아이유'의 곡을 영어 이름 IU로 주기 때문
-function splitArtists(query, artists, songs, named) {
-    const key = titleKey(query)
-    const found = key === '' ? undefined : [...artists, ...songs.map((song) => song.artist)].find((name) => titleKey(name) === key)
-    const match = found ? { name: found } : named ?? null
-    return { match, others: match ? artists.filter((name) => titleKey(name) !== titleKey(match.name)) : artists }
+// 앞 묶음이 오기 전에 뒤 묶음을 보이면 보던 줄이 아래로 밀리므로, 아직 오지 않은 첫 묶음부터는 숨김
+function readySections(loading, limits) {
+    const shown = SECTIONS.filter(([, kind]) => limits[kind])
+    const waiting = shown.findIndex(([name]) => loading[name])
+    return new Set((waiting < 0 ? shown : shown.slice(0, waiting)).map(([name]) => name))
 }
+
+const countLabel = (items) => (items.length > SHOWN_MORE ? `${SHOWN_MORE}+` : String(items.length))
 
 // 검색어와 제목이 같은 곡이나 앨범 하나. 앨범은 이름 끝의 '- Single', '- EP'를 떼고도 비교. 평가가 많은 쪽이고, 같으면 곡 먼저.
 // 평가가 없으면 iTunes 검색 맨 앞에 온 것만(곡은 lead 표시). 원곡이 영어 제목으로 저장된 한글 검색어에서 같은 제목의 커버곡이 올라오는 것 방지
@@ -193,6 +194,7 @@ export default function CommandPalette({ onClose, seed = null }) {
     const indicatorRef = useRef(null)
     const rowRefs = useRef(new Map())
     const lastSignature = useRef('')
+    const lastFollowed = useRef('')
     const [query, setQuery] = useState(() => seed?.query ?? '')
     const [scopeKey, setScopeKey] = useState('all')
     const [recents, setRecents] = useState(readRecentSearches)
@@ -200,7 +202,7 @@ export default function CommandPalette({ onClose, seed = null }) {
     const trimmed = query.trim()
     const scope = SCOPES.find((item) => item.key === scopeKey)
     // 탭을 바꿔도 다시 요청하지 않도록 가장 많이 보여 주는 탭 기준으로 한 번에 받음
-    const { query: resultQuery, albums, songs, artists, namedArtist, people, lists, error, peopleError, listsError, stale, retry } = useSearchResults(query, {
+    const { query: resultQuery, albums, songs, artists, namedArtist, people, lists, loading, error, songsError, albumsError, peopleError, listsError, stale, retry } = useSearchResults(query, {
         albumLimit: SCOPES[1].limits.album,
         songLimit: SCOPES[1].limits.song,
         artist: true,
@@ -212,6 +214,8 @@ export default function CommandPalette({ onClose, seed = null }) {
     const best = useMemo(() => (match ? null : findBest(resultQuery, songs, albums)), [match, resultQuery, songs, albums])
 
     const music = scope.key === 'all' || scope.key === 'music'
+    const ready = useMemo(() => readySections(loading, scope.limits), [loading, scope])
+    const partial = trimmed !== '' && SECTIONS.some(([name, kind]) => scope.limits[kind] && !ready.has(name))
     const popular = useApiData(recents.length === 0 ? POPULAR_URL : null)
     const browsing = !trimmed && recents.length === 0 && music
     const popularSongs = popular.data?.content
@@ -256,10 +260,10 @@ export default function CommandPalette({ onClose, seed = null }) {
         return [
             ...(match && limit('artist') > 0 ? [artistOption('match', match.name, match.itunesArtistId)] : []),
             ...(best && music ? [bestOption(albums.includes(best) ? albumOption(best) : songOption(best))] : []),
-            ...albums.filter((album) => album !== best).slice(0, limit('album')).map(albumOption),
             ...songs.filter((song) => song !== best).slice(0, limit('song')).map(songOption),
             ...others.slice(0, limit('artist')).map((name) => artistOption('artist', name)),
-            ...people.slice(0, limit('person')).map((member) => ({
+            ...(ready.has('albums') ? albums : []).filter((album) => album !== best).slice(0, limit('album')).map(albumOption),
+            ...(ready.has('people') ? people : []).slice(0, limit('person')).map((member) => ({
                 key: `u-${member.id}`,
                 kind: 'person',
                 to: user?.username === member.username ? '/profile' : `/users/${member.id}`,
@@ -267,7 +271,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                 sub: memberSub(member),
                 lead: <Avatar name={member.username} path={member.avatarPath} size={40} />,
             })),
-            ...lists.slice(0, limit('list')).map((list) => ({
+            ...(ready.has('lists') ? lists : []).slice(0, limit('list')).map((list) => ({
                 key: `l-${list.id}`,
                 kind: 'list',
                 to: `/lists/${list.id}`,
@@ -276,7 +280,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                 lead: <ListThumb covers={list.previewImages} />,
             })),
             // 음악 전체 결과와 섞이지 않도록 회원 전체는 따로 한 행
-            ...(limit('person') > 0 && people.length > 0 ? [{
+            ...(limit('person') > 0 && ready.has('people') && people.length > 0 ? [{
                 key: 'members',
                 kind: 'members',
                 to: membersPath(trimmed),
@@ -290,34 +294,36 @@ export default function CommandPalette({ onClose, seed = null }) {
                 lead: <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />,
             }] : []),
         ]
-    }, [browsing, popularSongs, trimmed, recents, match, best, others, albums, songs, people, lists, user, scope, music])
+    }, [browsing, popularSongs, trimmed, recents, match, best, others, albums, songs, people, lists, ready, user, scope, music])
 
     const found = trimmed !== '' && !stale
     const activeIndex = Math.max(0, options.findIndex((option) => option.key === activeKey))
     const active = options[activeIndex]
 
     // 검색 중에는 이전 검색어의 숫자를 보이지 않게 숨기되 자리는 남겨, 가운데 정렬된 탭 이름이 흔들리지 않음.
-    // 음악은 그 탭에 나오는 앨범·곡·아티스트 줄 수. 전체는 나머지 탭의 합이라 숫자 없음
+    // 음악은 그 탭에 나오는 곡·아티스트·앨범 줄 수. 전체는 나머지 탭의 합이라 숫자 없음
     const scopeItems = useMemo(() => SCOPES.map((item) => {
         const items = {
-            music: [...albums, ...songs, ...(match ? [match] : []), ...others],
+            music: [...songs, ...(match ? [match] : []), ...others, ...albums],
             people,
             lists,
         }[item.key]
-        const failed = { people: peopleError, lists: listsError }[item.key]
+        const failed = { music: songsError || albumsError, people: peopleError, lists: listsError }[item.key]
+        const arrived = found && !SECTIONS.some(([name, kind]) => item.limits[kind] && loading[name])
         if (!items || !trimmed || error || failed) return { key: item.key, label: item.label }
         return {
             key: item.key,
             label: (
                 <>
                     {item.label}{' '}
-                    <span className={`text-sm font-normal text-mb-text-2 ${found ? '' : 'invisible'}`}>{countLabel(items)}</span>
+                    <span className={`text-sm font-normal text-mb-text-2 ${arrived ? '' : 'invisible'}`}>{countLabel(items)}</span>
                 </>
             ),
         }
-    }), [albums, songs, match, others, people, lists, trimmed, found, error, peopleError, listsError])
+    }), [albums, songs, match, others, people, lists, loading, trimmed, found, error, songsError, albumsError, peopleError, listsError])
     // 회원·리스트 검색만 실패하면 그 탭에서만 오류로 알림. 전체 탭은 남은 묶음을 그대로 보임
     const scopeFailed = (scope.key === 'people' && peopleError) || (scope.key === 'lists' && listsError)
+    const musicFailure = music ? searchFailureText({ songs, songsError, albumsError }) : ''
 
     const requestClose = () => dialogRef.current?.close()
 
@@ -354,8 +360,12 @@ export default function CommandPalette({ onClose, seed = null }) {
             void indicator.offsetHeight
             indicator.style.transition = ''
         }
+        // 뒤 묶음이 늦게 도착할 때마다 맨 위 활성 행으로 되돌아가지 않도록 활성 행이 바뀐 때만 따라감
+        const followed = `${resultQuery}|${scope.key}|${active.key}`
+        if (followed === lastFollowed.current) return
+        lastFollowed.current = followed
         row.scrollIntoView({ block: 'nearest' })
-    }, [active, options])
+    }, [active, options, resultQuery, scope])
 
     const go = (option) => {
         if (!option) return
@@ -424,13 +434,13 @@ export default function CommandPalette({ onClose, seed = null }) {
     const anyResult = trimmed !== '' && groups.length > 0
     const loadingEmpty = trimmed !== '' && stale && !anyResult
     const loadingPopular = browsing && popular.state === 'loading'
-    const noMatch = found && !error && !scopeFailed && !anyResult
+    const noMatch = found && !partial && !error && !scopeFailed && !musicFailure && !anyResult
     const footerOptions = options.filter((option) => ['members', 'all', 'dig'].includes(option.kind))
     const counts = groups.map((group) => `${group.title} ${group.rows.length}${group.unit}`).join(', ')
     const summary = counts && `${scope.label} 탭: ${counts}`
     const status = !trimmed
         ? summary
-        : stale ? '검색 중입니다'
+        : stale || partial ? '검색 중입니다'
             : error || scopeFailed ? '검색하지 못했습니다'
                 : noMatch ? `‘${trimmed}’에 맞는 ${scope.none} 없습니다`
                     : summary
@@ -502,6 +512,12 @@ export default function CommandPalette({ onClose, seed = null }) {
                             <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
                         </div>
                     )}
+                    {found && !error && musicFailure && (
+                        <div className="flex items-center gap-2 px-4 pt-3">
+                            <ErrorNotice>{musicFailure}</ErrorNotice>
+                            <Button variant="ghost" className="h-11 shrink-0 px-3" onClick={retrySearch}>다시 시도</Button>
+                        </div>
+                    )}
                     {found && !error && scopeFailed && (
                         <div className="flex items-center gap-2 p-4">
                             <ErrorNotice>{scope.failed} 찾지 못했습니다. 검색어를 다시 입력해 보세요.</ErrorNotice>
@@ -524,7 +540,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                                 role="listbox"
                                 aria-label={trimmed ? `${scope.label} 검색 결과` : showsRecents ? undefined : '지금 인기 곡과 디깅'}
                                 aria-labelledby={showsRecents ? 'palette-recent' : undefined}
-                                aria-busy={stale || undefined}
+                                aria-busy={stale || partial || undefined}
                                 className="min-w-0 flex-1"
                             >
                                 {showsRecents && options.map((option) => (
@@ -554,6 +570,12 @@ export default function CommandPalette({ onClose, seed = null }) {
                                                 ))}
                                             </Group>
                                         ))}
+                                        {found && partial && (
+                                            <div className="pt-2" aria-hidden="true">
+                                                <SkeletonRow />
+                                                <SkeletonRow />
+                                            </div>
+                                        )}
                                         {footerOptions.length > 0 && (
                                             <div role="group" aria-label="더 보기" className={groups.length > 0 ? 'mt-2 border-t border-mb-border pt-2' : ''}>
                                                 {footerOptions.map((option) => (

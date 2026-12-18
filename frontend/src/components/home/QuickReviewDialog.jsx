@@ -5,6 +5,7 @@ import { useAuth } from '../../context/authState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { logError } from '../../utils/logError'
 import { loadMyStatus, songPayload } from '../../utils/musicReview'
+import { searchFailureText } from '../../utils/searchResults'
 import MusicReviewDialog from '../review/MusicReviewDialog'
 import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
 import { MAX_SUGGESTIONS, useHereSuggestion, useReviewSuggestions } from './useReviewSuggestions'
@@ -56,13 +57,13 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
     const [busyKey, setBusyKey] = useState(null)
     const [pickError, setPickError] = useState('')
     const trimmed = query.trim()
-    const { albums, songs, error, stale } = useSearchResults(query)
+    const { albums, songs, loading, error, songsError, albumsError, stale } = useSearchResults(query)
 
     const requestClose = () => dialogRef.current?.close()
 
     const options = [
-        ...albums.map((album) => ({ ...album, kind: 'album', sub: ['앨범', album.sub].filter(Boolean).join(' · ') })),
         ...songs.map((song) => ({ ...song, kind: 'song', sub: ['곡', song.artist].filter(Boolean).join(' · ') })),
+        ...albums.map((album) => ({ ...album, kind: 'album', sub: ['앨범', album.sub].filter(Boolean).join(' · ') })),
     ]
     const suggested = suggestions.options.filter((option) => !here.covers(option))
     const hereShown = here.loading || Boolean(here.option)
@@ -71,8 +72,9 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
     const albumOptions = options.filter((option) => option.kind === 'album')
     const songOptions = options.filter((option) => option.kind === 'song')
     const found = trimmed !== '' && !stale
-    const loadingEmpty = trimmed !== '' && stale && options.length === 0
-    const noMatch = found && !error && options.length === 0
+    const loadingEmpty = trimmed !== '' && (stale || loading.albums) && options.length === 0
+    const failure = searchFailureText({ songs, songsError, albumsError })
+    const noMatch = found && !loading.albums && !error && !failure && options.length === 0
 
     const pick = async (option) => {
         if (busyKey) return
@@ -177,11 +179,11 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
                             </div>
                         )}
                         {noMatch && <p className="px-4 py-6 text-center text-mb-text-2">‘{trimmed}’에 맞는 곡이나 앨범이 없습니다.</p>}
-                        {found && error && <ErrorNotice className="px-4 pt-4">검색하지 못했습니다. 잠시 후 다시 시도해 주세요.</ErrorNotice>}
+                        {found && (error || failure) && <ErrorNotice className="px-4 pt-4">{error ? '검색하지 못했습니다.' : failure} 잠시 후 다시 시도해 주세요.</ErrorNotice>}
                         <ErrorNotice className="px-4 pt-3">{pickError}</ErrorNotice>
                         <div className={stale ? 'opacity-60' : ''}>
-                            {group('앨범', albumOptions)}
                             {group('곡', songOptions)}
+                            {group('앨범', albumOptions)}
                         </div>
                     </div>
                 )}
@@ -190,9 +192,9 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
                         here.option && `${here.title} ${here.option.title}`,
                         suggested.length > 0 && `${suggestions.title} ${suggested.length}개`,
                     ].filter(Boolean).join(', '))
-                        : stale ? '검색 중입니다'
+                        : stale || loading.albums ? '검색 중입니다'
                             : error ? '검색하지 못했습니다'
-                                : noMatch ? '맞는 결과가 없습니다' : `앨범 ${albumOptions.length}개, 곡 ${songOptions.length}개`}
+                                : noMatch ? '맞는 결과가 없습니다' : `곡 ${songOptions.length}개, 앨범 ${albumOptions.length}개`}
                 </div>
             </div>
         </DialogShell>

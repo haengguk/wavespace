@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeSongs, mergeSearchResults } from './searchResults'
+import { dedupeSongs, findLocalizedArtist, mergeSongs, needsArtistLookup, searchFailureText, toAlbums } from './searchResults'
 
 const internalSong = (id, title, artist, extra = {}) => ({ id, title, artist, reviewCount: 0, ...extra })
 const itunesTrack = (trackId, trackName, artistName) => ({ trackId, trackName, artistName })
@@ -28,61 +28,128 @@ describe('dedupeSongs', () => {
     })
 })
 
-describe('mergeSearchResults', () => {
-    it('내부 곡을 앞에 두고 같은 ID·같은 곡인 iTunes 결과는 제외', () => {
+describe('mergeSongs', () => {
+    const keys = (result) => result.songs.map((song) => song.key)
+
+    it('리뷰를 받은 서비스 곡은 맨 앞, 나머지는 iTunes에 나온 자리, iTunes에 없으면 맨 뒤. 같은 ID·같은 곡은 서비스 곡만 남김', () => {
         const internal = [
-            internalSong(1, 'Thunder', 'Imagine Dragons', { itunesTrackId: 100, reviewCount: 3 }),
+            internalSong(1, 'Dragons Thunder', 'Imagine Dragons', { itunesTrackId: 100, reviewCount: 3 }),
             internalSong(2, 'Believer', 'Imagine Dragons'),
+            internalSong(3, 'Dragonstone', 'Ramin Djawadi'),
         ]
         const itunes = [
+            itunesTrack(300, 'Natural', 'Imagine Dragons'),
             itunesTrack(100, 'Thunder (다른 표기)', 'Imagine Dragons'),
             itunesTrack(200, 'believer', 'IMAGINE DRAGONS'),
-            itunesTrack(300, 'Natural', 'Imagine Dragons'),
+            itunesTrack(201, 'Believer', 'Imagine Dragons'),
         ]
 
-        const result = mergeSearchResults('dragons', internal, itunes, [], [], [])
+        const result = mergeSongs('dragons', internal, itunes)
 
-        expect(result.songs.map((song) => song.key)).toEqual(['s1', 's2', 't300'])
+        expect(keys(result)).toEqual(['s1', 't300', 's2', 's3'])
         expect(result.songs[0]).toMatchObject({ itunesId: '100', to: '/songs/100', reviewCount: 3 })
+        expect(result.songs[1]).toMatchObject({ itunesId: '300', to: '/songs/300', state: { track: itunes[0] } })
         // iTunes ID가 없는 내부 곡은 내부 ID로 이동
-        expect(result.songs[1].to).toBe('/songs/2')
-        expect(result.songs[2]).toMatchObject({ itunesId: '300', to: '/songs/300', state: { track: itunes[2] } })
+        expect(result.songs[2].to).toBe('/songs/2')
     })
 
-    it('iTunes 검색 맨 앞 곡 하나에만 표시하고, 겹쳐서 내부 곡이 남았으면 그 곡에 표시. 순서는 그대로', () => {
+    it('검색어가 제목의 낱말 일부이거나 참여 표기에만 있으면 리뷰가 있어도 앞에 두지 않음', () => {
+        const internal = [
+            internalSong(1, 'Titanium (feat. Sia)', 'David Guetta', { reviewCount: 9 }),
+            internalSong(2, '삐그덕 (feat. IU)', 'Crush', { reviewCount: 4 }),
+            internalSong(3, 'IU Song', 'Someone', { reviewCount: 1 }),
+        ]
+
+        expect(keys(mergeSongs('IU', internal, [itunesTrack(10, 'Lilac', 'IU')]))).toEqual(['s3', 't10', 's1', 's2'])
+        // 낱말 앞부분까지만 쳐도 찾음
+        expect(keys(mergeSongs('밤편', [internalSong(4, '밤편지', 'IU', { reviewCount: 2 })], [itunesTrack(11, 'Lilac', 'IU')]))).toEqual(['s4', 't11'])
+    })
+
+    it('iTunes 검색 맨 앞 곡 하나에만 표시하고, 겹쳐서 내부 곡이 남았으면 그 곡에 표시', () => {
         const itunes = [itunesTrack(100, 'Thunder (다른 표기)', 'Imagine Dragons'), itunesTrack(300, 'Natural', 'Imagine Dragons')]
-        const leads = (internal, tracks) => mergeSearchResults('dragons', internal, tracks, [], [], []).songs.map((song) => [song.key, Boolean(song.lead)])
+        const leads = (internal, tracks) => mergeSongs('dragons', internal, tracks).songs.map((song) => [song.key, Boolean(song.lead)])
 
         expect(leads([], itunes)).toEqual([['t100', true], ['t300', false]])
         // 같은 iTunes ID
         expect(leads([internalSong(2, 'Believer', 'Imagine Dragons'), internalSong(1, 'Thunder', 'Imagine Dragons', { itunesTrackId: 100 })], itunes))
-            .toEqual([['s2', false], ['s1', true], ['t300', false]])
+            .toEqual([['s1', true], ['t300', false], ['s2', false]])
         // ID는 달라도 제목·아티스트가 같음
         expect(leads([internalSong(3, 'NATURAL', 'imagine dragons', { itunesTrackId: 999 })], [itunes[1], itunes[0]]))
             .toEqual([['s3', true], ['t100', false]])
         expect(leads([internalSong(1, 'Thunder', 'Imagine Dragons')], [])).toEqual([['s1', false]])
         // 제목을 알 수 없는 곡끼리는 같은 곡으로 보지 않음
-        expect(leads([internalSong(4, null, 'A')], [itunesTrack(500, null, 'A')])).toEqual([['s4', false], ['t500', true]])
+        expect(leads([internalSong(4, null, 'A')], [itunesTrack(500, null, 'A')])).toEqual([['t500', true], ['s4', false]])
     })
 
     it('아티스트는 앞 6곡에서 중복 없이 3명까지', () => {
         const internal = ['A', 'B', 'A', 'C', 'D', 'E', 'F'].map((artist, index) => internalSong(index + 1, `곡${index}`, artist))
 
-        expect(mergeSearchResults('곡', internal, [], [], [], []).artists).toEqual(['A', 'B', 'C'])
+        expect(mergeSongs('곡', internal, []).artists).toEqual(['A', 'B', 'C'])
     })
+})
 
-    it('앨범은 ID 있는 것만, 보조 줄은 아티스트·발매 연도', () => {
-        const albums = [
+describe('toAlbums', () => {
+    it('ID 있는 것만, 보조 줄은 아티스트·발매 연도', () => {
+        const albums = toAlbums([
             { collectionId: 9, collectionName: 'Evolve', artistName: 'Imagine Dragons', releaseDate: '2017-06-23T07:00:00Z' },
             { collectionName: 'ID 없음' },
             { collectionId: 10, collectionName: '연도 모름', artistName: 'Someone' },
-        ]
+        ])
 
-        const result = mergeSearchResults('e', [], [], albums, ['person'], ['list'])
+        expect(albums).toHaveLength(2)
+        expect(albums[0]).toMatchObject({ key: 'c9', to: '/albums/9', sub: 'Imagine Dragons · 2017' })
+        expect(albums[1].sub).toBe('Someone')
+    })
+})
 
-        expect(result.albums).toHaveLength(2)
-        expect(result.albums[0]).toMatchObject({ key: 'c9', to: '/albums/9', sub: 'Imagine Dragons · 2017' })
-        expect(result.albums[1].sub).toBe('Someone')
-        expect(result).toMatchObject({ query: 'e', people: ['person'], lists: ['list'], error: false })
+describe('findLocalizedArtist', () => {
+    const track = (artistName, artistId) => ({ artistName, artistId })
+    const BEENZINO = { name: 'Beenzino', itunesArtistId: 1 }
+
+    it('한글·한자·가나가 든 검색어만 찾음', () => {
+        expect(['빈지노', '宇多田ヒカル', 'ヨルシカ', '10cm 폰서트'].map(needsArtistLookup)).toEqual([true, true, true, true])
+        expect(['Beenzino', '10cm', ''].map(needsArtistLookup)).toEqual([false, false, false])
+    })
+
+    it('첫 번째 아티스트가 앞쪽 곡에 둘 이상 나오면 같은 사람. 함께 낸 곡도 셈', () => {
+        expect(findLocalizedArtist('빈지노', [BEENZINO, { name: 'Jazzyfact', itunesArtistId: 2 }],
+            [track('Beenzino', 1), track('Primary', 3), track('Beenzino', 1), track('Urban Zakapa', 4)])).toEqual(BEENZINO)
+        expect(findLocalizedArtist('오혁', [{ name: 'OHHYUK', itunesArtistId: 5 }],
+            [track('IU', 6), track('Primary & OHHYUK', 7), track('HYUKOH', 8), track('OHHYUK', 5)])).toEqual({ name: 'OHHYUK', itunesArtistId: 5 })
+    })
+
+    it('이름 표기가 달라도 ID가 같으면 같은 사람으로 보고 곡에 적힌 이름을 씀', () => {
+        const songs = Array.from({ length: 6 }, () => track("Sister's Barbershop", 9))
+        expect(findLocalizedArtist('언니네 이발관', [{ name: '언니네 이발관', itunesArtistId: 9 }], songs))
+            .toEqual({ name: "Sister's Barbershop", itunesArtistId: 9 })
+    })
+
+    it('띄어 쓴 이름은 앞쪽 곡에서 하나까지만 다른 아티스트여도 됨', () => {
+        const yonezu = Array.from({ length: 5 }, () => track('Kenshi Yonezu', 13))
+        const candidates = [{ name: 'Kenshi Yonezu', itunesArtistId: 13 }]
+        expect(findLocalizedArtist('요네즈 켄시', candidates, [...yonezu, track('DAOKO×米津玄師', 14)])?.name).toBe('Kenshi Yonezu')
+        expect(findLocalizedArtist('요네즈 켄시', candidates, [track('DAOKO', 15), track('DAOKO×米津玄師', 14), ...yonezu])).toBeNull()
+    })
+
+    it('제목으로 찾은 검색어에는 엉뚱한 아티스트를 올리지 않음', () => {
+        expect(findLocalizedArtist('밤편지', [{ name: '밤편지레이블', itunesArtistId: 10 }], [track('IU', 6), track('IU', 6)])).toBeNull()
+        // 이름과 제목을 함께 적은 검색어
+        expect(findLocalizedArtist('아이유 밤편지', [{ name: 'IU', itunesArtistId: 6 }],
+            [track('IU', 6), track('Dragon Stone', 11), track('Flow Music', 16), track('IU', 6), track('IU', 6), track('IU', 6)])).toBeNull()
+        expect(findLocalizedArtist('빈지노', [BEENZINO], [track('DPR LIVE', 12), track('Beenzino', 1)])).toBeNull()
+        expect(findLocalizedArtist('빈지노', [], [track('Beenzino', 1)])).toBeNull()
+        expect(findLocalizedArtist('빈지노', [BEENZINO], [])).toBeNull()
+    })
+})
+
+describe('searchFailureText', () => {
+    it.each([
+        ['곡을 불러오지 못했습니다.', { songs: [], songsError: true, albumsError: false }],
+        ['일부 곡을 불러오지 못했습니다.', { songs: [{}], songsError: true, albumsError: false }],
+        ['곡과 앨범을 불러오지 못했습니다.', { songs: [], songsError: true, albumsError: true }],
+        ['앨범을 불러오지 못했습니다.', { songs: [{}], songsError: false, albumsError: true }],
+        ['', { songs: [{}], songsError: false, albumsError: false }],
+    ])('빠진 묶음만 알림: %s', (text, result) => {
+        expect(searchFailureText(result)).toBe(text)
     })
 })
