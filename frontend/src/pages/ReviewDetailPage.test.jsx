@@ -31,10 +31,10 @@ const REVIEW = {
     },
 }
 
-const renderPage = () => renderWithProviders(<ReviewDetailPage />, {
+const renderPage = (user = AUTHOR) => renderWithProviders(<ReviewDetailPage />, {
     route: '/reviews/5',
     path: '/reviews/:reviewId',
-    user: AUTHOR,
+    user,
 })
 
 const chooseMenu = async (events, name) => {
@@ -150,7 +150,8 @@ describe('ReviewDetailPage', () => {
     })
 
     it('주소로 바로 들어와 댓글로 내려간 뒤에도 뒤로는 앱 밖이 아니라 리뷰한 대상으로 감', async () => {
-        const { events, getLocation } = renderPage()
+        // 로그인 전에는 초점을 보낼 입력칸이 없어 댓글 자리로 이동
+        const { events, getLocation } = renderPage(null)
 
         await events.click(await screen.findByRole('link', { name: '댓글 0개 보기' }))
         expect(getLocation().hash).toBe('#comments')
@@ -251,11 +252,30 @@ describe('ReviewDetailPage', () => {
         })
     })
 
-    it('반응 줄에 좋아요 수와 댓글 수를 나란히 보임', async () => {
+    it('좋아요와 댓글 수는 반응 줄 위 한 줄에만 보이고 단추는 글자만', async () => {
         renderPage()
 
-        expect(await screen.findByRole('link', { name: '댓글 0개 보기' })).toHaveTextContent('댓글 0')
-        expect(screen.getByRole('button', { name: '좋아요 0' })).toBeInTheDocument()
+        expect(await screen.findByText('좋아요 0 · 댓글 0')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '댓글 0개 보기' })).toHaveTextContent(/^댓글$/)
+        expect(screen.getByRole('button', { name: '좋아요 0' })).toHaveTextContent(/^좋아요$/)
+    })
+
+    it("반응 줄의 '댓글'을 누르면 바로 아래 입력칸으로 초점", async () => {
+        const { events, getLocation } = renderPage()
+
+        await events.click(await screen.findByRole('link', { name: '댓글 0개 보기' }))
+
+        expect(screen.getByRole('textbox', { name: '댓글' })).toHaveFocus()
+        expect(getLocation().hash).toBe('')
+    })
+
+    it('댓글 안내는 남의 리뷰에만 작성자 이름을 넣음', async () => {
+        const { unmount } = renderPage()
+        expect(await screen.findByPlaceholderText('댓글을 입력해 주세요')).toBeInTheDocument()
+        unmount()
+
+        renderPage({ id: 99, username: 'someone' })
+        expect(await screen.findByPlaceholderText(`${AUTHOR.username}님에게 댓글 남기기`)).toBeInTheDocument()
     })
 
     it('비로그인이 좋아요를 누르면 리뷰한 대상과 이유를 들고 로그인 화면으로 감', async () => {

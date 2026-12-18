@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import CommentSection from '../components/content/CommentSection'
 import { contentMenuItems } from '../components/content/contentMenu'
-import CopyLinkButton from '../components/content/CopyLinkButton'
-import LikeButton from '../components/content/LikeButton'
+import DetailReactions from '../components/content/DetailReactions'
 import { DeleteConfirm } from '../components/content/OwnerActions'
-import { REACTION } from '../components/content/reactionClass'
 import ReportDialog from '../components/content/ReportDialog'
 import UnsavedDialog from '../components/content/UnsavedDialog'
 import MusicEmbed from '../components/community/MusicEmbed'
@@ -22,7 +19,7 @@ import SongVideo from '../components/song/SongVideo'
 import { Avatar, BackButton, Button, EmptyState, ErrorNotice, LinkedText, OverflowMenu, Skeleton, UserLink } from '../components/ui'
 import { CANVAS_FIELD_CLASS } from '../components/ui/fieldClass'
 import { openedPointerFocusProps } from '../components/ui/pointerFocus'
-import { isDirectEntry, replacedState } from '../utils/directEntry'
+import { isDirectEntry } from '../utils/directEntry'
 import { formatDate, formatDateTime } from '../utils/formatDate'
 import { formatRelativeTime } from '../utils/formatRelativeTime'
 import { firstVideo } from '../utils/links'
@@ -206,14 +203,6 @@ export default function PostDetailPage() {
     }
 
 
-    // 댓글 입력 줄이 바로 아래라 '댓글'을 누르면 그 칸으로. 로그인 전이라 칸이 없으면 댓글 자리로 이동
-    const focusCommentField = (event) => {
-        const field = document.getElementById('new-comment')
-        if (!field || event.metaKey || event.ctrlKey || event.shiftKey) return
-        event.preventDefault()
-        field.focus()
-    }
-
     const handleFollowChange = (followedByMe) => setPost((current) => ({ ...current, followedByMe }))
 
     const isPostOwner = Boolean(user?.username && post?.username === user.username)
@@ -356,27 +345,15 @@ export default function PostDetailPage() {
                         {video && <SongVideo key={video.id} videoId={video.id} start={video.start} title={post.title} className="mt-4 !rounded-[14px]" />}
                         {post.songTitle && <MusicEmbed source={post} size="lg" backLabel="게시글" className="mt-4" />}
 
-                        <p className="mt-4 text-sm text-mb-text-2">
-                            <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>
-                            {` · 좋아요 ${post.likeCount || 0} · 댓글 ${post.commentCount || 0}`}
-                        </p>
-                        <div className="mt-3 flex items-center border-y border-mb-border py-1">
-                            <div className="-ml-2 flex flex-wrap items-center gap-x-2">
-                                <LikeButton hideCount label="게시글 좋아요" count={post.likeCount} liked={post.liked} onClick={handlePostLike} />
-                                <Link
-                                    to="#comments"
-                                    replace
-                                    state={replacedState(location)}
-                                    aria-label={`댓글 ${post.commentCount || 0}개 보기`}
-                                    onClick={focusCommentField}
-                                    className={`${REACTION} text-mb-text-2`}
-                                >
-                                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                                    댓글
-                                </Link>
-                                <CopyLinkButton />
-                            </div>
-                        </div>
+                        <DetailReactions
+                            likeLabel="게시글 좋아요"
+                            likeCount={post.likeCount}
+                            liked={post.liked}
+                            onLike={handlePostLike}
+                            commentCount={post.commentCount}
+                            meta={<time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>}
+                            className="mt-4"
+                        />
                         <ErrorNotice className="mt-2">{postError}</ErrorNotice>
                     </>
                 )}
@@ -387,7 +364,6 @@ export default function PostDetailPage() {
                 baseUrl={`/api/board/${postId}`}
                 reportType="POST_COMMENT"
                 withLikes
-                variant="thread"
                 placeholder={canFollow && !isPostOwner ? `${author}님에게 댓글 남기기` : undefined}
                 count={post.commentCount}
                 onChanged={fetchPost}

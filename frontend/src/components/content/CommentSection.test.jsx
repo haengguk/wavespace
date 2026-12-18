@@ -284,10 +284,10 @@ describe('CommentSection 댓글 더 보기 메뉴', () => {
     })
 })
 
-describe('CommentSection 스레드 모양', () => {
-    const renderThread = (user = { id: 1, username: 'me' }) => {
+describe('CommentSection 모양', () => {
+    const renderLines = (props) => {
         api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
-        return renderWithProviders(<CommentSection variant="thread" baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes count={2} />, { user })
+        return renderWithProviders(<CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes count={2} {...props} />, { user: { id: 1, username: 'me' } })
     }
 
     beforeEach(() => {
@@ -296,7 +296,7 @@ describe('CommentSection 스레드 모양', () => {
     })
 
     it('제목은 화면 읽기에만 두고 회색 상자를 쓰지 않음', async () => {
-        const { container } = renderThread()
+        const { container } = renderLines()
         await screen.findByText(COMMENTS[0].content)
 
         expect(screen.getByRole('heading', { name: '댓글 2' })).toHaveClass('sr-only')
@@ -304,7 +304,7 @@ describe('CommentSection 스레드 모양', () => {
     })
 
     it('등록은 비어 있어도 켜 두고, 누르면 보내는 대신 입력칸으로', async () => {
-        const { events } = renderThread()
+        const { events } = renderLines()
         const submit = screen.getByRole('button', { name: '등록' })
         expect(submit).toBeEnabled()
 
@@ -316,9 +316,10 @@ describe('CommentSection 스레드 모양', () => {
         expect(screen.getByRole('textbox', { name: '댓글' })).toHaveValue('')
     })
 
-    it('기본 모양에서는 전처럼 비어 있으면 등록이 꺼짐', () => {
-        renderComments()
+    it('titled면 제목이 화면에 보임', async () => {
+        renderLines({ titled: true })
+        await screen.findByText(COMMENTS[0].content)
 
-        expect(screen.getByRole('button', { name: '등록' })).toBeDisabled()
+        expect(screen.getByRole('heading', { name: '댓글 2' })).not.toHaveClass('sr-only')
     })
 })

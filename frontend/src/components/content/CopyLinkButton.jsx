@@ -3,10 +3,10 @@ import { Check, Link2 } from 'lucide-react'
 import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import { IconSwap, SwapText } from '../ui'
-import { REACTION, REACTION_PILL, REACTION_PILL_IDLE } from './reactionClass'
+import { REACTION } from './reactionClass'
 
-// 현재 주소를 복사하고 2초 동안 "복사됨"으로 바뀜. 실패하면 토스트로 알림. pill은 채운 알약
-export default function CopyLinkButton({ pill = false }) {
+// 현재 주소를 복사하고 2초 동안 "복사됨"으로 바뀜. 실패하면 토스트로 알림
+export default function CopyLinkButton() {
     const toast = useToast()
     const [copied, setCopied] = useState(false)
     const timerRef = useRef(null)
@@ -26,7 +26,7 @@ export default function CopyLinkButton({ pill = false }) {
 
     return (
         <>
-            <button type="button" onClick={copy} className={pill ? `${REACTION_PILL} ${REACTION_PILL_IDLE}` : `${REACTION} text-mb-text-2`}>
+            <button type="button" onClick={copy} className={`${REACTION} text-mb-text-2`}>
                 <IconSwap from={Link2} to={Check} done={copied} />
                 <SwapText>{copied ? '복사됨' : '링크 복사'}</SwapText>
             </button>

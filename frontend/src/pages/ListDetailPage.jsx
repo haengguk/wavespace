@@ -464,6 +464,8 @@ function ListDetailView({ listId }) {
                 <CommentSection
                     baseUrl={`/api/lists/${listId}`}
                     reportType="LIST_COMMENT"
+                    titled
+                    placeholder={isOwner ? undefined : `${list.owner.username}님에게 댓글 남기기`}
                     count={list.commentCount}
                     onChanged={() => fetchList()}
                     foldAt={COMMENTS_SHOWN}

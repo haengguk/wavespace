@@ -6,11 +6,9 @@ import BannerPhoto from '../components/artist/BannerPhoto'
 import useArtistMedia from '../components/artist/useArtistMedia'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
-import CommentLink from '../components/content/CommentLink'
 import CommentSection from '../components/content/CommentSection'
 import { contentMenuItems } from '../components/content/contentMenu'
-import CopyLinkButton from '../components/content/CopyLinkButton'
-import LikeButton from '../components/content/LikeButton'
+import DetailReactions from '../components/content/DetailReactions'
 import { DeleteConfirm } from '../components/content/OwnerActions'
 import ReportDialog from '../components/content/ReportDialog'
 import FollowButton from '../components/follow/FollowButton'
@@ -21,7 +19,7 @@ import DetailCoverHead from '../components/song/DetailCoverHead'
 import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatDate } from '../utils/formatDate'
-import { isDirectEntry, replacedState } from '../utils/directEntry'
+import { isDirectEntry } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
@@ -342,26 +340,23 @@ function ReviewDetailView({ reviewId }) {
                                 </div>
                             )}
 
-                            <div className="mt-8 flex flex-wrap items-center gap-1.5 border-t border-mb-border pt-5 sm:gap-2">
-                                <LikeButton
-                                    pill
-                                    label="좋아요"
-                                    count={review.likeCount}
-                                    liked={review.liked}
-                                    onClick={handleLike}
-                                />
-                                <CommentLink pill to="#comments" replace state={replacedState(location)} count={review.commentCount} />
-                                <CopyLinkButton pill />
-                            </div>
+                            <DetailReactions
+                                likeLabel="좋아요"
+                                likeCount={review.likeCount}
+                                liked={review.liked}
+                                onLike={handleLike}
+                                commentCount={review.commentCount}
+                                className="mt-7"
+                            />
                             <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
                         </article>
 
                         <CommentSection
                             baseUrl={`/api/reviews/${reviewId}`}
                             reportType="REVIEW_COMMENT"
+                            placeholder={author && authorName !== WITHDRAWN_NAME && !isOwner ? `${authorName}님에게 댓글 남기기` : undefined}
                             count={review.commentCount}
                             onChanged={fetchReview}
-                            className="mt-12"
                         />
                     </div>
 

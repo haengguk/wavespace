@@ -158,6 +158,8 @@ describe('ListDetailPage 더 보기 메뉴와 아래쪽 구성', () => {
         expect(within(others).getAllByRole('listitem')).toHaveLength(1)
         expect(within(others).queryByRole('link', { name: 'me' })).not.toBeInTheDocument()
         const comments = screen.getByRole('region', { name: /^댓글/ })
+        expect(within(comments).getByRole('heading', { name: /^댓글/ })).not.toHaveClass('sr-only')
+        expect(within(comments).getByPlaceholderText('me님에게 댓글 남기기')).toBeInTheDocument()
         expect(comments.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 })
