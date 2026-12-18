@@ -311,11 +311,11 @@ describe('DigSession', () => {
             setMediaMatches('(pointer: coarse)', true)
             const { container } = await start(['하나', '둘', '셋', '넷', '다섯', '여섯'])
             const covers = () => [...container.querySelectorAll('.mb-dig-kept img')].map((img) => img.getAttribute('src').match(/test\/(\d)/)[1])
-            expect(screen.getByText('넘기기 · 담기')).toBeInTheDocument()
+            expect(screen.getByText('밀어서 넘기기 · 담기')).toBeInTheDocument()
             expect(screen.getByText('내 취향')).toHaveClass('sr-only')
 
             press('넘기기')
-            expect(screen.queryByText('넘기기 · 담기')).toBeNull()
+            expect(screen.queryByText('밀어서 넘기기 · 담기')).toBeNull()
             expect(screen.getByText('내 취향')).not.toHaveClass('sr-only')
 
             ;['담기', '담기', '담기'].forEach(press)
@@ -334,7 +334,7 @@ describe('DigSession', () => {
 
         it('데스크톱은 단축키 안내가 따로 있어 첫 판단 전에도 조건 이름을 보임', async () => {
             await start()
-            expect(screen.queryByText('넘기기 · 담기')).toBeNull()
+            expect(screen.queryByText('밀어서 넘기기 · 담기')).toBeNull()
             expect(screen.getByText('내 취향')).not.toHaveClass('sr-only')
         })
     })

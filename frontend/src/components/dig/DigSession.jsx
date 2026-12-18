@@ -6,6 +6,7 @@ import { DIG_FAMILIARITY_ITEMS, digPickParams, feedbackBody, fetchDigSession, fe
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
 import { loadCoverTone } from '../../hooks/useCoverTone'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import usePreviewPrefetch from '../../hooks/usePreviewPrefetch'
 import { useToast } from '../../context/toastState'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
@@ -88,6 +89,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const player = usePlayer()
     const { play, stopHidden } = player
     const toast = useToast()
+    const touch = useMediaQuery('(pointer: coarse)')
 
     // 이 조건으로 하던 판. 새로 받기로 하면(load) 비움
     const [kept, setKept] = useState(() => {
@@ -612,7 +614,13 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 notes={(
                     <>
                         {/* 조건 도구가 펼쳐져도 시작 단추가 한 화면에 들도록 설명은 단추 아래 */}
-                        <p>한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.</p>
+                        <p>
+                            {touch
+                                ? '한 곡씩 30초 듣습니다. 카드를 왼쪽으로 밀면 넘기고, 오른쪽으로 밀면 담습니다.'
+                                : '한 곡씩 30초 들으며 넘기거나, 평가하거나, 담을 수 있습니다.'}
+                        </p>
+                        {/* 추천은 4점 이상 준 음악의 아티스트에서 출발. 조건이나 아티스트를 고른 판은 그쪽이 기준이라 제외 */}
+                        {!seed && !picked && <p>좋아하는 곡에 별점을 남길수록 디깅이 내 취향에 가까워집니다.</p>}
                         {fallback && <p>비슷한 아티스트 외에 다른 근거로 고른 곡도 함께 담았습니다. 곡마다 고른 이유가 적혀 있습니다.</p>}
                         {weekly && <WeeklyReadyNotes session={session} />}
                         <DigKeyHints className="!mt-3 !justify-start" />

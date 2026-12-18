@@ -39,7 +39,7 @@ export default function DigDeckStatus({ modeLabel, untouched, saved }) {
                 <span className="sr-only">{modeLabel}</span>
                 <span className="contents" aria-hidden="true">
                     <ArrowLeft className="h-4 w-4 shrink-0" />
-                    <span>넘기기 · 담기</span>
+                    <span>밀어서 넘기기 · 담기</span>
                     <ArrowRight className="h-4 w-4 shrink-0" />
                 </span>
             </p>

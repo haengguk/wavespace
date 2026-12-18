@@ -216,7 +216,8 @@ export default function HomeQuickRate({ userId, genres, popular, className = '' 
     if (state === 'ready' && songs.length === 0) return null
     return (
         <section className={className}>
-            <SectionHeader title="한 곡씩 별점 남기기" />
+            <SectionHeader title="한 곡씩 별점 남기기" className="!mb-1" />
+            <p className="mb-4 text-sm text-mb-text-2">좋아하는 곡에 별점을 남기면 디깅에 반영합니다.</p>
             {state === 'loading'
                 ? <div aria-busy="true" className="h-[146px] md:h-[100px]"><Skeleton height="100%" borderRadius={18} className="block" containerClassName="block h-full" /></div>
                 : <RateTile songs={songs} userId={userId} />}
