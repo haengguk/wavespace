@@ -323,6 +323,7 @@ describe('AlbumDetailPage', () => {
         await screen.findByRole('heading', { level: 1, name: 'Parachutes' })
         expect(screen.getByRole('button', { name: '리스트에 담기' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '이 앨범에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:55')
         expect(screen.queryByRole('button', { name: '링크 복사' })).toBeNull()
         expect(['리스트에 담기', '나중에 듣기', '동작 더 보기'].map((name) => screen.getByRole('button', { name }).textContent)).toEqual(['리스트', '나중에', '더 보기'])
 

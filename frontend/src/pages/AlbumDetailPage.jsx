@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Headphones, Link2, ListPlus, MoreHorizontal, Play, Star } from 'lucide-react'
+import { ChevronRight, Clock, Headphones, Link2, ListPlus, Play, Star } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
@@ -569,6 +569,9 @@ export default function AlbumDetailPage() {
                 actions={(
                     <>
                         <HeadActionRow
+                            dig={data.itunesArtistId ? { label: '이 앨범에서 디깅', artistId: data.itunesArtistId } : null}
+                            onMore={setMenuAnchor}
+                            moreOpen={Boolean(menuAnchor)}
                             tools={(
                                 <>
                                     <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog}>
@@ -583,9 +586,6 @@ export default function AlbumDetailPage() {
                                         onClick={handleToggleListenLater}
                                     >
                                         <Clock aria-hidden="true" />
-                                    </RoundButton>
-                                    <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" menuOpen={Boolean(menuAnchor)} onClick={(event) => setMenuAnchor(event.currentTarget)}>
-                                        <MoreHorizontal aria-hidden="true" />
                                     </RoundButton>
                                 </>
                             )}

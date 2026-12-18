@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, MoreHorizontal, Play, Star } from 'lucide-react'
+import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, Play, Star } from 'lucide-react'
 import api from '../api/axios'
 import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
 import { useAuth } from '../context/authState'
@@ -748,7 +748,7 @@ export default function SongDetailPage() {
 
     if (!songInfo) {
         if (songLoading) {
-            return <DetailSkeleton label="곡 정보" top={backButton} metaLines={2} tools={4} />
+            return <DetailSkeleton label="곡 정보" top={backButton} metaLines={2} tools={4} digLabel="이 곡에서 디깅" />
         }
         if (songLoadError) {
             return (
@@ -933,6 +933,9 @@ export default function SongDetailPage() {
                 actions={(
                     <>
                         <HeadActionRow
+                            dig={artistId || songLoading ? { label: '이 곡에서 디깅', artistId } : null}
+                            onMore={setMenuAnchor}
+                            moreOpen={Boolean(menuAnchor)}
                             tools={(
                                 <>
                                     <RoundButton
@@ -958,9 +961,6 @@ export default function SongDetailPage() {
                                         onClick={guarded(handleToggleListenLater)}
                                     >
                                         <Clock aria-hidden="true" />
-                                    </RoundButton>
-                                    <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" menuOpen={Boolean(menuAnchor)} onClick={(event) => setMenuAnchor(event.currentTarget)}>
-                                        <MoreHorizontal aria-hidden="true" />
                                     </RoundButton>
                                 </>
                             )}

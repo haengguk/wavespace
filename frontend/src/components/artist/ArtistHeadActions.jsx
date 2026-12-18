@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Clock, Disc3, Link2, ListPlus, MoreHorizontal, Play, Share2, Star } from 'lucide-react'
+import { Clock, Link2, ListPlus, Play, Share2, Star } from 'lucide-react'
 import { addListenLater, removeListenLater } from '../../api/listens'
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
@@ -18,7 +18,7 @@ import { ActionSheet, Button, NowPlayingBars, RoundButton } from '../ui'
 const artistShareUrl = (artistName, artistId) =>
     `${window.location.origin}/artists/${encodeURIComponent(artistName)}${artistId ? `?id=${artistId}` : ''}`
 
-// 아티스트 머리의 버튼 줄: 평가(주) · 미리듣기(선) · 리스트에 담기 · 나중에 듣기 · 동작 더 보기(디깅·복사·공유).
+// 아티스트 머리의 버튼 줄: 평가(주) · 미리듣기(선) · 리스트에 담기 · 나중에 듣기 · 디깅 · 동작 더 보기(복사·공유).
 // artistId: 확인된 iTunes 아티스트 ID, photo: 리스트 담기 창에 보일 아티스트 사진, idSettled: 프로필 조회가 끝나 ID 확인 여부가 정해진 상태,
 // preview: useArtistPreview 결과. 미리듣기 출처를 표기하는 정보 카드와 공유
 export default function ArtistHeadActions({ artistName, artistId, photo, idSettled, preview, reviews }) {
@@ -114,10 +114,7 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
         setListDialogOpen(true)
     }
 
-    const dig = { key: 'dig', label: '이 아티스트에서 디깅', leading: <Disc3 className="h-4 w-4" aria-hidden="true" /> }
     const moreItems = [
-        // 이 아티스트와 비슷한 아티스트의 곡으로만 한 판. 비로그인은 디깅 소개 화면에서 로그인 뒤 같은 주소로 돌아옴
-        artistId ? { ...dig, to: `/dig?seed=artist:${artistId}` } : { ...dig, disabled: true },
         { key: 'copy', label: '링크 복사', leading: <Link2 className="h-4 w-4" aria-hidden="true" />, onClick: copyLink },
         ...(canShare ? [{ key: 'share', label: '공유', leading: <Share2 className="h-4 w-4" aria-hidden="true" />, onClick: share }] : []),
     ]
@@ -125,6 +122,9 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     return (
         <>
             <HeadActionRow
+                dig={{ label: '이 아티스트에서 디깅', artistId }}
+                onMore={setMenuAnchor}
+                moreOpen={Boolean(menuAnchor)}
                 tools={(
                     <>
                         <RoundButton tone="cover" label="리스트에 담기" caption="리스트" onClick={openListDialog} disabled={!artistId}>
@@ -139,9 +139,6 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
                             disabled={!artistId || listenLaterBusy || listenLaterPending}
                         >
                             <Clock aria-hidden="true" />
-                        </RoundButton>
-                        <RoundButton tone="cover" label="동작 더 보기" caption="더 보기" aria-haspopup="dialog" menuOpen={Boolean(menuAnchor)} onClick={(event) => setMenuAnchor(event.currentTarget)}>
-                            <MoreHorizontal aria-hidden="true" />
                         </RoundButton>
                     </>
                 )}

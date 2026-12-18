@@ -98,8 +98,10 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(within(infoCard).getByText('미리듣기 제공: iTunes')).toBeInTheDocument()
         expect(screen.queryByText('이 아티스트의 곡 찾기')).toBeNull()
 
+        expect(head.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
         const sheet = await openMore(events)
-        expect(sheet.getByRole('link', { name: '이 아티스트에서 디깅' })).toHaveAttribute('href', '/dig?seed=artist:123')
+        expect(sheet.getByRole('button', { name: '링크 복사' })).toBeInTheDocument()
+        expect(sheet.queryByText('이 아티스트에서 디깅')).toBeNull()
     })
 
     it('좁은 화면 홈은 내 평점을 인기 곡 바로 위, 정보를 맨 뒤에 둠', async () => {
@@ -270,7 +272,7 @@ describe('ArtistPage 머리와 사이드', () => {
 
     it('아티스트 ID를 확인하지 못하면 리뷰를 막고 안내하며 배지와 분포를 숨김', async () => {
         mockApi({ '/profile': { data: { itunesArtistId: null, imageStatus: 'NONE' } } })
-        const { events } = renderArtist('가수 넷')
+        renderArtist('가수 넷')
 
         expect(await screen.findByText('아티스트를 확인하지 못해 리뷰를 쓰거나 담을 수 없습니다.')).toBeInTheDocument()
         const head = await headActions()
@@ -280,7 +282,7 @@ describe('ArtistPage 머리와 사이드', () => {
         expect(screen.queryByRole('radiogroup', { name: '바로 별점 남기기' })).toBeNull()
         expect(screen.queryByRole('link', { name: 'Apple Music에서 듣기' })).toBeNull()
         expect(screen.queryByRole('list', { name: /별점 분포/ })).toBeNull()
-        expect((await openMore(events)).getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()
+        expect(head.getByRole('button', { name: '이 아티스트에서 디깅' })).toBeDisabled()
     })
 
     it('미리듣기가 없으면(204) 미리듣기 단추를 그리지 않음', async () => {

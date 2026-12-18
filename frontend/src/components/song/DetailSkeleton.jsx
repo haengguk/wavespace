@@ -1,3 +1,4 @@
+import useMediaQuery, { BELOW_XL } from '../../hooks/useMediaQuery'
 import DetailCoverHead from './DetailCoverHead'
 import HeadActionRow from './HeadActionRow'
 import { HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from './headClass'
@@ -12,8 +13,11 @@ function Line({ className, width }) {
 }
 
 // 곡·앨범 상세를 불러오는 동안. 실제 머리와 같은 틀에 같은 크기의 자리만 그려, 불러온 뒤 커버와 단추가 움직이지 않음.
-// top은 뒤로 줄, metaLines는 좁은 폭에서 정보 줄이 차지하는 줄 수, tools는 둥근 단추 수
-export default function DetailSkeleton({ label, top, metaLines = 1, tools = 3 }) {
+// top은 뒤로 줄, metaLines는 좁은 폭에서 정보 줄이 차지하는 줄 수, tools는 디깅을 뺀 둥근 단추 수,
+// digLabel은 디깅 알약의 이름(보이지 않게 넣어 실제 단추와 폭을 맞춤)
+export default function DetailSkeleton({ label, top, metaLines = 1, tools = 3, digLabel = '이 앨범에서 디깅' }) {
+    // 디깅은 HeadActionRow처럼 xl 미만은 둥근 단추, 이상은 알약
+    const roundDig = useMediaQuery(BELOW_XL)
     return (
         <div className="pb-8 md:pb-16" aria-busy="true">
             <DetailCoverHead
@@ -22,9 +26,10 @@ export default function DetailSkeleton({ label, top, metaLines = 1, tools = 3 })
                 art={<div className={`aspect-square w-full rounded-[10px] ${FILL}`} />}
                 actions={(
                     <div aria-hidden="true">
-                        <HeadActionRow tools={Array.from({ length: tools }, (_, index) => <span key={index} className={`h-12 w-12 rounded-full ${FILL}`} />)}>
+                        <HeadActionRow tools={Array.from({ length: roundDig ? tools + 1 : tools }, (_, index) => <span key={index} className={`h-12 w-12 rounded-full ${FILL}`} />)}>
                             <span className={`h-12 rounded-full ${HEAD_PILL} ${FILL}`} />
                             <span className={`h-12 rounded-full ${HEAD_PILL} ${FILL}`} />
+                            {!roundDig && <span className={`inline-flex h-12 items-center whitespace-nowrap rounded-full pl-[42px] pr-[18px] text-title font-semibold text-transparent ${FILL}`}>{digLabel}</span>}
                         </HeadActionRow>
                     </div>
                 )}
