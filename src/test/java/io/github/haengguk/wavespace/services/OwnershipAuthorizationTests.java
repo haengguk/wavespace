@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -112,6 +113,7 @@ class OwnershipAuthorizationTests {
 
         PostRequestDto request = new PostRequestDto();
         request.setTitle("바꾸려는 제목");
+        runTransactionCallbacks();
         assertThatThrownBy(() -> postService.updatePostById(10L, request, other.getId()))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
@@ -201,6 +203,7 @@ class OwnershipAuthorizationTests {
         request.setTitle("수정한 제목");
         request.setContent("수정한 내용");
         when(postRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(post));
+        runTransactionCallbacks();
 
         PostResponseDto result = postService.updatePostById(10L, request, owner.getId());
 
@@ -284,6 +287,11 @@ class OwnershipAuthorizationTests {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
 
         assertThat(comment.getComment()).isNull();
+    }
+
+    private void runTransactionCallbacks() {
+        when(transactionTemplate.execute(any())).thenAnswer(invocation ->
+                invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
     }
 
     private User user(Long id) {

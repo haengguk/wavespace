@@ -26,6 +26,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -106,6 +109,57 @@ class ContentWriteApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("고친 제목"))
                 .andExpect(jsonPath("$.username").value(author.getUsername()));
+    }
+
+    @Test
+    void 게시글을_수정할_때_곡은_보낸_경우에만_바꾸거나_뺀다() throws Exception {
+        long firstTrack = SEQUENCE.incrementAndGet();
+        long secondTrack = SEQUENCE.incrementAndGet();
+        long postId = json(authorized(post("/api/board"), """
+                {"title":"곡 첨부 글","content":"본문","itunesTrackId":%d}
+                """.formatted(firstTrack))
+                .andExpect(status().isCreated())).get("id").asLong();
+
+        // 곡을 보내지 않는 예전 화면의 수정은 첨부 곡 유지
+        authorized(put("/api/board/" + postId), """
+                {"title":"고친 제목","content":"본문"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.songItunesTrackId").value(firstTrack));
+
+        authorized(put("/api/board/" + postId), """
+                {"title":"고친 제목","content":"본문","itunesTrackId":%d}
+                """.formatted(secondTrack))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.songItunesTrackId").value(secondTrack))
+                .andExpect(jsonPath("$.songTitle").value("Test Song " + secondTrack));
+        mockMvc.perform(get("/api/board/" + postId))
+                .andExpect(jsonPath("$.songItunesTrackId").value(secondTrack));
+
+        authorized(put("/api/board/" + postId), """
+                {"title":"고친 제목","content":"본문","removeSong":true}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.songTitle").value(nullValue()));
+        mockMvc.perform(get("/api/board/" + postId))
+                .andExpect(jsonPath("$.songItunesTrackId").value(nullValue()));
+    }
+
+    @Test
+    void 남의_게시글에_곡을_넣으려_하면_곡을_조회하지_않고_막는다() throws Exception {
+        long postId = createPost();
+        User other = userRepository.save(new User("api-other-" + SEQUENCE.incrementAndGet(), "encoded"));
+        long trackId = SEQUENCE.incrementAndGet();
+
+        mockMvc.perform(put("/api/board/" + postId)
+                        .header("Authorization", "Bearer " + jwtUtil.createJwtToken(other.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"바꾸려는 제목","content":"본문","itunesTrackId":%d}
+                                """.formatted(trackId)))
+                .andExpect(status().isForbidden());
+
+        verify(musicSearchService, never()).lookupTrack(trackId);
     }
 
     @Test

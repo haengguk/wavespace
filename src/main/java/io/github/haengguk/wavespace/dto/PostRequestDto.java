@@ -24,4 +24,6 @@ public class PostRequestDto {
     private String songArtist;
     private String songImageUrl;
     private String previewUrl;
+    // 수정 전용. 곡은 itunesTrackId를 보내면 교체, 이 값이 true면 빼기, 둘 다 없으면 그대로 유지
+    private boolean removeSong;
 }

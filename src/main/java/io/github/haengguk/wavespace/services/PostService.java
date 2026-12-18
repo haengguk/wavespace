@@ -193,14 +193,30 @@ public class PostService {
         getPostById(id).markDeleted();
     }
 
-    @Transactional
+    // 글 작성과 같은 이유로 곡 조회·생성은 트랜잭션 밖. 남의 글 수정 요청이 외부 곡 조회까지 가지 않도록 작성자 먼저 확인
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PostResponseDto updatePostById(Long id, PostRequestDto postRequestDto, Long userId) {
+        Long itunesTrackId = postRequestDto.getItunesTrackId();
+        if (itunesTrackId == null) {
+            return transactionTemplate.execute(status -> applyUpdate(id, postRequestDto, null, userId));
+        }
+        transactionTemplate.executeWithoutResult(status -> validateWriter(getPostById(id), userId));
+        Song song = songService.findOrCreate(itunesTrackId);
+        return transactionTemplate.execute(status -> applyUpdate(id, postRequestDto, song, userId));
+    }
+
+    private PostResponseDto applyUpdate(Long id, PostRequestDto postRequestDto, Song song, Long userId) {
         Post existingPost = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 게시글이 없습니다."));
 
         validateWriter(existingPost, userId);
 
         existingPost.update(postRequestDto.getTitle(), postRequestDto.getContent());
+        if (song != null) {
+            existingPost.setSong(song);
+        } else if (postRequestDto.isRemoveSong()) {
+            existingPost.setSong(null);
+        }
         return PostResponseDto.from(existingPost, findLikedPostIds(userId, List.of(existingPost)).contains(id));
     }
 
