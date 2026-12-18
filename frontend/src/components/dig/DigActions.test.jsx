@@ -14,12 +14,13 @@ const renderActions = () => render(
 )
 
 describe('DigActions', () => {
-    it('모바일에서도 3개 판단 버튼 뒤 자연 DOM 순서로 되돌리기 버튼을 배치', () => {
+    it('되돌리기는 초점 순서로는 판단 버튼 뒤, 모바일에서는 하단 메뉴에 가리지 않도록 같은 줄 맨 앞의 아이콘', () => {
         renderActions()
 
         const buttons = screen.getAllByRole('button')
         expect(buttons.map((btn) => btn.textContent.trim())).toEqual(['넘기기', '평가', '담기', '되돌리기'])
-        expect(buttons[3].className).not.toContain('order-first')
+        expect(buttons[3]).toHaveClass('max-md:order-first', 'max-md:w-11')
+        expect(buttons[3].querySelector('span')).toHaveClass('max-md:sr-only')
     })
 
     it('되돌리기는 모바일 44px, 데스크톱은 보이는 36px에 눌림 영역 44px이고 무효한 높이 클래스가 없음', () => {

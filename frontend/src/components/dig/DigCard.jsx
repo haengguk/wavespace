@@ -107,7 +107,7 @@ export default function DigCard({ card, depth = 0, leaving = false, picked = fal
                 alt=""
                 priority={depth < 2}
                 shadow={depth > 1 ? 'shadow-none' : undefined}
-                className="mx-auto w-full max-w-[clamp(8rem,calc(100dvh-29.25rem-var(--mb-bottom-nav-h)),20rem)] md:max-w-[clamp(9.5rem,calc(100dvh-34.5rem-var(--mb-bottom-nav-h)),20rem)]"
+                className="mx-auto w-full max-w-[clamp(6rem,calc(100dvh-29.25rem-var(--mb-bottom-nav-h)),20rem)] md:max-w-[clamp(9.5rem,calc(100dvh-34.5rem-var(--mb-bottom-nav-h)),20rem)]"
             />
             <div className="mt-3 min-w-0">
                 <h2 className="mb-hit-box truncate text-lead font-bold text-mb-text">
