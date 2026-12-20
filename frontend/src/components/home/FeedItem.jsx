@@ -28,7 +28,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
     const pendingToastRef = useRef('')
     const review = edited ? { ...item.review, ...edited } : item.review
     const subject = reviewSubject(review)
-    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review.liked, review.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review)
     const isOwner = Boolean(user && ((actor?.id && user.id === actor.id) || (actor?.username && user.username === actor.username)))
 
     if (deleted) return null
@@ -75,7 +75,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
         avatarPath: actor?.avatarPath ?? review.avatarPath,
         createdAt: item.createdAt ?? review.createdAt,
         liked: like.liked,
-        likeCount: like.count,
+        likeCount: like.likeCount,
     }
 
     return (

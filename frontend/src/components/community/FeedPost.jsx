@@ -125,7 +125,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     const toast = useToast()
     const postUrl = `/board/${post.id}`
     const openPost = useCardLink(postUrl)
-    const [like, toggleLike] = useLikeToggle(`/api/board/${post.id}/like`, post.liked, post.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    const [like, toggleLike] = useLikeToggle(`/api/board/${post.id}/like`, post)
     const [editing, setEditing] = useState(false)
     const [confirming, setConfirming] = useState(false)
     const [reporting, setReporting] = useState(false)
@@ -231,7 +231,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
 
                             <ReactionRow
                                 url={postUrl}
-                                likeCount={like.count}
+                                likeCount={like.likeCount}
                                 liked={like.liked}
                                 commentCount={post.commentCount}
                                 onToggleLike={toggleLike}

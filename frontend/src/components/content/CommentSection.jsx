@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
+import useLikes from '../../hooks/useLikes'
 import { Avatar, Button, ErrorNotice, LinkedText, OverflowMenu, UserLink } from '../ui'
 import { markPointerFocus } from '../ui/pointerFocus'
 import { formatDateTime } from '../../utils/formatDate'
@@ -46,6 +47,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const [restoring] = useState(() => navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)))
 
     const [comments, setComments] = useState([])
+    const { withLike, toggleLike } = useLikes()
     const [commentsFailed, setCommentsFailed] = useState(false)
     const [commentsLast, setCommentsLast] = useState(true)
     const commentPageRef = useRef(0)
@@ -214,37 +216,20 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         return () => window.clearTimeout(anchor.timer)
     }, [])
 
-    // 목록을 다시 받으면 읽은 페이지 수만큼 요청이 나가므로 좋아요는 그 댓글만 낙관적으로 뒤집음
-    const flipLike = (commentId) => setComments((prev) => prev.map((comment) => (
-        comment.id === commentId
-            ? { ...comment, liked: !comment.liked, likeCount: Math.max((comment.likeCount || 0) + (comment.liked ? -1 : 1), 0) }
-            : comment
-    )))
-
-    const handleCommentLike = async (commentId) => {
+    const handleCommentLike = async (comment) => {
         if (!user) {
             goLogin()
             return
         }
 
         setCommentError('')
-        flipLike(commentId)
-
-        try {
-            const res = await api.post(`${commentsUrl}/${commentId}/like`)
-            // 응답에 좋아요 상태가 오면 그 값으로 확정, 본문이 없으면 뒤집은 값 유지
-            const result = res?.data
-            if (typeof result?.liked === 'boolean' && typeof result?.likeCount === 'number') {
-                setComments((prev) => prev.map((comment) => (
-                    comment.id === commentId ? { ...comment, liked: result.liked, likeCount: result.likeCount } : comment
-                )))
-            }
-        } catch (err) {
-            logError(err)
-            setCommentError(err.response?.data?.message || '댓글 좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-            // 그 사이 추가·수정된 다른 댓글을 덮어쓰지 않도록 이 댓글만 되돌림
-            flipLike(commentId)
-        }
+        // 목록을 다시 받으면 읽은 페이지 수만큼 요청이 나가므로 응답에 담긴 값으로 그 댓글만 맞춤
+        const error = await toggleLike(`${commentsUrl}/${comment.id}/like`, comment, ({ liked, likeCount }) => {
+            setComments((prev) => prev.map((item) => (item.id === comment.id ? { ...item, liked, likeCount } : item)))
+        })
+        if (!error) return
+        logError(error)
+        setCommentError(error.response?.data?.message || '댓글 좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
     }
 
     const handleAddComment = async (e) => {
@@ -391,7 +376,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                     {(folded ? comments.slice(0, foldAt) : comments).map((comment, index) => (
                         <CommentItem
                             key={comment.id}
-                            comment={comment}
+                            comment={withLike(comment)}
                             user={user}
                             withLikes={withLikes}
                             now={now}
@@ -408,7 +393,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                             onConfirmDelete={() => handleDeleteComment(comment.id)}
                             onCancelDelete={() => setConfirmCommentDeleteId(null)}
                             onReport={() => setReportingCommentId(comment.id)}
-                            onLike={() => handleCommentLike(comment.id)}
+                            onLike={() => handleCommentLike(comment)}
                         />
                     ))}
                 </ul>

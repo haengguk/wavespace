@@ -22,10 +22,12 @@ import { openedPointerFocusProps } from '../components/ui/pointerFocus'
 import { isDirectEntry } from '../utils/directEntry'
 import { formatDate, formatDateTime } from '../utils/formatDate'
 import { formatRelativeTime } from '../utils/formatRelativeTime'
+import { LIKE_FAILED } from '../utils/likes'
 import { firstVideo } from '../utils/links'
 import { logError } from '../utils/logError'
 import { WITHDRAWN_NAME, authorName } from '../utils/userName'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useLikes from '../hooks/useLikes'
 import { rememberChange } from '../hooks/useListSnapshot'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 
@@ -55,13 +57,14 @@ export default function PostDetailPage() {
     const location = useLocation()
     const { user } = useAuth()
 
-    const [post, setPost] = useState(null)
+    const [savedPost, setPost] = useState(null)
+    const { withLike, toggleLike } = useLikes()
+    const post = withLike(savedPost)
     useDocumentTitle(post?.title || '게시글')
     const [now] = useState(() => Date.now())
     const [loading, setLoading] = useState(true)
     const [loadError, setLoadError] = useState('')
     const hasPostRef = useRef(false)
-    const likePendingRef = useRef(false)
     const [isEditingPost, setIsEditingPost] = useState(false)
     const [editFocusProps, setEditFocusProps] = useState(null)
     const [discardAsk, setDiscardAsk] = useState(false)
@@ -107,28 +110,11 @@ export default function PostDetailPage() {
             goLogin()
             return
         }
-        if (likePendingRef.current) return
-        likePendingRef.current = true
-
-        const previousPost = post
         setPostError('')
-        setPost((prev) => ({
-            ...prev,
-            liked: !prev.liked,
-            likeCount: Math.max((prev.likeCount || 0) + (prev.liked ? -1 : 1), 0),
-        }))
-
-        try {
-            await api.post(`/api/board/${postId}/like`)
-            fetchPost()
-        } catch (err) {
-            logError(err)
-            setPostError(err.response?.data?.message || '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-            // 그 사이 바뀌었을 수 있는 팔로우 여부는 그대로 두고 좋아요만 되돌림
-            setPost((prev) => ({ ...prev, liked: previousPost.liked, likeCount: previousPost.likeCount }))
-        } finally {
-            likePendingRef.current = false
-        }
+        const error = await toggleLike(`/api/board/${postId}/like`, post)
+        if (!error) return
+        logError(error)
+        setPostError(error.response?.data?.message || LIKE_FAILED)
     }
 
 

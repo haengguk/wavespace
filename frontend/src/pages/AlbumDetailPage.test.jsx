@@ -653,7 +653,7 @@ describe('AlbumDetailPage 리뷰 화면', () => {
         await waitFor(() => expect(likeIn(card)).toHaveAttribute('aria-pressed', 'true'))
     })
 
-    it('더 보기로 펼친 뒤 좋아요를 눌러도 읽은 범위를 유지', async () => {
+    it('더 보기로 펼친 뒤 좋아요를 누르면 목록을 다시 받지 않고 그 리뷰만 바꿈', async () => {
         serveReviews()
         api.post.mockResolvedValue({})
         const { events } = openTab()
@@ -662,7 +662,8 @@ describe('AlbumDetailPage 리뷰 화면', () => {
 
         const pages = () => api.get.mock.calls.filter(([url]) => url.includes('sort=createdAt')).map(([, config]) => config.params.page)
         await events.click(likeIn(screen.getAllByRole('article').at(-1)))
-        await waitFor(() => expect(pages()).toEqual([0, 1, 0, 1]))
+        expect(likeIn(screen.getAllByRole('article').at(-1))).toHaveAttribute('aria-pressed', 'true')
+        expect(pages()).toEqual([0, 1])
         expect(screen.getAllByRole('article')).toHaveLength(14)
     })
 

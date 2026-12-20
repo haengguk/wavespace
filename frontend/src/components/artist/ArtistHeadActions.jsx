@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Clock, Link2, ListPlus, Play, Share2, Star } from 'lucide-react'
-import { addListenLater, removeListenLater } from '../../api/listens'
 import { useAuth } from '../../context/authState'
 import { usePlayer } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
+import useListenLater from '../../hooks/useListenLater'
 import { logError } from '../../utils/logError'
 import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import AddToListDialog from '../lists/AddToListDialog'
@@ -32,7 +32,6 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     const [listDialogOpen, setListDialogOpen] = useState(false)
     // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
     const [menuAnchor, setMenuAnchor] = useState(null)
-    const [listenLaterBusy, setListenLaterBusy] = useState(false)
     const [error, setError] = useState('')
 
     const unavailable = idSettled && !artistId
@@ -80,30 +79,16 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
     // 내 평가를 확인하기 전이나 지우는 중. 이미 쓴 리뷰를 모른 채 빈 창이 열리지 않게 잠금. 비로그인은 로그인 화면으로 이어지므로 열어 둠
     const rateLocked = Boolean(user) && (reviews.myReviewPending || reviews.myReviewDeleting)
 
-    const toggleListenLater = async () => {
-        if (!user) {
-            requireLogin(loginMessage.listenLater('이 아티스트'))
-            return
-        }
-        if (listenLaterBusy) return
-        const next = !listenLater
-        setListenLaterBusy(true)
-        setError('')
-        try {
-            if (next) await addListenLater('ARTIST', artistId)
-            else await removeListenLater('ARTIST', artistId)
-            status.retry()
-            if (next) {
-                toast('나중에 듣기에 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
-            } else {
-                toast('나중에 듣기에서 뺐습니다.')
-            }
-        } catch (listenLaterError) {
-            logError('Artist listen later failed', listenLaterError)
-            setError(listenLaterError.response?.data?.message || '나중에 듣기에 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-        } finally {
-            setListenLaterBusy(false)
-        }
+    const toggleListenLater = useListenLater({
+        type: 'ARTIST',
+        itunesId: artistId,
+        on: listenLater,
+        show: (next) => status.mutate((prev) => ({ ...prev, listenLater: next })),
+        onError: setError,
+    })
+    const handleListenLater = () => {
+        if (user) toggleListenLater()
+        else requireLogin(loginMessage.listenLater('이 아티스트'))
     }
 
     const openListDialog = () => {
@@ -135,8 +120,8 @@ export default function ArtistHeadActions({ artistName, artistId, photo, idSettl
                             label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
                             caption="나중에"
                             active={listenLater}
-                            onClick={toggleListenLater}
-                            disabled={!artistId || listenLaterBusy || listenLaterPending}
+                            onClick={handleListenLater}
+                            disabled={!artistId || listenLaterPending}
                         >
                             <Clock aria-hidden="true" />
                         </RoundButton>

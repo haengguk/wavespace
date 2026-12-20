@@ -32,10 +32,12 @@ import {
 import { artistPhotoUrl } from '../utils/commons'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { formatDate } from '../utils/formatDate'
+import { LIKE_FAILED } from '../utils/likes'
 import { logError } from '../utils/logError'
 import { mediaUrl } from '../utils/media'
 import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useLikes from '../hooks/useLikes'
 import { rememberChange } from '../hooks/useListSnapshot'
 
 const SHELL = 'mx-auto max-w-[1200px] px-5 md:px-10'
@@ -100,7 +102,9 @@ function ListDetailView({ listId }) {
     const { user } = useAuth()
     const [params, setParams] = useSearchParams()
 
-    const [list, setList] = useState(null)
+    const [savedList, setList] = useState(null)
+    const { withLike, toggleLike } = useLikes()
+    const list = withLike(savedList)
     const [loadError, setLoadError] = useState('')
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
@@ -108,7 +112,6 @@ function ListDetailView({ listId }) {
     const [actionError, setActionError] = useState('')
     const [copied, setCopied] = useState(false)
     const hasListRef = useRef(false)
-    const likePendingRef = useRef(false)
     const copiedTimerRef = useRef(0)
     const itemsTopRef = useRef(null)
     const menuButtonRef = useRef(null)
@@ -180,25 +183,11 @@ function ListDetailView({ listId }) {
             navigate('/login', { state: { from: location } })
             return
         }
-        if (likePendingRef.current) return
-        likePendingRef.current = true
-        const previous = list
         setActionError('')
-        setList((current) => ({
-            ...current,
-            liked: !current.liked,
-            likeCount: Math.max(current.likeCount + (current.liked ? -1 : 1), 0),
-        }))
-        try {
-            const res = await api.post(`/api/lists/${listId}/like`)
-            setList((current) => ({ ...current, liked: res.data.liked, likeCount: res.data.likeCount }))
-        } catch (error) {
-            logError('리스트 좋아요에 실패했습니다.', error)
-            setActionError('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-            setList(previous)
-        } finally {
-            likePendingRef.current = false
-        }
+        const error = await toggleLike(`/api/lists/${listId}/like`, list, ({ liked, likeCount }) => setList((current) => ({ ...current, liked, likeCount })))
+        if (!error) return
+        logError('리스트 좋아요에 실패했습니다.', error)
+        setActionError(LIKE_FAILED)
     }
 
     const listUrl = `${window.location.origin}/lists/${listId}`

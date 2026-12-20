@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock, ListMinus } from 'lucide-react'
 import { DIG_SAVED_PAGE_SIZE, saveDigFeedback } from '../../api/dig'
-import { addListenLater, removeListenLater } from '../../api/listens'
 import { useToast } from '../../context/toastState'
+import useListenLater from '../../hooks/useListenLater'
 import { usePagedList } from '../../hooks/usePagedList'
 import { logError } from '../../utils/logError'
 import PreviewButton from '../review/PreviewButton'
@@ -15,29 +15,15 @@ function DigSavedRow({ item, removing, onRemove }) {
     const { song } = item
     const toast = useToast()
     const [inListenLater, setInListenLater] = useState(item.inListenLater)
-    const [pending, setPending] = useState(false)
-
-    const toggleListenLater = async () => {
-        if (pending) return
-        setPending(true)
-        try {
-            if (inListenLater) {
-                await removeListenLater('song', song.itunesTrackId)
-                setInListenLater(false)
-                toast('나중에 듣기에서 뺐습니다.')
-            } else {
-                await addListenLater('song', song.itunesTrackId)
-                setInListenLater(true)
-                toast('나중에 듣기에도 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
-            }
-        } catch (error) {
-            const failed = inListenLater ? '나중에 듣기에서 빼지 못했습니다.' : '나중에 듣기에 담지 못했습니다.'
-            logError(failed, error)
-            toast(error.response?.data?.message || `${failed} 잠시 후 다시 시도해 주세요.`, { tone: 'error' })
-        } finally {
-            setPending(false)
-        }
-    }
+    const toggleListenLater = useListenLater({
+        type: 'SONG',
+        itunesId: song.itunesTrackId,
+        on: inListenLater,
+        show: setInListenLater,
+        added: '나중에 듣기에도 담았습니다.',
+        failed: (next) => `${next ? '나중에 듣기에 담지 못했습니다.' : '나중에 듣기에서 빼지 못했습니다.'} 잠시 후 다시 시도해 주세요.`,
+        onError: (message) => { if (message) toast(message, { tone: 'error' }) },
+    })
 
     return (
         <li className="flex items-start gap-3 py-3">
@@ -50,14 +36,13 @@ function DigSavedRow({ item, removing, onRemove }) {
                         variant="ghost"
                         size="sm"
                         onClick={toggleListenLater}
-                        loading={pending}
                         aria-pressed={inListenLater}
                         aria-label={`${song.title} 나중에 듣기`}
                         className={inListenLater ? '!text-mb-accent-text' : ''}
                     >
-                        {!pending && (inListenLater
+                        {inListenLater
                             ? <Check className="h-4 w-4" aria-hidden="true" />
-                            : <Clock className="h-4 w-4" aria-hidden="true" />)}
+                            : <Clock className="h-4 w-4" aria-hidden="true" />}
                         나중에 듣기
                     </Button>
                     <Button
