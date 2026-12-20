@@ -3,6 +3,8 @@ import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import useLikeToggle from '../../hooks/useLikeToggle'
+import { rememberChange } from '../../hooks/useListSnapshot'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
@@ -53,13 +55,16 @@ function ReviewItem({ item, showAuthor, now, view }) {
         pendingToastRef.current = ''
     }
 
-    const handleDelete = async () => {
+    const handleDelete = async (event) => {
+        const row = event.currentTarget.closest('li')
         setBusy(true)
         setActionError('')
         try {
             await api.delete(`/api/reviews/${review.id}`)
-            setDeleted(true)
+            rememberChange(review, { removed: true })
             toast(reviewDeletedMessage(hasReviewText(review)))
+            await closeRow(row)
+            setDeleted(true)
             notifyReviewSaved()
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)

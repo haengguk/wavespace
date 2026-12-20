@@ -31,6 +31,7 @@ import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
 import { isCanceled, useApiData } from '../hooks/useApiData'
+import useEnterRow from '../hooks/useEnterRow'
 import useLikes from '../hooks/useLikes'
 import useListenLater from '../hooks/useListenLater'
 import { usePagedList } from '../hooks/usePagedList'
@@ -67,6 +68,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
 import { LIKE_FAILED } from '../utils/likes'
+import { closeRow } from '../utils/listMotion'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
@@ -179,6 +181,7 @@ export default function SongDetailPage() {
     const [retryKey, setRetryKey] = useState(0)
     const pressSongLike = useToggleQueue()
     const { withLike, toggleLike } = useLikes()
+    const { listRef: reviewRowsRef, enter: enterReview } = useEnterRow()
     const [songError, setSongError] = useState('')
 
     const [ratingSummary, setRatingSummary] = useState(null)
@@ -530,6 +533,7 @@ export default function SongDetailPage() {
                 await Promise.allSettled([refreshStatus(songId), refreshSummary(songId)])
             }
         }
+        enterReview(created?.id)
         refreshAll()
         const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = {
@@ -542,6 +546,7 @@ export default function SongDetailPage() {
     const submitReviewEdit = async (reviewId, rating, comment, headline, listen) => {
         try {
             const response = await api.put(`/api/reviews/${reviewId}`, { rating, headline, comment })
+            enterReview(reviewId)
             // 리뷰 탭은 글 있는 것만이라 글을 지우거나 새로 더하면 목록에서 빠지고 들어오도록 첫 페이지부터 다시 받음
             if (hasReviewText(response.data) && reviewList.items.some((review) => review.id === reviewId)) {
                 reviewList.mutate((items) => items.map((review) => (review.id === reviewId ? response.data : review)))
@@ -668,12 +673,13 @@ export default function SongDetailPage() {
         }
     }
 
-    const handleDeleteReview = async (reviewId) => {
+    const handleDeleteReview = async (reviewId, row = null) => {
         setReviewActionLoadingId(reviewId)
         setActionError(null)
         try {
             const deleting = status.myReview?.id === reviewId ? status.myReview : reviewList.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
+            await closeRow(row)
             reviewList.mutate((items) => items.filter((review) => review.id !== reviewId))
             setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
             toast(reviewDeletedMessage(hasReviewText(deleting)))
@@ -865,7 +871,7 @@ export default function SongDetailPage() {
         error: actionError?.key === review.id ? actionError.message : '',
         onToggleLike: () => handleToggleReviewLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
-        onDelete: () => handleDeleteReview(review.id),
+        onDelete: (event) => handleDeleteReview(review.id, event.currentTarget.closest('li')),
     })
 
     const emptyReviews = (
@@ -1133,6 +1139,7 @@ export default function SongDetailPage() {
 
                             <div className="mt-5">
                                 <ReviewRows
+                                    listRef={reviewRowsRef}
                                     myReview={showMyReview ? myReview : null}
                                     reviews={otherReviews}
                                     reviewProps={reviewProps}

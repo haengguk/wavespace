@@ -6,6 +6,7 @@ import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
 import { formatListenDate, listenDayParts, listenMonthLabel } from '../../utils/listenDate'
 import { targetPath, targetSub } from '../../utils/listenTarget'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { formatAverage, formatRating } from '../../utils/rating'
 import { Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu } from '../ui'
@@ -128,11 +129,12 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
     const [rowError, setRowError] = useState({ id: null, message: '' })
     const pendingToastRef = useRef('')
 
-    const handleDelete = async (entry) => {
+    const handleDelete = async (entry, row) => {
         setDeletingId(entry.id)
         setRowError({ id: null, message: '' })
         try {
             await deleteListen(entry.id)
+            await closeRow(row)
             diary.mutate((items) => items.filter((item) => item.id !== entry.id))
             setConfirmId(null)
             toast('들은 기록을 삭제했습니다.')
@@ -201,7 +203,7 @@ export default function DiaryTab({ userId, mine = false, onRemoved }) {
                                 error={rowError.id === entry.id ? rowError.message : ''}
                                 onEdit={() => setEditing(entry)}
                                 onRequestDelete={() => setConfirmId(entry.id)}
-                                onConfirmDelete={() => handleDelete(entry)}
+                                onConfirmDelete={(event) => handleDelete(entry, event.currentTarget.closest('li'))}
                                 onCancelDelete={() => setConfirmId(null)}
                             />
                         ))}

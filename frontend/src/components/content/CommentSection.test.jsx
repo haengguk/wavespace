@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
@@ -71,6 +71,30 @@ describe('CommentSection 댓글 좋아요', () => {
         expect(screen.getByRole('button', { name: '댓글 좋아요 5' })).toHaveAttribute('aria-pressed', 'true')
         expect(screen.getByRole('button', { name: '댓글 좋아요 2' })).toHaveAttribute('aria-pressed', 'false')
         expect(api.get).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('CommentSection 댓글 등록', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('보낸 댓글은 사진·좋아요 줄까지 갖춰 바로 보이고, 응답이 와도 같은 줄로 이어짐', async () => {
+        let answer
+        api.post.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+        const { events } = renderComments()
+        await events.type(await screen.findByRole('textbox', { name: '댓글' }), '새 댓글')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        const row = screen.getByText('새 댓글', { selector: 'p' }).closest('li')
+        expect(within(row).getByRole('button', { name: '댓글 좋아요 0' })).toBeDisabled()
+
+        await act(async () => answer({ data: { id: 3, content: '새 댓글', username: 'me', userId: 1, likeCount: 0, liked: false, createdAt: '2026-12-20T10:00:00' } }))
+        expect(screen.getByText('새 댓글', { selector: 'p' }).closest('li')).toBe(row)
+        expect(row).toHaveAttribute('id', 'comment-3')
+        expect(within(row).getByRole('button', { name: '댓글 좋아요 0' })).toBeEnabled()
+        expect(within(row).getByRole('button', { name: '더 보기' })).toBeInTheDocument()
     })
 })
 

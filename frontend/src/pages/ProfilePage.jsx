@@ -23,6 +23,7 @@ import { CoverTabSkeleton, ProfileBodySkeleton, RowTabSkeleton } from '../compon
 import useProfilePicks from '../components/profile/useProfilePicks'
 import useProfileTab from '../components/profile/useProfileTab'
 import { Button, CoverAction, CoverCard, EmptyState, ErrorNotice, Tabs, tabPanelProps } from '../components/ui'
+import { fadeItem, slideItems } from '../utils/listMotion'
 import { logError } from '../utils/logError'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { hasReviewText } from '../utils/reviewText'
@@ -45,13 +46,13 @@ function FilledHeart({ className = '', ...rest }) {
     return <Heart className={`${className} fill-current`} {...rest} />
 }
 
-function LikedSongs({ items, removingId, onRemove }) {
+function LikedSongs({ items, removingId, onRemove, gridRef }) {
     if (items.length === 0) {
         return <EmptyState title="좋아요한 곡이 없습니다" description="마음에 드는 곡에 좋아요를 눌러 보세요." actionLabel="음악 찾기" actionTo="/songs" />
     }
 
     return (
-        <ul className={PROFILE_COVER_GRID}>
+        <ul ref={gridRef} className={PROFILE_COVER_GRID}>
             {items.map((song) => (
                 <li key={song.id} className="min-w-0">
                     <CoverCard
@@ -67,7 +68,7 @@ function LikedSongs({ items, removingId, onRemove }) {
                                 label={`${song.title} 좋아요 취소`}
                                 tooltip="좋아요 취소"
                                 loading={removingId === song.id}
-                                onClick={() => onRemove(song)}
+                                onClick={(event) => onRemove(song, event.currentTarget.closest('li'))}
                             />
                         )}
                     />
@@ -107,6 +108,7 @@ function MyProfile() {
     const [myReviews, setMyReviews] = useState([])
     const [myPosts, setMyPosts] = useState([])
     const [likedSongs, setLikedSongs] = useState([])
+    const likedGridRef = useRef(null)
     const [removingSongId, setRemovingSongId] = useState(null)
     const panelRef = useRef(null)
     const mountedRef = useRef(true)
@@ -192,11 +194,12 @@ function MyProfile() {
         }
     }, [fetchUserInfo])
 
-    const handleRemoveLiked = async (song) => {
+    const handleRemoveLiked = async (song, cell) => {
         setRemovingSongId(song.id)
         try {
             await api.post(`/api/songs/${song.id}/like`)
-            setLikedSongs((current) => current.filter((item) => item.id !== song.id))
+            await fadeItem(cell)
+            slideItems(likedGridRef.current, () => setLikedSongs((current) => current.filter((item) => item.id !== song.id)))
             // 누른 버튼이 사라지므로 목록 영역으로 포커스 이동
             panelRef.current?.focus()
             toast('좋아요를 취소했습니다.', {
@@ -206,7 +209,7 @@ function MyProfile() {
                         try {
                             await api.post(`/api/songs/${song.id}/like`)
                             if (mountedRef.current) {
-                                setLikedSongs((current) => (current.some((item) => item.id === song.id) ? current : [song, ...current]))
+                                slideItems(likedGridRef.current, () => setLikedSongs((current) => (current.some((item) => item.id === song.id) ? current : [song, ...current])))
                             }
                         } catch (undoError) {
                             logError('좋아요 복구에 실패했습니다.', undoError)
@@ -351,7 +354,7 @@ function MyProfile() {
                     )}
 
                     {activeTab === 'liked' && (
-                        activityLoading ? <CoverTabSkeleton /> : <LikedSongs items={likedSongs} removingId={removingSongId} onRemove={handleRemoveLiked} />
+                        activityLoading ? <CoverTabSkeleton /> : <LikedSongs gridRef={likedGridRef} items={likedSongs} removingId={removingSongId} onRemove={handleRemoveLiked} />
                     )}
 
                     {activeTab === 'posts' && (

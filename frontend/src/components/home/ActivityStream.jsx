@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { openRow } from '../../utils/listMotion'
 import { Button, ErrorNotice } from '../ui'
 import FeedItem from './FeedItem'
 import FeedList from './FeedList'
@@ -6,9 +7,18 @@ import FeedList from './FeedList'
 // useCursorList 결과를 받아 활동 피드와 더 보기를 그림. 친구·전체 탭 공용
 export default function ActivityStream({ list, label }) {
     const [now] = useState(() => Date.now())
+    const listRef = useRef(null)
+    const [first, second] = list.items.map((item) => item.activityId)
+    const firstRef = useRef(first)
+    // 방금 남긴 평가로 다시 받아 맨 위에 하나가 더해진 때만 그 줄이 열리며 나타남
+    useLayoutEffect(() => {
+        const previous = firstRef.current
+        firstRef.current = first
+        if (previous !== first && previous !== undefined && previous === second) openRow(listRef.current.firstElementChild)
+    }, [first, second])
     return (
         <section aria-label={label}>
-            <FeedList>
+            <FeedList ref={listRef}>
                 {list.items.map((item) => (
                     <li key={item.activityId}><FeedItem item={item} now={now} /></li>
                 ))}

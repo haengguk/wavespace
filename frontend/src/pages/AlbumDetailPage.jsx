@@ -7,6 +7,7 @@ import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { toPreviewQueue, usePlayer } from '../context/playerState'
 import { useApiData } from '../hooks/useApiData'
+import useEnterRow from '../hooks/useEnterRow'
 import useLikes from '../hooks/useLikes'
 import useListenLater from '../hooks/useListenLater'
 import { usePagedList } from '../hooks/usePagedList'
@@ -14,6 +15,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
 import { LIKE_FAILED } from '../utils/likes'
+import { closeRow } from '../utils/listMotion'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
@@ -141,6 +143,7 @@ export default function AlbumDetailPage() {
     const [menuAnchor, setMenuAnchor] = useState(null)
     const [busyId, setBusyId] = useState(null)
     const { withLike, toggleLike } = useLikes()
+    const { listRef: reviewRowsRef, enter: enterReview } = useEnterRow()
     const [actionError, setActionError] = useState(null)
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
     const pendingToastRef = useRef(null)
@@ -272,6 +275,7 @@ export default function AlbumDetailPage() {
             return error.response?.data?.message
                 || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
+        enterReview(isEdit ? dialog.review.id : created?.id)
         refreshAll()
         const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = isEdit
@@ -352,12 +356,13 @@ export default function AlbumDetailPage() {
         }
     }
 
-    const handleDelete = async (reviewId) => {
+    const handleDelete = async (reviewId, row = null) => {
         setBusyId(reviewId)
         setActionError(null)
         try {
             const deleting = myReview?.id === reviewId ? myReview : list.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
+            await closeRow(row)
             toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshAll()
         } catch (error) {
@@ -498,7 +503,7 @@ export default function AlbumDetailPage() {
         error: actionError?.key === review.id ? actionError.message : '',
         onToggleLike: () => handleToggleLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
-        onDelete: () => handleDelete(review.id),
+        onDelete: (event) => handleDelete(review.id, event.currentTarget.closest('li')),
     })
 
     const emptyReviews = (
@@ -737,6 +742,7 @@ export default function AlbumDetailPage() {
 
                             <div className="mt-5">
                                 <ReviewRows
+                                    listRef={reviewRowsRef}
                                     myReview={showMyReview ? myReview : null}
                                     reviews={otherReviews}
                                     reviewProps={reviewProps}

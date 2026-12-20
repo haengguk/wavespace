@@ -7,6 +7,7 @@ import { Button, ErrorNotice, Tabs } from '../components/ui'
 import { tabPanelProps } from '../components/ui/tabIds'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery from '../hooks/useMediaQuery'
+import useEnterRow from '../hooks/useEnterRow'
 import { usePagedList } from '../hooks/usePagedList'
 
 const PAGE_SIZE = 20
@@ -24,6 +25,7 @@ export default function CommunityPage() {
     const [now] = useState(() => Date.now())
     const param = SORT_ITEMS.find((item) => item.key === sort).param
     const list = usePagedList(`/api/board?sort=${param}`, PAGE_SIZE)
+    const { listRef, enter } = useEnterRow()
     const sentinelRef = useRef(null)
     const loadMoreRef = useRef(list.loadMore)
     const composerRef = useRef(null)
@@ -53,8 +55,12 @@ export default function CommunityPage() {
 
     // 인기순에서 새 글을 맨 위에 끼우면 순서가 틀리므로 그때는 다시 받음
     const handlePosted = (post) => {
-        if (sort === 'latest' && post?.id) list.mutate((items) => [post, ...items])
-        else list.reload()
+        if (sort === 'latest' && post?.id) {
+            enter(post.id)
+            list.mutate((items) => [post, ...items])
+        } else {
+            list.reload()
+        }
     }
 
     const firstLoad = list.loading && list.items.length === 0
@@ -82,7 +88,7 @@ export default function CommunityPage() {
 
                 <div {...tabPanelProps(TABS_ID, sort)} aria-busy={list.loading || undefined} className="-mx-5 md:mx-0">
                     {list.items.length > 0 && (
-                        <ul className="divide-y divide-mb-border">
+                        <ul ref={listRef} className="divide-y divide-mb-border">
                             {list.items.map((post) => (
                                 <FeedPost
                                     key={post.id}

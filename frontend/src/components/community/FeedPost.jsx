@@ -9,6 +9,7 @@ import useLikeToggle from '../../hooks/useLikeToggle'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { firstVideo } from '../../utils/links'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
@@ -131,6 +132,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     const [reporting, setReporting] = useState(false)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
+    const rowRef = useRef(null)
     const menuButtonRef = useRef(null)
     const wasEditingRef = useRef(false)
     const author = authorName(post.username)
@@ -159,6 +161,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
         try {
             await api.delete(`/api/board/${post.id}`)
             toast('글을 삭제했습니다.')
+            await closeRow(rowRef.current)
             onRemoved(post.id)
         } catch (err) {
             logError(err)
@@ -177,7 +180,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     }
 
     return (
-        <li>
+        <li ref={rowRef} data-row={post.id}>
             <article onClick={editing ? undefined : openPost} className={`flex gap-3 px-5 pb-2.5 pt-4 md:px-0 ${editing ? '' : 'cursor-pointer'}`}>
                 <div className="flex shrink-0 flex-col items-center pb-1.5">
                     <UserLink decorative userId={post.userId} username={post.username} className="rounded-full">

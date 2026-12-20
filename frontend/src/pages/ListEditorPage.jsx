@@ -14,6 +14,7 @@ import useMediaQuery from '../hooks/useMediaQuery'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 import { prepareBannerBlob } from '../utils/bannerImage'
 import { kick } from '../utils/kick'
+import { slideItems } from '../utils/listMotion'
 import { logError } from '../utils/logError'
 import { mediaEnabled, mediaUrl } from '../utils/media'
 
@@ -324,12 +325,12 @@ function ListEditor({ listId }) {
         const clamped = Math.max(0, Math.min(toIndex, items.length - 1))
         if (fromIndex === clamped || fromIndex < 0 || fromIndex >= items.length) return
         const moved = items[fromIndex]
-        setItems((prev) => {
+        slideItems(listRef.current, () => setItems((prev) => {
             const next = prev.slice()
             next.splice(fromIndex, 1)
             next.splice(clamped, 0, moved)
             return next
-        })
+        }))
         setAnnouncement(`${moved.title} ${clamped + 1}번째로 이동`)
     }
 
@@ -344,12 +345,12 @@ function ListEditor({ listId }) {
         const target = index + delta
         if (target < 0 || target >= items.length) return
         const moved = items[index]
-        setItems((prev) => {
+        slideItems(listRef.current, () => setItems((prev) => {
             const next = prev.slice()
             next.splice(index, 1)
             next.splice(target, 0, moved)
             return next
-        })
+        }))
         const towardTop = delta < 0
         const atEdge = towardTop ? target === 0 : target === items.length - 1
         setFocusRequest({
@@ -363,7 +364,8 @@ function ListEditor({ listId }) {
     const remove = (index) => {
         const removed = items[index]
         const neighbor = items[index + 1] || items[index - 1]
-        setItems((prev) => prev.filter((item) => item.uid !== removed.uid))
+        // 빼자마자 저장해도 어긋나지 않도록 먼저 빼고, 아래 줄이 올라오는 것만 보임
+        slideItems(listRef.current, () => setItems((prev) => prev.filter((item) => item.uid !== removed.uid)))
         setFocusRequest(neighbor ? { uid: neighbor.uid, part: 'remove', fallback: 'up' } : { uid: '', part: 'none', fallback: 'none' })
         setAnnouncement(`${removed.title} 뺌, 모두 ${items.length - 1}개`)
     }
