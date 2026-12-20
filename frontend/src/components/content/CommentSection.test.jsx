@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
+import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
+import { clearScrollPositions, rememberScroll, scrollKeyOf } from '../../utils/scrollPositions'
 import CommentSection from './CommentSection'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -95,6 +97,34 @@ describe('CommentSection 댓글 등록', () => {
         expect(row).toHaveAttribute('id', 'comment-3')
         expect(within(row).getByRole('button', { name: '댓글 좋아요 0' })).toBeEnabled()
         expect(within(row).getByRole('button', { name: '더 보기' })).toBeInTheDocument()
+    })
+})
+
+describe('CommentSection 댓글 링크', () => {
+    it('뒤로 가기로 돌아온 화면에서도 새로 누른 댓글 링크는 이동', async () => {
+        clearScrollPositions()
+        Element.prototype.scrollIntoView = vi.fn()
+        api.get.mockReset()
+        api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
+        rememberScroll(scrollKeyOf({ key: 'default', pathname: '/board/3', search: '' }), 400)
+        function Away() {
+            const navigate = useNavigate()
+            return <button type="button" onClick={() => navigate(-1)}>뒤로</button>
+        }
+        const { events } = renderWithProviders(
+            <Routes>
+                <Route path="/board/3" element={<><Link to="#comments">댓글로</Link><Link to="/away">나가기</Link><CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" /></>} />
+                <Route path="/away" element={<Away />} />
+            </Routes>,
+            { route: '/board/3' },
+        )
+        await events.click(await screen.findByRole('link', { name: '나가기' }))
+        await events.click(screen.getByRole('button', { name: '뒤로' }))
+        expect(await screen.findByText('첫 댓글')).toBeInTheDocument()
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+
+        await events.click(screen.getByRole('link', { name: '댓글로' }))
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
     })
 })
 

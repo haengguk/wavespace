@@ -45,8 +45,13 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const navigationType = useNavigationType()
     const { user } = useAuth()
     const [now] = useState(() => Date.now())
-    // 뒤로·앞으로 가기로 돌아온 화면은 보던 위치 복원이 우선이라 주소 조각 이동 생략
-    const [restoring] = useState(() => navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)))
+    // 뒤로·앞으로 가기로 돌아온 기록은 보던 위치 복원이 우선이라 주소 조각 이동 생략.
+    // 스크롤하면 위치가 바로 기록되므로 기록이 바뀐 순간에만 판단하고, 돌아온 뒤 새로 누른 링크는 이동
+    const [arrival, setArrival] = useState({ key: null, restoring: false })
+    if (arrival.key !== location.key) {
+        setArrival({ key: location.key, restoring: navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)) })
+    }
+    const { restoring } = arrival
 
     const [comments, setComments] = useState([])
     const { withLike, toggleLike } = useLikes()

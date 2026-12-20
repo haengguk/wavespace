@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { glideTo } from '../../utils/glideTo'
 import BrandLogo from '../layout/BrandLogo'
 
 const ANCHORS = [
@@ -33,13 +34,14 @@ export default function LandingHeader() {
                 </Link>
                 <nav aria-label="랜딩 바로가기" className="lv-head-anchors mx-auto hidden items-center gap-2 md:flex">
                     {ANCHORS.map((anchor) => (
-                        <a
+                        <Link
                             key={anchor.id}
-                            href={`#${anchor.id}`}
+                            to={`#${anchor.id}`}
+                            onClick={() => glideTo(anchor.id)}
                             className="inline-flex h-11 items-center rounded-full px-4 text-body font-semibold text-mb-text-2 transition-colors hover:bg-mb-surface-2 hover:text-mb-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
                         >
                             {anchor.label}
-                        </a>
+                        </Link>
                     ))}
                 </nav>
                 <div className="lv-head-right ml-auto flex shrink-0 items-center gap-1 md:ml-0">

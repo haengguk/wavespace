@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, Pause, Play } from 'lucide-react'
 import { usePlayer } from '../../context/playerState'
+import { glideTo } from '../../utils/glideTo'
 import NowPlayingBars from '../ui/NowPlayingBars'
 import LandingCover from './LandingCover'
 import StaggerGroup from './StaggerGroup'
@@ -123,13 +124,14 @@ export default function HeroStage({ tracks, status = 'ready' }) {
                     >
                         무료로 시작하기
                     </Link>
-                    <a
-                        href="#features"
+                    <Link
+                        to="#features"
+                        onClick={() => glideTo('features')}
                         className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-base font-semibold text-mb-text transition-colors hover:bg-mb-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-mb-text"
                     >
                         기능 둘러보기
                         <ArrowDown aria-hidden="true" className="size-4" strokeWidth={2.25} />
-                    </a>
+                    </Link>
                 </div>
             </div>
 

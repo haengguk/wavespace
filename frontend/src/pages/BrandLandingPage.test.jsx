@@ -98,15 +98,15 @@ describe('BrandLandingPage', () => {
         renderPage()
 
         expect(screen.getByRole('heading', { level: 1, name: /들은 음악을 기록하고,\s*취향이 닮은 사람과 나누세요\./ })).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: '기능 둘러보기' })).toHaveAttribute('href', '#features')
+        expect(screen.getByRole('link', { name: '기능 둘러보기' })).toHaveAttribute('href', expect.stringMatching(/#features$/))
         // 머리 가입 단추는 좁은 화면에서 '시작하기'로 보여도 읽는 이름은 그대로
         expect(within(screen.getByRole('banner')).getByRole('link', { name: '무료로 시작하기' })).toHaveAttribute('href', '/signup')
         expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Wavespace' })).toHaveAttribute('href', '/')
         expect(document.title).toBe('Wavespace - 음악 커뮤니티')
         const anchors = within(screen.getByRole('navigation', { name: '랜딩 바로가기' }))
-        expect(anchors.getByRole('link', { name: '기능' })).toHaveAttribute('href', '#features')
-        expect(anchors.getByRole('link', { name: '디깅' })).toHaveAttribute('href', '#dig')
-        expect(anchors.getByRole('link', { name: '취향 찾기' })).toHaveAttribute('href', '#taste')
+        expect(anchors.getByRole('link', { name: '기능' })).toHaveAttribute('href', expect.stringMatching(/#features$/))
+        expect(anchors.getByRole('link', { name: '디깅' })).toHaveAttribute('href', expect.stringMatching(/#dig$/))
+        expect(anchors.getByRole('link', { name: '취향 찾기' })).toHaveAttribute('href', expect.stringMatching(/#taste$/))
         expect(await screen.findByRole('group', { name: '지금 인기 곡 커버. 누르면 30초 미리듣기' })).toBeInTheDocument()
 
         const intro = screen.getByRole('region', { name: 'Wavespace 소개' })
