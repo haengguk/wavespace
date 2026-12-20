@@ -36,6 +36,7 @@ import { logError } from '../utils/logError'
 import { mediaUrl } from '../utils/media'
 import { isCanceled } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import { rememberChange } from '../hooks/useListSnapshot'
 
 const SHELL = 'mx-auto max-w-[1200px] px-5 md:px-10'
 const PAGE_SIZE = 30
@@ -115,26 +116,30 @@ function ListDetailView({ listId }) {
     useEffect(() => () => window.clearTimeout(copiedTimerRef.current), [])
 
     // signal은 첫 조회에만 넘김. 좋아요·댓글 뒤의 갱신은 취소하지 않음
-    const fetchList = useCallback(async (signal) => {
-        try {
-            const res = await api.get(`/api/lists/${listId}`, { signal })
+    const fetchList = useCallback((signal) => api.get(`/api/lists/${listId}`, { signal })
+        .then((res) => {
             if (signal?.aborted) return
             setList(res.data)
             hasListRef.current = true
             setLoadError('')
-        } catch (error) {
+        })
+        .catch((error) => {
             if (isCanceled(error, signal)) return
             logError('리스트를 불러오지 못했습니다.', error)
             // 이미 보여 주는 중이면 갱신 실패로 화면을 바꾸지 않음
             if (!hasListRef.current) setLoadError(error.response?.status === 404 ? 'notfound' : 'failed')
-        }
-    }, [listId])
+        }), [listId])
 
     useEffect(() => {
         const controller = new AbortController()
         fetchList(controller.signal)
         return () => controller.abort()
     }, [fetchList])
+
+    // 리스트 목록의 카드에는 작성 시각이 없어 번호만으로 맞춤
+    useEffect(() => {
+        if (list) rememberChange({ id: list.id }, { likeCount: list.likeCount, commentCount: list.commentCount })
+    }, [list])
 
     const items = useMemo(() => list?.items || [], [list])
     const filters = readFilters(params)

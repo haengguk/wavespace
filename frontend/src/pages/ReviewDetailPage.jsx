@@ -18,6 +18,7 @@ import ReviewSideLists from '../components/review/ReviewSideLists'
 import DetailCoverHead from '../components/song/DetailCoverHead'
 import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import { rememberChange } from '../hooks/useListSnapshot'
 import { formatDate } from '../utils/formatDate'
 import { isDirectEntry } from '../utils/directEntry'
 import { logError } from '../utils/logError'
@@ -91,20 +92,20 @@ function ReviewDetailView({ reviewId }) {
     const authorName = review?.author?.username ?? WITHDRAWN_NAME
     useDocumentTitle(review ? `${authorName}님의 ${review.target.title} ${hasReviewText(review) ? '리뷰' : '평가'}` : '리뷰')
 
-    const fetchReview = useCallback(async () => {
-        try {
-            const res = await api.get(`/api/reviews/${reviewId}`)
+    const fetchReview = useCallback(() => api.get(`/api/reviews/${reviewId}`)
+        .then((res) => {
             setReview(res.data)
+            rememberChange(res.data, { commentCount: res.data.commentCount })
             hasReviewRef.current = true
             setLoadError('')
-        } catch (error) {
+        })
+        .catch((error) => {
             logError('리뷰를 불러오지 못했습니다.', error)
             // 이미 보여 주는 중이면 갱신 실패로 화면을 바꾸지 않음
             if (!hasReviewRef.current) {
                 setLoadError([400, 404].includes(error.response?.status) ? 'notfound' : 'failed')
             }
-        }
-    }, [reviewId])
+        }), [reviewId])
 
     useEffect(() => {
         if (valid) fetchReview()
@@ -183,6 +184,7 @@ function ReviewDetailView({ reviewId }) {
         setDeleteError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
+            rememberChange(review, { removed: true })
             toast(reviewDeletedMessage(hasReviewText(review)))
             // 바로 들어온 리뷰의 기록을 대상 화면이 물려받으므로, 거기서도 '뒤로'가 앱 밖으로 나가지 않게 함
             navigate(targetPath, { replace: true, state: direct ? { direct } : undefined })

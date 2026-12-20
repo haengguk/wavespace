@@ -84,7 +84,7 @@ function DigSavedRow({ item, removing, onRemove }) {
 
 // 디깅에서 담은 곡. 빼면 넘기기로 바뀌어 90일 동안 디깅 카드로 다시 나오지 않음
 export default function DigSavedList() {
-    const list = usePagedList('/api/dig/saved', DIG_SAVED_PAGE_SIZE)
+    const list = usePagedList('/api/dig/saved', DIG_SAVED_PAGE_SIZE, songKey)
     const toast = useToast()
     const [removingKey, setRemovingKey] = useState(null)
     const rootRef = useRef(null)

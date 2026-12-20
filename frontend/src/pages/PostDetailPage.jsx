@@ -26,6 +26,7 @@ import { firstVideo } from '../utils/links'
 import { logError } from '../utils/logError'
 import { WITHDRAWN_NAME, authorName } from '../utils/userName'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import { rememberChange } from '../hooks/useListSnapshot'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 
 // 피드와 같은 대화 폭의 가운데 620px 한 열
@@ -85,6 +86,7 @@ export default function PostDetailPage() {
         try {
             const res = await api.get(`/api/board/${postId}`)
             setPost(res.data)
+            rememberChange(res.data, { commentCount: res.data.commentCount })
             hasPostRef.current = true
             setLoadError('')
         } catch (err) {
@@ -192,6 +194,7 @@ export default function PostDetailPage() {
         setPostError('')
         try {
             await api.delete(`/api/board/${postId}`)
+            rememberChange(post, { removed: true })
             toast('글을 삭제했습니다.')
             navigate('/community', { replace: true })
         } catch (err) {

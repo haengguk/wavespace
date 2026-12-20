@@ -12,6 +12,7 @@ import { CoverTabSkeleton } from './ProfileSkeletons'
 
 const PAGE_SIZE = 24
 const entryKey = (target) => `${target.type}-${target.itunesId}`
+const listKey = (item) => entryKey(item.target)
 
 // 디깅에서 담은 곡은 이 목록이 아니라 디깅에 따로 모임
 function DigSavedLink() {
@@ -27,7 +28,7 @@ function DigSavedLink() {
 
 // 나중에 듣기 커버 격자. 곡·앨범·아티스트가 섞여 있고 아티스트는 원형 사진. mine이면 빼기 단추를 보여 주고, 빼면 onRemoved를, 되돌리면 onRestored를 부름
 export default function ListenLaterTab({ userId, mine = false, onRemoved, onRestored }) {
-    const list = usePagedList(`/api/users/${userId}/listen-later`, PAGE_SIZE)
+    const list = usePagedList(`/api/users/${userId}/listen-later`, PAGE_SIZE, listKey)
     const toast = useToast()
     const [removingKey, setRemovingKey] = useState(null)
     const [removeError, setRemoveError] = useState('')
