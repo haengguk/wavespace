@@ -305,6 +305,29 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
+    void 대표곡은_서로_꼽는_아티스트부터_모으고_시드만_꼽은_아티스트는_마지막이다() {
+        long seed = registered("기준 가수");
+        long popular = registered("누구나 듣는 가수");
+        long unknown = registered("목록을 아직 모르는 가수");
+        long mutual = registered("서로 꼽는 가수");
+        link(seed, popular, 1);
+        link(seed, unknown, 2);
+        link(seed, mutual, 3);
+        link(mutual, seed, 5);
+        link(popular, mutual, 1);
+        jdbc.update("UPDATE artists SET similar_status = 'FOUND' WHERE itunes_artist_id IN (?, ?, ?)", seed, popular,
+                mutual);
+        collectedAt(seed, "2026-12-01");
+
+        assertThat(poolRepository.findDueArtistIds(List.of(artistId(seed)), 1, 2,
+                LocalDateTime.of(2026, 11, 20, 0, 0), LocalDateTime.of(2026, 11, 20, 0, 0), 60))
+                .containsExactly(artistId(mutual), artistId(unknown));
+        assertThat(poolRepository.findDueArtistIds(List.of(artistId(seed)), 2, 3,
+                LocalDateTime.of(2026, 11, 20, 0, 0), LocalDateTime.of(2026, 11, 20, 0, 0), 60))
+                .endsWith(artistId(popular)).hasSize(3);
+    }
+
+    @Test
     void 대표곡을_모을_때_앨범_저작권_표기에서_레이블과_유통사를_읽고_대체_출처_이웃의_대표곡도_모은다() {
         long seed = registered("레이블 가수");
         long neighbor = registered("이웃 가수");

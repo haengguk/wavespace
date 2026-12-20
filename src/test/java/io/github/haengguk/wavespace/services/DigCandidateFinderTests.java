@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.config.DigPreferenceProperties;
 import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.dto.DigReasonDto;
+import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.PreferredGenre;
@@ -11,8 +12,11 @@ import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.ChartRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DigTrackRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DomesticMateRow;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.GenreCount;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.GenreSongFilter;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SongRef;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.YearRange;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.Candidate;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.DigContext;
 import io.github.haengguk.wavespace.services.DigCandidateFinder.Seed;
@@ -84,8 +88,8 @@ class DigCandidateFinderTests {
 
     @Test
     void 두_시드와_이어진_아티스트는_가까운_순위로_이어진_시드를_근거로_하고_앞쪽에_둔다() {
-        LinkRow farFromRated = new LinkRow(RATED.artistId(), 300L, 300L, "FOUND", 15);
-        LinkRow nearToSaved = new LinkRow(SAVED.artistId(), 300L, 300L, "FOUND", 3);
+        LinkRow farFromRated = new LinkRow(RATED.artistId(), 300L, 300L, "FOUND", 15, false);
+        LinkRow nearToSaved = new LinkRow(SAVED.artistId(), 300L, 300L, "FOUND", 3, false);
         when(repository.findLinks(anyCollection(), anyInt())).thenReturn(Stream.concat(
                 links(RATED, 100, 11, 5), Stream.of(farFromRated, nearToSaved)).toList());
 
@@ -97,6 +101,72 @@ class DigCandidateFinderTests {
             assertThat(candidate.reason().seedKind()).isEqualTo(DigSeedKind.DIG_SAVE);
         });
         assertThat(artists(tiers.get(1).get())).hasSize(5).doesNotContain(300L);
+    }
+
+    @Test
+    void 시드만_꼽았고_장르도_다른_아티스트는_마지막_묶음이고_장르가_맞거나_서로_꼽는_시드가_있으면_앞으로_온다() {
+        LinkRow popular = new LinkRow(RATED.artistId(), 400L, 400L, "FOUND", 2, true);
+        LinkRow popularToo = new LinkRow(RATED.artistId(), 401L, 401L, "FOUND", 3, true);
+        LinkRow sameGenre = new LinkRow(RATED.artistId(), 402L, 402L, "FOUND", 4, true);
+        LinkRow unknownGenre = new LinkRow(RATED.artistId(), 403L, 403L, "PENDING", 5, true);
+        LinkRow mutualWithSaved = new LinkRow(SAVED.artistId(), 401L, 401L, "FOUND", 12, false);
+        when(repository.findLinks(anyCollection(), anyInt())).thenReturn(Stream.concat(
+                links(RATED, 100, 1, 1),
+                Stream.of(popular, popularToo, sameGenre, unknownGenre, mutualWithSaved)).toList());
+        genres(Map.of(RATED.itunesArtistId(), List.of("Korean Hip-Hop"), 400L, List.of("K-Pop"),
+                401L, List.of("K-Pop"), 402L, List.of("Hip-Hop/Rap")));
+
+        List<Supplier<List<Candidate>>> tiers = finder(30).similarArtists(CONTEXT, seeds(RATED, SAVED), 0.5);
+
+        assertThat(artists(tiers.get(0).get())).containsExactlyInAnyOrder(101L, 402L, 403L);
+        assertThat(artists(tiers.get(1).get())).containsExactly(401L);
+        assertThat(artists(tiers.get(2).get())).containsExactly(400L);
+    }
+
+    @Test
+    void 같은_장르는_같은_이름과_가까운_시기부터_단계마다_따로_찾는다() {
+        Artist seed = new Artist(7L, "시드");
+        when(repository.findGenres(7L)).thenReturn(List.of(new GenreCount("Indie Rock", 8)));
+        when(repository.findMedianReleaseYears(anyCollection())).thenReturn(Map.of(7L, 2024, 701L, 1975));
+        when(repository.findGenreSongs(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(
+                List.of(new ChartRow(song(700), "Indie Rock"), new ChartRow(song(701), "Indie Rock")));
+
+        List<Supplier<List<Candidate>>> stages = finder(30).seedGenre(CONTEXT, seed, null);
+        verify(repository, never()).findGenres(anyLong());
+        assertThat(artists(stages.get(0).get())).containsExactly(700L);
+        verify(repository, times(1)).findGenreSongs(anyLong(), any(), any(), anyString(), anyInt());
+        // 옛 아티스트의 재발매 곡은 시기를 보지 않는 단계에서만
+        assertThat(artists(stages.get(2).get())).containsExactlyInAnyOrder(700L, 701L);
+        stages.forEach(Supplier::get);
+
+        ArgumentCaptor<GenreSongFilter> filters = ArgumentCaptor.captor();
+        verify(repository, times(6)).findGenreSongs(anyLong(), filters.capture(), any(), anyString(), anyInt());
+        List<GenreSongFilter> used = filters.getAllValues().subList(2, 6);
+        assertThat(used).extracting(GenreSongFilter::years).containsExactly(new YearRange(2019, 2029),
+                new YearRange(2019, 2029), null, null);
+        assertThat(used).extracting(filter -> filter.lowerGenres().contains("alternative"))
+                .containsExactly(false, true, false, true);
+        assertThat(used).allMatch(filter -> filter.lowerGenres().contains("indie rock")
+                && filter.excludedItunesArtistId() == 7L && filter.domesticLabels() == null);
+        verify(repository, times(1)).findGenres(7L);
+    }
+
+    @Test
+    void 이름과_묶음이_같은_장르는_단계를_겹쳐_찾지_않고_국내_곡은_주요_장르_전부에서_찾는다() {
+        Artist seed = new Artist(7L, "시드");
+        when(repository.findGenres(7L)).thenReturn(List.of(new GenreCount("Korean Rock", 5), new GenreCount("K-Pop", 5),
+                new GenreCount("Korean Folk-Pop", 3)));
+        when(repository.findMedianReleaseYears(anyCollection())).thenReturn(Map.of(7L, 2015));
+
+        finder(30).seedGenre(CONTEXT, seed, null).forEach(Supplier::get);
+        finder(30).seedGenre(CONTEXT, seed, List.of("국내 유통사")).forEach(Supplier::get);
+
+        ArgumentCaptor<GenreSongFilter> filters = ArgumentCaptor.captor();
+        verify(repository, times(4)).findGenreSongs(anyLong(), filters.capture(), any(), anyString(), anyInt());
+        assertThat(filters.getAllValues()).extracting(filter -> List.copyOf(filter.lowerGenres())).containsExactly(
+                List.of("korean rock"), List.of("korean rock"), List.of("korean rock", "korean folk-pop"),
+                List.of("korean rock", "korean folk-pop"));
+        assertThat(filters.getAllValues().get(2).domesticLabels()).hasSize(1);
     }
 
     @Test
@@ -195,8 +265,11 @@ class DigCandidateFinderTests {
                 anyCollection(), any(), anyString(), anyInt())).thenReturn(List.of(rows));
     }
 
+    // 장르마다 한 곡씩
     private void genres(Map<Long, List<String>> genres) {
-        when(repository.findGenresByArtist(anyCollection())).thenReturn(genres);
+        when(repository.findGenresByArtist(anyCollection())).thenReturn(genres.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().stream()
+                        .map(genre -> new GenreCount(genre, 1)).toList())));
     }
 
     private static Candidate similarTo(Seed seed, long artistId) {
@@ -219,7 +292,7 @@ class DigCandidateFinderTests {
     // 시드와 rank번째부터 이어진 아티스트 count명. 번호는 base + 순위
     private static Stream<LinkRow> links(Seed seed, long base, int rank, int count) {
         return IntStream.range(rank, rank + count)
-                .mapToObj(nth -> new LinkRow(seed.artistId(), base + nth, base + nth, "FOUND", nth));
+                .mapToObj(nth -> new LinkRow(seed.artistId(), base + nth, base + nth, "FOUND", nth, false));
     }
 
     private static SongRef song(long id) {

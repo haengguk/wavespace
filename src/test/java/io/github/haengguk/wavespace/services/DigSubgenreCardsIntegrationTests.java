@@ -8,6 +8,7 @@ import io.github.haengguk.wavespace.models.DigSeedKind;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.ChartRow;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.GenreSongFilter;
 import io.github.haengguk.wavespace.services.DigSessionService.Pick;
 import io.github.haengguk.wavespace.support.DigFixture;
 import io.github.haengguk.wavespace.support.DigFixture.TestArtist;
@@ -307,7 +308,7 @@ class DigSubgenreCardsIntegrationTests extends DigCardsTestBase {
     }
 
     private List<ChartRow> genreSongs(long userId, String salt, int limit) {
-        return repository.findGenreSongs(userId, List.of("disco"), null, null, LocalDateTime.now().minusDays(90), salt,
+        return repository.findGenreSongs(userId, new GenreSongFilter(List.of("disco"), null, null, null), LocalDateTime.now().minusDays(90), salt,
                 limit);
     }
 

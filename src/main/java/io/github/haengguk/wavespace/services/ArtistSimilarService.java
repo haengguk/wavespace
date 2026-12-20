@@ -4,43 +4,39 @@ import io.github.haengguk.wavespace.dto.SimilarArtistDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.ArtistImageStatus;
-import io.github.haengguk.wavespace.models.ArtistSimilar;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.ArtistReviewStats;
-import io.github.haengguk.wavespace.repositories.ArtistSimilarRepository;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
 import io.github.haengguk.wavespace.repositories.ReviewRepository;
+import io.github.haengguk.wavespace.services.DigCandidateFinder.SimilarLinks;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 // 아티스트 화면의 비슷한 아티스트. 수집할 차례면 즉시 수집 큐에 넣고 저장된 목록으로 바로 응답
 @Service
 public class ArtistSimilarService {
 
-    // 같은 아티스트로 연결된 MBID가 여럿일 수 있어 화면 수보다 넉넉히 읽음
-    private static final int READ_LIMIT = ArtistSimilarSyncService.LINKED_TARGET * 2;
-
     private final ArtistRepository artistRepository;
-    private final ArtistSimilarRepository similarRepository;
+    private final DigCandidateFinder digCandidates;
     private final ReviewRepository reviewRepository;
     private final ArtistSimilarSyncService syncService;
     private final ArtistSimilarOnDemandService onDemand;
     private final ArtistMediaResolver artistMedia;
 
-    public ArtistSimilarService(ArtistRepository artistRepository, ArtistSimilarRepository similarRepository,
+    public ArtistSimilarService(ArtistRepository artistRepository, DigCandidateFinder digCandidates,
             ReviewRepository reviewRepository, ArtistSimilarSyncService syncService,
             ArtistSimilarOnDemandService onDemand, ArtistMediaResolver artistMedia) {
         this.artistRepository = artistRepository;
-        this.similarRepository = similarRepository;
+        this.digCandidates = digCandidates;
         this.reviewRepository = reviewRepository;
         this.syncService = syncService;
         this.onDemand = onDemand;
@@ -60,19 +56,20 @@ public class ArtistSimilarService {
         Artist artist = found.get();
         onDemand.request(artist);
 
-        Map<Long, Artist> shown = new LinkedHashMap<>();
-        for (ArtistSimilar similar : similarRepository.findLinkedByArtistId(artist.getId(),
-                PageRequest.of(0, READ_LIMIT))) {
-            Artist target = similar.getSimilarArtist();
-            if (shown.size() < ArtistSimilarSyncService.LINKED_TARGET && !target.getId().equals(artist.getId())) {
-                shown.putIfAbsent(target.getId(), target);
-            }
-        }
+        // 디깅과 같은 순서. 같은 아티스트로 연결된 MBID가 여럿일 수 있어 겹침 제거
+        SimilarLinks links = digCandidates.similarLinks(Map.of(artist.getId(), artist.getItunesArtistId()));
+        List<Long> shown = Stream.concat(links.close().stream(), links.distant().stream())
+                .map(LinkRow::artistId)
+                .distinct()
+                .limit(ArtistSimilarSyncService.LINKED_TARGET)
+                .toList();
+        Map<Long, Artist> targets = artistRepository.findAllById(shown).stream()
+                .collect(Collectors.toMap(Artist::getId, Function.identity()));
         Map<Long, ArtistReviewStats> stats = shown.isEmpty() ? Map.of()
-                : reviewRepository.findStatsByArtistIds(shown.keySet()).stream()
+                : reviewRepository.findStatsByArtistIds(shown).stream()
                         .collect(Collectors.toMap(ArtistReviewStats::artistId, Function.identity()));
-        List<SimilarArtistDto> items = shown.values().stream()
-                .map(target -> toDto(target, stats.get(target.getId())))
+        List<SimilarArtistDto> items = shown.stream()
+                .map(id -> toDto(targets.get(id), stats.get(id)))
                 .toList();
         return new SimilarArtistsResponseDto(artist.getSimilarStatus().name(), items);
     }

@@ -2,10 +2,10 @@ package io.github.haengguk.wavespace.services.catalog;
 
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.ArtistImageStatus;
-import io.github.haengguk.wavespace.models.ArtistSimilar;
 import io.github.haengguk.wavespace.models.MbidSource;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
-import io.github.haengguk.wavespace.repositories.ArtistSimilarRepository;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
 import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver.Resolved;
 import io.github.haengguk.wavespace.services.catalog.ListenBrainzClient.SimilarArtist;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
@@ -13,7 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.ResourceAccessException;
@@ -59,7 +58,7 @@ class ArtistSimilarSyncIntegrationTests {
     @Autowired
     private ArtistRepository artistRepository;
     @Autowired
-    private ArtistSimilarRepository similarRepository;
+    private DigCandidateRepository digCandidateRepository;
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -101,10 +100,8 @@ class ArtistSimilarSyncIntegrationTests {
 
         verify(musicBrainzClient, never()).findAppleMusicArtistIds(known.getMusicbrainzId());
         verify(musicBrainzClient).findAppleMusicArtistIds(noLinkMbid);
-        List<ArtistSimilar> linked = similarRepository.findLinkedByArtistId(main.getId(), PageRequest.of(0, 10));
-        assertThat(linked).extracting(similar -> similar.getSimilarArtist().getName())
-                .containsExactly("아는 가수", "새 가수");
-        assertThat(linked).extracting(ArtistSimilar::getPosition).containsExactly((short) 1, (short) 2);
+        assertThat(linkedArtistIds(main)).containsExactly(known.getId(),
+                artistRepository.findByItunesArtistId(newItunesId).orElseThrow().getId());
         assertThat(rowCount(main)).isEqualTo(3);
 
         Artist reloaded = artistRepository.findById(main.getId()).orElseThrow();
@@ -161,9 +158,7 @@ class ArtistSimilarSyncIntegrationTests {
 
         verify(musicBrainzClient, never()).findAppleMusicArtistIds(lastMbid);
         verify(artistResolver, never()).registerFromItunes(anyString(), any());
-        List<ArtistSimilar> linked = similarRepository.findLinkedByArtistId(main.getId(), PageRequest.of(0, 20));
-        assertThat(linked).hasSize(10);
-        assertThat(linked).extracting(similar -> similar.getSimilarArtist().getId()).doesNotContain(main.getId());
+        assertThat(linkedArtistIds(main)).hasSize(10).doesNotContain(main.getId());
         assertThat(artistRepository.findById(main.getId()).orElseThrow().getMusicbrainzId())
                 .isEqualTo(main.getMusicbrainzId());
         assertThat(rowCount(main)).isEqualTo(12);
@@ -223,7 +218,7 @@ class ArtistSimilarSyncIntegrationTests {
 
         verify(musicBrainzClient, never()).findAppleMusicArtistIds(second);
         assertThat(rowCount(main)).isEqualTo(2);
-        assertThat(similarRepository.findLinkedByArtistId(main.getId(), PageRequest.of(0, 10))).isEmpty();
+        assertThat(linkedArtistIds(main)).isEmpty();
         assertThat(artistRepository.findById(main.getId()).orElseThrow().getSimilarStatus())
                 .isEqualTo(ArtistImageStatus.FOUND);
     }
@@ -234,6 +229,10 @@ class ArtistSimilarSyncIntegrationTests {
             artist.recordMusicbrainzId(mbid, MbidSource.WIKIDATA, LocalDateTime.now());
         }
         return artistRepository.saveAndFlush(artist);
+    }
+
+    private List<Long> linkedArtistIds(Artist artist) {
+        return digCandidateRepository.findLinks(List.of(artist.getId()), 30).stream().map(LinkRow::artistId).toList();
     }
 
     private long rowCount(Artist artist) {

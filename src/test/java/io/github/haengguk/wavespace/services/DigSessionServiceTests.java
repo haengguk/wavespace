@@ -228,9 +228,9 @@ class DigSessionServiceTests {
         when(similarSync.isUnfinished(seed)).thenReturn(unfinished);
         ArtistDigTrackOnDemandService onDemand = mock(ArtistDigTrackOnDemandService.class);
         when(finder.seedArtist(any(), any(), anyDouble())).thenReturn(
-                new SeedArtistCandidates(seeded(100, 2, DigSeedKind.SEED), false, List.of()));
+                new SeedArtistCandidates(seeded(100, 2, DigSeedKind.SEED), false, List.of(), List::of));
         when(finder.seedLabelMates(any(), any(), anyDouble(), any(), any())).thenReturn(
-                new SeedArtistCandidates(List.of(), false, List.of()));
+                new SeedArtistCandidates(List.of(), false, List.of(), List::of));
         SongRepository songRepository = mock(SongRepository.class);
         Song song = new Song();
         song.setId(100L);

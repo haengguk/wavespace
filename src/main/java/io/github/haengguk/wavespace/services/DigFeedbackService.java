@@ -199,7 +199,7 @@ public class DigFeedbackService {
         }
         String genre = song.getGenre().toLowerCase(Locale.ROOT);
         boolean sameGenre = candidateRepository.findGenres(seedItunesArtistId).stream()
-                .anyMatch(seedGenre -> DigCandidateFinder.genreNames(seedGenre).contains(genre));
+                .anyMatch(seedGenre -> DigCandidateFinder.genreNames(seedGenre.genre()).contains(genre));
         if (!sameGenre) {
             return withoutSeed;
         }

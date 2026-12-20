@@ -88,7 +88,7 @@ public class DigPoolRepository {
                 """, params, (rs, row) -> new ArtistSeed(rs.getLong("itunes_artist_id"), rs.getString("name")));
     }
 
-    // 시드 자신과, 시드마다 점수 순 linkedPerSeed명까지의 연결된 비슷한 아티스트 가운데 대표곡을 다시 볼 차례인 아티스트.
+    // 시드 자신과, 시드마다 가까운 순 linkedPerSeed명까지의 연결된 비슷한 아티스트 가운데 대표곡을 다시 볼 차례인 아티스트.
     // 시드와 앞쪽 firstPerSeed명이 먼저, 그 안에서는 한 번도 보지 않은 아티스트가 먼저
     public List<Long> findDueArtistIds(Collection<Long> seedArtistIds, int firstPerSeed, int linkedPerSeed,
             LocalDateTime foundBefore, LocalDateTime noneBefore, int limit) {
@@ -105,8 +105,10 @@ public class DigPoolRepository {
         return jdbc.queryForList("""
                 WITH ranked AS (
                     SELECT link.similar_artist_id AS artist_id,
-                           ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY link.position) AS rank
+                           ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY\s""" + SimilarLinkOrder.ORDER_BY + """
+                           ) AS rank
                     FROM artist_similars link
+                    """ + SimilarLinkOrder.JOINS + """
                     WHERE link.artist_id IN (:seedIds) AND link.similar_artist_id IS NOT NULL
                 ), linked AS (
                     SELECT ranked.artist_id, MIN(ranked.rank) AS rank
