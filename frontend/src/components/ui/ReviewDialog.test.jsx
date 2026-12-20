@@ -150,11 +150,25 @@ describe('ReviewDialog', () => {
         expect(screen.queryByRole('button', { name: /들은 날/ })).not.toBeInTheDocument()
     })
 
-    it('평점·제목·본문과 들은 날을 정해진 모양으로 넘김', async () => {
+    it('들은 날은 처음에 꺼져 있어 고르지 않으면 없이 넘김', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
         render(<Dialog withListen onSubmit={onSubmit} />)
         const user = userEvent.setup()
 
+        expect(screen.getByRole('button', { name: '들은 날 추가' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /^들은 날,/ })).not.toBeInTheDocument()
+        await user.click(screen.getByRole('radio', { name: '3점' }))
+        await user.click(screen.getByRole('button', { name: '등록' }))
+
+        expect(onSubmit).toHaveBeenCalledWith(3, '', null, '')
+    })
+
+    it('평점·제목·본문과 고른 들은 날을 정해진 모양으로 넘김', async () => {
+        const onSubmit = vi.fn().mockResolvedValue('')
+        render(<Dialog withListen onSubmit={onSubmit} />)
+        const user = userEvent.setup()
+
+        await user.click(screen.getByRole('button', { name: '들은 날 추가' }))
         // 보이는 글이 단추 이름에 그대로 들어 있어야 음성 명령으로도 누를 수 있음
         expect(screen.getByRole('button', { name: '들은 날, 오늘 들음' })).toHaveTextContent('오늘 들음')
         await user.click(screen.getByRole('radio', { name: '4.5점' }))
@@ -176,11 +190,12 @@ describe('ReviewDialog', () => {
         }
     })
 
-    it('들은 날 기록을 끄면 들은 날 없이 넘기고, 초점은 다시 켜는 단추로 옮김', async () => {
+    it('고른 들은 날을 다시 끄면 들은 날 없이 넘기고, 초점은 다시 켜는 단추로 옮김', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
         render(<Dialog withListen onSubmit={onSubmit} />)
         const user = userEvent.setup()
 
+        await user.click(screen.getByRole('button', { name: '들은 날 추가' }))
         await user.click(await clearListenButton())
 
         expect(screen.getByRole('button', { name: '들은 날 추가' })).toHaveFocus()
@@ -191,11 +206,12 @@ describe('ReviewDialog', () => {
         expect(onSubmit).toHaveBeenCalledWith(3, '무난', null, '')
     })
 
-    it('들은 날을 다시 켜면 날짜 단추로 초점을 옮기고 고른 값을 그대로 씀', async () => {
+    it('들은 날을 켜면 날짜 단추로 초점을 옮기고, 껐다 켜도 고른 값을 그대로 씀', async () => {
         const onSubmit = vi.fn().mockResolvedValue('')
         render(<Dialog initialRating={4} withListen onSubmit={onSubmit} />)
         const user = userEvent.setup()
 
+        await user.click(screen.getByRole('button', { name: '들은 날 추가' }))
         await user.click(await clearListenButton())
         await user.click(screen.getByRole('button', { name: '들은 날 추가' }))
         expect(screen.getByRole('button', { name: '들은 날, 오늘 들음' })).toHaveFocus()
