@@ -20,14 +20,14 @@ export default function BrandLandingPage() {
     return (
         <div className="lv-root bg-mb-bg">
             <LandingHeader />
-            <HeroStage tracks={tracks} status={status} />
+            <HeroStage tracks={tracks} />
             <InkParagraph />
-            <FeatureGallery tracks={tracks} concert={concert} status={status} />
+            <FeatureGallery tracks={tracks} concert={concert} />
             <Suspense fallback={<div id="dig" aria-hidden="true" className="min-h-[760px]" />}>
                 <DigScene tracks={tracks} status={status} />
             </Suspense>
             <Suspense fallback={<div id="taste" aria-hidden="true" className="min-h-[900px]" />}>
-                <TasteChapter tracks={tracks} status={status} />
+                <TasteChapter tracks={tracks} />
             </Suspense>
             <ClosingScene tracks={tracks} />
         </div>

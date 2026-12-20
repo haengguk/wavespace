@@ -17,7 +17,7 @@ const reducedMotion = () => typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Panel({ panel, dir, picks, tracks, concert, status }) {
+function Panel({ panel, dir, picks, tracks, concert }) {
     return (
         <div data-dir={dir ?? undefined} className="lv-panel grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
             <div className="max-w-[34rem]">
@@ -35,7 +35,7 @@ function Panel({ panel, dir, picks, tracks, concert, status }) {
             </div>
             <div data-media style={{ '--i': 1 }} className="lv-st min-w-0">
                 <Suspense fallback={<VisualSkeleton />}>
-                    <FeatureVisual panel={panel} picks={picks} tracks={tracks} concert={concert} status={status} />
+                    <FeatureVisual panel={panel} picks={picks} tracks={tracks} concert={concert} />
                 </Suspense>
             </div>
         </div>
@@ -43,7 +43,7 @@ function Panel({ panel, dir, picks, tracks, concert, status }) {
 }
 
 // 기능 넷을 같은 무게의 탭으로. 누를 때만 바뀌고(자동 넘김 없음), 고른 알약 색은 그림 맨 앞 곡 커버에서
-export default function FeatureGallery({ tracks, concert, status = 'ready' }) {
+export default function FeatureGallery({ tracks, concert }) {
     const [state, setState] = useState({ index: 0, dir: null })
     const [fadeRight, setFadeRight] = useState(false)
     const listRef = useRef(null)
@@ -133,7 +133,7 @@ export default function FeatureGallery({ tracks, concert, status = 'ready' }) {
                 {/* 패널은 따로 관찰. 탭을 바꿔 다시 그린 패널은 이미 보인 묶음 안이라 등장 없이 방향 전환만 */}
                 <StaggerGroup className="mt-10 md:mt-14">
                     <div id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(panel.key)}>
-                        <Panel key={panel.key} panel={panel} dir={state.dir} picks={picks} tracks={tracks} concert={concert} status={status} />
+                        <Panel key={panel.key} panel={panel} dir={state.dir} picks={picks} tracks={tracks} concert={concert} />
                     </div>
                     <div style={{ '--i': 3 }} className="lv-st mt-8 flex justify-end gap-2">
                         <RoundButton label={`이전 기능: ${labelAt(-1)}`} onClick={() => select(state.index - 1)} className="size-11">

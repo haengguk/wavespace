@@ -54,7 +54,7 @@ function ConcertRow({ concert }) {
     )
 }
 
-// lead 곡 아티스트의 최근 세트리스트. 순위에 있는 곡은 '인기 곡' 표시, setlist.fm 약관대로 원문 링크
+// lead 곡 아티스트의 최근 세트리스트. 랜딩에 고른 곡은 '인기 곡' 표시, setlist.fm 약관대로 원문 링크
 function Setlist({ tracks, lead }) {
     const { setlist, loading } = useLatestSetlist(lead?.artist ?? null)
     const songs = (setlist?.sets ?? []).flatMap((set) => set.songs ?? []).slice(0, 6)
