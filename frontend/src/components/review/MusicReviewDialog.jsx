@@ -19,14 +19,14 @@ export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) 
 
     const submit = async (rating, comment, listen, headline) => {
         const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
-        let reviewId = myReview?.id
+        let created = null
         try {
             if (myReview) {
                 await api.put(`/api/reviews/${myReview.id}`, { rating, headline, comment })
             } else if (isAlbum) {
-                reviewId = (await api.post(`/api/albums/${picked.itunesId}/reviews`, { rating, headline, comment, ...listenFields })).data?.id
+                created = (await api.post(`/api/albums/${picked.itunesId}/reviews`, { rating, headline, comment, ...listenFields })).data
             } else {
-                reviewId = (await api.post('/api/reviews', { ...songPayload(picked.raw), rating, headline, comment, ...listenFields })).data?.id
+                created = (await api.post('/api/reviews', { ...songPayload(picked.raw), rating, headline, comment, ...listenFields })).data
             }
         } catch (error) {
             logError('Quick review submit failed', error)
@@ -35,8 +35,9 @@ export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) 
         }
         notifyReviewSaved()
         const withText = hasReviewText({ headline, comment })
+        const reviewId = myReview?.id ?? created?.id
         pendingToastRef.current = {
-            message: reviewSavedMessage({ edited: Boolean(myReview), listened: !myReview && Boolean(listen), withText }),
+            message: reviewSavedMessage({ edited: Boolean(myReview), listened: !myReview && Boolean(listen), withText, removed: created?.removedFromListenLater }),
             action: withText && reviewId ? { label: '리뷰 보기', to: `/reviews/${reviewId}` } : undefined,
         }
         return ''

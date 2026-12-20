@@ -121,4 +121,9 @@ describe('mergeFresh', () => {
         expect(mergeFresh(items, [post(6), post(5, 1), post(3)]).map(({ id, commentCount }) => [id, commentCount]))
             .toEqual([[5, 1], [3, 0], [2, 0]])
     })
+
+    it('끝까지 받은 목록이면 마지막 항목이 사라져도 뺌', () => {
+        expect(mergeFresh([post(2), post(1)], [post(2)], undefined, true).map(({ id }) => id)).toEqual([2])
+        expect(mergeFresh([post(1)], [], undefined, true)).toEqual([])
+    })
 })

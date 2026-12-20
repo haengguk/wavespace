@@ -39,12 +39,13 @@ const withChange = (item) => {
 export const itemKey = (item) => item.activityId ?? item.id
 
 // 되살린 목록에 새로 받은 값 반영. 보던 자리가 밀리지 않도록 순서는 그대로 두고 새 항목은 끼우지 않음.
-// 새로 받은 범위 안인데 없어진 항목은 지워진 것이라 빼고, 그 뒤쪽은 앞에 글이 늘어 밀려났을 수 있어 남김
-export function mergeFresh(items, fresh, keyOf = itemKey) {
+// 새로 받은 범위 안인데 없어진 항목은 지워진 것이라 빼고, 그 뒤쪽은 앞에 글이 늘어 밀려났을 수 있어 남김.
+// complete(끝까지 받음)면 밀려난 것이 있을 수 없어 없어진 항목을 모두 뺌
+export function mergeFresh(items, fresh, keyOf = itemKey, complete = false) {
     const byKey = new Map(fresh.map((item) => [keyOf(item), item]))
     const lastFound = items.findLastIndex((item) => byKey.has(keyOf(item)))
     return items
-        .filter((item, index) => byKey.has(keyOf(item)) || index > lastFound)
+        .filter((item, index) => byKey.has(keyOf(item)) || (!complete && index > lastFound))
         .map((item) => byKey.get(keyOf(item)) ?? item)
 }
 

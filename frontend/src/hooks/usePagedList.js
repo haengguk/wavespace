@@ -79,7 +79,7 @@ export function usePagedList(url, pageSize = 10, keyOf = itemKey) {
             fetchPages(url, pageSize, 0, restored.page, controller.signal, true)
                 .then((fresh) => {
                     if (controller.signal.aborted) return
-                    setState((prev) => ({ ...prev, items: mergeFresh(prev.items, fresh.items, keyOf) }))
+                    setState((prev) => ({ ...prev, items: mergeFresh(prev.items, fresh.items, keyOf, fresh.last) }))
                 })
                 // 실패해도 보관한 목록을 그대로 씀
                 .catch((error) => {

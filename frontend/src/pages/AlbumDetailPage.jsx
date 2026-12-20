@@ -66,11 +66,11 @@ import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
-import { undoQuickRating } from '../utils/quickRatingUndo'
+import { deleteQuickRating, undoQuickRating } from '../utils/quickRatingUndo'
 import { formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
 import { hasReviewText } from '../utils/reviewText'
-import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
+import { quickRatedMessage, reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import { genreLabel } from '../utils/genreLabel'
 
 const SORT_ITEMS = [
@@ -281,7 +281,7 @@ export default function AlbumDetailPage() {
         pendingToastRef.current = isEdit
             ? { message: reviewSavedMessage({ edited: true, listened: Boolean(listen), withText }) }
             : {
-                message: reviewSavedMessage({ listened: Boolean(listen), withText }),
+                message: reviewSavedMessage({ listened: Boolean(listen), withText, removed: created?.removedFromListenLater }),
                 action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
@@ -331,13 +331,13 @@ export default function AlbumDetailPage() {
                     comment: '',
                 })).data
                 const undo = () => undoQuickRating({
-                    request: () => api.delete(`/api/reviews/${saved.id}`),
+                    request: () => deleteQuickRating(saved, 'ALBUM', itunesCollectionId),
                     successMessage: '별점 기록을 되돌렸습니다.',
                     toast,
                     resync: refreshAll,
                     logLabel: 'Album quick rating undo failed',
                 })
-                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
+                toast(quickRatedMessage(rating, saved.removedFromListenLater), {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',

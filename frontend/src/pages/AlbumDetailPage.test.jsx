@@ -206,6 +206,23 @@ describe('AlbumDetailPage', () => {
         expect(await screen.findByText('이전 별점으로 되돌렸습니다.')).toBeInTheDocument()
     })
 
+    it('나중에 듣기에 담은 앨범을 별로 평가하면 빠졌다고 알리고, 되돌리면 다시 담은 뒤 평가를 지움', async () => {
+        mockAlbumApi()
+        api.post.mockResolvedValueOnce({ data: { id: 77, rating: 4, headline: '', comment: '', removedFromListenLater: true } })
+        api.put.mockResolvedValueOnce({})
+        api.delete.mockResolvedValueOnce({})
+        const { events } = renderAlbum({ user: { id: 1, username: 'me' } })
+
+        const ratingGroup = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await events.click(within(ratingGroup).getByRole('radio', { name: '4점' }))
+        expect(await screen.findAllByText('4점으로 평가했습니다. 나중에 듣기에서도 뺐습니다.')).not.toHaveLength(0)
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/77'))
+        expect(api.put).toHaveBeenCalledWith('/api/users/me/listen-later/album/2001')
+        expect(api.put.mock.invocationCallOrder[0]).toBeLessThan(api.delete.mock.invocationCallOrder[0])
+    })
+
     it('되돌리기가 실패하면 오류 토스트로 알리고 내 별점·집계를 서버 값으로 다시 받음', async () => {
         const server = { rating: 3.5 }
         mockAlbumApi()
