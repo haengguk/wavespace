@@ -5,6 +5,7 @@ import io.github.haengguk.wavespace.config.DigSessionProperties;
 import io.github.haengguk.wavespace.dto.ArtistSeed;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.models.Artist;
+import io.github.haengguk.wavespace.models.ArtistImageStatus;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
 import io.github.haengguk.wavespace.services.ItunesClient;
@@ -151,6 +152,23 @@ public class ArtistDigTrackSyncService {
         return new SyncResult(seedCount, tally.registered, tally.mediaChecked, tally.similarChecked,
                 tally.artistsChecked, tally.artistsFound, tally.tracks, genres.genresUpdated(), genres.tracks(),
                 interrupted || genres.interrupted(), null);
+    }
+
+    // 처음 보는 시드의 대표곡만 모음. 시드의 장르와 발매 시기를 알아야 같은 장르 카드를 고를 수 있어, 오래 걸리는 나머지보다 먼저.
+    // 대표곡이 이미 있는 아티스트는 바로 카드를 고를 수 있어 건너뜀. 레이블부터는 collectForSeed가 이어서 모으고,
+    // 응답에서 빠진 아티스트도 바로 이어 다시 조회하므로 빠진 기록은 그쪽에서만 남김
+    @Transactional(propagation = Propagation.NEVER)
+    public void collectFirstTracks(Long itunesArtistId, String artistName) {
+        Tally tally = new Tally();
+        findOrRegister(itunesArtistId, artistName, tally)
+                .filter(seed -> seed.getDigStatus() == ArtistImageStatus.PENDING)
+                .ifPresent(seed -> {
+                    Found found = trackLookup.topTracks(List.of(itunesArtistId), Pace.FULL.itunes()).found()
+                            .get(itunesArtistId);
+                    if (found != null) {
+                        save(seed, found.songs(), tally);
+                    }
+                });
     }
 
     // 사용자가 기다리는 즉시 수집(아티스트 화면에서 시작한 디깅). 자신의 대표곡은 등록만 끝나면 바로 모으고,

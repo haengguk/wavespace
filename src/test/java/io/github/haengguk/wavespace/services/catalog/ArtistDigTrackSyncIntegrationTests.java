@@ -350,6 +350,37 @@ class ArtistDigTrackSyncIntegrationTests {
     }
 
     @Test
+    void 첫_카드_준비는_처음_보는_시드의_대표곡만_모으고_나머지는_앞줄이_이어_간다() {
+        long seed = newItunesArtistId();
+        defaultStore.put(seed, List.of(track(seed, IDS.incrementAndGet(), "시드 곡")));
+
+        syncService.collectFirstTracks(seed, "처음 본 가수");
+
+        assertThat(digTrackIds(seed)).hasSize(1);
+        assertThat(artistRepository.findByItunesArtistId(seed).orElseThrow().getLabelsCheckedAt()).isNull();
+        verify(itunesClient, never()).lookupRecentAlbums(anyList(), any());
+        verify(similarSync, never()).syncArtist(any(), any());
+
+        // 대표곡이 있으면 다시 부르지 않고, 앞줄은 남은 레이블부터
+        syncService.collectFirstTracks(seed, "처음 본 가수");
+        syncService.collectForSeed(seed, "처음 본 가수");
+        verify(itunesClient, times(1)).lookupArtistTopTracks(anyList(), any());
+        verify(itunesClient).lookupRecentAlbums(List.of(seed), null);
+    }
+
+    @Test
+    void 첫_카드_준비에서_응답에_빠진_아티스트는_기록하지_않고_앞줄에_맡긴다() {
+        long seed = registered("응답에 없는 가수");
+        when(itunesClient.lookupArtistTopTracks(anyList(), any())).thenReturn(List.of());
+
+        syncService.collectFirstTracks(seed, "응답에 없는 가수");
+
+        Artist artist = artistRepository.findByItunesArtistId(seed).orElseThrow();
+        assertThat(artist.getDigStatus()).isEqualTo(ArtistImageStatus.PENDING);
+        assertThat(artist.getDigCheckedAt()).isNull();
+    }
+
+    @Test
     void 뒷줄_수집은_넓은_간격으로_대표곡만_모으고_레이블은_읽지_않는다() {
         long seed = registered("뒷줄 가수");
         long linked = registered("이어진 가수");
