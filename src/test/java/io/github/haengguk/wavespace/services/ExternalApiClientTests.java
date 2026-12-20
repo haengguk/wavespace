@@ -247,6 +247,25 @@ class ExternalApiClientTests {
     }
 
     @Test
+    void 아티스트_조회는_아티스트_항목만_인정하고_기본_스토어에_없으면_KR_스토어를_본다() {
+        itunesServer.expect(once(), requestTo(containsString("/lookup")))
+                .andExpect(queryParam("id", "11"))
+                .andExpect(request -> assertThat(request.getURI().getQuery()).doesNotContain("country"))
+                .andRespond(withSuccess("""
+                        {"resultCount":1,"results":[
+                          {"wrapperType":"collection","artistId":22,"collectionId":11,"artistName":"앨범 주인"}]}
+                        """, MediaType.APPLICATION_JSON));
+        itunesServer.expect(once(), requestTo(containsString("/lookup")))
+                .andExpect(queryParam("country", "KR"))
+                .andRespond(withSuccess("""
+                        {"resultCount":1,"results":[{"wrapperType":"artist","artistId":11,"artistName":"국내 가수"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(itunesClient.lookupArtist(11L)).map(ItunesResultDto::getArtistName).contains("국내 가수");
+        itunesServer.verify();
+    }
+
+    @Test
     void 아티스트_최근_앨범은_여러_ID를_묶어_최신순으로_요청한다() {
         itunesServer.expect(once(), requestTo(containsString("/lookup")))
                 .andExpect(queryParam("id", "11,22"))

@@ -4,6 +4,8 @@ import io.github.haengguk.wavespace.config.CacheConfig;
 import io.github.haengguk.wavespace.config.JwtUtil;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SavedSeedRow;
@@ -35,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -50,6 +53,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -1302,7 +1306,41 @@ class DigSessionApiIntegrationTests {
     }
 
     @Test
-    void 시드_형식과_장수가_잘못되면_400이고_모르는_아티스트는_404이다() throws Exception {
+    void 처음_보는_아티스트에서_시작하면_iTunes로_확인해_등록하고_모으기_시작한다() throws Exception {
+        User me = user("dig-new-seed");
+        long seedItunes = IDS.incrementAndGet();
+        ItunesResultDto found = new ItunesResultDto();
+        found.setWrapperType("artist");
+        found.setArtistId(seedItunes);
+        found.setArtistName("새 가수");
+        when(itunesClient.lookupArtist(seedItunes)).thenReturn(Optional.of(found));
+
+        JsonNode first = session(me, "?seed=artist:" + seedItunes);
+        session(me, "?seed=artist:" + seedItunes);
+
+        assertThat(first.get("status").asText()).isEqualTo("PREPARING");
+        assertThat(first.at("/seedArtist/name").asText()).isEqualTo("새 가수");
+        assertThat(jdbc.queryForList("SELECT name FROM artists WHERE itunes_artist_id = ?", String.class, seedItunes))
+                .containsExactly("새 가수");
+        verify(digOnDemand, times(2)).request(seedItunes, "새 가수", List.of());
+        verify(itunesClient, times(1)).lookupArtist(seedItunes);
+    }
+
+    @Test
+    void 처음_보는_아티스트를_iTunes가_확인해_주지_못하면_등록하지_않고_503이다() throws Exception {
+        User me = user("dig-seed-down");
+        long seedItunes = IDS.incrementAndGet();
+        when(itunesClient.lookupArtist(seedItunes))
+                .thenThrow(new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE, "응답 없음"));
+
+        request(me, "?seed=artist:" + seedItunes).andExpect(status().isServiceUnavailable());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM artists WHERE itunes_artist_id = ?", Integer.class,
+                seedItunes)).isZero();
+    }
+
+    @Test
+    void 시드_형식과_장수가_잘못되면_400이고_iTunes에도_없는_아티스트는_404이다() throws Exception {
         User me = user("dig-invalid");
 
         request(me, "?seed=album:1").andExpect(status().isBadRequest());

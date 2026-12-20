@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-// artists에 없는 아티스트를 iTunes로 확인해 등록. 공연 조회와 아티스트 평가가 같은 규칙을 쓰도록 분리.
+// artists에 없는 아티스트를 iTunes로 확인해 등록. 공연 조회, 아티스트 평가, 디깅이 같은 규칙을 쓰도록 분리.
 // 이름은 주소 값이 아니라 iTunes가 돌려준 표기만 사용. 아무 ID에 아무 이름이나 붙는 것 방지
 @Service
 public class ItunesArtistResolver {
@@ -45,6 +45,15 @@ public class ItunesArtistResolver {
                 : uniqueByName(albums, artistName);
         return found.map(album -> new Resolved(album.getArtistId(),
                 register(album.getArtistId(), album.getArtistName())));
+    }
+
+    // 이름 없이 ID만 아는 경우(디깅을 시작한 아티스트). 확인하지 못했을 때와 호출 실패의 처리는 위와 같음
+    @Transactional(propagation = Propagation.NEVER)
+    public Optional<Resolved> registerById(Long itunesArtistId) {
+        return itunesClient.lookupArtist(itunesArtistId)
+                .map(ItunesResultDto::getArtistName)
+                .filter(name -> !name.isBlank())
+                .map(name -> new Resolved(itunesArtistId, register(itunesArtistId, name)));
     }
 
     private boolean register(Long artistId, String name) {

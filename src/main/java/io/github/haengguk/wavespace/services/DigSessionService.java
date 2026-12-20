@@ -27,6 +27,7 @@ import io.github.haengguk.wavespace.services.DigCandidateFinder.SeedSet;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
+import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -131,6 +132,7 @@ public class DigSessionService {
     private final PreviewService previewService;
     private final ArtistDigTrackOnDemandService digTrackOnDemand;
     private final ArtistSimilarSyncService similarSync;
+    private final ItunesArtistResolver artistResolver;
     private final DigSessionProperties properties;
     private final DigPreferenceProperties preferences;
     private final Clock clock;
@@ -138,13 +140,15 @@ public class DigSessionService {
     public DigSessionService(DigCandidateFinder finder, SongRepository songRepository,
             ArtistRepository artistRepository, PreviewService previewService,
             ArtistDigTrackOnDemandService digTrackOnDemand, ArtistSimilarSyncService similarSync,
-            DigSessionProperties properties, DigPreferenceProperties preferences, Clock clock) {
+            ItunesArtistResolver artistResolver, DigSessionProperties properties,
+            DigPreferenceProperties preferences, Clock clock) {
         this.finder = finder;
         this.songRepository = songRepository;
         this.artistRepository = artistRepository;
         this.previewService = previewService;
         this.digTrackOnDemand = digTrackOnDemand;
         this.similarSync = similarSync;
+        this.artistResolver = artistResolver;
         this.properties = properties;
         this.preferences = preferences;
         this.clock = clock;
@@ -351,8 +355,7 @@ public class DigSessionService {
     // 이때 지금까지 고른 카드는 함께 내려 화면이 기다리다 그대로 쓸 수 있게 함
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public DigSessionResponseDto getSeedSession(Long userId, Long seedItunesArtistId, int size) {
-        Artist seed = artistRepository.findByItunesArtistId(seedItunesArtistId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 아티스트가 없습니다."));
+        Artist seed = findOrRegisterSeed(seedItunesArtistId);
         DigContext context = new DigContext(userId, LocalDateTime.now(clock));
         double ratio = properties.featuredRatioUnknown();
         SeedArtistCandidates similar = finder.seedArtist(context, seed, ratio);
@@ -416,6 +419,14 @@ public class DigSessionService {
                 : DigSessionStatus.EMPTY;
         return new DigSessionResponseDto(status, new ArtistRef(seed.getName(), seed.getItunesArtistId()), null, null,
                 cards);
+    }
+
+    // 검색으로 찾은 저장 전 곡은 아티스트도 처음 볼 수 있어, 아티스트 화면처럼 iTunes로 확인해 등록
+    private Artist findOrRegisterSeed(Long itunesArtistId) {
+        return artistRepository.findByItunesArtistId(itunesArtistId)
+                .or(() -> artistResolver.registerById(itunesArtistId)
+                        .flatMap(resolved -> artistRepository.findByItunesArtistId(resolved.itunesArtistId())))
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 아티스트가 없습니다."));
     }
 
     // 고른 순서대로 미리듣기가 있는 곡을 size장까지 카드로. 앞쪽(몫)이 예비 카드보다 먼저 들어감

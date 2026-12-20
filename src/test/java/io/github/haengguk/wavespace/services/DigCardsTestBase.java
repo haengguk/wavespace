@@ -15,6 +15,7 @@ import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
+import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import io.github.haengguk.wavespace.support.DigFixture;
 import io.github.haengguk.wavespace.support.DigFixture.TestArtist;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
@@ -89,7 +90,7 @@ abstract class DigCardsTestBase {
     protected DigSessionService service(int domesticCards, boolean subgenreEnabled, Clock clock) {
         DigSessionProperties properties = properties(domesticCards, subgenreEnabled);
         return new DigSessionService(finder(properties, clock), songRepository, artistRepository, previewService,
-                digOnDemand, similarSync, properties, preferences, clock);
+                digOnDemand, similarSync, mock(ItunesArtistResolver.class), properties, preferences, clock);
     }
 
     protected DigCandidateFinder finder(DigSessionProperties properties, Clock clock) {

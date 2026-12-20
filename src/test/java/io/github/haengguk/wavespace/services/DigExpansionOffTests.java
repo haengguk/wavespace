@@ -26,6 +26,7 @@ import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
+import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -172,7 +173,7 @@ class DigExpansionOffTests {
         DigCandidateFinder finder = new DigCandidateFinder(repository, taste, preferences, properties);
         return new DigSessionService(finder, songRepository, mock(ArtistRepository.class),
                 previewService, mock(ArtistDigTrackOnDemandService.class), mock(ArtistSimilarSyncService.class),
-                properties, preferences, CLOCK);
+                mock(ItunesArtistResolver.class), properties, preferences, CLOCK);
     }
 
     private static List<Long> tracks(DigSessionResponseDto session) {

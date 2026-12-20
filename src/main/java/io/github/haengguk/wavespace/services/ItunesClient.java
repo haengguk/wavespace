@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClientException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -167,11 +168,13 @@ public class ItunesClient {
     // 곡 생성 때 한 번만 호출되므로 캐시하지 않는다.
     // KR 스토어는 곡 검색이 뮤직비디오만 돌려주므로 기본 스토어를 먼저 보고, 이전에 저장된 KR 항목은 KR로 보완 조회
     public Optional<ItunesResultDto> lookup(Long trackId) {
-        Optional<ItunesResultDto> track = lookupInStore(trackId, null);
-        if (track.isPresent()) {
-            return track;
-        }
-        return lookupInStore(trackId, "KR");
+        return lookupInStores(trackId, result -> trackId.equals(result.getTrackId()));
+    }
+
+    // 처음 보는 아티스트를 등록할 때 한 번만 호출되므로 캐시하지 않음. 앨범 ID를 넣으면 앨범이 오므로 아티스트 항목만 인정
+    public Optional<ItunesResultDto> lookupArtist(Long artistId) {
+        return lookupInStores(artistId, result -> "artist".equals(result.getWrapperType())
+                && artistId.equals(result.getArtistId()));
     }
 
     // 배치 전용이다. 호출 제한(Retry-After)을 호출자가 처리할 수 있도록 HTTP 오류를 감싸지 않고 그대로 던진다.
@@ -248,10 +251,14 @@ public class ItunesClient {
         return resultsOf(response);
     }
 
-    private Optional<ItunesResultDto> lookupInStore(Long trackId, String country) {
+    private Optional<ItunesResultDto> lookupInStores(Long id, Predicate<ItunesResultDto> wanted) {
+        return lookupInStore(id, null, wanted).or(() -> lookupInStore(id, "KR", wanted));
+    }
+
+    private Optional<ItunesResultDto> lookupInStore(Long id, String country, Predicate<ItunesResultDto> wanted) {
         ItunesResponseDto response = call(() -> restClient.get()
                 .uri(uriBuilder -> {
-                    uriBuilder.path("/lookup").queryParam("id", trackId);
+                    uriBuilder.path("/lookup").queryParam("id", id);
                     if (country != null) {
                         uriBuilder.queryParam("country", country);
                     }
@@ -260,9 +267,7 @@ public class ItunesClient {
                 .retrieve()
                 .body(ItunesResponseDto.class));
 
-        return resultsOf(response).stream()
-                .filter(result -> trackId.equals(result.getTrackId()))
-                .findFirst();
+        return resultsOf(response).stream().filter(wanted).findFirst();
     }
 
     private Optional<ItunesAlbumLookup> lookupAlbumInStore(Long collectionId, String country) {

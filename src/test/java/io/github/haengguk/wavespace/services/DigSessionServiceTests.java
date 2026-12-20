@@ -23,6 +23,7 @@ import io.github.haengguk.wavespace.services.DigSessionService.Pick;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
+import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -241,7 +242,7 @@ class DigSessionServiceTests {
                 new PreviewTrackResponseDto(100L, null, null, null, "preview")), false));
 
         DigSessionResponseDto session = new DigSessionService(finder, songRepository, artistRepository, previewService,
-                onDemand, similarSync, properties, preferences(4, 2), CLOCK).getSeedSession(USER_ID, 1L, 12);
+                onDemand, similarSync, mock(ItunesArtistResolver.class), properties, preferences(4, 2), CLOCK).getSeedSession(USER_ID, 1L, 12);
 
         assertThat(session.status()).isEqualTo(status);
         assertThat(session.cards()).hasSize(1);
@@ -255,7 +256,7 @@ class DigSessionServiceTests {
     private List<Pick> pickWeekly(DigPreferenceProperties preferences, int size) {
         return new DigSessionService(finder, mock(SongRepository.class), mock(ArtistRepository.class),
                 mock(PreviewService.class), mock(ArtistDigTrackOnDemandService.class),
-                mock(ArtistSimilarSyncService.class), properties, preferences, CLOCK)
+                mock(ArtistSimilarSyncService.class), mock(ItunesArtistResolver.class), properties, preferences, CLOCK)
                 .pickWeekly(USER_ID, WEEK, Set.of(), size);
     }
 
