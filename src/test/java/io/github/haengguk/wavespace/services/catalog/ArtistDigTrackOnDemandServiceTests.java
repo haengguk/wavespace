@@ -195,6 +195,8 @@ class ArtistDigTrackOnDemandServiceTests {
         // 비켜 준 뒷줄 작업은 앞줄이 대신하므로 다시 돌지 않음
         verify(syncService, times(1)).collectInBackground(eq(BLOCKER), anyString(), any());
         verify(syncService, times(1)).collectForSeed(BLOCKER, "처리 중인 가수", List.of(10L));
+        // 뒷줄이 이미 모으는 대표곡을 겹쳐 모으지 않음
+        verify(syncService, never()).collectFirstTracks(BLOCKER, "처리 중인 가수");
     }
 
     @Test
@@ -218,6 +220,56 @@ class ArtistDigTrackOnDemandServiceTests {
         order.verify(syncService, timeout(WAIT)).collectForSeed(93L, "화면에서 연 가수");
         order.verify(syncService, timeout(WAIT)).collectInBackground(eq(91L), anyString(), any());
         order.verify(syncService, timeout(WAIT)).collectInBackground(eq(92L), anyString(), any());
+    }
+
+    @Test
+    void 앞사람의_긴_수집이_끝나지_않아도_뒷사람의_대표곡은_바로_모으고_나머지는_차례를_지킨다() throws Exception {
+        onDemand = new ArtistDigTrackOnDemandService(syncService, properties(true, 20));
+        doAnswer(invocation -> {
+            blockerStarted.countDown();
+            return release.await(5, TimeUnit.SECONDS);
+        }).when(syncService).collectForSeed(101L, "먼저 온 가수");
+        onDemand.request(101L, "먼저 온 가수");
+        assertThat(blockerStarted.await(2, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(onDemand.request(102L, "나중에 온 가수")).isTrue();
+
+        verify(syncService, timeout(WAIT)).collectFirstTracks(102L, "나중에 온 가수");
+        verify(syncService, after(200).never()).collectForSeed(102L, "나중에 온 가수");
+        // 첫 카드 준비가 끝나 앞줄에서 기다리는 동안에도 화면이 되물으면 다시 넣지 않음
+        assertThat(onDemand.request(102L, "나중에 온 가수")).isTrue();
+        release.countDown();
+        verify(syncService, timeout(WAIT)).collectForSeed(102L, "나중에 온 가수");
+        verify(syncService, times(1)).collectFirstTracks(102L, "나중에 온 가수");
+    }
+
+    @Test
+    void 첫_카드를_준비하는_동안에는_뒷줄을_새로_시작하지_않는다() throws Exception {
+        onDemand = new ArtistDigTrackOnDemandService(syncService, properties(true, 20));
+        doAnswer(invocation -> {
+            blockerStarted.countDown();
+            return release.await(5, TimeUnit.SECONDS);
+        }).when(syncService).collectFirstTracks(111L, "화면에서 연 가수");
+        onDemand.request(111L, "화면에서 연 가수");
+        assertThat(blockerStarted.await(2, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(onDemand.requestInBackground(112L, "담은 가수")).isTrue();
+
+        verify(syncService, after(200).never()).collectInBackground(eq(112L), anyString(), any());
+        release.countDown();
+        InOrder order = inOrder(syncService);
+        order.verify(syncService, timeout(WAIT)).collectForSeed(111L, "화면에서 연 가수");
+        order.verify(syncService, timeout(WAIT)).collectInBackground(eq(112L), anyString(), any());
+    }
+
+    @Test
+    void 첫_카드_준비가_실패해도_앞줄이_이어서_모은다() {
+        doThrow(new IllegalStateException("조회 실패")).when(syncService).collectFirstTracks(121L, "가수");
+        onDemand = new ArtistDigTrackOnDemandService(syncService, properties(true, 20));
+
+        assertThat(onDemand.request(121L, "가수")).isTrue();
+
+        verify(syncService, timeout(WAIT)).collectForSeed(121L, "가수");
     }
 
     // 작업자를 뒷줄 작업 하나로 붙잡아 둔 채 줄을 세우기

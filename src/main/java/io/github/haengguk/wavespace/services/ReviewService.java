@@ -202,9 +202,9 @@ public class ReviewService {
 
         Review savedReview = persist(review, DUPLICATE_REVIEW_MESSAGE);
         songService.updateSongStats(song.getId());
-        recordListen(userId, ReviewTargetType.SONG, song.getId(), reviewRequestDto.getListenedOn(),
-                reviewRequestDto.isRelisten());
-        return toDto(savedReview);
+        boolean removed = listenService.recordWithReview(userId, ReviewTargetType.SONG, song.getId(),
+                reviewRequestDto.getListenedOn(), reviewRequestDto.isRelisten());
+        return toCreatedDto(savedReview, removed);
     }
 
     private ReviewResponseDto saveAlbumReview(Long albumId, AlbumReviewRequestDto request, Long userId) {
@@ -224,21 +224,15 @@ public class ReviewService {
 
         Review savedReview = persist(review, DUPLICATE_ALBUM_REVIEW_MESSAGE);
         albumService.updateAlbumStats(album.getId());
-        recordListen(userId, ReviewTargetType.ALBUM, album.getId(), request.getListenedOn(), request.isRelisten());
-        return toDto(savedReview);
+        boolean removed = listenService.recordWithReview(userId, ReviewTargetType.ALBUM, album.getId(),
+                request.getListenedOn(), request.isRelisten());
+        return toCreatedDto(savedReview, removed);
     }
 
     // 날짜는 외부 호출과 저장 전에 미리 거르고, 기록은 리뷰와 같은 트랜잭션에서 남김
     private void validateListenedOn(LocalDate listenedOn) {
         if (listenedOn != null) {
             listenService.validateListenedOn(listenedOn);
-        }
-    }
-
-    private void recordListen(Long userId, ReviewTargetType type, Long targetId, LocalDate listenedOn,
-            boolean relisten) {
-        if (listenedOn != null) {
-            listenService.recordWithReview(userId, type, targetId, listenedOn, relisten);
         }
     }
 
@@ -503,6 +497,12 @@ public class ReviewService {
         return ReviewOrder.findByCode(order)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BAD_REQUEST,
                         "order는 trending, popular, week, latest, oldest, highest, lowest 중 하나여야 합니다."));
+    }
+
+    private ReviewResponseDto toCreatedDto(Review review, boolean removedFromListenLater) {
+        ReviewResponseDto dto = toDto(review);
+        dto.setRemovedFromListenLater(removedFromListenLater);
+        return dto;
     }
 
     private ReviewResponseDto toDto(Review review) {

@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, X } from 'lucide-react'
 import { addListenLater, removeListenLater } from '../../api/listens'
 import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
 import { targetPath, targetSub } from '../../utils/listenTarget'
+import { fadeItem, slideItems } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { Button, CoverAction, CoverCard, EmptyState, ErrorNotice, SubjectArt } from '../ui'
 import { PROFILE_COVER_GRID } from './profileLayout'
@@ -12,6 +13,7 @@ import { CoverTabSkeleton } from './ProfileSkeletons'
 
 const PAGE_SIZE = 24
 const entryKey = (target) => `${target.type}-${target.itunesId}`
+const listKey = (item) => entryKey(item.target)
 
 // 디깅에서 담은 곡은 이 목록이 아니라 디깅에 따로 모임
 function DigSavedLink() {
@@ -27,8 +29,9 @@ function DigSavedLink() {
 
 // 나중에 듣기 커버 격자. 곡·앨범·아티스트가 섞여 있고 아티스트는 원형 사진. mine이면 빼기 단추를 보여 주고, 빼면 onRemoved를, 되돌리면 onRestored를 부름
 export default function ListenLaterTab({ userId, mine = false, onRemoved, onRestored }) {
-    const list = usePagedList(`/api/users/${userId}/listen-later`, PAGE_SIZE)
+    const list = usePagedList(`/api/users/${userId}/listen-later`, PAGE_SIZE, listKey)
     const toast = useToast()
+    const gridRef = useRef(null)
     const [removingKey, setRemovingKey] = useState(null)
     const [removeError, setRemoveError] = useState('')
 
@@ -37,12 +40,12 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved, onRest
         const { target } = entry
         try {
             await addListenLater(target.type, target.itunesId)
-            list.mutate((items) => {
+            slideItems(gridRef.current, () => list.mutate((items) => {
                 if (items.some((item) => entryKey(item.target) === entryKey(target))) return items
                 const next = [...items]
                 next.splice(Math.min(position, next.length), 0, entry)
                 return next
-            })
+            }))
             toast('나중에 듣기로 되돌렸습니다.')
             onRestored?.()
         } catch (error) {
@@ -51,14 +54,15 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved, onRest
         }
     }
 
-    const handleRemove = async (entry) => {
+    const handleRemove = async (entry, cell) => {
         const { target } = entry
         const position = list.items.findIndex((item) => entryKey(item.target) === entryKey(target))
         setRemovingKey(entryKey(target))
         setRemoveError('')
         try {
             await removeListenLater(target.type, target.itunesId)
-            list.mutate((items) => items.filter((item) => entryKey(item.target) !== entryKey(target)))
+            await fadeItem(cell)
+            slideItems(gridRef.current, () => list.mutate((items) => items.filter((item) => entryKey(item.target) !== entryKey(target))))
             toast('나중에 듣기에서 뺐습니다.', { action: { label: '되돌리기', onClick: () => restore(entry, position) } })
             onRemoved?.()
         } catch (error) {
@@ -97,7 +101,7 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved, onRest
         <div>
             {mine && <DigSavedLink />}
             <ErrorNotice className="mb-3">{removeError}</ErrorNotice>
-            <ul className={PROFILE_COVER_GRID}>
+            <ul ref={gridRef} className={PROFILE_COVER_GRID}>
                 {list.items.map((entry) => {
                     const { target } = entry
                     return (
@@ -116,7 +120,7 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved, onRest
                                         label={`${target.title} 나중에 듣기 해제`}
                                         tooltip="나중에 듣기 해제"
                                         loading={removingKey === entryKey(target)}
-                                        onClick={() => handleRemove(entry)}
+                                        onClick={(event) => handleRemove(entry, event.currentTarget.closest('li'))}
                                     />
                                 )}
                             />

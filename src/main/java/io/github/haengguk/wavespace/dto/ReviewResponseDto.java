@@ -25,6 +25,8 @@ public class ReviewResponseDto {
     private int likeCount;
     private int commentCount;
     private boolean liked;
+    // 새로 평가하면서 나중에 듣기에서 뺐는지. 작성 응답에서만 true가 될 수 있음
+    private boolean removedFromListenLater;
 
     // 곡 정보
     private Long songId;

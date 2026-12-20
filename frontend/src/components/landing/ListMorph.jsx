@@ -14,7 +14,7 @@ function Rating({ track }) {
     )
 }
 
-// 같은 커버 다섯 장이 부채꼴과 순위 목록 사이를 옮겨 감. 번호는 예시 리스트 안 순서, 평균은 실제 순위 응답 값
+// 같은 커버 다섯 장이 부채꼴과 순위 목록 사이를 옮겨 감. 번호는 예시 리스트 안 순서, 평균은 실제 평가 값
 export default function ListMorph({ tracks, view }) {
     const top = tracks.slice(0, 5)
     const middle = Math.floor(top.length / 2)

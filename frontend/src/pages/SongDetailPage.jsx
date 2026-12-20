@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Clock, Headphones, Heart, Link2, ListPlus, Play, Star } from 'lucide-react'
 import api from '../api/axios'
-import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
+import { createListen, listenSavedToast } from '../api/listens'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { toPreviewQueue, usePlayer } from '../context/playerState'
@@ -31,7 +31,11 @@ import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
 import { isCanceled, useApiData } from '../hooks/useApiData'
+import useEnterRow from '../hooks/useEnterRow'
+import useLikes from '../hooks/useLikes'
+import useListenLater from '../hooks/useListenLater'
 import { usePagedList } from '../hooks/usePagedList'
+import useToggleQueue from '../hooks/useToggleQueue'
 import {
     ActionSheet,
     AvatarStack,
@@ -56,13 +60,15 @@ import {
 } from '../components/ui'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
-import { undoQuickRating } from '../utils/quickRatingUndo'
+import { deleteQuickRating, undoQuickRating } from '../utils/quickRatingUndo'
 import { formatRating, roundToHalf } from '../utils/rating'
 import { hasReviewText } from '../utils/reviewText'
-import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
+import { quickRatedMessage, reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
+import { LIKE_FAILED } from '../utils/likes'
+import { closeRow } from '../utils/listMotion'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
@@ -173,7 +179,9 @@ export default function SongDetailPage() {
         : '곡 상세')
     const [songLoadError, setSongLoadError] = useState(false)
     const [retryKey, setRetryKey] = useState(0)
-    const pendingRef = useRef(false)
+    const pressSongLike = useToggleQueue()
+    const { withLike, toggleLike } = useLikes()
+    const { listRef: reviewRowsRef, enter: enterReview } = useEnterRow()
     const [songError, setSongError] = useState('')
 
     const [ratingSummary, setRatingSummary] = useState(null)
@@ -262,16 +270,6 @@ export default function SongDetailPage() {
     const refreshReviews = () => {
         reviewList.refresh()
         popular.retry()
-    }
-
-    const guarded = (fn) => async (...args) => {
-        if (pendingRef.current) return
-        pendingRef.current = true
-        try {
-            await fn(...args)
-        } finally {
-            pendingRef.current = false
-        }
     }
 
     const ensureSongId = async () => {
@@ -413,21 +411,22 @@ export default function SongDetailPage() {
             return
         }
 
-        const songId = await ensureSongId()
-        if (!songId) {
-            toast('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'error' })
-            return
-        }
-
         setActionError(null)
-        try {
-            await api.post(`/api/songs/${songId}/like`)
-            setLikeCount((prev) => (status.liked ? Math.max(prev - 1, 0) : prev + 1))
-            setStatus((prev) => ({ ...prev, liked: !prev.liked }))
-        } catch (error) {
-            logError('Like failed', error)
-            setActionError({ key: 'panel', message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
-        }
+        const result = await pressSongLike(itunesTrackId, {
+            on: status.liked,
+            show: (liked) => {
+                setStatus((prev) => ({ ...prev, liked }))
+                setLikeCount((prev) => Math.max(prev + (liked ? 1 : -1), 0))
+            },
+            send: async () => {
+                const songId = await ensureSongId()
+                if (!songId) throw new Error('곡 번호를 찾지 못함')
+                await api.post(`/api/songs/${songId}/like`)
+            },
+        })
+        if (!result?.error) return
+        logError('Like failed', result.error)
+        if (result.reverted) setActionError({ key: 'panel', message: LIKE_FAILED })
     }
 
     // 모달이 닫힌 뒤에 띄워야 배경막 아래에 가려지지 않음
@@ -440,30 +439,16 @@ export default function SongDetailPage() {
     // 나중에 듣기와 들은 기록은 iTunes 번호로 동작하므로 아직 저장되지 않은 곡도 쓸 수 있음
     const listenTargetId = Number(songInfo?.itunesTrackId || songInfo?.trackId || itunesTrackId)
 
-    const handleToggleListenLater = async () => {
-        if (!user) {
-            requireLogin(loginMessage.listenLater('이 곡'))
-            return
-        }
-
-        const next = !status.listenLater
-        setActionError(null)
-        try {
-            if (next) {
-                await addListenLater('SONG', listenTargetId)
-            } else {
-                await removeListenLater('SONG', listenTargetId)
-            }
-            setStatus((prev) => ({ ...prev, listenLater: next }))
-            if (next) {
-                toast('나중에 듣기에 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
-            } else {
-                toast('나중에 듣기에서 뺐습니다.')
-            }
-        } catch (error) {
-            logError('Listen later failed', error)
-            setActionError({ key: 'panel', message: error.response?.data?.message || '나중에 듣기에 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
-        }
+    const toggleListenLater = useListenLater({
+        type: 'SONG',
+        itunesId: listenTargetId,
+        on: status.listenLater,
+        show: (listenLater) => setStatus((prev) => ({ ...prev, listenLater })),
+        onError: (message) => setActionError(message ? { key: 'panel', message } : null),
+    })
+    const handleToggleListenLater = () => {
+        if (user) toggleListenLater()
+        else requireLogin(loginMessage.listenLater('이 곡'))
     }
 
     const openListenDialog = () => {
@@ -481,25 +466,17 @@ export default function SongDetailPage() {
         if (songId) await refreshStatus(songId)
     }
 
-    const handleToggleReviewLike = async (reviewId) => {
+    const handleToggleReviewLike = async (review) => {
         if (!user) {
             requireLogin(loginMessage.like('이 리뷰'))
             return
         }
 
         setActionError(null)
-        try {
-            await api.post(`/api/reviews/${reviewId}/like`)
-            const songId = resolvedSongId || (await ensureSongId())
-            if (!songId) return
-
-            // 눌림 상태는 서버 값으로만 표시하므로 낙관적으로 뒤집지 않고 다시 받음
-            refreshReviews()
-            await refreshStatus(songId)
-        } catch (error) {
-            logError('Review like failed', error)
-            setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
-        }
+        const error = await toggleLike(`/api/reviews/${review.id}/like`, review)
+        if (!error) return
+        logError('Review like failed', error)
+        setActionError({ key: review.id, message: LIKE_FAILED })
     }
 
     // rating은 로그인하고 돌아와 이어서 열 때만. 이미 남긴 평가가 있으면 수정 창에 새로 고른 별점을 채움
@@ -556,10 +533,11 @@ export default function SongDetailPage() {
                 await Promise.allSettled([refreshStatus(songId), refreshSummary(songId)])
             }
         }
+        enterReview(created?.id)
         refreshAll()
         const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = {
-            message: reviewSavedMessage({ listened: Boolean(listen), withText }),
+            message: reviewSavedMessage({ listened: Boolean(listen), withText, removed: created?.removedFromListenLater }),
             action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
         }
         return ''
@@ -568,6 +546,7 @@ export default function SongDetailPage() {
     const submitReviewEdit = async (reviewId, rating, comment, headline, listen) => {
         try {
             const response = await api.put(`/api/reviews/${reviewId}`, { rating, headline, comment })
+            enterReview(reviewId)
             // 리뷰 탭은 글 있는 것만이라 글을 지우거나 새로 더하면 목록에서 빠지고 들어오도록 첫 페이지부터 다시 받음
             if (hasReviewText(response.data) && reviewList.items.some((review) => review.id === reviewId)) {
                 reviewList.mutate((items) => items.map((review) => (review.id === reviewId ? response.data : review)))
@@ -666,7 +645,7 @@ export default function SongDetailPage() {
                 setStatus((prev) => ({ ...prev, reviewed: true, myReview: saved }))
                 const undo = () => undoQuickRating({
                     request: async () => {
-                        await api.delete(`/api/reviews/${saved.id}`)
+                        await deleteQuickRating(saved, 'SONG', listenTargetId)
                         reviewList.mutate((items) => items.filter((review) => review.id !== saved.id))
                         setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
                     },
@@ -675,7 +654,7 @@ export default function SongDetailPage() {
                     resync: resyncQuickRating,
                     logLabel: 'Quick rating undo failed',
                 })
-                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
+                toast(quickRatedMessage(rating, saved.removedFromListenLater), {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -694,12 +673,13 @@ export default function SongDetailPage() {
         }
     }
 
-    const handleDeleteReview = async (reviewId) => {
+    const handleDeleteReview = async (reviewId, row = null) => {
         setReviewActionLoadingId(reviewId)
         setActionError(null)
         try {
             const deleting = status.myReview?.id === reviewId ? status.myReview : reviewList.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
+            await closeRow(row)
             reviewList.mutate((items) => items.filter((review) => review.id !== reviewId))
             setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
             toast(reviewDeletedMessage(hasReviewText(deleting)))
@@ -884,14 +864,14 @@ export default function SongDetailPage() {
     )
 
     const reviewProps = (review) => ({
-        review,
+        review: withLike(review),
         isOwner: Boolean(user) && user.username === review.username,
         mine: review.id === myReview?.id,
         busy: reviewActionLoadingId === review.id,
         error: actionError?.key === review.id ? actionError.message : '',
-        onToggleLike: guarded(() => handleToggleReviewLike(review.id)),
+        onToggleLike: () => handleToggleReviewLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
-        onDelete: () => handleDeleteReview(review.id),
+        onDelete: (event) => handleDeleteReview(review.id, event.currentTarget.closest('li')),
     })
 
     const emptyReviews = (
@@ -944,7 +924,7 @@ export default function SongDetailPage() {
                                         pressed={isUnsavedSong ? undefined : status.liked}
                                         aria-disabled={isUnsavedSong || undefined}
                                         disabled={actionsLocked}
-                                        onClick={isUnsavedSong ? undefined : guarded(handleToggleLike)}
+                                        onClick={isUnsavedSong ? undefined : handleToggleLike}
                                     >
                                         <LikeIcon icon={Heart} liked={status.liked} />
                                     </RoundButton>
@@ -957,7 +937,7 @@ export default function SongDetailPage() {
                                         caption="나중에"
                                         active={status.listenLater}
                                         disabled={actionsLocked}
-                                        onClick={guarded(handleToggleListenLater)}
+                                        onClick={handleToggleListenLater}
                                     >
                                         <Clock aria-hidden="true" />
                                     </RoundButton>
@@ -1159,6 +1139,7 @@ export default function SongDetailPage() {
 
                             <div className="mt-5">
                                 <ReviewRows
+                                    listRef={reviewRowsRef}
                                     myReview={showMyReview ? myReview : null}
                                     reviews={otherReviews}
                                     reviewProps={reviewProps}

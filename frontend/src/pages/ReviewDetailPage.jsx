@@ -18,8 +18,11 @@ import ReviewSideLists from '../components/review/ReviewSideLists'
 import DetailCoverHead from '../components/song/DetailCoverHead'
 import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useLikes from '../hooks/useLikes'
+import { rememberChange } from '../hooks/useListSnapshot'
 import { formatDate } from '../utils/formatDate'
 import { isDirectEntry } from '../utils/directEntry'
+import { LIKE_FAILED } from '../utils/likes'
 import { logError } from '../utils/logError'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
@@ -74,7 +77,9 @@ function ReviewDetailView({ reviewId }) {
     const { user } = useAuth()
 
     const valid = /^\d+$/.test(reviewId)
-    const [review, setReview] = useState(null)
+    const [savedReview, setReview] = useState(null)
+    const { withLike, toggleLike } = useLikes()
+    const review = withLike(savedReview)
     const [loadError, setLoadError] = useState(valid ? '' : 'notfound')
     const [dialogOpen, setDialogOpen] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
@@ -83,7 +88,6 @@ function ReviewDetailView({ reviewId }) {
     const [reporting, setReporting] = useState(false)
     const [actionError, setActionError] = useState('')
     const hasReviewRef = useRef(false)
-    const likePendingRef = useRef(false)
     const pendingToastRef = useRef('')
     const menuButtonRef = useRef(null)
     const media = useArtistMedia({ image: review?.target.artistImage, banner: review?.target.artistBanner })
@@ -91,20 +95,20 @@ function ReviewDetailView({ reviewId }) {
     const authorName = review?.author?.username ?? WITHDRAWN_NAME
     useDocumentTitle(review ? `${authorName}님의 ${review.target.title} ${hasReviewText(review) ? '리뷰' : '평가'}` : '리뷰')
 
-    const fetchReview = useCallback(async () => {
-        try {
-            const res = await api.get(`/api/reviews/${reviewId}`)
+    const fetchReview = useCallback(() => api.get(`/api/reviews/${reviewId}`)
+        .then((res) => {
             setReview(res.data)
+            rememberChange(res.data, { commentCount: res.data.commentCount })
             hasReviewRef.current = true
             setLoadError('')
-        } catch (error) {
+        })
+        .catch((error) => {
             logError('리뷰를 불러오지 못했습니다.', error)
             // 이미 보여 주는 중이면 갱신 실패로 화면을 바꾸지 않음
             if (!hasReviewRef.current) {
                 setLoadError([400, 404].includes(error.response?.status) ? 'notfound' : 'failed')
             }
-        }
-    }, [reviewId])
+        }), [reviewId])
 
     useEffect(() => {
         if (valid) fetchReview()
@@ -145,25 +149,11 @@ function ReviewDetailView({ reviewId }) {
             navigate('/login', { state: loginPromptState(location, subject, loginMessage.like(written ? '이 리뷰' : '이 평가')) })
             return
         }
-        if (likePendingRef.current) return
-        likePendingRef.current = true
-        const previous = review
         setActionError('')
-        setReview((current) => ({
-            ...current,
-            liked: !current.liked,
-            likeCount: Math.max(current.likeCount + (current.liked ? -1 : 1), 0),
-        }))
-        try {
-            await api.post(`/api/reviews/${reviewId}/like`)
-            fetchReview()
-        } catch (error) {
-            logError('리뷰 좋아요에 실패했습니다.', error)
-            setActionError('좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-            setReview(previous)
-        } finally {
-            likePendingRef.current = false
-        }
+        const error = await toggleLike(`/api/reviews/${reviewId}/like`, review)
+        if (!error) return
+        logError('리뷰 좋아요에 실패했습니다.', error)
+        setActionError(LIKE_FAILED)
     }
 
     const submitEdit = async (rating, comment, listen, headline) => {
@@ -183,6 +173,7 @@ function ReviewDetailView({ reviewId }) {
         setDeleteError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
+            rememberChange(review, { removed: true })
             toast(reviewDeletedMessage(hasReviewText(review)))
             // 바로 들어온 리뷰의 기록을 대상 화면이 물려받으므로, 거기서도 '뒤로'가 앱 밖으로 나가지 않게 함
             navigate(targetPath, { replace: true, state: direct ? { direct } : undefined })

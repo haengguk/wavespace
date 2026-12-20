@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.repositories;
 
 import io.github.haengguk.wavespace.models.AppleSubgenre;
+import io.github.haengguk.wavespace.models.ArtistSimilar;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,8 +42,9 @@ public class DigCandidateRepository {
             boolean hasSimilarTracks) {
     }
 
-    // 시드와 연결된 비슷한 아티스트. rank는 시드마다 점수 순으로 1부터
-    public record LinkRow(Long seedArtistId, Long artistId, Long itunesArtistId, String digStatus, int rank) {
+    // 시드와 연결된 비슷한 아티스트. rank는 시드마다 가까운 순으로 1부터이고, oneSided는 시드만 상대를 꼽은 연결
+    public record LinkRow(Long seedArtistId, Long artistId, Long itunesArtistId, String digStatus, int rank,
+            boolean oneSided) {
     }
 
     public record DigTrackRow(Long artistId, int position, SongRef song) {
@@ -57,6 +60,23 @@ public class DigCandidateRepository {
     }
 
     public record ChartRow(SongRef song, String genre) {
+    }
+
+    // 아티스트 곡에 붙은 iTunes 장르와 그 곡 수
+    public record GenreCount(String genre, int songs) {
+    }
+
+    public record YearRange(int from, int to) {
+
+        public boolean contains(int year) {
+            return from <= year && year <= to;
+        }
+    }
+
+    // 같은 장르의 곡 찾기 조건. lowerGenres는 소문자 iTunes 장르명이고 나머지는 null이면 거르지 않음.
+    // excludedItunesArtistId는 뺄 아티스트, domesticLabels는 국내 곡만 볼 때의 국내 레이블, years는 발매 연도
+    public record GenreSongFilter(Collection<String> lowerGenres, Long excludedItunesArtistId,
+            Collection<String> domesticLabels, YearRange years) {
     }
 
     // 시드와 같은 레이블·유통사 아티스트. kind는 LABEL·DISTRIBUTOR이고 labelName은 시드 쪽 표기
@@ -264,6 +284,10 @@ public class DigCandidateRepository {
         MapSqlParameterSource params = judged(userId, skipSince, knownItunesArtistIds)
                 .addValue("repeatSince", Timestamp.valueOf(repeatSince))
                 .addValue("perSeed", perSeed);
+        // 저장한 연결을 모두 쓰면 순서가 결과를 바꾸지 않음. 수백 명을 담은 사람마다 순서를 계산하면 느려 생략
+        boolean allLinks = perSeed >= ArtistSimilar.MAX_POSITION;
+        String orderJoins = allLinks ? "" : SimilarLinkOrder.JOINS;
+        String nearest = allLinks ? "" : " ORDER BY " + SimilarLinkOrder.ORDER_BY + " LIMIT :perSeed";
         return jdbc.query("""
                 SELECT artist.id AS artist_id, artist.itunes_artist_id, artist.name, saved.recent_songs,
                        EXISTS (
@@ -278,10 +302,10 @@ public class DigCandidateRepository {
                            FROM (
                                SELECT link.similar_artist_id
                                FROM artist_similars link
+                               """ + orderJoins + """
                                WHERE link.artist_id = artist.id AND link.similar_artist_id IS NOT NULL
                                  AND link.similar_artist_id <> link.artist_id
-                               ORDER BY link.position
-                               LIMIT :perSeed
+                               """ + nearest + """
                            ) top
                            JOIN artists similar_artist ON similar_artist.id = top.similar_artist_id
                            JOIN artist_dig_tracks track ON track.artist_id = similar_artist.id
@@ -342,7 +366,7 @@ public class DigCandidateRepository {
         return known;
     }
 
-    // 시드마다 점수 순 perSeed명까지. 시드 자신으로 이어진 연결은 제외
+    // 시드마다 가까운 순 perSeed명까지. 시드 자신으로 이어진 연결은 제외
     public List<LinkRow> findLinks(Collection<Long> seedArtistIds, int perSeed) {
         if (seedArtistIds.isEmpty()) {
             return List.of();
@@ -351,19 +375,24 @@ public class DigCandidateRepository {
                 .addValue("seedIds", seedArtistIds)
                 .addValue("perSeed", perSeed);
         return jdbc.query("""
-                SELECT ranked.seed_artist_id, ranked.artist_id, ranked.rank, artist.itunes_artist_id, artist.dig_status
+                SELECT ranked.*
                 FROM (
                     SELECT link.artist_id AS seed_artist_id, link.similar_artist_id AS artist_id,
-                           ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY link.position) AS rank
+                           link_target.itunes_artist_id, link_target.dig_status,
+                           """ + SimilarLinkOrder.ONE_SIDED + """
+                            AS one_sided,
+                           ROW_NUMBER() OVER (PARTITION BY link.artist_id ORDER BY\s""" + SimilarLinkOrder.ORDER_BY + """
+                           ) AS rank
                     FROM artist_similars link
+                    """ + SimilarLinkOrder.JOINS + """
                     WHERE link.artist_id IN (:seedIds) AND link.similar_artist_id IS NOT NULL
                       AND link.similar_artist_id <> link.artist_id
                 ) ranked
-                JOIN artists artist ON artist.id = ranked.artist_id
                 WHERE ranked.rank <= :perSeed
                 ORDER BY ranked.seed_artist_id, ranked.rank
                 """, params, (rs, row) -> new LinkRow(rs.getLong("seed_artist_id"), rs.getLong("artist_id"),
-                rs.getLong("itunes_artist_id"), rs.getString("dig_status"), rs.getInt("rank")));
+                rs.getLong("itunes_artist_id"), rs.getString("dig_status"), rs.getInt("rank"),
+                rs.getBoolean("one_sided")));
     }
 
     // 시드를 자기 비슷한 아티스트로 둔 아티스트(역방향). 시드의 MBID로 적혔지만 아직 연결되지 않은 줄도 포함. 점수 순
@@ -385,7 +414,7 @@ public class DigCandidateRepository {
                 ORDER BY reverse.score DESC, reverse.artist_id
                 LIMIT :limit
                 """, params, (rs, row) -> new LinkRow(seedArtistId, rs.getLong("artist_id"),
-                rs.getLong("itunes_artist_id"), rs.getString("dig_status"), row + 1));
+                rs.getLong("itunes_artist_id"), rs.getString("dig_status"), row + 1, false));
     }
 
     // 시드와 같은 레이블(자체 발매는 수집 때 제외)이나 허용한 유통사를 쓰는 아티스트. 아티스트마다 가장 가까운 이름 하나.
@@ -531,39 +560,58 @@ public class DigCandidateRepository {
     }
 
     // 시드 아티스트 곡에 붙은 iTunes 장르. 곡이 많이 붙은 장르부터
-    public List<String> findGenres(Long seedItunesArtistId) {
+    public List<GenreCount> findGenres(Long seedItunesArtistId) {
         return findGenresByArtist(List.of(seedItunesArtistId)).getOrDefault(seedItunesArtistId, List.of());
     }
 
     // 여러 아티스트의 장르를 한 번에. 장르가 없는 아티스트는 빠짐
-    public Map<Long, List<String>> findGenresByArtist(Collection<Long> itunesArtistIds) {
+    public Map<Long, List<GenreCount>> findGenresByArtist(Collection<Long> itunesArtistIds) {
         if (itunesArtistIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, List<String>> genres = new LinkedHashMap<>();
+        Map<Long, List<GenreCount>> genres = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT song.itunes_artist_id, song.genre FROM songs song
+                SELECT song.itunes_artist_id, song.genre, COUNT(*) AS songs FROM songs song
                 WHERE song.itunes_artist_id IN (:itunesArtistIds) AND song.genre IS NOT NULL AND song.genre <> ''
                 GROUP BY song.itunes_artist_id, song.genre
-                ORDER BY song.itunes_artist_id, COUNT(*) DESC, song.genre
+                ORDER BY song.itunes_artist_id, songs DESC, song.genre
                 """, new MapSqlParameterSource("itunesArtistIds", itunesArtistIds), (ResultSet rs) -> {
             genres.computeIfAbsent(rs.getLong("itunes_artist_id"), key -> new ArrayList<>())
-                    .add(rs.getString("genre"));
+                    .add(new GenreCount(rs.getString("genre"), rs.getInt("songs")));
         });
         return genres;
     }
 
-    // 장르(소문자 iTunes 장르명 가운데 하나)가 같은 곡 limit곡. excludedItunesArtistId가 있으면 그 아티스트는 빼고,
-    // domesticLabels가 있으면 국내 곡만. 절반은 평가가 많고 높은 곡부터, 절반은 대표곡 가운데 salt로 날마다 다르게 고른
+    // 아티스트(iTunes ID)마다 곡 발매 연도의 가운데 값. 곡이 없는 아티스트는 빠짐
+    public Map<Long, Integer> findMedianReleaseYears(Collection<Long> itunesArtistIds) {
+        if (itunesArtistIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> years = new HashMap<>();
+        jdbc.query("""
+                SELECT itunes_artist_id, PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY release_year) AS median_year
+                FROM songs WHERE itunes_artist_id IN (:itunesArtistIds)
+                GROUP BY itunes_artist_id
+                """, new MapSqlParameterSource("itunesArtistIds", itunesArtistIds), (ResultSet rs) -> {
+            years.put(rs.getLong("itunes_artist_id"), rs.getInt("median_year"));
+        });
+        return years;
+    }
+
+    // 조건에 맞는 곡 limit곡. 절반은 평가가 많고 높은 곡부터, 절반은 대표곡 가운데 salt로 날마다 다르게 고른
     // 아티스트의 한 곡씩. 평가 순으로만 고르면 새로 모은 곡은 평가가 없고 ID가 커서 나올 수 없음. 한쪽이 모자라면 다른 쪽이 채움
-    public List<ChartRow> findGenreSongs(Long userId, Collection<String> lowerGenres, Long excludedItunesArtistId,
-            Collection<String> domesticLabels, LocalDateTime skipSince, String salt, int limit) {
-        if (lowerGenres.isEmpty()) {
+    public List<ChartRow> findGenreSongs(Long userId, GenreSongFilter filter, LocalDateTime skipSince, String salt,
+            int limit) {
+        if (filter.lowerGenres().isEmpty()) {
             return List.of();
         }
+        Collection<String> domesticLabels = filter.domesticLabels();
+        YearRange years = filter.years();
         MapSqlParameterSource params = judged(userId, skipSince)
-                .addValue("genres", lowerGenres)
-                .addValue("excluded", excludedItunesArtistId, Types.BIGINT)
+                .addValue("genres", filter.lowerGenres())
+                .addValue("excluded", filter.excludedItunesArtistId(), Types.BIGINT)
+                .addValue("fromYear", years == null ? null : years.from(), Types.INTEGER)
+                .addValue("toYear", years == null ? null : years.to(), Types.INTEGER)
                 .addValue("domesticLabels", orBlank(domesticLabels))
                 .addValue("salt", salt)
                 .addValue("limit", limit)
@@ -583,7 +631,8 @@ public class DigCandidateRepository {
                 LOWER(song.genre) IN (:genres)
                 AND (CAST(:excluded AS BIGINT) IS NULL OR song.itunes_artist_id IS NULL
                      OR song.itunes_artist_id <> :excluded)
-                """ + (domesticLabels == null ? "" : " AND (" + DOMESTIC_SONG_TEXT
+                """ + (years == null ? "" : " AND song.release_year BETWEEN :fromYear AND :toYear")
+                + (domesticLabels == null ? "" : " AND (" + DOMESTIC_SONG_TEXT
                 + " OR song.itunes_artist_id IN (SELECT itunes_artist_id FROM labeled))");
         List<ChartRow> popular = new ArrayList<>();
         List<ChartRow> fresh = new ArrayList<>();

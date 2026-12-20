@@ -130,12 +130,9 @@ function TasteCompare({ tracks, inView }) {
     )
 }
 
-// 취향 이웃 소개 장. 앞 두 장(좌우 나눔)과 달리 가운데 한 줄로 쌓아 표를 넓게. 화면에 들어오면 일치율이 오름.
-// 실제 계산은 같이 평가한 아티스트 5팀 이상이 조건이라, 순위에서 서로 다른 아티스트 5팀을 못 채우면 표를 빼고 설명과 둘러보기만
-export default function TasteChapter({ tracks, status = 'ready' }) {
+// 취향 이웃 소개 장. 앞 두 장(좌우 나눔)과 달리 가운데 한 줄로 쌓아 표를 넓게. 화면에 들어오면 일치율이 오름
+export default function TasteChapter({ tracks }) {
     const [ref, inView] = useInView({ threshold: 0.5 })
-    const complete = useMemo(() => distinctArtists(tracks, PAIRS.length).length === PAIRS.length, [tracks])
-    const waiting = !complete && status === 'loading'
 
     return (
         <section id="taste" aria-labelledby="lv-taste-title" className="scroll-mt-16 px-5 py-24 md:px-10 md:py-36">
@@ -147,10 +144,8 @@ export default function TasteChapter({ tracks, status = 'ready' }) {
                     같이 평가한 아티스트가 다섯 팀 이상인 사람과 별점 차이를 비교해 취향 일치도를 계산합니다. 차이가 작을수록 일치율이 높아지고, 닮은 사람의 기록이 나의 다음 곡이 됩니다.
                 </p>
                 <div data-media style={{ '--i': 2 }} className="lv-st mt-10 text-left md:mt-14">
-                    {/* 관찰 대상은 표가 늦게 붙어도 처음부터 있어야 하므로 자리 칸에 둠 */}
                     <div ref={ref}>
-                        {complete && <TasteCompare tracks={tracks} inView={inView} />}
-                        {waiting && <div aria-hidden="true" className="mb-tile h-[520px] rounded-[28px] motion-safe:animate-pulse" />}
+                        <TasteCompare tracks={tracks} inView={inView} />
                     </div>
                 </div>
                 <div style={{ '--i': 3 }} className="lv-st mt-6 flex justify-center">

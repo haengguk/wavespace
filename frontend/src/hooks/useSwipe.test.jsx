@@ -141,14 +141,17 @@ describe('useSwipe', () => {
         const skip = screen.getByText('넘기기')
 
         fireEvent.pointerDown(card, { pointerId: 1, clientX: 100, clientY: 100, button: 0, pointerType: 'touch' })
-        fireEvent.pointerMove(card, { pointerId: 1, clientX: 112, clientY: 101 })
+        // 방향을 정하느라 움직인 8px을 빼고 따라가 잡는 순간 건너뛰지 않음
+        fireEvent.pointerMove(card, { pointerId: 1, clientX: 109, clientY: 101 })
+        await nextFrame()
+        expect(card.style.transform).toBe(`translateX(1px) rotate(${swipeRotation(1)}deg)`)
         fireEvent.pointerMove(card, { pointerId: 1, clientX: 160, clientY: 103 })
         await nextFrame()
 
         expect(root).toHaveAttribute('data-dragging')
-        expect(card.style.transform).toBe(`translateX(60px) rotate(${swipeRotation(60)}deg)`)
-        expect(back.style.transform).toBe(stackTransform(1 - 60 / 108))
-        expect(Number(save.style.opacity)).toBeCloseTo(labelOpacity(60 / 108))
+        expect(card.style.transform).toBe(`translateX(52px) rotate(${swipeRotation(52)}deg)`)
+        expect(back.style.transform).toBe(stackTransform(1 - 52 / 100))
+        expect(Number(save.style.opacity)).toBeCloseTo(labelOpacity(52 / 100))
         expect(skip.style.opacity).toBe('0')
         // 묶음에 변수를 쓰면 카드 세 장을 프레임마다 다시 계산
         expect(root.getAttribute('style')).toBeNull()
@@ -157,8 +160,8 @@ describe('useSwipe', () => {
         fireEvent.pointerUp(card, { pointerId: 1, clientX: 250, clientY: 104 })
 
         expect(onSwipe).toHaveBeenCalledWith('right', {
-            x: 150,
-            rotate: swipeRotation(150),
+            x: 142,
+            rotate: swipeRotation(142),
             velocity: expect.any(Number),
             duration: expect.any(Number),
             easing: expect.stringMatching(/^cubic-bezier\(/),
@@ -206,7 +209,7 @@ describe('useSwipe', () => {
         firePointerAt(card, 'pointerup', { pointerId: 1, clientX: 60, clientY: 100 }, 1050)
 
         // 마지막 이동 뒤 놓기까지의 시간도 속도에 들어감
-        expect(onSwipe).toHaveBeenCalledWith('left', expect.objectContaining({ x: -40, velocity: -800 }))
+        expect(onSwipe).toHaveBeenCalledWith('left', expect.objectContaining({ x: -32, velocity: -800 }))
     })
 
     it('세로로 먼저 움직이면 이후 가로로 멀리 끌어도 카드를 잡지 않음', () => {

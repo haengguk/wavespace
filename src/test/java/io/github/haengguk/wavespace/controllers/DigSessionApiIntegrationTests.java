@@ -4,6 +4,8 @@ import io.github.haengguk.wavespace.config.CacheConfig;
 import io.github.haengguk.wavespace.config.JwtUtil;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.dto.PreviewTrackResponseDto;
+import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SavedSeedRow;
@@ -35,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -50,6 +53,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -854,6 +858,153 @@ class DigSessionApiIntegrationTests {
     }
 
     @Test
+    void 시드만_꼽았고_장르도_다른_아티스트는_서로_꼽는_아티스트와_같은_장르_곡을_다_쓴_뒤에만_나온다() throws Exception {
+        User me = user("dig-one-sided");
+        long seedItunes = IDS.incrementAndGet();
+        long seed = settledSeed(seedItunes, "Seed Band");
+        String genre = "One Sided Genre " + seedItunes;
+        foreignSong(seedItunes, "Seed Song", genre);
+        long popularItunes = IDS.incrementAndGet();
+        long popular = settledSeed(popularItunes, "Popular Star");
+        link(seed, popular, 1);
+        long popularSong = foreignSong(popularItunes, "Popular Song", "Alternative");
+        digTrack(popular, popularSong, 1);
+        long mutualItunes = IDS.incrementAndGet();
+        long mutual = settledSeed(mutualItunes, "Mutual Band");
+        link(seed, mutual, 2);
+        link(mutual, seed, 9);
+        long mutualSong = foreignSong(mutualItunes, "Mutual Song", "Alternative");
+        digTrack(mutual, mutualSong, 1);
+        long genreSong = foreignSong(IDS.incrementAndGet(), "Genre Song", genre);
+
+        JsonNode two = session(me, "?seed=artist:" + seedItunes + "&size=2");
+        JsonNode all = session(me, "?seed=artist:" + seedItunes);
+
+        assertThat(cardsByTrackId(two).keySet()).containsExactlyInAnyOrder(trackIdOf(mutualSong),
+                trackIdOf(genreSong));
+        assertThat(cardsByTrackId(all).keySet()).containsExactlyInAnyOrder(trackIdOf(mutualSong),
+                trackIdOf(genreSong), trackIdOf(popularSong));
+    }
+
+    @Test
+    void 상대가_꼽아_주지_않는_작은_아티스트도_장르가_맞는_비슷한_아티스트는_먼저_낸다() throws Exception {
+        User me = user("dig-small-artist");
+        long seedItunes = IDS.incrementAndGet();
+        long seed = settledSeed(seedItunes, "Small Band");
+        foreignSong(seedItunes, "Seed Song", "Rock");
+        foreignSong(IDS.incrementAndGet(), "Same Genre Song", "Rock");
+        long bigItunes = IDS.incrementAndGet();
+        long big = settledSeed(bigItunes, "Big Indie Band");
+        link(seed, big, 1);
+        long bigSong = foreignSong(bigItunes, "Big Indie Song", "Alternative");
+        digTrack(big, bigSong, 1);
+
+        JsonNode body = session(me, "?seed=artist:" + seedItunes + "&size=1");
+
+        assertThat(cardsByTrackId(body).keySet()).containsExactly(trackIdOf(bigSong));
+    }
+
+    @Test
+    void 같은_레이블과_팬_평가도_시드와_장르가_맞는_곡만_같은_장르_곡보다_먼저_낸다() throws Exception {
+        User me = user("dig-label-genre");
+        User fan = user("dig-label-genre-fan");
+        long seedItunes = IDS.incrementAndGet();
+        long seed = settledSeed(seedItunes, "Indie Singer");
+        String genre = "Label Genre " + seedItunes;
+        long seedSong = foreignSong(seedItunes, "Seed Song", genre);
+        label(seed, "LABEL", "OST Studio " + seedItunes);
+        long idolItunes = IDS.incrementAndGet();
+        long idol = foundArtist(idolItunes, "Idol");
+        label(idol, "LABEL", "OST Studio " + seedItunes);
+        long idolSong = foreignSong(idolItunes, "Idol Song", "Pop");
+        digTrack(idol, idolSong, 1);
+        long mateItunes = IDS.incrementAndGet();
+        long mate = foundArtist(mateItunes, "Mate");
+        label(mate, "LABEL", "OST Studio " + seedItunes);
+        long mateOst = foreignSong(mateItunes, "Mate OST", "Soundtrack");
+        digTrack(mate, mateOst, 1);
+        long mateSong = foreignSong(mateItunes, "Mate Song", genre);
+        digTrack(mate, mateSong, 2);
+        review(fan, seedSong, 10, LocalDateTime.now().minusDays(1));
+        long fanRock = foreignSong(IDS.incrementAndGet(), "Fan Rock", "Rock");
+        review(fan, fanRock, 10, LocalDateTime.now().minusDays(1));
+        long fanSong = foreignSong(IDS.incrementAndGet(), "Fan Song", genre);
+        review(fan, fanSong, 9, LocalDateTime.now().minusDays(2));
+        long genreSong = foreignSong(IDS.incrementAndGet(), "Genre Song", genre);
+
+        JsonNode three = session(me, "?seed=artist:" + seedItunes + "&size=3");
+        JsonNode all = session(me, "?seed=artist:" + seedItunes);
+
+        // 같은 레이블 아티스트는 장르가 맞는 곡으로 냄
+        assertThat(cardsByTrackId(three).keySet()).containsExactlyInAnyOrder(trackIdOf(mateSong), trackIdOf(fanSong),
+                trackIdOf(genreSong));
+        assertThat(cardsByTrackId(all).keySet()).containsExactlyInAnyOrder(trackIdOf(mateSong), trackIdOf(fanSong),
+                trackIdOf(genreSong), trackIdOf(idolSong), trackIdOf(fanRock));
+    }
+
+    @Test
+    void 서로_꼽는_아티스트가_열_명을_넘으면_열한_번째부터도_이어서_낸다() throws Exception {
+        User me = user("dig-many-mutual");
+        long seedItunes = IDS.incrementAndGet();
+        long seed = settledSeed(seedItunes, "Well Known Band");
+        for (int i = 1; i <= 13; i++) {
+            long itunes = IDS.incrementAndGet();
+            long mutual = settledSeed(itunes, "Mutual Band " + i);
+            link(seed, mutual, i);
+            link(mutual, seed, 1);
+            digTrack(mutual, foreignSong(itunes, "Mutual Song " + i, "Alternative"), 1);
+        }
+
+        JsonNode body = session(me, "?seed=artist:" + seedItunes);
+
+        assertThat(body.get("cards")).hasSize(12).allSatisfy(card ->
+                assertThat(card.get("source").asText()).isEqualTo("SIMILAR_ARTIST"));
+    }
+
+    @Test
+    void 같은_장르는_시드와_발매_시기가_가까운_곡을_먼저_낸다() throws Exception {
+        User me = user("dig-era");
+        long seedItunes = IDS.incrementAndGet();
+        settledSeed(seedItunes, "New Band");
+        String genre = "Era Genre " + seedItunes;
+        foreignSong(seedItunes, "Seed Song", genre);
+        long old = foreignSong(IDS.incrementAndGet(), "Old Song", genre);
+        jdbc.update("UPDATE songs SET release_year = 1995, review_count = 90, average_rating = 5 WHERE id = ?", old);
+        long recent = foreignSong(IDS.incrementAndGet(), "Recent Song", genre);
+        jdbc.update("UPDATE songs SET release_year = 2016 WHERE id = ?", recent);
+        // 옛 아티스트의 재발매 곡
+        long veteranItunes = IDS.incrementAndGet();
+        long reissue = foreignSong(veteranItunes, "Live 1965", genre);
+        jdbc.update("UPDATE songs SET release_year = 2018, review_count = 90, average_rating = 5 WHERE id = ?", reissue);
+        for (int year : new int[] {1965, 1976}) {
+            long veteranSong = foreignSong(veteranItunes, "Song " + year, "Folk Genre " + seedItunes);
+            jdbc.update("UPDATE songs SET release_year = ? WHERE id = ?", year, veteranSong);
+        }
+
+        JsonNode one = session(me, "?seed=artist:" + seedItunes + "&size=1");
+        JsonNode all = session(me, "?seed=artist:" + seedItunes);
+
+        assertThat(cardsByTrackId(one).keySet()).containsExactly(trackIdOf(recent));
+        assertThat(cardsByTrackId(all).keySet()).containsExactlyInAnyOrder(trackIdOf(recent), trackIdOf(old),
+                trackIdOf(reissue));
+    }
+
+    @Test
+    void 뚜렷한_장르가_있는_국내_시드는_K_Pop이라는_이유만으로_아이돌_곡을_내지_않는다() throws Exception {
+        User me = user("dig-kpop");
+        long seedItunes = IDS.incrementAndGet();
+        settledSeed(seedItunes, "국내 래퍼");
+        songWithGenre(seedItunes, "케이팝으로 적힌 곡", "K-Pop");
+        songWithGenre(seedItunes, "힙합으로 적힌 곡", "Korean Hip-Hop");
+        long idolSong = songWithGenre(IDS.incrementAndGet(), "아이돌 곡", "K-Pop");
+        long rapSong = songWithGenre(IDS.incrementAndGet(), "다른 래퍼의 곡", "Korean Hip-Hop");
+
+        JsonNode body = session(me, "?seed=artist:" + seedItunes + "&size=20");
+
+        assertThat(cardsByTrackId(body)).containsKey(trackIdOf(rapSong)).doesNotContainKey(trackIdOf(idolSong));
+    }
+
+    @Test
     void 비슷한_아티스트가_모자라면_같은_레이블_인디_유통사_시드를_좋아한_사람들의_평가_같은_장르_곡으로_채운다() throws Exception {
         User me = user("dig-fallback");
         User fan = user("dig-fan");
@@ -956,7 +1107,7 @@ class DigSessionApiIntegrationTests {
         long mateItunes = IDS.incrementAndGet();
         long mate = foundArtist(mateItunes, "Label Mate");
         label(mate, "LABEL", "작은 레이블 " + seedItunes);
-        long mateSong = foreignSong(mateItunes, "Label Mate Song", "Alternative");
+        long mateSong = foreignSong(mateItunes, "Label Mate Song", genre);
         digTrack(mate, mateSong, 1);
         // 레이블 칸에 적힌 큰 유통사는 같은 레이블 근거가 아님
         label(seed, "LABEL", "STONE MUSIC");
@@ -1155,7 +1306,41 @@ class DigSessionApiIntegrationTests {
     }
 
     @Test
-    void 시드_형식과_장수가_잘못되면_400이고_모르는_아티스트는_404이다() throws Exception {
+    void 처음_보는_아티스트에서_시작하면_iTunes로_확인해_등록하고_모으기_시작한다() throws Exception {
+        User me = user("dig-new-seed");
+        long seedItunes = IDS.incrementAndGet();
+        ItunesResultDto found = new ItunesResultDto();
+        found.setWrapperType("artist");
+        found.setArtistId(seedItunes);
+        found.setArtistName("새 가수");
+        when(itunesClient.lookupArtist(seedItunes)).thenReturn(Optional.of(found));
+
+        JsonNode first = session(me, "?seed=artist:" + seedItunes);
+        session(me, "?seed=artist:" + seedItunes);
+
+        assertThat(first.get("status").asText()).isEqualTo("PREPARING");
+        assertThat(first.at("/seedArtist/name").asText()).isEqualTo("새 가수");
+        assertThat(jdbc.queryForList("SELECT name FROM artists WHERE itunes_artist_id = ?", String.class, seedItunes))
+                .containsExactly("새 가수");
+        verify(digOnDemand, times(2)).request(seedItunes, "새 가수", List.of());
+        verify(itunesClient, times(1)).lookupArtist(seedItunes);
+    }
+
+    @Test
+    void 처음_보는_아티스트를_iTunes가_확인해_주지_못하면_등록하지_않고_503이다() throws Exception {
+        User me = user("dig-seed-down");
+        long seedItunes = IDS.incrementAndGet();
+        when(itunesClient.lookupArtist(seedItunes))
+                .thenThrow(new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE, "응답 없음"));
+
+        request(me, "?seed=artist:" + seedItunes).andExpect(status().isServiceUnavailable());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM artists WHERE itunes_artist_id = ?", Integer.class,
+                seedItunes)).isZero();
+    }
+
+    @Test
+    void 시드_형식과_장수가_잘못되면_400이고_iTunes에도_없는_아티스트는_404이다() throws Exception {
         User me = user("dig-invalid");
 
         request(me, "?seed=album:1").andExpect(status().isBadRequest());

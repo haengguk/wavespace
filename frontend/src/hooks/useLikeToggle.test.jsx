@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { act, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
@@ -7,11 +8,11 @@ import useLikeToggle from './useLikeToggle'
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 const URL = '/api/reviews/7/like'
-const FAILED = '좋아요를 반영하지 못했습니다.'
+const FAILED = /좋아요를 반영하지 못했습니다/
 
 function LikeButton({ liked = false, count = 0 }) {
-    const [state, toggle] = useLikeToggle(URL, liked, count, FAILED)
-    return <button type="button" aria-pressed={state.liked} onClick={toggle}>좋아요 {state.count}</button>
+    const [review, toggle] = useLikeToggle(URL, { id: 7, createdAt: '2026-12-01T10:00:00', liked, likeCount: count })
+    return <button type="button" aria-pressed={review.liked} onClick={toggle}>좋아요 {review.likeCount}</button>
 }
 
 const renderLike = (props, options = { user: { id: 1, username: 'june' } }) => renderWithProviders(<LikeButton {...props} />, { route: '/reviews?sort=popular', ...options })
@@ -61,19 +62,53 @@ describe('useLikeToggle', () => {
         expect(await screen.findByText(FAILED)).toBeInTheDocument()
     })
 
-    it('빠르게 두 번 눌러도 요청은 한 번이고, 응답이 온 뒤에는 다시 누를 수 있음', async () => {
+    it('응답 전에 다시 누르면 바로 반대로 보이고, 요청은 겹치지 않게 이어서 보냄', async () => {
+        const first = holdPost()
+        const second = holdPost()
+        const { events } = renderLike({ count: 0 })
+
+        await events.click(button())
+        await events.click(button())
+        expectState(false, 0)
+        expect(api.post).toHaveBeenCalledTimes(1)
+
+        await first.succeed()
+        expect(api.post).toHaveBeenCalledTimes(2)
+        await second.succeed()
+        expectState(false, 0)
+    })
+
+    it('응답 전에 세 번 눌러 처음 누른 상태로 돌아오면 한 번만 보냄', async () => {
         const request = holdPost()
         const { events } = renderLike({ count: 0 })
 
-        await events.dblClick(button())
+        await events.tripleClick(button())
+        await request.succeed()
+
         expectState(true, 1)
         expect(api.post).toHaveBeenCalledTimes(1)
+    })
 
-        await request.succeed()
-        api.post.mockResolvedValueOnce({})
+    it('누르기 전에 보낸 요청의 옛날 값이 늦게 와도 누른 상태를 유지', async () => {
+        api.post.mockResolvedValue({})
+        const received = [{ liked: false, count: 3 }, { liked: false, count: 5 }, { liked: true, count: 6 }]
+        function Received() {
+            const [step, setStep] = useState(0)
+            return (
+                <>
+                    <LikeButton {...received[step]} />
+                    <button type="button" onClick={() => setStep(step + 1)}>다시 받기</button>
+                </>
+            )
+        }
+        const { events } = renderWithProviders(<Received />, { user: { id: 1, username: 'june' } })
         await events.click(button())
-        expectState(false, 0)
-        expect(api.post).toHaveBeenCalledTimes(2)
+        expectState(true, 4)
+
+        await events.click(screen.getByRole('button', { name: '다시 받기' }))
+        expectState(true, 6)
+        await events.click(screen.getByRole('button', { name: '다시 받기' }))
+        expectState(true, 6)
     })
 
     it('실패로 되돌린 뒤에도 잠기지 않고 다시 누를 수 있음', async () => {

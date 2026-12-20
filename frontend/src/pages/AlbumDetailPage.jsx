@@ -2,15 +2,20 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Clock, Headphones, Link2, ListPlus, Play, Star } from 'lucide-react'
 import api from '../api/axios'
-import { addListenLater, createListen, listenSavedToast, removeListenLater } from '../api/listens'
+import { createListen, listenSavedToast } from '../api/listens'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { toPreviewQueue, usePlayer } from '../context/playerState'
 import { useApiData } from '../hooks/useApiData'
+import useEnterRow from '../hooks/useEnterRow'
+import useLikes from '../hooks/useLikes'
+import useListenLater from '../hooks/useListenLater'
 import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
+import { LIKE_FAILED } from '../utils/likes'
+import { closeRow } from '../utils/listMotion'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
@@ -61,11 +66,11 @@ import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
-import { undoQuickRating } from '../utils/quickRatingUndo'
+import { deleteQuickRating, undoQuickRating } from '../utils/quickRatingUndo'
 import { formatRating, roundToHalf } from '../utils/rating'
 import { formatReleaseDate, recordTypeLabel, releaseYear, splitReleaseName } from '../utils/release'
 import { hasReviewText } from '../utils/reviewText'
-import { reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
+import { quickRatedMessage, reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import { genreLabel } from '../utils/genreLabel'
 
 const SORT_ITEMS = [
@@ -137,8 +142,8 @@ export default function AlbumDetailPage() {
     // '동작 더 보기'를 누른 단추. 열려 있는 동안만 값이 있음
     const [menuAnchor, setMenuAnchor] = useState(null)
     const [busyId, setBusyId] = useState(null)
-    const likePendingRef = useRef(false)
-    const [listenLaterBusy, setListenLaterBusy] = useState(false)
+    const { withLike, toggleLike } = useLikes()
+    const { listRef: reviewRowsRef, enter: enterReview } = useEnterRow()
     const [actionError, setActionError] = useState(null)
     // 대화상자가 닫힌 뒤 띄울 토스트: { message, action? }
     const pendingToastRef = useRef(null)
@@ -165,6 +170,14 @@ export default function AlbumDetailPage() {
         .slice(0, OTHER_ALBUM_COUNT)
 
     const myReview = user ? status.data?.myReview ?? null : null
+    const listenLater = Boolean(user) && Boolean(status.data?.listenLater)
+    const toggleListenLater = useListenLater({
+        type: 'ALBUM',
+        itunesId: itunesCollectionId,
+        on: listenLater,
+        show: (next) => status.mutate((prev) => ({ ...prev, listenLater: next })),
+        onError: (message) => setActionError(message ? { key: 'panel', message } : null),
+    })
     const summary = ratings.data
     // 리뷰 탭은 글 있는 리뷰만이라 별점만 남긴 평가를 뺀 수
     const summaryReviewCount = summary?.writtenReviewCount ?? null
@@ -262,12 +275,13 @@ export default function AlbumDetailPage() {
             return error.response?.data?.message
                 || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
+        enterReview(isEdit ? dialog.review.id : created?.id)
         refreshAll()
         const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = isEdit
             ? { message: reviewSavedMessage({ edited: true, listened: Boolean(listen), withText }) }
             : {
-                message: reviewSavedMessage({ listened: Boolean(listen), withText }),
+                message: reviewSavedMessage({ listened: Boolean(listen), withText, removed: created?.removedFromListenLater }),
                 action: withText && created?.id ? { label: '리뷰 보기', to: `/reviews/${created.id}` } : undefined,
             }
         return ''
@@ -317,13 +331,13 @@ export default function AlbumDetailPage() {
                     comment: '',
                 })).data
                 const undo = () => undoQuickRating({
-                    request: () => api.delete(`/api/reviews/${saved.id}`),
+                    request: () => deleteQuickRating(saved, 'ALBUM', itunesCollectionId),
                     successMessage: '별점 기록을 되돌렸습니다.',
                     toast,
                     resync: refreshAll,
                     logLabel: 'Album quick rating undo failed',
                 })
-                toast(`${formatRating(rating)}점으로 평가했습니다.`, {
+                toast(quickRatedMessage(rating, saved.removedFromListenLater), {
                     secondaryAction: { label: '되돌리기', onClick: undo },
                     action: {
                         label: '리뷰 쓰기',
@@ -342,12 +356,13 @@ export default function AlbumDetailPage() {
         }
     }
 
-    const handleDelete = async (reviewId) => {
+    const handleDelete = async (reviewId, row = null) => {
         setBusyId(reviewId)
         setActionError(null)
         try {
             const deleting = myReview?.id === reviewId ? myReview : list.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
+            await closeRow(row)
             toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshAll()
         } catch (error) {
@@ -361,25 +376,16 @@ export default function AlbumDetailPage() {
         }
     }
 
-    const handleToggleLike = async (reviewId) => {
+    const handleToggleLike = async (review) => {
         if (!user) {
             requireLogin(loginMessage.like('이 리뷰'))
             return
         }
-        if (likePendingRef.current) return
-        likePendingRef.current = true
         setActionError(null)
-        try {
-            await api.post(`/api/reviews/${reviewId}/like`)
-            refreshReviews()
-            // 맨 앞에 고정된 내 리뷰는 목록이 아니라 내 상태에서 옴
-            if (reviewId === myReview?.id) status.retry()
-        } catch (error) {
-            logError('Review like failed', error)
-            setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
-        } finally {
-            likePendingRef.current = false
-        }
+        const error = await toggleLike(`/api/reviews/${review.id}/like`, review)
+        if (!error) return
+        logError('Review like failed', error)
+        setActionError({ key: review.id, message: LIKE_FAILED })
     }
 
     // 누르면 메뉴가 닫히므로 결과는 토스트로
@@ -456,36 +462,14 @@ export default function AlbumDetailPage() {
         setListenDialogOpen(true)
     }
 
-    const listenLater = Boolean(user) && Boolean(status.data?.listenLater)
     const listenCount = user ? status.data?.listenCount ?? 0 : 0
 
-    const handleToggleListenLater = async () => {
+    const handleToggleListenLater = () => {
         if (!user) {
             requireLogin(loginMessage.listenLater('이 앨범'))
             return
         }
-        if (listenLaterBusy) return
-        const next = !listenLater
-        setListenLaterBusy(true)
-        setActionError(null)
-        try {
-            if (next) {
-                await addListenLater('ALBUM', itunesCollectionId)
-            } else {
-                await removeListenLater('ALBUM', itunesCollectionId)
-            }
-            status.retry()
-            if (next) {
-                toast('나중에 듣기에 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
-            } else {
-                toast('나중에 듣기에서 뺐습니다.')
-            }
-        } catch (error) {
-            logError('Album listen later failed', error)
-            setActionError({ key: 'panel', message: error.response?.data?.message || '나중에 듣기에 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
-        } finally {
-            setListenLaterBusy(false)
-        }
+        toggleListenLater()
     }
 
     // 머리의 '동작 더 보기'에 들어가는 항목. 리스트에 담기·나중에 듣기는 머리의 둥근 단추
@@ -512,14 +496,14 @@ export default function AlbumDetailPage() {
     )
 
     const reviewProps = (review) => ({
-        review,
+        review: withLike(review),
         isOwner: Boolean(user) && user.username === review.username,
         mine: review.id === myReview?.id,
         busy: busyId === review.id,
         error: actionError?.key === review.id ? actionError.message : '',
-        onToggleLike: () => handleToggleLike(review.id),
+        onToggleLike: () => handleToggleLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
-        onDelete: () => handleDelete(review.id),
+        onDelete: (event) => handleDelete(review.id, event.currentTarget.closest('li')),
     })
 
     const emptyReviews = (
@@ -581,7 +565,7 @@ export default function AlbumDetailPage() {
                                         label={listenLater ? '나중에 듣기 해제' : '나중에 듣기'}
                                         caption="나중에"
                                         active={listenLater}
-                                        disabled={listenLaterBusy || statusPending}
+                                        disabled={statusPending}
                                         onClick={handleToggleListenLater}
                                     >
                                         <Clock aria-hidden="true" />
@@ -758,6 +742,7 @@ export default function AlbumDetailPage() {
 
                             <div className="mt-5">
                                 <ReviewRows
+                                    listRef={reviewRowsRef}
                                     myReview={showMyReview ? myReview : null}
                                     reviews={otherReviews}
                                     reviewProps={reviewProps}

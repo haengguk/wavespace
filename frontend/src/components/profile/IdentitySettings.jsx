@@ -2,6 +2,7 @@ import { useState } from 'react'
 import api from '../../api/axios'
 import { useToast } from '../../context/toastState'
 import useSocialProviders from '../../hooks/useSocialProviders'
+import { glideTo } from '../../utils/glideTo'
 import { logError } from '../../utils/logError'
 import { PROVIDER_ORDER, providerLabel, socialStartUrl } from '../../utils/socialLogin'
 import { ProviderMark } from '../auth/SocialMarks'
@@ -15,11 +16,7 @@ const PASSWORD_TITLE_ID = 'settings-password-title'
 function PasswordSectionLink() {
     const moveTo = (event) => {
         event.preventDefault()
-        const heading = document.getElementById(PASSWORD_TITLE_ID)
-        if (!heading) return
-        heading.setAttribute('tabindex', '-1')
-        heading.focus({ preventScroll: true })
-        heading.scrollIntoView({ block: 'start' })
+        glideTo(PASSWORD_TITLE_ID)
     }
     return (
         <a href={`#${PASSWORD_TITLE_ID}`} onClick={moveTo} className="mb-hit whitespace-nowrap font-semibold underline underline-offset-2">

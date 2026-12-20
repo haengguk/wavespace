@@ -570,6 +570,12 @@ html[data-player][data-bottom-nav] {
     transition: color var(--mb-dock-time) var(--mb-ease-enter), background-color var(--mb-dock-time) var(--mb-ease-enter);
   }
   html[data-bottom-nav] .mb-dock-glass .mb-press { transition-duration: var(--mb-dur-2), var(--mb-dock-time), var(--mb-dock-time); }
+  /* 카드를 넘기는 동안은 유리 바탕만 서서히. 글자·아이콘·고리·고른 탭은 바탕이 절반쯤 바뀐 70ms에 한 번만 바뀌어 프레임마다 다시 계산하지 않음 */
+  html[data-bottom-nav] .mb-dock-glass[data-slow] { transition: background-color var(--mb-dock-time) var(--mb-ease-enter); }
+  html[data-bottom-nav] .mb-dock-glass[data-slow]::before,
+  html[data-bottom-nav] .mb-dock-glass[data-slow] :is([class*='text-mb-'], [class*='bg-mb-'], .mb-nav-tab):not(.mb-press) { transition-duration: 0s; transition-delay: 70ms; }
+  html[data-bottom-nav] .mb-dock-glass[data-slow] .mb-press { transition-duration: var(--mb-dur-2), 0s, 0s; transition-delay: 0s, 70ms, 70ms; }
+  html[data-bottom-nav] .mb-dock-glass[data-slow] .mb-nav-thumb { transition-duration: var(--mb-spring-fade-time), 0s, 0s; transition-delay: 0s, 70ms, 70ms; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (max-width: 1023.98px) {
@@ -1397,11 +1403,17 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   background-color: var(--mb-cover);
   color: var(--mb-on-cover);
 }
+/* 카드가 나가는 동안 프레임마다 색을 다시 계산하는 요소가 많으면 끊겨 보임. 부드럽게 바뀌는 것은 바탕 하나이고,
+   그 위 단추·탭의 색은 바로 바뀜. 카드 안은 흰 종이라 색이 그대로 */
+.mb-dig-backdrop[data-tone]:not([data-quick]) .transition-colors:not(.mb-dig-card *) { transition-duration: 0s; }
+.mb-dig-backdrop[data-tone]:not([data-quick]) .mb-tap:not(.mb-dig-card *) { transition: transform var(--mb-dur-1) var(--mb-ease-enter); }
 /* 시작 전 조건을 고르는 동안은 상단 막대 기본 속도와 같게 */
 .mb-dig-backdrop[data-quick] { transition-duration: 200ms; }
 
 /* 디깅 카드 더미. 뒤 카드는 아래쪽 가장자리만 비치도록 바닥 기준으로 줄이고, 앞으로 올라올 때 스프링으로 이동 */
+/* 끌기나 안내가 시작되는 순간 레이어를 새로 만들며 멈칫하지 않도록 세 장 모두 미리 분리 */
 .mb-dig-card {
+  will-change: transform;
   transform-origin: 50% 100%;
   transition: transform var(--mb-spring-soft-time) var(--mb-spring-soft);
 }
@@ -1411,7 +1423,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 }
 .mb-dig-deck[data-dragging],
 .mb-dig-deck[data-dragging] * { cursor: grabbing; user-select: none; }
-.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; will-change: transform; }
+.mb-dig-deck[data-dragging] .mb-dig-card { transition: none; }
 /* 임계 거리 전에 놓으면 제자리로 */
 .mb-dig-deck[data-settling] .mb-dig-card[data-front] {
   transition: transform var(--mb-spring-settle-time) var(--mb-spring-settle);
@@ -1419,8 +1431,8 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 .mb-dig-stamp { opacity: 0; transition: opacity var(--mb-dur-2) var(--mb-ease-standard); }
 .mb-dig-deck[data-dragging] .mb-dig-stamp { transition: none; }
 /* 첫 디깅에서 한 번 보여 주는 밀기 안내(useSwipeHint). 직접 끌 때와 같은 기울기·라벨로 오른쪽 담기, 왼쪽 넘기기를 거쳐 제자리.
-   40px은 라벨이 또렷하면서 카드가 화면 밖으로 크게 나가지 않는 거리 */
-.mb-dig-deck[data-hint] .mb-dig-card { --hint-ms: 1800ms; --hint-ease: cubic-bezier(0.35, 0, 0.35, 1); }
+   40px은 라벨이 또렷하면서 카드가 화면 밖으로 크게 나가지 않는 거리. 양 끝에서 멈춰 세우지 않고 시계추처럼 느려졌다 돌아옴 */
+.mb-dig-deck[data-hint] .mb-dig-card { --hint-ms: 1800ms; --hint-ease: cubic-bezier(0.45, 0, 0.55, 1); }
 .mb-dig-deck[data-hint] [data-front] { animation: mb-dig-hint-card var(--hint-ms) var(--hint-ease) both; }
 .mb-dig-deck[data-hint] [data-depth='1'] { --depth: 1; animation: mb-dig-hint-back var(--hint-ms) var(--hint-ease) both; }
 .mb-dig-deck[data-hint] [data-depth='2'] { --depth: 2; animation: mb-dig-hint-back var(--hint-ms) var(--hint-ease) both; }
@@ -1428,21 +1440,21 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 .mb-dig-deck[data-hint] [data-front] [data-stamp='left'] { animation: mb-dig-hint-left var(--hint-ms) linear both; }
 @keyframes mb-dig-hint-card {
   0%, 100% { transform: translateX(0) rotate(0deg); }
-  20%, 36% { transform: translateX(40px) rotate(2.8deg); }
-  64%, 80% { transform: translateX(-40px) rotate(-2.8deg); }
+  28% { transform: translateX(40px) rotate(2.8deg); }
+  72% { transform: translateX(-40px) rotate(-2.8deg); }
 }
 /* 뒤 카드 자리는 useSwipe의 stackTransform과 같은 식. 앞 카드가 40px 밀린 만큼(0.37칸) 앞으로 */
 @keyframes mb-dig-hint-back {
   0%, 50%, 100% { transform: translateY(calc(var(--dig-stack) * var(--depth))) scale(calc(1 - 0.05 * var(--depth))); }
-  20%, 36%, 64%, 80% { transform: translateY(calc(var(--dig-stack) * (var(--depth) - 0.37))) scale(calc(1 - 0.05 * (var(--depth) - 0.37))); }
+  28%, 72% { transform: translateY(calc(var(--dig-stack) * (var(--depth) - 0.37))) scale(calc(1 - 0.05 * (var(--depth) - 0.37))); }
 }
 @keyframes mb-dig-hint-right {
-  0%, 6%, 47%, 100% { opacity: 0; }
-  18%, 37% { opacity: 1; }
+  0%, 8%, 48%, 100% { opacity: 0; }
+  20%, 38% { opacity: 1; }
 }
 @keyframes mb-dig-hint-left {
-  0%, 53%, 92%, 100% { opacity: 0; }
-  62%, 81% { opacity: 1; }
+  0%, 52%, 92%, 100% { opacity: 0; }
+  62%, 80% { opacity: 1; }
 }
 /* 판단한 카드가 고른 방향으로 빠져나감. 담기는 오른쪽, 넘기기는 왼쪽, 평가는 위. 스와이프면 놓은 자리(--leave-x·--leave-r)에서
    놓은 속도를 이어받은 시간과 곡선(--leave-ms·--leave-ease)으로 출발. 끄느라 쓴 위치가 지워지며 생기는 전환은 끔 */
@@ -1672,7 +1684,10 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
 
 /* 상단 막대 색 전환 200ms. 줄인 모션에서는 즉시. 디깅에서는 아래 바탕과 같은 속도 */
 .mb-topbar { transition: background-color 200ms var(--mb-ease-enter), border-color 200ms var(--mb-ease-enter), color 200ms var(--mb-ease-enter); }
-.mb-topbar[data-slow] { transition-duration: 450ms; }
+/* 카드를 넘기는 동안은 막대 바탕만 서서히. 글자·아이콘·로고는 바탕이 절반쯤 바뀐 70ms에 한 번만 바뀌어 프레임마다 다시 계산하지 않음 */
+.mb-topbar[data-slow] { transition: background-color 450ms var(--mb-ease-enter), border-color 450ms var(--mb-ease-enter), color 0s 70ms; }
+.mb-topbar[data-slow] .mb-topbar-row :is([class*='text-mb-'], [class*='bg-mb-'], kbd, img, rect):not(.mb-tap, .mb-float *) { transition-duration: 0s; transition-delay: 70ms; }
+.mb-topbar[data-slow] .mb-topbar-row .mb-tap:not(.mb-float *) { transition-duration: var(--mb-dur-1), 0s, 0s, 0s; transition-delay: 0s, 70ms, 70ms, 70ms; }
 /* 막대 안 글자·칸·로고도 바탕과 같은 속도와 곡선. 바로 바뀌거나 늦게 따라오면 어두운 머리를 벗어나는 동안 글자가 바탕에 묻힘.
    물려받은 색에 걸면 부모를 뒤쫓아 더 늦어지므로 자기 색이 있는 것만. 눌림 축소(.mb-tap)의 속도는 유지하고 펼친 메뉴는 제외 */
 .mb-topbar-row :is([class*='text-mb-'], [class*='bg-mb-'], kbd, img, rect):not(.mb-tap, .mb-float *) {

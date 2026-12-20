@@ -29,7 +29,7 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, myRatin
             />
         )
     }
-    const { summary, ratings, list, myReview, reviewProps, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
+    const { summary, ratings, list, myReview, reviewProps, reviewRowsRef, sort, setSort, writeLabel, openDialog, reviewCount } = reviews
     const others = myReview ? list.items.filter((review) => review.id !== myReview.id) : list.items
     // 목록은 서버가 별점으로 거르고, 따로 받은 내 리뷰만 여기서 같은 기준으로 확인
     const showMyReview = hasReviewText(myReview) && (ratingFilter == null || roundToHalf(Number(myReview.rating)) === ratingFilter)
@@ -62,7 +62,7 @@ export default function ArtistReviewsTab({ reviews, unavailable = false, myRatin
 
             {/* 빈 상태에서는 위에 분포나 내 평점이 보일 때만 간격 */}
             <div className={!empty ? 'mt-4' : summary?.reviewCount === 0 && !myRating ? '' : 'mt-4 lg:mt-0'}>
-                <ReviewRows myReview={showMyReview ? myReview : null} reviews={others} reviewProps={reviewProps} loading={waiting} />
+                <ReviewRows listRef={reviewRowsRef} myReview={showMyReview ? myReview : null} reviews={others} reviewProps={reviewProps} loading={waiting} />
                 {list.error && !hasLoaded && (
                     <LoadError onRetry={list.reload} className={showMyReview ? 'mt-4' : ''}>리뷰를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</LoadError>
                 )}

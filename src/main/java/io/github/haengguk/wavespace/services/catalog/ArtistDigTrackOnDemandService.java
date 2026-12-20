@@ -21,7 +21,9 @@ import java.util.concurrent.RejectedExecutionException;
 
 // 디깅 시드를 새벽 배치를 기다리지 않고 수집. 요청 스레드는 큐에 넣고 바로 응답.
 // 외부 API를 한 줄로 부르므로 작업자는 하나. 사용자가 기다리는 앞줄(아티스트 화면에서 시작한 디깅)을 먼저 처리하고,
-// 아무도 기다리지 않는 뒷줄(높은 평가·담기)은 최근 것부터 처리하다 앞줄이 오면 비켜 줌
+// 아무도 기다리지 않는 뒷줄(높은 평가·담기)은 최근 것부터 처리하다 앞줄이 오면 비켜 줌.
+// 앞줄 하나가 1~2분 걸려 그동안 뒷사람이 카드를 한 장도 못 받으므로, 첫 카드에 필요한 대표곡만 다른 작업자가 먼저 모은 뒤
+// 앞줄로 넘김. iTunes 호출 간격은 두 작업자가 같은 호출기로 지킴
 @Slf4j
 @Service
 public class ArtistDigTrackOnDemandService {
@@ -34,9 +36,11 @@ public class ArtistDigTrackOnDemandService {
 
     private final ArtistDigTrackSyncService syncService;
     private final DigPoolProperties properties;
-    // 기다리는 작업마다 "다음 하나 처리" 차례를 하나씩 쌓고, 차례가 오면 앞줄부터 꺼냄
-    private final ExecutorService worker;
+    private final ExecutorService worker = singleThread("artist-dig-on-demand");
+    private final ExecutorService firstTracksWorker = singleThread("artist-dig-first-tracks");
     private final Object lock = new Object();
+    // 첫 카드 준비를 기다리거나 준비 중인 작업. 들어온 순서대로 처리하고, 끝날 때까지 맨 앞에 남겨 둠
+    private final Deque<Task> preparing = new ArrayDeque<>();
     // 들어온 순서대로 처리
     private final Deque<Task> front = new ArrayDeque<>();
     // 맨 뒤가 가장 최근. 맨 뒤부터 처리하고 넘치면 맨 앞을 버림
@@ -50,8 +54,11 @@ public class ArtistDigTrackOnDemandService {
     public ArtistDigTrackOnDemandService(ArtistDigTrackSyncService syncService, DigPoolProperties properties) {
         this.syncService = syncService;
         this.properties = properties;
-        this.worker = Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "artist-dig-on-demand");
+    }
+
+    private static ExecutorService singleThread(String name) {
+        return Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });
@@ -72,7 +79,7 @@ public class ArtistDigTrackOnDemandService {
         }
         Instant now = Instant.now();
         synchronized (lock) {
-            if (itunesArtistId.equals(running) || find(front, itunesArtistId).isPresent()) {
+            if (itunesArtistId.equals(running) || waitingInFront(itunesArtistId)) {
                 return true;
             }
             Optional<Task> queued = find(background, itunesArtistId);
@@ -86,14 +93,13 @@ public class ArtistDigTrackOnDemandService {
                 return false;
             }
             if (background.size() >= Math.max(1, properties.backgroundCapacity())) {
-                // 빠진 작업의 차례를 새 작업이 이어받음. 요청 기록을 남겨 두면 수집하지 않은 아티스트의 다음 요청이 막힘
+                // 요청 기록을 남겨 두면 수집하지 않은 아티스트의 다음 요청이 막힘
                 backgroundRequested.remove(background.pollFirst().itunesArtistId());
                 log.debug("디깅 대표곡 즉시 수집 큐가 가득 차 가장 오래된 아티스트를 새벽 배치로 넘깁니다.");
-            } else if (!addTurn()) {
-                return false;
             }
             background.addLast(new Task(itunesArtistId, artistName, List.of()));
             record(backgroundRequested, itunesArtistId, now);
+            startNext();
             return true;
         }
     }
@@ -111,7 +117,7 @@ public class ArtistDigTrackOnDemandService {
         Instant now = Instant.now();
         synchronized (lock) {
             boolean collecting = itunesArtistId.equals(running);
-            if ((collecting && runningFront) || find(front, itunesArtistId).isPresent()) {
+            if ((collecting && runningFront) || waitingInFront(itunesArtistId)) {
                 return true;
             }
             // 뒷줄이 같은 아티스트를 처리하는 중이어도 앞줄에 넣음. 하던 작업이 기본 간격으로 서두르다 비켜 주고,
@@ -123,20 +129,31 @@ public class ArtistDigTrackOnDemandService {
                 if (coolingDown(frontRequested, itunesArtistId, now)) {
                     return collecting;
                 }
-                if (front.size() >= Math.max(1, properties.onDemandQueueCapacity()) || !addTurn()) {
+                if (preparing.size() + front.size() >= Math.max(1, properties.onDemandQueueCapacity())) {
                     log.debug("디깅 대표곡 즉시 수집 큐가 가득 차 새벽 배치로 넘깁니다.");
                     return collecting;
                 }
             }
-            front.addLast(new Task(itunesArtistId, artistName, List.copyOf(neighborArtistIds)));
+            Task task = new Task(itunesArtistId, artistName, List.copyOf(neighborArtistIds));
             record(frontRequested, itunesArtistId, now);
+            if (collecting) {
+                // 뒷줄이 같은 아티스트의 대표곡부터 모으는 중이라 겹쳐 모으지 않음
+                front.addLast(task);
+            } else {
+                preparing.addLast(task);
+                execute(firstTracksWorker, this::prepareFirst);
+            }
             return true;
         }
     }
 
+    private boolean waitingInFront(Long itunesArtistId) {
+        return find(preparing, itunesArtistId).isPresent() || find(front, itunesArtistId).isPresent();
+    }
+
     private boolean frontWaiting() {
         synchronized (lock) {
-            return !front.isEmpty();
+            return !preparing.isEmpty() || !front.isEmpty();
         }
     }
 
@@ -144,24 +161,53 @@ public class ArtistDigTrackOnDemandService {
         return line.stream().filter(task -> task.itunesArtistId().equals(itunesArtistId)).findFirst();
     }
 
-    private boolean addTurn() {
+    // 종료 중이면 남은 일은 새벽 배치 몫
+    private static boolean execute(ExecutorService executor, Runnable job) {
         try {
-            worker.execute(this::runNext);
+            executor.execute(job);
             return true;
         } catch (RejectedExecutionException e) {
             return false;
         }
     }
 
-    private void runNext() {
+    // 실패해도 앞줄이 처음부터 다시 모으므로 그대로 넘김
+    private void prepareFirst() {
         Task task;
-        boolean fromFront;
         synchronized (lock) {
-            fromFront = !front.isEmpty();
-            task = fromFront ? front.pollFirst() : background.pollLast();
-            running = task.itunesArtistId();
-            runningFront = fromFront;
+            task = preparing.peekFirst();
         }
+        try {
+            syncService.collectFirstTracks(task.itunesArtistId(), task.artistName());
+        } catch (RuntimeException e) {
+            log.warn("디깅 첫 카드용 대표곡 수집 실패: {}", e.getClass().getSimpleName());
+        } finally {
+            synchronized (lock) {
+                front.addLast(preparing.pollFirst());
+                startNext();
+            }
+        }
+    }
+
+    // 작업자가 쉬고 있으면 다음 하나를 맡김. lock을 쥔 채 호출.
+    // 뒷줄은 시작하면 1~2분 비켜 주지 못할 수 있어, 곧 앞줄로 넘어올 작업이 있으면 시작하지 않고 기다림
+    private void startNext() {
+        if (running != null) {
+            return;
+        }
+        boolean fromFront = !front.isEmpty();
+        if (!fromFront && (background.isEmpty() || !preparing.isEmpty())) {
+            return;
+        }
+        Task task = fromFront ? front.pollFirst() : background.pollLast();
+        running = task.itunesArtistId();
+        runningFront = fromFront;
+        if (!execute(worker, () -> run(task, fromFront))) {
+            running = null;
+        }
+    }
+
+    private void run(Task task, boolean fromFront) {
         boolean yielded = false;
         try {
             if (fromFront) {
@@ -176,9 +222,10 @@ public class ArtistDigTrackOnDemandService {
             synchronized (lock) {
                 running = null;
                 // 비켜 준 작업은 쿨다운과 관계없이 앞줄이 빈 뒤 가장 먼저 이어 감. 같은 아티스트를 앞줄이 맡았으면 다시 넣지 않음
-                if (yielded && find(front, task.itunesArtistId()).isEmpty() && addTurn()) {
+                if (yielded && !waitingInFront(task.itunesArtistId())) {
                     background.addLast(task);
                 }
+                startNext();
             }
         }
     }
@@ -206,6 +253,7 @@ public class ArtistDigTrackOnDemandService {
 
     @PreDestroy
     void shutdown() {
+        firstTracksWorker.shutdownNow();
         worker.shutdownNow();
     }
 }

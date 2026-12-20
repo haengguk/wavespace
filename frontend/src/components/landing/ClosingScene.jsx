@@ -45,25 +45,23 @@ export default function ClosingScene({ tracks }) {
 
     return (
         <section aria-labelledby="lv-close-title" className="px-5 pb-24 pt-8 text-center md:px-10 md:pb-36">
-            {covers.length > 0 && (
-                <StaggerGroup
-                    as="ul"
-                    aria-label="지금 인기 곡 미리듣기"
-                    className="flex items-end justify-center gap-2 pt-4 sm:gap-3"
-                    onPointerLeave={() => setAim(null)}
-                >
-                    {covers.map((track, index) => (
-                        <StripCover
-                            key={track.id}
-                            track={track}
-                            index={index}
-                            lift={liftOf(index)}
-                            onAim={setAim}
-                            hiddenOnPhone={index === 0 || index === covers.length - 1}
-                        />
-                    ))}
-                </StaggerGroup>
-            )}
+            <StaggerGroup
+                as="ul"
+                aria-label="인기 곡 미리듣기"
+                className="flex items-end justify-center gap-2 pt-4 sm:gap-3"
+                onPointerLeave={() => setAim(null)}
+            >
+                {covers.map((track, index) => (
+                    <StripCover
+                        key={track.id}
+                        track={track}
+                        index={index}
+                        lift={liftOf(index)}
+                        onAim={setAim}
+                        hiddenOnPhone={index === 0 || index === covers.length - 1}
+                    />
+                ))}
+            </StaggerGroup>
             <StaggerGroup>
                 <h2 id="lv-close-title" style={{ '--i': 0 }} className="lv-st mx-auto mt-14 max-w-[16em] break-keep text-display-md font-extrabold leading-[1.15] tracking-[-0.035em] text-mb-text md:mt-20 md:text-display-xl">
                     오늘 들은 한 곡부터<br />남겨 보세요.

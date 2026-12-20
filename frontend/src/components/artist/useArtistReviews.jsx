@@ -4,8 +4,12 @@ import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import { useApiData } from '../../hooks/useApiData'
+import useEnterRow from '../../hooks/useEnterRow'
+import useLikes from '../../hooks/useLikes'
 import { usePagedList } from '../../hooks/usePagedList'
 import useResumeRating from '../../hooks/useResumeRating'
+import { LIKE_FAILED } from '../../utils/likes'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import { undoQuickRating } from '../../utils/quickRatingUndo'
@@ -41,7 +45,8 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
-    const likePendingRef = useRef(false)
+    const { withLike, toggleLike } = useLikes()
+    const { listRef: reviewRowsRef, enter: enterReview } = useEnterRow()
     const [actionError, setActionError] = useState(null)
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
@@ -107,6 +112,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
             return error.response?.data?.message
                 || (isEdit ? '평가를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '평가를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.')
         }
+        enterReview(isEdit ? dialog.review.id : created?.id)
         refreshAll()
         const withText = hasReviewText({ headline, comment })
         pendingToastRef.current = isEdit
@@ -186,12 +192,13 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         }
     }
 
-    const handleDelete = async (reviewId) => {
+    const handleDelete = async (reviewId, row = null) => {
         setBusyId(reviewId)
         setActionError(null)
         try {
             const deleting = myReview?.id === reviewId ? myReview : list.items.find((review) => review.id === reviewId)
             await api.delete(`/api/reviews/${reviewId}`)
+            await closeRow(row)
             toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshAll()
         } catch (error) {
@@ -205,36 +212,27 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         }
     }
 
-    const handleToggleLike = async (reviewId) => {
+    const handleToggleLike = async (review) => {
         if (!user) {
             navigate('/login', { state: loginPromptState(loginReturn, loginSubject, loginMessage.like('이 리뷰')) })
             return
         }
-        if (likePendingRef.current) return
-        likePendingRef.current = true
         setActionError(null)
-        try {
-            await api.post(`/api/reviews/${reviewId}/like`)
-            refreshReviews()
-            // 맨 앞에 고정된 내 리뷰는 목록이 아니라 평점 요약에서 옴
-            if (reviewId === myReview?.id) ratings.retry()
-        } catch (error) {
-            logError('Review like failed', error)
-            setActionError({ key: reviewId, message: '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.' })
-        } finally {
-            likePendingRef.current = false
-        }
+        const error = await toggleLike(`/api/reviews/${review.id}/like`, review)
+        if (!error) return
+        logError('Review like failed', error)
+        setActionError({ key: review.id, message: LIKE_FAILED })
     }
 
     const reviewProps = (review) => ({
-        review,
+        review: withLike(review),
         isOwner: Boolean(user) && user.username === review.username,
         mine: review.id === myReview?.id,
         busy: busyId === review.id,
         error: actionError?.key === review.id ? actionError.message : '',
-        onToggleLike: () => handleToggleLike(review.id),
+        onToggleLike: () => handleToggleLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
-        onDelete: () => handleDelete(review.id),
+        onDelete: (event) => handleDelete(review.id, event.currentTarget.closest('li')),
     })
 
     const dialogElement = dialog && (
@@ -281,6 +279,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         popular,
         list,
         reviewProps,
+        reviewRowsRef,
         dialogElement,
     }
 }

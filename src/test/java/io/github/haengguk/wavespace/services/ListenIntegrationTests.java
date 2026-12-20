@@ -9,6 +9,7 @@ import io.github.haengguk.wavespace.dto.ListenRequestDto;
 import io.github.haengguk.wavespace.dto.ListenUpdateRequestDto;
 import io.github.haengguk.wavespace.dto.ReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ReviewResponseDto;
+import io.github.haengguk.wavespace.dto.ReviewUpdateRequestDto;
 import io.github.haengguk.wavespace.dto.SongStatusResponseDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
@@ -210,13 +211,60 @@ class ListenIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT relisten FROM listens WHERE user_id = ?", Boolean.class,
                 alice.getId())).isTrue();
         assertThat(listenLaterRepository.countByUserId(alice.getId())).isZero();
+        assertThat(review.isRemovedFromListenLater()).isTrue();
     }
 
     @Test
-    void 날짜가_없는_리뷰는_기록을_만들지_않는다() {
-        reviewService.addReview(reviewRequest(nextId(), 3, null, false), alice.getId());
+    void 날짜가_없는_리뷰는_기록을_만들지_않지만_나중에_듣기에서는_뺀다() {
+        long trackId = nextId();
+        long otherTrackId = nextId();
+        listenLaterService.add(alice.getId(), ReviewTargetType.SONG, trackId);
+        listenLaterService.add(alice.getId(), ReviewTargetType.SONG, otherTrackId);
+        listenLaterService.add(bob.getId(), ReviewTargetType.SONG, trackId);
+
+        ReviewResponseDto review = reviewService.addReview(reviewRequest(trackId, 3, null, false), alice.getId());
 
         assertThat(listenRepository.countByUserId(alice.getId())).isZero();
+        assertThat(review.isRemovedFromListenLater()).isTrue();
+        // 다른 곡과 다른 사람의 목록은 그대로
+        assertThat(listenLaterService.getListenLater(alice.getId(), 0, 20).getContent())
+                .extracting(item -> item.target().itunesId()).containsExactly(otherTrackId);
+        assertThat(listenLaterRepository.countByUserId(bob.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void 담지_않은_곡을_평가하면_나중에_듣기에서_뺐다고_하지_않는다() {
+        ReviewResponseDto review = reviewService.addReview(reviewRequest(nextId(), 3, null, false), alice.getId());
+
+        assertThat(review.isRemovedFromListenLater()).isFalse();
+    }
+
+    @Test
+    void 평가한_뒤_다시_담은_곡은_평가를_수정해도_나중에_듣기에_남는다() {
+        long trackId = nextId();
+        ReviewResponseDto review = reviewService.addReview(reviewRequest(trackId, 3, null, false), alice.getId());
+        listenLaterService.add(alice.getId(), ReviewTargetType.SONG, trackId);
+        ReviewUpdateRequestDto request = new ReviewUpdateRequestDto();
+        request.setRating(BigDecimal.valueOf(5));
+
+        ReviewResponseDto updated = reviewService.updateReview(review.getId(), request, alice.getId());
+
+        assertThat(updated.isRemovedFromListenLater()).isFalse();
+        assertThat(listenLaterRepository.countByUserId(alice.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void 날짜가_없는_앨범_리뷰도_나중에_듣기에서_뺀다() {
+        long collectionId = nextId();
+        listenLaterService.add(alice.getId(), ReviewTargetType.ALBUM, collectionId);
+        AlbumReviewRequestDto request = new AlbumReviewRequestDto();
+        request.setRating(new BigDecimal("4.0"));
+
+        ReviewResponseDto review = reviewService.addAlbumReview(collectionId, request, alice.getId());
+
+        assertThat(review.isRemovedFromListenLater()).isTrue();
+        assertThat(listenRepository.countByUserId(alice.getId())).isZero();
+        assertThat(albumService.getStatus(collectionId, alice.getId()).listenLater()).isFalse();
     }
 
     @Test

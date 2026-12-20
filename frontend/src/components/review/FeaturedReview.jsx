@@ -65,7 +65,7 @@ export default function FeaturedReview({ review, now }) {
     const compact = useMediaQuery(BELOW_MD)
     const reviewUrl = `/reviews/${review.id}`
     const openReview = useCardLink(reviewUrl)
-    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review.liked, review.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review)
     const subject = reviewSubject(review)
     const cover = headCoverOf(review)
     useRememberedCover(COVER_KEY, true, cover)
@@ -116,7 +116,7 @@ export default function FeaturedReview({ review, now }) {
                                 <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)} className="shrink-0">{formatRelativeTime(review.createdAt, now)}</time>
                                 <ReactionRow
                                     url={reviewUrl}
-                                    likeCount={like.count}
+                                    likeCount={like.likeCount}
                                     liked={like.liked}
                                     commentCount={review.commentCount}
                                     onToggleLike={toggleLike}

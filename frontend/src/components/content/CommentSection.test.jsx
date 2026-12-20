@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { renderWithProviders } from '../../test/render'
+import { clearScrollPositions, rememberScroll, scrollKeyOf } from '../../utils/scrollPositions'
 import CommentSection from './CommentSection'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
@@ -71,6 +73,58 @@ describe('CommentSection 댓글 좋아요', () => {
         expect(screen.getByRole('button', { name: '댓글 좋아요 5' })).toHaveAttribute('aria-pressed', 'true')
         expect(screen.getByRole('button', { name: '댓글 좋아요 2' })).toHaveAttribute('aria-pressed', 'false')
         expect(api.get).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('CommentSection 댓글 등록', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('보낸 댓글은 사진·좋아요 줄까지 갖춰 바로 보이고, 응답이 와도 같은 줄로 이어짐', async () => {
+        let answer
+        api.post.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+        const { events } = renderComments()
+        await events.type(await screen.findByRole('textbox', { name: '댓글' }), '새 댓글')
+        await events.click(screen.getByRole('button', { name: '등록' }))
+
+        const row = screen.getByText('새 댓글', { selector: 'p' }).closest('li')
+        expect(within(row).getByRole('button', { name: '댓글 좋아요 0' })).toBeDisabled()
+
+        await act(async () => answer({ data: { id: 3, content: '새 댓글', username: 'me', userId: 1, likeCount: 0, liked: false, createdAt: '2026-12-20T10:00:00' } }))
+        expect(screen.getByText('새 댓글', { selector: 'p' }).closest('li')).toBe(row)
+        expect(row).toHaveAttribute('id', 'comment-3')
+        expect(within(row).getByRole('button', { name: '댓글 좋아요 0' })).toBeEnabled()
+        expect(within(row).getByRole('button', { name: '더 보기' })).toBeInTheDocument()
+    })
+})
+
+describe('CommentSection 댓글 링크', () => {
+    it('뒤로 가기로 돌아온 화면에서도 새로 누른 댓글 링크는 이동', async () => {
+        clearScrollPositions()
+        Element.prototype.scrollIntoView = vi.fn()
+        api.get.mockReset()
+        api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
+        rememberScroll(scrollKeyOf({ key: 'default', pathname: '/board/3', search: '' }), 400)
+        function Away() {
+            const navigate = useNavigate()
+            return <button type="button" onClick={() => navigate(-1)}>뒤로</button>
+        }
+        const { events } = renderWithProviders(
+            <Routes>
+                <Route path="/board/3" element={<><Link to="#comments">댓글로</Link><Link to="/away">나가기</Link><CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" /></>} />
+                <Route path="/away" element={<Away />} />
+            </Routes>,
+            { route: '/board/3' },
+        )
+        await events.click(await screen.findByRole('link', { name: '나가기' }))
+        await events.click(screen.getByRole('button', { name: '뒤로' }))
+        expect(await screen.findByText('첫 댓글')).toBeInTheDocument()
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+
+        await events.click(screen.getByRole('link', { name: '댓글로' }))
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
     })
 })
 

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock, ListMinus } from 'lucide-react'
 import { DIG_SAVED_PAGE_SIZE, saveDigFeedback } from '../../api/dig'
-import { addListenLater, removeListenLater } from '../../api/listens'
 import { useToast } from '../../context/toastState'
+import useEnterRow from '../../hooks/useEnterRow'
+import useListenLater from '../../hooks/useListenLater'
 import { usePagedList } from '../../hooks/usePagedList'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import PreviewButton from '../review/PreviewButton'
 import { Button, CoverArt, EmptyState, ErrorNotice, Skeleton } from '../ui'
@@ -15,32 +17,18 @@ function DigSavedRow({ item, removing, onRemove }) {
     const { song } = item
     const toast = useToast()
     const [inListenLater, setInListenLater] = useState(item.inListenLater)
-    const [pending, setPending] = useState(false)
-
-    const toggleListenLater = async () => {
-        if (pending) return
-        setPending(true)
-        try {
-            if (inListenLater) {
-                await removeListenLater('song', song.itunesTrackId)
-                setInListenLater(false)
-                toast('나중에 듣기에서 뺐습니다.')
-            } else {
-                await addListenLater('song', song.itunesTrackId)
-                setInListenLater(true)
-                toast('나중에 듣기에도 담았습니다.', { action: { label: '나중에 듣기 보기', to: '/profile', state: { tab: 'listenLater' } } })
-            }
-        } catch (error) {
-            const failed = inListenLater ? '나중에 듣기에서 빼지 못했습니다.' : '나중에 듣기에 담지 못했습니다.'
-            logError(failed, error)
-            toast(error.response?.data?.message || `${failed} 잠시 후 다시 시도해 주세요.`, { tone: 'error' })
-        } finally {
-            setPending(false)
-        }
-    }
+    const toggleListenLater = useListenLater({
+        type: 'SONG',
+        itunesId: song.itunesTrackId,
+        on: inListenLater,
+        show: setInListenLater,
+        added: '나중에 듣기에도 담았습니다.',
+        failed: (next) => `${next ? '나중에 듣기에 담지 못했습니다.' : '나중에 듣기에서 빼지 못했습니다.'} 잠시 후 다시 시도해 주세요.`,
+        onError: (message) => { if (message) toast(message, { tone: 'error' }) },
+    })
 
     return (
-        <li className="flex items-start gap-3 py-3">
+        <li data-row={song.itunesTrackId} className="flex items-start gap-3 py-3">
             <CoverArt src={song.imageUrl} alt="" size={48} />
             <div className="min-w-0 flex-1">
                 <Link to={`/songs/${song.itunesTrackId}`} className="mb-hit-box block truncate font-semibold text-mb-text hover:underline">{song.title}</Link>
@@ -50,20 +38,19 @@ function DigSavedRow({ item, removing, onRemove }) {
                         variant="ghost"
                         size="sm"
                         onClick={toggleListenLater}
-                        loading={pending}
                         aria-pressed={inListenLater}
                         aria-label={`${song.title} 나중에 듣기`}
                         className={inListenLater ? '!text-mb-accent-text' : ''}
                     >
-                        {!pending && (inListenLater
+                        {inListenLater
                             ? <Check className="h-4 w-4" aria-hidden="true" />
-                            : <Clock className="h-4 w-4" aria-hidden="true" />)}
+                            : <Clock className="h-4 w-4" aria-hidden="true" />}
                         나중에 듣기
                     </Button>
                     <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => onRemove(item)}
+                        onClick={(event) => onRemove(item, event.currentTarget.closest('li'))}
                         loading={removing}
                         data-dig-remove
                         aria-label={`${song.title} 담은 곡에서 빼기`}
@@ -84,10 +71,11 @@ function DigSavedRow({ item, removing, onRemove }) {
 
 // 디깅에서 담은 곡. 빼면 넘기기로 바뀌어 90일 동안 디깅 카드로 다시 나오지 않음
 export default function DigSavedList() {
-    const list = usePagedList('/api/dig/saved', DIG_SAVED_PAGE_SIZE)
+    const list = usePagedList('/api/dig/saved', DIG_SAVED_PAGE_SIZE, songKey)
     const toast = useToast()
     const [removingKey, setRemovingKey] = useState(null)
     const rootRef = useRef(null)
+    const { listRef, enter } = useEnterRow()
     const focusIndexRef = useRef(null)
 
     // 뺀 행이 사라지며 포커스가 body로 빠졌을 때만 같은 자리의 다음 [빼기], 목록이 비면 빈 상태 버튼으로 이동
@@ -105,6 +93,7 @@ export default function DigSavedList() {
     const restore = async (item, position) => {
         try {
             await saveDigFeedback(songKey(item), { action: 'SAVE', source: null })
+            enter(songKey(item))
             list.mutate((items) => {
                 if (items.some((entry) => songKey(entry) === songKey(item))) return items
                 const next = [...items]
@@ -118,12 +107,13 @@ export default function DigSavedList() {
         }
     }
 
-    const remove = async (item) => {
+    const remove = async (item, row) => {
         if (removingKey !== null) return
         const position = list.items.findIndex((entry) => songKey(entry) === songKey(item))
         setRemovingKey(songKey(item))
         try {
             await saveDigFeedback(songKey(item), { action: 'SKIP', source: null })
+            await closeRow(row)
             focusIndexRef.current = position
             list.mutate((items) => items.filter((entry) => songKey(entry) !== songKey(item)))
             toast('담은 곡에서 뺐습니다. 90일 동안 디깅에 다시 나오지 않습니다.', { action: { label: '되돌리기', onClick: () => restore(item, position) } })
@@ -175,7 +165,7 @@ export default function DigSavedList() {
 
     return (
         <div ref={rootRef}>
-            <ul className="divide-y divide-mb-border border-b border-mb-border">
+            <ul ref={listRef} className="divide-y divide-mb-border border-b border-mb-border">
                 {list.items.map((item) => (
                     <DigSavedRow key={songKey(item)} item={item} removing={removingKey === songKey(item)} onRemove={remove} />
                 ))}

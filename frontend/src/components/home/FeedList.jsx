@@ -2,9 +2,9 @@ import { Skeleton } from '../ui'
 
 // 흰 바탕 헤어라인 피드. 홈 타임라인·리뷰 탐색·프로필 리뷰가 같은 틀을 씀.
 // 선은 항목 아래에 하나씩 두고 지운 항목(빈 li)은 감춰, 어느 항목을 지워도 선이 겹치지 않음
-export default function FeedList({ className = '', children }) {
+export default function FeedList({ ref, className = '', children }) {
     return (
-        <ul className={`border-t border-mb-border [&>li:empty]:hidden [&>li]:border-b [&>li]:border-mb-border ${className}`}>
+        <ul ref={ref} className={`border-t border-mb-border [&>li:empty]:hidden [&>li]:border-b [&>li]:border-mb-border ${className}`}>
             {children}
         </ul>
     )

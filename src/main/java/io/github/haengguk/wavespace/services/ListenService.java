@@ -120,17 +120,21 @@ public class ListenService {
         }
     }
 
-    // 리뷰 작성과 같은 트랜잭션에서만 호출. 같은 날 기록이 이미 있으면 건너뛰고, 동시 삽입 충돌도 트랜잭션을 중단시키지 않고 무시
+    // 리뷰 작성과 같은 트랜잭션에서만 호출. 들은 날(listenedOn)은 고른 경우에만 있고, 평가한 대상은 날짜와 상관없이
+    // 나중에 듣기에서 뺌. 같은 날 기록이 이미 있으면 건너뛰고, 동시 삽입 충돌도 트랜잭션을 중단시키지 않고 무시.
+    // 나중에 듣기에서 실제로 빠졌는지 반환
     @Transactional(propagation = Propagation.MANDATORY)
-    public void recordWithReview(Long userId, ReviewTargetType type, Long targetId, LocalDate listenedOn,
+    public boolean recordWithReview(Long userId, ReviewTargetType type, Long targetId, LocalDate listenedOn,
             boolean relisten) {
-        LocalDateTime now = LocalDateTime.now();
-        if (type == ReviewTargetType.ALBUM) {
-            listenRepository.insertAlbumIfAbsent(userId, targetId, listenedOn, relisten, now);
-        } else {
-            listenRepository.insertSongIfAbsent(userId, targetId, listenedOn, relisten, now);
+        if (listenedOn != null) {
+            LocalDateTime now = LocalDateTime.now();
+            if (type == ReviewTargetType.ALBUM) {
+                listenRepository.insertAlbumIfAbsent(userId, targetId, listenedOn, relisten, now);
+            } else {
+                listenRepository.insertSongIfAbsent(userId, targetId, listenedOn, relisten, now);
+            }
         }
-        removeFromListenLater(userId, type, targetId);
+        return removeFromListenLater(userId, type, targetId);
     }
 
     @Transactional

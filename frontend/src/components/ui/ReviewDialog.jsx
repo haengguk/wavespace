@@ -40,7 +40,7 @@ const CANVAS_FIELD = 'w-full rounded-[14px] bg-transparent px-[18px] text-mb-tex
 
 // 열 때마다 새로 마운트해 입력값을 initial 값으로 시작한다. onSubmit은 오류 문구(없으면 빈 값)를 돌려준다.
 // withHeadline이면 선택 입력인 제목을 받아 onSubmit 네 번째 인자로 전달. 비우면 빈 문자열
-// withListen은 새 리뷰에서만 켬. "들은 날 기록"을 함께 받아 onSubmit 세 번째 인자({ listenedOn } 또는 null)로 전달.
+// withListen은 새 리뷰에서만 켬. 들은 날을 직접 고른 경우에만 onSubmit 세 번째 인자로 { listenedOn }, 아니면 null 전달.
 // target({ cover, photo, shape, title, sub }): 평가하는 대상. 그림에서 뽑은 색 면에 그림·제목·별점을 함께 둠. onBack이 있으면 이전 단계로 돌아가는 단추 표시
 // kind(SONG·ALBUM·ARTIST): 본문 안내 문구의 대상. placeholder를 넘기면 그 문구 우선
 export default function ReviewDialog({ title, kind = 'SONG', placeholder, initialRating = 0, initialHeadline = '', initialComment = '', withHeadline = true, submitLabel = '등록', withListen = false, target, onBack = null, onSubmit, onClose }) {
@@ -54,7 +54,8 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
     const [rating, setRating] = useState(initialRating)
     const [headline, setHeadline] = useState(initialHeadline)
     const [comment, setComment] = useState(initialComment)
-    const [recordListen, setRecordListen] = useState(true)
+    // 예전에 들은 곡을 평가해도 오늘 들은 것으로 남지 않도록 처음에는 끔
+    const [recordListen, setRecordListen] = useState(false)
     const [listenDate, setListenDate] = useState(() => todayIso())
     const [error, setError] = useState('')
     const [ratingError, setRatingError] = useState('')
@@ -64,7 +65,7 @@ export default function ReviewDialog({ title, kind = 'SONG', placeholder, initia
     const round = target.shape === 'round'
     const { tone: coverTone } = useCoverTone(round ? artistPhotoUrl(target.photo) : target.cover)
     const tone = stageToneOf(coverTone)
-    // 연 뒤 평점·제목·본문이 바뀌었을 때만 닫기 전 확인. 들은 날은 기본값이 채워져 있어 비교에서 제외
+    // 연 뒤 평점·제목·본문이 바뀌었을 때만 닫기 전 확인. 들은 날은 다시 고르기 쉬워 비교에서 제외
     const edited = rating !== initialRating || headline.trim() !== initialHeadline.trim() || comment.trim() !== initialComment.trim()
     const remaining = MAX_COMMENT - comment.length
     const showCounter = remaining <= COUNTER_FROM

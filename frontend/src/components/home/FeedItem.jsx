@@ -3,6 +3,8 @@ import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import useLikeToggle from '../../hooks/useLikeToggle'
+import { rememberChange } from '../../hooks/useListSnapshot'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
@@ -28,7 +30,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
     const pendingToastRef = useRef('')
     const review = edited ? { ...item.review, ...edited } : item.review
     const subject = reviewSubject(review)
-    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review.liked, review.likeCount, '좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    const [like, toggleLike] = useLikeToggle(`/api/reviews/${review.id}/like`, review)
     const isOwner = Boolean(user && ((actor?.id && user.id === actor.id) || (actor?.username && user.username === actor.username)))
 
     if (deleted) return null
@@ -53,13 +55,16 @@ function ReviewItem({ item, showAuthor, now, view }) {
         pendingToastRef.current = ''
     }
 
-    const handleDelete = async () => {
+    const handleDelete = async (event) => {
+        const row = event.currentTarget.closest('li')
         setBusy(true)
         setActionError('')
         try {
             await api.delete(`/api/reviews/${review.id}`)
-            setDeleted(true)
+            rememberChange(review, { removed: true })
             toast(reviewDeletedMessage(hasReviewText(review)))
+            await closeRow(row)
+            setDeleted(true)
             notifyReviewSaved()
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
@@ -75,7 +80,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
         avatarPath: actor?.avatarPath ?? review.avatarPath,
         createdAt: item.createdAt ?? review.createdAt,
         liked: like.liked,
-        likeCount: like.count,
+        likeCount: like.likeCount,
     }
 
     return (

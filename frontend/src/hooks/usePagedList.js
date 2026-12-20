@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import api from '../api/axios'
 import { logError } from '../utils/logError'
-import { useListSnapshot } from './useListSnapshot'
+import { itemKey, mergeFresh, useListSnapshot } from './useListSnapshot'
 
 const EMPTY = { items: [], page: 0, last: true, loading: true, error: false }
 const isCanceled = (error, signal) => signal?.aborted || error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError'
 
 // firstPage부터 lastPage까지 차례로 받아 합침. 마지막 페이지를 만나면 그 자리에서 멈춤
-async function fetchPages(url, size, firstPage, lastPage, signal) {
+async function fetchPages(url, size, firstPage, lastPage, signal, background = false) {
     const items = []
     let page = firstPage - 1
     let last = false
     do {
         page += 1
-        const response = await api.get(url, { params: { page, size }, signal })
+        const response = await api.get(url, { params: { page, size }, signal, background })
         items.push(...response.data.content)
         last = response.data.last
     } while (!last && page < lastPage && !signal.aborted)
@@ -21,8 +21,9 @@ async function fetchPages(url, size, firstPage, lastPage, signal) {
 }
 
 // 공개 목록을 페이지 단위로 불러와 이어 붙임. url이 바뀌면 진행 중 요청을 취소하고 처음부터 다시 시작.
-// url이 없으면 선행 데이터(대상 ID 등)를 기다리는 중이라 요청 없이 loading 유지
-export function usePagedList(url, pageSize = 10) {
+// url이 없으면 선행 데이터(대상 ID 등)를 기다리는 중이라 요청 없이 loading 유지.
+// 뒤로 가기로 돌아오면 보관한 목록을 바로 보이고, 같은 범위를 뒤에서 다시 받아 값만 새로 맞춤. keyOf는 번호(id)가 없는 항목용
+export function usePagedList(url, pageSize = 10, keyOf = itemKey) {
     const { restored, save } = useListSnapshot(url)
     const [prevUrl, setPrevUrl] = useState(url)
     const [state, setState] = useState(() => (restored ? { ...restored, loading: false, error: false } : EMPTY))
@@ -35,6 +36,7 @@ export function usePagedList(url, pageSize = 10) {
     const requestIdRef = useRef(0)
     const loadingRef = useRef(false)
     const abortRef = useRef(null)
+    const freshenRef = useRef(null)
     // 토스트의 되돌리기처럼 나중에 불리는 함수도 그 사이 바뀐 주소·읽은 페이지 기준으로 동작하도록 최신 값 보관
     const latestRef = useRef({ url, page: state.page })
     useEffect(() => {
@@ -43,6 +45,7 @@ export function usePagedList(url, pageSize = 10) {
 
     // firstPage가 0이면 교체, 아니면 이어 붙임
     const load = (targetUrl, firstPage, lastPage = firstPage) => {
+        if (firstPage === 0) freshenRef.current?.abort()
         abortRef.current?.abort()
         const controller = new AbortController()
         abortRef.current = controller
@@ -70,7 +73,20 @@ export function usePagedList(url, pageSize = 10) {
 
     useEffect(() => {
         if (!url) return undefined
-        if (restoredUrlRef.current === url) return undefined
+        if (restoredUrlRef.current === url) {
+            const controller = new AbortController()
+            freshenRef.current = controller
+            fetchPages(url, pageSize, 0, restored.page, controller.signal, true)
+                .then((fresh) => {
+                    if (controller.signal.aborted) return
+                    setState((prev) => ({ ...prev, items: mergeFresh(prev.items, fresh.items, keyOf, fresh.last) }))
+                })
+                // 실패해도 보관한 목록을 그대로 씀
+                .catch((error) => {
+                    if (!isCanceled(error, controller.signal)) logError('목록을 새로 맞추지 못했습니다.', error)
+                })
+            return () => controller.abort()
+        }
         restoredUrlRef.current = null
         load(url, 0)
         return () => {
@@ -93,8 +109,11 @@ export function usePagedList(url, pageSize = 10) {
         load(currentUrl, firstPage, lastPage)
     }
 
-    // 삭제처럼 서버 재조회 없이 불러온 항목만 고칠 때 사용
-    const mutate = (update) => setState((prev) => ({ ...prev, items: update(prev.items) }))
+    // 삭제처럼 서버 재조회 없이 불러온 항목만 고칠 때 사용. 그 전에 보낸 새로 맞추기 응답이 고친 값을 덮지 않도록 중단
+    const mutate = (update) => {
+        freshenRef.current?.abort()
+        setState((prev) => ({ ...prev, items: update(prev.items) }))
+    }
 
     return {
         ...state,

@@ -233,7 +233,7 @@ export default function PlayerBar({
                 pendingToastRef.current = reviewSavedMessage({ edited: true, withText: hasReviewText({ headline, comment }) })
             } else {
                 const listenFields = listen ? { listenedOn: listen.listenedOn } : {}
-                await api.post('/api/reviews', {
+                const { data: created } = await api.post('/api/reviews', {
                     itunesTrackId: Number(targetItem.id),
                     title: targetItem.title,
                     artist: targetItem.artist,
@@ -243,7 +243,7 @@ export default function PlayerBar({
                     comment,
                     ...listenFields,
                 })
-                pendingToastRef.current = reviewSavedMessage({ listened: Boolean(listen), withText: hasReviewText({ headline, comment }) })
+                pendingToastRef.current = reviewSavedMessage({ listened: Boolean(listen), withText: hasReviewText({ headline, comment }), removed: created?.removedFromListenLater })
             }
         } catch (submitError) {
             logError('Player review submit failed', submitError)

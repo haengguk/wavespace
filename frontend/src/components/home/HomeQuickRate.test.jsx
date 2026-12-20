@@ -177,6 +177,21 @@ describe('HomeQuickRate', () => {
         window.removeEventListener(REVIEW_SAVED_EVENT, onSaved)
     })
 
+    it('나중에 듣기에 담은 곡을 별로 평가하면 빠졌다고 알리고, 되돌리면 다시 담은 뒤 평가를 지움', async () => {
+        api.post.mockResolvedValueOnce({ data: { id: 55, rating: 4, headline: '', comment: '', removedFromListenLater: true } })
+        api.put.mockResolvedValueOnce({})
+        api.delete.mockResolvedValueOnce({})
+        const { events } = renderRate()
+
+        await events.click(await screen.findByRole('radio', { name: '4점' }))
+        expect(await screen.findAllByText('4점으로 평가했습니다. 나중에 듣기에서도 뺐습니다.')).not.toHaveLength(0)
+
+        await events.click(screen.getByRole('button', { name: '되돌리기' }))
+        await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/reviews/55'))
+        expect(api.put).toHaveBeenCalledWith('/api/users/me/listen-later/song/1')
+        expect(api.put.mock.invocationCallOrder[0]).toBeLessThan(api.delete.mock.invocationCallOrder[0])
+    })
+
     it('같은 곡의 별점을 다시 고르면 새로 만들지 않고 수정', async () => {
         api.post.mockResolvedValue({ data: { id: 55, rating: 4, headline: '', comment: '' } })
         api.put.mockResolvedValue({ data: { id: 55, rating: 3, headline: '', comment: '' } })

@@ -3,10 +3,13 @@ import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
+import useEnterRow from '../../hooks/useEnterRow'
+import useLikes from '../../hooks/useLikes'
 import { Avatar, Button, ErrorNotice, LinkedText, OverflowMenu, UserLink } from '../ui'
 import { markPointerFocus } from '../ui/pointerFocus'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { WITHDRAWN_NAME } from '../../utils/userName'
 import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
@@ -42,10 +45,17 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const navigationType = useNavigationType()
     const { user } = useAuth()
     const [now] = useState(() => Date.now())
-    // 뒤로·앞으로 가기로 돌아온 화면은 보던 위치 복원이 우선이라 주소 조각 이동 생략
-    const [restoring] = useState(() => navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)))
+    // 뒤로·앞으로 가기로 돌아온 기록은 보던 위치 복원이 우선이라 주소 조각 이동 생략.
+    // 스크롤하면 위치가 바로 기록되므로 기록이 바뀐 순간에만 판단하고, 돌아온 뒤 새로 누른 링크는 이동
+    const [arrival, setArrival] = useState({ key: null, restoring: false })
+    if (arrival.key !== location.key) {
+        setArrival({ key: location.key, restoring: navigationType === 'POP' && hasSavedScroll(scrollKeyOf(location)) })
+    }
+    const { restoring } = arrival
 
     const [comments, setComments] = useState([])
+    const { withLike, toggleLike } = useLikes()
+    const { listRef, enter } = useEnterRow()
     const [commentsFailed, setCommentsFailed] = useState(false)
     const [commentsLast, setCommentsLast] = useState(true)
     const commentPageRef = useRef(0)
@@ -214,38 +224,23 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         return () => window.clearTimeout(anchor.timer)
     }, [])
 
-    // 목록을 다시 받으면 읽은 페이지 수만큼 요청이 나가므로 좋아요는 그 댓글만 낙관적으로 뒤집음
-    const flipLike = (commentId) => setComments((prev) => prev.map((comment) => (
-        comment.id === commentId
-            ? { ...comment, liked: !comment.liked, likeCount: Math.max((comment.likeCount || 0) + (comment.liked ? -1 : 1), 0) }
-            : comment
-    )))
-
-    const handleCommentLike = async (commentId) => {
+    const handleCommentLike = async (comment) => {
         if (!user) {
             goLogin()
             return
         }
 
         setCommentError('')
-        flipLike(commentId)
-
-        try {
-            const res = await api.post(`${commentsUrl}/${commentId}/like`)
-            // 응답에 좋아요 상태가 오면 그 값으로 확정, 본문이 없으면 뒤집은 값 유지
-            const result = res?.data
-            if (typeof result?.liked === 'boolean' && typeof result?.likeCount === 'number') {
-                setComments((prev) => prev.map((comment) => (
-                    comment.id === commentId ? { ...comment, liked: result.liked, likeCount: result.likeCount } : comment
-                )))
-            }
-        } catch (err) {
-            logError(err)
-            setCommentError(err.response?.data?.message || '댓글 좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-            // 그 사이 추가·수정된 다른 댓글을 덮어쓰지 않도록 이 댓글만 되돌림
-            flipLike(commentId)
-        }
+        // 목록을 다시 받으면 읽은 페이지 수만큼 요청이 나가므로 응답에 담긴 값으로 그 댓글만 맞춤
+        const error = await toggleLike(`${commentsUrl}/${comment.id}/like`, comment, ({ liked, likeCount }) => {
+            setComments((prev) => prev.map((item) => (item.id === comment.id ? { ...item, liked, likeCount } : item)))
+        })
+        if (!error) return
+        logError(error)
+        setCommentError(error.response?.data?.message || '댓글 좋아요를 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.')
     }
+
+    const rowOf = (commentId) => listRef.current?.querySelector(`[data-row="${commentId}"]`)
 
     const handleAddComment = async (e) => {
         e.preventDefault()
@@ -262,15 +257,20 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         }
 
         const tempId = Date.now()
+        // key는 서버 번호로 바뀐 뒤에도 같은 줄로 이어지게 함. 사진·좋아요 줄도 처음부터 그려 응답 뒤 높이가 바뀌지 않음
         const optimisticComment = {
+            key: tempId,
             id: tempId,
             content: newComment,
+            userId: user.id,
             username: user.username || '나',
+            avatarPath: user.avatarPath,
             createdAt: new Date().toISOString(),
             likeCount: 0,
             pending: true,
         }
 
+        enter(tempId)
         setComments((prev) => [...prev, optimisticComment])
         // 새 댓글은 맨 뒤라 접혀 있으면 보이지 않음
         setUnfolded(true)
@@ -282,7 +282,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         try {
             const res = await api.post(commentsUrl, { comment: commentToSubmit })
             if (res.data?.id) {
-                setComments((prev) => prev.map((comment) => (comment.id === tempId ? res.data : comment)))
+                setComments((prev) => prev.map((comment) => (comment.id === tempId ? { ...res.data, key: tempId } : comment)))
             } else {
                 fetchComments()
             }
@@ -291,6 +291,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             logError(err)
             // 길이 제한·이용 제한 같은 서버 사유 우선
             setCommentError(err.response?.data?.message || '댓글을 남기지 못했습니다. 잠시 후 다시 시도해 주세요.')
+            await closeRow(rowOf(tempId))
             setComments((prev) => prev.filter((comment) => comment.id !== tempId))
             setNewComment(commentToSubmit)
         } finally {
@@ -317,7 +318,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         setCommentError('')
         try {
             const res = await api.put(`${commentsUrl}/${commentId}`, { comment: editingComment.trim() })
-            setComments((prev) => prev.map((comment) => (comment.id === commentId ? res.data : comment)))
+            setComments((prev) => prev.map((comment) => (comment.id === commentId ? { ...res.data, key: comment.key } : comment)))
             cancelCommentEdit()
         } catch (err) {
             logError(err)
@@ -332,6 +333,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         setCommentError('')
         try {
             await api.delete(`${commentsUrl}/${commentId}`)
+            await closeRow(rowOf(commentId))
             setComments((prev) => prev.filter((comment) => comment.id !== commentId))
             setConfirmCommentDeleteId(null)
             onChanged?.()
@@ -387,11 +389,11 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             )}
 
             {comments.length > 0 ? (
-                <ul className="divide-y divide-mb-border border-b border-mb-border">
+                <ul ref={listRef} className="divide-y divide-mb-border border-b border-mb-border">
                     {(folded ? comments.slice(0, foldAt) : comments).map((comment, index) => (
                         <CommentItem
-                            key={comment.id}
-                            comment={comment}
+                            key={comment.key ?? comment.id}
+                            comment={withLike(comment)}
                             user={user}
                             withLikes={withLikes}
                             now={now}
@@ -408,7 +410,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                             onConfirmDelete={() => handleDeleteComment(comment.id)}
                             onCancelDelete={() => setConfirmCommentDeleteId(null)}
                             onReport={() => setReportingCommentId(comment.id)}
-                            onLike={() => handleCommentLike(comment.id)}
+                            onLike={() => handleCommentLike(comment)}
                         />
                     ))}
                 </ul>
@@ -442,7 +444,6 @@ function CommentItem({
     const menuItems = comment.pending || editing
         ? []
         : contentMenuItems({ user, isOwner, onEdit, onDelete: onRequestDelete, onReport })
-    const showLike = withLikes && !comment.pending
 
     useEffect(() => {
         const active = document.activeElement
@@ -451,7 +452,7 @@ function CommentItem({
     }, [editing])
 
     return (
-        <li id={`comment-${comment.id}`} tabIndex={tabIndex} className={`mb-anchor flex scroll-mt-24 gap-3 pt-3.5 ${showLike ? 'pb-2' : 'pb-3.5'}`}>
+        <li id={`comment-${comment.id}`} data-row={comment.id} tabIndex={tabIndex} className={`mb-anchor flex scroll-mt-24 gap-3 pt-3.5 ${withLikes ? 'pb-2' : 'pb-3.5'}`}>
             <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0 self-start">
                 <Avatar name={name} path={comment.avatarPath} size={32} />
             </UserLink>
@@ -488,10 +489,10 @@ function CommentItem({
                         <p className="mt-0.5 max-w-[68ch] whitespace-pre-wrap text-body leading-[1.55] text-mb-text [overflow-wrap:anywhere]">
                             <LinkedText text={comment.content} />
                         </p>
-                        {(showLike || confirmingDelete) && (
+                        {(withLikes || confirmingDelete) && (
                             <div className="-ml-2.5 -mr-3 mt-1 flex flex-wrap items-center justify-between gap-2">
-                                {showLike ? (
-                                    <LikeButton quiet label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} onClick={onLike} />
+                                {withLikes ? (
+                                    <LikeButton quiet label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} disabled={comment.pending} onClick={onLike} />
                                 ) : <span />}
                                 {confirmingDelete && (
                                     <DeleteConfirm

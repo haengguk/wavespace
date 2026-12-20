@@ -46,5 +46,6 @@ export function useApiData(url) {
         setRetryKey((key) => key + 1)
     }
 
-    return { data, state, errorStatus, retry }
+    // 켜고 끄는 단추처럼 응답을 기다리지 않고 받은 값만 고칠 때 사용
+    return { data, state, errorStatus, retry, mutate: setData }
 }

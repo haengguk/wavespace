@@ -87,7 +87,7 @@ const setOpacity = (node, value) => { if (node) node.style.opacity = value }
 
 // 값이 바뀌는 요소에만 직접 씀. 묶음의 CSS 변수로 쓰면 카드 세 장의 모든 요소를 프레임마다 다시 계산
 const writeDrag = ({ el, backs, stamps, threshold, dx }) => {
-    const progress = Math.min(Math.abs(dx) / threshold, 1)
+    const progress = Math.min(Math.abs(dx) / (threshold - LOCK_DISTANCE), 1)
     const label = labelOpacity(progress)
     el.style.transform = `translateX(${dx}px) rotate(${swipeRotation(dx)}deg)`
     backs.forEach((node) => { node.style.transform = stackTransform(Number(node.dataset.depth) - progress) })
@@ -159,10 +159,11 @@ export default function useSwipe(rootRef, { onSwipe, disabled = false, cardKey }
             settle(root, drag)
             return
         }
-        const dx = event.clientX - drag.x0
+        const moved = event.clientX - drag.x0
+        const dx = moved - drag.slack
         drag.samples.push({ x: event.clientX, t: event.timeStamp })
         const velocity = releaseVelocity(drag.samples)
-        const direction = swipeDirection(dx, velocity, drag.threshold)
+        const direction = swipeDirection(moved, velocity, drag.threshold)
         // iOS 자동재생은 사용자 입력 처리 안에서만 허용되므로 다음 곡 재생까지 이 핸들러 안에서 동기 호출
         const from = { x: dx, rotate: swipeRotation(dx), velocity, ...leaveMotion({ x: dx, velocity, width: drag.width }) }
         const accepted = direction ? onSwipeRef.current?.(direction, from) : false
@@ -197,14 +198,16 @@ export default function useSwipe(rootRef, { onSwipe, disabled = false, cardKey }
             const drag = dragRef.current
             const root = rootRef.current
             if (!drag || event.pointerId !== drag.id || !root) return
-            const dx = event.clientX - drag.x0
+            const moved = event.clientX - drag.x0
             if (!drag.axis) {
-                drag.axis = dragAxis(dx, event.clientY - drag.y0)
+                drag.axis = dragAxis(moved, event.clientY - drag.y0)
                 if (drag.axis === 'y') {
                     dragRef.current = null
                     return
                 }
                 if (!drag.axis) return
+                // 방향을 정하느라 움직인 거리만큼 덜 따라감. 멈춰 있던 카드가 한 번에 8px 건너뛰는 것 방지
+                drag.slack = Math.sign(moved) * LOCK_DISTANCE
                 // 이미 놓인 포인터면 잡기가 실패해도 끌기는 이어감
                 try {
                     drag.el.setPointerCapture?.(drag.id)
@@ -219,7 +222,7 @@ export default function useSwipe(rootRef, { onSwipe, disabled = false, cardKey }
                 root.setAttribute('data-dragging', '')
                 window.getSelection?.()?.removeAllRanges()
             }
-            drag.dx = dx
+            drag.dx = moved - drag.slack
             drag.samples.push({ x: event.clientX, t: event.timeStamp })
             if (drag.samples.length > 8) drag.samples.shift()
             window.cancelAnimationFrame(frameRef.current)

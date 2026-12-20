@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
+import useToggleQueue from '../../hooks/useToggleQueue'
 import { logError } from '../../utils/logError'
 import { loginMessage, loginPromptState } from '../../utils/loginPrompt'
 import Button from '../ui/Button'
@@ -23,7 +24,7 @@ export default function FollowButton({ userId, username, avatarPath = null, foll
     const navigate = useNavigate()
     const location = useLocation()
     const toast = useToast()
-    const busyRef = useRef(false)
+    const press = useToggleQueue()
     const [current, setCurrent] = useState(followed)
     const [syncedProp, setSyncedProp] = useState(followed)
 
@@ -40,22 +41,19 @@ export default function FollowButton({ userId, username, avatarPath = null, foll
             navigate('/login', { state: loginPromptState(location, { member: { username, avatarPath } }, loginMessage.follow(username)) })
             return
         }
-        if (busyRef.current) return
-        busyRef.current = true
-        const next = !current
-        setCurrent(next)
-        onChange?.(next)
-        try {
-            if (next) await api.put(`/api/users/${userId}/follow`)
-            else await api.delete(`/api/users/${userId}/follow`)
-        } catch (error) {
-            logError('팔로우를 바꾸지 못했습니다.', error)
-            setCurrent(!next)
-            onChange?.(!next)
-            toast(error.response?.status === 404 ? NOT_FOUND : next ? FOLLOW_ERROR : UNFOLLOW_ERROR, { tone: 'error' })
-        } finally {
-            busyRef.current = false
-        }
+        const result = await press(userId, {
+            on: current,
+            show: (next) => {
+                setCurrent(next)
+                onChange?.(next)
+            },
+            send: async (next) => {
+                await (next ? api.put : api.delete)(`/api/users/${userId}/follow`)
+            },
+        })
+        if (!result?.error) return
+        logError('팔로우를 바꾸지 못했습니다.', result.error)
+        if (result.reverted) toast(result.error.response?.status === 404 ? NOT_FOUND : result.on ? UNFOLLOW_ERROR : FOLLOW_ERROR, { tone: 'error' })
     }
 
     let variant = 'primary'

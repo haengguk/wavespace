@@ -26,6 +26,7 @@ import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.PreviewService.SongPreviews;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistSimilarSyncService;
+import io.github.haengguk.wavespace.services.catalog.ItunesArtistResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -76,7 +77,8 @@ class DigExpansionOffTests {
             int perSeed = invocation.getArgument(1);
             return seeds.stream().sorted()
                     .flatMap(seed -> IntStream.rangeClosed(1, Math.min(perSeed, 30))
-                            .mapToObj(rank -> new LinkRow(seed, seed * 100 + rank, seed * 100 + rank, "FOUND", rank)))
+                            .mapToObj(rank -> new LinkRow(seed, seed * 100 + rank, seed * 100 + rank, "FOUND", rank,
+                                    false)))
                     .toList();
         });
         when(repository.findDigTracks(anyCollection(), anyLong(), any())).thenAnswer(invocation -> {
@@ -89,7 +91,7 @@ class DigExpansionOffTests {
         when(repository.findPreferredGenres(anyLong())).thenReturn(List.of("ROCK"));
         when(repository.findGenreTopSongs(anyLong(), anyCollection(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(5001, 5030).mapToObj(id -> new ChartRow(song(id, 1), "ROCK")).toList());
-        when(repository.findGenreSongs(anyLong(), anyCollection(), any(), any(), any(), any(), anyInt())).thenReturn(
+        when(repository.findGenreSongs(anyLong(), any(), any(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(6001, 6030).mapToObj(id -> new ChartRow(song(id, 1), "Rock")).toList());
         when(repository.findChartSongs(anyLong(), anyCollection(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(7001, 7030).mapToObj(id -> new ChartRow(song(id, 1), "Rock")).toList());
@@ -171,7 +173,7 @@ class DigExpansionOffTests {
         DigCandidateFinder finder = new DigCandidateFinder(repository, taste, preferences, properties);
         return new DigSessionService(finder, songRepository, mock(ArtistRepository.class),
                 previewService, mock(ArtistDigTrackOnDemandService.class), mock(ArtistSimilarSyncService.class),
-                properties, preferences, CLOCK);
+                mock(ItunesArtistResolver.class), properties, preferences, CLOCK);
     }
 
     private static List<Long> tracks(DigSessionResponseDto session) {

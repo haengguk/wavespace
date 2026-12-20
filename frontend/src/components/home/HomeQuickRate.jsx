@@ -5,11 +5,11 @@ import { useToast } from '../../context/toastState'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { logError } from '../../utils/logError'
 import { songPayload } from '../../utils/musicReview'
-import { undoQuickRating } from '../../utils/quickRatingUndo'
+import { deleteQuickRating, undoQuickRating } from '../../utils/quickRatingUndo'
 import { rememberSkip } from '../../utils/rateSkips'
 import { formatRating } from '../../utils/rating'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
-import { reviewSavedMessage } from '../../utils/reviewMessages'
+import { quickRatedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
 import useSongPreview from '../artist/useSongPreview'
 import useRatePreviews from '../onboarding/useRatePreviews'
@@ -103,7 +103,7 @@ function RateTile({ songs, userId }) {
                 request: async () => {
                     if (review) keep(song.trackId, (await api.put(`/api/reviews/${review.id}`, body(review))).data)
                     else {
-                        await api.delete(`/api/reviews/${saved.id}`)
+                        await deleteQuickRating(saved, 'SONG', song.trackId)
                         keep(song.trackId, undefined)
                     }
                 },
@@ -112,7 +112,7 @@ function RateTile({ songs, userId }) {
                 resync: notifyReviewSaved,
                 logLabel: 'Home quick rating undo failed',
             })
-            toast(`${formatRating(rating)}점으로 ${review ? '수정했습니다.' : '평가했습니다.'}`, {
+            toast(review ? `${formatRating(rating)}점으로 수정했습니다.` : quickRatedMessage(rating, saved.removedFromListenLater), {
                 secondaryAction: { label: '되돌리기', onClick: undo },
                 action: { label: hasReviewText(saved) ? '리뷰 수정' : '리뷰 쓰기', onClick: () => setWriting({ song, review: saved }) },
             })

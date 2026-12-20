@@ -214,7 +214,7 @@ describe('useArtistReviews', () => {
         await waitFor(() => expect(pinned.getByRole('button', { name: /^좋아요/ })).toHaveAttribute('aria-pressed', 'true'))
     })
 
-    it('더 보기로 펼친 뒤 좋아요를 누르거나 별점을 고쳐도 읽은 범위를 유지', async () => {
+    it('더 보기로 펼친 뒤 좋아요는 그 리뷰만 바꾸고, 별점을 고쳐 다시 받아도 읽은 범위와 누른 좋아요를 유지', async () => {
         const { events } = await renderHook(MINE)
         const fallback = api.get.getMockImplementation()
         const others = Array.from({ length: 14 }, (_, i) => ({ ...MINE, id: 100 + i, userId: 50 + i, username: `tester${i}`, comment: `감상 ${i}` }))
@@ -234,16 +234,17 @@ describe('useArtistReviews', () => {
         await events.click(screen.getByRole('button', { name: '이어 받기' }))
         await waitFor(() => expect(cards()).toHaveLength(14))
 
-        for (const pick of [
-            () => within(cards().at(-1)).getByRole('button', { name: /^좋아요/ }),
-            () => screen.getByRole('button', { name: '바로 5점' }),
-        ]) {
-            const before = listCalls()
-            await waitFor(() => expect(pick()).toBeEnabled())
-            await events.click(pick())
-            await waitFor(() => expect(listCalls()).toBe(before + 2))
-            expect(cards()).toHaveLength(14)
-        }
+        const before = listCalls()
+        const like = () => within(cards().at(-1)).getByRole('button', { name: /^좋아요/ })
+        await events.click(like())
+        expect(like()).toHaveAttribute('aria-pressed', 'true')
+        expect(listCalls()).toBe(before)
+
+        await waitFor(() => expect(screen.getByRole('button', { name: '바로 5점' })).toBeEnabled())
+        await events.click(screen.getByRole('button', { name: '바로 5점' }))
+        await waitFor(() => expect(listCalls()).toBe(before + 2))
+        expect(cards()).toHaveLength(14)
+        expect(like()).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('로그인 전에 별을 누르면 저장하지 않고 고른 별점을 들고 로그인 화면으로 감', async () => {
