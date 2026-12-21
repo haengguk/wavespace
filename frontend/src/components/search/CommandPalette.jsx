@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Clock, Disc3, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
-import { useApiData } from '../../hooks/useApiData'
+import useFeaturedSongs from '../../hooks/useFeaturedSongs'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { releaseTitle } from '../../utils/release'
@@ -31,7 +31,6 @@ const listSub = (list) => [list.owner?.username, list.ranked ? '순위' : null, 
 
 // 키보드가 올라온 휴대폰에서 디깅 줄이 가려지지 않도록 적게
 const POPULAR_SIZE = 4
-const POPULAR_URL = `/api/songs/popular?size=${POPULAR_SIZE}`
 
 // 전체 탭은 묶음마다 몇 개씩, 고른 탭은 그 묶음을 더 많이. 회원·리스트는 하나 더 받아 '10+' 여부 판단.
 // none·hint는 받침에 맞춘 조사까지 포함
@@ -45,7 +44,8 @@ const SCOPES = [
 ]
 
 const GROUPS = [
-    { id: 'palette-popular', title: '지금 인기 곡', kind: 'popular', unit: '개' },
+    // 제목은 추천 곡인지 인기 곡인지에 따라 달라 그릴 때 채움
+    { id: 'palette-popular', kind: 'popular', unit: '개' },
     { id: 'palette-match', title: '아티스트', kind: 'match', unit: '명' },
     { id: 'palette-best', title: '가장 잘 맞는 결과', kind: 'best', unit: '개' },
     { id: 'palette-songs', title: '곡', kind: 'song', unit: '개' },
@@ -172,11 +172,11 @@ function SkeletonRow() {
     )
 }
 
-// 인기 곡과 디깅 줄을 받은 뒤와 같은 높이로 자리를 잡아 창이 출렁이지 않음
+// 곡과 디깅 줄을 받은 뒤와 같은 높이로 자리를 잡아 창이 출렁이지 않음
 function PopularSkeleton() {
     return (
         <div className="pb-2" aria-hidden="true">
-            <p className={GROUP_TITLE_CLASS}>지금 인기 곡</p>
+            <p className={GROUP_TITLE_CLASS}><Skeleton width={110} /></p>
             {Array.from({ length: POPULAR_SIZE }, (_, i) => <SkeletonRow key={i} />)}
             <div className="mt-2 border-t border-mb-border pt-2"><SkeletonRow /></div>
         </div>
@@ -216,18 +216,18 @@ export default function CommandPalette({ onClose, seed = null }) {
     const music = scope.key === 'all' || scope.key === 'music'
     const ready = useMemo(() => readySections(loading, scope.limits), [loading, scope])
     const partial = trimmed !== '' && SECTIONS.some(([name, kind]) => scope.limits[kind] && !ready.has(name))
-    const popular = useApiData(recents.length === 0 ? POPULAR_URL : null)
+    const popular = useFeaturedSongs(recents.length === 0 ? POPULAR_SIZE : null)
     const browsing = !trimmed && recents.length === 0 && music
-    const popularSongs = popular.data?.content
+    const popularSongs = popular.songs
 
     const options = useMemo(() => {
         if (browsing) {
-            if (!popularSongs?.length) return []
+            if (popularSongs.length === 0) return []
             return [
                 ...popularSongs.map((song) => ({
                     key: `p-${song.id}`,
                     kind: 'popular',
-                    to: `/songs/${song.itunesTrackId || song.id}`,
+                    to: `/songs/${song.itunesTrackId}`,
                     label: song.title,
                     sub: song.artist,
                     lead: <CoverArt src={song.imageUrl} alt="" size={40} />,
@@ -426,7 +426,7 @@ export default function CommandPalette({ onClose, seed = null }) {
     const groups = GROUPS
         .map((group) => ({
             ...group,
-            title: group.kind === 'artist' && match ? '다른 아티스트' : group.title,
+            title: group.kind === 'popular' ? popular.title : group.kind === 'artist' && match ? '다른 아티스트' : group.title,
             rows: options.filter((option) => option.kind === group.kind),
         }))
         .filter((group) => group.rows.length > 0)
@@ -538,7 +538,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                                 id={LISTBOX_ID}
                                 ref={listRef}
                                 role="listbox"
-                                aria-label={trimmed ? `${scope.label} 검색 결과` : showsRecents ? undefined : '지금 인기 곡과 디깅'}
+                                aria-label={trimmed ? `${scope.label} 검색 결과` : showsRecents ? undefined : `${popular.title}과 디깅`}
                                 aria-labelledby={showsRecents ? 'palette-recent' : undefined}
                                 aria-busy={stale || partial || undefined}
                                 className="min-w-0 flex-1"

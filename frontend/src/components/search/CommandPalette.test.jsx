@@ -29,7 +29,7 @@ const RESULTS = {
 
 const POPULAR = [
     { id: 18, itunesTrackId: 945578427, title: "Can't Stop", artist: 'Red Hot Chili Peppers', imageUrl: null },
-    { id: 31, itunesTrackId: null, title: 'Yellow', artist: 'Coldplay', imageUrl: null },
+    { id: 31, itunesTrackId: 1065973699, title: 'Yellow', artist: 'Coldplay', imageUrl: null },
 ]
 
 const results = (overrides = {}) => useSearchResults.mockReturnValue({ ...RESULTS, ...overrides })
@@ -518,15 +518,15 @@ describe('CommandPalette', () => {
     })
 
     describe('최근 검색이 없는 첫 화면', () => {
-        it('인기 곡과 디깅을 두고 방향키·Enter로 고르며, 최근 검색에는 남기지 않음', async () => {
-            useApiData.mockReturnValue({ data: { content: POPULAR }, state: 'ready' })
+        it('추천 곡과 디깅을 두고 방향키·Enter로 고르며, 최근 검색에는 남기지 않음', async () => {
+            useApiData.mockReturnValue({ data: { kind: 'RECOMMENDED', songs: POPULAR }, state: 'ready' })
             const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
 
-            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/popular?size=4')
-            const listbox = screen.getByRole('listbox', { name: '지금 인기 곡과 디깅' })
-            expect(within(within(listbox).getByRole('group', { name: '지금 인기 곡' })).getAllByRole('option')).toHaveLength(2)
+            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/featured?size=4')
+            const listbox = screen.getByRole('listbox', { name: 'Wavespace 추천 곡과 디깅' })
+            expect(within(within(listbox).getByRole('group', { name: 'Wavespace 추천 곡' })).getAllByRole('option')).toHaveLength(2)
             expect(screen.queryByText(/입력하세요/)).toBeNull()
-            expect(announcement()).toHaveTextContent('전체 탭: 지금 인기 곡 2개')
+            expect(announcement()).toHaveTextContent('전체 탭: Wavespace 추천 곡 2개')
             expect(input()).toHaveAttribute('aria-expanded', 'true')
             expect(activeOption()).toHaveTextContent("Can't Stop")
 
@@ -535,12 +535,12 @@ describe('CommandPalette', () => {
             expect(activeOption()).toHaveTextContent('Yellow')
             await events.keyboard('{Enter}')
 
-            expect(getLocation().pathname).toBe('/songs/31')
+            expect(getLocation().pathname).toBe('/songs/1065973699')
             expect(readRecentSearches()).toEqual([])
         })
 
         it('디깅 줄은 디깅 화면으로 가고, 회원·리스트 탭은 안내 문구 그대로', async () => {
-            useApiData.mockReturnValue({ data: { content: POPULAR }, state: 'ready' })
+            useApiData.mockReturnValue({ data: { kind: 'RECOMMENDED', songs: POPULAR }, state: 'ready' })
             const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
 
             await events.click(screen.getByRole('tab', { name: '회원' }))
@@ -565,7 +565,7 @@ describe('CommandPalette', () => {
 
         it.each([
             ['실패하면', { data: null, state: 'error' }],
-            ['비어 있으면', { data: { content: [] }, state: 'ready' }],
+            ['비어 있으면', { data: { kind: 'RECOMMENDED', songs: [] }, state: 'ready' }],
         ])('%s 안내 문구로 돌아감', (_, popular) => {
             useApiData.mockReturnValue(popular)
             renderWithProviders(<CommandPalette onClose={() => {}} />)
@@ -574,7 +574,7 @@ describe('CommandPalette', () => {
             expect(screen.queryAllByRole('option')).toHaveLength(0)
         })
 
-        it('최근 검색이 있으면 인기 곡을 요청하지 않고, 모두 지우면 그때 요청', async () => {
+        it('최근 검색이 있으면 추천 곡을 요청하지 않고, 모두 지우면 그때 요청', async () => {
             addRecentSearch('iu')
             useApiData.mockReturnValue({ data: null, state: 'loading' })
             const { events } = renderWithProviders(<CommandPalette onClose={() => {}} />)
@@ -582,7 +582,7 @@ describe('CommandPalette', () => {
             expect(screen.getByRole('listbox', { name: '최근 검색' })).toBeInTheDocument()
 
             await events.click(screen.getByRole('button', { name: '최근 검색 iu 지우기' }))
-            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/popular?size=4')
+            expect(useApiData).toHaveBeenLastCalledWith('/api/songs/featured?size=4')
         })
     })
 })

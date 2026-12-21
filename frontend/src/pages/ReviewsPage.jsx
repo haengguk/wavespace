@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeedItem from '../components/home/FeedItem'
 import FeedList from '../components/home/FeedList'
@@ -18,6 +18,7 @@ import {
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useFeaturedReview from '../hooks/useFeaturedReview'
+import useFeaturedSongs from '../hooks/useFeaturedSongs'
 import useMediaQuery from '../hooks/useMediaQuery'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { useRetainedData } from '../hooks/useRetainedData'
@@ -26,7 +27,7 @@ import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 
 const PAGE_SIZE = 20
 const DEFAULT_ORDER = 'latest'
-const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
+const POPULAR_SONG_COUNT = 6
 // 오른쪽 칸이 서는 폭(grid lg 열과 같은 기준). 좁은 화면은 하단 메뉴의 '평가'가 같은 창을 엶
 const WITH_ASIDE_QUERY = '(min-width: 1024px)'
 
@@ -88,7 +89,7 @@ function apiUrl(filters) {
     return `/api/reviews?${params}`
 }
 
-// 리뷰가 하나도 없을 때. 빈 안내만 두지 않고 바로 쓸 거리(지금 인기 곡)를 함께 보임
+// 리뷰가 하나도 없을 때. 빈 안내만 두지 않고 바로 쓸 거리(추천 곡 또는 인기 곡)를 함께 보임
 function NoReviews({ popular }) {
     return (
         <>
@@ -131,11 +132,7 @@ export default function ReviewsPage() {
     const noReviews = loaded && !reviews.busy && !featured && !filtered && filters.page === 1 && filters.order !== 'trending' && content.length === 0
     const enter = reviews.changed ? 'mb-rise' : 'mb-fade-in'
 
-    const popularSongs = useApiData(withAside || noReviews ? POPULAR_SONGS_URL : null)
-    const popular = useMemo(() => ({
-        state: popularSongs.state,
-        songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId),
-    }), [popularSongs.state, popularSongs.data])
+    const popular = useFeaturedSongs(withAside || noReviews ? POPULAR_SONG_COUNT : null)
 
     // 여기서 쓴 리뷰가 바로 보이도록, 평가가 저장되면 보던 자리에서 다시 받음
     const { reload } = reviews
@@ -231,7 +228,7 @@ export default function ReviewsPage() {
 
                 {withAside && !noReviews && (
                     // 세로가 낮은 화면에서는 아래쪽 곡이 잘린 채 멈추지 않도록 함께 스크롤
-                    <aside aria-label="리뷰 쓰기와 인기 곡" className="self-start [@media(min-height:800px)]:sticky [@media(min-height:800px)]:top-20">
+                    <aside aria-label="리뷰 쓰기와 곡 목록" className="self-start [@media(min-height:800px)]:sticky [@media(min-height:800px)]:top-20">
                         <ReviewsAside popular={popular} />
                     </aside>
                 )}

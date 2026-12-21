@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import EmailVerifyBanner from '../components/auth/EmailVerifyBanner'
 import AllFeed from '../components/home/AllFeed'
 import { FeedSkeleton } from '../components/home/FeedList'
@@ -13,12 +13,13 @@ import { Tabs, tabPanelProps } from '../components/ui'
 import { useAuth } from '../context/authState'
 import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useFeaturedSongs from '../hooks/useFeaturedSongs'
 import useMediaQuery from '../hooks/useMediaQuery'
 import useWeeklySummary from '../hooks/useWeeklySummary'
 import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 
 const ME_URL = '/api/users/me'
-const POPULAR_SONGS_URL = '/api/songs/popular?size=6'
+const POPULAR_SONG_COUNT = 6
 // 머리의 디깅과 사이드바가 옆 칸에 서는 폭(grid lg 열과 같은 기준)
 const SIDE_BY_SIDE_QUERY = '(min-width: 1024px)'
 // 하단 탭에 없어 햄버거 메뉴로만 가던 화면. 리뷰 화면의 기본은 최신순이라 인기순 주소로
@@ -63,11 +64,7 @@ export default function Dashboard() {
     const me = useApiData(ME_URL)
     // 머리 색과 첫 화면을 함께 정하므로 여기서 받음
     const dig = useWeeklySummary(user?.id)
-    const popularSongs = useApiData(POPULAR_SONGS_URL)
-    const popular = useMemo(() => ({
-        state: popularSongs.state,
-        songs: (popularSongs.data?.content ?? []).filter((song) => song.itunesTrackId),
-    }), [popularSongs.state, popularSongs.data])
+    const popular = useFeaturedSongs(POPULAR_SONG_COUNT)
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
     const profileUserId = user?.id ?? me.data?.id ?? null
     const profile = useApiData(profileUserId ? `/api/users/${profileUserId}` : null)

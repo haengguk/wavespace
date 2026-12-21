@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useApiData } from '../../hooks/useApiData'
+import useFeaturedSongs from '../../hooks/useFeaturedSongs'
 import SongPreviewButton from '../artist/SongPreviewButton'
 import { CoverArt, Skeleton } from '../ui'
 
 const MENTIONED_URL = '/api/board/popular-songs?size=5'
-const SONGS_URL = '/api/songs/popular?size=5'
+const FEATURED_COUNT = 5
 const LISTS_URL = '/api/lists?sort=popular&size=3'
 const ROW_TITLE = "block truncate text-sm font-semibold leading-tight text-mb-text after:absolute after:inset-0 after:content-[''] group-hover:underline focus-visible:outline-none focus-visible:after:rounded-[10px] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-mb-accent"
 
@@ -47,17 +48,16 @@ function SongRows({ songs }) {
     )
 }
 
-// 최근 30일에 두 명 이상이 글에 첨부한 곡. 글이 적으면 비므로 그때(또는 실패하면)는 '지금 인기 곡'으로 채워 빈 칸 방지
+// 최근 30일에 두 명 이상이 글에 첨부한 곡. 글이 적으면 비므로 그때(또는 실패하면)는 추천 곡이나 인기 곡으로 채워 빈 칸 방지
 function Songs() {
     const mentioned = useApiData(MENTIONED_URL)
     const mentionedSongs = itemsOf(mentioned.data)
     const fallback = mentioned.state === 'error' || (mentioned.state === 'ready' && mentionedSongs.length === 0)
-    const popular = useApiData(fallback ? SONGS_URL : null)
-    const popularSongs = itemsOf(popular.data)
+    const { songs, state, title, to } = useFeaturedSongs(fallback ? FEATURED_COUNT : null)
 
     if (mentionedSongs.length > 0) return <Section title="요즘 많이 언급된 곡" aside="최근 30일"><SongRows songs={mentionedSongs} /></Section>
-    if (fallback && popular.state !== 'loading') {
-        return popularSongs.length > 0 ? <Section title="지금 인기 곡" to="/rankings"><SongRows songs={popularSongs} /></Section> : null
+    if (fallback && state !== 'loading') {
+        return songs.length > 0 ? <Section title={title} to={to}><SongRows songs={songs} /></Section> : null
     }
     return (
         <section aria-busy="true">

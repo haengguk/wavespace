@@ -16,8 +16,8 @@ const playerValue = () => ({
     isCurrent: () => false, subscribeProgress: () => () => {}, getProgress: () => ({ id: null, current: 0, duration: 0 }), isFullyLoaded: () => false,
 })
 
-const renderSongs = (songs, player = playerValue()) => renderWithProviders(
-    <PlayerContext.Provider value={player}><PopularSongs popular={{ state: 'ready', songs }} /></PlayerContext.Provider>,
+const renderSongs = (songs, player = playerValue(), popular = {}) => renderWithProviders(
+    <PlayerContext.Provider value={player}><PopularSongs popular={{ state: 'ready', songs, title: 'Wavespace 추천 곡', ...popular }} /></PlayerContext.Provider>,
 )
 
 describe('PopularSongs', () => {
@@ -60,12 +60,19 @@ describe('PopularSongs', () => {
         quiet.mockRestore()
     })
 
-    it('모두 보기는 보이는 곡이 모두 평가됐을 때만 순위로 보냄', () => {
+    it('추천 곡에는 모두 보기를 두지 않고, 인기 곡이면 순위로 보냄', () => {
         const { unmount } = renderSongs(SONGS)
-        expect(screen.queryByRole('link', { name: '지금 인기 곡 모두 보기' })).toBeNull()
+        expect(screen.getByRole('heading', { name: 'Wavespace 추천 곡' })).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: /모두 보기/ })).toBeNull()
         unmount()
 
-        renderSongs(SONGS.map((item) => ({ ...item, reviewCount: 2 })))
-        expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
+        renderSongs(SONGS, playerValue(), { title: '인기 곡', to: '/rankings?type=SONG&sort=popular' })
+        expect(screen.getByRole('link', { name: '인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
+    })
+
+    it('받는 동안에는 추천인지 인기인지 모르므로 제목을 적지 않음', () => {
+        renderSongs([], playerValue(), { state: 'loading' })
+        expect(screen.queryByRole('heading')).toBeNull()
+        expect(screen.queryByText('Wavespace 추천 곡')).toBeNull()
     })
 })

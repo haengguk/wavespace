@@ -4,7 +4,7 @@ import CoverHead from '../layout/CoverHead'
 import HomeComposer from './HomeComposer'
 import HomeDig from './HomeDig'
 
-// 머리 색 출처: 이번 주 디깅 다음 곡 → 지금 인기 곡 1위 → 딥 차콜. 정해지기 전에는 지난번 커버
+// 머리 색 출처: 이번 주 디깅 다음 곡 → 추천 곡(또는 인기 곡) 첫 곡 → 딥 차콜. 정해지기 전에는 지난번 커버
 function useHeadCover(userId, dig, popular) {
     const next = dig.state === 'ready' && dig.data?.status === 'READY' ? dig.data.songs?.[0]?.imageUrl : null
     const settled = Boolean(next) || (dig.state !== 'loading' && popular.state !== 'loading')
