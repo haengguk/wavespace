@@ -186,10 +186,10 @@ describe('CommunityPage 스레드 모양', () => {
 
 describe('CommunityPage 오른쪽 칸', () => {
     const MENTIONED = [{ songId: 6, itunesTrackId: 1525933490, title: 'Wonderwall', artist: 'Oasis', imageUrl: null, authorCount: 3, postCount: 4 }]
-    const POPULAR = [{ id: 8, itunesTrackId: 1065973699, title: 'Yellow', artist: 'Coldplay', imageUrl: null }]
+    const PICKS = [{ id: 8, itunesTrackId: 1065973699, title: 'Yellow', artist: 'Coldplay', imageUrl: null }]
     const answerSidebar = (mentioned) => api.get.mockImplementation((url) => {
         if (url.startsWith('/api/board/popular-songs')) return mentioned instanceof Error ? Promise.reject(mentioned) : Promise.resolve({ data: mentioned })
-        if (url.startsWith('/api/songs/popular')) return Promise.resolve({ data: POPULAR })
+        if (url.startsWith('/api/songs/featured')) return Promise.resolve({ data: { kind: 'RECOMMENDED', songs: PICKS } })
         return Promise.resolve({ data: { content: url.startsWith('/api/board') ? POSTS : [], last: true } })
     })
 
@@ -202,7 +202,7 @@ describe('CommunityPage 오른쪽 칸', () => {
     })
     afterEach(() => { vi.restoreAllMocks() })
 
-    it('최근 30일에 많이 언급된 곡과 글 수를 보이고, 인기 곡은 받지 않음', async () => {
+    it('최근 30일에 많이 언급된 곡과 글 수를 보이고, 추천 곡은 받지 않음', async () => {
         answerSidebar(MENTIONED)
         renderPage()
         const aside = await screen.findByRole('complementary', { name: '커뮤니티 둘러보기' })
@@ -211,19 +211,19 @@ describe('CommunityPage 오른쪽 칸', () => {
         expect(within(aside).getByText('최근 30일')).toBeInTheDocument()
         expect(within(aside).getByRole('link', { name: 'Wonderwall' })).toHaveAttribute('href', '/songs/1525933490')
         expect(within(aside).getByText('글 4')).toBeInTheDocument()
-        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/songs/popular'))).toBe(false)
+        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/songs/featured'))).toBe(false)
     })
 
     it.each([
         ['비어 있으면', []],
         ['불러오지 못하면', new Error('Network Error')],
-    ])('많이 언급된 곡이 %s 지금 인기 곡으로 채움', async (_, mentioned) => {
+    ])('많이 언급된 곡이 %s 추천 곡으로 채움', async (_, mentioned) => {
         answerSidebar(mentioned)
         renderPage()
 
-        expect(await screen.findByRole('heading', { name: '지금 인기 곡' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'Wavespace 추천 곡' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'Yellow' })).toHaveAttribute('href', '/songs/1065973699')
-        expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings')
+        expect(screen.queryByRole('link', { name: 'Wavespace 추천 곡 모두 보기' })).toBeNull()
         expect(screen.queryByRole('heading', { name: '요즘 많이 언급된 곡' })).toBeNull()
     })
 })

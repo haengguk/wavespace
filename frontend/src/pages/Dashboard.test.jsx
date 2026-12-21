@@ -9,7 +9,7 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete:
 
 const USER = { id: 7, username: 'listener', role: 'USER' }
 const DIG_URL = '/api/dig/weekly/summary'
-const POPULAR_URL = '/api/songs/popular?size=6'
+const FEATURED_URL = '/api/songs/featured?size=6'
 // 오른쪽 줄 목록 4개
 const SIDE_URLS = [
     '/api/concerts?status=UPCOMING&foreignTour=true&page=0&size=3',
@@ -23,7 +23,7 @@ function mockApi() {
         if (url === '/api/users/me') return Promise.resolve({ data: { id: 7, email: 'listener@example.test', emailVerified: true } })
         if (url === '/api/users/7') return Promise.resolve({ data: { id: 7, followingCount: 0 } })
         if (url === DIG_URL) return Promise.resolve({ data: { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 9, songs: [{ itunesTrackId: 1, title: 'Ditto', artist: 'NewJeans', imageUrl: null }] } })
-        if (url === POPULAR_URL) return Promise.resolve({ data: { content: [{ itunesTrackId: 11, title: '인기 곡', artist: '가수', imageUrl: null, averageRating: 4.4, reviewCount: 8 }] } })
+        if (url === FEATURED_URL) return Promise.resolve({ data: { kind: 'POPULAR', songs: [{ itunesTrackId: 11, title: '인기 곡', artist: '가수', imageUrl: null, averageRating: 4.4, reviewCount: 8 }] } })
         if (url.startsWith('/api/music/previews')) return Promise.resolve({ data: [] })
         if (url.startsWith('/api/feed')) return Promise.resolve({ data: { items: [], nextCursor: null } })
         return Promise.resolve({ data: { content: [] } })
@@ -130,8 +130,8 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         const song = await screen.findByRole('link', { name: '인기 곡' })
         expect(song).toHaveAttribute('href', '/songs/11')
         expect(song.compareDocumentPosition(screen.getByRole('heading', { name: '타임라인' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        expect(screen.getByRole('link', { name: '지금 인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
-        expect(requested().filter((url) => url === POPULAR_URL)).toHaveLength(1)
+        expect(screen.getByRole('link', { name: '인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
+        expect(requested().filter((url) => url === FEATURED_URL)).toHaveLength(1)
     })
 
     it('햄버거 메뉴를 쓰는 폭에서는 인기 곡 위에 인기 리뷰·커뮤니티·리스트 바로가기를 둠', async () => {
@@ -142,7 +142,7 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         // 리뷰 화면의 기본은 최신순
         expect(within(nav).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]))
             .toEqual([['인기 리뷰', '/reviews?order=popular'], ['커뮤니티', '/community'], ['리스트', '/lists']])
-        expect(nav.compareDocumentPosition(await screen.findByRole('heading', { name: '지금 인기 곡' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(nav.compareDocumentPosition(await screen.findByRole('heading', { name: '인기 곡' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
     it('인기 곡 → 별점 칸 → 새로 나온 앨범 → 타임라인 순서이고, 별점 칸은 위 선반에 있는 곡을 빼고 권함', async () => {

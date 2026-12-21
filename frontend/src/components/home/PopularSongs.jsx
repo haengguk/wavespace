@@ -2,26 +2,25 @@ import { useMemo } from 'react'
 import useSongListPreviews from '../../hooks/useSongListPreviews'
 import { genreLabel } from '../../utils/genreLabel'
 import { artistSubjectPath } from '../../utils/reviewSubject'
-import { CoverCard, CoverPlay, ErrorNotice, SectionHeader, Shelf, ShelfSkeleton } from '../ui'
+import { CoverCard, CoverPlay, ErrorNotice, SectionHeader, Shelf, ShelfSkeleton, Skeleton } from '../ui'
 
-const RANKING_PATH = '/rankings?type=SONG&sort=popular'
-
-// 홈 본문 첫 섹션. 평가 많은 순이고 모자라면 차트 곡이 이어짐. 비면 통째로 숨김
+// 홈 본문 첫 섹션. 추천 곡 또는 인기 곡(useFeaturedSongs). 비면 통째로 숨김
 export default function PopularSongs({ popular, className = '' }) {
-    const { songs, state } = popular
+    const { songs, state, title, to } = popular
     const tracks = useMemo(() => songs.map((song) => ({ ...song, itunesId: song.itunesTrackId })), [songs])
     // 미리듣기는 곡 목록을 그린 뒤 한 번에 조회. 실패하면 재생 단추만 없음
     const previewAt = useSongListPreviews(tracks, false)
     if (state === 'ready' && songs.length === 0) return null
-    // 순위 화면은 평가된 곡만 세므로, 여기 곡이 모두 평가되기 전에는 빈 순위로 보내지 않음
-    const ranked = songs.length > 0 && songs.every((song) => song.reviewCount > 0)
     return (
         <section className={className}>
-            <SectionHeader title="지금 인기 곡" to={ranked ? RANKING_PATH : undefined} />
-            {state === 'error' && <ErrorNotice>인기 곡을 불러오지 못했습니다.</ErrorNotice>}
+            {/* 추천 곡인지 인기 곡인지는 받아 봐야 알므로 그동안 제목도 같은 높이의 자리만 */}
+            {state === 'loading'
+                ? <p className="mb-4 text-headline-sm leading-[1.3]" aria-hidden="true"><Skeleton width={180} /></p>
+                : <SectionHeader title={title} to={to} />}
+            {state === 'error' && <ErrorNotice>곡을 불러오지 못했습니다.</ErrorNotice>}
             {state === 'loading' && <ShelfSkeleton titleLines={2} />}
             {state === 'ready' && (
-                <Shelf label="지금 인기 곡">
+                <Shelf label={title}>
                     {songs.map((song, index) => {
                         const { preview } = previewAt(index)
                         return (

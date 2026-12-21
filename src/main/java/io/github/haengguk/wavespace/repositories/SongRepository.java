@@ -63,10 +63,14 @@ public interface SongRepository extends JpaRepository<Song, Long> {
                        WHERE NOT entry.seasonal
                        GROUP BY entry.song_id) genre ON genre.song_id = song.id
             """;
-    // 평가가 같은 곡끼리는 차트 → 장르 인기곡 순. 저장 순서가 먼저면 평가가 없을 때 마지막에 수집한 아티스트가 목록을 채움
-    String POPULAR_ORDER = """
-            ORDER BY song.review_count DESC, song.average_rating DESC, chart.turn NULLS LAST, chart.lane,
-                     genre.rank NULLS LAST, song.id DESC
+    // 한 사람의 평가만으로 차트보다 앞서지 않도록 인기 곡으로 치는 최소 평가 수
+    int MIN_POPULAR_RATINGS = 2;
+    // 평가 수가 기준보다 적은 곡끼리는 차트 → 장르 인기곡 → 평가 순. 저장 순서가 먼저면 평가가 없을 때 마지막에 수집한 아티스트가 목록을 채움
+    String POPULAR_ORDER = "ORDER BY CASE WHEN song.review_count >= " + MIN_POPULAR_RATINGS
+            + " THEN song.review_count ELSE 0 END DESC, CASE WHEN song.review_count >= " + MIN_POPULAR_RATINGS
+            + " THEN song.average_rating ELSE 0 END DESC, " + """
+            chart.turn NULLS LAST, chart.lane, genre.rank NULLS LAST,
+            song.review_count DESC, song.average_rating DESC, song.id DESC
             """;
     // 삭제된 리뷰는 평가로 보지 않음
     String NOT_REVIEWED = """
@@ -123,6 +127,8 @@ public interface SongRepository extends JpaRepository<Song, Long> {
     List<Song> findByItunesTrackIdIn(List<Long> itunesTrackIds);
 
     List<Song> findByItunesArtistIdInAndCatalogStatus(Collection<Long> itunesArtistIds, CatalogStatus catalogStatus);
+
+    List<Song> findByReviewCountGreaterThanEqualAndCatalogStatus(int count, CatalogStatus status, Pageable pageable);
 
     Page<Song> findByReviewCountGreaterThanAndCatalogStatus(int count, CatalogStatus status, Pageable pageable);
 

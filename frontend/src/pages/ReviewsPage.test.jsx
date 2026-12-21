@@ -31,11 +31,11 @@ const review = (id, overrides = {}) => ({
 const song = (id) => ({ itunesTrackId: id, title: `인기 곡 ${id}`, artist: '가수', averageRating: 4, reviewCount: 2 })
 
 // 주소별 응답. 리뷰는 정렬마다 따로(trending이 없으면 빈 목록), 나머지는 빈 응답
-function respond({ latest = [], trending = [], popular = latest, songs = [] }) {
+function respond({ latest = [], trending = [], popular = latest, songs = [], kind = 'RECOMMENDED' }) {
     const orders = { latest, trending, popular }
     api.get.mockImplementation((url) => {
         if (url.startsWith('/api/reviews')) return Promise.resolve(page(orders[new URLSearchParams(url.split('?')[1]).get('order')] ?? latest))
-        if (url.startsWith('/api/songs/popular')) return Promise.resolve({ data: { content: songs } })
+        if (url.startsWith('/api/songs/featured')) return Promise.resolve({ data: { kind, songs } })
         return Promise.resolve({ data: [] })
     })
 }
@@ -145,29 +145,30 @@ describe('ReviewsPage 목록', () => {
 })
 
 describe('ReviewsPage 리뷰 쓰기', () => {
-    it('리뷰가 하나도 없으면 첫 리뷰를 권하고 지금 인기 곡을 보임', async () => {
+    it('리뷰가 하나도 없으면 첫 리뷰를 권하고 추천 곡을 보임', async () => {
         respond({ songs: [song(1)] })
 
         renderWithProviders(<ReviewsPage />, { route: '/reviews' })
 
         expect(await screen.findByText('첫 리뷰를 기다리고 있습니다')).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '리뷰 쓰기' })).toHaveAttribute('href', '/login')
-        expect(await screen.findByRole('heading', { level: 2, name: '지금 인기 곡' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 2, name: 'Wavespace 추천 곡' })).toBeInTheDocument()
         expect(screen.queryByRole('combobox', { name: '정렬 최신순' })).not.toBeInTheDocument()
     })
 
-    it('넓은 화면은 오른쪽 칸에 리뷰 쓰기와 인기 곡을 두고 좁은 화면은 요청하지 않음', async () => {
-        respond({ latest: [review(1)], songs: [song(1)] })
+    it('넓은 화면은 오른쪽 칸에 리뷰 쓰기와 곡 목록을 두고 좁은 화면은 요청하지 않음', async () => {
+        respond({ latest: [review(1)], songs: [song(1)], kind: 'POPULAR' })
         const { unmount } = renderWithProviders(<ReviewsPage />, { route: '/reviews', user: { id: 9, username: 'june' } })
         expect(await screen.findByText('리뷰 본문 1')).toBeInTheDocument()
-        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/songs/popular'))).toBe(false)
+        expect(api.get.mock.calls.some(([url]) => url.startsWith('/api/songs/featured'))).toBe(false)
         unmount()
 
         setMediaMatches('(min-width: 1024px)', true)
         renderWithProviders(<ReviewsPage />, { route: '/reviews', user: { id: 9, username: 'june' } })
-        const aside = within(await screen.findByRole('complementary', { name: '리뷰 쓰기와 인기 곡' }))
+        const aside = within(await screen.findByRole('complementary', { name: '리뷰 쓰기와 곡 목록' }))
         expect(aside.getByRole('button', { name: '리뷰 쓰기' })).toBeInTheDocument()
         expect(await aside.findByRole('link', { name: '인기 곡 1' })).toHaveAttribute('href', '/songs/1')
+        expect(aside.getByRole('link', { name: '인기 곡 모두 보기' })).toHaveAttribute('href', '/rankings?type=SONG&sort=popular')
     })
 
     it('평가를 저장하면 목록을 다시 받아 방금 쓴 리뷰를 보임', async () => {

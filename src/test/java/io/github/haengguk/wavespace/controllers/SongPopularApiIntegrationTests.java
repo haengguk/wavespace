@@ -198,6 +198,24 @@ class SongPopularApiIntegrationTests {
 
     @Test
     @Transactional
+    void 한_명만_평가한_곡은_차트_곡보다_뒤고_두_명부터_앞선다() throws Exception {
+        clearRanks();
+        // 다른 테스트가 남긴 곡과 섞이지 않도록 이 장르를 비움
+        jdbc.update("UPDATE songs SET genre = 'ZzFiller' WHERE LOWER(genre) IN ('jazz', '재즈')");
+        Song ratedOnce = saveSong("Jazz", 1, 5.0);
+        Song charted = saveSong("Jazz", 0, 0.0);
+        Song genreTop = saveSong("Jazz", 0, 0.0);
+        Song ratedTwice = saveSong("Jazz", 2, 1.0);
+        Song unranked = saveSong("Jazz", 0, 0.0);
+        chart("KR", 1, charted);
+        genreTop("JAZZ", 1, genreTop);
+
+        assertThat(popularIds("genres=JAZZ&size=5")).containsExactly(ratedTwice.getId(), charted.getId(),
+                genreTop.getId(), ratedOnce.getId(), unranked.getId());
+    }
+
+    @Test
+    @Transactional
     void 평가한_곡을_빼거나_모자란_자리를_채울_때도_차트_순이다() throws Exception {
         clearRanks();
         User user = saveUser();
