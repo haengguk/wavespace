@@ -11,31 +11,31 @@ const song = (itunesId, title, artist, genre, releaseYear, cover) => ({
     cover: `https://is1-ssl.mzstatic.com/image/thumb/${cover}/100x100bb.jpg`,
 })
 
-// 첫 방문자가 알아볼 곡으로 직접 고른 20곡(순위·차트는 낯선 곡이 섞임). 제목·아티스트는 한국에서 부르는 이름.
-// 미리듣기 API가 DB에 저장된 곡만 답하므로 새 곡은 저장 여부부터 확인
+// 커버만 봐도 알 만한 앨범에서 직접 고른 20곡(순위·차트는 낯선 곡이 섞임). 싱글·OST·모음집 커버와 19세 표시 곡은 제외.
+// 제목·아티스트는 한국에서 부르는 이름. 미리듣기 API가 DB에 저장된 곡만 답하므로 새 곡은 저장 여부부터 확인
 export const LANDING_SONGS = [
-    // 히어로 아홉 장. 첫 곡이 가운데, 다음 곡부터 오른쪽·왼쪽 번갈아
-    song(1635469851, 'Hype Boy', '뉴진스', 'K-Pop', 2022, 'Music112/v4/4e/64/34/4e64344b-3ac6-c503-2c41-257a15401416/192641873096_Cover.jpg'),
-    song(1468058171, 'Cruel Summer', 'Taylor Swift', 'Pop', 2019, 'Music125/v4/49/3d/ab/493dab54-f920-9043-6181-80993b8116c9/19UMGIM53909.rgb.jpg'),
-    song(1494673344, '아무노래', '지코', 'K-Pop', 2020, 'Music114/v4/14/1e/87/141e87bd-a541-e26a-bc74-c586d3e68d75/ZICO_cover_4000px.jpg'),
+    // 히어로 아홉 장. 첫 곡이 가운데, 다음 곡부터 오른쪽·왼쪽 번갈아. 바깥 장은 바깥쪽 절반만 보이고 휴대폰에서는 양 끝 두 장이 화면 밖
     song(1525933492, "Don't Look Back in Anger", 'Oasis', 'Indie Rock', 1995, 'Music125/v4/34/2e/cb/342ecb17-ef19-816a-4ce5-e60b9ceec161/5051961073164.jpg'),
-    song(1242155576, 'EVERYTHING', '검정치마', '인디 록', 2016, 'Music125/v4/be/ce/5c/bece5cff-2caf-6d8a-9c21-3035537d2a4d/Album_cover_1400X1400.jpg'),
+    song(1065973706, 'Time', 'Pink Floyd', 'Rock', 1973, 'Music221/v4/3e/76/b0/3e76b0e3-762b-2286-a019-8afb19cee541/886445635829.jpg'),
+    song(1474815898, 'Here Comes the Sun', 'The Beatles', 'Rock', 1969, 'Music211/v4/48/53/43/485343e3-dd6a-0034-faec-f4b6403f8108/13UMGIM63890.rgb.jpg'),
     song(1146195714, 'Pink + White', 'Frank Ocean', 'R&B/Soul', 2016, 'Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg'),
-    song(1490256995, '夜に駆ける', 'YOASOBI', 'J-Pop', 2019, 'Music115/v4/fe/58/79/fe58795c-1628-230a-9ffe-300c04b6627c/194491717186.jpg'),
-    song(1440903439, 'Lose Yourself', 'Eminem', 'Hip-Hop/Rap', 2002, 'Music125/v4/08/23/fc/0823fcd9-cb44-695b-32bf-b3bf51d9f800/00606949351229.rgb.jpg'),
-    song(1440872929, 'Wake Me Up', 'Avicii', 'House', 2013, 'Music211/v4/18/5b/1e/185b1ef5-5d97-19d8-aebf-8e29e41874ef/13UAAIM59255.rgb.jpg'),
+    song(1440838060, 'Let It Happen', 'Tame Impala', 'Alternative', 2015, 'Music115/v4/a8/2e/b4/a82eb490-f30a-a321-461a-0383c88fec95/15UMGIM23316.rgb.jpg'),
+    song(1450778317, 'TOMBOY', '혁오', 'Rock', 2017, 'Music124/v4/20/de/43/20de43fe-733e-3734-cab9-7bd787411260/Cover_HYUKOH_23.jpg'),
+    song(269573364, 'Billie Jean', 'Michael Jackson', 'Pop', 1982, 'Music115/v4/32/4f/fd/324ffda2-9e51-8f6a-0c2d-c6fd2b41ac55/074643811224.jpg'),
+    song(1242155576, 'EVERYTHING', '검정치마', '인디 록', 2016, 'Music125/v4/be/ce/5c/bece5cff-2caf-6d8a-9c21-3035537d2a4d/Album_cover_1400X1400.jpg'),
+    song(617154366, 'Get Lucky', 'Daft Punk', 'Pop', 2013, 'Music115/v4/e8/43/5f/e8435ffa-b6b9-b171-40ab-4ff3959ab661/886443919266.jpg'),
     // 디깅 덱 다섯 장
-    song(1773452221, 'APT.', '로제 & Bruno Mars', 'Pop', 2024, 'Music221/v4/2d/1a/7d/2d1a7d91-587e-0ceb-d434-327bd66d9e86/075679628312.jpg'),
+    song(1468058171, 'Cruel Summer', 'Taylor Swift', 'Pop', 2019, 'Music125/v4/49/3d/ab/493dab54-f920-9043-6181-80993b8116c9/19UMGIM53909.rgb.jpg'),
     song(1440783625, 'Smells Like Teen Spirit', 'Nirvana', 'Rock', 1991, 'Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg'),
     song(1538265741, 'Lemon', '요네즈 켄시', 'J-Pop', 2018, 'Music124/v4/6b/0f/0b/6b0f0b3d-e842-5ee1-83a8-1b12142a9dfd/dj.bpfbtyiy.jpg'),
-    song(1450778317, 'TOMBOY', '혁오', 'Rock', 2017, 'Music124/v4/20/de/43/20de43fe-733e-3734-cab9-7bd787411260/Cover_HYUKOH_23.jpg'),
+    song(1490544823, 'Square (2017)', '백예린', 'Singer/Songwriter', 2019, 'Music115/v4/ca/58/77/ca5877d9-2e1e-0456-c3b2-7704e423dc70/Every_letter_I_sent_you_3000.jpg'),
     song(1122773680, 'Viva La Vida', 'Coldplay', 'Alternative', 2008, 'Music115/v4/52/aa/85/52aa851f-15b7-6322-f91f-df84b15b7b19/190295978044.jpg'),
     // 마무리 띠는 끝에서 일곱 장
+    song(1422677781, 'Rehab', 'Amy Winehouse', 'R&B/Soul', 2006, 'Music112/v4/5a/72/3f/5a723fec-965d-3483-89f8-d66b79f88419/15UMGIM24224.rgb.jpg'),
+    song(1490256995, '夜に駆ける', 'YOASOBI', 'J-Pop', 2019, 'Music115/v4/fe/58/79/fe58795c-1628-230a-9ffe-300c04b6627c/194491717186.jpg'),
     song(1499378607, 'Blinding Lights', 'The Weeknd', 'R&B/Soul', 2019, 'Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg'),
-    song(697195462, 'One More Time', 'Daft Punk', 'Dance', 2000, 'Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg'),
     song(1440787254, 'What a Wonderful World', 'Louis Armstrong', 'Jazz', 1967, 'Music221/v4/2e/8c/2f/2e8c2f46-4148-d40d-61dc-2cc8e2493aab/12UMGIM11012.rgb.jpg'),
-    song(157427932, 'Take Five', 'Dave Brubeck', 'Jazz', 1959, 'Music125/v4/c3/32/c0/c332c05b-d589-c64f-7ba4-c3633fe75e3f/mzi.uusqmfyq.jpg'),
-    song(966411602, 'See You Again', 'Wiz Khalifa', 'Hip-Hop/Rap', 2015, 'Music124/v4/e6/8a/68/e68a688e-129e-cb9d-938f-bc3ee37059ae/075679930910.jpg'),
+    song(193085790, 'Take Five', 'Dave Brubeck', 'Jazz', 1959, 'Music115/v4/7a/e3/06/7ae30672-0c73-a4d4-0a74-624eefc2843b/dj.ytdbjvto.jpg'),
     song(1610108181, 'Love Love Love', '에픽하이', 'K-Pop', 2006, 'Music126/v4/c3/56/b2/c356b23d-6844-46a8-bbfc-1206dbfcde52/08809114102691_Cover.jpg'),
 ]
 
@@ -133,7 +133,7 @@ export const FEATURES = [
 // 기능 탭마다 오른쪽에 세울 곡. 탭 색이 서로 갈리고 공연 탭은 세트리스트가 꾸준히 올라오는 아티스트로 고름.
 // 리스트는 다섯 장 중 가운데가 부채 맨 앞
 const PICKS = {
-    record: 1494673344,
+    record: 1242155576,
     list: [1468058171, 1525933492, 1440783625, 1122773680, 1146195714],
     community: 1440787254,
     live: 1490256995,

@@ -7,8 +7,8 @@ import BrandLandingPage from './BrandLandingPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
-// 별점 카드 곡(아무노래)만 내부 번호까지 응답
-const RATED_ID = 1494673344
+// 별점 카드 곡(EVERYTHING)만 내부 번호까지 응답
+const RATED_ID = 1242155576
 
 const SETLIST = {
     id: 'yo2',
@@ -150,7 +150,7 @@ describe('BrandLandingPage', () => {
         expect(await screen.findByRole('heading', { name: /한 장씩 넘기며\s*디깅하세요\./ })).toBeInTheDocument()
         const dig = within(document.getElementById('dig'))
 
-        expect(await dig.findByRole('article', { name: '로제 & Bruno Mars · APT.' })).toBeInTheDocument()
+        expect(await dig.findByRole('article', { name: 'Taylor Swift · Cruel Summer' })).toBeInTheDocument()
         expect(dig.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
         const live = document.querySelector('#dig [aria-live="polite"]')
@@ -158,12 +158,12 @@ describe('BrandLandingPage', () => {
 
         await events.click(dig.getByRole('button', { name: '담기' }))
         expect(dig.getByText('2 / 5')).toBeInTheDocument()
-        expect(live.textContent).toMatch(/^로제 & Bruno Mars · APT\. 담음\. 다음 곡 .+, 2 \/ 5$/)
-        expect(within(dig.getByRole('list', { name: '담은 곡' })).getByText('로제 & Bruno Mars · APT.')).toBeInTheDocument()
+        expect(live.textContent).toMatch(/^Taylor Swift · Cruel Summer 담음\. 다음 곡 .+, 2 \/ 5$/)
+        expect(within(dig.getByRole('list', { name: '담은 곡' })).getByText('Taylor Swift · Cruel Summer')).toBeInTheDocument()
 
         await events.click(dig.getByRole('button', { name: '되돌리기' }))
         expect(dig.getByText('1 / 5')).toBeInTheDocument()
-        expect(live).toHaveTextContent('되돌렸습니다. 로제 & Bruno Mars · APT., 1 / 5')
+        expect(live).toHaveTextContent('되돌렸습니다. Taylor Swift · Cruel Summer, 1 / 5')
     })
 
     it('취향 찾기 장은 아티스트별 두 사람 별점과 차이를 보이고, 실제 계산식대로 일치율이 88%까지 오름', async () => {
@@ -174,8 +174,8 @@ describe('BrandLandingPage', () => {
         expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['아티스트', '나', 'lowtide', '차이'])
         const rows = table.getAllByRole('row').slice(1)
         expect(rows).toHaveLength(5)
-        expect(rows[0]).toHaveTextContent('뉴진스4.54.50')
-        expect(rows[1]).toHaveTextContent('Taylor Swift4.04.50.5')
+        expect(rows[0]).toHaveTextContent('Oasis4.54.50')
+        expect(rows[1]).toHaveTextContent('Pink Floyd4.04.50.5')
 
         expect(taste.getByText('0.3점')).toBeInTheDocument()
         await waitFor(() => expect(taste.getByText('88%')).toBeInTheDocument())
@@ -222,8 +222,8 @@ describe('BrandLandingPage', () => {
         renderPage()
         const stage = within(screen.getByRole('group', { name: '인기 곡 커버. 누르면 30초 미리듣기' }))
         await waitFor(() => expect(stage.getAllByRole('button', { name: /30초 미리듣기$/ })).toHaveLength(9))
-        expect(stage.queryByRole('button', { name: /Hype Boy/ })).not.toBeInTheDocument()
-        expect(stage.getByRole('button', { name: /APT\./ })).toBeInTheDocument()
+        expect(stage.queryByRole('button', { name: /Don't Look Back in Anger/ })).not.toBeInTheDocument()
+        expect(stage.getByRole('button', { name: /Cruel Summer/ })).toBeInTheDocument()
     })
 
     it('API가 모두 실패해도 커버와 취향 표는 남고, 들을 수 없는 디깅 덱만 조용한 안내로 바뀜', async () => {

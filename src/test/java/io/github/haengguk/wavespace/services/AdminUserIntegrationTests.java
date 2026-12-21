@@ -30,6 +30,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -258,7 +259,7 @@ class AdminUserIntegrationTests {
 
         adminGet("/api/admin/users?q=" + p + "b&status=SUSPENDED")
                 .andExpect(jsonPath("$.items[0].status").value("SUSPENDED"))
-                .andExpect(jsonPath("$.items[0].suspendedUntil").value(until.toString()));
+                .andExpect(jsonPath("$.items[0].suspendedUntil").value(json(until)));
     }
 
     @Test
@@ -332,7 +333,7 @@ class AdminUserIntegrationTests {
                 .andExpect(jsonPath("$.account.emailVerified").value(true))
                 .andExpect(jsonPath("$.account.hasPassword").value(true))
                 .andExpect(jsonPath("$.account.identities[0].provider").value("GOOGLE"))
-                .andExpect(jsonPath("$.account.identities[0].lastLoginAt").value(now.minusHours(1).toString()))
+                .andExpect(jsonPath("$.account.identities[0].lastLoginAt").value(json(now.minusHours(1))))
                 .andExpect(jsonPath("$.account.activeSessions").value(2))
                 .andExpect(jsonPath("$.visits.lastVisitDate").value(today.minusDays(3).toString()))
                 // 이번 주를 포함한 26주
@@ -557,6 +558,11 @@ class AdminUserIntegrationTests {
         List<Long> ids = new ArrayList<>();
         body.get("items").forEach(item -> ids.add(item.get("id").asLong()));
         return ids;
+    }
+
+    // 초가 0이면 toString()은 초를 빼지만 응답에는 항상 초가 있음
+    private String json(LocalDateTime time) {
+        return DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(time);
     }
 
     private long user(String username, LocalDateTime createdAt) {
