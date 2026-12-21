@@ -21,13 +21,38 @@ import { startActivity } from './utils/pageActivity'
 import { isSessionUnsettled } from './utils/unsettledSession'
 import { KOPIS_ID_PATTERN, SETLIST_ID_PATTERN } from './utils/concert'
 import { isPendingAllowedPath, VERIFY_PENDING_PATH } from './utils/authRedirect'
+import {
+  loadAlbumDetail,
+  loadArtist,
+  loadArtistSongs,
+  loadCommunity,
+  loadConcertDetail,
+  loadConcerts,
+  loadDashboard,
+  loadDig,
+  loadLanding,
+  loadListDetail,
+  loadListEditor,
+  loadLists,
+  loadLogin,
+  loadMembers,
+  loadNewReleases,
+  loadPostDetail,
+  loadProfile,
+  loadRankings,
+  loadReviewDetail,
+  loadReviews,
+  loadSongDetail,
+  loadSongs,
+  loadUserProfile,
+} from './utils/pagePrefetch'
 
-const BrandLandingPage = lazy(() => import('./pages/BrandLandingPage'))
-const CommunityPage = lazy(() => import('./pages/CommunityPage'))
+const BrandLandingPage = lazy(loadLanding)
+const CommunityPage = lazy(loadCommunity)
 const RatingHistoryPage = lazy(() => import('./pages/RatingHistoryPage'))
 const PostWritePage = lazy(() => import('./pages/PostWritePage'))
-const PostDetailPage = lazy(() => import('./pages/PostDetailPage'))
-const LoginPage = lazy(() => import('./pages/LoginPage'))
+const PostDetailPage = lazy(loadPostDetail)
+const LoginPage = lazy(loadLogin)
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage'))
 const SocialSignupPage = lazy(() => import('./pages/SocialSignupPage'))
@@ -35,27 +60,27 @@ const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'))
 const VerifyEmailPendingPage = lazy(() => import('./pages/VerifyEmailPendingPage'))
 const FindAccountPage = lazy(() => import('./pages/FindAccountPage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
-const Dashboard = lazy(() => import('./pages/Dashboard'))
-const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const Dashboard = lazy(loadDashboard)
+const ProfilePage = lazy(loadProfile)
 const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage'))
-const UserProfilePage = lazy(() => import('./pages/UserProfilePage'))
-const ArtistPage = lazy(() => import('./pages/ArtistPage'))
-const ArtistSongsPage = lazy(() => import('./pages/ArtistSongsPage'))
+const UserProfilePage = lazy(loadUserProfile)
+const ArtistPage = lazy(loadArtist)
+const ArtistSongsPage = lazy(loadArtistSongs)
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
-const SongsPage = lazy(() => import('./pages/SongsPage'))
-const DigPage = lazy(() => import('./pages/DigPage'))
-const SongDetailPage = lazy(() => import('./pages/SongDetailPage'))
-const AlbumDetailPage = lazy(() => import('./pages/AlbumDetailPage'))
-const ReviewDetailPage = lazy(() => import('./pages/ReviewDetailPage'))
-const ListsPage = lazy(() => import('./pages/ListsPage'))
-const ListDetailPage = lazy(() => import('./pages/ListDetailPage'))
-const ListEditorPage = lazy(() => import('./pages/ListEditorPage'))
-const RankingsPage = lazy(() => import('./pages/RankingsPage'))
-const NewReleasesPage = lazy(() => import('./pages/NewReleasesPage'))
-const ReviewsPage = lazy(() => import('./pages/ReviewsPage'))
-const MembersPage = lazy(() => import('./pages/MembersPage'))
-const ConcertsPage = lazy(() => import('./pages/ConcertsPage'))
-const ConcertDetailPage = lazy(() => import('./pages/ConcertDetailPage'))
+const SongsPage = lazy(loadSongs)
+const DigPage = lazy(loadDig)
+const SongDetailPage = lazy(loadSongDetail)
+const AlbumDetailPage = lazy(loadAlbumDetail)
+const ReviewDetailPage = lazy(loadReviewDetail)
+const ListsPage = lazy(loadLists)
+const ListDetailPage = lazy(loadListDetail)
+const ListEditorPage = lazy(loadListEditor)
+const RankingsPage = lazy(loadRankings)
+const NewReleasesPage = lazy(loadNewReleases)
+const ReviewsPage = lazy(loadReviews)
+const MembersPage = lazy(loadMembers)
+const ConcertsPage = lazy(loadConcerts)
+const ConcertDetailPage = lazy(loadConcertDetail)
 const SetlistDetailPage = lazy(() => import('./pages/SetlistDetailPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const TermsPage = lazy(() => import('./pages/TermsPage'))
