@@ -412,6 +412,27 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 동시 좋아요는 PostgreSQL 통합 테스트로 확인한다. 화면에서 몇 번 눌러 보는 것으로 대신하지 않는다.
 
+### 화면이 열리지 않을 때(없는 파일과 캐시)
+
+2026-12-22 배포 직후 모든 주소에서 '화면을 불러오지 못했습니다'가 나왔다. 새 `index.html`은 받았는데 새 첫 실행 파일이 아직
+퍼지지 않은 사이에 요청이 들어왔고, Pages가 그 자리에 `index.html`을 200으로 주면서 `/assets/*`의 1년 캐시까지 붙여
+Cloudflare 앞단에 HTML이 저장됐다.
+
+- `frontend/public/assets/404.html`과 `frontend/public/fonts/404.html`을 지우지 않는다. 이 파일이 있으면 그 폴더의 없는 파일은
+  404로 답하고, Pages가 우리 캐시를 떼고 `no-store`를 붙인다. `public/404.html`은 만들지 않는다. 화면 주소까지 404가 된다.
+- 배포 뒤 첫 실행 파일은 브라우저와 같은 조건으로 확인한다. Cloudflare는 `Origin` 헤더가 있는 요청을 따로 저장하므로
+  헤더 없이 부르면 정상으로 보일 수 있다. 결과는 `application/javascript`여야 한다.
+
+```bash
+U=https://wavespace.site
+F=$(curl -s $U/ | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1)
+curl -s -o /dev/null -H "Origin: $U" -H 'Accept-Encoding: br' -w '%{http_code} %{content_type}\n' "$U$F"
+```
+
+- `text/html`이 나오면 Cloudflare 대시보드의 `wavespace.site` → Caching → Configuration → **Purge Everything**으로 지운다.
+  대시보드의 주소 하나 지우기(Custom Purge)는 `Origin` 헤더로 저장된 사본을 지우지 못한다. DB와 R2 원본에는 영향이 없다.
+- 캐시를 지운 뒤에도 오류가 남은 브라우저는 오류 화면의 새로고침 단추나 Ctrl+Shift+R로 푼다. F5는 저장된 파일을 다시 쓴다.
+
 ### CSP 보고 단계와 차단 전환
 
 `frontend/public/_headers`의 CSP는 두 줄이다.
