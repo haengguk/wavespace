@@ -26,7 +26,7 @@ import useBodyStart from '../components/song/useBodyStart'
 import useRatingFilter from '../components/song/useRatingFilter'
 import useReviewsFocus from '../components/song/useReviewsFocus'
 import SongPostsCard from '../components/song/SongPostsCard'
-import SongVideo from '../components/song/SongVideo'
+import LinkedVideo from '../components/song/LinkedVideo'
 import AddToListDialog from '../components/lists/AddToListDialog'
 import ListenDialog from '../components/listens/ListenDialog'
 import RelatedLists from '../components/lists/RelatedLists'
@@ -284,8 +284,6 @@ export default function SongDetailPage() {
     }
 
     const userId = user?.id ?? null
-    const ytArtist = songInfo?.artistName || ''
-    const ytTrack = songInfo?.trackName || ''
 
     // 좋아요·나중에 듣기·내 평가는 곡을 먼저 그린 뒤 따로 조회. 회원이나 곡이 바뀌면 이전 값 비움
     const statusScope = `${userId ?? ''}:${itunesTrackId}`
@@ -383,27 +381,6 @@ export default function SongDetailPage() {
 
         return () => controller.abort()
     }, [resolvedSongId])
-
-    useEffect(() => {
-        if (!ytArtist || !ytTrack) return undefined
-        const controller = new AbortController()
-
-        const fetchYoutubeVideo = async () => {
-            try {
-                const queryTerm = `${ytArtist} ${ytTrack} official audio`
-                const res = await api.get(`/api/music/youtube-video?term=${encodeURIComponent(queryTerm)}`, { background: true, signal: controller.signal })
-                if (!controller.signal.aborted && res.data?.videoId) {
-                    setVideoId(res.data.videoId)
-                }
-            } catch (error) {
-                if (!isCanceled(error, controller.signal)) logError('Failed to fetch YouTube video ID', error)
-            }
-        }
-
-        fetchYoutubeVideo()
-
-        return () => controller.abort()
-    }, [ytArtist, ytTrack])
 
     const handleToggleLike = async () => {
         if (!user) {
@@ -1101,12 +1078,7 @@ export default function SongDetailPage() {
                             </section>
                         </div>
 
-                        {videoId && (
-                            <section className="mt-12 md:mt-14">
-                                <SectionHeader title="연결된 영상" />
-                                <SongVideo key={videoId} videoId={videoId} title={songInfo.trackName} />
-                            </section>
-                        )}
+                        <LinkedVideo artist={songInfo.artistName} title={songInfo.trackName} videoId={videoId} onFound={setVideoId} />
 
                         <RelatedLists key={resolvedSongId || 'none'} url={resolvedSongId ? `/api/songs/${resolvedSongId}/lists?size=3` : null} heading="이 곡이 담긴 리스트" className="mt-12 md:mt-14" />
                         <SongPostsCard songId={resolvedSongId} song={songInfo} className="mt-12 md:mt-14" />
