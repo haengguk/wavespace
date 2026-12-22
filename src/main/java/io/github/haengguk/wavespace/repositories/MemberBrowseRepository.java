@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // 회원 목록·이름 검색. 정렬과 이름 조건 조합마다 메서드를 늘리지 않도록 SQL 조각을 조립.
-// 조각은 모두 상수이고 사용자 입력은 매개변수로만 전달
+// 운영자는 회원으로 치지 않아 목록과 검색 모두에서 제외. 조각은 모두 상수이고 사용자 입력은 매개변수로만 전달
 @Repository
 public class MemberBrowseRepository {
 
@@ -46,13 +46,13 @@ public class MemberBrowseRepository {
     // 앞부분 일치는 idx_users_username_lower 사용. 이름이 짧을수록 입력과 가까움
     private static final String PREFIX_SQL = """
             SELECT u.id FROM users u
-            WHERE u.deleted_at IS NULL AND lower(u.username) LIKE :prefix ESCAPE '\\'
+            WHERE u.deleted_at IS NULL AND u.role = 'USER' AND lower(u.username) LIKE :prefix ESCAPE '\\'
             ORDER BY char_length(u.username), u.id
             """;
 
     private static final String CONTAINS_SQL = """
             SELECT u.id FROM users u
-            WHERE u.deleted_at IS NULL AND lower(u.username) LIKE :contains ESCAPE '\\'
+            WHERE u.deleted_at IS NULL AND u.role = 'USER' AND lower(u.username) LIKE :contains ESCAPE '\\'
               AND lower(u.username) NOT LIKE :prefix ESCAPE '\\'
             ORDER BY char_length(u.username), u.id
             """;
@@ -134,7 +134,7 @@ public class MemberBrowseRepository {
     }
 
     private static String whereClause(boolean active, String name) {
-        StringBuilder where = new StringBuilder(" WHERE u.deleted_at IS NULL");
+        StringBuilder where = new StringBuilder(" WHERE u.deleted_at IS NULL AND u.role = 'USER'");
         if (name != null) {
             where.append(NAME_CONTAINS);
         } else if (active) {
