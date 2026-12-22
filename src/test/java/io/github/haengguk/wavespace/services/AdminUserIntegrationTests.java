@@ -163,6 +163,8 @@ class AdminUserIntegrationTests {
 
     @Test
     void 아이디_검색은_정확_앞부분_포함_순이고_행마다_종류별_수가_붙는다() throws Exception {
+        jdbc.update("UPDATE users SET avatar_key = ? WHERE id = ?", "avatars/" + p + ".jpg", target);
+
         // 대문자 검색어도 소문자로 맞춰 찾음
         adminGet("/api/admin/users?q=" + p.toUpperCase())
                 .andExpect(status().isOk())
@@ -171,6 +173,8 @@ class AdminUserIntegrationTests {
                 .andExpect(jsonPath("$.items[1].id").value(prefix))
                 .andExpect(jsonPath("$.items[2].id").value(target))
                 .andExpect(jsonPath("$.items[2].username").value("a" + p))
+                .andExpect(jsonPath("$.items[2].avatarPath").value("avatars/" + p + ".jpg"))
+                .andExpect(jsonPath("$.items[0].avatarPath").value(nullValue()))
                 .andExpect(jsonPath("$.items[2].status").value("ACTIVE"))
                 .andExpect(jsonPath("$.items[2].role").value("USER"))
                 .andExpect(jsonPath("$.items[2].signupMethod").value("PASSWORD"))
@@ -243,7 +247,8 @@ class AdminUserIntegrationTests {
     @Test
     void 상태_조건은_탈퇴_정지_관리자를_가르고_지난_정지는_활동으로_본다() throws Exception {
         long withdrawn = user(p + "w", now.minusDays(4));
-        jdbc.update("UPDATE users SET deleted_at = ? WHERE id = ?", now, withdrawn);
+        jdbc.update("UPDATE users SET deleted_at = ?, avatar_key = ? WHERE id = ?", now, "avatars/" + p + "w.jpg",
+                withdrawn);
         long otherAdmin = user(p + "adm", now.minusDays(4));
         jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", otherAdmin);
         LocalDateTime until = now.plusDays(7);
@@ -257,6 +262,9 @@ class AdminUserIntegrationTests {
         assertThat(ids("q=" + p + "&status=WITHDRAWN")).containsExactly(withdrawn);
         assertThat(ids("q=" + p + "&status=ADMIN")).containsExactly(otherAdmin);
 
+        // 사진 파일을 지우기 전에 탈퇴했더라도 보이지 않음
+        adminGet("/api/admin/users?q=" + p + "&status=WITHDRAWN")
+                .andExpect(jsonPath("$.items[0].avatarPath").value(nullValue()));
         adminGet("/api/admin/users?q=" + p + "b&status=SUSPENDED")
                 .andExpect(jsonPath("$.items[0].status").value("SUSPENDED"))
                 .andExpect(jsonPath("$.items[0].suspendedUntil").value(json(until)));

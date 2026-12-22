@@ -33,7 +33,7 @@ function PeopleList({ title, people, emptyText }) {
                         {people.map((person) => (
                             <li key={person.id}>
                                 <Link to={`/admin/users/${person.id}`} className={ROW_LINK}>
-                                    <Avatar name={person.username} size={32} />
+                                    <Avatar name={person.username} path={person.avatarPath} size={32} />
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-title font-semibold text-mb-text">{person.username}</span>
                                         <span className="block text-sm text-mb-text-2">{person.sub}</span>

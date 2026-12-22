@@ -36,9 +36,10 @@ public record AdminStatsEngagementResponseDto(
             long returned) {
     }
 
-    public record ActiveMember(long id, String username, long activityCount) {
+    public record ActiveMember(long id, String username, String avatarPath, long activityCount) {
     }
 
-    public record RecentSignup(long id, String username, LocalDateTime createdAt, String signupMethod) {
+    public record RecentSignup(long id, String username, String avatarPath, LocalDateTime createdAt,
+            String signupMethod) {
     }
 }

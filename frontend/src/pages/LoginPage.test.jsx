@@ -165,7 +165,8 @@ describe('LoginPage', () => {
         })
 
         expect(screen.getByText('로그인하면 noonbit님을 팔로우할 수 있습니다.')).toBeInTheDocument()
-        expect(container.querySelector('[data-initial="N"]')).not.toBeNull()
+        // 사진이 없는 회원은 기본 그림
+        expect(container.querySelector('svg[viewBox="0 0 64 64"]')).not.toBeNull()
     })
 
     it('별점 없이 평가 단추로 왔으면 별점 없이 안내하고, 다른 일로 왔으면 안내 줄이 없음', () => {

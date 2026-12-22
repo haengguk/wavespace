@@ -20,10 +20,11 @@ public record AdminUserPageResponseDto(
     public record VisitWindow(LocalDate from, LocalDate to, LocalDate since) {
     }
 
-    // suspendedUntil은 지금 정지 중일 때만. 탈퇴 회원의 username은 deleted-{id}
+    // suspendedUntil은 지금 정지 중일 때만. 탈퇴 회원의 username은 deleted-{id}, avatarPath는 null
     public record Row(
             Long id,
             String username,
+            String avatarPath,
             UserRole role,
             AdminUserStatus status,
             LocalDateTime createdAt,
