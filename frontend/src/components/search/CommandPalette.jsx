@@ -2,14 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Clock, Disc3, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/authState'
+import { useArtistPhotos } from '../../hooks/useArtistPhotos'
 import useFeaturedSongs from '../../hooks/useFeaturedSongs'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../../utils/recentSearches'
 import { releaseTitle } from '../../utils/release'
 import { artistSubjectPath } from '../../utils/reviewSubject'
-import { searchFailureText, splitArtists } from '../../utils/searchResults'
+import { artistIdsByName, searchFailureText, splitArtists } from '../../utils/searchResults'
 import { titleKey } from '../../utils/songIdentity'
-import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, Tabs, tabPanelProps } from '../ui'
+import { Avatar, Button, CoverArt, DialogShell, ErrorNotice, Skeleton, SubjectArt, Tabs, tabPanelProps } from '../ui'
 import PaletteCloseButton from './PaletteCloseButton'
 import {
     PALETTE_ALL_PLACEHOLDER,
@@ -108,12 +109,12 @@ const bestOption = (option) => ({
     sub: [option.kind === 'album' ? '앨범' : '곡', option.sub].filter(Boolean).join(' · '),
 })
 
-const artistOption = (kind, name, itunesArtistId) => ({
+const artistOption = (kind, name, itunesArtistId, photos) => ({
     key: `a-${name}`,
     kind,
     to: artistSubjectPath(name, itunesArtistId),
     label: name,
-    lead: <Avatar name={name} size={40} />,
+    lead: <SubjectArt shape="round" name={name} photo={photos.get(itunesArtistId)} size={40} />,
 })
 
 // 리스트 카드의 커버 줄을 40px 안 2×2로 줄인 표지. 앨범 표지와 한눈에 구별됨
@@ -211,6 +212,9 @@ export default function CommandPalette({ onClose, seed = null }) {
     })
     // 지금 입력이 아니라 결과를 받은 검색어와 비교. 새 결과가 오기 전에 줄이 먼저 옮겨 다니지 않음
     const { match, others } = useMemo(() => splitArtists(resultQuery, artists, songs, namedArtist), [resultQuery, artists, songs, namedArtist])
+    const artistIds = useMemo(() => artistIdsByName(songs), [songs])
+    const matchId = match ? match.itunesArtistId ?? artistIds.get(match.name) : undefined
+    const photos = useArtistPhotos([matchId, ...others.map((name) => artistIds.get(name))])
     const best = useMemo(() => (match ? null : findBest(resultQuery, songs, albums)), [match, resultQuery, songs, albums])
 
     const music = scope.key === 'all' || scope.key === 'music'
@@ -258,10 +262,10 @@ export default function CommandPalette({ onClose, seed = null }) {
         }
         const limit = (kind) => scope.limits[kind] ?? 0
         return [
-            ...(match && limit('artist') > 0 ? [artistOption('match', match.name, match.itunesArtistId)] : []),
+            ...(match && limit('artist') > 0 ? [artistOption('match', match.name, matchId, photos)] : []),
             ...(best && music ? [bestOption(albums.includes(best) ? albumOption(best) : songOption(best))] : []),
             ...songs.filter((song) => song !== best).slice(0, limit('song')).map(songOption),
-            ...others.slice(0, limit('artist')).map((name) => artistOption('artist', name)),
+            ...others.slice(0, limit('artist')).map((name) => artistOption('artist', name, artistIds.get(name), photos)),
             ...(ready.has('albums') ? albums : []).filter((album) => album !== best).slice(0, limit('album')).map(albumOption),
             ...(ready.has('people') ? people : []).slice(0, limit('person')).map((member) => ({
                 key: `u-${member.id}`,
@@ -294,7 +298,7 @@ export default function CommandPalette({ onClose, seed = null }) {
                 lead: <Search className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />,
             }] : []),
         ]
-    }, [browsing, popularSongs, trimmed, recents, match, best, others, albums, songs, people, lists, ready, user, scope, music])
+    }, [browsing, popularSongs, trimmed, recents, match, matchId, best, others, artistIds, photos, albums, songs, people, lists, ready, user, scope, music])
 
     const found = trimmed !== '' && !stale
     const activeIndex = Math.max(0, options.findIndex((option) => option.key === activeKey))

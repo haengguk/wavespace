@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.ArtistPhotoResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistProfileResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistReviewRequestDto;
@@ -59,6 +60,12 @@ public class ArtistController {
     @GetMapping("/search")
     public List<ArtistSearchResponseDto> searchArtists(@RequestParam(value = "q", required = false) String query) {
         return artistSearchService.findByExactName(query);
+    }
+
+    @GetMapping("/photos")
+    public List<ArtistPhotoResponseDto> getArtistPhotos(
+            @RequestParam(value = "ids", defaultValue = "") List<Long> itunesArtistIds) {
+        return musicSearchService.getArtistPhotos(itunesArtistIds);
     }
 
     @GetMapping("/{artistName}/profile")

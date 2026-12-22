@@ -38,6 +38,8 @@ import io.github.haengguk.wavespace.controllers.NotificationController;
 import io.github.haengguk.wavespace.controllers.OgController;
 import io.github.haengguk.wavespace.controllers.PostCommentController;
 import io.github.haengguk.wavespace.controllers.PostController;
+import io.github.haengguk.wavespace.dto.ArtistImageDto;
+import io.github.haengguk.wavespace.dto.ArtistPhotoResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSetlistsResponseDto;
@@ -449,6 +451,20 @@ class SecurityAccessPolicyTests {
         mockMvc.perform(get("/api/artists/search").param("q", "아이유"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].itunesArtistId").value(409076743L));
+    }
+
+    @Test
+    void 비로그인_사용자도_아티스트_사진을_번호로_한꺼번에_조회할_수_있다() throws Exception {
+        when(musicSearchService.getArtistPhotos(List.of(1L, 2L))).thenReturn(List.of(
+                new ArtistPhotoResponseDto(1L, ArtistImageDto.fanart("https://assets.fanart.tv/fanart/a.jpg"))));
+
+        mockMvc.perform(get("/api/artists/photos").param("ids", "1,2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].itunesArtistId").value(1))
+                .andExpect(jsonPath("$[0].image.source").value("FANART"));
+        mockMvc.perform(get("/api/artists/photos")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/artists/photos").param("ids", "abc")).andExpect(status().isBadRequest());
     }
 
     @Test
