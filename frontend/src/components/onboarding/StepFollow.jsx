@@ -50,26 +50,27 @@ const WAYS = [
 function Way({ way }) {
     const Icon = way.icon
     return (
-        <li className="flex gap-4 border-b border-mb-border py-5 last:border-b-0">
-            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-mb-text" aria-hidden="true" />
+        <li className="flex gap-4 border-b border-mb-border py-5 last:border-b-0 lg:gap-6 lg:py-[clamp(18px,3.2dvh,30px)]">
+            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-mb-text lg:h-7 lg:w-7" aria-hidden="true" />
             <div className="min-w-0">
-                <p className="font-semibold text-mb-text">{way.title}</p>
-                <p className="mt-0.5 text-sm leading-relaxed text-mb-text-2">{way.text}</p>
+                <p className="font-semibold text-mb-text lg:text-section">{way.title}</p>
+                <p className="mt-0.5 text-sm leading-relaxed text-mb-text-2 lg:mt-1.5 lg:text-lead">{way.text}</p>
             </div>
         </li>
     )
 }
 
+// 1024px부터는 다른 단계처럼 작업 영역 폭을 다 쓰고 글자를 키움. 휴대폰 크기 그대로면 넓은 흰 바탕 가운데 작게 떠 읽기 어려움
 function NoSuggestions({ hasRated, onRateMore }) {
     return (
-        <section aria-labelledby="onboarding-no-people" className="max-w-[880px]">
-            <h2 id="onboarding-no-people" className="text-section font-bold text-mb-text">사람은 이렇게 만나게 됩니다</h2>
-            <ul className="mb-tile mt-4 px-5 sm:px-6">
+        <section aria-labelledby="onboarding-no-people" className="max-w-[880px] lg:max-w-none">
+            <h2 id="onboarding-no-people" className="text-section font-bold text-mb-text lg:text-headline">사람은 이렇게 만나게 됩니다</h2>
+            <ul className="mb-tile mt-4 px-5 sm:px-6 lg:mt-6 lg:px-8">
                 {WAYS.map((way) => <Way key={way.title} way={way} />)}
             </ul>
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 lg:mt-6">
                 <Button variant="secondary" onClick={onRateMore}>{hasRated ? '곡 더 평가하기' : '곡 평가하기'}</Button>
-                <p className="text-sm text-mb-text-2">바로 마치려면 아래 ‘건너뛰기’를 눌러 주세요.</p>
+                <p className="text-sm text-mb-text-2 lg:text-body">바로 마치려면 아래 ‘건너뛰기’를 눌러 주세요.</p>
             </div>
         </section>
     )
