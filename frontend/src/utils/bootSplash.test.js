@@ -166,6 +166,32 @@ describe('index.html 부팅 실패 안내', () => {
         expect(document.getElementById('boot-fail-text')).toBeEmptyDOMElement()
     })
 
+    it('새로고침 단추는 첫 파일들을 브라우저 저장분 대신 새로 받고, 받는 동안 다시 눌리지 않음', () => {
+        const fetchMock = vi.fn(() => new Promise(() => {}))
+        vi.stubGlobal('fetch', fetchMock)
+        mountShell()
+        document.body.insertAdjacentHTML('beforeend', `
+            <link rel="modulepreload" href="/assets/vendor-abc123.js">
+            <link rel="stylesheet" href="/assets/index-abc123.css">
+            <link rel="icon" href="/favicon.svg">`)
+        const entry = document.createElement('script')
+        entry.type = 'module'
+        entry.src = '/assets/index-abc123.js'
+        document.body.append(entry)
+        runInlineScript()
+        const reload = document.getElementById('boot-reload')
+
+        reload.click()
+
+        expect(reload).toBeDisabled()
+        expect(fetchMock.mock.calls.map(([url, options]) => [new URL(url).pathname, options]).sort()).toEqual([
+            ['/assets/index-abc123.css', { cache: 'reload' }],
+            ['/assets/index-abc123.js', { cache: 'reload' }],
+            ['/assets/vendor-abc123.js', { cache: 'reload' }],
+        ])
+        vi.unstubAllGlobals()
+    })
+
     it('스크립트를 끈 브라우저를 위한 안내를 시작 화면 안에 둠', () => {
         const noscript = indexDocument().querySelector('#boot-splash noscript')
         expect(noscript.textContent).toContain('JavaScript를 켜 주세요')

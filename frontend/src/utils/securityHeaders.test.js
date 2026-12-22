@@ -92,15 +92,23 @@ describe('Cloudflare Pages 보안 헤더', () => {
 
         expect(immutable).toEqual(['/fonts/*', '/assets/*'])
     })
+
+    // Pages는 404 응답에서 우리가 정한 캐시를 떼고 no-store를 붙임. 맨 위에 404.html을 두면 화면 주소까지 404가 됨
+    it('1년 캐시 폴더에는 404.html이 있어 없는 파일이 index.html로 저장되지 않고, 화면 주소는 그대로 index.html', () => {
+        for (const folder of ['fonts', 'assets']) {
+            expect(existsSync(resolve(cwd(), 'public', folder, '404.html'))).toBe(true)
+        }
+        expect(existsSync(resolve(cwd(), 'public/404.html'))).toBe(false)
+    })
 })
 
 describe('Pretendard 글꼴 조각', () => {
     const fontUrls = [...PRETENDARD_CSS.matchAll(/url\(([^)]+)\)/g)].map((match) => match[1])
 
-    it('/fonts/ 아래는 라이선스와 내용 해시 이름의 조각 폴더 하나뿐', () => {
+    it('/fonts/ 아래는 404 안내, 라이선스와 내용 해시 이름의 조각 폴더 하나뿐', () => {
         const entries = readdirSync(FONTS_DIR, { withFileTypes: true })
 
-        expect(entries.filter((entry) => entry.isFile()).map((entry) => entry.name)).toEqual(['Pretendard-LICENSE.txt'])
+        expect(entries.filter((entry) => entry.isFile()).map((entry) => entry.name).sort()).toEqual(['404.html', 'Pretendard-LICENSE.txt'])
         expect(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)).toEqual([expect.stringMatching(/^pretendard-[0-9a-f]{8}$/)])
     })
 
