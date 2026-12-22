@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApiData } from '../../hooks/useApiData'
+import { useArtistPhotos } from '../../hooks/useArtistPhotos'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
@@ -9,6 +10,7 @@ import CommandPalette from './CommandPalette'
 
 vi.mock('../../hooks/useSearchResults', () => ({ useSearchResults: vi.fn() }))
 vi.mock('../../hooks/useApiData', () => ({ useApiData: vi.fn() }))
+vi.mock('../../hooks/useArtistPhotos', () => ({ useArtistPhotos: vi.fn() }))
 
 const LOADED = { songs: false, albums: false, people: false, lists: false }
 const EMPTY = {
@@ -53,6 +55,8 @@ describe('CommandPalette', () => {
         useSearchResults.mockReturnValue(EMPTY)
         useApiData.mockReset()
         useApiData.mockReturnValue({ data: null, state: 'error' })
+        useArtistPhotos.mockReset()
+        useArtistPhotos.mockReturnValue(new Map())
     })
 
     it('입력하면 곡·아티스트·앨범·회원 묶음으로 보여 주고 회원 전체 보기 행을 둠', async () => {
@@ -273,6 +277,30 @@ describe('CommandPalette', () => {
 
         await events.keyboard('{Enter}')
         expect(`${getLocation().pathname}${getLocation().search}`).toBe('/artists/aespa?id=1540251304')
+    })
+
+    it('아티스트 줄은 곡에 적힌 번호로 사진을 받아 보이고, 사진이 없으면 첫 글자. 주소에도 같은 번호를 붙임', async () => {
+        useArtistPhotos.mockReturnValue(new Map([[7, { source: 'FANART', url: 'https://assets.fanart.tv/fanart/a.jpg' }], [8, null]]))
+        results({
+            query: 'aespa',
+            songs: [
+                { key: 's-1', to: '/songs/11', title: 'Supernova', artist: 'aespa', artistId: 7, cover: null },
+                { key: 's-2', to: '/songs/12', title: 'Kick It', artist: 'NCT', artistId: 8, cover: null },
+            ],
+            artists: ['aespa', 'NCT'],
+        })
+        const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
+        await events.type(input(), 'aespa')
+
+        expect(useArtistPhotos).toHaveBeenLastCalledWith([7, 8])
+        const match = screen.getByRole('option', { name: 'aespa' })
+        expect(match.querySelector('img')).toHaveAttribute('src', 'https://assets.fanart.tv/preview/a.jpg')
+        const other = screen.getByRole('option', { name: 'NCT' })
+        expect(other.querySelector('img')).toBeNull()
+        expect(other.querySelector('[data-initial="N"]')).not.toBeNull()
+
+        await events.keyboard('{Enter}')
+        expect(`${getLocation().pathname}${getLocation().search}`).toBe('/artists/aespa?id=7')
     })
 
     it('찾은 곡에 이름이 같은 아티스트가 있으면 별칭으로 찾은 다른 아티스트보다 먼저', async () => {

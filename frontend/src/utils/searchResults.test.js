@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeSongs, findLocalizedArtist, mergeSongs, needsArtistLookup, searchFailureText, toAlbums } from './searchResults'
+import { artistIdsByName, dedupeSongs, findLocalizedArtist, mergeSongs, needsArtistLookup, searchFailureText, toAlbums } from './searchResults'
 
 const internalSong = (id, title, artist, extra = {}) => ({ id, title, artist, reviewCount: 0, ...extra })
 const itunesTrack = (trackId, trackName, artistName) => ({ trackId, trackName, artistName })
@@ -139,6 +139,18 @@ describe('findLocalizedArtist', () => {
         expect(findLocalizedArtist('빈지노', [BEENZINO], [track('DPR LIVE', 12), track('Beenzino', 1)])).toBeNull()
         expect(findLocalizedArtist('빈지노', [], [track('Beenzino', 1)])).toBeNull()
         expect(findLocalizedArtist('빈지노', [BEENZINO], [])).toBeNull()
+    })
+})
+
+describe('artistIdsByName', () => {
+    it('서비스 곡과 iTunes 곡 모두에서 번호를 얻고, 같은 이름은 앞쪽 곡의 번호', () => {
+        const { songs } = mergeSongs('밤', [internalSong(1, '밤편지', 'IU', { itunesArtistId: 6, reviewCount: 2 })], [
+            { ...itunesTrack(10, '밤하늘', 'NCT'), artistId: 7 },
+            { ...itunesTrack(11, '밤바다', 'NCT'), artistId: 8 },
+            itunesTrack(12, '밤길', '번호 없음'),
+        ])
+
+        expect([...artistIdsByName(songs)]).toEqual([['IU', 6], ['NCT', 7]])
     })
 })
 

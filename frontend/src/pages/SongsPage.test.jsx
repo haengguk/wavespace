@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { clearArtistPhotos } from '../hooks/useArtistPhotos'
 import { renderWithProviders } from '../test/render'
 import { addRecentSearch, readRecentSearches } from '../utils/recentSearches'
 import SongsPage from './SongsPage'
@@ -33,6 +34,7 @@ const renderSongs = (route = '/songs') => renderWithProviders(<SongsPage />, { r
 describe('SongsPage', () => {
     beforeEach(() => {
         api.get.mockReset()
+        clearArtistPhotos()
     })
 
     it('검색이 실패하면 다시 시도로 같은 검색을 다시 보내 결과를 보임', async () => {
@@ -140,6 +142,22 @@ describe('SongsPage', () => {
         await events.click(screen.getByRole('tab', { name: '아티스트' }))
         expect(await screen.findByRole('heading', { name: '최근 평가된 아티스트' })).toBeInTheDocument()
         expect(await screen.findByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/artists/Radiohead?id=1')
+    })
+
+    it('아티스트 검색 결과는 사진을 붙이고 번호가 든 주소로 이음. 곡 검색에서는 사진을 묻지 않음', async () => {
+        mockApi({
+            '/api/artists/photos': () => Promise.resolve({ data: [{ itunesArtistId: 7, image: { source: 'FANART', url: 'https://assets.fanart.tv/fanart/a.jpg' } }] }),
+        })
+        const { events } = renderSongs('/songs?q=aespa')
+        await screen.findByRole('link', { name: 'Supernova' })
+        const photoCalls = () => api.get.mock.calls.filter(([url]) => url === '/api/artists/photos')
+        expect(photoCalls()).toHaveLength(0)
+
+        await events.click(screen.getByRole('tab', { name: '아티스트' }))
+        const link = await screen.findByRole('link', { name: 'aespa' })
+        expect(link).toHaveAttribute('href', '/artists/aespa?id=7')
+        await waitFor(() => expect(link.closest('li').querySelector('img')).toHaveAttribute('src', 'https://assets.fanart.tv/preview/a.jpg'))
+        expect(photoCalls()[0][1].params).toEqual({ ids: '7' })
     })
 
     it('햄버거 메뉴를 쓰는 폭에서는 제목 아래에 순위·새 앨범·리뷰·리스트·공연 바로가기를 두고, 검색 중에도 자리를 지킴', async () => {

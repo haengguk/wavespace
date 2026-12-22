@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services;
 
 import io.github.haengguk.wavespace.dto.ArtistInfoDto;
+import io.github.haengguk.wavespace.dto.ArtistPhotoResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistProfileResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
@@ -38,7 +39,7 @@ import java.util.stream.Collectors;
 public class MusicSearchService {
 
     private static final String CLEANED = "cleaned";
-    private static final int MAX_RATING_IDS = 100;
+    private static final int MAX_LOOKUP_IDS = 100;
 
     private final ItunesClient itunesClient;
     private final SongRepository songRepository;
@@ -131,8 +132,8 @@ public class MusicSearchService {
 
     // 브라우저가 iTunes에서 직접 받은 검색 결과에 붙일 리뷰 통계. 한 번에 받는 번호 수는 iTunes 검색 결과 수에 여유를 둔 값
     public MusicRatingsResponseDto getRatings(List<Long> trackIds, List<Long> collectionIds) {
-        if (trackIds.size() > MAX_RATING_IDS || collectionIds.size() > MAX_RATING_IDS) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "한 번에 " + MAX_RATING_IDS + "개까지 조회할 수 있습니다.");
+        if (trackIds.size() > MAX_LOOKUP_IDS || collectionIds.size() > MAX_LOOKUP_IDS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "한 번에 " + MAX_LOOKUP_IDS + "개까지 조회할 수 있습니다.");
         }
         List<Rating> songs = trackIds.isEmpty() ? List.of() : songRepository.findByItunesTrackIdIn(trackIds).stream()
                 .filter(song -> song.getReviewCount() > 0)
@@ -144,6 +145,20 @@ public class MusicSearchService {
                 .map(Rating::from)
                 .toList();
         return new MusicRatingsResponseDto(songs, albums);
+    }
+
+    // 검색 결과의 아티스트에 붙일 저장된 사진. 입력할 때마다 부르므로 iTunes 확인·사진 수집은 하지 않음
+    public List<ArtistPhotoResponseDto> getArtistPhotos(List<Long> itunesArtistIds) {
+        if (itunesArtistIds.size() > MAX_LOOKUP_IDS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "한 번에 " + MAX_LOOKUP_IDS + "개까지 조회할 수 있습니다.");
+        }
+        if (itunesArtistIds.isEmpty()) {
+            return List.of();
+        }
+        return artistRepository.findByItunesArtistIdIn(itunesArtistIds).stream()
+                .map(artist -> new ArtistPhotoResponseDto(artist.getItunesArtistId(), artistMedia.image(artist)))
+                .filter(photo -> photo.image() != null)
+                .toList();
     }
 
     // 저장된 앨범의 통계는 캐시된 결과가 아니라 복사본에만 채움. 앨범 id는 IN 쿼리 한 번으로 조회

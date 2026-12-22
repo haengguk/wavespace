@@ -255,20 +255,22 @@ public class AdminStatsRepository {
     }
 
     public List<ActiveMember> mostActiveMembers(LocalDateTime start, LocalDateTime end, int limit) {
-        return jdbc.query("SELECT u.id, u.username, COUNT(*) AS n FROM (" + ACTIVITY_ROWS + ") a "
+        return jdbc.query("SELECT u.id, u.username, u.avatar_key, COUNT(*) AS n FROM (" + ACTIVITY_ROWS + ") a "
                         + "JOIN users u ON u.id = a.user_id WHERE u.deleted_at IS NULL "
-                        + "GROUP BY u.id, u.username ORDER BY n DESC, u.id LIMIT :limit",
+                        + "GROUP BY u.id, u.username, u.avatar_key ORDER BY n DESC, u.id LIMIT :limit",
                 range(start, end).addValue("limit", limit),
-                (rs, rowNum) -> new ActiveMember(rs.getLong("id"), rs.getString("username"), rs.getLong("n")));
+                (rs, rowNum) -> new ActiveMember(rs.getLong("id"), rs.getString("username"),
+                        rs.getString("avatar_key"), rs.getLong("n")));
     }
 
     public List<RecentSignup> recentSignups(int limit) {
         return jdbc.query("""
-                SELECT id, username, created_at, signup_method FROM users
+                SELECT id, username, avatar_key, created_at, signup_method FROM users
                 WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT :limit
                 """, new MapSqlParameterSource("limit", limit),
                 (rs, rowNum) -> new RecentSignup(rs.getLong("id"), rs.getString("username"),
-                        rs.getTimestamp("created_at").toLocalDateTime(), rs.getString("signup_method")));
+                        rs.getString("avatar_key"), rs.getTimestamp("created_at").toLocalDateTime(),
+                        rs.getString("signup_method")));
     }
 
     public Map<LocalDate, Long> countSignupsByWeek(LocalDate fromWeek) {
@@ -337,10 +339,11 @@ public class AdminStatsRepository {
     public record HourCount(int isoDayOfWeek, int hour, long count) {
     }
 
-    public record ActiveMember(long id, String username, long activityCount) {
+    public record ActiveMember(long id, String username, String avatarKey, long activityCount) {
     }
 
-    public record RecentSignup(long id, String username, LocalDateTime createdAt, String signupMethod) {
+    public record RecentSignup(long id, String username, String avatarKey, LocalDateTime createdAt,
+            String signupMethod) {
     }
 
     public record CohortReturn(LocalDate cohort, int k, long returned) {

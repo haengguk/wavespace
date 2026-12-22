@@ -231,6 +231,7 @@ class AdminStatsIntegrationTests {
 
     @Test
     void 구성은_대상_평점_가입_경로_장르_깔때기_사람을_모은다() {
+        jdbc.update("UPDATE users SET avatar_key = 'avatars/stats-a.jpg' WHERE id = ?", a);
         AdminStatsEngagementResponseDto weekly = calculator.engagementAt(7, NOW);
 
         assertThat(weekly.reviewTargets()).extracting(KeyCount::key, KeyCount::count)
@@ -247,9 +248,10 @@ class AdminStatsIntegrationTests {
         assertThat(weekly.funnel()).extracting("signups", "verified", "onboarded", "rated", "followed",
                 "returnEligible", "returned").containsExactly(2L, 2L, 1L, 1L, 1L, 0L, 0L);
 
-        assertThat(weekly.activeMembers()).extracting("id", "activityCount")
-                .containsExactly(tuple(a, 3L), tuple(b, 2L), tuple(c, 1L));
-        assertThat(weekly.recentSignups()).extracting("id").startsWith(a, b, c);
+        assertThat(weekly.activeMembers()).extracting("id", "avatarPath", "activityCount")
+                .containsExactly(tuple(a, "avatars/stats-a.jpg", 3L), tuple(b, null, 2L), tuple(c, null, 1L));
+        assertThat(weekly.recentSignups()).extracting("id", "avatarPath")
+                .startsWith(tuple(a, "avatars/stats-a.jpg"), tuple(b, null), tuple(c, null));
 
         // 30일: 탈퇴한 d(카카오)도 가입으로 세고 인증까지 통과. c(12-09 가입)는 창이 끝났고 12-14에 다시 옴
         AdminStatsEngagementResponseDto monthly = calculator.engagementAt(30, NOW);

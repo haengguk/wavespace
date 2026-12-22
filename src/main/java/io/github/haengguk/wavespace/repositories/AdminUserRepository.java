@@ -62,7 +62,8 @@ public class AdminUserRepository {
     private static final String NAME_RANK = "CASE WHEN " + LOGIN_ID_EXACT + " THEN 0 ELSE " + UsernameMatch.RANK + " END";
 
     private static final String ROW_COLUMNS =
-            "u.id, u.username, u.role, u.created_at, u.signup_method, u.suspended_until, u.deleted_at";
+            "u.id, u.username, u.role, u.created_at, u.signup_method, u.suspended_until, u.deleted_at, "
+                    + "u.avatar_key";
 
     private final EntityManager entityManager;
 
@@ -84,7 +85,7 @@ public class AdminUserRepository {
     }
 
     public record UserRow(long id, String username, String role, LocalDateTime createdAt, String signupMethod,
-            LocalDateTime suspendedUntil, LocalDateTime deletedAt) {
+            LocalDateTime suspendedUntil, LocalDateTime deletedAt, String avatarKey) {
     }
 
     public record IdentityRow(String provider, LocalDateTime linkedAt, LocalDateTime lastLoginAt) {
@@ -132,7 +133,7 @@ public class AdminUserRepository {
         query.setMaxResults(pageable.getPageSize());
         List<UserRow> content = rows(query).stream()
                 .map(row -> new UserRow(longOf(row[0]), (String) row[1], (String) row[2], dateTimeOf(row[3]),
-                        (String) row[4], dateTimeOf(row[5]), dateTimeOf(row[6])))
+                        (String) row[4], dateTimeOf(row[5]), dateTimeOf(row[6]), (String) row[7]))
                 .toList();
 
         return PageableExecutionUtils.getPage(content, pageable, () -> {

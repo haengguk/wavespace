@@ -1,13 +1,17 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.ArtistImageDto;
+import io.github.haengguk.wavespace.dto.ArtistPhotoResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto;
 import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto.Rating;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.models.Album;
+import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.AlbumRepository;
+import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +40,10 @@ class MusicSearchServiceTests {
     private SongRepository songRepository;
     @Mock
     private AlbumRepository albumRepository;
+    @Mock
+    private ArtistRepository artistRepository;
+    @Mock
+    private ArtistMediaResolver artistMedia;
     @InjectMocks
     private MusicSearchService musicSearchService;
 
@@ -113,6 +121,30 @@ class MusicSearchServiceTests {
         assertThat(musicSearchService.getRatings(List.of(), List.of()))
                 .isEqualTo(new MusicRatingsResponseDto(List.of(), List.of()));
         verifyNoInteractions(songRepository, albumRepository);
+    }
+
+    @Test
+    void 아티스트_사진은_저장된_사진이_있는_아티스트만_돌려주고_iTunes에_묻지_않는다() {
+        Artist beenzino = new Artist(331767820L, "Beenzino");
+        Artist noPhoto = new Artist(2L, "사진 없음");
+        ArtistImageDto image = ArtistImageDto.fanart("https://assets.fanart.tv/fanart/a.jpg");
+        when(artistRepository.findByItunesArtistIdIn(List.of(331767820L, 2L, 3L)))
+                .thenReturn(List.of(beenzino, noPhoto));
+        when(artistMedia.image(beenzino)).thenReturn(image);
+        when(artistMedia.image(noPhoto)).thenReturn(null);
+
+        assertThat(musicSearchService.getArtistPhotos(List.of(331767820L, 2L, 3L)))
+                .containsExactly(new ArtistPhotoResponseDto(331767820L, image));
+        verifyNoInteractions(itunesClient);
+    }
+
+    @Test
+    void 아티스트_사진은_한_번에_100명까지만_받고_번호가_없으면_조회하지_않는다() {
+        List<Long> tooMany = LongStream.rangeClosed(1, 101).boxed().toList();
+
+        assertThatThrownBy(() -> musicSearchService.getArtistPhotos(tooMany)).isInstanceOf(BusinessException.class);
+        assertThat(musicSearchService.getArtistPhotos(List.of())).isEmpty();
+        verifyNoInteractions(artistRepository);
     }
 
     @Test

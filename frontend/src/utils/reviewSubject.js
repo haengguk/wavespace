@@ -18,7 +18,7 @@ export function reviewTargetPath(target) {
 }
 
 // 대상 종류(targetType)별 링크·제목·보조 줄·표지. 피드 항목(song 중첩)과 리뷰 응답(평면) 모두 받음.
-// imageShape는 표지 모양: square(곡·앨범 커버), round(아티스트 이니셜 원)
+// imageShape는 표지 모양: square(곡·앨범 커버), round(아티스트 사진 원)
 // artist는 곡·앨범의 아티스트 이름과 화면 주소. 보조 줄에서 아티스트만 따로 링크할 때 사용
 const SUBJECTS = {
     ALBUM: (review) => ({

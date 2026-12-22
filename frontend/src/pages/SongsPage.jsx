@@ -7,11 +7,12 @@ import GenreBrowser from '../components/song/GenreBrowser'
 import { genreLabel } from '../utils/genreLabel'
 import { artistSubjectPath } from '../utils/reviewSubject'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../utils/recentSearches'
-import { Avatar, Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, PageHead, SearchInput, SectionHeader, Shelf, ShelfSkeleton, SubjectArt, Tabs, tabPanelProps } from '../components/ui'
+import { Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, PageHead, SearchInput, SectionHeader, Shelf, ShelfSkeleton, SubjectArt, Tabs, tabPanelProps } from '../components/ui'
 import { ROW_LINE, ROW_LINK } from '../components/ui/rowClass'
 import { withObjectParticle } from '../utils/korean'
 import { logError } from '../utils/logError'
 import { isCanceled, useApiData } from '../hooks/useApiData'
+import { useArtistPhotos } from '../hooks/useArtistPhotos'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const TYPE_ITEMS = [
@@ -244,10 +245,13 @@ export default function SongsPage() {
     const error = settled && resultState.error
     const results = settled ? resultState.results : NO_RESULTS
     const artists = useMemo(() => {
-        const names = new Set()
-        results.forEach((track) => { if (track.artistName) names.add(track.artistName) })
-        return [...names]
+        const byName = new Map()
+        results.forEach(({ artistName, artistId }) => {
+            if (artistName && !byName.get(artistName)) byName.set(artistName, artistId ?? null)
+        })
+        return [...byName].map(([name, itunesArtistId]) => ({ name, itunesArtistId }))
     }, [results])
+    const artistPhotos = useArtistPhotos(type === 'artist' ? artists.map((artist) => artist.itunesArtistId) : [])
     const visibleItems = results.slice(0, visibleLimit)
     const total = type === 'artist' ? artists.length : results.length
     const meta = SEARCH_META[type] ?? SEARCH_META.song
@@ -311,10 +315,10 @@ export default function SongsPage() {
                     />
                 ) : type === 'artist' ? (
                     <ul className="max-w-[760px]" onClick={handleResultClick}>
-                        {artists.map((name) => (
+                        {artists.map(({ name, itunesArtistId }) => (
                             <li key={name} className={`${ROW_LINE} flex min-h-[68px] items-center gap-3.5`}>
-                                <Avatar name={name} size={44} />
-                                <Link to={`/artists/${encodeURIComponent(name)}`} className={`min-w-0 truncate font-semibold text-mb-text ${ROW_LINK}`}>{name}</Link>
+                                <SubjectArt shape="round" name={name} photo={artistPhotos.get(itunesArtistId)} size={44} />
+                                <Link to={artistSubjectPath(name, itunesArtistId)} className={`min-w-0 truncate font-semibold text-mb-text ${ROW_LINK}`}>{name}</Link>
                             </li>
                         ))}
                     </ul>

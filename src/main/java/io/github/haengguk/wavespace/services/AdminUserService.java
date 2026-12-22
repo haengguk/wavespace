@@ -129,6 +129,7 @@ public class AdminUserService {
                     return new AdminUserPageResponseDto.Row(
                             row.id(),
                             row.username(),
+                            status == AdminUserStatus.WITHDRAWN ? null : row.avatarKey(),
                             UserRole.valueOf(row.role()),
                             status,
                             row.createdAt(),

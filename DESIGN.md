@@ -247,7 +247,7 @@ components:
 <!-- impeccable:design-map -->
 Name: Wavespace
 Status: 실제 코드 기준(2026-12-14 갱신, `feat/redesign`). 2026-12-11 목표 체계로 먼저 쓰고 구현하며 고쳐 온 문서를 배포될 코드에 맞춤. 목표와 달라 실제를 따른 곳은 docs/plan/30-fe-redesign-cover-head.md(로컬) 14장 결정 기록
-Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 아바타 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*`, 관리 콘솔 전용 값 `.mb-admin-theme` (+ more in the sidecar)
+Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 사진 없는 회원의 기본 그림 `--mb-avatar-empty`(`#e8e8ed` / 사람 `#8e8e93`), 사진 없는 아티스트의 첫 글자 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*`, 관리 콘솔 전용 값 `.mb-admin-theme` (+ more in the sidecar)
 Fonts: Pretendard Variable (display-xl, display, headline-sm, avg, stat, lead, title, body, label, meta)
 Spacing: xs 8px, sm 12px, md 16px, lg 24px, gutter 40px, section 56px
 Radius: thumb 6px, cover 10px, row 10px, tooltip 8px, segment 8px, segment-track 10px, field 12px, dialog 16px, tile 18px, pill 9999px
@@ -260,7 +260,8 @@ Rules:
 - The Head Button Rule. 머리 안 주 버튼(리뷰 쓰기 등)도 커버 색이 아니라 검정이다. 어두운 머리 위에서만 흰 바탕 + 검정 글자로 자동 반전한다.
 - The Achromatic Fallback Rule. 채도가 낮은 커버(OKLCH `C < 0.035`)는 색을 입히지 않는다. 밝으면 연회색 `#f3f4f6`, 어두우면 딥 차콜 `#18181b`. 추출 실패는 연회색. 홈은 옆에 보이는 다음 디깅 곡(이번 주를 다 들었으면 내 취향 디깅의 곡) → 추천 곡(또는 인기 곡) 첫 곡 → `#18181b` 순서.
 - The Tile Rule. 바탕은 순백, 카드는 `#f5f5f7` 회색 채움 타일(반경 18, 경계·그림자 없음). 1px `#e8e8ed` 선은 줄 목록에만 쓴다. 관리 콘솔은 The Admin Console Rule, 커뮤니티는 The Community Thread Rule을 따른다.
-- The Community Thread Rule. 커뮤니티 피드와 글 상세(`/community`, `/board/:id`)는 대화처럼 촘촘히 읽히는 것이 우선이라 The Tile Rule과 테두리 금지의 예외다(2026-12-18 사용자 결정). 순백 바탕에 회색 면을 쓰지 않고 1px `#e8e8ed` 선으로만 나눈다: 작성칸·댓글 입력은 아래 선, 첨부 곡은 1px 선을 두른 흰 카드, 선 단추(`Button variant="outline"`, '팔로잉'·'곡 첨부')는 1px `#d4d4d8`. 올리기·글쓰기·팔로우·첨부 곡 재생·댓글 등록은 처음부터 검정이고, 비어 있어도 끄지 않고 빈 칸으로 초점을 보낸다. 피드의 제목은 본문과 같은 15px, 상세의 제목은 20px이다. 공지는 작성칸과 글 목록 사이의 한 줄 목록(최대 3줄, '공지' 14px/700 + 제목 15px + 댓글 수)이고, 면·배지·강조색 없이 묶음 아래 선 하나로만 나눈다. 반응 줄과 댓글(`DetailReactions`·`CommentSection`)은 리뷰·리스트 상세도 같은 모양이다. 그 밖의 다른 화면은 첨부 곡·재생 단추·팔로우·타일 모두 회색 그대로 둔다.
+- The Community Thread Rule. 커뮤니티 피드와 글 상세(`/community`, `/board/:id`)는 대화처럼 촘촘히 읽히는 것이 우선이라 The Tile Rule과 테두리 금지의 예외다(2026-12-18 사용자 결정). 순백 바탕에 회색 면을 쓰지 않고 1px `#e8e8ed` 선으로만 나눈다: 작성칸·댓글 입력은 아래 선, 첨부 곡은 1px 선을 두른 흰 카드, 선 단추(`Button variant="outline"`, '팔로잉'·'곡 첨부')는 1px `#d4d4d8`. 올리기·글쓰기·팔로우·첨부 곡 재생·댓글 등록은 처음부터 검정이고, 비어 있어도 끄지 않고 빈 칸으로 초점을 보낸다. 피드의 제목은 본문과 같은 15px, 상세의 제목은 20px이다. 공지는 작성칸과 글 목록 사이의 한 줄 목록(최대 3줄, 아바타 칸 36px에 검정 확성기 20px + '공지' 14px/700 + 제목 15px + 댓글 수)이고, 면·배지·강조색 없이 묶음 아래 선 하나로만 나눈다. 반응 줄과 댓글(`DetailReactions`·`CommentSection`)은 리뷰·리스트 상세도 같은 모양이다. 그 밖의 다른 화면은 첨부 곡·재생 단추·팔로우·타일 모두 회색 그대로 둔다.
+- The Default Avatar Rule. 사진을 올리지 않은 회원은 어디서나 같은 회색 기본 그림이다(2026-12-22 사용자 결정). 이름 첫 글자나 회원별 색으로 구별하지 않고, 옆에 적힌 이름이 그 일을 맡는다. 아티스트는 사진을 먼저 쓰고, 없을 때만 이름 첫 글자 원을 쓴다(사람 그림은 밴드와 맞지 않고 회원처럼 보임).
 - The Labeled Icon Rule. 글자 없는 둥근 아이콘 버튼은 `aria-label`과 같은 문구의 hover·초점 툴팁을 반드시 단다. 상세 머리의 둥근 단추는 휴대폰에서 원 아래 짧은 이름을 함께 보인다.
 - The Plain Label Rule. 라벨·탭·상태 글자는 보통의 한국어 문장 표기로 쓴다.
 - The Formal Tone Rule. 화면의 안내·오류·상태 문구는 합쇼체(`~습니다`/`~입니다`)로 통일한다.

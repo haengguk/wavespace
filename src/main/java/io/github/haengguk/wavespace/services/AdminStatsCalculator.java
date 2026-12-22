@@ -203,11 +203,12 @@ public class AdminStatsCalculator {
                 counted.followed(), counted.returnEligible(), counted.returned());
 
         List<ActiveMember> active = statsRepository.mostActiveMembers(period.start(), period.end(), PEOPLE).stream()
-                .map(member -> new ActiveMember(member.id(), member.username(), member.activityCount()))
+                .map(member -> new ActiveMember(member.id(), member.username(), member.avatarKey(),
+                        member.activityCount()))
                 .toList();
         List<RecentSignup> recent = statsRepository.recentSignups(PEOPLE).stream()
-                .map(signup -> new RecentSignup(signup.id(), signup.username(), signup.createdAt(),
-                        signup.signupMethod()))
+                .map(signup -> new RecentSignup(signup.id(), signup.username(), signup.avatarKey(),
+                        signup.createdAt(), signup.signupMethod()))
                 .toList();
 
         return new AdminStatsEngagementResponseDto(generatedAt(now), range(period), reviewTargets, ratings,

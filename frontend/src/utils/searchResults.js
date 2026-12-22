@@ -10,6 +10,7 @@ const fromInternal = (song) => ({
     cover: song.imageUrl,
     title: song.title,
     artist: song.artist,
+    artistId: song.itunesArtistId ?? null,
     reviewCount: song.reviewCount ?? 0,
     raw: song,
 })
@@ -24,6 +25,7 @@ const fromItunes = (track) => {
         cover: track.artworkUrl100,
         title: track.trackName,
         artist: track.artistName,
+        artistId: track.artistId ?? null,
         raw: track,
     }
 }
@@ -129,6 +131,15 @@ export function splitArtists(query, artists, songs, named) {
     const found = key === '' ? undefined : [...artists, ...songs.map((song) => song.artist)].find((name) => titleKey(name) === key)
     const match = found ? { name: found } : named ?? null
     return { match, others: match ? artists.filter((name) => titleKey(name) !== titleKey(match.name)) : artists }
+}
+
+// 아티스트 이름 → iTunes 번호. 사진과 화면 주소가 같은 사람을 가리키도록 번호로 이음. 같은 이름이 여럿이면 앞쪽 곡
+export function artistIdsByName(songs) {
+    const ids = new Map()
+    songs.forEach(({ artist, artistId }) => {
+        if (artist && artistId && !ids.has(artist)) ids.set(artist, artistId)
+    })
+    return ids
 }
 
 // iTunes 곡·앨범 검색만 실패하면 원래 없는 것처럼 보이므로 따로 알릴 문구. 서비스 곡이라도 나왔으면 '일부 곡'
