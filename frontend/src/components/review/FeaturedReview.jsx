@@ -12,7 +12,7 @@ import { reviewSubject } from '../../utils/reviewSubject'
 import { authorName } from '../../utils/userName'
 import ReactionRow from '../content/ReactionRow'
 import CoverHead from '../layout/CoverHead'
-import { Avatar, Button, RatingLine, Skeleton, SubjectArt, SubjectSubline, UserLink } from '../ui'
+import { Avatar, Button, OperatorBadge, RatingLine, Skeleton, SubjectArt, SubjectSubline, UserLink } from '../ui'
 import HeadPreviewButton from './HeadPreviewButton'
 
 const SHELL = 'mx-auto max-w-[1200px] px-5 pb-7 pt-5 md:px-10 md:pb-12 md:pt-8'
@@ -108,11 +108,12 @@ export default function FeaturedReview({ review, now }) {
                         <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 md:mt-7">
                             <div className="flex min-w-0 items-center gap-2 text-sm text-mb-text-2 md:gap-2.5 md:text-body">
                                 <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
-                                    <Avatar name={name} path={review.avatarPath} size={compact ? 28 : 32} />
+                                    <Avatar name={name} path={review.avatarPath} operator={review.operator} size={compact ? 28 : 32} />
                                 </UserLink>
                                 <span className="mb-hit-box min-w-0 truncate">
                                     <UserLink userId={review.userId} username={review.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
                                 </span>
+                                {review.operator && <OperatorBadge />}
                                 <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)} className="shrink-0">{formatRelativeTime(review.createdAt, now)}</time>
                                 <ReactionRow
                                     url={reviewUrl}

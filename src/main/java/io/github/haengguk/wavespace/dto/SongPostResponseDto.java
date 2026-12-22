@@ -18,6 +18,7 @@ public class SongPostResponseDto {
     private Long userId;
     private String username;
     private String avatarPath;
+    private boolean operator;
 
     public static SongPostResponseDto from(Post post) {
         SongPostResponseDto dto = new SongPostResponseDto();
@@ -28,6 +29,7 @@ public class SongPostResponseDto {
             dto.setUserId(post.getUser().getId());
             dto.setUsername(post.getUser().getDisplayName());
             dto.setAvatarPath(post.getUser().getAvatarPath());
+            dto.setOperator(post.getUser().isOperator());
         }
         return dto;
     }

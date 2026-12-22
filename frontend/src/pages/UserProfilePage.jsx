@@ -21,7 +21,7 @@ import TasteMatch from '../components/profile/TasteMatch'
 import useProfilePicks from '../components/profile/useProfilePicks'
 import useProfileTab from '../components/profile/useProfileTab'
 import { useTasteMatch } from '../components/profile/useTasteMatch'
-import { Button, EmptyState, ErrorNotice, Tabs, tabPanelProps } from '../components/ui'
+import { Button, EmptyState, ErrorNotice, SectionHeader, Tabs, tabPanelProps } from '../components/ui'
 import { logError } from '../utils/logError'
 import { patchCachedUserSummary } from '../utils/userSummary'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
@@ -41,6 +41,35 @@ const TAB_ITEMS = [
 export default function UserProfilePage() {
     const { userId } = useParams()
     return <UserProfileView key={userId} userId={userId} />
+}
+
+// 운영자는 회원처럼 취향을 나누는 계정이 아니라 소개와 쓴 글만 보임. 팔로우·취향 일치·평가·들은 기록 없음
+function OperatorProfile({ userId, profile, cover }) {
+    const posts = usePagedList(`/api/users/${userId}/posts`)
+    const empty = posts.items.length === 0
+    return (
+        <>
+            <ProfileHeader cover={cover} username={profile.username} avatarPath={profile.avatarPath} operator bio={profile.bio} />
+            <section className={`${PROFILE_CONTAINER} pb-8 pt-8 md:pb-16 md:pt-10`}>
+                <SectionHeader small title={`게시글 ${profile.postCount}`} />
+                {posts.error && (
+                    <div className="mt-4 flex items-center gap-2">
+                        <ErrorNotice>목록을 불러오지 못했습니다.</ErrorNotice>
+                        <Button variant="ghost" className="h-11 px-3" onClick={empty ? posts.reload : posts.loadMore}>다시 시도</Button>
+                    </div>
+                )}
+                {(!empty || !(posts.loading || posts.error)) && (
+                    <PostRows posts={posts.items} empty={<EmptyState className="mt-4" title="작성한 게시글이 없습니다" />} />
+                )}
+                {posts.loading && <RowTabSkeleton count={empty ? undefined : 1} />}
+                {!posts.loading && !posts.last && !posts.error && (
+                    <div className="mt-6 flex justify-center">
+                        <Button variant="secondary" onClick={posts.loadMore}>더 보기</Button>
+                    </div>
+                )}
+            </section>
+        </>
+    )
 }
 
 function UserProfileView({ userId }) {
@@ -103,6 +132,8 @@ function UserProfileView({ userId }) {
     if (user?.username === profile.username) {
         return <Navigate to="/profile" replace />
     }
+
+    if (profile.operator) return <OperatorProfile userId={userId} profile={profile} cover={picks.cover} />
 
     const stats = [
         { key: 'ratings', label: '평가', value: profile.reviewCount, to: `/users/${userId}/history` },

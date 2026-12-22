@@ -37,6 +37,16 @@ describe('Avatar', () => {
         expect(container.firstChild.className).toBe(container.lastChild.className)
     })
 
+    it('운영자는 사진이 없으면 로고, 올린 사진이 있으면 그 사진', () => {
+        const { container, rerender } = render(<Avatar name="wavespace" operator />)
+
+        expect(container.querySelector('[data-operator-logo]')).not.toBeNull()
+        expect(container.querySelector('img')).toBeNull()
+
+        rerender(<Avatar name="wavespace" operator path="avatars/1/a.jpg" />)
+        expect(container.querySelector('img')).toHaveAttribute('src', 'https://media.test/avatars/1/a.jpg')
+    })
+
     it('monogram을 켜면 이름 해시 색의 첫 글자를 그리고 DOM 텍스트는 오염시키지 않음', () => {
         const { container } = render(<Avatar monogram name="wave" />)
         const root = container.firstChild

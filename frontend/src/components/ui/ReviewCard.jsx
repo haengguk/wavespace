@@ -7,6 +7,7 @@ import { DeleteConfirm } from '../content/OwnerActions'
 import { REACTION_QUIET } from '../content/reactionClass'
 import ReportDialog from '../content/ReportDialog'
 import Avatar from './Avatar'
+import OperatorBadge from './OperatorBadge'
 import ErrorNotice from './ErrorNotice'
 import ExpandableComment from './ExpandableComment'
 import OverflowMenu from './OverflowMenu'
@@ -85,13 +86,14 @@ export default function ReviewCard({ review, isOwner = false, mine = false, busy
 
                 <div className="flex items-center gap-2 border-t border-mb-border pt-3">
                     <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
-                        <Avatar name={authorName(review.username)} path={review.avatarPath} size={24} />
+                        <Avatar name={authorName(review.username)} path={review.avatarPath} operator={review.operator} size={24} />
                     </UserLink>
                     <span className="mb-hit-box min-w-0 truncate text-sm">
                         <UserLink userId={review.userId} username={review.username} className="mb-hit font-semibold text-mb-text hover:underline">
                             {authorName(review.username)}
                         </UserLink>
                     </span>
+                    {review.operator && <OperatorBadge />}
                     {mine && <span className="shrink-0 rounded-full bg-mb-accent px-2 py-0.5 text-xs font-semibold text-mb-accent-ink">내 리뷰</span>}
                     {/* 숫자가 카드 오른쪽 여백 선에 맞도록 단추 안쪽 여백만큼 밀어냄 */}
                     <div className="-mr-2.5 ml-auto flex shrink-0 items-center">

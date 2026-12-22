@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { loadUserSummary, patchCachedUserSummary, readCachedUserSummary } from '../../utils/userSummary'
 import FollowButton from '../follow/FollowButton'
 import Avatar from './Avatar'
+import OperatorBadge from './OperatorBadge'
 import Skeleton from './Skeleton'
 
 const GAP = 8
@@ -69,14 +70,19 @@ export default function UserPreview({ anchorRef, userId, username, to, onPointer
             className="mb-preview fixed left-0 top-0 z-[55] w-[280px] mb-float p-4"
         >
             <div className="flex items-center gap-3">
-                <Avatar name={username} path={summary?.avatarPath} size={40} />
+                <Avatar name={username} path={summary?.avatarPath} operator={summary?.operator} size={40} />
                 <div className="min-w-0">
-                    <p className="truncate font-semibold text-mb-text">{username}</p>
+                    <p className="flex items-center gap-1.5">
+                        <span className="min-w-0 truncate font-semibold text-mb-text">{username}</span>
+                        {summary?.operator && <OperatorBadge />}
+                    </p>
                     {bio && <p className="truncate text-sm text-mb-text-2">{bio}</p>}
                 </div>
             </div>
             <p className="mt-3 flex h-5 items-center text-sm text-mb-text-2">
-                {summary ? (
+                {summary?.operator ? (
+                    <>글 {summary.postCount}</>
+                ) : summary ? (
                     <>리뷰 {summary.reviewCount} · 글 {summary.postCount} · 팔로워 {summary.followerCount}</>
                 ) : failed ? (
                     '활동 정보를 불러오지 못했습니다.'
@@ -88,7 +94,7 @@ export default function UserPreview({ anchorRef, userId, username, to, onPointer
                 <Link to={to} tabIndex={-1} className="rounded text-sm font-semibold text-mb-accent-text hover:underline">
                     프로필 보기
                 </Link>
-                {summary && (
+                {summary && !summary.operator && (
                     <FollowButton
                         userId={userId}
                         username={username}

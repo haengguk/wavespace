@@ -25,6 +25,7 @@ import useProfileTab from '../components/profile/useProfileTab'
 import { Button, CoverAction, CoverCard, EmptyState, ErrorNotice, Tabs, tabPanelProps } from '../components/ui'
 import { fadeItem, slideItems } from '../utils/listMotion'
 import { logError } from '../utils/logError'
+import { isOperator } from '../utils/userName'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { hasReviewText } from '../utils/reviewText'
 import { isCanceled } from '../hooks/useApiData'
@@ -299,13 +300,14 @@ function MyProfile() {
                 cover={picks.cover}
                 username={userInfo.username}
                 avatarPath={userInfo.avatarPath}
+                operator={isOperator(user)}
                 onAvatarChanged={(avatarPath) => setUserInfo((current) => ({ ...current, avatarPath }))}
                 bio={userInfo.bio}
                 stats={stats}
                 settings={settings}
             />
             <ProfileBody
-                banner={(
+                banner={!isOperator(user) && (
                     <EmailVerifyBanner
                         email={userInfo.email}
                         verified={userInfo.emailVerified}

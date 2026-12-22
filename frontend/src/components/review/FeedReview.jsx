@@ -12,7 +12,7 @@ import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
-import { Avatar, ErrorNotice, ExpandableComment, OverflowMenu, RatingLine, UserLink } from '../ui'
+import { Avatar, ErrorNotice, ExpandableComment, OperatorBadge, OverflowMenu, RatingLine, UserLink } from '../ui'
 import SubjectRow from './SubjectRow'
 
 // 리뷰 한 줄: 작성자 줄 → 곡·앨범·아티스트 행(별점 포함) → 리뷰 제목·본문 → 반응. 모두 같은 왼쪽 선에서 시작하고 구분선은 FeedList가 맡음.
@@ -56,7 +56,7 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
                 <div className="flex h-7 items-center gap-2">
                     {showAuthor && (
                         <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full">
-                            <Avatar name={authorName(review.username)} path={review.avatarPath} size={28} />
+                            <Avatar name={authorName(review.username)} path={review.avatarPath} operator={review.operator} size={28} />
                         </UserLink>
                     )}
                     <div className="flex min-w-0 flex-1 items-center gap-x-1.5 text-sm text-mb-text-2">
@@ -67,6 +67,7 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
                                 </UserLink>
                             </span>
                         )}
+                        {showAuthor && review.operator && <OperatorBadge />}
                         {mine && <span className="shrink-0 rounded-full bg-mb-accent px-2 py-0.5 text-xs font-semibold text-mb-accent-ink">내 리뷰</span>}
                         {written && (
                             <>

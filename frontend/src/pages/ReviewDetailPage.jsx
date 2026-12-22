@@ -16,7 +16,7 @@ import { previewTargetOfItem } from '../components/lists/listItemUtils'
 import HeadPreviewButton from '../components/review/HeadPreviewButton'
 import ReviewSideLists from '../components/review/ReviewSideLists'
 import DetailCoverHead from '../components/song/DetailCoverHead'
-import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
+import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OperatorBadge, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useLikes from '../hooks/useLikes'
 import { rememberChange } from '../hooks/useListSnapshot'
@@ -281,11 +281,12 @@ function ReviewDetailView({ reviewId }) {
 
                             <div className={`flex items-center gap-3 mt-6 ${review.headline ? 'border-b border-mb-border pb-5' : ''}`}>
                                 <UserLink decorative userId={author?.id} username={author?.username} className="shrink-0 rounded-full">
-                                    <Avatar name={authorName} path={author?.avatarPath} size={40} />
+                                    <Avatar name={authorName} path={author?.avatarPath} operator={author?.operator} size={40} />
                                 </UserLink>
                                 <div className="min-w-0 flex-1">
                                     <p className="text-body leading-snug [overflow-wrap:anywhere]">
                                         <UserLink userId={author?.id} username={author?.username} className="mb-hit font-semibold text-mb-text hover:underline">{authorName}</UserLink>
+                                        {author?.operator && <OperatorBadge className="ml-1.5" />}
                                     </p>
                                     <p className="mt-0.5 text-sm text-mb-text-2">
                                         <time dateTime={review.createdAt}>{formatDate(review.createdAt)}</time>
@@ -293,7 +294,7 @@ function ReviewDetailView({ reviewId }) {
                                     </p>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1">
-                                    {author && author.username !== WITHDRAWN_NAME && (
+                                    {author && !author.operator && author.username !== WITHDRAWN_NAME && (
                                         <FollowButton
                                             userId={author.id}
                                             username={author.username}

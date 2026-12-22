@@ -7,7 +7,7 @@ import UsernameChangeDialog from './UsernameChangeDialog'
 const AVATAR_SIZE = 64
 
 // 프로필 칸 맨 위 줄. 왼쪽은 사진·사용자 이름·아이디, 오른쪽 끝은 이름 변경·사진 변경 보조 단추. 상자 없이 흰 바탕
-export default function ProfileBanner({ username, loginId, avatarPath, usernameChangeableAt, onAvatarChanged, onUsernameChanged }) {
+export default function ProfileBanner({ username, loginId, avatarPath, operator = false, usernameChangeableAt, onAvatarChanged, onUsernameChanged }) {
     const change = useAvatarChange({ avatarPath, onChanged: onAvatarChanged })
     const [renaming, setRenaming] = useState(false)
     // 화면을 연 시각 기준. 머무는 동안 변경 가능 시각이 지나도 서버가 최종 판단
@@ -18,7 +18,7 @@ export default function ProfileBanner({ username, loginId, avatarPath, usernameC
         <div>
             <div className="flex items-center gap-4">
                 <div className="flex min-w-0 flex-1 items-center gap-4">
-                    <Avatar name={username} path={avatarPath} size={AVATAR_SIZE} />
+                    <Avatar name={username} path={avatarPath} operator={operator} size={AVATAR_SIZE} />
                     <div className="min-w-0">
                         <p className="truncate text-lg font-bold leading-snug text-mb-text">{username}</p>
                         <p className="mt-0.5 truncate text-sm text-mb-text-2">{loginId ? `아이디 ${loginId}` : '소셜 로그인 계정'}</p>

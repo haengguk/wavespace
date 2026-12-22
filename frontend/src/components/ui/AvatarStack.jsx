@@ -48,7 +48,7 @@ export default function AvatarStack({ reviewsUrl, refreshKey, className = '' }) 
     return (
         <div className={`flex items-center gap-2 text-sm text-mb-text-2 ${className}`}>
             <UserLink decorative userId={person.userId} username={person.username} className="shrink-0 rounded-full">
-                <Avatar name={person.username} path={person.avatarPath} size={24} />
+                <Avatar name={person.username} path={person.avatarPath} operator={person.operator} size={24} />
             </UserLink>
             {/* 좁은 화면은 한 줄로 두고 긴 이름만 말줄임. md부터는 평균 아래 200px 칸이라 이름 자리가 남지 않으므로 어절 단위로 줄바꿈 */}
             <div className="flex min-w-0 md:block md:break-keep md:[overflow-wrap:anywhere]">

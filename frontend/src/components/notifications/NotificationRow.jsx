@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Avatar, SubjectArt } from '../ui'
+import { Avatar, OperatorBadge, SubjectArt } from '../ui'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 
@@ -30,7 +30,7 @@ function Strong({ children }) {
 
 function Sentence({ item }) {
     const { type, actor, target } = item
-    const name = <Strong>{actor.username}</Strong>
+    const name = <><Strong>{actor.username}</Strong>{actor.operator && <> <OperatorBadge /> </>}</>
     if (type === 'FOLLOW') return <>{name}님이 회원님을 팔로우했습니다</>
     if (type === 'REVIEW_COMMENT') {
         return <>{name}님이 회원님의 <Strong>&lsquo;{target.title}&rsquo;</Strong> 리뷰에 댓글을 남겼습니다</>
@@ -49,7 +49,7 @@ export default function NotificationRow({ item, now }) {
 
     const content = (
         <>
-            <Avatar name={item.actor.username} path={item.actor.avatarPath} size={40} />
+            <Avatar name={item.actor.username} path={item.actor.avatarPath} operator={item.actor.operator} size={40} />
             <div className="min-w-0 flex-1">
                 <p className="text-body leading-snug text-mb-text-2 [overflow-wrap:anywhere]">
                     {isNew && <span className="sr-only">새 알림, </span>}

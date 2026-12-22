@@ -13,6 +13,7 @@ public class FollowUserResponseDto {
     private Long id;
     private String username;
     private String avatarPath;
+    private boolean operator;
     private String bio;
     private boolean followedByMe;
 
@@ -21,6 +22,7 @@ public class FollowUserResponseDto {
         dto.setId(user.getId());
         dto.setUsername(user.getUsername());
         dto.setAvatarPath(user.getAvatarPath());
+        dto.setOperator(user.isOperator());
         dto.setBio(user.getBio() != null ? user.getBio() : "");
         dto.setFollowedByMe(followedByMe);
         return dto;

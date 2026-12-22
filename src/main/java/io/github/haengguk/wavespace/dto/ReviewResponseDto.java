@@ -22,6 +22,7 @@ public class ReviewResponseDto {
     private Long userId;
     private String username;
     private String avatarPath;
+    private boolean operator;
     private int likeCount;
     private int commentCount;
     private boolean liked;
@@ -68,6 +69,7 @@ public class ReviewResponseDto {
             dto.setUserId(review.getUser().getId());
             dto.setUsername(review.getUser().getDisplayName());
             dto.setAvatarPath(review.getUser().getAvatarPath());
+            dto.setOperator(review.getUser().isOperator());
         }
 
         dto.setTargetType(review.getSubjectType());

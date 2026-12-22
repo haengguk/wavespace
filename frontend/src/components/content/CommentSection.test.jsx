@@ -21,6 +21,21 @@ const renderComments = () => {
     )
 }
 
+describe('CommentSection 운영자 댓글', () => {
+    it('서버가 운영자로 알려 준 댓글에만 표시를 붙이고 이름이 같아 보여도 회원에는 없음', async () => {
+        api.get.mockResolvedValue({ data: { content: [
+            { ...COMMENTS[0], username: 'wavespace', operator: true },
+            { ...COMMENTS[1], username: 'wavespaces', operator: false },
+        ], last: true } })
+        renderWithProviders(<CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes />, { user: null })
+
+        const operator = (await screen.findByText('첫 댓글')).closest('li')
+        const member = screen.getByText('둘째 댓글').closest('li')
+        expect(within(operator).getByText('운영자')).toBeInTheDocument()
+        expect(within(member).queryByText('운영자')).toBeNull()
+    })
+})
+
 describe('CommentSection 댓글 좋아요', () => {
     beforeEach(() => {
         api.get.mockReset()

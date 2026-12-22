@@ -78,6 +78,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
         userId: actor?.id ?? review.userId,
         username: actor?.username ?? review.username,
         avatarPath: actor?.avatarPath ?? review.avatarPath,
+        operator: actor?.operator ?? review.operator,
         createdAt: item.createdAt ?? review.createdAt,
         liked: like.liked,
         likeCount: like.likeCount,

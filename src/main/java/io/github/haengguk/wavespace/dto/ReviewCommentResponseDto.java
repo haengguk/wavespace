@@ -11,11 +11,12 @@ public record ReviewCommentResponseDto(
         LocalDateTime createdAt,
         Long userId,
         String username,
-        String avatarPath) {
+        String avatarPath,
+        boolean operator) {
 
     public static ReviewCommentResponseDto from(ReviewComment comment) {
         return new ReviewCommentResponseDto(comment.getId(), comment.getComment(), comment.getCreatedAt(),
                 comment.getUser().getId(), comment.getUser().getDisplayName(),
-                comment.getUser().getAvatarPath());
+                comment.getUser().getAvatarPath(), comment.getUser().isOperator());
     }
 }

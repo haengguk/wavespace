@@ -18,7 +18,7 @@ import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
 import SongVideo from '../song/SongVideo'
-import { Avatar, Button, ErrorNotice, ExpandableComment, OverflowMenu, Skeleton, UserLink } from '../ui'
+import { Avatar, Button, ErrorNotice, ExpandableComment, OperatorBadge, OverflowMenu, Skeleton, UserLink } from '../ui'
 import { CANVAS_FIELD_CLASS } from '../ui/fieldClass'
 import { openedPointerFocusProps } from '../ui/pointerFocus'
 import MusicEmbed from './MusicEmbed'
@@ -202,7 +202,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed })
             <article onClick={editing ? undefined : openPost} className={`flex gap-3 px-5 pb-2.5 pt-4 md:px-0 ${editing ? '' : 'cursor-pointer'}`}>
                 <div className="flex shrink-0 flex-col items-center pb-1.5">
                     <UserLink decorative userId={post.userId} username={post.username} className="rounded-full">
-                        <Avatar name={author} path={post.avatarPath} size={36} />
+                        <Avatar name={author} path={post.avatarPath} operator={post.operator} size={36} />
                     </UserLink>
                     {post.commentCount > 0 && <span aria-hidden="true" className="mt-2 w-[1.5px] flex-1 rounded-full bg-mb-border" />}
                 </div>
@@ -214,6 +214,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed })
                                     {author}
                                 </UserLink>
                             </span>
+                            {post.operator && <OperatorBadge />}
                             <span aria-hidden="true">·</span>
                             {/* 제목이 없는 글도 있어 시간이 글로 가는 링크. 보이는 시간을 이름 앞에 두어 화면 읽기와 맞춤 */}
                             <Link to={postUrl} aria-label={`${relative}, ${post.title} 글 보기`} className="mb-hit shrink-0 rounded hover:text-mb-text hover:underline">

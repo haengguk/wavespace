@@ -71,6 +71,26 @@ describe('PostDetailPage 더 보기 메뉴', () => {
     })
 })
 
+describe('PostDetailPage 작성자', () => {
+    beforeEach(() => { api.get.mockReset() })
+
+    it('운영자 글은 이름 옆에 표시가 있고 팔로우 단추가 없음', async () => {
+        answerWith({ ...POST, username: 'wavespace', operator: true })
+        renderPage({ id: 9, username: 'other' })
+
+        expect(await screen.findByText('운영자')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /팔로우/ })).toBeNull()
+    })
+
+    it('회원 글은 표시 없이 팔로우 단추가 있음', async () => {
+        answerWith(POST)
+        renderPage({ id: 9, username: 'other' })
+
+        expect(await screen.findByRole('button', { name: /팔로우/ })).toBeInTheDocument()
+        expect(screen.queryByText('운영자')).toBeNull()
+    })
+})
+
 describe('PostDetailPage 공지', () => {
     const ADMIN = { ...AUTHOR, role: 'ADMIN' }
     const menuLabels = () => screen.getAllByRole('menuitem').map((item) => item.textContent)

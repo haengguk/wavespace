@@ -17,7 +17,7 @@ import SongAttachButton from '../components/community/SongAttachButton'
 import SongPicker from '../components/community/SongPicker'
 import FollowButton from '../components/follow/FollowButton'
 import SongVideo from '../components/song/SongVideo'
-import { Avatar, BackButton, Button, EmptyState, ErrorNotice, LinkedText, OverflowMenu, Skeleton, UserLink } from '../components/ui'
+import { Avatar, BackButton, Button, EmptyState, ErrorNotice, LinkedText, OperatorBadge, OverflowMenu, Skeleton, UserLink } from '../components/ui'
 import { CANVAS_FIELD_CLASS } from '../components/ui/fieldClass'
 import { openedPointerFocusProps } from '../components/ui/pointerFocus'
 import { isDirectEntry } from '../utils/directEntry'
@@ -311,11 +311,12 @@ export default function PostDetailPage() {
                     <>
                         <div className="flex items-center gap-3">
                             <UserLink decorative userId={post.userId} username={post.username} className="shrink-0 rounded-full">
-                                <Avatar name={author} path={post.avatarPath} size={40} />
+                                <Avatar name={author} path={post.avatarPath} operator={post.operator} size={40} />
                             </UserLink>
                             <div className="min-w-0 flex-1">
                                 <p className="text-body leading-tight [overflow-wrap:anywhere]">
                                     <UserLink userId={post.userId} username={post.username} className="mb-hit font-bold text-mb-text hover:underline">{author}</UserLink>
+                                    {post.operator && <OperatorBadge className="ml-1.5" />}
                                 </p>
                                 {(post.notice || recent) && (
                                     <p className="mt-0.5 flex items-center gap-x-1.5 text-sm leading-tight text-mb-text-2">
@@ -326,7 +327,7 @@ export default function PostDetailPage() {
                                 )}
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
-                                {canFollow && (
+                                {canFollow && !post.operator && (
                                     <FollowButton
                                         userId={post.userId}
                                         username={post.username}

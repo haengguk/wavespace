@@ -25,7 +25,7 @@ public record ReviewDetailResponseDto(
         Target target) {
 
     // followedByMe는 조회한 회원이 작성자를 팔로우하는지. 비로그인·본인·탈퇴 회원이면 false
-    public record Author(Long id, String username, String avatarPath, boolean followedByMe) {
+    public record Author(Long id, String username, String avatarPath, boolean operator, boolean followedByMe) {
     }
 
     // 곡 리뷰일 때만 songId가 채워짐. itunesId는 곡은 트랙 ID, 앨범은 컬렉션 ID, 아티스트는 아티스트 ID
@@ -59,7 +59,7 @@ public record ReviewDetailResponseDto(
 
     private static Author authorOf(User user, boolean followedByMe) {
         return user == null ? null
-                : new Author(user.getId(), user.getDisplayName(), user.getAvatarPath(), followedByMe);
+                : new Author(user.getId(), user.getDisplayName(), user.getAvatarPath(), user.isOperator(), followedByMe);
     }
 
     private static Target targetOf(Review review, SubjectStats artistStats, ArtistImageDto artistImage,
