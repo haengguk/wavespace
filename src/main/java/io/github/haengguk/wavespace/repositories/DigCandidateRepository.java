@@ -47,6 +47,15 @@ public class DigCandidateRepository {
             boolean oneSided) {
     }
 
+    // 한 다리 건넌 아티스트와, 그 아티스트를 비슷하다고 꼽은 아티스트(via)
+    public record SecondHopRow(Long artistId, Long itunesArtistId, String viaName, Long viaItunesArtistId) {
+    }
+
+    // 한 시드에서 시작한 디깅에 나온 아티스트. 우리 표에 없는 아티스트면 artistId와 name은 null.
+    // ratingHalf는 디깅에서 판단한 곡에 남긴 가장 높은 별점
+    public record ShownArtistRow(Long artistId, Long itunesArtistId, String name, boolean saved, Integer ratingHalf) {
+    }
+
     public record DigTrackRow(Long artistId, int position, SongRef song) {
     }
 
@@ -415,6 +424,69 @@ public class DigCandidateRepository {
                 LIMIT :limit
                 """, params, (rs, row) -> new LinkRow(seedArtistId, rs.getLong("artist_id"),
                 rs.getLong("itunes_artist_id"), rs.getString("dig_status"), row + 1, false));
+    }
+
+    // 비슷한 아티스트(nearArtistIds)가 비슷하다고 꼽은 아티스트. 여럿이 가깝게 꼽을수록 앞.
+    // 많은 아티스트에게 꼽히는 인기 아티스트는 어느 시드에서나 앞에 오지 않도록 꼽힌 수의 제곱근으로 나눔.
+    // via는 가장 가깝게 꼽은 아티스트
+    public List<SecondHopRow> findSecondHopArtists(Long seedArtistId, Collection<Long> nearArtistIds, int limit) {
+        if (nearArtistIds.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("seedId", seedArtistId)
+                .addValue("nearIds", nearArtistIds)
+                .addValue("maxLinks", ArtistSimilar.MAX_POSITION)
+                .addValue("limit", limit);
+        return jdbc.query("""
+                SELECT hop.artist_id, hop.itunes_artist_id, via.name AS via_name,
+                       via.itunes_artist_id AS via_itunes_artist_id
+                FROM (
+                    SELECT link.similar_artist_id AS artist_id, target.itunes_artist_id,
+                           (ARRAY_AGG(link.artist_id ORDER BY link.position, link.artist_id))[1] AS via_id,
+                           SUM(:maxLinks + 1 - link.position) / SQRT((
+                               SELECT COUNT(*) FROM artist_similars incoming
+                               WHERE incoming.similar_artist_id = link.similar_artist_id)) AS weight
+                    FROM artist_similars link
+                    JOIN artists target ON target.id = link.similar_artist_id AND target.dig_status = 'FOUND'
+                    WHERE link.artist_id IN (:nearIds) AND link.similar_artist_id NOT IN (:nearIds)
+                      AND link.similar_artist_id <> :seedId
+                    GROUP BY link.similar_artist_id, target.itunes_artist_id
+                ) hop
+                JOIN artists via ON via.id = hop.via_id
+                ORDER BY hop.weight DESC, hop.artist_id
+                LIMIT :limit
+                """, params, (rs, row) -> new SecondHopRow(rs.getLong("artist_id"), rs.getLong("itunes_artist_id"),
+                rs.getString("via_name"), rs.getLong("via_itunes_artist_id")));
+    }
+
+    // 이 시드에서 시작한 디깅에 since 이후 나온 아티스트. 마지막으로 판단한 지 오래된 순이고, 그 시각은 담은 아티스트의
+    // 다른 곡처럼 시드가 다르게 적힌 판단까지 봄. 시드 자신은 제외
+    public List<ShownArtistRow> findShownArtists(Long userId, Long seedArtistId, LocalDateTime since) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("seedId", seedArtistId)
+                .addValue("since", Timestamp.valueOf(since));
+        return jdbc.query("""
+                SELECT artist.id AS artist_id, shown.itunes_artist_id, artist.name, shown.saved, shown.rating_half
+                FROM (
+                    SELECT song.itunes_artist_id, BOOL_OR(judged.action = 'SAVE') AS saved,
+                           MAX(review.rating_half) AS rating_half, MAX(judged.updated_at) AS judged_at
+                    FROM dig_feedback judged
+                    JOIN songs song ON song.id = judged.song_id
+                    LEFT JOIN reviews review ON review.song_id = song.id AND review.user_id = judged.user_id
+                         AND review.deleted_at IS NULL
+                    WHERE judged.user_id = :userId AND judged.updated_at >= :since
+                      AND song.itunes_artist_id IS NOT NULL
+                    GROUP BY song.itunes_artist_id
+                    HAVING BOOL_OR(judged.seed_artist_id = :seedId AND judged.seed_kind = 'SEED')
+                ) shown
+                LEFT JOIN artists artist ON artist.itunes_artist_id = shown.itunes_artist_id
+                WHERE artist.id IS DISTINCT FROM :seedId
+                ORDER BY shown.judged_at, shown.itunes_artist_id
+                """, params, (rs, row) -> new ShownArtistRow((Long) rs.getObject("artist_id"),
+                rs.getLong("itunes_artist_id"), rs.getString("name"), rs.getBoolean("saved"),
+                (Integer) rs.getObject("rating_half")));
     }
 
     // 시드와 같은 레이블(자체 발매는 수집 때 제외)이나 허용한 유통사를 쓰는 아티스트. 아티스트마다 가장 가까운 이름 하나.

@@ -231,6 +231,31 @@ class DigFeedbackApiIntegrationTests {
     }
 
     @Test
+    void 한_다리_건넌_출처는_시드와_이어진_아티스트가_그_아티스트를_꼽았을_때만_저장한다() throws Exception {
+        User me = user("dig-second-hop-origin");
+        long seedItunes = IDS.incrementAndGet();
+        long seedArtist = artist(seedItunes);
+        long linkedBySeed = artist(IDS.incrementAndGet());
+        similar(seedArtist, linkedBySeed);
+        long linkingSeed = artist(IDS.incrementAndGet());
+        similar(linkingSeed, seedArtist);
+        long stranger = artist(IDS.incrementAndGet());
+
+        for (long via : new long[] {linkedBySeed, linkingSeed}) {
+            long targetItunes = IDS.incrementAndGet();
+            similar(via, artist(targetItunes));
+            assertSeed(me, song(targetItunes), "SIMILAR_OF_SIMILAR", seedItunes, "SEED", seedArtist, "SEED");
+        }
+        long unrelatedItunes = IDS.incrementAndGet();
+        similar(stranger, artist(unrelatedItunes));
+        assertOrigin(me, song(unrelatedItunes), "SIMILAR_OF_SIMILAR", "\"seedArtistId\":" + seedItunes, null, null,
+                null, null);
+        // 시드 자신의 곡은 소개한 곡이 아님
+        assertOrigin(me, song(seedItunes), "SIMILAR_OF_SIMILAR", "\"seedArtistId\":" + seedItunes, null, null, null,
+                null);
+    }
+
+    @Test
     void 취향_이웃_출처는_지금_70퍼센트_이상_이웃이_그_곡에_4점5_이상을_줬을_때만_저장한다() throws Exception {
         User me = user("dig-taste");
         User close = user("dig-taste-close");
@@ -588,6 +613,13 @@ class DigFeedbackApiIntegrationTests {
 
     private long trackIdOf(long songId) {
         return jdbc.queryForObject("SELECT itunes_track_id FROM songs WHERE id = ?", Long.class, songId);
+    }
+
+    private void similar(long artistId, long similarArtistId) {
+        jdbc.update("""
+                INSERT INTO artist_similars (artist_id, position, similar_mbid, similar_name, score, similar_artist_id)
+                SELECT ?, COALESCE(MAX(position), 0) + 1, ?, '비슷한 가수', 50, ? FROM artist_similars WHERE artist_id = ?
+                """, artistId, "mbid-" + similarArtistId, similarArtistId, artistId);
     }
 
     private void subgenre(long itunesArtistId, int subgenreId) {

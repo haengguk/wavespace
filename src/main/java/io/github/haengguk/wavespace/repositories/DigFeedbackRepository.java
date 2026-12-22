@@ -72,6 +72,22 @@ public interface DigFeedbackRepository extends JpaRepository<DigFeedback, Long> 
     Optional<Long> findLinkedSeedArtistId(@Param("seedItunesArtistId") Long seedItunesArtistId,
             @Param("songItunesArtistId") Long songItunesArtistId);
 
+    // 시드와 어느 방향으로든 이어진 아티스트가 곡 아티스트를 비슷하다고 꼽았으면 시드의 artists.id
+    @Query(value = """
+            select seed.id
+            from artists seed
+            join artists target on target.itunes_artist_id = :songItunesArtistId and target.id <> seed.id
+            join artist_similars hop on hop.similar_artist_id = target.id and hop.artist_id <> seed.id
+            join artist_similars link
+                 on (link.artist_id = seed.id and link.similar_artist_id = hop.artist_id)
+                 or (link.artist_id = hop.artist_id and link.similar_artist_id = seed.id)
+                 or (link.artist_id = hop.artist_id and link.similar_mbid = seed.musicbrainz_id)
+            where seed.itunes_artist_id = :seedItunesArtistId
+            limit 1
+            """, nativeQuery = true)
+    Optional<Long> findSecondHopSeedArtistId(@Param("seedItunesArtistId") Long seedItunesArtistId,
+            @Param("songItunesArtistId") Long songItunesArtistId);
+
     // 곡 아티스트가 시드와 같은 레이블을 쓰거나, 허용한 유통사를 함께 쓰면 시드의 artists.id.
     // 레이블 칸에 적힌 큰 유통사는 같은 레이블로 보지 않음
     @Query(value = """

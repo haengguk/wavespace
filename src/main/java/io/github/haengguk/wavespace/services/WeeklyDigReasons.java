@@ -58,7 +58,7 @@ public class WeeklyDigReasons {
         LabelRef label = seed == null || row.labelName() == null ? null
                 : new LabelRef(row.labelName(), row.labelKind());
         return new DigReasonDto(seed, seedKind, seed == null ? null : rating, users, userCount, list,
-                genreLabel(row), label);
+                genreLabel(row), label, null);
     }
 
     private static String genreLabel(ItemStateRow row) {

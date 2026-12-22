@@ -10,6 +10,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import java.sql.Timestamp;
+import java.util.EnumSet;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,7 +55,8 @@ class CatalogExpansionMigrationTests {
                     .containsEntry("label_name", null);
             assertThat(jdbc.queryForObject("SELECT source FROM dig_feedback", String.class)).isEqualTo("GENRE_TOP");
 
-            for (DigSource source : DigSource.values()) {
+            // 한 다리 건넌 아티스트는 V59부터
+            for (DigSource source : EnumSet.complementOf(EnumSet.of(DigSource.SIMILAR_OF_SIMILAR))) {
                 jdbc.update("UPDATE dig_feedback SET source = ?", source.name());
             }
             assertThatCode(() -> jdbc.update("UPDATE dig_feedback SET source = 'GUESS'"))
@@ -62,6 +64,15 @@ class CatalogExpansionMigrationTests {
             jdbc.update("UPDATE weekly_dig_items SET subgenre_id = 1249, label_kind = 'LABEL', label_name = '레이블'");
             assertThatCode(() -> jdbc.update("UPDATE weekly_dig_items SET label_name = NULL"))
                     .hasMessageContaining("ck_weekly_dig_items_label");
+
+            assertThatCode(() -> jdbc.update("UPDATE dig_feedback SET source = 'SIMILAR_OF_SIMILAR'"))
+                    .hasMessageContaining("ck_dig_feedback_source");
+            flyway(postgres, "59").migrate();
+            for (DigSource source : DigSource.values()) {
+                jdbc.update("UPDATE dig_feedback SET source = ?", source.name());
+            }
+            assertThatCode(() -> jdbc.update("UPDATE dig_feedback SET source = 'GUESS'"))
+                    .hasMessageContaining("ck_dig_feedback_source");
         }
     }
 
