@@ -100,6 +100,7 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ops/deploy.sh` | 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
 | `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
+| `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
 | `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증 |
 | `scripts/ci/gradle-retry.sh` | CI의 의존성 단계. Maven Central 429·5xx·연결 오류만 최대 3회 재시도(60초, 120초 대기) |
 | `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` backend `environment:`에 모두 있는지 확인 |
@@ -606,3 +607,28 @@ UPDATE concerts SET catalog_status = 'REMOVED', updated_at = LOCALTIMESTAMP WHER
 | --- | --- | --- |
 | 공연 배치만 멈춤 | `APP_CONCERT_SYNC_ENABLED=false` | 저장된 공연은 그대로 보이고 갱신만 멈춘다 |
 | 세트리스트 숨김 | `SETLISTFM_API_KEY` 비우기 | 아티스트 공연 탭·공연 상세의 세트리스트 구역이 사라지고 세트리스트 상세는 404 |
+
+## 16. 운영자 계정
+
+관리자 권한은 VM에서만 주고 뺀다. 권한을 바꾸는 API와 화면은 없다.
+아이디와 비밀번호는 실행 중에 직접 입력하며, 저장소·문서·셸 기록·DB 로그에 남지 않는다.
+
+```bash
+cd /opt/wavespace
+sudo bash scripts/ops/operator-account.sh set              # 만들기. 이미 있는 관리자 아이디를 넣으면 비밀번호 다시 정하기
+sudo bash scripts/ops/operator-account.sh demote <사용자 이름>  # 일반 회원으로 되돌리기
+sudo bash scripts/ops/operator-account.sh list             # 지금 관리자 목록
+```
+
+- 비밀번호는 15자 이상이다. 비밀번호를 다시 정하면 그 계정은 모든 기기에서 로그아웃된다.
+- 일반 회원이 쓰는 아이디나 이미 있는 이름이면 아무것도 바꾸지 않고 끝난다. 마지막 관리자는 되돌리지 않는다.
+- 이메일 없이 만들어도 글을 쓸 수 있다. 메일로 비밀번호를 다시 정할 수 없으므로 잊었을 때도 `set`을 쓴다.
+- 관리자는 하루 동안 접속하지 않으면 로그아웃되고, 소셜 계정을 연결할 수 없고, 팔로우 추천·취향 일치·회원 목록·디깅 추천에서 빠진다.
+- 관리자 권한이 있는 동안에는 이름 옆에 '운영자'가 보인다. 되돌리면 바로 사라진다.
+
+### 모르는 관리자가 보이거나 비밀번호가 샜을 때
+
+1. `list`로 관리자와 최근 접속을 확인하고, 모르는 계정은 `demote`로 되돌린다. 쓰던 로그인에서도 권한이 바로 사라진다.
+2. `set`으로 운영자 비밀번호를 다시 정한다.
+3. 관리 화면 '기록' 탭에서 그동안의 관리 작업을 확인한다.
+4. `JWT_SECRET_KEY`가 샜다면 `.env.prod`의 값을 `openssl rand -base64 64`로 바꾸고 backend를 다시 만든다. 쓰던 액세스 토큰은 모두 무효가 된다.
