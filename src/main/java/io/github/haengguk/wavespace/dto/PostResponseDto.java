@@ -22,6 +22,7 @@ public class PostResponseDto {
     private int commentCount;
     private int likeCount;
     private boolean liked;
+    private boolean notice;
     // 글 상세에서만 조회하는 값. 조회하지 않은 목록·작성·수정 응답에서는 필드째 생략
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean followedByMe;
@@ -55,6 +56,7 @@ public class PostResponseDto {
         dto.setCreatedAt(post.getCreatedAt());
         dto.setLikeCount(post.getLikeCount());
         dto.setCommentCount(post.getCommentCount());
+        dto.setNotice(post.isNotice());
         if (post.getUser() != null) {
             dto.setUserId(post.getUser().getId());
             dto.setUsername(post.getUser().getDisplayName());

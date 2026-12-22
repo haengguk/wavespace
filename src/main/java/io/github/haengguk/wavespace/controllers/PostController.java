@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.PostNoticeResponseDto;
 import io.github.haengguk.wavespace.dto.PostRequestDto;
 import io.github.haengguk.wavespace.dto.PostResponseDto;
 import io.github.haengguk.wavespace.dto.RecommendedSongResponseDto;
@@ -43,9 +44,15 @@ public class PostController {
     @GetMapping
     public Page<PostResponseDto> getPagedPosts(
             @PageableDefault(size = 10) Pageable pageable,
+            @RequestParam(defaultValue = "false") boolean excludeNotices,
             @AuthenticationPrincipal AuthUser authUser) {
 
-        return postService.getAllPosts(SORTS.apply(pageable), viewerId(authUser));
+        return postService.getAllPosts(SORTS.apply(pageable), excludeNotices, viewerId(authUser));
+    }
+
+    @GetMapping("/notices")
+    public List<PostNoticeResponseDto> getNotices() {
+        return postService.getNotices();
     }
 
     @GetMapping("/popular-songs")

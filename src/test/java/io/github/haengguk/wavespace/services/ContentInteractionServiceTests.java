@@ -122,7 +122,7 @@ class ContentInteractionServiceTests {
                 mock(ArtistDigTrackOnDemandService.class), mock(FollowRepository.class));
         postService = new PostService(postRepository, songService, postLikeRepository, userRepository, transactionTemplate,
                 activityRepository, mock(NotificationService.class), mock(SongRepository.class), mock(FollowRepository.class),
-                Clock.systemDefaultZone(), 30);
+                mock(AdminGuard.class), Clock.systemDefaultZone(), 30);
         postCommentService = new PostCommentService(postRepository, postCommentRepository, postCommentLikeRepository,
                 userRepository, mock(NotificationService.class));
 

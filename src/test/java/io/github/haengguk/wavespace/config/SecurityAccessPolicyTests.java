@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.config;
 import io.github.haengguk.wavespace.controllers.AdminAuditController;
 import io.github.haengguk.wavespace.controllers.AdminController;
 import io.github.haengguk.wavespace.controllers.AdminStatsController;
+import io.github.haengguk.wavespace.controllers.AdminPostController;
 import io.github.haengguk.wavespace.controllers.AdminUserController;
 import io.github.haengguk.wavespace.dto.AdminUserFilter;
 import io.github.haengguk.wavespace.dto.AdminUserSort;
@@ -36,6 +37,7 @@ import io.github.haengguk.wavespace.controllers.MusicListController;
 import io.github.haengguk.wavespace.controllers.NotificationController;
 import io.github.haengguk.wavespace.controllers.OgController;
 import io.github.haengguk.wavespace.controllers.PostCommentController;
+import io.github.haengguk.wavespace.controllers.PostController;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.SimilarArtistsResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistSetlistsResponseDto;
@@ -91,6 +93,7 @@ import io.github.haengguk.wavespace.services.AuthService.AuthResult;
 import io.github.haengguk.wavespace.services.EmailVerificationService;
 import io.github.haengguk.wavespace.services.PasswordResetService;
 import io.github.haengguk.wavespace.services.PostCommentService;
+import io.github.haengguk.wavespace.services.PostService;
 import io.github.haengguk.wavespace.services.RefreshTokenService;
 import io.github.haengguk.wavespace.services.FeedService;
 import io.github.haengguk.wavespace.services.FollowService;
@@ -153,6 +156,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -169,6 +173,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         AdminController.class,
         AdminStatsController.class,
         AdminUserController.class,
+        AdminPostController.class,
         AdminAuditController.class,
         AlbumController.class,
         MusicController.class,
@@ -177,6 +182,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ReviewController.class,
         ReviewCommentController.class,
         PostCommentController.class,
+        PostController.class,
         UserController.class,
         UserAvatarController.class,
         MemberController.class,
@@ -295,6 +301,8 @@ class SecurityAccessPolicyTests {
     private AdminAuditService adminAuditService;
     @MockitoBean
     private UserSuspensionService userSuspensionService;
+    @MockitoBean
+    private PostService postService;
     @MockitoBean
     private OgPreviewService ogPreviewService;
     @MockitoBean
@@ -1557,6 +1565,26 @@ class SecurityAccessPolicyTests {
     }
 
     @Test
+    void 공지는_비로그인도_조회하고_올리기와_내리기는_관리자만_서비스까지_도달한다() throws Exception {
+        UsernamePasswordAuthenticationToken member = roleAuthentication(new AuthUser(3L, "tester", UserRole.USER));
+        UsernamePasswordAuthenticationToken admin = roleAuthentication(new AuthUser(9L, "admin", UserRole.ADMIN));
+
+        mockMvc.perform(get("/api/board/notices")).andExpect(status().isOk());
+        verify(postService).getNotices();
+
+        mockMvc.perform(put(NOTICE_PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete(NOTICE_PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put(NOTICE_PATH).with(authentication(member))).andExpect(status().isForbidden());
+        mockMvc.perform(delete(NOTICE_PATH).with(authentication(member))).andExpect(status().isForbidden());
+        verifyNoMoreInteractions(postService);
+
+        mockMvc.perform(put(NOTICE_PATH).with(authentication(admin))).andExpect(status().isNoContent());
+        mockMvc.perform(delete(NOTICE_PATH).with(authentication(admin))).andExpect(status().isNoContent());
+        verify(postService).changeNotice(7L, true, 9L);
+        verify(postService).changeNotice(7L, false, 9L);
+    }
+
+    @Test
     void 관리자는_사유와_함께_회원_사진을_지운다() throws Exception {
         UsernamePasswordAuthenticationToken admin = roleAuthentication(new AuthUser(9L, "admin", UserRole.ADMIN));
 
@@ -1642,6 +1670,7 @@ class SecurityAccessPolicyTests {
     private static final List<String> ADMIN_MEMBER_PATHS = List.of(
             "/api/admin/users", "/api/admin/users/3", "/api/admin/audit-logs");
     private static final String SESSION_REVOKE_PATH = "/api/admin/users/3/sessions/revoke";
+    private static final String NOTICE_PATH = "/api/admin/posts/7/notice";
     private static final String AVATAR_REMOVE_PATH = "/api/admin/users/3/avatar/remove";
     private static final String AVATAR_REMOVE_BODY = "{\"reason\":\"부적절한 사진\"}";
 

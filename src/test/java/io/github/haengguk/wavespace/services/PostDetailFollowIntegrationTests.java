@@ -82,7 +82,7 @@ class PostDetailFollowIntegrationTests {
         followService.follow(viewer.getId(), author.getId());
 
         PostResponseDto listed = postService
-                .getAllPosts(PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, "id")), viewer.getId())
+                .getAllPosts(PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, "id")), false, viewer.getId())
                 .getContent().get(0);
         JsonNode listedJson = objectMapper.valueToTree(listed);
         JsonNode detailJson = objectMapper.valueToTree(postService.getPostResponseDtoById(postId, viewer.getId()));
