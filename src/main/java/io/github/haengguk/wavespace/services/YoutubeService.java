@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository;
 import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository.StoredVideo;
+import io.github.haengguk.wavespace.security.RateLimitRule;
+import io.github.haengguk.wavespace.security.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -33,12 +35,14 @@ public class YoutubeService {
 
     private final RestClient restClient;
     private final YoutubeVideoRepository videoRepository;
+    private final RateLimiter rateLimiter;
     private final Clock clock;
     private final String apiKey;
 
-    public YoutubeService(RestClient.Builder builder, YoutubeVideoRepository videoRepository, Clock clock,
-            @Value("${youtube.api.key:}") String apiKey) {
+    public YoutubeService(RestClient.Builder builder, YoutubeVideoRepository videoRepository, RateLimiter rateLimiter,
+            Clock clock, @Value("${youtube.api.key:}") String apiKey) {
         this.videoRepository = videoRepository;
+        this.rateLimiter = rateLimiter;
         this.clock = clock;
         this.apiKey = apiKey;
         MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
@@ -52,7 +56,7 @@ public class YoutubeService {
 
     // 하루 검색 횟수를 아끼도록 저장한 결과부터 확인. 장애는 예외로 전달되어 저장하지 않음.
     // 외부 호출 동안 DB 연결을 잡지 않도록 트랜잭션으로 묶지 않음
-    public String searchVideoId(String query) {
+    public String searchVideoId(String query, String clientIp) {
         if (apiKey == null || apiKey.isEmpty()) {
             return null;
         }
@@ -64,6 +68,8 @@ public class YoutubeService {
             return stored.get().videoId();
         }
 
+        // 동시에 여러 번 부르는 요청도 막도록 결과를 기다리지 않고 부르기 전에 셈
+        rateLimiter.consume(RateLimitRule.YOUTUBE_SEARCH_IP, clientIp);
         String videoId = requestVideoId(query);
         if (key.length() <= MAX_STORED_QUERY_LENGTH) {
             videoRepository.save(key, videoId, now);

@@ -4,8 +4,10 @@ import io.github.haengguk.wavespace.dto.ArtistSearchResponseDto;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto;
 import io.github.haengguk.wavespace.dto.MusicRatingsResponseDto;
 import io.github.haengguk.wavespace.dto.YoutubeVideoResponse;
+import io.github.haengguk.wavespace.security.ClientIpResolver;
 import io.github.haengguk.wavespace.services.MusicSearchService;
 import io.github.haengguk.wavespace.services.YoutubeService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,11 +19,14 @@ public class MusicController {
 
     private final MusicSearchService musicSearchService;
     private final YoutubeService youtubeService;
+    private final ClientIpResolver clientIpResolver;
 
     public MusicController(MusicSearchService musicSearchService,
-            YoutubeService youtubeService) {
+            YoutubeService youtubeService,
+            ClientIpResolver clientIpResolver) {
         this.musicSearchService = musicSearchService;
         this.youtubeService = youtubeService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @GetMapping("/search")
@@ -46,8 +51,9 @@ public class MusicController {
     }
 
     @GetMapping("/youtube-video")
-    public ResponseEntity<YoutubeVideoResponse> getYoutubeVideoId(@RequestParam("term") String term) {
-        String videoId = youtubeService.searchVideoId(term);
+    public ResponseEntity<YoutubeVideoResponse> getYoutubeVideoId(@RequestParam("term") String term,
+            HttpServletRequest request) {
+        String videoId = youtubeService.searchVideoId(term, clientIpResolver.resolve(request));
         if (videoId == null) {
             return ResponseEntity.notFound().build();
         }

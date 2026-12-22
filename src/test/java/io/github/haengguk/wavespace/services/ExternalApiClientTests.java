@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository;
+import io.github.haengguk.wavespace.security.RateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,7 +82,8 @@ class ExternalApiClientTests {
         @Bean
         YoutubeService youtubeService(@Qualifier("youtubeBuilder") RestClient.Builder builder,
                 @Qualifier("youtubeServer") MockRestServiceServer server) {
-            return new YoutubeService(builder, mock(YoutubeVideoRepository.class), Clock.systemUTC(), API_KEY);
+            return new YoutubeService(builder, mock(YoutubeVideoRepository.class), new RateLimiter(),
+                    Clock.systemUTC(), API_KEY);
         }
     }
 
@@ -290,7 +292,7 @@ class ExternalApiClientTests {
     void YouTube_할당량_초과는_503이고_오류_메시지에_API_키가_없다() {
         youtubeServer.expect(once(), method(HttpMethod.GET)).andRespond(withStatus(HttpStatus.FORBIDDEN));
 
-        assertThatThrownBy(() -> youtubeService.searchVideoId("quota"))
+        assertThatThrownBy(() -> youtubeService.searchVideoId("quota", "203.0.113.1"))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.EXTERNAL_API_UNAVAILABLE)
                 .satisfies(exception -> assertThat(exception.getMessage()).doesNotContain(API_KEY));
@@ -299,9 +301,9 @@ class ExternalApiClientTests {
     @Test
     void YouTube_API_키가_없으면_외부_호출_없이_결과가_없다() {
         YoutubeService withoutKey = new YoutubeService(RestClient.builder(), mock(YoutubeVideoRepository.class),
-                Clock.systemUTC(), "");
+                new RateLimiter(), Clock.systemUTC(), "");
 
-        assertThat(withoutKey.searchVideoId("anything")).isNull();
+        assertThat(withoutKey.searchVideoId("anything", "203.0.113.1")).isNull();
     }
 
     private static final String ALBUM_RESULT = """

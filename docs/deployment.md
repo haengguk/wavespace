@@ -504,7 +504,7 @@ curl -s -o /dev/null -H "Origin: $U" -H 'Accept-Encoding: br' -w '%{http_code} %
 | --- | --- |
 | `KOPIS_SERVICE_KEY` | 1인 1키·공유 금지. **발급 후 1년 만료** → 만료 한 달 전에 KOPIS에 연장을 요청한다. 3개월 동안 호출이 없으면 취소되지만 매일 배치가 돌면 해당 없다. 발급일을 키와 함께 비밀번호 관리자에 적어 둔다 |
 | `SETLISTFM_API_KEY` | 비상업적 이용만 허용·공유 금지. 약관(2019년판)은 배포 직전에 다시 읽는다. 호출 한도는 setlist.fm 계정의 API 설정 화면에서 확인한다 |
-| `YOUTUBE_API_KEY` | Google Cloud Console에서 발급한다. 키 제한은 API를 YouTube Data API v3 하나로, 애플리케이션을 VM의 공인 IP로 둔다. IP를 제한한 키는 로컬에서 쓸 수 없으므로 로컬용 키를 따로 만들어 `application-local.properties`의 `youtube.api.key`(Git 제외)에 넣는다. 비어 있거나 거절되면 곡 화면의 영상만 나오지 않는다. 검색은 프로젝트당 하루 100회까지이고(태평양 시간 자정에 초기화, 넘으면 요금 없이 막힘), 찾은 영상은 `youtube_videos`에 29일, 영상이 없던 곡은 7일 동안 두고 다시 검색하지 않는다 |
+| `YOUTUBE_API_KEY` | Google Cloud Console에서 발급한다. 키 제한은 API를 YouTube Data API v3 하나로, 애플리케이션을 VM의 공인 IP로 둔다. IP를 제한한 키는 로컬에서 쓸 수 없으므로 로컬용 키를 따로 만들어 `application-local.properties`의 `youtube.api.key`(Git 제외)에 넣는다. 비어 있거나 거절되면 곡 화면의 영상만 나오지 않는다. 검색은 프로젝트당 하루 100회까지이고(태평양 시간 자정에 초기화, 넘으면 요금 없이 막힘), 찾은 영상은 `youtube_videos`에 29일, 영상이 없던 곡은 7일 동안 두고 다시 검색하지 않는다. 한 사람이 다 쓰지 못하게 새 검색은 IP당 하루 20번까지다(넘으면 429, 서버를 다시 켜면 0부터) |
 
 키를 바꾸거나 이 절의 변수를 고친 뒤에는 backend만 다시 만든다. 이미지는 그대로다.
 
