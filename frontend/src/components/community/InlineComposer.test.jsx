@@ -263,6 +263,64 @@ describe('InlineComposer', () => {
         expect(getLocation().state.from).toMatchObject({ pathname: '/community', search: '?sort=latest' })
     })
 
+    describe('공지', () => {
+        const ADMIN = { ...ME, role: 'ADMIN' }
+        const noticeToggle = () => screen.queryByRole('button', { name: '공지로 올리기' })
+
+        it('일반 회원에게는 공지 단추가 없음', async () => {
+            const { events } = renderComposer({ ...ME, role: 'USER' })
+            await write(events, {})
+
+            expect(isOpen()).toBe(true)
+            expect(noticeToggle()).toBeNull()
+        })
+
+        it('관리자가 켜면 올리기가 공지 올리기로 바뀌고, 공지로 보낸 뒤 다시 꺼진 상태로 시작', async () => {
+            const created = { ...CREATED, notice: true }
+            api.post.mockResolvedValue({ data: created })
+            const { events, onPosted } = renderComposer(ADMIN)
+            await write(events, CREATED)
+            expect(noticeToggle()).toHaveAttribute('aria-pressed', 'false')
+
+            await events.click(noticeToggle())
+            expect(noticeToggle()).toHaveAttribute('aria-pressed', 'true')
+            expect(screen.queryByRole('button', { name: '올리기' })).toBeNull()
+            await events.click(screen.getByRole('button', { name: '공지 올리기' }))
+
+            expect(api.post).toHaveBeenCalledWith('/api/board', { title: CREATED.title, content: CREATED.content, notice: true })
+            expect(await screen.findByText('공지를 올렸습니다.')).toBeInTheDocument()
+            expect(onPosted).toHaveBeenCalledWith(created)
+            await write(events, {})
+            expect(noticeToggle()).toHaveAttribute('aria-pressed', 'false')
+        })
+
+        it('껐다가 올리면 보통 글로 보냄', async () => {
+            api.post.mockResolvedValue({ data: CREATED })
+            const { events } = renderComposer(ADMIN)
+            await write(events, CREATED)
+            await events.click(noticeToggle())
+            await events.click(noticeToggle())
+
+            await events.click(submitButton())
+
+            expect(api.post.mock.calls[0][1]).not.toHaveProperty('notice')
+        })
+
+        it('공지가 다 차서 거절되면 이유를 알리고 쓴 글과 공지 선택을 그대로 둠', async () => {
+            const message = '공지는 최대 3개까지 올릴 수 있습니다. 기존 공지를 먼저 내려 주세요.'
+            api.post.mockRejectedValue({ response: { status: 400, data: { message } } })
+            const { events } = renderComposer(ADMIN)
+            await write(events, CREATED)
+            await events.click(noticeToggle())
+
+            await events.click(screen.getByRole('button', { name: '공지 올리기' }))
+
+            expect(await screen.findByText(message)).toBeInTheDocument()
+            expect(titleField()).toHaveValue(CREATED.title)
+            expect(noticeToggle()).toHaveAttribute('aria-pressed', 'true')
+        })
+    })
+
     describe('접힌 줄의 곡 첨부', () => {
         beforeEach(() => {
             api.get.mockReset()

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
+import { NOTICE_FAILED, NOTICE_UP, changeNotice } from '../../api/notices'
 import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import { useCardLink } from '../../hooks/useCardLink'
@@ -120,8 +121,9 @@ function EditForm({ post, onSaved, onCancel }) {
 
 // 피드 한 글. 왼쪽 아바타 열(댓글이 있으면 아래로 얇은 선) | 작성자 줄 → 제목 → 본문 세 줄 → 본문에 적힌 첫 YouTube 영상 → 첨부 곡 → 반응.
 // 제목과 본문은 같은 크기로 붙여 대화처럼 읽힘.
-// 빈 곳을 누르면 글 상세, 안쪽 링크·단추는 각자 동작. 수정은 그 자리에서
-export default function FeedPost({ post, now, onUpdated, onRemoved }) {
+// 빈 곳을 누르면 글 상세, 안쪽 링크·단추는 각자 동작. 수정은 그 자리에서.
+// 공지로 올리면 맨 위 공지로 옮겨 가므로 피드에서 접는 일은 목록이 맡음(onNoticed)
+export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed }) {
     const { user } = useAuth()
     const toast = useToast()
     const postUrl = `/board/${post.id}`
@@ -140,10 +142,26 @@ export default function FeedPost({ post, now, onUpdated, onRemoved }) {
     const isOwner = Boolean(user?.username) && user.username === post.username
     const isHot = (post.likeCount || 0) + (post.commentCount || 0) >= HOT_POST_SCORE
     const video = firstVideo(post.content)
+    const putUpNotice = async () => {
+        if (busy) return
+        setBusy(true)
+        setError('')
+        try {
+            await changeNotice(post.id, true)
+            toast(NOTICE_UP)
+            onNoticed(post.id)
+        } catch (err) {
+            logError(err)
+            setError(err.response?.data?.message || NOTICE_FAILED)
+            setBusy(false)
+        }
+    }
+
     const menuItems = editing ? [] : contentMenuItems({
         user,
         isOwner,
         onEdit: () => { setConfirming(false); setEditing(true) },
+        onNotice: putUpNotice,
         onDelete: () => setConfirming(true),
         onReport: () => setReporting(true),
     })

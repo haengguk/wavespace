@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { SORT_ITEMS, SORT_STORAGE_KEY, readSavedSort, saveBoardFilter } from '../components/board/boardFilters'
+import CommunityNotices from '../components/community/CommunityNotices'
 import CommunitySidebar from '../components/community/CommunitySidebar'
 import FeedPost, { FeedPostsSkeleton } from '../components/community/FeedPost'
 import InlineComposer from '../components/community/InlineComposer'
+import useNotices from '../components/community/useNotices'
 import { Button, ErrorNotice, Tabs } from '../components/ui'
 import { tabPanelProps } from '../components/ui/tabIds'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery from '../hooks/useMediaQuery'
 import useEnterRow from '../hooks/useEnterRow'
 import { usePagedList } from '../hooks/usePagedList'
+import { closeRow } from '../utils/listMotion'
 
 const PAGE_SIZE = 20
 const TABS_ID = 'community'
 // 끝에 닿기 전에 다음 쪽을 미리 받아 스크롤이 끊기지 않게
 const LOAD_AHEAD = '800px 0px'
 
-// 커뮤니티(/community). 제목과 밑줄 탭이 얹힌 선 하나 아래로 글쓰기 줄과 글이 이어지는 610px 열, 1024px 이상은 오른쪽에 260px 곁들이 칸.
+// 커뮤니티(/community). 제목과 밑줄 탭이 얹힌 선 하나 아래로 글쓰기 줄, 공지, 글이 이어지는 610px 열, 1024px 이상은 오른쪽에 260px 곁들이 칸.
 // 768px 미만은 제목을 숨기고 탭 줄 오른쪽에 '글쓰기', 글 사이 선은 화면 끝까지
 export default function CommunityPage() {
     useDocumentTitle('커뮤니티')
@@ -24,8 +27,10 @@ export default function CommunityPage() {
     const [sort, setSort] = useState(readSavedSort)
     const [now] = useState(() => Date.now())
     const param = SORT_ITEMS.find((item) => item.key === sort).param
-    const list = usePagedList(`/api/board?sort=${param}`, PAGE_SIZE)
+    const list = usePagedList(`/api/board?excludeNotices=true&sort=${param}`, PAGE_SIZE)
+    const { notices, loading: noticesLoading, reload: reloadNotices } = useNotices()
     const { listRef, enter } = useEnterRow()
+    const { listRef: noticeListRef, enter: enterNotice } = useEnterRow()
     const sentinelRef = useRef(null)
     const loadMoreRef = useRef(list.loadMore)
     const composerRef = useRef(null)
@@ -53,9 +58,24 @@ export default function CommunityPage() {
         setSort(next)
     }
 
+    // 공지는 정렬과 상관없이 맨 위 공지 줄에만 나타남
+    const showNotice = (id) => {
+        enterNotice(id)
+        reloadNotices()
+    }
+
+    // 피드에서 접힌 뒤 맨 위 공지에 나타남
+    const moveToNotices = async (id) => {
+        await closeRow(listRef.current?.querySelector(`[data-row="${id}"]`))
+        list.mutate((items) => items.filter((item) => item.id !== id))
+        showNotice(id)
+    }
+
     // 인기순에서 새 글을 맨 위에 끼우면 순서가 틀리므로 그때는 다시 받음
     const handlePosted = (post) => {
-        if (sort === 'latest' && post?.id) {
+        if (post?.notice) {
+            showNotice(post.id)
+        } else if (sort === 'latest' && post?.id) {
             enter(post.id)
             list.mutate((items) => [post, ...items])
         } else {
@@ -63,7 +83,8 @@ export default function CommunityPage() {
         }
     }
 
-    const firstLoad = list.loading && list.items.length === 0
+    // 글이 먼저 보였다가 공지에 밀려 내려가지 않도록 처음에는 둘 다 받은 뒤 표시
+    const firstLoad = noticesLoading || (list.loading && list.items.length === 0)
 
     return (
         <div className="mx-auto max-w-[658px] px-5 pb-8 md:px-6 md:pb-16 lg:grid lg:max-w-[974px] lg:grid-cols-[minmax(0,610px)_260px] lg:justify-between">
@@ -85,9 +106,10 @@ export default function CommunityPage() {
                     </Button>
                 </div>
                 <InlineComposer ref={composerRef} onPosted={handlePosted} onClosed={() => writeRef.current?.focus({ preventScroll: true })} />
+                <CommunityNotices notices={notices} listRef={noticeListRef} />
 
-                <div {...tabPanelProps(TABS_ID, sort)} aria-busy={list.loading || undefined} className="-mx-5 md:mx-0">
-                    {list.items.length > 0 && (
+                <div {...tabPanelProps(TABS_ID, sort)} aria-busy={list.loading || noticesLoading || undefined} className="-mx-5 md:mx-0">
+                    {!noticesLoading && list.items.length > 0 && (
                         <ul ref={listRef} className="divide-y divide-mb-border">
                             {list.items.map((post) => (
                                 <FeedPost
@@ -96,12 +118,13 @@ export default function CommunityPage() {
                                     now={now}
                                     onUpdated={(updated) => list.mutate((items) => items.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))}
                                     onRemoved={(id) => list.mutate((items) => items.filter((item) => item.id !== id))}
+                                    onNoticed={moveToNotices}
                                 />
                             ))}
                         </ul>
                     )}
-                    {list.loading && <FeedPostsSkeleton count={firstLoad ? 4 : 2} className={firstLoad ? '' : 'border-t border-mb-border'} />}
-                    {!list.loading && !list.error && list.items.length === 0 && (
+                    {(firstLoad || list.loading) && <FeedPostsSkeleton count={firstLoad ? 4 : 2} className={firstLoad ? '' : 'border-t border-mb-border'} />}
+                    {!firstLoad && !list.loading && !list.error && list.items.length === 0 && (
                         <p className="py-12 text-center text-body text-mb-text-2">아직 글이 없습니다. 첫 이야기를 남겨 보세요.</p>
                     )}
                     {list.error && (

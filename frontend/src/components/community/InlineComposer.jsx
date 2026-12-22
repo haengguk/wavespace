@@ -12,6 +12,7 @@ import { Avatar, Button, ErrorNotice, RoundButton } from '../ui'
 import { CANVAS_FIELD_CLASS } from '../ui/fieldClass'
 import { dialogPointerFocusProps, markPointerFocus, pointerFocusProps } from '../ui/pointerFocus'
 import MusicEmbed from './MusicEmbed'
+import NoticeToggle from './NoticeToggle'
 import { songPayload, songSource } from './songAttachment'
 import SongAttachButton from './SongAttachButton'
 import SongPicker from './SongPicker'
@@ -42,6 +43,7 @@ function Openers({ onAttach, onWrite, ...described }) {
 // 피드 맨 위의 글쓰기. 상자 없이 흰 바탕에 아래 선만 있고, 접혀 있을 때는 아바타 · 안내 문구 · '곡 첨부' · '글쓰기' 한 줄.
 // 768px 미만은 접힌 줄을 두지 않고 정렬 줄의 '글쓰기'가 ref.open()으로 펼침. 취소하거나 올려서 접히면 onClosed로 알려 그 단추에 초점 복귀.
 // 입력칸에 들어오면 제목 · 본문 · 도구줄('곡 첨부' | '취소' · '올리기')이 펼쳐지고, 접힌 줄의 '곡 첨부'는 펼치면서 곡 찾기 창까지 엶.
+// 관리자는 도구줄의 '공지'를 켜서 바로 공지로 올림.
 // 펼친 뒤의 올리기는 늘 켜 두고, 빈 칸이 있으면 보내지 않고 그 칸에서 알림(제목이 비었으면 제목 줄 흔듦). 로그인 전에는 누르면 로그인으로
 export default function InlineComposer({ onPosted, onClosed, ref }) {
     const { user } = useAuth()
@@ -52,6 +54,7 @@ export default function InlineComposer({ onPosted, onClosed, ref }) {
     const [title, setTitle] = useState('')
     const [content, setContent] = useState('')
     const [song, setSong] = useState(null)
+    const [notice, setNotice] = useState(false)
     const [pickerOpen, setPickerOpen] = useState(false)
     const [posting, setPosting] = useState(false)
     const [error, setError] = useState('')
@@ -107,6 +110,7 @@ export default function InlineComposer({ onPosted, onClosed, ref }) {
         setTitle('')
         setContent('')
         setSong(null)
+        setNotice(false)
         setError('')
         setTitleMissing(false)
         setContentMissing(false)
@@ -187,12 +191,13 @@ export default function InlineComposer({ onPosted, onClosed, ref }) {
                 title: title.trim(),
                 content: content.trim(),
                 ...songPayload(song),
+                ...(notice && { notice: true }),
             })
             reset()
             setOpen(false)
             contentRef.current?.blur()
             onClosed?.()
-            toast('글을 올렸습니다.')
+            toast(notice ? '공지를 올렸습니다.' : '글을 올렸습니다.')
             onPosted?.(response.data)
         } catch (err) {
             logError(err)
@@ -300,13 +305,16 @@ export default function InlineComposer({ onPosted, onClosed, ref }) {
                 <div className={`${REVEAL} ${reveal}`} inert={!open}>
                     <div className="min-h-0 overflow-hidden">
                         <ErrorNotice className="mt-3">{error}</ErrorNotice>
-                        <div className="mt-2 flex items-center justify-between gap-2 py-1">
-                            <SongAttachButton song={song} onClick={() => setPickerOpen(true)} />
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 py-1">
                             <div className="flex items-center gap-1.5">
+                                <SongAttachButton song={song} onClick={() => setPickerOpen(true)} />
+                                {user.role === 'ADMIN' && <NoticeToggle on={notice} onChange={setNotice} disabled={posting} />}
+                            </div>
+                            <div className="ml-auto flex items-center gap-1.5">
                                 <Button variant="ghost" size="sm" onClick={cancel} disabled={posting}>취소</Button>
                                 {/* Safari는 누른 단추에 초점을 주지 않아, 빈 작성칸이 빠져나간 것으로 보고 접히면서 누름이 사라지는 일 방지 */}
                                 <Button type="submit" size="sm" loading={posting} onMouseDown={(event) => event.preventDefault()} className="px-4">
-                                    {posting ? '올리는 중' : '올리기'}
+                                    {posting ? '올리는 중' : notice ? '공지 올리기' : '올리기'}
                                 </Button>
                             </div>
                         </div>
