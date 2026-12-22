@@ -7,12 +7,14 @@ import UnsavedDialog from '../content/UnsavedDialog'
 import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../ui'
 import {
     LOGIN_ID_HINT,
+    ADMIN_PASSWORD_HINT,
     PASSWORD_HINT,
     normalizeLoginId,
     validateLoginId,
     validatePassword,
 } from '../../utils/credentialRules'
 import { logError } from '../../utils/logError'
+import { isOperator } from '../../utils/userName'
 import { REAUTH_REQUIRED_MESSAGE, isReauthRequired, reauthErrorMessage } from '../../utils/reauth'
 import EmailSettings from './EmailSettings'
 import IdentitySettings from './IdentitySettings'
@@ -50,7 +52,8 @@ export default function ProfileSettings({
     onAccountChanged,
     reauthReturn = null,
 }) {
-    const { logout, logoutToHome, logoutEverywhere } = useAuth()
+    const { user, logout, logoutToHome, logoutEverywhere } = useAuth()
+    const operator = isOperator(user)
     const toast = useToast()
 
     const [bio, setBio] = useState(savedBio)
@@ -145,7 +148,7 @@ export default function ProfileSettings({
             setPasswordError('새 비밀번호가 서로 일치하지 않습니다.')
             return
         }
-        const validationError = validatePassword(password)
+        const validationError = validatePassword(password, { admin: operator })
         if (validationError) {
             setPasswordError(validationError)
             return
@@ -226,6 +229,7 @@ export default function ProfileSettings({
                     username={username}
                     loginId={loginId}
                     avatarPath={avatarPath}
+                    operator={operator}
                     usernameChangeableAt={usernameChangeableAt}
                     onAvatarChanged={onAvatarChanged}
                     onUsernameChanged={onUsernameChanged}
@@ -319,7 +323,7 @@ export default function ProfileSettings({
                                         aria-describedby="profile-new-password-hint"
                                     />
                                 </Field>
-                                <p id="profile-new-password-hint" className="mt-1.5 text-sm text-mb-text-2">{PASSWORD_HINT}</p>
+                                <p id="profile-new-password-hint" className="mt-1.5 text-sm text-mb-text-2">{operator ? ADMIN_PASSWORD_HINT : PASSWORD_HINT}</p>
                             </div>
                             <Field id="profile-confirm-password" label="새 비밀번호 확인" disabled={passwordLocked}>
                                 <PasswordInput
@@ -345,26 +349,32 @@ export default function ProfileSettings({
                 </form>
             </SettingsSection>
 
-            <IdentitySettings linked={linkedProviders} hasPassword={hasPassword} onChanged={onAccountChanged} />
+            {/* 운영자는 서버가 소셜 연결을 거절하므로, 전에 연결한 계정을 해제할 때만 표시 */}
+            {(!operator || linkedProviders?.length > 0) && (
+                <IdentitySettings linked={linkedProviders} hasPassword={hasPassword} onChanged={onAccountChanged} />
+            )}
 
-            <EmailSettings
-                email={email}
-                verified={emailVerified}
-                onChanged={onEmailChanged}
-                reauth={socialOnly ? {
-                    linked: linkedProviders,
-                    confirmed: reauthConfirmed,
-                    error: reauthErrorFor('email'),
-                    returned: returnedSection === 'email',
-                    onRequired: () => requireReauth('email'),
-                    onConsumed: consumeReauth,
-                } : null}
-            />
+            {/* 관리자는 메일로 비밀번호를 다시 정할 수 없어, 이미 등록한 이메일이 있을 때만 표시 */}
+            {(!operator || email) && (
+                <EmailSettings
+                    email={email}
+                    verified={emailVerified}
+                    onChanged={onEmailChanged}
+                    reauth={socialOnly ? {
+                        linked: linkedProviders,
+                        confirmed: reauthConfirmed,
+                        error: reauthErrorFor('email'),
+                        returned: returnedSection === 'email',
+                        onRequired: () => requireReauth('email'),
+                        onConsumed: consumeReauth,
+                    } : null}
+                />
+            )}
 
             <SettingsSection
                 id="settings-sessions"
                 title="로그인 유지"
-                description="이 기기는 로그인한 채로 최대 30일 유지됩니다. 공용 기기에서 로그인했거나 기기를 잃어버렸다면 모든 기기에서 로그아웃해 로그인 유지를 끊을 수 있습니다."
+                description={`${operator ? '관리자는 하루 동안 접속하지 않으면 로그아웃됩니다.' : '이 기기는 로그인한 채로 최대 30일 유지됩니다.'} 공용 기기에서 로그인했거나 기기를 잃어버렸다면 모든 기기에서 로그아웃해 로그인 유지를 끊을 수 있습니다.`}
             >
                 <Button variant="secondary" size="sm" className="px-4" onClick={() => setLogoutAllOpen(true)}>모든 기기에서 로그아웃</Button>
             </SettingsSection>

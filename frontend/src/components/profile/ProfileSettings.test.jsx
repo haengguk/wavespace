@@ -68,6 +68,25 @@ describe('ProfileSettings', () => {
         await vi.waitFor(() => expect(auth.logout).toHaveBeenCalledWith('passwordSet'))
     })
 
+    it('운영자에게는 15자 비밀번호와 하루 로그인 유지를 안내하고 소셜 연결과 이메일 등록은 없음', async () => {
+        const { events } = renderWithProviders(
+            <ProfileSettings {...socialOnly} username="wavespace" loginId="op_login" hasPassword linkedProviders={[]} email={null} emailVerified={false} />,
+            { user: { id: 1, username: 'wavespace', role: 'ADMIN' } },
+        )
+
+        expect(screen.getByText('15~72자로 입력해 주세요.')).toBeInTheDocument()
+        expect(screen.getByText(/관리자는 하루 동안 접속하지 않으면 로그아웃됩니다/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '이메일 등록' })).toBeNull()
+        expect(screen.queryByRole('heading', { name: '로그인 연결' })).toBeNull()
+
+        await events.type(screen.getByLabelText('현재 비밀번호'), 'current-password')
+        await events.type(screen.getByLabelText('새 비밀번호'), 'short-pass-14x')
+        await events.type(screen.getByLabelText('새 비밀번호 확인'), 'short-pass-14x')
+        await events.click(screen.getByRole('button', { name: '비밀번호 변경' }))
+        expect(screen.getByText('비밀번호는 15~72자로 입력해 주세요.')).toBeInTheDocument()
+        expect(api.put).not.toHaveBeenCalled()
+    })
+
     it('아이디가 있는 계정은 비밀번호를 바꿀 때 아이디를 묻지 않음', () => {
         renderWithProviders(
             <ProfileSettings {...socialOnly} loginId="wave_login" hasPassword />,

@@ -44,14 +44,15 @@ public class PasswordResetService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // 계정이 있든 없든 같은 결과. 횟수 제한도 입력 주소 기준이라 존재 여부와 무관하게 적용
+    // 계정이 있든 없든 같은 결과. 횟수 제한도 입력 주소 기준이라 존재 여부와 무관하게 적용.
+    // 관리자는 메일함이 뚫려도 권한이 넘어가지 않도록 메일을 보내지 않고 서버의 명령으로만 재설정
     @Transactional
     public void request(String rawEmail, String clientIp) {
         String email = EmailAddresses.normalize(rawEmail);
         rateLimiter.consume(RateLimitRule.MAIL_IP, clientIp);
         rateLimiter.consume(RateLimitRule.MAIL_TARGET, email);
 
-        userRepository.findActiveByVerifiedEmail(email).ifPresent(user -> {
+        userRepository.findActiveByVerifiedEmail(email).filter(user -> !user.isAdmin()).ifPresent(user -> {
             String raw = emailTokenService.issue(user.getId(), EmailTokenPurpose.RESET_PASSWORD, email);
             eventPublisher.publishEvent(new MailRequestedEvent(mailComposer.passwordReset(email, user.getLoginId(), raw)));
         });
@@ -61,7 +62,7 @@ public class PasswordResetService {
     public void confirm(String rawToken, String newPassword) {
         EmailToken token = emailTokenService.consume(rawToken, EmailTokenPurpose.RESET_PASSWORD);
         User user = userRepository.findByIdForUpdate(token.getUserId())
-                .filter(found -> !found.isWithdrawn())
+                .filter(found -> !found.isWithdrawn() && !found.isAdmin())
                 .orElseThrow(PasswordResetService::invalidLink);
         // 링크를 보낸 뒤 이메일이 바뀌었으면 옛 주소의 메일함으로는 재설정할 수 없음
         if (!user.isEmailVerified() || !token.getEmail().equals(user.getEmail())) {

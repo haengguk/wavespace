@@ -90,6 +90,10 @@ public class SocialAuthService {
         if (user.isSuspendedAt(LocalDateTime.now(clock))) {
             throw new SocialLoginException(SocialLoginFailure.SUSPENDED);
         }
+        // 연결 티켓 발급 뒤 관리자가 된 경우
+        if (user.isAdmin()) {
+            throw new SocialLoginException(SocialLoginFailure.FAILED);
+        }
 
         Optional<UserIdentity> existing = userIdentityRepository
                 .findByProviderAndProviderUserId(profile.provider(), profile.providerUserId());
