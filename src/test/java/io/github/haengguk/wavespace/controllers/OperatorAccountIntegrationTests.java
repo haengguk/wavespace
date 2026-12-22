@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.controllers;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.mail.LoggingMailSender;
 import io.github.haengguk.wavespace.mail.MailSender;
 import io.github.haengguk.wavespace.support.AuthTestClient;
@@ -190,7 +191,8 @@ class OperatorAccountIntegrationTests {
 
     @Test
     void 관리자_세션은_하루_동안_접속하지_않으면_끝난다() throws Exception {
-        LocalDateTime now = LocalDateTime.now();
+        // CI는 UTC라, 만료 시각을 저장하는 서비스와 같은 시간대로 비교
+        LocalDateTime now = LocalDateTime.now(ClockConfig.SERVICE_ZONE);
         assertThat(expiresAt(operator.refreshToken())).isBetween(now.plusHours(23), now.plusHours(25));
         assertThat(expiresAt(member.refreshToken())).isAfter(now.plusDays(29));
 
