@@ -3,7 +3,7 @@ import { DIG_SEED_GROUP_LABELS, DIG_SOURCE_LABELS, formatCount } from '../../../
 
 const SOURCE_LIMIT = 5
 // 서로 견줘 디깅 설정을 조정하는 출처라, 판단이 적어도 기타로 합치지 않음
-const COMPARED_SOURCES = ['SIMILAR_ARTIST', 'SUBGENRE_ARTIST', 'GENRE_TOP', 'LABEL_MATE', 'GENRE_CATALOG']
+const COMPARED_SOURCES = ['SIMILAR_ARTIST', 'SIMILAR_OF_SIMILAR', 'SUBGENRE_ARTIST', 'GENRE_TOP', 'LABEL_MATE', 'GENRE_CATALOG']
 const GROUP_ORDER = Object.keys(DIG_SEED_GROUP_LABELS)
 
 const sum = (rows, field) => rows.reduce((total, row) => total + row[field], 0)

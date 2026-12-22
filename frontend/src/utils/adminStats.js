@@ -29,6 +29,7 @@ export const JOB_LABELS = {
 // 디깅 카드 출처. 관리 화면의 출처별 담음률 이름표
 export const DIG_SOURCE_LABELS = {
     SIMILAR_ARTIST: '비슷한 아티스트',
+    SIMILAR_OF_SIMILAR: '한 다리 건넌 아티스트',
     KNOWN_ARTIST: '아는 아티스트',
     FRIEND_RATING: '친구 평가',
     LIST_NEIGHBOR: '같은 리스트',

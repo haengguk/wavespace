@@ -293,7 +293,7 @@ describe('DigPage', () => {
         expect(within(summary).queryByText('담은 곡을 앞으로의 디깅에 반영합니다.')).toBeNull()
     })
 
-    it('아티스트 화면에서 시작한 디깅은 담아도 다음 판이 바뀌지 않아 반영한다는 안내가 없음', async () => {
+    it('아티스트 화면에서 시작한 디깅은 고른 아티스트가 기준이라 반영한다는 안내가 없음', async () => {
         mockSession({ ...READY, seedArtist: { name: '검정치마', itunesArtistId: 555 }, cards: [SIMILAR] })
         const { events } = renderDig({ route: '/dig?seed=555' })
 
@@ -677,6 +677,23 @@ describe('DigPage', () => {
         expect(screen.getByText('불고기디스코와 같은 레이블(EMA Recordings)')).toBeInTheDocument()
         expect(playedIds(player)).toEqual([['201', true]])
         expect(api.get).toHaveBeenCalledTimes(2)
+    })
+
+    it('아티스트에서 시작한 디깅의 한 다리 건넌 카드는 거쳐 온 아티스트를 알리고 판단에 시드를 함께 보냄', async () => {
+        const seedArtist = { name: '빈지노', itunesArtistId: 9 }
+        const secondHop = card(203, '한 다리 건넌 곡', {
+            source: 'SIMILAR_OF_SIMILAR',
+            reason: { seedArtist, seedKind: 'SEED', rating: null, users: [], totalUserCount: 0, list: null, genreLabel: null, label: null, viaArtist: { name: '다이나믹 듀오', itunesArtistId: 10 } },
+        })
+        mockSession({ status: 'READY', seedArtist, genre: null, familiarity: null, cards: [secondHop] })
+        const { events } = renderDig({ route: '/dig?seed=artist:9' })
+
+        await events.click(await screen.findByRole('button', { name: /디깅 시작/ }))
+        expect(screen.getByText('빈지노와 비슷한 다이나믹 듀오에서 이어진 아티스트')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: /담기/ }))
+        expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/203', expect.objectContaining({
+            action: 'SAVE', source: 'SIMILAR_OF_SIMILAR', seedArtistId: 9, seedKind: 'SEED',
+        }))
     })
 
     it('끝내 모으는 중이어도 대체 카드가 있으면 그 카드로 준비하고 섞인 이유를 알림', async () => {

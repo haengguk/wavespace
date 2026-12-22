@@ -72,6 +72,10 @@ function reasonText(card, picked) {
     switch (card.source) {
         case 'SIMILAR_ARTIST':
             return reason.seedArtist ? `${withAndParticle(seedPhrase(reason))} 비슷한 아티스트` : ''
+        case 'SIMILAR_OF_SIMILAR':
+            return reason.seedArtist && reason.viaArtist
+                ? `${withAndParticle(seedPhrase(reason))} 비슷한 ${reason.viaArtist.name}에서 이어진 아티스트`
+                : ''
         case 'KNOWN_ARTIST':
             return reason.seedArtist ? `${seedPhrase(reason)}의 다른 곡` : ''
         case 'GENRE_TOP':

@@ -60,13 +60,14 @@ describe('sourceItems', () => {
             row('FAN_RATING', 8, 2),
             row('SUBGENRE_ARTIST', 5, 2),
             row('SIMILAR_ARTIST', 4, 1, 'SAVED'),
+            row('SIMILAR_OF_SIMILAR', 3, 1),
             row('GENRE_CATALOG', 2, 1, 'ETC'),
             row('LABEL_MATE', 2, 0, 'SAVED'),
             row('GENRE_CATALOG', 1, 0, 'SAVED'),
         ])
 
         expect(names(items)).toEqual(['차트', '친구 평가', '장르 인기곡', '취향 이웃', '아는 아티스트', '같은 하위 장르',
-            '비슷한 아티스트 · 담기에서', '같은 장르 · 담기에서', '같은 장르 · 구분 없음', '같은 레이블 · 담기에서', '기타'])
+            '비슷한 아티스트 · 담기에서', '한 다리 건넌 아티스트', '같은 장르 · 담기에서', '같은 장르 · 구분 없음', '같은 레이블 · 담기에서', '기타'])
         expect(items.at(-1)).toMatchObject({ key: 'OTHER', count: 2, of: 8 })
     })
 
