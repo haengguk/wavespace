@@ -177,6 +177,7 @@ public class DigFeedbackService {
         }
         return switch (source) {
             case SIMILAR_ARTIST -> similarArtist(song, request.seedArtistId()).withSeedKind(request.seedKind());
+            case SIMILAR_OF_SIMILAR -> secondHop(song, request.seedArtistId()).withSeedKind(request.seedKind());
             case KNOWN_ARTIST -> knownArtist(userId, song, request.seedArtistId()).withSeedKind(request.seedKind());
             case FRIEND_RATING -> friendRating(userId, song, request.viaUserId());
             case LIST_NEIGHBOR -> listNeighbor(song, request.viaListId());
@@ -241,6 +242,15 @@ public class DigFeedbackService {
         }
         return feedbackRepository.findLinkedSeedArtistId(seedItunesArtistId, song.getItunesArtistId())
                 .map(seedArtistId -> Origin.ofSeed(DigSource.SIMILAR_ARTIST, seedArtistId))
+                .orElse(Origin.NONE);
+    }
+
+    private Origin secondHop(Song song, Long seedItunesArtistId) {
+        if (seedItunesArtistId == null || song.getItunesArtistId() == null) {
+            return Origin.NONE;
+        }
+        return feedbackRepository.findSecondHopSeedArtistId(seedItunesArtistId, song.getItunesArtistId())
+                .map(seedArtistId -> Origin.ofSeed(DigSource.SIMILAR_OF_SIMILAR, seedArtistId))
                 .orElse(Origin.NONE);
     }
 

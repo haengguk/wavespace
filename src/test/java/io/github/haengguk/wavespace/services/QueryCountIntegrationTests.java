@@ -218,8 +218,8 @@ class QueryCountIntegrationTests {
 
     @Test
     void 게시글_목록은_작성자와_곡을_함께_조회한다() {
-        assertQueryCount(3, () -> postService.getAllPosts(PAGE, viewer.getId()));
-        assertQueryCount(2, () -> postService.getAllPosts(PAGE, null));
+        assertQueryCount(3, () -> postService.getAllPosts(PAGE, false, viewer.getId()));
+        assertQueryCount(2, () -> postService.getAllPosts(PAGE, false, null));
     }
 
     @Test

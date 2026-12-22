@@ -2,10 +2,12 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-li
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { readPreparedDig, savePreparedDig } from '../components/dig/digResume'
 import { clearFeedback } from '../components/dig/feedbackQueue'
 import { useCoverHeadState } from '../components/layout/coverHeadStore'
 import { IDLE_PROGRESS, PlayerContext } from '../context/playerState'
 import { renderWithProviders } from '../test/render'
+import { SESSION_CLEARED_EVENT } from '../utils/authChannel'
 import { FALLBACK_LIGHT } from '../utils/coverTone'
 import DigPage from './DigPage'
 
@@ -293,7 +295,7 @@ describe('DigPage', () => {
         expect(within(summary).queryByText('담은 곡을 앞으로의 디깅에 반영합니다.')).toBeNull()
     })
 
-    it('아티스트 화면에서 시작한 디깅은 담아도 다음 판이 바뀌지 않아 반영한다는 안내가 없음', async () => {
+    it('아티스트 화면에서 시작한 디깅은 고른 아티스트가 기준이라 반영한다는 안내가 없음', async () => {
         mockSession({ ...READY, seedArtist: { name: '검정치마', itunesArtistId: 555 }, cards: [SIMILAR] })
         const { events } = renderDig({ route: '/dig?seed=555' })
 
@@ -679,6 +681,23 @@ describe('DigPage', () => {
         expect(api.get).toHaveBeenCalledTimes(2)
     })
 
+    it('아티스트에서 시작한 디깅의 한 다리 건넌 카드는 거쳐 온 아티스트를 알리고 판단에 시드를 함께 보냄', async () => {
+        const seedArtist = { name: '빈지노', itunesArtistId: 9 }
+        const secondHop = card(203, '한 다리 건넌 곡', {
+            source: 'SIMILAR_OF_SIMILAR',
+            reason: { seedArtist, seedKind: 'SEED', rating: null, users: [], totalUserCount: 0, list: null, genreLabel: null, label: null, viaArtist: { name: '다이나믹 듀오', itunesArtistId: 10 } },
+        })
+        mockSession({ status: 'READY', seedArtist, genre: null, familiarity: null, cards: [secondHop] })
+        const { events } = renderDig({ route: '/dig?seed=artist:9' })
+
+        await events.click(await screen.findByRole('button', { name: /디깅 시작/ }))
+        expect(screen.getByText('빈지노와 비슷한 다이나믹 듀오에서 이어진 아티스트')).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: /담기/ }))
+        expect(api.put).toHaveBeenCalledWith('/api/dig/feedback/203', expect.objectContaining({
+            action: 'SAVE', source: 'SIMILAR_OF_SIMILAR', seedArtistId: 9, seedKind: 'SEED',
+        }))
+    })
+
     it('끝내 모으는 중이어도 대체 카드가 있으면 그 카드로 준비하고 섞인 이유를 알림', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
         const seedArtist = { name: '소음발광', itunesArtistId: 9 }
@@ -949,6 +968,65 @@ describe('DigPage', () => {
             mockSession(READY)
             renderDig({ user: { ...USER, id: 8 } })
             expect(await screen.findByRole('heading', { name: '오늘 디깅 2곡을 준비했습니다.' })).toBeInTheDocument()
+        })
+    })
+
+    describe('홈에서 미리 고른 판', () => {
+        const PREPARED = { ...READY, cards: [FRIEND, CHART, SIMILAR] }
+
+        beforeEach(() => {
+            localStorage.clear()
+            sessionStorage.clear()
+        })
+
+        it('조건 없이 들어오면 다시 받지 않고 홈에 보인 첫 곡부터 시작하며, 시작하면 미리 고른 판을 비움', async () => {
+            savePreparedDig(USER.id, PREPARED)
+            mockSession(READY)
+            const { events, player } = renderDig()
+
+            expect(await screen.findByRole('heading', { name: '오늘 디깅 3곡을 준비했습니다.' })).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: '새로 디깅하기' })).toBeNull()
+            await events.click(screen.getByRole('button', { name: '디깅 시작' }))
+
+            expect(playedIds(player)).toEqual([['103', true]])
+            expect(sessionCalls()).toHaveLength(0)
+            expect(localStorage.getItem('wavespace_dig_prepared')).toBeNull()
+        })
+
+        it('조건을 고르면 그 조건으로 새로 받음', async () => {
+            savePreparedDig(USER.id, PREPARED)
+            mockPickedSession()
+            const { events } = renderDig()
+
+            await events.click(await screen.findByRole('radio', { name: '직접 고르기' }))
+
+            await waitFor(() => expect(sessionCalls().map(([, config]) => config.params)).toEqual([{ familiarity: 'NEW' }]))
+        })
+
+        it.each([
+            ['아티스트에서 들어오면', '/dig?seed=artist:9', USER],
+            ['다른 회원이면', '/dig', { ...USER, id: 8 }],
+        ])('%s 쓰지 않음', async (_, route, user) => {
+            savePreparedDig(USER.id, PREPARED)
+            mockSession(READY)
+            renderDig({ route, user })
+
+            expect(await screen.findByRole('heading', { name: /2곡을 준비했습니다/ })).toBeInTheDocument()
+            expect(sessionCalls()).toHaveLength(1)
+        })
+
+        it('날짜가 바뀌거나 로그아웃하면 쓰지 않음', () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T14:00:00Z') })
+            savePreparedDig(USER.id, PREPARED)
+            expect(readPreparedDig(USER.id)?.session.cards).toHaveLength(3)
+
+            // 한국 시간 자정이 지남
+            vi.setSystemTime(new Date('2026-12-22T15:30:00Z'))
+            expect(readPreparedDig(USER.id)).toBeNull()
+
+            savePreparedDig(USER.id, PREPARED)
+            window.dispatchEvent(new Event(SESSION_CLEARED_EVENT))
+            expect(readPreparedDig(USER.id)).toBeNull()
         })
     })
 

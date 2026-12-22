@@ -13,8 +13,13 @@ const READY = { status: 'READY', weekStart: '2026-12-07', total: 15, remaining: 
 const DONE = { status: 'DONE', weekStart: '2026-12-07', total: 15, remaining: 0, saved: 4, rated: 1, songs: SONGS }
 const NONE = { status: 'NONE', weekStart: null, total: null, remaining: null, saved: null, rated: null, songs: null }
 
+const NO_NEXT = { loading: false, songs: [] }
+const PICKING = { loading: true, songs: [] }
+const PICKED = { loading: false, songs: [11, 12, 13].map((id) => ({ itunesTrackId: id, title: `곡 ${id}`, artist: '가수', imageUrl: `https://example.test/${id}/100x100bb.jpg` })) }
+
 const USER = { id: 7, username: 'listener' }
-const renderDig = (data, { state = 'ready', compact = false } = {}) => renderWithProviders(<HomeDig summary={{ state, data }} compact={compact} />, { user: USER })
+const renderDig = (data, { state = 'ready', compact = false, next = NO_NEXT } = {}) => renderWithProviders(<HomeDig summary={{ state, data }} next={next} compact={compact} />, { user: USER })
+const coverIds = (container) => [...container.querySelectorAll('img')].map((image) => image.src.split('/')[3])
 const section = (title) => screen.getByRole('heading', { name: title }).closest('section')
 
 describe('HomeDig', () => {
@@ -42,6 +47,28 @@ describe('HomeDig', () => {
         expect(result.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
         expect(within(dig).queryByText('다음 곡')).toBeNull()
         expect(within(dig).getByRole('link', { name: '내 취향으로 디깅하기' })).toHaveAttribute('href', '/dig')
+    })
+
+    it.each([[false], [true]])('모두 들었으면 끝난 이번 주 커버 대신 내 취향 디깅의 앞 세 곡(좁은 화면 %s)', (compact) => {
+        const { container } = renderDig(DONE, { compact, next: PICKED })
+
+        // 부채꼴은 뒤 커버부터 그려 맨 앞이 첫 곡
+        expect(coverIds(container)).toEqual(['13', '12', '11'])
+    })
+
+    it.each([[false], [true]])('내 취향 디깅을 고르는 동안은 끝난 묶음의 커버 대신 빈 칸을 두고 글과 단추는 바로 보임(좁은 화면 %s)', (compact) => {
+        const { container } = renderDig(DONE, { compact, next: PICKING })
+
+        expect(container.querySelector('img')).toBeNull()
+        expect(container.querySelector('div[aria-hidden="true"], span[aria-hidden="true"]')).toBeEmptyDOMElement()
+        expect(screen.getByRole('link', { name: /내 취향으로 디깅하기/ })).toHaveAttribute('href', '/dig')
+    })
+
+    it.each([[false], [true]])('내 취향으로 고를 곡이 없으면 커버 없이 글과 단추만(좁은 화면 %s)', (compact) => {
+        const { container } = renderDig(DONE, { compact })
+
+        expect(container.querySelector('img')).toBeNull()
+        expect(screen.getByRole('link', { name: /내 취향으로 디깅하기/ })).toHaveAttribute('href', '/dig')
     })
 
     it('모두 들었는데 담거나 평가한 곡이 없으면 결과 줄은 생략', () => {

@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.PostNoticeResponseDto;
 import io.github.haengguk.wavespace.dto.PostRequestDto;
 import io.github.haengguk.wavespace.dto.PostResponseDto;
 import io.github.haengguk.wavespace.dto.RecommendedSongResponseDto;
@@ -54,6 +55,7 @@ public class PostService {
     private final NotificationService notificationService;
     private final SongRepository songRepository;
     private final FollowRepository followRepository;
+    private final AdminGuard adminGuard;
     private final Clock clock;
     private final int popularSongsDays;
 
@@ -66,6 +68,7 @@ public class PostService {
             NotificationService notificationService,
             SongRepository songRepository,
             FollowRepository followRepository,
+            AdminGuard adminGuard,
             Clock clock,
             @Value("${wavespace.board.popular-songs-days:30}") int popularSongsDays) {
         this.postRepository = postRepository;
@@ -77,6 +80,7 @@ public class PostService {
         this.notificationService = notificationService;
         this.songRepository = songRepository;
         this.followRepository = followRepository;
+        this.adminGuard = adminGuard;
         this.clock = clock;
         this.popularSongsDays = popularSongsDays;
     }
@@ -103,6 +107,10 @@ public class PostService {
     // 곡 조회·생성(외부 호출 포함)은 트랜잭션 밖에서 끝내고, 게시글 저장만 하나의 트랜잭션으로 묶는다.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PostResponseDto addPost(PostRequestDto requestDto, Long userId) {
+        // 권한 없는 요청이 외부 곡 조회까지 가지 않도록 먼저 확인
+        if (requestDto.isNotice()) {
+            adminGuard.requireAdmin(userId);
+        }
         // 곡을 고른 글이면 곡을 찾거나 만들어 연결
         Song song = requestDto.getItunesTrackId() == null ? null : songService.findOrCreate(requestDto.getItunesTrackId());
         return transactionTemplate.execute(status -> savePost(requestDto, song, userId));
@@ -116,6 +124,9 @@ public class PostService {
         post.setCreatedAt(LocalDateTime.now());
         post.setUser(userRepository.getReferenceById(userId));
         post.setSong(song);
+        if (requestDto.isNotice()) {
+            putUpNotice(post);
+        }
 
         Post savedPost = postRepository.save(post);
         // 활동 기록은 글과 같은 트랜잭션
@@ -123,8 +134,42 @@ public class PostService {
         return PostResponseDto.from(savedPost);
     }
 
-    public Page<PostResponseDto> getAllPosts(Pageable pageable, Long viewerId) {
-        return withLiked(postRepository.findByDeletedAtIsNull(pageable), viewerId);
+    // 공지를 맨 위에 따로 보이는 화면은 excludeNotices로 중복 방지
+    public Page<PostResponseDto> getAllPosts(Pageable pageable, boolean excludeNotices, Long viewerId) {
+        Page<Post> posts = excludeNotices
+                ? postRepository.findByNoticeAtIsNullAndDeletedAtIsNull(pageable)
+                : postRepository.findByDeletedAtIsNull(pageable);
+        return withLiked(posts, viewerId);
+    }
+
+    public List<PostNoticeResponseDto> getNotices() {
+        return postRepository.findByNoticeAtIsNotNullAndDeletedAtIsNullOrderByNoticeAtDescIdDesc().stream()
+                .map(PostNoticeResponseDto::from)
+                .toList();
+    }
+
+    @Transactional
+    public void changeNotice(Long id, boolean notice, Long userId) {
+        adminGuard.requireAdmin(userId);
+        Post post = postRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 게시글이 없습니다"));
+        if (!post.isWrittenBy(userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "직접 쓴 글만 공지로 올리거나 내릴 수 있습니다.");
+        }
+        if (notice) {
+            putUpNotice(post);
+        } else {
+            post.changeNotice(false);
+        }
+    }
+
+    // 새로 올릴 때만 개수 확인. 이미 공지인 글을 다시 올리는 요청은 그대로 통과
+    private void putUpNotice(Post post) {
+        if (!post.isNotice() && postRepository.countByNoticeAtIsNotNullAndDeletedAtIsNull() >= Post.MAX_NOTICES) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "공지는 최대 " + Post.MAX_NOTICES + "개까지 올릴 수 있습니다. 기존 공지를 먼저 내려 주세요.");
+        }
+        post.changeNotice(true);
     }
 
     // 최근 기간에 곡을 첨부해 글을 쓴 사람이 많은 순. 누적 집계로 순위가 굳는 일 방지

@@ -13,6 +13,8 @@ import java.time.LocalDateTime;
 @Table(name = "posts")
 public class Post {
 
+    public static final int MAX_NOTICES = 3;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -42,6 +44,10 @@ public class Post {
 
     private LocalDateTime deletedAt;
 
+    // 공지로 올린 시각. 공지가 아니면 null
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime noticeAt;
+
     public void markDeleted() {
         this.deletedAt = LocalDateTime.now();
     }
@@ -53,6 +59,19 @@ public class Post {
     public void update(String title, String content) {
         this.title = title;
         this.content = content;
+    }
+
+    public boolean isNotice() {
+        return noticeAt != null;
+    }
+
+    // 이미 공지인 글은 처음 올린 시각 유지
+    public void changeNotice(boolean notice) {
+        if (!notice) {
+            noticeAt = null;
+        } else if (noticeAt == null) {
+            noticeAt = LocalDateTime.now();
+        }
     }
 
     public void increaseLikeCount() {

@@ -71,6 +71,59 @@ describe('PostDetailPage 더 보기 메뉴', () => {
     })
 })
 
+describe('PostDetailPage 공지', () => {
+    const ADMIN = { ...AUTHOR, role: 'ADMIN' }
+    const menuLabels = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
+
+    beforeEach(() => {
+        api.get.mockReset()
+        api.put.mockReset()
+        api.delete.mockReset()
+    })
+
+    it('공지로 올린 글은 작성자 이름 아래에 공지로 표시', async () => {
+        answerWith({ ...POST, notice: true })
+        renderPage(null)
+
+        expect(await screen.findByText('공지')).toBeInTheDocument()
+    })
+
+    it('관리자는 내 글을 공지로 올리고 다시 내림', async () => {
+        answerWith(POST)
+        api.put.mockResolvedValue({})
+        api.delete.mockResolvedValue({})
+        const { events } = renderPage(ADMIN)
+
+        await openMenu(events, '공지로 올리기')
+        expect(api.put).toHaveBeenCalledWith('/api/admin/posts/3/notice')
+        expect(await screen.findByText('공지')).toBeInTheDocument()
+
+        await openMenu(events, '공지 내리기')
+        expect(api.delete).toHaveBeenCalledWith('/api/admin/posts/3/notice')
+        await waitFor(() => expect(screen.queryByText('공지')).toBeNull())
+    })
+
+    it('올리지 못하면 이유를 알리고 표시는 그대로 둠', async () => {
+        answerWith(POST)
+        api.put.mockRejectedValue({ response: { data: { message: '공지는 최대 3개까지 올릴 수 있습니다. 기존 공지를 먼저 내려 주세요.' } } })
+        const { events } = renderPage(ADMIN)
+
+        await openMenu(events, '공지로 올리기')
+
+        expect(await screen.findByText(/공지는 최대 3개까지/)).toBeInTheDocument()
+        expect(screen.queryByText('공지')).toBeNull()
+    })
+
+    it('일반 회원의 메뉴에는 공지가 없음', async () => {
+        answerWith(POST)
+        const { events } = renderPage()
+
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+
+        expect(menuLabels()).toEqual(['수정', '삭제'])
+    })
+})
+
 describe('PostDetailPage 첨부한 곡', () => {
     it('곡과 아티스트 화면으로 이어지고 미리듣기 단추가 붙음', async () => {
         answerWith({ ...POST, songId: 6, songTitle: 'Wonderwall', songArtist: 'Oasis', songItunesTrackId: 1525933490, songItunesArtistId: 512633 })

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/axios'
+import { NOTICE_DOWN, NOTICE_FAILED, NOTICE_UP, changeNotice } from '../api/notices'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import CommentSection from '../components/content/CommentSection'
@@ -28,7 +29,7 @@ import { logError } from '../utils/logError'
 import { WITHDRAWN_NAME, authorName } from '../utils/userName'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useLikes from '../hooks/useLikes'
-import { rememberChange } from '../hooks/useListSnapshot'
+import { clearListSnapshots, rememberChange } from '../hooks/useListSnapshot'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
 
 // 피드와 같은 대화 폭의 가운데 620px 한 열
@@ -192,6 +193,24 @@ export default function PostDetailPage() {
     }
 
 
+    const handleNotice = async () => {
+        const on = !post.notice
+        setPostActionLoading(true)
+        setPostError('')
+        try {
+            await changeNotice(postId, on)
+            setPost((current) => ({ ...current, notice: on }))
+            // 되살린 피드에는 글이 새로 끼거나 빠지지 않으므로, 돌아갔을 때 처음부터 다시 받게 함
+            clearListSnapshots()
+            toast(on ? NOTICE_UP : NOTICE_DOWN)
+        } catch (err) {
+            logError(err)
+            setPostError(err.response?.data?.message || NOTICE_FAILED)
+        } finally {
+            setPostActionLoading(false)
+        }
+    }
+
     const handleFollowChange = (followedByMe) => setPost((current) => ({ ...current, followedByMe }))
 
     const isPostOwner = Boolean(user?.username && post?.username === user.username)
@@ -223,7 +242,9 @@ export default function PostDetailPage() {
     const menuItems = contentMenuItems({
         user,
         isOwner: isPostOwner,
+        notice: Boolean(post.notice),
         onEdit: startPostEdit,
+        onNotice: postActionLoading ? undefined : handleNotice,
         onDelete: () => setConfirmPostDelete(true),
         onReport: () => setReporting(true),
     })
@@ -296,9 +317,11 @@ export default function PostDetailPage() {
                                 <p className="text-body leading-tight [overflow-wrap:anywhere]">
                                     <UserLink userId={post.userId} username={post.username} className="mb-hit font-bold text-mb-text hover:underline">{author}</UserLink>
                                 </p>
-                                {recent && (
-                                    <p className="mt-0.5 text-sm leading-tight text-mb-text-2">
-                                        <time dateTime={post.createdAt}>{relative}</time>
+                                {(post.notice || recent) && (
+                                    <p className="mt-0.5 flex items-center gap-x-1.5 text-sm leading-tight text-mb-text-2">
+                                        {post.notice && <span className="font-semibold text-mb-text">공지</span>}
+                                        {post.notice && recent && <span aria-hidden="true">·</span>}
+                                        {recent && <time dateTime={post.createdAt}>{relative}</time>}
                                     </p>
                                 )}
                             </div>

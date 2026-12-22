@@ -19,6 +19,17 @@ describe('digReasonText', () => {
             .toBe('나중에 듣기에 담은 혁오의 다른 곡')
     })
 
+    it('한 다리 건넌 아티스트는 시드와 거쳐 온 아티스트를 함께 보여 주고, 하나라도 없으면 빈 값', () => {
+        const seedArtist = { name: '빈지노' }
+        const viaArtist = { name: '다이나믹 듀오' }
+        expect(digReasonText({ source: 'SIMILAR_OF_SIMILAR', reason: reason({ seedArtist, seedKind: 'SEED', viaArtist }) }))
+            .toBe('빈지노와 비슷한 다이나믹 듀오에서 이어진 아티스트')
+        expect(digReasonText({ source: 'SIMILAR_OF_SIMILAR', reason: reason({ seedArtist: { name: 'Oasis' }, seedKind: 'SEED', viaArtist: { name: 'Blur' } }) }))
+            .toBe('Oasis와 비슷한 Blur에서 이어진 아티스트')
+        expect(digReasonText({ source: 'SIMILAR_OF_SIMILAR', reason: reason({ seedArtist, seedKind: 'SEED' }) })).toBe('')
+        expect(digReasonText({ source: 'SIMILAR_OF_SIMILAR', reason: reason({ viaArtist }) })).toBe('')
+    })
+
     it('친구 평가는 한 명이면 별점을, 여러 명이면 인원을 보여 줌', () => {
         expect(digReasonText({ source: 'FRIEND_RATING', reason: reason({ users: [{ id: 1, username: '민수', rating: 4.5 }], totalUserCount: 1 }) }))
             .toBe('민수님이 4.5점을 남긴 곡')
