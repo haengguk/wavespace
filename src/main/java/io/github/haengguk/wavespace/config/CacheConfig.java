@@ -22,7 +22,6 @@ public class CacheConfig {
     public static final String ITUNES_ARTIST_SONGS = "itunesArtistSongs";
     public static final String ITUNES_ALBUM = "itunesAlbum";
     public static final String ITUNES_PREVIEW = "itunesPreview";
-    public static final String YOUTUBE_VIDEO = "youtubeVideo";
     public static final String RANKINGS = "rankings";
     public static final String NEW_RELEASES = "newReleases";
     public static final String OG_PREVIEW = "ogPreview";
@@ -46,8 +45,6 @@ public class CacheConfig {
                 cache(ITUNES_ALBUM, Duration.ofMinutes(30), 500),
                 // 리뷰 카드 미리듣기 대표 곡. 같은 카드를 여러 사람이 눌러도 iTunes는 30분에 한 번
                 cache(ITUNES_PREVIEW, Duration.ofMinutes(30), 2_000),
-                // 검색 1회가 할당량 100유닛이라 오래 보관한다.
-                cache(YOUTUBE_VIDEO, Duration.ofHours(24), 5_000),
                 // 리뷰 변경은 최대 10분 늦게 반영. 조건 조합마다 전체 집계가 필요해 항목 수를 넉넉히 둠.
                 cache(RANKINGS, Duration.ofMinutes(10), 1_000),
                 // 신보 목록도 순위처럼 최대 10분 늦게 반영. 키는 정렬·종류·장르 조합뿐

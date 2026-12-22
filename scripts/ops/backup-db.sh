@@ -48,7 +48,8 @@ cleanup() { rm -rf -- "$work"; }
 trap cleanup EXIT
 
 log "pg_dump 시작"
-dc exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$work/plain.dump"
+# YouTube 검색 결과는 약관상 30일까지만 보관할 수 있고 다시 검색하면 채워지는 값이라 구조만 백업
+dc exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --exclude-table-data=youtube_videos' > "$work/plain.dump"
 [[ -s $work/plain.dump ]] || die "덤프 파일이 비어 있음"
 
 # 읽을 수 없는 덤프를 백업으로 남기지 않기 위한 목록 검증
