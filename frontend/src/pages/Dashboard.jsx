@@ -15,6 +15,7 @@ import { useApiData } from '../hooks/useApiData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useFeaturedSongs from '../hooks/useFeaturedSongs'
 import useMediaQuery from '../hooks/useMediaQuery'
+import useNextDig from '../hooks/useNextDig'
 import useWeeklySummary from '../hooks/useWeeklySummary'
 import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
 
@@ -64,6 +65,7 @@ export default function Dashboard() {
     const me = useApiData(ME_URL)
     // 머리 색과 첫 화면을 함께 정하므로 여기서 받음
     const dig = useWeeklySummary(user?.id)
+    const nextDig = useNextDig(user?.id, dig.state === 'ready' && dig.data?.status === 'DONE')
     const popular = useFeaturedSongs(POPULAR_SONG_COUNT)
     // 기본 탭을 정하려면 내 팔로잉 수가 필요함. AuthContext의 user.id로 /api/users/me와 병렬 조회
     const profileUserId = user?.id ?? me.data?.id ?? null
@@ -105,7 +107,7 @@ export default function Dashboard() {
 
     return (
         <>
-            <HomeHead user={user} dig={dig} popular={popular} compact={!sideBySide} />
+            <HomeHead user={user} dig={dig} nextDig={nextDig} popular={popular} compact={!sideBySide} />
 
             <div className="mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16">
                 {account?.emailVerified != null && (

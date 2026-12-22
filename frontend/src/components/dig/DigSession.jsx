@@ -22,7 +22,7 @@ import DigDeckStatus from './DigDeckStatus'
 import DigReady from './DigReady'
 import DigSummary from './DigSummary'
 import { WeeklyReadyNotes, WeeklySummary } from './DigWeekly'
-import { clearDigResume, digResumePath, readDigResume, saveDigResume } from './digResume'
+import { clearDigResume, digResumePath, readDigResume, readPreparedDig, saveDigResume } from './digResume'
 import { afterFeedback, queueFeedback, withdrawFeedback } from './feedbackQueue'
 import { weeklyItems, weeklyReadyLine, weeklyResumed } from './weeklyDig'
 import { focusOnMount } from './focusOnMount'
@@ -79,6 +79,7 @@ function Panel({ children, className = '' }) {
 // 화면이 바탕색을 맞추도록 보이는 카드와 재생 중인지를 onCardChange(card, live)로 알림(카드가 없으면 null). 시작 전은 부채꼴 맨 앞 첫 곡.
 // weekly면 세션 대신 이번 주 묶음을 받아 남은 곡만 넘기고, 준비·요약 문구만 주간용. 카드·판단·재생은 같음.
 // 하던 판은 digResume이 기억해, 같은 조건으로 돌아오면 다시 받지 않고 멈춘 카드부터 이어 듣는 시작 전 화면으로 엶(주간은 서버가 기억).
+// 홈에서 미리 고른 내 취향 판도 같은 방식으로 다시 받지 않고 첫 곡부터.
 // picker는 화면이 만든 내 취향·직접 고르기 조건 도구. 시작 전 틀 안에 두고, 조건이 바뀌어도 이 컴포넌트를 새로 만들지 않고
 // 같은 자리에서 새 묶음을 받아 고른 칩의 초점이 남음
 export default function DigSession({ genres = null, onCardChange, weekly = false, picker = null }) {
@@ -92,11 +93,12 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const toast = useToast()
     const swipeGuide = useMediaQuery(SWIPE_GUIDE)
 
-    // 이 조건으로 하던 판. 새로 받기로 하면(load) 비움
+    // 이 조건으로 하던 판이나, 조건이 없으면 홈에서 미리 고른 판. 새로 받기로 하면(load) 비움
     const [kept, setKept] = useState(() => {
-        const record = weekly ? null : readDigResume(userId)
+        if (weekly) return null
         const path = digResumePath({ seed, genre: pickGenre, familiarity: pickFamiliarity })
-        return record && digResumePath(record) === path ? record : null
+        return [readDigResume(userId), readPreparedDig(userId)]
+            .find((record) => record && digResumePath(record) === path) ?? null
     })
     const [phase, setPhase] = useState(kept ? 'ready' : 'loading')
     const [error, setError] = useState('')

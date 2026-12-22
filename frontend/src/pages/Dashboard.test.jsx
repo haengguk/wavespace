@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../api/axios'
+import { saveDigResume } from '../components/dig/digResume'
 import { setMediaMatches } from '../test/browserMocks'
 import { renderWithProviders } from '../test/render'
 import Dashboard from './Dashboard'
@@ -215,6 +216,74 @@ describe('Dashboard 디깅 진입과 사이드 패널', () => {
         expect(await screen.findByText('이번 주 디깅 · 15곡 남음')).toBeInTheDocument()
         expect(api.post).toHaveBeenCalledTimes(1)
         expect(api.post).toHaveBeenCalledWith('/api/dig/weekly/prepare')
+    })
+
+    describe('이번 주 디깅을 다 들은 뒤', () => {
+        const SESSION_URL = '/api/dig/session'
+        const song = (id) => ({ itunesTrackId: id, title: `곡 ${id}`, artist: '가수', imageUrl: `https://example.test/${id}/100x100bb.jpg` })
+        const TASTE = { status: 'READY', cards: [21, 22, 23, 24].map((id) => ({ song: song(id), previewUrl: `https://example.test/${id}.m4a`, source: 'CHART' })) }
+        const frontCover = (container) => container.querySelector('#home-dig').closest('section').querySelector('img:last-of-type')?.getAttribute('src')
+        const sessionCalls = () => requested().filter((url) => url === SESSION_URL)
+
+        const mockDone = (session) => {
+            const base = api.get.getMockImplementation()
+            api.get.mockImplementation((url) => {
+                if (url === DIG_URL) return Promise.resolve({ data: { status: 'DONE', weekStart: '2026-12-07', total: 15, remaining: 0, saved: 5, rated: 0, songs: [song(1)] } })
+                if (url === SESSION_URL) return session instanceof Error ? Promise.reject(session) : Promise.resolve({ data: session })
+                return base(url)
+            })
+        }
+
+        beforeEach(() => {
+            localStorage.clear()
+            sessionStorage.clear()
+            stubObserver()
+        })
+
+        it('내 취향 디깅을 한 번 골라 커버로 쓰고, 다시 열면 같은 판을 그대로 씀', async () => {
+            mockDone(TASTE)
+            const first = renderWithProviders(<Dashboard />, { user: USER })
+            await waitFor(() => expect(frontCover(first.container)).toBe('https://example.test/21/200x200bb.jpg'))
+            first.unmount()
+            // 새 탭은 sessionStorage가 비어 있음
+            sessionStorage.clear()
+
+            const second = renderWithProviders(<Dashboard />, { user: USER })
+            await waitFor(() => expect(frontCover(second.container)).toBe('https://example.test/21/200x200bb.jpg'))
+            expect(sessionCalls()).toHaveLength(1)
+        })
+
+        it('하던 디깅이 있으면 새로 고르지 않고 그 판의 남은 곡을 커버로 씀', async () => {
+            mockDone(TASTE)
+            saveDigResume(USER.id, { seed: 'artist:9', genre: '', familiarity: '', session: { cards: TASTE.cards }, index: 2, judgments: [] })
+
+            const { container } = renderWithProviders(<Dashboard />, { user: USER })
+
+            expect(await screen.findByText('2곡이 남았습니다.')).toBeInTheDocument()
+            expect(frontCover(container)).toBe('https://example.test/23/200x200bb.jpg')
+            expect(sessionCalls()).toHaveLength(0)
+        })
+
+        it.each([
+            ['고를 곡이 없으면', { status: 'EMPTY', cards: [] }],
+            ['고르지 못하면', new Error('실패')],
+        ])('%s 커버 없이 두고 다음에 열 때 다시 고름', async (_, session) => {
+            mockDone(session)
+            const first = renderWithProviders(<Dashboard />, { user: USER })
+            await waitFor(() => expect(first.container.querySelector('#home-dig ~ a svg.lucide-disc-3')).not.toBeNull())
+            expect(frontCover(first.container)).toBeUndefined()
+            first.unmount()
+
+            renderWithProviders(<Dashboard />, { user: USER })
+            await waitFor(() => expect(sessionCalls()).toHaveLength(2))
+        })
+    })
+
+    it('들을 곡이 남아 있으면 내 취향 디깅을 미리 고르지 않음', async () => {
+        stubObserver()
+        renderWithProviders(<Dashboard />, { user: USER })
+        await screen.findByText('이번 주 디깅 · 9곡 남음')
+        expect(requested()).not.toContain('/api/dig/session')
     })
 
     it('후보가 모자라 준비해도 NONE이면 이 탭에서는 다시 준비하지 않음', async () => {

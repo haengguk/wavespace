@@ -12,21 +12,22 @@ const FAN_BACK = [
 ]
 
 // 이번 주 묶음이 있으면 남은 곡, 다 들었으면 결과와 다음에 들을 것, 없거나 못 읽으면 고정 안내.
-// left는 오늘 하다 만 디깅의 남은 곡 수(0이면 없음). '/dig'로 보낼 때만 씀
-function digView({ state, data }, left) {
+// left는 오늘 하다 만 디깅의 남은 곡 수(0이면 없음). '/dig'로 보낼 때만 씀.
+// 다 들은 뒤의 커버는 끝난 묶음이 아니라 단추를 누르면 나올 곡(next)
+function digView({ state, data }, next, left) {
     const resume = left > 0 && { line: `하던 디깅이 ${left}곡 남았습니다.`, row: `${left}곡이 남았습니다.`, action: '이어서 듣기' }
     const songs = data?.songs ?? []
     if (state === 'ready' && data?.status === 'READY') {
-        const next = songs[0]
+        const first = songs[0]
         return {
             title: '이번 주 디깅',
             text: `${data.total}곡 중 ${data.remaining}곡이 남았습니다.`,
             heard: data.total - data.remaining,
             total: data.total,
             songs,
-            next,
-            rowTitle: next ? `${next.title} · ${next.artist}` : '이번 주 디깅',
-            rowText: next ? `이번 주 디깅 · ${data.remaining}곡 남음` : `${data.remaining}곡 남음`,
+            next: first,
+            rowTitle: first ? `${first.title} · ${first.artist}` : '이번 주 디깅',
+            rowText: first ? `이번 주 디깅 · ${data.remaining}곡 남음` : `${data.remaining}곡 남음`,
             action: data.remaining === data.total ? '디깅 시작' : '이어서 듣기',
             to: '/dig/weekly',
         }
@@ -39,7 +40,8 @@ function digView({ state, data }, left) {
             // 들은 결과 → 다음에 할 일 → 단추 순. 담거나 평가한 곡이 없으면 결과는 생략
             text: saved + rated > 0 ? weeklyCountLine(data.total, saved, rated) : '',
             detail: resume ? resume.line : '내 취향으로 고른 곡을 이어서 들어 보세요.',
-            songs,
+            songs: next.songs,
+            picking: next.loading,
             rowTitle: resume ? '하던 디깅' : '내 취향 디깅',
             rowText: resume ? resume.row : '이번 주는 모두 들었습니다. 이어서 들어 보세요.',
             action: resume ? resume.action : '내 취향으로 디깅하기',
@@ -88,7 +90,9 @@ function DigRow({ view }) {
                 {view.songs[0] ? (
                     <span className="block w-[72px]"><CoverFan songs={view.songs} size={200} /></span>
                 ) : (
-                    <span aria-hidden="true" className="grid h-[72px] w-[72px] place-items-center rounded-[10px] bg-mb-on-cover-hover"><Disc3 className="h-8 w-8" /></span>
+                    <span aria-hidden="true" className="grid h-[72px] w-[72px] place-items-center rounded-[10px] bg-mb-on-cover-hover">
+                        {!view.picking && <Disc3 className="h-8 w-8" />}
+                    </span>
                 )}
                 <span className="min-w-0">
                     <span className="block truncate text-body font-bold">{view.rowTitle}</span>
@@ -114,9 +118,12 @@ function Progress({ view, className = '' }) {
 
 function DigCard({ view }) {
     const hasCovers = view.songs.length > 0
+    // 고르는 동안 같은 크기의 빈 칸으로 자리를 잡아 글이 옆으로 밀리지 않게 함
+    const coverSlot = hasCovers || view.picking
     return (
-        <section aria-labelledby="home-dig" className={hasCovers ? 'grid grid-cols-[160px_minmax(0,1fr)] items-center gap-9 xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-12' : ''}>
+        <section aria-labelledby="home-dig" className={coverSlot ? 'grid grid-cols-[160px_minmax(0,1fr)] items-center gap-9 xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-12' : ''}>
             {hasCovers && <CoverFan songs={view.songs} />}
+            {!hasCovers && view.picking && <div aria-hidden="true" className="aspect-square w-full rounded-[10px] bg-mb-on-cover-hover" />}
             <div className="min-w-0">
                 <h2 id="home-dig" className="text-stat font-extrabold tracking-[-0.02em]">{view.title}</h2>
                 <div className="mt-1 space-y-1 text-balance text-body text-mb-on-cover-2">
@@ -140,12 +147,12 @@ function DigCard({ view }) {
 }
 
 // 홈 머리의 이번 주 디깅. 읽는 동안 낮은 카드는 같은 높이의 빈 카드, 옆 칸은 왼쪽 글이 높이를 정하므로 빈칸
-export default function HomeDig({ summary, compact }) {
+export default function HomeDig({ summary, next, compact }) {
     const { user } = useAuth()
     if (summary.state === 'loading') {
         return <div aria-busy="true" className={compact ? 'h-[104px] max-w-[520px] rounded-2xl bg-mb-on-cover-hover' : undefined} />
     }
     const record = readDigResume(user?.id)
-    const view = digView(summary, record?.index > 0 ? record.session.cards.length - record.index : 0)
+    const view = digView(summary, next, record?.index > 0 ? record.session.cards.length - record.index : 0)
     return compact ? <DigRow view={view} /> : <DigCard view={view} />
 }

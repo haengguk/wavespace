@@ -13,8 +13,12 @@ const LOADING = { state: 'loading', data: null }
 const ready = (status) => ({ state: 'ready', data: { status, total: 12, remaining: 9, saved: 0, rated: 0, songs: [{ itunesTrackId: 1, title: 'Ditto', artist: 'NewJeans', imageUrl: NEXT }] } })
 const POPULAR = { state: 'ready', songs: [{ itunesTrackId: 2, imageUrl: TOP }] }
 const NO_POPULAR = { state: 'ready', songs: [] }
+const TASTE = 'https://example.test/taste.jpg'
+const NO_NEXT = { loading: false, songs: [] }
+const PICKING = { loading: true, songs: [] }
+const PICKED = { loading: false, songs: [{ itunesTrackId: 3, title: 'Gravity', artist: 'DAY6', imageUrl: TASTE }] }
 
-const renderHead = (dig, popular) => renderWithProviders(<HomeHead user={USER} dig={dig} popular={popular} compact />)
+const renderHead = (dig, popular, nextDig = NO_NEXT) => renderWithProviders(<HomeHead user={USER} dig={dig} nextDig={nextDig} popular={popular} compact />)
 const lastCover = () => useCoverTone.mock.lastCall[0]
 
 describe('HomeHead 머리 색 출처', () => {
@@ -24,9 +28,12 @@ describe('HomeHead 머리 색 출처', () => {
         useCoverTone.mockReturnValue({ tone: FALLBACK_LIGHT, ready: true })
     })
 
-    it('들을 곡이 남았으면 다음 곡, 다 들었거나 묶음이 없으면 인기 곡 1위', () => {
+    it('들을 곡이 남았으면 그 다음 곡, 다 들었으면 내 취향 디깅의 다음 곡, 고를 곡이 없거나 묶음이 없으면 인기 곡 1위', () => {
         renderHead(ready('READY'), POPULAR).unmount()
         expect(lastCover()).toBe(NEXT)
+
+        renderHead(ready('DONE'), POPULAR, PICKED).unmount()
+        expect(lastCover()).toBe(TASTE)
 
         renderHead(ready('DONE'), POPULAR).unmount()
         expect(lastCover()).toBe(TOP)
@@ -46,6 +53,13 @@ describe('HomeHead 머리 색 출처', () => {
 
         renderHead(ready('READY'), POPULAR).unmount()
         renderHead(LOADING, { state: 'loading', songs: [] })
+        expect(lastCover()).toBe(NEXT)
+    })
+
+    it('다 들은 뒤 내 취향 디깅을 고르는 동안에도 인기 곡 색으로 먼저 칠하지 않고 지난번 커버를 유지', () => {
+        renderHead(ready('READY'), POPULAR).unmount()
+
+        renderHead(ready('DONE'), POPULAR, PICKING)
         expect(lastCover()).toBe(NEXT)
     })
 })
