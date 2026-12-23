@@ -1,0 +1,200 @@
+import { useState } from 'react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes, useNavigate } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '../../api/axios'
+import { PlayerContext } from '../../context/playerState'
+import { clearListSnapshots } from '../../hooks/useListSnapshot'
+import { renderWithProviders } from '../../test/render'
+import ActivityStream from './ActivityStream'
+
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+
+const NOW = new Date('2026-12-23T22:10:00').getTime()
+const idlePlayer = { current: null, playing: false, play: vi.fn(), toggle: vi.fn(), isCurrent: () => false }
+const actor = { id: 6, username: '지인', avatarPath: null, operator: false }
+
+const songReview = (id, rest) => ({
+    id, targetType: 'SONG', rating: 4.5, headline: null, comment: null, likeCount: 0, commentCount: 0, liked: false,
+    song: { itunesTrackId: id, title: `곡 ${id}`, artist: '가수', imageUrl: null },
+    ...rest,
+})
+const albumReview = (id) => songReview(id, { targetType: 'ALBUM', song: null, itunesCollectionId: id, albumTitle: `앨범 ${id}`, albumArtist: '가수' })
+const rated = (id, review = songReview(id)) => ({ activityId: id, review })
+const range = (from, count) => Array.from({ length: count }, (_, index) => from - index)
+
+const groupItem = ({ count = 4, targetType = 'SONG', items = range(100, Math.min(count, 6)).map((id) => rated(id)) } = {}) => ({
+    activityId: items[0].activityId,
+    type: 'REVIEW',
+    createdAt: '2026-12-23T22:05:00',
+    actor,
+    review: items[0].review,
+    ratingGroup: { date: '2026-12-23', count, targetType, items },
+})
+const single = (id, rest) => ({ activityId: id, type: 'REVIEW', createdAt: '2026-12-23T21:00:00', actor, review: songReview(id, rest) })
+const page = (ids, nextCursor = null) => ({ data: { items: ids.map((id) => single(id)), nextCursor } })
+
+const listOf = (items) => ({ items, hasMore: false })
+const stream = (items) => (
+    <PlayerContext.Provider value={idlePlayer}>
+        <ActivityStream list={listOf(items)} label="전체 활동" />
+    </PlayerContext.Provider>
+)
+const toggle = () => screen.getByRole('button', { name: /님이 평가한/ })
+const panel = () => document.getElementById(toggle().getAttribute('aria-controls'))
+const titles = () => within(panel()).queryAllByRole('listitem').map((row) => row.querySelector('a')?.textContent).filter(Boolean)
+
+describe('타임라인의 하루 별점 묶음', () => {
+    beforeEach(() => {
+        vi.setSystemTime(NOW)
+        clearListSnapshots()
+        api.get.mockReset()
+    })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('몇 곡을 평가했는지 한 줄로 알리고, 커버 다섯 장과 남은 수를 보임', () => {
+        renderWithProviders(stream([groupItem({ count: 43 })]))
+
+        const row = screen.getByRole('article')
+        expect(row).toHaveTextContent('지인 님이 43곡을 평가했습니다')
+        expect(within(row).getByText('5분 전')).toHaveAttribute('datetime', '2026-12-23T22:05:00')
+        expect(within(row).getByText('+38')).toBeInTheDocument()
+        expect(toggle()).toHaveAccessibleName('지인님이 평가한 43곡')
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+        expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['ALBUM', '앨범 4장을 평가했습니다'],
+        ['ARTIST', '아티스트 4명을 평가했습니다'],
+        [null, '4개를 평가했습니다'],
+    ])('종류가 %s이면 "%s"로 적음', (targetType, text) => {
+        renderWithProviders(stream([groupItem({ targetType })]))
+        expect(screen.getByRole('article')).toHaveTextContent(text)
+        expect(screen.queryByText(/^\+/)).toBeNull()
+    })
+
+    it('여섯 개까지는 이미 받은 것만으로 펼치고, 제목은 곡·별점은 리뷰로 이어짐', async () => {
+        const items = [rated(100), rated(99, albumReview(99)), rated(98)]
+        const { events } = renderWithProviders(stream([groupItem({ count: 3, targetType: null, items })]))
+
+        await events.click(toggle())
+
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+        expect(titles()).toEqual(['곡 100', '앨범 99', '곡 98'])
+        expect(within(panel()).getByRole('link', { name: '앨범 99' })).toHaveAttribute('href', '/albums/99')
+        expect(within(panel()).getAllByRole('link', { name: '리뷰 보기, 5점 만점에 4.5점' })[1]).toHaveAttribute('href', '/reviews/99')
+        expect(api.get).not.toHaveBeenCalled()
+
+        await events.click(toggle())
+        expect(panel()).toHaveAttribute('inert')
+    })
+
+    it('펼친 목록 맨 아래 화살표로도 접고, 초점은 커버 줄로 옮김', async () => {
+        const { events } = renderWithProviders(stream([groupItem({ count: 3 })]))
+        const article = screen.getByRole('article')
+        article.scrollIntoView = vi.fn()
+
+        await events.click(toggle())
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+
+        await events.click(within(panel()).getByRole('button', { name: '접기' }))
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+        expect(toggle()).toHaveFocus()
+        // 묶음의 처음이 화면 안에 있으면 화면을 옮기지 않음
+        expect(article.scrollIntoView).not.toHaveBeenCalled()
+    })
+
+    it('묶음의 처음이 화면 위로 지나간 뒤 접으면 처음으로 돌아감', async () => {
+        const { events } = renderWithProviders(stream([groupItem({ count: 3 })]))
+        const article = screen.getByRole('article')
+        article.scrollIntoView = vi.fn()
+        await events.click(toggle())
+
+        vi.spyOn(article, 'getBoundingClientRect').mockReturnValue({ top: -900 })
+        await events.click(within(panel()).getByRole('button', { name: '접기' }))
+        expect(article.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    })
+
+    it('더 많으면 받은 여섯 개를 먼저 보이고 나머지를 이어 받음', async () => {
+        let answer
+        api.get.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+        const { events } = renderWithProviders(stream([groupItem({ count: 23 })]))
+
+        await events.click(toggle())
+        expect(api.get).toHaveBeenCalledWith('/api/feed/ratings?actorId=6&date=2026-12-23', expect.objectContaining({ params: { size: 20 } }))
+        expect(titles()).toHaveLength(6)
+        // 나머지 자리는 뼈대로 잡아 둠
+        expect(within(panel()).getAllByRole('listitem', { hidden: true })).toHaveLength(20)
+
+        answer(page(range(100, 20), 81))
+        await waitFor(() => expect(titles()).toHaveLength(20))
+
+        api.get.mockResolvedValueOnce(page(range(80, 3)))
+        await events.click(within(panel()).getByRole('button', { name: '평가 더 보기' }))
+        await waitFor(() => expect(titles()).toHaveLength(23))
+        expect(within(panel()).queryByRole('button', { name: '평가 더 보기' })).toBeNull()
+    })
+
+    it('나머지를 받지 못하면 받은 것은 두고 다시 시도하게 함', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        api.get.mockRejectedValueOnce(new Error('network'))
+        const { events } = renderWithProviders(stream([groupItem({ count: 8 })]))
+
+        await events.click(toggle())
+        expect(await within(panel()).findByText('나머지 평가를 불러오지 못했습니다.')).toBeInTheDocument()
+        expect(titles()).toHaveLength(6)
+
+        api.get.mockResolvedValueOnce(page(range(100, 8)))
+        await events.click(within(panel()).getByRole('button', { name: '다시 시도' }))
+        await waitFor(() => expect(titles()).toHaveLength(8))
+    })
+
+    it('새로 평가해 묶음이 맨 위로 옮겨도 펼친 채로 새 목록을 받음', async () => {
+        api.get.mockResolvedValueOnce(page(range(100, 7)))
+        const written = single(200, { comment: '감상' })
+        function Refreshing() {
+            const [items, setItems] = useState([written, groupItem({ count: 7 })])
+            const moved = groupItem({ count: 8, items: [201, ...range(100, 5)].map((id) => rated(id)) })
+            return <>{stream(items)}<button type="button" onClick={() => setItems([moved, written])}>새로 받기</button></>
+        }
+        const { events } = renderWithProviders(<Refreshing />)
+        await events.click(toggle())
+        await waitFor(() => expect(titles()).toHaveLength(7))
+
+        api.get.mockResolvedValueOnce(page([201, ...range(100, 7)]))
+        await events.click(screen.getByRole('button', { name: '새로 받기' }))
+
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+        await waitFor(() => expect(titles()).toHaveLength(8))
+        expect(titles()[0]).toBe('곡 201')
+    })
+
+    it('같은 묶음이 두 번 와도 한 줄만 그리고, 글이 있는 리뷰는 원래 모습 그대로', () => {
+        renderWithProviders(stream([groupItem({ count: 5 }), single(50, { headline: '한 줄 평' }), groupItem({ count: 4 })]))
+
+        const rows = screen.getAllByRole('article')
+        expect(rows).toHaveLength(2)
+        expect(within(rows[1]).getByRole('link', { name: '한 줄 평' })).toHaveAttribute('href', '/reviews/50')
+    })
+
+    it('펼친 곡을 열어 보고 뒤로 돌아오면 펼쳐져 있음', async () => {
+        function Song() {
+            const navigate = useNavigate()
+            return <button type="button" onClick={() => navigate(-1)}>뒤로</button>
+        }
+        const { events } = renderWithProviders(
+            <Routes>
+                <Route path="/" element={stream([groupItem({ count: 3 })])} />
+                <Route path="/songs/:id" element={<Song />} />
+            </Routes>,
+        )
+        await events.click(toggle())
+        await events.click(within(panel()).getByRole('link', { name: '곡 99' }))
+        await events.click(screen.getByRole('button', { name: '뒤로' }))
+
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+        expect(titles()).toEqual(['곡 100', '곡 99', '곡 98'])
+    })
+})

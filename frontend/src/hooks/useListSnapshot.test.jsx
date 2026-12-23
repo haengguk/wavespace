@@ -112,6 +112,21 @@ describe('뒤로 가기로 되살린 목록', () => {
         await answer({ items: [activity(2, 1), activity(1, 4)], nextCursor: null })
         expect(rows()).toEqual(['2번 댓글 1', '1번 댓글 4'])
     })
+
+    it('하루 별점 묶음은 최근 평가를 지워도 남고, 새 최근 평가로 바뀌어도 같은 줄로 맞춤', async () => {
+        const group = (id) => ({ activityId: id, actor: { id: 7 }, review: post(id), ratingGroup: { date: '2026-12-20', count: 3 } })
+        api.get.mockResolvedValueOnce({ data: { items: [group(9), { activityId: 1, review: post(1) }], nextCursor: null } })
+        const { events } = open(<Cursor />)
+        await waitFor(() => expect(rows()).toHaveLength(2))
+
+        const back = await visitDetail(events)
+        rememberChange(post(9), { removed: true })
+        const answer = holdGet()
+        await back()
+        expect(rows()).toEqual(['9번 댓글 0', '1번 댓글 0'])
+        await answer({ items: [group(8), { activityId: 1, review: post(1) }], nextCursor: null })
+        expect(rows()).toEqual(['8번 댓글 0', '1번 댓글 0'])
+    })
 })
 
 describe('mergeFresh', () => {
