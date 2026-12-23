@@ -16,11 +16,16 @@ final class ExternalApiErrors {
     private ExternalApiErrors() {
     }
 
+    // 호출하지 않고도 응답하지 않는 상태임을 아는 경우
+    static BusinessException unavailable() {
+        return new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE, UNAVAILABLE_MESSAGE);
+    }
+
     // 예외 메시지에는 API 키가 담긴 요청 주소가 들어 있을 수 있어 종류와 상태 코드만 기록한다.
     static BusinessException toBusinessException(String service, RestClientException exception) {
         if (exception instanceof ResourceAccessException) {
             log.warn("{} 호출 실패: 연결 또는 응답 시간 초과", service);
-            return new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE, UNAVAILABLE_MESSAGE);
+            return unavailable();
         }
 
         if (exception instanceof RestClientResponseException responseException) {
@@ -29,7 +34,7 @@ final class ExternalApiErrors {
             // 호출 제한과 할당량 초과는 403, 429, 503으로 내려온다.
             boolean temporary = status == 403 || status == 429 || status == 503;
             return temporary
-                    ? new BusinessException(ErrorCode.EXTERNAL_API_UNAVAILABLE, UNAVAILABLE_MESSAGE)
+                    ? unavailable()
                     : new BusinessException(ErrorCode.EXTERNAL_API_ERROR, BAD_RESPONSE_MESSAGE);
         }
 
