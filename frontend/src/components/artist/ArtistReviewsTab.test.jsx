@@ -4,9 +4,13 @@ import { renderWithProviders } from '../../test/render'
 import ArtistReviewsTab from './ArtistReviewsTab'
 
 const SUMMARY = { reviewCount: 1, writtenReviewCount: 0, averageRating: 3.5, distribution: [{ rating: 3.5, count: 1 }] }
+// useRatingOnlyPeople이 돌려주는 값
+const NOBODY = { items: [], last: true, lead: null, total: 0, withdrawn: 0, loading: false, failed: false, more: 'idle' }
+const PERSON = { id: 7, username: '밤편지', avatarPath: null, operator: false, rating: 3.5, ratedAt: '2026-12-01T10:00:00' }
+const ONE = { ...NOBODY, items: [PERSON], lead: PERSON, total: 1 }
 const REVIEW = { id: 1, rating: 4, headline: '참 좋다', comment: '' }
 
-const renderTab = ({ list, summary = SUMMARY, myReview = null, ...props } = {}) => renderWithProviders(
+const renderTab = ({ list, summary = SUMMARY, myReview = null, ratingOnly = NOBODY, ...props } = {}) => renderWithProviders(
     <ArtistReviewsTab
         {...props}
         reviews={{
@@ -14,6 +18,7 @@ const renderTab = ({ list, summary = SUMMARY, myReview = null, ...props } = {}) 
             ratings: { state: 'ready', retry: vi.fn() },
             list: { items: [], loading: false, error: false, last: true, reload: vi.fn(), loadMore: vi.fn(), ...list },
             myReview,
+            ratingOnly,
             reviewProps: (review) => ({ review, mine: review.id === myReview?.id, onToggleLike: vi.fn() }),
             sort: 'recent',
             setSort: vi.fn(),
@@ -36,7 +41,7 @@ describe('ArtistReviewsTab', () => {
     it('글 리뷰가 없으면 정렬을 숨기고, 분포의 방향을 말하지 않는 안내만 보임', () => {
         renderTab()
         expect(screen.getByText('아직 글로 남긴 리뷰가 없습니다')).toBeInTheDocument()
-        expect(screen.getByText('별점만 남긴 평가는 분포에 모입니다.')).toBeInTheDocument()
+        expect(screen.getByText('이 아티스트의 첫 리뷰를 남겨 보세요.')).toBeInTheDocument()
         expect(sortControl()).toBeNull()
     })
 
@@ -76,12 +81,12 @@ describe('ArtistReviewsTab', () => {
         const chip = () => screen.queryByRole('button', { name: '3.5점 필터 해제' })
         const mine = (rating) => ({ id: 9, rating, headline: '내가 쓴 글', comment: '' })
 
-        it('고른 별점의 칩과 인원을 보이고, 칩을 누르면 해제', () => {
+        it('고른 별점의 칩과 별점만 남긴 사람 줄을 보이고, 칩을 누르면 해제', () => {
             const onClearRating = vi.fn()
-            renderTab({ list: { items: [REVIEW] }, ratingFilter: 3.5, onSelectRating: vi.fn(), onClearRating })
+            renderTab({ list: { items: [REVIEW] }, ratingOnly: ONE, ratingFilter: 3.5, onSelectRating: vi.fn(), onClearRating })
 
             expect(chip()).toHaveTextContent('3.5점만 보기')
-            expect(screen.getByText('3.5점을 준 사람은 1명입니다.')).toBeInTheDocument()
+            expect(screen.getByRole('link', { name: '밤편지' }).closest('div')).toHaveTextContent('밤편지님이 별점만 남겼습니다')
             expect(screen.getByRole('button', { name: '3.5점 1명' })).toHaveAttribute('aria-pressed', 'true')
             fireEvent.click(chip())
             expect(onClearRating).toHaveBeenCalledTimes(1)
@@ -97,7 +102,14 @@ describe('ArtistReviewsTab', () => {
             expect(screen.getByText('참 좋다')).toBeInTheDocument()
         })
 
-        it('그 별점의 글 리뷰가 없으면 첫 리뷰를 권하는 대신 필터 해제를 안내하고 정렬은 그대로', () => {
+        it('그 별점의 글 리뷰가 없으면 별점만 남긴 사람을 목록 자리에 바로 보이고 줄은 뺌', () => {
+            renderTab({ ratingOnly: ONE, ratingFilter: 3.5 })
+            expect(screen.getByRole('heading', { name: '별점만 남긴 사람 1' })).toBeInTheDocument()
+            expect(screen.queryByText(/별점만 남겼습니다/)).toBeNull()
+            expect(screen.queryByText('3.5점 리뷰가 없습니다')).toBeNull()
+        })
+
+        it('그 별점의 글 리뷰도 별점만 남긴 사람도 없으면 첫 리뷰를 권하는 대신 필터 해제를 안내하고 정렬은 그대로', () => {
             const onClearRating = vi.fn()
             renderTab({ ratingFilter: 3.5, onClearRating })
 

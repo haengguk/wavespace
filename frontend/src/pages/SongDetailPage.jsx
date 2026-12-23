@@ -6,7 +6,9 @@ import { createListen, listenSavedToast } from '../api/listens'
 import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { toPreviewQueue, usePlayer } from '../context/playerState'
+import { RatingOnlyLine, RatingOnlyList } from '../components/review/RatingOnlyPeople'
 import ReviewRows from '../components/review/ReviewRows'
+import useRatingOnlyPeople from '../components/review/useRatingOnlyPeople'
 import AlbumTracklist from '../components/song/AlbumTracklist'
 import CloseReviewsButton from '../components/song/CloseReviewsButton'
 import DetailCoverHead from '../components/song/DetailCoverHead'
@@ -16,10 +18,9 @@ import HeadActionRow from '../components/song/HeadActionRow'
 import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
-import reviewsLabel from '../components/song/reviewsLabel'
+import reviewsHeading from '../components/song/reviewsHeading'
 import RatingDistributionCard from '../components/song/RatingDistributionCard'
 import RatingFilterChip from '../components/song/RatingFilterChip'
-import RatingFilterCount from '../components/song/RatingFilterCount'
 import RatingSummary, { MyRating } from '../components/song/RatingSummary'
 import ReviewPrompt from '../components/song/ReviewPrompt'
 import useBodyStart from '../components/song/useBodyStart'
@@ -213,6 +214,8 @@ export default function SongDetailPage() {
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
     const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
+    const ratingOnly = useRatingOnlyPeople(
+        resolvedSongId && tab === 'reviews' ? `/api/songs/${resolvedSongId}/raters/rating-only` : null, ratingSummary, ratingFilter)
     // 저장된 곡은 itunesCollectionId, iTunes 조회 결과는 collectionId로 온다.
     const collectionId = songInfo?.itunesCollectionId || songInfo?.collectionId || null
     const albumLink = collectionId ? `/albums/${collectionId}` : null
@@ -763,11 +766,11 @@ export default function SongDetailPage() {
         }
     }
     const summaryData = isUnsavedSong ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
-    // 글 리뷰가 없으면 별점으로 거를 목록이 없으므로 막대는 수치만
-    const filterByRating = tabReviewCount > 0 ? setRatingFilter : undefined
     const listLoading = !isUnsavedSong && reviewList.loading
     const listFailed = !isUnsavedSong && reviewList.error
-    const reviewsTitle = reviewsLabel({
+    const noWrittenReviews = !listLoading && !listFailed && otherReviews.length === 0 && !showMyReview
+    const reviewsHeader = reviewsHeading({
+        name: songInfo.trackName || '제목 정보 없음',
         writtenCount: tabReviewCount,
         ratingFilter,
         shownCount: (showMyReview ? 1 : 0) + otherReviews.length,
@@ -1003,14 +1006,18 @@ export default function SongDetailPage() {
                                 summary={summaryData}
                                 failed={summaryFailed}
                                 onRetry={retrySummary}
-                                // 글 리뷰가 없으면 막대로 열 목록이 없으므로 수치만 보임
-                                onSelectRating={tabReviewCount > 0 ? openReviews : undefined}
-                                onOpenReviews={tabReviewCount > 0 ? (opener) => openReviews(null, opener) : undefined}
+                                onSelectRating={openReviews}
+                                onOpenReviews={(opener) => openReviews(null, opener)}
                                 {...myRatingProps}
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
-                                <AvatarStack reviewsUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/reviews` : null} refreshKey={summaryData?.reviewCount} className="mt-3" />
+                                <AvatarStack
+                                    followedUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/raters/followed` : null}
+                                    total={summaryData?.reviewCount}
+                                    shownIds={popularLoading && popularReviews.length === 0 ? null : popularReviews.map((review) => review.userId)}
+                                    className="mt-3"
+                                />
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summaryData?.reviewCount > 0 && (
@@ -1087,14 +1094,14 @@ export default function SongDetailPage() {
                     // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader context={songInfo.trackName || '제목 정보 없음'} title={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
+                            <SectionHeader {...reviewsHeader} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
                             <RatingDistributionCard
                                 className="mb-6 lg:hidden"
                                 summary={summaryData}
                                 failed={summaryFailed}
                                 onRetry={retrySummary}
                                 selectedRating={ratingFilter}
-                                onSelectRating={filterByRating}
+                                onSelectRating={setRatingFilter}
                             >
                                 {belowLg && <MyRating density="compact" {...myRatingProps} />}
                             </RatingDistributionCard>
@@ -1107,7 +1114,7 @@ export default function SongDetailPage() {
                                 />
                                 <RatingFilterChip rating={ratingFilter} onClear={() => setRatingFilter(null)} />
                             </div>
-                            <RatingFilterCount distribution={summaryData?.distribution} rating={ratingFilter} />
+                            {!noWrittenReviews && <RatingOnlyLine people={ratingOnly} waiting={listLoading && !hasLoadedReviews} />}
 
                             <div className="mt-5">
                                 <ReviewRows
@@ -1118,15 +1125,22 @@ export default function SongDetailPage() {
                                     loading={listLoading && !hasLoadedReviews}
                                 />
                                 {listFailed && !hasLoadedReviews && reviewsError(reviewList.reload, undefined, showMyReview ? 'mt-4' : '')}
-                                {!listLoading && !listFailed && otherReviews.length === 0 && !showMyReview && (
-                                    ratingFilter != null ? (
-                                        <EmptyState
-                                            title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
-                                            description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
-                                            actionLabel="전체 리뷰 보기"
-                                            onAction={() => setRatingFilter(null)}
+                                {noWrittenReviews && (
+                                    <>
+                                        {ratingFilter == null && emptyReviews}
+                                        <RatingOnlyList
+                                            people={ratingOnly}
+                                            className={ratingFilter == null ? 'mt-10' : ''}
+                                            empty={ratingFilter != null && (
+                                                <EmptyState
+                                                    title={`${formatRating(ratingFilter)}점 리뷰가 없습니다`}
+                                                    description="필터를 해제하면 모든 별점의 리뷰를 볼 수 있습니다."
+                                                    actionLabel="전체 리뷰 보기"
+                                                    onAction={() => setRatingFilter(null)}
+                                                />
+                                            )}
                                         />
-                                    ) : emptyReviews
+                                    </>
                                 )}
                             </div>
                             {/* 이어 받기 실패는 받은 리뷰를 그대로 두고 더 보기 자리에서 알림 */}
@@ -1148,7 +1162,7 @@ export default function SongDetailPage() {
                                     <RatingHistogram
                                         distribution={summaryData.distribution}
                                         selectedRating={ratingFilter}
-                                        onSelectRating={filterByRating}
+                                        onSelectRating={setRatingFilter}
                                     />
                                 ) : summaryFailed ? (
                                     <ErrorNotice>별점 분포를 불러오지 못했습니다.</ErrorNotice>

@@ -1,10 +1,22 @@
+import { env } from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 
+// 배포한 커밋을 /version.json으로 공개. 릴리스 워크플로가 운영 화면이 바뀌었는지 확인하는 데 사용.
+// 커밋 값은 Cloudflare Pages 빌드에만 있고 그 밖의 빌드는 unknown
+const versionFile = () => ({
+  name: 'version-file',
+  apply: 'build',
+  generateBundle() {
+    const revision = env.CF_PAGES_COMMIT_SHA || 'unknown'
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ revision })}\n` })
+  },
+})
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), versionFile()],
   server: {
     proxy: {
       '/api': {

@@ -88,7 +88,8 @@ class DigExpansionOffTests {
                             .mapToObj(position -> new DigTrackRow(artist, position, song(artist, position))))
                     .toList();
         });
-        when(repository.findPreferredGenres(anyLong())).thenReturn(List.of("ROCK"));
+        // 친구 평가의 장르 조건에 걸리는 곡이 없도록 곡에 쓰는 두 장르를 모두 선호 장르로
+        when(repository.findPreferredGenres(anyLong())).thenReturn(List.of("POP", "ROCK"));
         when(repository.findGenreTopSongs(anyLong(), anyCollection(), any(), anyInt())).thenReturn(
                 LongStream.rangeClosed(5001, 5030).mapToObj(id -> new ChartRow(song(id, 1), "ROCK")).toList());
         when(repository.findGenreSongs(anyLong(), any(), any(), any(), anyInt())).thenReturn(
@@ -146,12 +147,13 @@ class DigExpansionOffTests {
                 .containsExactly(70091L, 80091L, 132L, 70231L, 70291L, 80011L, 21L, 50121L, 31L, 122L, 50031L, 51L);
     }
 
+    // 친구 평가를 4장까지로 제한한 뒤의 순서. 확장 전에는 1041 자리에 다섯 번째 친구 평가
     @Test
     void 주간_디깅은_확장_전과_같은_곡을_같은_순서로_고른다() {
         assertThat(service().pickWeekly(USER_ID, LocalDate.of(2026, 12, 14), Set.of(), 15))
                 .extracting(pick -> pick.song().songId())
                 .containsExactly(80021L, 50181L, 80031L, 42L, 14022L, 80041L, 1072L, 50081L, 6091L, 50271L, 111L,
-                        80011L, 80051L, 3101L, 11032L);
+                        80011L, 1041L, 3101L, 11032L);
     }
 
     @Test

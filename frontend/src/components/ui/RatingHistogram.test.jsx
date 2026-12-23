@@ -87,7 +87,7 @@ describe('RatingHistogram', () => {
     it('툴팁이 없는 터치 기기에서는 고른 막대의 인원을 막대 아래 글에도 남김', () => {
         render(<RatingHistogram distribution={distribution} selectedRating={4.5} onSelectRating={vi.fn()} />)
 
-        expect(screen.getByText(/리뷰 필터 적용 중/)).toHaveTextContent('4.5점 · 2명 · 리뷰 필터 적용 중')
+        expect(screen.getByText(/필터 적용 중/)).toHaveTextContent('4.5점 · 2명 · 필터 적용 중')
         expect(screen.getByText('· 2명 ·')).toHaveClass('[@media(hover:hover)]:hidden')
     })
 
@@ -126,7 +126,7 @@ describe('RatingHistogram', () => {
         expect(screen.getByRole('button', { name: '4.5점 2명' })).toBeInTheDocument()
 
         rerender(<RatingHistogram compact distribution={distribution} selectedRating={4.5} onSelectRating={vi.fn()} />)
-        expect(screen.queryByText(/리뷰 필터 적용 중/)).toBeNull()
+        expect(screen.queryByText(/필터 적용 중/)).toBeNull()
         expect(screen.getByRole('button', { name: '4.5점 2명' })).toHaveAttribute('aria-pressed', 'true')
     })
 

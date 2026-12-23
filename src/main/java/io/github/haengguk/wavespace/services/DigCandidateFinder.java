@@ -44,6 +44,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -458,20 +459,28 @@ public class DigCandidateFinder {
         return repository.findDomesticItunesArtistIds(itunesArtistIds, normalizedLabels(properties.domesticLabels()));
     }
 
-    // 아티스트(iTunes ID)마다 같은 장르로 볼 이름(소문자). 화면에 쓸 이름이 없는 장르(Worldwide, Holiday 등)는
-    // 닮았다는 근거가 되기 어렵고 주간 디깅에 저장할 수도 없어 제외
+    // 아티스트(iTunes ID)마다 같은 장르로 볼 이름(소문자)
     private Map<Long, Set<String>> namedGenres(Collection<Long> itunesArtistIds) {
         Map<Long, Set<String>> names = new LinkedHashMap<>();
+        mainGenres(itunesArtistIds).forEach((itunesArtistId, genres) ->
+                names.put(itunesArtistId, new HashSet<>(genres.groupNames())));
+        return names;
+    }
+
+    // 아티스트(iTunes ID)마다 주요 장르. 화면에 쓸 이름이 없는 장르(Worldwide, Holiday 등)는
+    // 닮았다는 근거가 되기 어렵고 주간 디깅에 저장할 수도 없어 제외
+    private Map<Long, SeedGenres> mainGenres(Collection<Long> itunesArtistIds) {
+        Map<Long, SeedGenres> genresByArtist = new LinkedHashMap<>();
         repository.findGenresByArtist(itunesArtistIds).forEach((itunesArtistId, genres) -> {
-            Set<String> groupNames = SeedGenres.of(genres.stream()
+            SeedGenres named = SeedGenres.of(genres.stream()
                     .filter(genre -> genreGroup(genre.genre()).isPresent()
                             || AppleSubgenre.findByItunesName(genre.genre()).isPresent())
-                    .toList()).groupNames();
-            if (!groupNames.isEmpty()) {
-                names.put(itunesArtistId, new HashSet<>(groupNames));
+                    .toList());
+            if (!named.families().isEmpty()) {
+                genresByArtist.put(itunesArtistId, named);
             }
         });
-        return names;
+        return genresByArtist;
     }
 
     private static Set<String> union(Collection<Set<String>> sets) {
@@ -785,9 +794,45 @@ public class DigCandidateFinder {
         return shuffled(friendRatings(context, FRIEND_DAYS), context, DigSource.FRIEND_RATING);
     }
 
-    // 팔로우한 사람이 최근 days일 안에 높게 평가한 곡을 섞지 않고 가장 최근 평가 순으로. 주간 디깅의 이번 주 친구 평가
-    public List<Candidate> recentFriendRatings(DigContext context, int days) {
-        return friendRatings(context, days);
+    // friendRatings 가운데 내 취향에 맞는 곡만. 내 취향 디깅과 주간 디깅의 보충
+    public List<Candidate> tasteFriendRatings(DigContext context, SeedSet seeds) {
+        return inMyTaste(friendRatings(context), context, seeds);
+    }
+
+    // 팔로우한 사람이 최근 days일 안에 높게 평가한 곡 가운데 내 취향에 맞는 곡을 섞지 않고 가장 최근 평가 순으로.
+    // 주간 디깅의 이번 주 친구 평가
+    public List<Candidate> recentFriendRatings(DigContext context, SeedSet seeds, int days) {
+        return inMyTaste(friendRatings(context, days), context, seeds);
+    }
+
+    // 내가 좋아하는 장르이면서 모르는 아티스트의 곡만. 좋아하는 장르를 아직 모르면 견줄 것이 없어 아는 아티스트만 뺌
+    private List<Candidate> inMyTaste(List<Candidate> candidates, DigContext context, SeedSet seeds) {
+        if (candidates.isEmpty()) {
+            return candidates;
+        }
+        Set<String> liked = likedGenreNames(context, seeds);
+        return restrict(candidates, liked.isEmpty() ? null : liked, seeds.known());
+    }
+
+    // 고른 선호 장르와 시드 아티스트의 주요 장르에 드는 iTunes 이름(소문자).
+    // iTunes가 같은 밴드에도 섞어 붙이는 록과 얼터너티브/인디는 한쪽만 좋아해도 둘 다
+    private Set<String> likedGenreNames(DigContext context, SeedSet seeds) {
+        Set<String> names = new HashSet<>();
+        Set<PreferredGenre> liked = EnumSet.noneOf(PreferredGenre.class);
+        liked.addAll(preferredGenres(context));
+        Set<Long> seedIds = Stream.of(seeds.forSimilar(), seeds.forKnown())
+                .flatMap(List::stream)
+                .map(Seed::itunesArtistId)
+                .collect(Collectors.toSet());
+        mainGenres(seedIds).values().stream().flatMap(genres -> genres.families().stream())
+                .forEach(family -> PreferredGenre.findByCode(family.key()).ifPresentOrElse(liked::add,
+                        () -> family.names().forEach(name -> names.add(name.toLowerCase(Locale.ROOT)))));
+        if (liked.contains(PreferredGenre.ROCK) || liked.contains(PreferredGenre.ALTERNATIVE)) {
+            liked.add(PreferredGenre.ROCK);
+            liked.add(PreferredGenre.ALTERNATIVE);
+        }
+        liked.forEach(genre -> names.addAll(lowerNames(genre)));
+        return names;
     }
 
     // 곡마다 묶어도 쿼리의 최근 평가 순서 유지

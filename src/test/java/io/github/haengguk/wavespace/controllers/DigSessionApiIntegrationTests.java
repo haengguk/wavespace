@@ -257,11 +257,12 @@ class DigSessionApiIntegrationTests {
     @Test
     void 취향_이웃이_없으면_그_몫을_내준_장르_인기곡이_예전_몫만큼_나온다() throws Exception {
         User me = user("dig-taste-none");
-        User friend = user("dig-taste-none-friend");
-        follow(me, friend);
-        for (int index = 0; index < 12; index++) {
-            review(friend, song(IDS.incrementAndGet(), "친구가 평가한 곡 " + index), 8,
-                    LocalDateTime.now().minusDays(2));
+        long anchor = song(IDS.incrementAndGet(), "높게 평가한 곡");
+        review(me, anchor, 9, LocalDateTime.now().minusDays(2));
+        long list = list(user("dig-taste-none-curator"), "남는 자리를 채우는 리스트", false);
+        listItem(list, anchor, 1);
+        for (int position = 2; position <= 18; position++) {
+            listItem(list, song(IDS.incrementAndGet(), "리스트 곡 " + position), position);
         }
         jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
         for (int position = 1; position <= 4; position++) {
@@ -270,10 +271,38 @@ class DigSessionApiIntegrationTests {
 
         JsonNode body = session(me, "");
 
-        // 비슷한 아티스트가 없어 남는 자리는 친구 평가가 채우고, 장르 인기곡은 이웃이 생기기 전 몫(2)을 그대로 받음
+        // 비슷한 아티스트가 없어 남는 자리는 리스트 곡이 채우고, 장르 인기곡은 이웃이 생기기 전 몫(2)을 그대로 받음
         Map<String, Integer> bySource = new HashMap<>();
         body.get("cards").forEach(card -> bySource.merge(card.get("source").asText(), 1, Integer::sum));
-        assertThat(bySource).containsEntry("GENRE_TOP", 2).containsEntry("FRIEND_RATING", 10).hasSize(2);
+        assertThat(bySource).containsEntry("GENRE_TOP", 2).containsEntry("LIST_NEIGHBOR", 10).hasSize(2);
+        jdbc.update("DELETE FROM user_preferred_genres WHERE user_id = ?", me.getId());
+    }
+
+    @Test
+    void 친구_평가는_좋아하는_장르이면서_모르는_아티스트의_곡만_두_장까지_나온다() throws Exception {
+        User me = user("dig-friend-taste");
+        User friend = user("dig-friend-taste-friend");
+        follow(me, friend);
+        jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
+        charts(12);
+        Set<Long> liked = new HashSet<>();
+        for (int index = 1; index <= 4; index++) {
+            long songId = songWithGenre(IDS.incrementAndGet(), "좋아하는 장르의 곡 " + index, "Smooth Jazz");
+            review(friend, songId, 10, LocalDateTime.now().minusDays(index));
+            liked.add(trackIdOf(songId));
+        }
+        long otherGenre = friendSong(friend, "다른 장르의 곡");
+        long knownItunes = IDS.incrementAndGet();
+        review(me, song(knownItunes, "들어 본 곡"), 6, LocalDateTime.now().minusDays(1));
+        long known = songWithGenre(knownItunes, "아는 가수의 곡", "Smooth Jazz");
+        review(friend, known, 10, LocalDateTime.now().minusHours(1));
+
+        Map<Long, JsonNode> cards = cardsByTrackId(session(me, ""));
+
+        assertThat(cards).hasSize(12).doesNotContainKeys(trackIdOf(otherGenre), trackIdOf(known));
+        assertThat(cards.entrySet().stream()
+                .filter(card -> card.getValue().get("source").asText().equals("FRIEND_RATING"))
+                .map(Map.Entry::getKey)).hasSize(2).isSubsetOf(liked);
         jdbc.update("DELETE FROM user_preferred_genres WHERE user_id = ?", me.getId());
     }
 
@@ -602,21 +631,20 @@ class DigSessionApiIntegrationTests {
     @Test
     void 담기_높은_평가_최애_나중에_듣기_중_하나라도_있으면_거듭_넘겨도_쉬지_않는다() throws Exception {
         User me = user("dig-rest-liked");
-        User friend = user("dig-rest-liked-friend");
-        follow(me, friend);
-        charts(12);
-        long saved = friendSong(friend, "담은 가수의 곡");
+        // 아는 아티스트의 곡도 내는 출처는 차트. 쉬는 한 명을 빼면 딱 12곡
+        charts(8);
+        long saved = chartSong("담은 가수의 곡");
         feedback(me, song(itunesArtistOf(saved), "담은 곡"), "SAVE", LocalDateTime.now().minusDays(200));
-        long rated = friendSong(friend, "높게 평가한 가수의 곡");
+        long rated = chartSong("높게 평가한 가수의 곡");
         review(me, song(itunesArtistOf(rated), "4점을 준 곡"), 8, LocalDateTime.now().minusDays(200));
-        long picked = friendSong(friend, "최애 가수의 곡");
+        long picked = chartSong("최애 가수의 곡");
         jdbc.update("""
                 INSERT INTO profile_picks (user_id, position, song_id, created_at)
                 VALUES (?, 1, ?, LOCALTIMESTAMP)
                 """, me.getId(), song(itunesArtistOf(picked), "최애 곡"));
-        long later = friendSong(friend, "나중에 들을 가수의 곡");
+        long later = chartSong("나중에 들을 가수의 곡");
         listenLater(me, song(itunesArtistOf(later), "나중에 들을 곡"), LocalDateTime.now().minusDays(200));
-        long lukewarm = friendSong(friend, "3.5점을 준 가수의 곡");
+        long lukewarm = chartSong("3.5점을 준 가수의 곡");
         review(me, song(itunesArtistOf(lukewarm), "3.5점을 준 곡"), 7, LocalDateTime.now().minusDays(200));
         for (long songId : List.of(saved, rated, picked, later, lukewarm)) {
             skips(me, songId, 10, 5);

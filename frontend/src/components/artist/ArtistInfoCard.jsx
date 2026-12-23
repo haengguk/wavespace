@@ -102,7 +102,7 @@ function artistInfoItems(info, itunes) {
 // 아티스트 사이드의 정보 카드: 별점 분포 → 정보 행 → 듣는 곳과 출처.
 // info: 프로필의 위키데이터 정보(없으면 iTunes 행만), itunesItems: 장르·첫 발매·앨범 행,
 // unavailable: iTunes 아티스트 ID를 확인하지 못해 분포를 그릴 수 없는 상태,
-// selectedRating·onSelectRating: 리뷰 탭의 별점 필터. 글 리뷰가 없으면 onSelectRating 없이 수치만
+// selectedRating·onSelectRating: 리뷰 탭의 별점 필터
 export default function ArtistInfoCard({ summary, ratingsFailed, unavailable, selectedRating, onSelectRating, info, itunesItems, artistName, artistId, preview, media }) {
     return (
         <section aria-labelledby="artist-info-heading">

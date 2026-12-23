@@ -67,11 +67,15 @@ Use this dependency order unless the runbook documents a safer exception:
 1. Verify the image in CI (`scripts/ci/verify-image.sh`) and read the `Release plan` summary for the digest,
    new environment variables, risky migrations, and whether a manual deploy is required.
 2. Prepare `/opt/wavespace` (`.env.prod`, volume, backup config) on the VM.
-3. The user approves the `production` environment in the `Release` run, which moves the GHCR `production` tag.
+3. Merging the dev → main PR is the deploy approval. `Release` moves the GHCR `production` tag by itself, and waits for
+   the user to approve the `production` environment only when the summary says so (destructive or data-changing
+   migrations, no verified rollback, new environment variables, manual deploys, unapplied or reverted releases).
    The VM timer then runs `scripts/ops/deploy.sh`. Until the timer is enabled, or when the summary asks for a manual
    deploy, the user runs `scripts/ops/deploy.sh <image@digest>` on the VM. Never approve or move the tag for the user.
    Confirm readiness and the `/actuator/info` revision through the tunnel.
-4. Configure and deploy Cloudflare Pages with the same registrable domain as the API.
+4. Configure Cloudflare Pages with the same registrable domain as the API. When the repository variable
+   `PAGES_DEPLOY_ENABLED` is `true`, `Release` deploys the frontend after the backend is confirmed and checks
+   `https://wavespace.site/version.json`; otherwise Pages deploys on merge. Treat the deploy hook URL as a secret.
 5. Confirm Calfit is still healthy, enable the backup timer, run the first backup and a restore check.
 6. Run the documented smoke tests.
 

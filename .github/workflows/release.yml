@@ -3,8 +3,9 @@ name: Release
 run-name: ${{ inputs.digest && format('되돌리기 {0}', inputs.digest) || '' }}
 
 # PR과 dev 푸시 검사는 ci.yml. main 푸시에서는 ci.yml이 돌지 않으므로 발행 전 테스트를 여기서 다시 실행.
-# 경로 필터 없이 항상 돌고, 할 일은 직전 푸시가 아닌 운영 이미지의 커밋과 비교해 판정.
-# 그래서 승인하지 않은 릴리스의 변경도 다음 릴리스에 포함.
+# 경로 필터 없이 항상 돌고, 할 일은 직전 푸시가 아닌 지금 운영 중인 커밋과 비교해 판정.
+# 그래서 배포하지 못한 릴리스의 변경도 다음 릴리스에 포함.
+# 병합이 곧 배포 승인. 되돌리기 어려운 변경이나 사람이 먼저 할 일이 있는 배포만 따로 승인을 받음(release-plan.sh).
 on:
   push:
     branches: [main]
@@ -21,6 +22,7 @@ permissions:
 env:
   IMAGE: ghcr.io/haengguk/wavespace-backend
   PRODUCTION_API_ORIGIN: https://api.wavespace.site
+  PRODUCTION_SITE_ORIGIN: https://wavespace.site
 
 # 실행 전체를 한 묶음으로 취소하면 태그 이동·반영 확인·되돌리기까지 새 푸시에 끊기므로 작업별로 묶음.
 # 건너뛴 작업이 있으면 뒤 작업도 기본으로 건너뛰므로, plan부터는 조건을 직접 지정.
@@ -51,11 +53,16 @@ jobs:
         if: inputs.digest == ''
         run: bash scripts/ci/production-commit.sh "$IMAGE"
 
+      - id: site
+        if: inputs.digest == ''
+        run: bash scripts/ci/frontend-commit.sh "$PRODUCTION_SITE_ORIGIN"
+
       - id: areas
         if: inputs.digest == ''
         env:
-          BASE_SHA: ${{ steps.production.outputs.revision }}
-        run: bash scripts/ci/changed-areas.sh "$BASE_SHA"
+          BACKEND_SHA: ${{ steps.production.outputs.revision }}
+          FRONTEND_SHA: ${{ steps.site.outputs.revision }}
+        run: bash scripts/ci/release-areas.sh "$BACKEND_SHA" "$FRONTEND_SHA"
 
   backend-test:
     name: Backend test (PostgreSQL Testcontainers 포함)
@@ -204,7 +211,7 @@ jobs:
       - name: Verify with compose.prod.yaml on empty PostgreSQL
         run: bash scripts/ci/verify-image.sh "${IMAGE}:sha-${GITHUB_SHA}" "$GITHUB_SHA"
 
-      # 병합 전 PR에서 이미 막은 검사라 여기서는 발행을 막지 않고, 되돌릴 수 없으면 승인 요약에 표시
+      # 병합 전 PR에서 이미 막은 검사라 여기서는 발행을 막지 않고, 되돌릴 수 없으면 승인을 받도록 표시
       - name: Verify upgrade and rollback
         id: upgrade
         env:
@@ -248,16 +255,18 @@ jobs:
     timeout-minutes: 10
     outputs:
       deploy: ${{ steps.plan.outputs.deploy }}
+      review: ${{ steps.plan.outputs.review }}
       manual: ${{ steps.plan.outputs.manual }}
       digest: ${{ steps.plan.outputs.digest }}
-      revision: ${{ steps.plan.outputs.revision }}
+      backend_revision: ${{ steps.plan.outputs.backend_revision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      # AUTO_DEPLOY_ENABLED는 VM에 자동 배포 타이머를 켠 뒤 true로 만드는 저장소 변수
+      # AUTO_DEPLOY_ENABLED는 VM에 자동 배포 타이머를 켠 뒤, PAGES_DEPLOY_ENABLED는 Cloudflare Pages의
+      # 자동 배포를 끈 뒤 true로 만드는 저장소 변수
       - id: plan
         env:
           ROLLBACK_DIGEST: ${{ inputs.digest }}
@@ -265,13 +274,17 @@ jobs:
           FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend }}
           ROLLBACK_COMPATIBLE: ${{ needs.image.outputs.rollback_compatible }}
           AUTO_DEPLOY_ENABLED: ${{ vars.AUTO_DEPLOY_ENABLED }}
+          PAGES_DEPLOY_ENABLED: ${{ vars.PAGES_DEPLOY_ENABLED }}
         run: bash scripts/ci/release-plan.sh "$IMAGE"
 
-  # 보호 규칙이 걸린 환경은 작업마다 승인을 따로 받으므로 이 작업에만 지정
+  # 보호 규칙이 걸린 환경은 작업마다 승인을 따로 받으므로 이 작업에만 지정.
+  # 승인이 필요 없다는 판정(false)이 분명할 때만 건너뜀
   approve:
     name: Approve production deploy
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.deploy == 'true' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.deploy == 'true' && needs.plan.outputs.review != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: production
@@ -280,18 +293,15 @@ jobs:
       group: release-approve-${{ inputs.digest != '' && 'rollback' || 'main' }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # 승인을 받은 뒤에 시작하는 작업이라 승인한 시각 기준
-      - name: Check deploy window
-        run: bash scripts/ci/check-deploy-window.sh
+      - run: echo "승인됨"
 
   deploy-backend:
     name: Move production tag
     needs: [plan, approve]
-    if: ${{ !cancelled() && needs.approve.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.deploy == 'true'
+      && (needs.approve.result == 'success'
+      || (needs.approve.result == 'skipped' && needs.plan.outputs.review == 'false')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -308,6 +318,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # 승인과 앞선 배포를 기다린 뒤, 태그를 옮기기 직전의 시각 기준
+      - name: Check deploy window
+        run: bash scripts/ci/check-deploy-window.sh
+
       - name: Move production tag
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -317,21 +331,56 @@ jobs:
 
   confirm-backend:
     name: Confirm production commit
-    needs: [plan, deploy-backend]
-    if: ${{ !cancelled() && needs.deploy-backend.result == 'success' }}
+    needs: [changes, plan, deploy-backend]
+    # 프론트만 배포할 때도 실행. 앞선 릴리스의 백엔드가 아직 반영되는 중이면 새 화면이 먼저 나가지 않게 대기
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && (needs.deploy-backend.result == 'success'
+      || (needs.plan.outputs.deploy == 'false' && needs.changes.outputs.frontend == 'true'
+      && vars.PAGES_DEPLOY_ENABLED == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     # 뒤이어 다른 배포가 태그를 옮기면 이전 배포의 확인은 의미가 없어 취소
     concurrency:
       group: release-confirm
       cancel-in-progress: true
+    outputs:
+      confirmed: ${{ steps.confirm.outputs.confirmed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Wait for production
+        id: confirm
         env:
-          REVISION: ${{ needs.plan.outputs.revision }}
+          REVISION: ${{ needs.plan.outputs.backend_revision }}
           MANUAL_DEPLOY: ${{ needs.plan.outputs.manual }}
         run: bash scripts/ci/confirm-release.sh "$PRODUCTION_API_ORIGIN" "$REVISION"
+
+  # 새 화면이 아직 없는 API를 부르지 않도록 백엔드가 운영에 반영된 뒤에만 실행
+  deploy-frontend:
+    name: Deploy and confirm frontend
+    needs: [changes, plan, confirm-backend]
+    if: >-
+      ${{ !cancelled() && needs.confirm-backend.result == 'success'
+      && needs.confirm-backend.outputs.confirmed == 'true'
+      && needs.changes.outputs.frontend == 'true' && vars.PAGES_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # 승인 규칙 없는 환경. 배포 주소를 main 실행에서만 읽게 하는 용도
+    environment: pages
+    # 더 새로운 릴리스가 화면을 배포하면 이전 확인은 의미가 없어 취소
+    concurrency:
+      group: release-frontend
+      cancel-in-progress: true
+    steps:
+      # 운영 화면의 커밋과 앞뒤를 확인하므로 전체 기록 필요
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          PAGES_DEPLOY_HOOK_URL: ${{ secrets.PAGES_DEPLOY_HOOK_URL }}
+        run: bash scripts/ci/deploy-pages.sh "$PRODUCTION_SITE_ORIGIN"

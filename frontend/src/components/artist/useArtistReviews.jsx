@@ -17,6 +17,7 @@ import { formatRating } from '../../utils/rating'
 import { rateLoginState } from '../../utils/resumeRating'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
+import useRatingOnlyPeople from '../review/useRatingOnlyPeople'
 import { ReviewDialog } from '../ui'
 
 export const ARTIST_REVIEW_SORTS = [
@@ -27,8 +28,9 @@ const PREVIEW_COUNT = 5
 const PAGE_SIZE = 10
 
 // 아티스트 직접 평가의 요약·목록·작성 흐름. 머리 숫자, 홈 미리보기, 리뷰 탭이 같은 상태를 공유.
-// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기. ratingFilter는 리뷰 탭 목록에만 걸고 홈의 인기 리뷰는 그대로
-export function useArtistReviews(artistName, artistId, artistImage = null, ratingFilter = null) {
+// artistId(iTunes 아티스트 ID)가 정해지기 전에는 요청 없이 대기. ratingFilter는 리뷰 탭 목록에만 걸고 홈의 인기 리뷰는 그대로.
+// 별점만 남긴 사람은 리뷰 탭에만 나오므로 reviewsOpen일 때만 요청
+export function useArtistReviews(artistName, artistId, artistImage = null, ratingFilter = null, reviewsOpen = false) {
     const { user } = useAuth()
     const toast = useToast()
     const navigate = useNavigate()
@@ -42,6 +44,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
     // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 바뀌면 진행 중 요청을 버리고 그 별점의 첫 페이지부터 다시 받음
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
     const list = usePagedList(base ? `${base}/reviews?${query}&hasText=true&sort=${sort}${ratingQuery}` : null, PAGE_SIZE)
+    const ratingOnly = useRatingOnlyPeople(base && reviewsOpen ? `${base}/raters/rating-only?${query}` : null, ratings.data, ratingFilter)
 
     const [dialog, setDialog] = useState(null)
     const [busyId, setBusyId] = useState(null)
@@ -265,6 +268,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         summary,
         myReview,
         reviewCount,
+        ratingOnly,
         writeLabel,
         openDialog,
         handleQuickRate,

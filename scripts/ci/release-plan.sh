@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# 승인 전에 볼 배포 요약. 무엇이 나가고, VM에서 먼저 할 일이 있는지 실행 요약에 기록.
-# 작업 출력: deploy(승인을 받을지), digest, revision, manual(VM이 스스로 배포하지 않아 운영자가 직접 배포하는지)
+# 배포 요약. 무엇이 나가고, 승인이 필요한지, VM에서 먼저 할 일이 있는지 실행 요약에 기록.
+# 작업 출력: deploy(백엔드를 배포할지), review(승인을 받을지), digest,
+#           manual(VM이 스스로 배포하지 않아 운영자가 직접 배포하는지),
+#           backend_revision(배포가 끝나면 운영에서 응답해야 하는 커밋. 배포가 없으면 지금 production의 커밋)
 #   scripts/ci/release-plan.sh <이미지 저장소>
 #   ROLLBACK_DIGEST        되돌릴 digest. 있으면 아래 세 값은 쓰지 않음
-#   BACKEND_CHANGED, FRONTEND_CHANGED      changed-areas.sh 결과
+#   BACKEND_CHANGED, FRONTEND_CHANGED      release-areas.sh 결과
 #   ROLLBACK_COMPATIBLE    verify-upgrade.sh 결과. 검사하지 않았으면 빈 값
 #   AUTO_DEPLOY_ENABLED    true면 VM의 자동 배포 타이머가 켜져 있음
+#   PAGES_DEPLOY_ENABLED   true면 프론트를 이 워크플로가 배포. 아니면 Cloudflare Pages가 main 병합 때 배포
 #   PRODUCTION_API_ORIGIN  지금 응답하는 커밋을 확인할 API 주소
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_registry.sh"
@@ -59,6 +62,67 @@ if [[ -n $base ]]; then ops_files=$(changed_files "$base" "$revision" -- "${ops_
 if [[ $deploy == true && $running != "$revision" ]] \
   && [[ -z $base || -n $ops_files || ${AUTO_DEPLOY_ENABLED:-} != true ]]; then manual=true; fi
 
+# 새 마이그레이션 목록. 되돌릴 때는 반대로 이미 적용돼 남는 마이그레이션
+migrations=
+if [[ -n $base && -n $rollback_digest ]]; then
+  migrations=$(changed_files --diff-filter=A "$revision" "$base" -- "$migration_dir/")
+elif [[ -n $base ]]; then
+  migrations=$(changed_files --diff-filter=A "$base" "$revision" -- "$migration_dir/")
+fi
+
+# 새로 넣거나 바꾼 환경 변수. 되돌릴 때는 이미 있는 변수가 남을 뿐이라 VM에서 할 일이 없음
+env_keys=
+if [[ -z $rollback_digest && -n $base ]]; then
+  env_keys=$(git diff --unified=0 "$base" "$revision" -- .env.example | sed -nE 's/^\+([A-Z][A-Z0-9_]*)=.*/`\1`/p' | paste -sd ' ')
+fi
+
+has_risky_migration() {
+  local path
+  while IFS= read -r path; do
+    if [[ -n $path ]] && migration_is_risky "$revision" "$path"; then return 0; fi
+  done <<< "$migrations"
+  return 1
+}
+
+# 운영보다 뒤에 발행했지만 운영에 없는 릴리스의 커밋. GitHub에서 되돌렸거나 배포하지 못한 버전
+undeployed_release() {
+  local commit found
+  while IFS= read -r commit; do
+    [[ $commit != "$revision" ]] || continue
+    found=$(registry_digest "sha-$commit") || exit 1
+    if [[ -n $found ]]; then echo "$commit"; return; fi
+  done < <(git rev-list --first-parent --max-count=50 "$base..$revision")
+}
+
+# 되돌리기 어렵거나 사람이 할 일이 있을 때만 승인 요청. 이유가 없으면 병합을 승인으로 보고 바로 배포
+reviews=()
+collect_reviews() {
+  local undeployed
+  # 이미 응답 중인 커밋이면 태그만 맞추므로 운영이 바뀌지 않음
+  [[ $deploy == true && $running != "$revision" ]] || return 0
+  [[ $manual == false ]] || reviews+=("VM이 스스로 배포하지 않아 직접 배포해야 함")
+  if [[ -z $base ]]; then
+    reviews+=("비교할 운영 커밋이 없어 무엇이 바뀌는지 알 수 없음")
+    return
+  fi
+  if [[ -n $running && $running != "$production" ]]; then
+    reviews+=("앞선 배포가 아직 운영에 반영되지 않았거나 VM에서 되돌린 상태")
+  fi
+  if [[ -n $rollback_digest ]]; then
+    [[ -z $migrations ]] || reviews+=("되돌릴 버전에 없는 마이그레이션이 이미 적용됨")
+    return
+  fi
+  [[ -z $env_keys ]] || reviews+=("VM에 환경 변수를 먼저 넣어야 함: $env_keys")
+  if has_risky_migration; then reviews+=("기존 데이터나 구조를 지우거나 바꾸는 마이그레이션이 있음"); fi
+  [[ ${ROLLBACK_COMPATIBLE:-} == true ]] || reviews+=("배포에 실패했을 때 직전 버전으로 되돌릴 수 있는지 확인되지 않음")
+  # 되돌린 버전이 다른 변경과 함께 승인 없이 다시 나가는 것 방지
+  undeployed=$(undeployed_release)
+  [[ -z $undeployed ]] || reviews+=("되돌렸거나 배포하지 못한 버전(\`${undeployed:0:8}\`)의 변경이 다시 나감")
+}
+collect_reviews
+review=false
+((${#reviews[@]} == 0)) || review=true
+
 write_states() {
   echo "| | 커밋 | digest |"
   echo "| --- | --- | --- |"
@@ -88,27 +152,22 @@ write_manual_reason() {
 }
 
 write_env_changes() {
-  local keys
-  # 되돌릴 때는 이미 있는 변수가 남을 뿐이라 VM에서 할 일이 없음
-  [[ -z $rollback_digest && -n $base && -n $(changed_files "$base" "$revision" -- .env.example) ]] || return 0
-  keys=$(git diff --unified=0 "$base" "$revision" -- .env.example | sed -nE 's/^\+([A-Z][A-Z0-9_]*)=.*/`\1`/p' | paste -sd ' ')
-  echo "- **새 환경 변수를 VM \`.env.prod\`에 먼저 넣을 것**: ${keys:-추가·변경된 변수 없음(\`.env.example\`의 설명이나 삭제만 바뀜)}"
+  [[ -z $env_keys ]] || echo "- **새 환경 변수를 VM \`.env.prod\`에 먼저 넣을 것**: $env_keys"
 }
 
 write_migrations() {
-  local from=$base to=$revision files path title="새 마이그레이션"
+  local to=$revision path title="새 마이그레이션"
   if [[ -z $base ]]; then echo "- 마이그레이션: 비교할 운영 커밋이 없어 목록 생략"; return; fi
-  if [[ -n $rollback_digest ]]; then from=$revision to=$base title="이미 적용돼 되돌아가지 않는 마이그레이션"; fi
-  files=$(changed_files --diff-filter=A "$from" "$to" -- "$migration_dir/")
-  if [[ -z $files ]]; then echo "- $title 없음"; return; fi
+  if [[ -n $rollback_digest ]]; then to=$base title="이미 적용돼 되돌아가지 않는 마이그레이션"; fi
+  if [[ -z $migrations ]]; then echo "- $title 없음"; return; fi
   echo "- $title"
   while IFS= read -r path; do
     if migration_is_risky "$to" "$path"; then
-      echo "  - \`${path##*/}\` **삭제·이름 변경·비우기 문장 있음. 내용과 백업 확인**"
+      echo "  - \`${path##*/}\` **기존 데이터나 구조를 지우거나 바꿈. 내용과 백업 확인**"
     else
       echo "  - \`${path##*/}\`"
     fi
-  done <<< "$files"
+  done <<< "$migrations"
 }
 
 write_compatibility() {
@@ -139,7 +198,7 @@ write_commits() {
 write_command() {
   echo
   if [[ $manual == true ]]; then
-    echo "#### 승인 뒤 VM에서 실행할 명령"
+    echo "#### 태그가 옮겨진 뒤 VM에서 실행할 명령"
   else
     echo "#### 비상용 수동 배포 명령"
   fi
@@ -153,10 +212,27 @@ write_command() {
 
 write_frontend() {
   if [[ -z $rollback_digest && ${FRONTEND_CHANGED:-} == true ]]; then
-    echo "- 프론트 변경 있음. Cloudflare Pages가 main 병합 때 바로 배포하며 이 승인과 무관"
+    if [[ ${PAGES_DEPLOY_ENABLED:-} != true ]]; then
+      echo "- 프론트 변경 있음. Cloudflare Pages가 main 병합 때 바로 배포하며 백엔드 배포를 기다리지 않음"
+    elif [[ $deploy == true ]]; then
+      echo "- 프론트 변경 있음. 백엔드가 운영에 반영된 것을 확인한 뒤 배포"
+    else
+      echo "- 프론트 변경 있음. 승인 없이 바로 배포"
+    fi
   elif [[ -z $rollback_digest ]]; then
     echo "- 프론트 변경 없음"
   fi
+}
+
+write_review() {
+  if [[ $review == false ]]; then
+    echo "**승인 없이 바로 배포**"
+  else
+    echo "**승인 필요**"
+    echo
+    printf -- '- %s\n' "${reviews[@]}"
+  fi
+  echo
 }
 
 write_plan() {
@@ -169,22 +245,25 @@ write_plan() {
   fi
   if [[ -n $rollback_digest ]]; then echo "### 되돌리기 계획"; else echo "### 배포 계획"; fi
   echo
+  write_review
   write_states
   if [[ $running == "$revision" ]]; then
-    echo "- 대상 커밋이 이미 운영에서 응답 중. 승인하면 \`production\` 태그만 맞춤"
+    echo "- 대상 커밋이 이미 운영에서 응답 중. \`production\` 태그만 맞춤"
   elif [[ $digest == "$production_digest" ]]; then
-    echo "- **\`production\`이 이미 이 이미지를 가리킴**. VM은 태그가 바뀔 때만 배포하므로 승인해도 다시 배포하지 않음"
+    echo "- **\`production\`이 이미 이 이미지를 가리킴**. VM은 태그가 바뀔 때만 배포하므로 다시 배포하지 않음"
   fi
   if [[ $manual == true ]]; then write_manual_reason; fi
   write_env_changes
   write_compatibility
   write_migrations
   write_frontend
-  echo
-  echo "#### 승인 전 확인"
-  echo
-  echo "- 지난 새벽 03:00 백업 성공(VM에서 \`systemctl status wavespace-backup.service\`)"
-  echo "- 지금이 02:45~06:00 KST가 아님. 이 시간에 승인하면 배포하지 않고 실패"
+  if [[ $review == true ]]; then
+    echo
+    echo "#### 승인 전 확인"
+    echo
+    echo "- 지난 새벽 03:00 백업 성공(VM에서 \`systemctl status wavespace-backup.service\`)"
+    echo "- 지금이 02:45~06:00 KST가 아님. 이 시간에 승인하면 배포하지 않고 실패"
+  fi
   write_command
   write_commits
 }
@@ -193,6 +272,7 @@ plan=$registry_work/plan.md
 write_plan > "$plan"
 cat "$plan" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 output "deploy=$deploy"
+output "review=$review"
 output "manual=$manual"
 output "digest=$digest"
-output "revision=$revision"
+if [[ $deploy == true ]]; then output "backend_revision=$revision"; else output "backend_revision=$production"; fi

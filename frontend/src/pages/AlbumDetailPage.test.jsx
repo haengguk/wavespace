@@ -27,6 +27,9 @@ const ALBUM = {
     ],
 }
 
+const NO_RATERS = { lead: null, totalCount: 0, withdrawnCount: 0, content: [], page: 0, size: 10, last: true }
+const rater = (id, username) => ({ id, username, avatarPath: null, operator: false, rating: 4, ratedAt: '2026-12-01T10:00:00' })
+
 function mockAlbumApi(overrides = {}) {
     api.get.mockImplementation((url) => {
         if (overrides[url]) return Promise.resolve(overrides[url])
@@ -40,6 +43,8 @@ function mockAlbumApi(overrides = {}) {
         if (url.startsWith('/api/albums/2001/reviews')) {
             return Promise.resolve({ data: { content: [], last: true } })
         }
+        if (url === '/api/albums/2001/raters/followed') return Promise.resolve({ data: [] })
+        if (url.startsWith('/api/albums/2001/raters/rating-only')) return Promise.resolve({ data: NO_RATERS })
         if (url.includes('/albums?artistId=55')) return Promise.resolve({ data: [] })
         if (url.startsWith('/api/lists/by-item') || url.includes('/lists?')) return Promise.resolve({ data: [] })
         return Promise.resolve({ data: {} })
@@ -75,19 +80,24 @@ describe('AlbumDetailPage', () => {
     it.each([
         ['글 리뷰가 0개', { writtenReviewCount: 0 }],
         ['글 리뷰 수를 모름', {}],
-    ])('%s: 첫 화면 분포는 수치만 보이고 막대를 눌러도 리뷰 화면으로 가지 않음', async (_, counts) => {
-        mockAlbumApi({ '/api/albums/2001/ratings': { data: { reviewCount: 2, ...counts, averageRating: 4.5, distribution: [{ rating: 4.5, count: 2 }] } } })
+    ])('%s: 막대를 누르면 리뷰 화면에 별점만 남긴 사람이 바로 보임', async (_, counts) => {
+        mockAlbumApi({
+            '/api/albums/2001/ratings': { data: { reviewCount: 2, ...counts, averageRating: 4.5, distribution: [{ rating: 4.5, count: 2 }] } },
+            '/api/albums/2001/raters/rating-only?rating=4.5&size=10': { data: { ...NO_RATERS, lead: rater(7, '밤편지'), totalCount: 2, content: [rater(7, '밤편지'), rater(8, 'listener')] } },
+        })
         const { events, getLocation } = renderAlbum()
 
-        const bar = await screen.findByRole('listitem', { name: '4.5점 2명' })
-        expect(screen.queryByRole('button', { name: '4.5점 2명' })).toBeNull()
-        expect(screen.queryByText(/막대를 눌러/)).toBeNull()
+        await events.click(await screen.findByRole('button', { name: '4.5점 2명' }))
+        expect(getLocation().search).toBe('?tab=reviews&rating=4.5')
+        expect(await screen.findByRole('heading', { level: 3, name: '별점만 남긴 사람 2' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'listener' })).toHaveAttribute('href', '/users/8')
+        expect(screen.queryByText('4.5점 리뷰가 없습니다')).toBeNull()
+    })
 
-        await events.click(bar)
-        bar.focus()
-        await events.keyboard('{Enter}')
-        expect(getLocation().search).toBe('')
-        expect(api.get.mock.calls.some(([url]) => url.includes('sort=createdAt'))).toBe(false)
+    it('팔로우한 사람이 평가했으면 평균 아래에 이름을 보임', async () => {
+        mockAlbumApi({ '/api/albums/2001/raters/followed': { data: [rater(7, '밤편지')] } })
+        renderAlbum({ user: { username: 'me' } })
+        expect((await screen.findByRole('link', { name: '밤편지' })).closest('div')).toHaveTextContent('밤편지님 외 1명이 평가했습니다')
     })
 
     it('본문 시작이 지나가 있으면 리뷰 화면을 열고 닫을 때 본문 시작으로 맞춤', async () => {
@@ -426,6 +436,7 @@ describe('AlbumDetailPage 별점 필터', () => {
             '/api/albums/2001/ratings': {
                 data: { reviewCount: 14, writtenReviewCount: 3, averageRating: 3.8, distribution: [{ rating: 4.5, count: 2 }, { rating: 3.5, count: 12 }] },
             },
+            '/api/albums/2001/raters/rating-only?rating=4.5&size=10': { data: { ...NO_RATERS, lead: rater(7, '밤편지'), totalCount: 1, content: [rater(7, '밤편지')] } },
         })
         const fallback = api.get.getMockImplementation()
         api.get.mockImplementation((url, config) => {
@@ -459,7 +470,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         await events.click(await sideBar('4.5점 2명'))
         expect(await screen.findByText('4.5점 첫 리뷰')).toBeInTheDocument()
         expect(screen.queryByText('전체 리뷰')).not.toBeInTheDocument()
-        expect(screen.getByText('4.5점을 준 사람은 2명입니다.')).toBeInTheDocument()
+        expect(await screen.findByText(/별점만 남겼습니다/)).toHaveTextContent('님이 별점만 남겼습니다')
         await events.click(screen.getByRole('button', { name: '더 보기' }))
         expect(await screen.findByText('4.5점 둘째 리뷰')).toBeInTheDocument()
 
@@ -527,8 +538,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         expect(await screen.findByText('첫 리뷰')).toBeInTheDocument()
         expect(await heading('Parachutes 3.5점 리뷰')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
-        expect(await heading('Parachutes 3.5점 리뷰 3')).toBeInTheDocument()
-        expect(screen.getByText('3.5점을 준 사람은 12명입니다.')).toBeInTheDocument()
+        expect(within(await heading('Parachutes 3.5점 리뷰 3')).getByText('Parachutes 3.5점')).toHaveClass('sr-only')
     })
 
     it('고른 별점은 주소에 남아 그대로 열리고, 바꾸거나 풀어도 닫으면 첫 화면으로 한 번에 돌아감', async () => {

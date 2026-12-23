@@ -188,7 +188,6 @@ describe('DigSession', () => {
             expect(screen.getByText('2 / 4')).toBeInTheDocument()
             expect(playedIds().at(-1)).toBe('2')
             expect(kept()).toBeNull()
-            expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
             await first.succeed()
             expect(savedIds()).toEqual(['1 SKIP'])
@@ -218,7 +217,41 @@ describe('DigSession', () => {
             expect(screen.queryByRole('alert')).toBeNull()
         })
 
-        it('되돌리기는 직전 한 장만이고, 실패하면 곡 이름으로 알리며 카드를 옮기지 않음', async () => {
+        it('되돌리기를 거듭 누르면 첫 곡까지 한 장씩 돌아가고, 저장한 판단을 돌아간 순서대로 취소함', async () => {
+            await start()
+            ;['담기', '넘기기', '담기'].forEach(press)
+            await act(async () => {})
+            expect(kept()).toBe('담은 곡 2')
+            player.play.mockClear()
+
+            press('되돌리기')
+            expect(screen.getByText('3 / 4')).toBeInTheDocument()
+            expect(kept()).toBe('담은 곡 1')
+            press('되돌리기')
+            press('되돌리기')
+            expect(screen.getByText('1 / 4')).toBeInTheDocument()
+            expect(playedIds()).toEqual(['3', '2', '1'])
+            expect(kept()).toBeNull()
+            expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+
+            await act(async () => {})
+            expect(undoDigFeedback.mock.calls).toEqual([[3], [2], [1]])
+        })
+
+        it('되돌아가다 다시 판단하면 그 판단부터 다시 되돌릴 수 있음', async () => {
+            await start()
+            ;['넘기기', '넘기기', '넘기기', '되돌리기', '되돌리기', '담기'].forEach(press)
+            expect(screen.getByText('3 / 4')).toBeInTheDocument()
+            expect(kept()).toBe('담은 곡 1')
+
+            press('되돌리기')
+            expect(screen.getByText('2 / 4')).toBeInTheDocument()
+            expect(kept()).toBeNull()
+            press('되돌리기')
+            expect(screen.getByText('1 / 4')).toBeInTheDocument()
+        })
+
+        it('되돌리지 못하면 곡 이름으로 알리며 카드를 옮기지 않고, 그 앞 곡은 계속 되돌릴 수 있음', async () => {
             await start()
             press('넘기기')
             press('넘기기')
@@ -226,11 +259,29 @@ describe('DigSession', () => {
             const undo = pending(undoDigFeedback)
             press('되돌리기')
             expect(screen.getByText('2 / 4')).toBeInTheDocument()
-            expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
             await undo.fail()
             expect(screen.getByRole('alert')).toHaveTextContent('봄날을 되돌리지 못했습니다. 다시 담거나 넘겨 주세요.')
             expect(screen.getByText('2 / 4')).toBeInTheDocument()
+
+            press('되돌리기')
+            expect(screen.getByText('1 / 4')).toBeInTheDocument()
+        })
+
+        it('별점을 준 곡 앞으로는 되돌리지 않음', async () => {
+            const { events } = await start()
+            press('넘기기')
+            press('평가')
+            const dialog = await screen.findByRole('dialog')
+            await events.click(within(dialog).getByRole('radio', { name: '4점' }))
+            await events.click(within(dialog).getByRole('button', { name: '평가 등록' }))
+            await waitFor(() => expect(screen.getByText('3 / 4')).toBeInTheDocument())
+            expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+
+            press('넘기기')
+            press('되돌리기')
+            expect(screen.getByText('3 / 4')).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
         })
 
         it('저장에 실패한 직전 카드도 되돌리기로 돌아올 수 있음', async () => {

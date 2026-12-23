@@ -31,7 +31,8 @@ Oracle VM (Ubuntu 24.04 ARM64, 2 OCPU/12GB)   ▼
        ├─ backend   GHCR 이미지(digest 고정), 127.0.0.1:8090 → 8080
        └─ postgres  postgres:16-alpine, internal 네트워크, 포트 공개 없음
 
-GitHub Actions ── test → ARM64 이미지 빌드 → compose.prod.yaml로 검증 → GHCR 발행 → 승인 → production 태그 이동
+GitHub Actions ── test → ARM64 이미지 빌드 → compose.prod.yaml로 검증 → GHCR 발행 → (되돌리기 어려운 변경만 승인)
+                  → production 태그 이동 → API 커밋 확인 → Cloudflare Pages 배포 요청 → 화면 커밋 확인
 VM ── production 태그가 바뀌면 타이머가 scripts/ops/deploy.sh 실행 → 서버가 GHCR에서 pull
       (타이머를 켜기 전이나 운영 파일이 바뀐 릴리스는 운영자가 직접 실행)
 ```
@@ -115,18 +116,20 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `deploy/backup/*.example` | 백업 설정과 R2 자격 증명 예제 |
 | `deploy/systemd/wavespace-backup.*` | 매일 03:00 백업 타이머 |
 | `scripts/ci/check-tracked-files.sh` | 비밀값·DB 덤프·로컬 설정이 Git에 추적되면 실패. 파일 이름만 출력 |
-| `scripts/ci/check-migrations.sh` | `origin/main`에 있는 Flyway 파일의 수정·삭제, 낮거나 겹치는 새 버전을 막음. 데이터·구조를 지우는 문장은 경고 |
-| `scripts/ci/changed-areas.sh` | 바뀐 파일로 백엔드·프론트 검사를 돌릴지 판정 |
-| `scripts/ci/production-commit.sh` | `production` 이미지의 커밋 읽기. `Release`가 바뀐 영역을 판정하는 기준 |
+| `scripts/ci/check-migrations.sh` | `origin/main`에 있는 Flyway 파일의 수정·삭제, 낮거나 겹치는 새 버전을 막음. 기존 데이터나 구조를 지우거나 바꾸는 문장은 경고 |
+| `scripts/ci/changed-areas.sh` | `CI`에서 바뀐 파일로 백엔드·프론트 검사를 돌릴지 판정 |
+| `scripts/ci/release-areas.sh` | `Release`에서 백엔드·프론트를 배포할지 판정. 테스트나 CI 파일만 바뀌면 배포하지 않음 |
+| `scripts/ci/production-commit.sh`, `scripts/ci/frontend-commit.sh` | 위 판정의 기준인 운영 커밋 읽기. 백엔드는 `production` 이미지, 프론트는 `/version.json` |
 | `scripts/ci/publish-image.sh` | 검증한 이미지를 `sha-<커밋>`으로 발행. 이미 발행한 커밋은 덮어쓰지 않음 |
-| `scripts/ci/release-plan.sh` | 승인 전에 볼 배포 요약과 되돌릴 digest 검사([10절](#승인배포되돌리기)) |
+| `scripts/ci/release-plan.sh` | 배포 요약, 승인이 필요한지 판정, 되돌릴 digest 검사([10절](#승인배포되돌리기)) |
 | `scripts/ci/check-deploy-window.sh` | 배포 금지 시간대(02:45~06:00 KST)면 실패 |
-| `scripts/ci/promote-image.sh` | 승인된 이미지로 `production` 태그 이동과 digest 확인. 운영보다 오래된 커밋은 되돌리기일 때만 허용 |
+| `scripts/ci/promote-image.sh` | 배포할 이미지로 `production` 태그 이동과 digest 확인. 운영보다 오래된 커밋은 되돌리기일 때만 허용 |
 | `scripts/ci/confirm-release.sh` | 운영의 `/actuator/info`와 readiness가 배포한 커밋으로 바뀔 때까지 대기 |
+| `scripts/ci/deploy-pages.sh`, `scripts/ci/_pages.sh` | Pages에 배포를 요청하고 `/version.json`이 그 커밋으로 바뀌어 화면이 열릴 때까지 대기 |
 | `scripts/ci/_registry.sh`, `scripts/ci/_migrations.sh` | 위 스크립트가 함께 쓰는 레지스트리 조회·태그 이동과 위험 마이그레이션 판정 |
 | `scripts/ci/junit-summary.py` | 실패한 테스트 이름과 첫 줄 메시지를 실행 요약에 표로 기록 |
 | `.github/workflows/ci.yml` | PR과 dev 푸시 검사. 저장소 가드는 항상, 백엔드 테스트와 프론트 lint·테스트·build는 그 영역이 바뀌었을 때만. main으로 가는 PR에서는 ARM64 이미지 검증과 롤백 호환 검사도 실행(발행 안 함). 결과는 `ci-ok` 하나로 모음 |
-| `.github/workflows/release.yml` | main 푸시마다 운영 이미지의 커밋과 비교해 바뀐 영역만 검사. 백엔드가 바뀌었으면 ARM64 이미지 검증·발행 → 배포 요약 → 승인 → `production` 태그 이동 → 운영 반영 확인. digest를 넣어 수동 실행하면 되돌리기([10절](#승인배포되돌리기)) |
+| `.github/workflows/release.yml` | main 푸시마다 운영 중인 커밋과 비교해 바뀐 영역만 검사하고 배포. 백엔드는 ARM64 이미지 검증·발행 → 배포 요약 → (필요할 때만 승인) → `production` 태그 이동 → 운영 반영 확인, 프론트는 그 뒤에 Pages 배포와 확인. digest를 넣어 수동 실행하면 되돌리기([10절](#승인배포되돌리기)) |
 | `.github/dependabot.yml` | SHA로 고정한 GitHub 액션의 갱신 PR을 주 1회 올림 |
 
 ## 5. 환경 변수
@@ -336,8 +339,16 @@ git fetch origin && bash scripts/ci/check-migrations.sh
    - 5절의 환경 변수
    - `main`에 배포할 커밋이 올라가기 전에는 Pages가 `main`의 예전 코드를 빌드한다. 커스텀 도메인은 최초 배포 때 연결해도 된다.
 3. Pages 커스텀 도메인 `wavespace.site`, `www.wavespace.site`를 연결한다.
-4. `public/_redirects`(SPA 경로), `_routes.json`(Functions 범위), `_headers`가 결과물에 포함되는지 확인한다.
-5. 프로필 사진 저장소(R2)
+4. 화면이 백엔드보다 먼저 나가지 않도록 배포 시작을 `Release`에 맡긴다. 끝나기 전까지는 지금처럼 main 병합 때 Pages가 바로 배포한다.
+   1. Pages 프로젝트에 배포 훅(deploy hook)을 만든다. 브랜치는 `main`. 주소만 알면 누구나 빌드를 돌릴 수 있으므로 비밀값으로 다루고,
+      새어 나갔으면 지우고 다시 만든다.
+   2. GitHub Settings → Environments에 `pages`를 만든다. 승인자 없음, 배포 브랜치는 `main`만. 훅 주소를 이 환경의 비밀값
+      `PAGES_DEPLOY_HOOK_URL`로 넣는다. 저장소 비밀값으로 두면 다른 브랜치의 워크플로도 읽을 수 있다.
+   3. Pages 설정 Build → Branch control에서 production 자동 배포를 끄고, Preview branch는 None으로 둔다.
+   4. GitHub 저장소 변수 `PAGES_DEPLOY_ENABLED`를 `true`로 만든다. 지우거나 `true`가 아닌 값으로 바꾸면 `Release`는 화면을 배포하지 않으므로,
+      그때는 3번의 자동 배포를 다시 켠다.
+5. `public/_redirects`(SPA 경로), `_routes.json`(Functions 범위), `_headers`가 결과물에 포함되는지 확인한다.
+6. 프로필 사진 저장소(R2)
    - 버킷 `wavespace-media`를 Standard 클래스로 만들고 커스텀 도메인 `media.wavespace.site`를 연결한다. `r2.dev` 공개 주소는 끈다.
    - 이 버킷 하나에만 Object Read & Write 권한을 준 토큰을 발급해 5절의 `R2_*` 값으로 넣는다. 백업 토큰과 따로 만든다.
    - 연결 후 `.jpg` 응답의 `cf-cache-status`로 캐시되는지 확인하고, 안 되면 캐시 규칙을 추가한다.
@@ -358,7 +369,7 @@ git fetch origin && bash scripts/ci/check-migrations.sh
 5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지,
    `https://api.wavespace.site/actuator/info`의 `revision`이 배포한 커밋인지 본다.
    Calfit `https://api.calfit.co.kr` 헬스체크도 그대로인지 확인한다.
-6. Pages 배포 후 12절 점검 목록을 수행한다.
+6. Pages 배포 후 12절 점검 목록을 수행한다. Pages 자동 배포를 껐다면(8절) `Release`의 `Deploy and confirm frontend`가 화면을 배포한다.
 7. 백업 타이머를 켜고 첫 백업을 실행한다.
    ```bash
    sudo systemctl enable --now wavespace-backup.timer
@@ -368,7 +379,7 @@ git fetch origin && bash scripts/ci/check-migrations.sh
 
 ## 10. 업데이트 배포
 
-평소에는 GitHub에서 승인해 배포한다([승인·배포·되돌리기](#승인배포되돌리기)). 아래 명령은 VM의 자동 배포를 켜기 전,
+평소에는 dev → main PR을 병합하면 배포된다([승인·배포·되돌리기](#승인배포되돌리기)). 아래 명령은 VM의 자동 배포를 켜기 전,
 배포 요약에 "수동 배포 필요"가 나왔을 때, GitHub을 쓸 수 없을 때 VM에서 직접 실행한다.
 
 ```bash
@@ -438,8 +449,12 @@ systemctl list-timers wavespace-deploy.timer
 
 ### FE/BE 순서
 
-Pages는 main 머지 즉시 배포되고 BE는 승인한 뒤에 배포돼 시점이 어긋난다.
-API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를 먼저 배포·확인한 뒤 FE를 머지한다.
+`Release`는 백엔드가 운영에 반영된 것을 확인한 뒤에 화면을 배포한다. 그래서 새 API와 그 API를 쓰는 화면을 한 PR에 넣어도 된다.
+
+- 새 백엔드와 옛 화면이 함께 도는 시간은 남는다(몇 분, 열어 둔 탭은 새로 고칠 때까지). API 변경은 하위 호환으로만 한다.
+- 백엔드 승인을 기다리거나 배포에 실패하면 같은 main에 있는 화면 변경도 나가지 않는다. 화면만 고친 PR을 그 뒤에 병합해도 같다.
+- 화면 배포 요청은 커밋을 고를 수 없고 main의 최신 커밋을 빌드한다. 기다리는 사이 main에 새 커밋이 들어오면 그 릴리스에 화면 배포를 넘긴다.
+- 저장소 변수 `PAGES_DEPLOY_ENABLED`가 `true`가 아니면 이 순서를 지키지 않는다. Pages가 main 병합 때 바로 배포한다(8절 4번).
 
 ### 마이그레이션 규칙
 
@@ -455,35 +470,52 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 ### 승인·배포·되돌리기
 
-백엔드 배포는 GitHub에서 승인한다. 승인하면 GHCR의 `production` 태그만 새 이미지로 옮겨지고, GitHub은 VM에 접속하지 않는다.
+평소에는 병합이 곧 배포 승인이다. 되돌리기 어렵거나 사람이 먼저 할 일이 있는 백엔드 배포만 GitHub에서 따로 승인한다.
+배포는 GHCR의 `production` 태그를 새 이미지로 옮기는 것뿐이고, GitHub은 VM에 접속하지 않는다.
 
-1. dev → main PR을 병합하면 `Release`가 돈다. 비교 기준은 직전 푸시가 아니라 `production` 이미지의 커밋이라,
-   승인하지 않고 넘어간 변경도 다음 릴리스에 함께 들어간다. 백엔드 변경이 없으면 승인 요청 없이 끝난다.
-2. 실행 화면의 `배포 계획` 요약을 읽는다. 굵은 글씨로 나오는 아래 항목은 승인하기 전에 처리한다.
-   - **새 환경 변수**: VM `.env.prod`에 먼저 넣는다.
-   - **자동 롤백 불가**: 배포에 실패했을 때의 복구 방법을 먼저 정한다.
-   - **수동 배포 필요**: 승인한 뒤 요약에 나온 명령을 VM에서 실행한다.
-   - **`production` 태그와 실제 운영이 다름**: 지난 배포가 반영되지 않은 이유부터 확인한다.
-3. `Review deployments`에서 `production`을 승인한다. 02:45~06:00 KST에는 승인해도 배포하지 않고 실패한다.
-   06:00 이후 실패한 작업을 다시 실행하고 다시 승인한다.
-4. `Confirm production commit`이 최대 30분 동안 운영의 커밋과 readiness를 확인한다.
+1. dev → main PR을 병합하면 `Release`가 돈다. 비교 기준은 직전 푸시가 아니라 지금 운영 중인 커밋이라,
+   배포하지 않고 넘어간 변경도 다음 릴리스에 함께 들어간다.
+2. 실행 화면의 `배포 계획` 요약 맨 위에 **승인 없이 바로 배포** 또는 **승인 필요**와 그 이유가 나온다. 이유가 하나라도 있으면 멈추고 기다린다.
+
+   | 승인이 필요한 이유 | 승인하기 전에 할 일 |
+   | --- | --- |
+   | 기존 데이터나 구조를 지우거나 바꾸는 마이그레이션 | SQL과 지난 백업을 확인한다. 이미지를 되돌려도 DB는 돌아오지 않는다 |
+   | 직전 버전으로 되돌릴 수 있는지 확인되지 않음 | 배포에 실패했을 때의 복구 방법을 먼저 정한다 |
+   | VM에 환경 변수를 먼저 넣어야 함 | VM `.env.prod`에 넣는다 |
+   | VM이 스스로 배포하지 않음 | 승인한 뒤 요약에 나온 명령을 VM에서 실행한다 |
+   | 앞선 배포가 아직 반영되지 않았거나 VM에서 되돌린 상태 | 이유부터 확인한다. 몇 분 간격으로 병합했다면 앞 배포가 끝난 뒤 승인한다 |
+   | 되돌렸거나 배포하지 못한 버전의 변경이 다시 나감 | 문제를 고친 커밋이 들어 있는지 확인한다 |
+   | 비교할 운영 커밋이 없음 | 첫 배포가 아니라면 `production` 태그부터 확인한다 |
+
+3. 승인할 때는 `Review deployments`에서 `production`을 승인한다.
+4. 태그를 옮기기 직전에 시각을 본다. 02:45~06:00 KST에는 배포하지 않고 실패한다. 06:00 이후 실패한 작업만 다시 실행하면 되고, 승인을 다시 받지 않는다.
+5. `Confirm production commit`이 최대 30분 동안 운영의 커밋과 readiness를 확인한다.
+6. 화면이 바뀌었으면 `Deploy and confirm frontend`가 Pages에 배포를 요청하고, `https://wavespace.site/version.json`이 그 커밋으로 바뀌어
+   첫 화면 스크립트가 열릴 때까지 최대 20분 확인한다. 화면만 바뀐 릴리스는 승인 없이 이 단계로 온다.
+
+승인이 필요한지는 `scripts/ci/release-plan.sh`의 `collect_reviews`, 위험한 SQL 문장은 `scripts/ci/_migrations.sh`가 정한다.
+기존 값을 채우는 `UPDATE`도 승인 대상이다. 새 표·열·인덱스 추가와 제약 교체는 아니다.
 
 VM이 스스로 배포하는지는 두 가지로 갈린다.
 
-| 상황 | 승인한 뒤 | 30분 안에 바뀌지 않으면 |
+| 상황 | 태그를 옮긴 뒤 | 30분 안에 바뀌지 않으면 |
 | --- | --- | --- |
 | 저장소 변수 `AUTO_DEPLOY_ENABLED`가 `true`이고 운영 파일 변경 없음 | VM이 태그를 보고 배포 | 실패. VM 로그 확인 |
-| 변수가 없거나 `true`가 아님(VM 타이머 설치 전), 또는 `compose.prod.yaml`·`scripts/ops`·`deploy` 변경 | 요약의 명령을 VM에서 실행 | 경고로 끝남. 배포한 뒤 이 작업만 다시 실행하면 확인 |
+| 변수가 없거나 `true`가 아님(VM 타이머 설치 전), 또는 `compose.prod.yaml`·`scripts/ops`·`deploy` 변경 | 요약의 명령을 VM에서 실행 | 경고로 끝나고 화면도 배포하지 않음. 배포한 뒤 이 작업만 다시 실행하면 확인과 화면 배포가 이어짐 |
 
 - `AUTO_DEPLOY_ENABLED`는 VM에 자동 배포 타이머를 켠 다음 Settings → Secrets and variables → Actions → Variables에 만든다.
   타이머를 오래 꺼 둘 때는 `false`로 바꾼다. 비밀값이 아니다.
 - 초록불이어도 경고가 있으면 아직 배포되지 않은 상태다. `curl -s https://api.wavespace.site/actuator/info`로 확인할 수 있다.
 - 되돌리기: Actions → `Release` → Run workflow에서 브랜치를 **`main`** 으로 바꾸고 `digest`에 되돌릴 이미지의 `sha256:…`를 넣는다.
-  빌드 없이 요약 → 승인 → 태그 이동 → 확인만 돈다. main에서 만든 이 저장소의 이미지만 받는다.
+  빌드 없이 요약 → 태그 이동 → 확인만 돈다. 되돌릴 버전에 없는 마이그레이션이 이미 적용됐으면 승인을 먼저 받는다.
+  main에서 만든 이 저장소의 이미지만 받는다.
   직전 digest는 지난 `Release` 요약의 `production 태그 이동 완료`에 있다. DB는 되돌리지 않는다.
+- 화면은 되돌리지 않는다. 화면을 되돌리려면 Cloudflare Pages의 Deployments에서 이전 production 배포로 롤백한다.
+  다음 릴리스가 main의 화면을 다시 배포하므로, 고친 화면을 다음 병합에 넣는다.
 - 급하면 VM에서 `sudo bash scripts/ops/deploy.sh --rollback`을 먼저 실행하고, 위 방법으로 `production` 태그도 맞춘다.
   태그를 그대로 두면 다음 릴리스의 비교 기준이 실제 운영과 어긋난다.
 - 승인을 기다리는 릴리스가 둘이면 새것을 승인한다. 나중에 옛것을 승인해도 운영보다 오래된 커밋이라 태그를 옮기지 않고 실패한다.
+- 화면 배포가 실패하면 백엔드는 이미 새 버전이다. Pages의 Deployments에서 빌드 기록을 보고, 고친 뒤 실패한 작업만 다시 실행한다.
 - `production` 태그를 손으로 옮기지 않는다. `sha-<커밋>` 태그와 같은 이미지를 가리켜야 한다.
 - 저장소가 공개라 요약과 로그도 누구나 본다. 환경 변수는 이름만 나온다.
 
@@ -516,7 +548,7 @@ VM이 스스로 배포하는지는 두 가지로 갈린다.
 
 ## 12. 배포 후 점검
 
-- `/actuator/info`의 `revision`이 배포한 커밋인지
+- `/actuator/info`의 `revision`과, 화면을 배포했으면 `https://wavespace.site/version.json`의 `revision`이 배포한 커밋인지
 - `/` 첫 화면과 직접 URL 새로고침, 공유 링크 미리보기(OG 태그)
 - 회원가입·메일 인증, 로그인, 새로 고친 뒤 로그인 유지(리프레시 쿠키), 로그아웃
 - 소셜 로그인(설정한 제공자만)

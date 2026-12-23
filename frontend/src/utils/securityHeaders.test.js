@@ -93,6 +93,10 @@ describe('Cloudflare Pages 보안 헤더', () => {
         expect(immutable).toEqual(['/fonts/*', '/assets/*'])
     })
 
+    it('배포 확인에 쓰는 version.json은 저장하지 않음', () => {
+        expect(headerRules()).toContainEqual({ path: '/version.json', headers: ['Cache-Control: no-store'] })
+    })
+
     // Pages는 404 응답에서 우리가 정한 캐시를 떼고 no-store를 붙임. 맨 위에 404.html을 두면 화면 주소까지 404가 됨
     it('1년 캐시 폴더에는 404.html이 있어 없는 파일이 index.html로 저장되지 않고, 화면 주소는 그대로 index.html', () => {
         for (const folder of ['fonts', 'assets']) {

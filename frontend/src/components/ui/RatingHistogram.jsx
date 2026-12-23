@@ -226,9 +226,9 @@ export default function RatingHistogram({ distribution, unit = '명', selectedRa
                         <>
                             {formatRating(selectedRating)}점
                             <span className="[@media(hover:hover)]:hidden"> · {counts[RATING_VALUES.indexOf(selectedRating)]}{unit} ·</span>
-                            {' 리뷰 필터 적용 중'}
+                            {' 필터 적용 중'}
                         </>
-                    ) : '막대를 눌러 해당 별점 리뷰만 볼 수 있습니다.'}
+                    ) : '막대를 눌러 해당 별점만 볼 수 있습니다.'}
                 </p>
             )}
         </div>

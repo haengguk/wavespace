@@ -337,7 +337,7 @@ function ArtistContent({ artistName, artistId }) {
     // 주소에 ID가 없으면(이름만으로 들어온 경우) 프로필이 찾은 iTunes 아티스트 ID로 평가
     const ratingArtistId = artistId ?? profile?.itunesArtistId ?? null
     const ratingUnavailable = !ratingArtistId && profileSettled
-    const reviews = useArtistReviews(artistName, ratingArtistId, profile?.image, ratingFilter)
+    const reviews = useArtistReviews(artistName, ratingArtistId, profile?.image, ratingFilter, tab === 'reviews')
     const preview = useArtistPreview(artistName, ratingArtistId, profileSettled)
     const similar = useSimilarArtists(artistName, ratingArtistId, profileSettled)
     const lists = useApiList(ratingArtistId
@@ -373,14 +373,12 @@ function ArtistContent({ artistName, artistId }) {
     const showInfoCard = !ratingUnavailable || hasInfo || Boolean(profile?.info || media.photo || media.banner)
     const home = tab === 'home'
     const showConcerts = concerts.state === 'ready' && concerts.items.length > 0
-    // 막대로 별점 고르기. 홈은 돌아올 수 있게 새 기록으로, 앨범·공연 탭은 탭을 고를 때처럼 기록을 바꿔 리뷰 탭을 엶.
-    // 글 리뷰가 없으면 열 목록이 없으므로 수치만 보임
+    // 막대로 별점 고르기. 홈은 돌아올 수 있게 새 기록으로, 앨범·공연 탭은 탭을 고를 때처럼 기록을 바꿔 리뷰 탭을 엶
     const pickRating = (rating) => {
         if (home) openTab('reviews', `${formatRating(rating)}점 `, { rating })
         else if (tab === 'reviews') setRatingFilter(rating)
         else setTab('reviews', rating)
     }
-    const onSelectRating = summary?.writtenReviewCount > 0 ? pickRating : undefined
 
     const { user } = useAuth()
     const belowLg = useMediaQuery(BELOW_LG)
@@ -514,7 +512,7 @@ function ArtistContent({ artistName, artistId }) {
                                                 unavailable={ratingUnavailable}
                                                 myRating={belowLg ? <MyRating density="compact" {...myRatingProps} /> : null}
                                                 ratingFilter={ratingFilter}
-                                                onSelectRating={onSelectRating}
+                                                onSelectRating={pickRating}
                                                 onClearRating={() => setRatingFilter(null)}
                                             />
                                         ) : albumGroups.length === 0 ? (
@@ -551,7 +549,7 @@ function ArtistContent({ artistName, artistId }) {
                                             ratingsFailed={reviews.ratings.state === 'error'}
                                             unavailable={ratingUnavailable}
                                             selectedRating={ratingFilter}
-                                            onSelectRating={onSelectRating}
+                                            onSelectRating={pickRating}
                                             info={profile?.info}
                                             itunesItems={info}
                                             artistName={artistName}
