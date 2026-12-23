@@ -184,7 +184,7 @@ class CatalogRevalidationIntegrationTests {
 
     @Test
     void 호출_횟수_상한을_넘지_않고_오래_확인하지_않은_곡부터_처리한다() {
-        long[] ids = newIds(120);
+        long[] ids = newIds(210);
         for (int index = 0; index < ids.length; index++) {
             Song song = newSong(ids[index], "KR");
             // 뒤쪽 곡일수록 더 최근에 확인한 것으로 둬 앞쪽 곡이 먼저 선택되게 한다.
@@ -199,13 +199,63 @@ class CatalogRevalidationIntegrationTests {
 
         RevalidationResult result = syncService.revalidate(2);
 
-        assertThat(result.calls()).isEqualTo(2);
-        verify(itunesClient, times(2)).lookupMany(anyList(), eq("KR"));
-        assertThat(result.updated()).isEqualTo(100);
+        // 두 번 중 한 번은 빠진 곡을 다시 조회할 몫이라 첫 조회는 한 번
+        assertThat(result.calls()).isEqualTo(1);
+        verify(itunesClient, times(1)).lookupMany(anyList(), eq("KR"));
+        assertThat(result.updated()).isEqualTo(200);
         assertThat(songRepository.findByItunesTrackId(ids[0]).orElseThrow().getMetadataCheckedAt())
                 .isAfter(LocalDateTime.now().minusMinutes(5));
-        assertThat(songRepository.findByItunesTrackId(ids[119]).orElseThrow().getMetadataCheckedAt())
-                .isEqualTo(LONG_AGO.plusMinutes(119));
+        assertThat(songRepository.findByItunesTrackId(ids[200]).orElseThrow().getMetadataCheckedAt())
+                .isEqualTo(LONG_AGO.plusMinutes(200));
+    }
+
+    @Test
+    void 처음_빠졌다가_다시_조회해_나온_곡은_숨기지_않는다() {
+        Song found = saveOld(newId(), "KR");
+        Song late = saveOld(newId(), "KR");
+        when(itunesClient.lookupMany(anyList(), eq("KR")))
+                .thenReturn(List.of(track(found.getItunesTrackId(), "KR")))
+                .thenReturn(List.of(track(late.getItunesTrackId(), "KR")));
+
+        RevalidationResult result = syncService.revalidate(5);
+
+        verify(itunesClient).lookupMany(List.of(late.getItunesTrackId()), "KR");
+        assertThat(result.missing()).isEqualTo(1);
+        assertThat(result.recovered()).isEqualTo(1);
+        assertThat(statusOf(late)).isEqualTo(CatalogStatus.ACTIVE);
+        assertThat(checkedAtOf(late)).isAfter(LONG_AGO);
+    }
+
+    @Test
+    void 다시_조회하다_실패하면_빠진_곡의_상태와_확인_시각을_그대로_둔다() {
+        Song found = saveOld(newId(), "KR");
+        Song missing = saveOld(newId(), "KR");
+        when(itunesClient.lookupMany(anyList(), eq("KR")))
+                .thenReturn(List.of(track(found.getItunesTrackId(), "KR")))
+                .thenThrow(new ResourceAccessException("timeout"));
+
+        RevalidationResult result = syncService.revalidate(5);
+
+        assertThat(result.interrupted()).isTrue();
+        assertThat(checkedAtOf(found)).isAfter(LONG_AGO);
+        assertThat(statusOf(missing)).isEqualTo(CatalogStatus.ACTIVE);
+        assertThat(checkedAtOf(missing)).isEqualTo(LONG_AGO);
+    }
+
+    @Test
+    void 다시_조회하는_사이_요청으로_내린_곡은_내린_상태를_유지한다() {
+        Song found = saveOld(newId(), "KR");
+        Song removed = saveOld(newId(), "KR");
+        when(itunesClient.lookupMany(anyList(), eq("KR")))
+                .thenReturn(List.of(track(found.getItunesTrackId(), "KR")))
+                .thenAnswer(invocation -> {
+                    jdbcTemplate.update("update songs set catalog_status = 'REMOVED' where id = ?", removed.getId());
+                    return List.of();
+                });
+
+        syncService.revalidate(5);
+
+        assertThat(statusOf(removed)).isEqualTo(CatalogStatus.REMOVED);
     }
 
     @Test
@@ -220,6 +270,10 @@ class CatalogRevalidationIntegrationTests {
 
     private CatalogStatus statusOf(Song song) {
         return songRepository.findByItunesTrackId(song.getItunesTrackId()).orElseThrow().getCatalogStatus();
+    }
+
+    private LocalDateTime checkedAtOf(Song song) {
+        return songRepository.findByItunesTrackId(song.getItunesTrackId()).orElseThrow().getMetadataCheckedAt();
     }
 
     private long newId() {

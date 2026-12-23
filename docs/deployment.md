@@ -152,6 +152,7 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `GOOGLE_*`, `NAVER_*`, `KAKAO_*` | 아이디와 비밀 둘 다 있는 제공자만 켜진다. 하나도 없으면 로그인·가입 화면에 소셜 버튼이 나오지 않는다 |
 | `YOUTUBE_API_KEY` | 선택 |
 | `APP_CATALOG_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다 |
+| `APP_CATALOG_SYNC_REVALIDATE_MAX_CALLS`, `APP_CATALOG_SYNC_REVALIDATE_BATCH_SIZE` | 기본 `10`, `200`. 곡 재검증의 하루 iTunes 호출 수와 호출 하나에 묶는 곡 수(1~200). 호출 수가 1이면 사라진 곡을 확정하지 못하고 0이면 재검증을 끈다 |
 | `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
 | `APP_CATALOG_EXPAND_ENABLED` | `true`. 곡 풀 확장(02:00). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
 | `APP_CATALOG_EXPAND_*` | 곡 풀 확장의 시각·실행당 수·상한 9개. 비우면 기본값. 문제가 생긴 단계만 끄려면 `ARTISTS_PER_RUN`(대표곡), `SIMILAR_PER_RUN`(유사 연결), `FEEDS_PER_RUN`(장르 피드)을 0으로 둔다 |
@@ -185,9 +186,12 @@ Compose가 고정하는 값(`.env.prod`에 넣어도 무시된다):
 `SPRING_PROFILES_ACTIVE=prod`, `APP_AUTH_COOKIE_SECURE=true`, `APP_SEED_ENABLED=false`,
 `APP_SECURITY_CLIENT_IP_HEADER=CF-Connecting-IP`(127.0.0.1 바인딩과 터널 경유가 전제), `SPRING_DATASOURCE_*`.
 
-카탈로그 배치의 시각·국가·호출 상한(`APP_CATALOG_SYNC_*`)은 기본값을 쓴다.
+카탈로그 배치의 시각·국가(`APP_CATALOG_SYNC_*`)는 기본값을 쓰고, 재검증의 호출 수와 묶음 크기만 바꿀 수 있다.
 배치는 iTunes에 3초 이상 간격으로 요청하고, 429를 받으면 `Retry-After` 또는 지수 백오프를 따른다.
 재검증은 스토어에서 사라진 곡을 `UNAVAILABLE`로 바꿔 목록·검색·차트에서 숨긴다.
+하루 1,400~1,600곡을 확인한다. 응답에 없는 곡은 같은 실행에서 한 번 더 조회하고, 또 없을 때만 숨긴다. 이 조회에 쓸 호출은 스토어마다 하나씩 남겨 둔다.
+관리자 작업 화면의 결과에서 되찾은 곡이 확인한 곡의 1%를 넘으면(1,600곡이면 16곡) 묶음이 커서 응답이 빠지는 것으로 보고
+`APP_CATALOG_SYNC_REVALIDATE_BATCH_SIZE`를 100, 그다음 50으로 낮춘다.
 권리자 요청으로 내릴 곡은 `songs.catalog_status`를 `REMOVED`로 직접 바꾸며, 재검증은 이를 되살리지 않는다.
 신보 수집(`APP_CATALOG_RELEASES_*`)은 발매일이 빈 앨범 채우기(최대 10회) → 앨범 차트의 최근 발매 lookup →
 최근 180일 리뷰가 있거나 차트에 든 아티스트 순회(실행당 120명, 호출 하나에 10명, 같은 아티스트 3일 간격) 순으로 돈다.

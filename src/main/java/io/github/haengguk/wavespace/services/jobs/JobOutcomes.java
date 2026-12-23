@@ -40,8 +40,12 @@ public final class JobOutcomes {
         }
         String summary = "호출 %d회, 갱신 %d곡, 스토어에서 사라진 곡 %d곡"
                 .formatted(result.calls(), result.updated(), result.unavailable());
+        if (result.missing() > 0) {
+            summary += ", 처음 빠진 %d곡 중 %d곡 되찾음".formatted(result.missing(), result.recovered());
+        }
         return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
-                map("calls", result.calls(), "updated", result.updated(), "unavailable", result.unavailable()));
+                map("calls", result.calls(), "updated", result.updated(), "unavailable", result.unavailable(),
+                        "missing", result.missing(), "recovered", result.recovered()));
     }
 
     public static JobOutcome releases(ReleaseSyncResult result) {

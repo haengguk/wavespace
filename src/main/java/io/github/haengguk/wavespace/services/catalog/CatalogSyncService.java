@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,10 @@ public class CatalogSyncService {
     }
 
     static final String ALREADY_RUNNING = "이미 실행 중이라 건너뜀";
+
+    private static final int SAVE_BATCH_SIZE = 50;
+    // 스토어를 모르는 곡을 묶는 키
+    private static final String UNKNOWN_STORE = "";
 
     private final AppleChartClient chartClient;
     private final ItunesClient itunesClient;
@@ -114,9 +119,28 @@ public class CatalogSyncService {
         return chartWriter.replaceSongChart(country, feed.updated(), rankedIds, lookedUp);
     }
 
-    // interrupted: 조회 실패로 남은 곡을 다음 실행으로 넘김
-    public record RevalidationResult(int calls, int updated, int unavailable, boolean interrupted,
-            String skipReason) {
+    // missing: 첫 조회에서 빠진 곡, recovered: 그중 같은 스토어를 다시 조회해 찾은 곡. 묶음이 커서 생긴 누락을 보는 값이라
+    // 스토어를 모르는 곡은 둘 다에서 제외. interrupted: 조회 실패로 남은 곡을 다음 실행으로 넘김
+    public record RevalidationResult(int calls, int updated, int unavailable, int missing, int recovered,
+            boolean interrupted, String skipReason) {
+
+        static RevalidationResult notRun(String skipReason) {
+            return new RevalidationResult(0, 0, 0, 0, 0, false, skipReason);
+        }
+    }
+
+    // 실행 하나의 남은 호출과 집계
+    private static final class Tally {
+        private int remainingCalls;
+        private int updated;
+        private int unavailable;
+        // 스토어를 아는데 첫 조회에서 빠진 곡
+        private final Set<Long> missing = new HashSet<>();
+        private int recovered;
+
+        private Tally(int maxCalls) {
+            this.remainingCalls = maxCalls;
+        }
     }
 
     @Transactional(propagation = Propagation.NEVER)
@@ -124,85 +148,138 @@ public class CatalogSyncService {
         return revalidate(properties.revalidateMaxCalls());
     }
 
-    // 확인한 지 오래된 곡부터 maxCalls번까지 다시 조회해 정보를 갱신하고, 스토어에서 사라진 곡은 UNAVAILABLE로 표시한다.
-    // 리뷰와 좋아요는 지우지 않는다. 조회가 실패하면 그 시점에서 실행을 접어 호출 제한을 더 건드리지 않는다.
+    // 확인한 지 오래된 곡부터 maxCalls번까지 조회해 정보를 갱신. 응답에 없는 곡은 한 번 더 조회해 또 없을 때만 UNAVAILABLE로
+    // 표시하고 리뷰와 좋아요는 유지. 조회가 실패하면 호출 제한을 더 건드리지 않도록 그 시점에서 중단
     @Transactional(propagation = Propagation.NEVER)
     public RevalidationResult revalidate(int maxCalls) {
         if (maxCalls <= 0) {
-            return new RevalidationResult(0, 0, 0, false, null);
+            return RevalidationResult.notRun(null);
         }
         if (!revalidating.compareAndSet(false, true)) {
             log.warn("재검증이 이미 실행 중이어서 건너뜁니다.");
-            return new RevalidationResult(0, 0, 0, false, ALREADY_RUNNING);
+            return RevalidationResult.notRun(ALREADY_RUNNING);
         }
-        int[] totals = new int[3];
+        Tally tally = new Tally(maxCalls);
         boolean interrupted = false;
         try {
-            List<Song> candidates = songRepository.findRevalidationCandidates(
-                    PageRequest.of(0, maxCalls * ItunesClient.LOOKUP_BATCH_SIZE));
-            // 곡을 가져온 스토어별로 묶어 조회한다. 스토어를 모르는 곡은 빈 키로 묶는다.
-            Map<String, List<Long>> byStore = new LinkedHashMap<>();
-            for (Song song : candidates) {
-                byStore.computeIfAbsent(song.getStoreCountry() == null ? "" : song.getStoreCountry(),
-                        key -> new ArrayList<>()).add(song.getItunesTrackId());
-            }
-            int[] remainingCalls = {maxCalls};
+            Map<String, List<Long>> byStore = selectByStore(maxCalls);
             try {
-                for (Map.Entry<String, List<Long>> group : byStore.entrySet()) {
-                    List<Long> ids = group.getValue();
-                    for (int from = 0; from < ids.size() && remainingCalls[0] > 0;
-                            from += ItunesClient.LOOKUP_BATCH_SIZE) {
-                        List<Long> batch = ids.subList(from, Math.min(from + ItunesClient.LOOKUP_BATCH_SIZE, ids.size()));
-                        revalidateBatch(group.getKey(), batch, remainingCalls, totals);
-                    }
-                }
+                confirmMissing(revalidateStores(byStore, tally), tally);
             } catch (RuntimeException e) {
                 // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록한다.
                 log.warn("재검증 중 조회 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
                 interrupted = true;
             }
-            totals[0] = maxCalls - remainingCalls[0];
         } finally {
             revalidating.set(false);
         }
-        log.info("재검증 완료: 호출 {}회, 갱신 {}곡, 스토어에서 사라진 곡 {}곡", totals[0], totals[1], totals[2]);
-        return new RevalidationResult(totals[0], totals[1], totals[2], interrupted, null);
+        int calls = maxCalls - tally.remainingCalls;
+        log.info("재검증 완료: 호출 {}회, 갱신 {}곡, 스토어에서 사라진 곡 {}곡, 처음 빠진 {}곡 중 {}곡 되찾음",
+                calls, tally.updated, tally.unavailable, tally.missing.size(), tally.recovered);
+        return new RevalidationResult(calls, tally.updated, tally.unavailable, tally.missing.size(), tally.recovered,
+                interrupted, null);
     }
 
-    private void revalidateBatch(String store, List<Long> batch, int[] remainingCalls, int[] totals) {
-        String country = store.isEmpty() ? null : store;
-        Map<Long, Song> fresh = lookUpAll(batch, country, remainingCalls);
-        LocalDateTime checkedAt = LocalDateTime.now();
-
-        // 응답이 통째로 비면 곡이 모두 내려갔다기보다 일시 장애일 가능성이 커서 상태를 바꾸지 않는다.
-        if (fresh.isEmpty()) {
-            log.warn("재검증 조회 결과가 비어 상태를 바꾸지 않습니다. 스토어={}", store.isEmpty() ? "기본" : store);
-            songWriter.stamp(batch, checkedAt);
-            return;
+    // 확인한 지 오래된 곡부터 스토어별로 나눔. 빠진 곡을 다시 조회할 호출을 나라마다 하나씩 남기지 않으면 사라진 곡을 확정하지
+    // 못해 같은 곡이 매일 맨 앞에 옴. 새 호출이 필요한 곡은 상한에서 멈추고, 이미 잡은 묶음의 빈자리는 다음 곡으로 채움
+    private Map<String, List<Long>> selectByStore(int maxCalls) {
+        int batchSize = properties.revalidateBatchSize();
+        Map<String, List<Long>> byStore = new LinkedHashMap<>();
+        Set<String> retryCountries = new HashSet<>();
+        int calls = 0;
+        for (Song song : songRepository.findRevalidationCandidates(PageRequest.of(0, maxCalls * batchSize))) {
+            String store = song.getStoreCountry() == null ? UNKNOWN_STORE : song.getStoreCountry();
+            List<Long> ids = byStore.getOrDefault(store, List.of());
+            if (ids.size() % batchSize == 0) {
+                int reserved = retryCountries.size() + (retryCountries.contains(retryCountry(store)) ? 0 : 1);
+                // 상한이 1이어도 첫 조회 한 번은 보장
+                if (calls > 0 && calls + 1 + reserved > maxCalls) {
+                    continue;
+                }
+                calls++;
+                retryCountries.add(retryCountry(store));
+            }
+            byStore.computeIfAbsent(store, key -> new ArrayList<>()).add(song.getItunesTrackId());
         }
+        return byStore;
+    }
 
-        List<Long> decided = new ArrayList<>(batch);
-        // 스토어를 모르는 곡은 기본 스토어에 없다는 것만으로 내리지 않고 KR 스토어에서 한 번 더 확인한다.
-        List<Long> missing = batch.stream().filter(id -> !fresh.containsKey(id)).toList();
-        if (country == null && !missing.isEmpty()) {
-            if (remainingCalls[0] > 0) {
-                fresh.putAll(lookUpAll(missing, "KR", remainingCalls));
-            } else {
-                decided.removeAll(missing);
+    // 첫 조회. 응답에 있는 곡만 저장하고, 없는 곡은 다시 조회할 나라별로 모아 반환
+    private Map<String, List<Long>> revalidateStores(Map<String, List<Long>> byStore, Tally tally) {
+        Map<String, List<Long>> missingByCountry = new LinkedHashMap<>();
+        byStore.forEach((store, ids) -> {
+            boolean knownStore = !store.equals(UNKNOWN_STORE);
+            for (List<Long> batch : split(ids, properties.revalidateBatchSize())) {
+                Map<Long, Song> fresh = lookUpAll(batch, knownStore ? store : null, tally);
+                // 응답이 통째로 비면 곡이 모두 내려갔다기보다 일시 장애일 가능성이 커서 확인 시각만 남김
+                if (fresh.isEmpty()) {
+                    log.warn("재검증 조회 결과가 비어 상태를 바꾸지 않습니다. 스토어={}", knownStore ? store : "기본");
+                    LocalDateTime checkedAt = LocalDateTime.now();
+                    split(batch, SAVE_BATCH_SIZE).forEach(part -> songWriter.stamp(part, checkedAt));
+                    continue;
+                }
+                save(batch.stream().filter(fresh::containsKey).toList(), fresh, tally);
+                List<Long> missing = batch.stream().filter(id -> !fresh.containsKey(id)).toList();
+                if (!missing.isEmpty()) {
+                    missingByCountry.computeIfAbsent(retryCountry(store), key -> new ArrayList<>()).addAll(missing);
+                    if (knownStore) {
+                        tally.missing.addAll(missing);
+                    }
+                }
+            }
+        });
+        return missingByCountry;
+    }
+
+    // 두 번째 조회. 한 나라가 남은 호출을 다 쓰지 않도록 나라마다 한 묶음씩 번갈아 조회. 호출이 모자라 확인하지 못한 곡은
+    // 상태와 확인 시각을 그대로 두어 다음 실행에서 가장 먼저 다시 확인
+    private void confirmMissing(Map<String, List<Long>> missingByCountry, Tally tally) {
+        int batchSize = properties.revalidateBatchSize();
+        int longest = missingByCountry.values().stream().mapToInt(List::size).max().orElse(0);
+        for (int from = 0; from < longest; from += batchSize) {
+            for (Map.Entry<String, List<Long>> group : missingByCountry.entrySet()) {
+                List<Long> ids = group.getValue();
+                if (from >= ids.size() || tally.remainingCalls == 0) {
+                    continue;
+                }
+                List<Long> batch = ids.subList(from, Math.min(from + batchSize, ids.size()));
+                Map<Long, Song> fresh = lookUpAll(batch, group.getKey(), tally);
+                save(batch, fresh, tally);
+                tally.recovered += (int) fresh.keySet().stream().filter(tally.missing::contains).count();
             }
         }
-
-        CatalogSongWriter.Outcome outcome = songWriter.apply(decided, fresh, checkedAt);
-        totals[1] += outcome.updated();
-        totals[2] += outcome.unavailable();
     }
 
-    private Map<Long, Song> lookUpAll(List<Long> batch, String country, int[] remainingCalls) {
-        remainingCalls[0]--;
+    // 곡 행을 오래 잠그면 그 사이 리뷰와 좋아요가 기다리므로 조회 묶음보다 잘게 나눠 저장
+    private void save(List<Long> ids, Map<Long, Song> fresh, Tally tally) {
+        LocalDateTime checkedAt = LocalDateTime.now();
+        for (List<Long> part : split(ids, SAVE_BATCH_SIZE)) {
+            CatalogSongWriter.Outcome outcome = songWriter.apply(part, fresh, checkedAt);
+            tally.updated += outcome.updated();
+            tally.unavailable += outcome.unavailable();
+        }
+    }
+
+    // 스토어를 모르는 곡은 기본 스토어에 없다는 것만으로 내리지 않고 KR 스토어에서 확인
+    private static String retryCountry(String store) {
+        return store.equals(UNKNOWN_STORE) ? "KR" : store;
+    }
+
+    private static List<List<Long>> split(List<Long> ids, int size) {
+        List<List<Long>> parts = new ArrayList<>();
+        for (int from = 0; from < ids.size(); from += size) {
+            parts.add(ids.subList(from, Math.min(from + size, ids.size())));
+        }
+        return parts;
+    }
+
+    private Map<Long, Song> lookUpAll(List<Long> batch, String country, Tally tally) {
+        tally.remainingCalls--;
         List<ItunesResultDto> results = itunesCaller.call(() -> itunesClient.lookupMany(batch, country));
+        Set<Long> requested = Set.copyOf(batch);
         Map<Long, Song> songs = new HashMap<>();
         for (ItunesResultDto result : results) {
-            if (result.getTrackId() != null && batch.contains(result.getTrackId())) {
+            if (result.getTrackId() != null && requested.contains(result.getTrackId())) {
                 songs.put(result.getTrackId(), result.toSong());
             }
         }
