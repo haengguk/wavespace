@@ -20,6 +20,8 @@ import io.github.haengguk.wavespace.services.ItunesClient;
 import io.github.haengguk.wavespace.services.catalog.AppleGenreFeedClient.FeedArtist;
 import io.github.haengguk.wavespace.services.catalog.CatalogExpandService.ExpandResult;
 import io.github.haengguk.wavespace.services.catalog.ListenBrainzClient.SimilarArtist;
+import io.github.haengguk.wavespace.services.catalog.MissingArtistFinder.Remaining;
+import io.github.haengguk.wavespace.services.catalog.PickedArtists.PickedArtist;
 import io.github.haengguk.wavespace.services.catalog.WikidataQueryClient.AppleArtist;
 import io.github.haengguk.wavespace.services.catalog.WikidataQueryClient.KoreanArtist;
 import io.github.haengguk.wavespace.services.jobs.JobOutcome;
@@ -131,6 +133,7 @@ class CatalogExpandIntegrationTests {
     private JdbcTemplate jdbc;
 
     private final MovingClock clock = new MovingClock();
+    private final List<PickedArtist> picked = new ArrayList<>();
     private final Map<Long, List<ItunesResultDto>> defaultStore = new HashMap<>();
     private final Map<Long, List<ItunesResultDto>> krStore = new HashMap<>();
     // 응답에서 아티스트 항목까지 통째로 빠지는 ID
@@ -744,6 +747,117 @@ class CatalogExpandIntegrationTests {
     }
 
     @Test
+    void 명단은_적힌_순서로_맨_앞이고_이름만_있던_팀_J_Pop_나머지_차례로_고른다() {
+        pick(12, 11);
+        unlinked(21, owners(901, 3, "Rock"));
+        jpop(301);
+        candidate(201, false, null);
+        songs(201, 3);
+
+        service("feeds-per-run=0").expand();
+
+        verify(itunesClient).lookupArtistTopTracks(List.of(12L, 11L, 21L, 301L, 201L), null);
+        assertThat(collected()).contains(11L, 12L, 21L, 201L, 301L);
+    }
+
+    @Test
+    void 이름만_있던_팀은_장르마다_번갈아_많이_나온_순으로_고르고_컨트리는_기타_K_Pop은_맨_뒤다() {
+        List<Long> rock = owners(901, 4, "Rock");
+        unlinked(22, rock.subList(0, 3));
+        unlinked(23, rock.subList(0, 3));
+        unlinked(21, rock);
+        unlinked(31, owners(911, 3, "컨트리"));
+        unlinked(41, owners(921, 3, "K-Pop"));
+        unlinked(51, owners(931, 3, "Singer/Songwriter"));
+        // 두 곳에만 나온 이름은 다른 후보와 같은 차례
+        unlinked(61, rock.subList(0, 2));
+
+        service("feeds-per-run=0").expand();
+
+        // 줄은 록, 포크, 기타 순서
+        verify(itunesClient).lookupArtistTopTracks(List.of(21L, 51L, 31L, 22L, 23L, 41L, 61L), null);
+    }
+
+    @Test
+    void 기준을_0으로_두면_이름만_있던_팀을_앞에_두지_않는다() {
+        unlinked(21, owners(901, 3, "Rock"));
+        jpop(301);
+
+        service("feeds-per-run=0", "similar-min-mentions=0").expand();
+
+        verify(itunesClient).lookupArtistTopTracks(List.of(301L, 21L), null);
+    }
+
+    @Test
+    void 이미_등록됐지만_대표곡이_없는_명단_팀도_먼저_한_번만_고른다() {
+        registeredWithSongs(1, 3);
+        pick(3);
+
+        service("feeds-per-run=0").expand();
+
+        verify(itunesClient).lookupArtistTopTracks(List.of(3L, 1L, 2L), null);
+        assertThat(collected()).containsExactly(1L, 2L, 3L);
+    }
+
+    @Test
+    void 명단_팀의_조회가_실패하면_다음_실행은_그_뒤의_팀으로_나아간다() {
+        registeredWithSongs(1, 2);
+        pick(11, 1);
+        when(itunesClient.lookupArtistTopTracks(List.of(11L, 1L), null))
+                .thenThrow(new ResourceAccessException("down"));
+
+        assertThat(service("feeds-per-run=0", "artists-per-run=2", "domestic-per-run=0").expand().interrupted())
+                .isTrue();
+        assertThat(collected()).isEmpty();
+
+        service("feeds-per-run=0", "artists-per-run=1", "domestic-per-run=0").expand();
+        assertThat(collected()).containsExactly(2L);
+    }
+
+    @Test
+    void 명단에_오르기_전에_장르로_거른_후보도_다시_열어_먼저_모은다() {
+        candidate(11, false, null);
+        candidate(12, false, null);
+        jdbc.update("UPDATE artist_candidates SET status = 'REJECTED', checked_at = LOCALTIMESTAMP, "
+                + "reject_reason = CASE itunes_artist_id WHEN 11 THEN 'GENRE' ELSE 'TOO_FEW_SONGS' END");
+        pick(11, 12);
+
+        service("feeds-per-run=0").expand();
+
+        verify(itunesClient).lookupArtistTopTracks(List.of(11L), null);
+        assertThat(candidate(11)).isEqualTo("ACCEPTED:-");
+        assertThat(candidate(12)).isEqualTo("REJECTED:TOO_FEW_SONGS");
+    }
+
+    @Test
+    void 상한에_이르면_명단도_후보로_넣거나_모으지_않는다() {
+        artist(901, UUID.randomUUID().toString(), "FOUND");
+        pick(11);
+
+        ExpandResult result = service("max-artists=1").expand();
+
+        assertThat(result.full()).isTrue();
+        assertThat(collected()).containsExactly(901L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM artist_candidates", Long.class)).isZero();
+    }
+
+    @Test
+    void 먼저_채울_아티스트는_명단과_이름만_있던_팀을_겹치지_않게_세고_모으면_줄어든다() {
+        List<Long> rock = owners(901, 3, "Rock");
+        unlinked(21, rock);
+        unlinked(22, rock);
+        unlinked(41, owners(921, 3, "K-Pop"));
+        pick(21, 11);
+        candidate(11, true, null);
+
+        assertThat(finder().remaining()).isEqualTo(new Remaining(2, 1));
+
+        service("feeds-per-run=0", "artists-per-run=2", "domestic-per-run=0").expand();
+
+        assertThat(finder().remaining()).isEqualTo(new Remaining(0, 1));
+    }
+
+    @Test
     void 상한에_이르러도_이름만_있던_등록된_아티스트를_찾아_같은_실행에서_연결을_잇는다() {
         String mbid = UUID.randomUUID().toString();
         List<Long> owners = new ArrayList<>();
@@ -787,14 +901,51 @@ class CatalogExpandIntegrationTests {
                 .forEach(pair -> values.put("app.catalog.expand." + pair[0], pair[1]));
         CatalogExpandProperties properties = new Binder(new MapConfigurationPropertySource(values))
                 .bindOrCreate("app.catalog.expand", CatalogExpandProperties.class);
+        PickedArtists pickedArtists = new PickedArtists(picked);
         SimilarNameResolver nameResolver = new SimilarNameResolver(wikidataClient, candidateRepository,
                 candidateWriter, wikimediaCaller, wikimediaProperties, properties, clock);
         ArtistCandidateCollector collector = new ArtistCandidateCollector(feedClient, wikidataClient,
-                new PickedArtists(List.of()), candidateRepository, candidateWriter, itunesCaller, wikimediaCaller, wikimediaProperties, properties,
-                clock);
-        return new CatalogExpandService(nameResolver, collector, candidateRepository, candidateWriter, screening, trackLookup,
-                trackWriter, labelCollector, similarSync, artistRepository, pool, digCandidateRepository,
-                digProperties, properties, clock);
+                pickedArtists, candidateRepository, candidateWriter, itunesCaller, wikimediaCaller,
+                wikimediaProperties, properties, clock);
+        return new CatalogExpandService(nameResolver, collector,
+                new MissingArtistFinder(pickedArtists, candidateRepository, pool, properties), candidateRepository,
+                candidateWriter, screening, trackLookup, trackWriter, labelCollector, similarSync, artistRepository,
+                pool, digCandidateRepository, digProperties, properties, clock);
+    }
+
+    private MissingArtistFinder finder() {
+        return new MissingArtistFinder(new PickedArtists(picked), candidateRepository, poolRepository,
+                new Binder(new MapConfigurationPropertySource(Map.of()))
+                        .bindOrCreate("app.catalog.expand", CatalogExpandProperties.class));
+    }
+
+    // 직접 고른 명단에 적힌 순서대로 추가
+    private void pick(long... itunesArtistIds) {
+        for (long id : itunesArtistIds) {
+            picked.add(new PickedArtist(id, "고른 가수 " + id, false));
+            songs(id, 3);
+        }
+    }
+
+    // 한 장르의 대표곡을 가진 아티스트. 비슷한 아티스트 목록의 주인
+    private List<Long> owners(long firstItunesArtistId, int count, String genre) {
+        List<Long> ids = new ArrayList<>();
+        for (long id = firstItunesArtistId; id < firstItunesArtistId + count; id++) {
+            registrar.registerArtist(id, "목록 주인 " + id);
+            Long artistId = artistRepository.findByItunesArtistId(id).orElseThrow().getId();
+            trackWriter.replace(artistId, List.of(track(id, "Song", genre).toSong()), DAY);
+            ids.add(artistId);
+        }
+        return ids;
+    }
+
+    // 이 아티스트들의 비슷한 아티스트 목록에 이름만 있고, 다른 출처에서 후보로 먼저 찾은 팀
+    private void unlinked(long itunesArtistId, List<Long> owners) {
+        String mbid = UUID.randomUUID().toString();
+        candidate(itunesArtistId, false, mbid);
+        songs(itunesArtistId, 3);
+        owners.forEach(owner -> similar(owner, 1 + jdbc.queryForObject(
+                "SELECT COUNT(*) FROM artist_similars WHERE artist_id = ?", Integer.class, owner), mbid));
     }
 
     // 1~count번 아티스트를 대표곡 없이 등록하고 스토어에는 세 곡씩 둠

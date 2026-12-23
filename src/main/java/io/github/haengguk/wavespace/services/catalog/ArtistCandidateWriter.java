@@ -77,9 +77,11 @@ public class ArtistCandidateWriter {
         return added;
     }
 
-    // 저장소의 명단이라 읽은 시각을 남기지 않고 실행할 때마다 아직 모르는 팀만 넣음
+    // 저장소의 명단이라 읽은 시각을 남기지 않고 실행할 때마다 아직 모르는 팀만 넣음.
+    // 명단에 오르기 전에 이름·장르로 거른 후보는 줄 맨 뒤에서 상한에 걸리지 않게 되살림
     @Transactional
     public int savePicked(List<PickedArtist> artists, LocalDateTime foundAt) {
+        repository.reopenFiltered(artists.stream().map(PickedArtist::itunesArtistId).toList());
         return save(artists.stream()
                 .map(artist -> candidate(artist.itunesArtistId(), artist.name(), ArtistCandidateOrigin.PICKED,
                         artist.domestic(), null))

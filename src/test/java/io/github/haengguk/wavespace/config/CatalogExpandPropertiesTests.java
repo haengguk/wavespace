@@ -31,7 +31,7 @@ class CatalogExpandPropertiesTests {
         assertThat(properties.artistsPerRun()).isEqualTo(300);
         assertThat(properties.domesticPerRun()).isEqualTo(90);
         assertThat(properties.similarPerRun()).isEqualTo(100);
-        assertThat(properties.maxArtists()).isEqualTo(4200);
+        assertThat(properties.maxArtists()).isEqualTo(5000);
         assertThat(properties.similarMinMentions()).isEqualTo(3);
         assertThat(properties.boostedGenres()).containsExactly(PreferredGenre.JAZZ, PreferredGenre.ELECTRONIC,
                 PreferredGenre.ROCK, PreferredGenre.POP);

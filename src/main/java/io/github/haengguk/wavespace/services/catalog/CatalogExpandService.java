@@ -8,7 +8,6 @@ import io.github.haengguk.wavespace.models.CandidateRejectReason;
 import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository;
-import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository.DueCandidate;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
@@ -81,12 +80,9 @@ public class CatalogExpandService {
         private boolean interrupted;
     }
 
-    // 대표곡을 모을 대상. 이미 등록된 아티스트면 artistId, 아직이면 candidate가 있음
-    private record Target(long itunesArtistId, boolean domestic, Long artistId, DueCandidate candidate) {
-    }
-
     private final SimilarNameResolver nameResolver;
     private final ArtistCandidateCollector candidateCollector;
+    private final MissingArtistFinder missingArtistFinder;
     private final ArtistCandidateRepository candidateRepository;
     private final ArtistCandidateWriter candidateWriter;
     private final CandidateScreening screening;
@@ -103,14 +99,15 @@ public class CatalogExpandService {
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public CatalogExpandService(SimilarNameResolver nameResolver, ArtistCandidateCollector candidateCollector,
-            ArtistCandidateRepository candidateRepository, ArtistCandidateWriter candidateWriter,
-            CandidateScreening screening, ArtistTrackLookup trackLookup, ArtistDigTrackWriter trackWriter,
-            ArtistLabelCollector labelCollector, ArtistSimilarSyncService similarSync,
+            MissingArtistFinder missingArtistFinder, ArtistCandidateRepository candidateRepository,
+            ArtistCandidateWriter candidateWriter, CandidateScreening screening, ArtistTrackLookup trackLookup,
+            ArtistDigTrackWriter trackWriter, ArtistLabelCollector labelCollector, ArtistSimilarSyncService similarSync,
             ArtistRepository artistRepository, DigPoolRepository poolRepository,
             DigCandidateRepository digCandidateRepository, DigSessionProperties digProperties,
             CatalogExpandProperties properties, Clock clock) {
         this.nameResolver = nameResolver;
         this.candidateCollector = candidateCollector;
+        this.missingArtistFinder = missingArtistFinder;
         this.candidateRepository = candidateRepository;
         this.candidateWriter = candidateWriter;
         this.screening = screening;
@@ -199,28 +196,39 @@ public class CatalogExpandService {
         tally.interrupted |= candidates.interrupted();
     }
 
-    // 아직 조회한 적 없는 우선 장르 후보, 늘릴 장르 후보 순서이고 둘 다 국내·해외 몫에 들지 않음.
-    // 나머지 자리는 몫을 나눠 고름
-    private List<Target> targets(int limit) {
-        Map<Long, DueCandidate> chosen = new LinkedHashMap<>();
-        candidateRepository.findUntriedBySubgenres(List.of(ArtistCandidateCollector.PRIORITY_SUBGENRE.getId()), limit)
-                .forEach(candidate -> chosen.put(candidate.itunesArtistId(), candidate));
-        addBoosted(chosen, limit);
-        List<Target> targets = new ArrayList<>(chosen.values().stream().map(CatalogExpandService::target).toList());
+    // 직접 고른 명단, 비슷한 아티스트 목록에 이름만 있는 팀, 우선 장르 후보, 늘릴 장르 후보 순서.
+    // 모두 아직 조회한 적 없는 팀이고 국내·해외 몫에 들지 않음. 나머지 자리는 몫을 나눠 고름
+    private List<ExpandTarget> targets(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        Map<Long, ExpandTarget> chosen = new LinkedHashMap<>();
+        takeTurns(List.of(missingArtistFinder.picked()), chosen, limit);
+        takeTurns(missingArtistFinder.unlinkedByGenre(), chosen, limit);
+        takeTurns(List.of(untried(List.of(ArtistCandidateCollector.PRIORITY_SUBGENRE.getId()), limit, chosen)), chosen,
+                limit);
+        takeTurns(properties.boostedGenres().stream()
+                .map(genre -> untried(subgenreIds(genre), limit, chosen))
+                .toList(), chosen, limit);
+        List<ExpandTarget> targets = new ArrayList<>(chosen.values());
         targets.addAll(sharedTargets(limit - targets.size(), chosen.keySet()));
         return targets;
     }
 
-    // 장르 목록의 뒤쪽이 상한에 걸려 빠지지 않도록 늘릴 장르마다 한 명씩 번갈아 고름.
-    // 후보가 먼저 떨어진 장르의 자리는 남은 장르가 채움
-    private void addBoosted(Map<Long, DueCandidate> chosen, int limit) {
-        // 다른 장르에서 이미 고른 후보를 건너뛰어도 모자라지 않을 만큼 읽음
-        int rows = limit + chosen.size();
-        List<Iterator<DueCandidate>> queues = properties.boostedGenres().stream()
-                .map(genre -> candidateRepository.findUntriedBySubgenres(subgenreIds(genre), rows).iterator())
+    // 이미 고른 후보를 건너뛰어도 모자라지 않을 만큼 읽음
+    private List<ExpandTarget> untried(List<Integer> subgenreIds, int limit, Map<Long, ExpandTarget> chosen) {
+        return candidateRepository.findUntriedBySubgenres(subgenreIds, limit + chosen.size()).stream()
+                .map(ExpandTarget::of)
+                .toList();
+    }
+
+    // 뒤쪽 줄이 상한에 걸려 통째로 빠지지 않도록 줄마다 한 명씩 번갈아 고름.
+    // 먼저 떨어진 줄의 자리는 남은 줄이 채움
+    private static void takeTurns(List<List<ExpandTarget>> lanes, Map<Long, ExpandTarget> chosen, int limit) {
+        List<Iterator<ExpandTarget>> queues = lanes.stream().map(List::iterator)
                 .collect(Collectors.toCollection(ArrayList::new));
         while (chosen.size() < limit && !queues.isEmpty()) {
-            for (Iterator<DueCandidate> queue : List.copyOf(queues)) {
+            for (Iterator<ExpandTarget> queue : List.copyOf(queues)) {
                 if (chosen.size() < limit && !addNext(queue, chosen)) {
                     queues.remove(queue);
                 }
@@ -228,10 +236,10 @@ public class CatalogExpandService {
         }
     }
 
-    private static boolean addNext(Iterator<DueCandidate> queue, Map<Long, DueCandidate> chosen) {
+    private static boolean addNext(Iterator<ExpandTarget> queue, Map<Long, ExpandTarget> chosen) {
         while (queue.hasNext()) {
-            DueCandidate candidate = queue.next();
-            if (chosen.putIfAbsent(candidate.itunesArtistId(), candidate) == null) {
+            ExpandTarget target = queue.next();
+            if (chosen.putIfAbsent(target.itunesArtistId(), target) == null) {
                 return true;
             }
         }
@@ -248,7 +256,7 @@ public class CatalogExpandService {
 
     // 등록됐지만 대표곡을 모은 적 없는 아티스트가 먼저, 그다음 오래 기다린 후보.
     // 국내와 해외의 몫을 나눠 고르고 한쪽이 모자라면 다른 쪽이 채움
-    private List<Target> sharedTargets(int limit, Set<Long> chosen) {
+    private List<ExpandTarget> sharedTargets(int limit, Set<Long> chosen) {
         if (limit <= 0) {
             return List.of();
         }
@@ -259,11 +267,14 @@ public class CatalogExpandService {
                 digProperties.domesticLabels().stream().map(ArtistNames::normalize)
                         .filter(name -> !name.isEmpty())
                         .collect(Collectors.toSet()));
-        List<Target> domestic = new ArrayList<>();
-        List<Target> overseas = new ArrayList<>();
+        List<ExpandTarget> domestic = new ArrayList<>();
+        List<ExpandTarget> overseas = new ArrayList<>();
         for (UncollectedArtist artist : registered) {
+            if (chosen.contains(artist.itunesArtistId())) {
+                continue;
+            }
             boolean korean = domesticIds.contains(artist.itunesArtistId());
-            (korean ? domestic : overseas).add(new Target(artist.itunesArtistId(), korean, artist.id(), null));
+            (korean ? domestic : overseas).add(new ExpandTarget(artist.itunesArtistId(), korean, artist.id(), null));
         }
         domestic.addAll(candidates(true, limit, chosen));
         overseas.addAll(candidates(false, limit, chosen));
@@ -275,17 +286,13 @@ public class CatalogExpandService {
     }
 
     // 이미 고른 후보를 빼고도 limit명이 되도록 그만큼 더 읽음
-    private List<Target> candidates(boolean domestic, int limit, Set<Long> chosen) {
+    private List<ExpandTarget> candidates(boolean domestic, int limit, Set<Long> chosen) {
         return candidateRepository.findDue(domestic, now().minus(TOO_FEW_SONGS_RECHECK),
                         screening.allowedArtistIds(), limit + chosen.size()).stream()
                 .filter(candidate -> !chosen.contains(candidate.itunesArtistId()))
                 .limit(limit)
-                .map(CatalogExpandService::target)
+                .map(ExpandTarget::of)
                 .toList();
-    }
-
-    private static Target target(DueCandidate candidate) {
-        return new Target(candidate.itunesArtistId(), candidate.domestic(), null, candidate);
     }
 
     // 도중에 멈춰도 국내 비율이 유지되도록 두 목록을 길이에 맞춰 고르게 섞음. 각 목록의 순서는 유지
@@ -302,16 +309,16 @@ public class CatalogExpandService {
     }
 
     // 10명씩 대표곡을 모으고 이어서 레이블을 읽음. 레이블까지 못 간 아티스트는 새벽 디깅 수집이 보충
-    private void collectTracks(List<Target> targets, ExpandDeadline deadline, Tally tally) {
+    private void collectTracks(List<ExpandTarget> targets, ExpandDeadline deadline, Tally tally) {
         tally.artistsPlanned = targets.size();
         ItunesPace pace = ItunesPace.until(deadline);
         for (int from = 0; from < targets.size() && deadline.getAsBoolean();
                 from += ItunesClient.ARTIST_LOOKUP_BATCH_SIZE) {
-            List<Target> batch = targets.subList(from,
+            List<ExpandTarget> batch = targets.subList(from,
                     Math.min(from + ItunesClient.ARTIST_LOOKUP_BATCH_SIZE, targets.size()));
             TopTracks tracks = topTracks(batch, pace);
             List<Long> collected = new ArrayList<>();
-            for (Target target : batch) {
+            for (ExpandTarget target : batch) {
                 try {
                     save(target, tracks, tally).ifPresent(collected::add);
                 } catch (DataAccessException e) {
@@ -325,12 +332,12 @@ public class CatalogExpandService {
 
     // 호출 제한이나 장애일 수 있어 한 묶음이 실패하면 이번 실행의 대표곡 수집은 멈춤.
     // 같은 묶음만 계속 실패해도 다음 실행이 그 자리에서 멈추지 않도록 실패한 묶음은 맨 뒤로
-    private TopTracks topTracks(List<Target> batch, ItunesPace pace) {
+    private TopTracks topTracks(List<ExpandTarget> batch, ItunesPace pace) {
         try {
-            return trackLookup.topTracks(batch.stream().map(Target::itunesArtistId).toList(), pace);
+            return trackLookup.topTracks(batch.stream().map(ExpandTarget::itunesArtistId).toList(), pace);
         } catch (RuntimeException e) {
             LocalDateTime failedAt = now();
-            for (Target target : batch) {
+            for (ExpandTarget target : batch) {
                 if (target.candidate() == null) {
                     trackWriter.postponeFailed(target.artistId(), failedAt);
                 } else {
@@ -342,7 +349,7 @@ public class CatalogExpandService {
     }
 
     // 반환값은 대표곡이 생긴 아티스트의 ID. 확인을 마치지 못한 대상은 건드리지 않음
-    private Optional<Long> save(Target target, TopTracks tracks, Tally tally) {
+    private Optional<Long> save(ExpandTarget target, TopTracks tracks, Tally tally) {
         LocalDateTime checkedAt = now();
         Found found = tracks.found().get(target.itunesArtistId());
         if (found == null) {

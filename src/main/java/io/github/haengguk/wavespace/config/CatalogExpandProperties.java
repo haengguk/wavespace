@@ -28,7 +28,7 @@ public record CatalogExpandProperties(
         // 실행당 읽을 하위 장르 인기곡 피드 수. 공식 안내가 없는 구형 피드라 0으로 끌 수 있게 둠
         @DefaultValue("30") int feedsPerRun,
         // 대표곡을 모은 아티스트가 이 수에 이르면 후보와 대표곡을 더 모으지 않음
-        @DefaultValue("4200") int maxArtists,
+        @DefaultValue("5000") int maxArtists,
         // 비슷한 아티스트 목록 몇 곳에 이름이 나와야 후보로 찾아볼지. 0이면 끔
         @DefaultValue("3") int similarMinMentions,
         // J-Pop 다음으로 한 명씩 번갈아 먼저 모을 선호 장르. 비우면 끔

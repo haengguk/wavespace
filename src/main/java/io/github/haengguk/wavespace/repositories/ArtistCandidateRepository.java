@@ -39,6 +39,10 @@ public class ArtistCandidateRepository {
     public record UnlinkedName(String musicbrainzId, String name) {
     }
 
+    // 이름만 있는 후보와, 그 후보를 비슷하다고 적은 아티스트들의 대표곡 장르 하나. 대표곡이 없으면 genre는 null
+    public record UnlinkedGenre(DueCandidate candidate, String genre, int tracks) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public ArtistCandidateRepository(NamedParameterJdbcTemplate jdbc) {
@@ -169,6 +173,64 @@ public class ArtistCandidateRepository {
                 LIMIT :limit
                 """, new MapSqlParameterSource("subgenreIds", subgenreIds).addValue("limit", limit),
                 ArtistCandidateRepository::dueCandidate);
+    }
+
+    // 이 아티스트들 가운데 아직 조회한 적 없는 후보
+    public List<DueCandidate> findUntried(Collection<Long> itunesArtistIds) {
+        if (itunesArtistIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT candidate.id, candidate.itunes_artist_id, candidate.name, candidate.domestic,
+                       candidate.musicbrainz_id
+                FROM artist_candidates candidate
+                WHERE candidate.itunes_artist_id IN (:itunesArtistIds)
+                  AND candidate.status = 'PENDING' AND candidate.checked_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM artists artist
+                                  WHERE artist.itunes_artist_id = candidate.itunes_artist_id)
+                """, new MapSqlParameterSource("itunesArtistIds", itunesArtistIds),
+                ArtistCandidateRepository::dueCandidate);
+    }
+
+    // 비슷한 아티스트 목록에 이름만 있는 해외 후보 가운데 아직 조회한 적 없는 후보. 여러 목록에 나온 순.
+    // 다른 출처에서 먼저 찾은 후보도 있어 출처가 아니라 MBID로 확인
+    public List<UnlinkedGenre> findUntriedUnlinked(int minMentions) {
+        return jdbc.query("""
+                WITH unlinked AS (
+                    SELECT candidate.id, candidate.itunes_artist_id, candidate.name, candidate.domestic,
+                           candidate.musicbrainz_id, COUNT(*) AS mentions
+                    FROM artist_candidates candidate
+                    JOIN artist_similars link ON link.similar_mbid = candidate.musicbrainz_id
+                                             AND link.similar_artist_id IS NULL
+                    WHERE candidate.status = 'PENDING' AND candidate.checked_at IS NULL AND NOT candidate.domestic
+                      AND NOT EXISTS (SELECT 1 FROM artists artist
+                                      WHERE artist.itunes_artist_id = candidate.itunes_artist_id)
+                    GROUP BY candidate.id
+                    HAVING COUNT(*) >= :minMentions)
+                SELECT unlinked.id, unlinked.itunes_artist_id, unlinked.name, unlinked.domestic,
+                       unlinked.musicbrainz_id, song.genre, COUNT(song.id) AS tracks
+                FROM unlinked
+                JOIN artist_similars link ON link.similar_mbid = unlinked.musicbrainz_id
+                                         AND link.similar_artist_id IS NULL
+                LEFT JOIN artist_dig_tracks track ON track.artist_id = link.artist_id
+                LEFT JOIN songs song ON song.id = track.song_id
+                GROUP BY unlinked.id, unlinked.itunes_artist_id, unlinked.name, unlinked.domestic,
+                         unlinked.musicbrainz_id, unlinked.mentions, song.genre
+                ORDER BY unlinked.mentions DESC, unlinked.id
+                """, new MapSqlParameterSource("minMentions", minMentions),
+                (rs, row) -> new UnlinkedGenre(dueCandidate(rs, row), rs.getString("genre"), rs.getInt("tracks")));
+    }
+
+    // 이름·장르로 걸렀던 후보를 아직 조회한 적 없는 상태로
+    public void reopenFiltered(Collection<Long> itunesArtistIds) {
+        if (itunesArtistIds.isEmpty()) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE artist_candidates
+                SET status = 'PENDING', reject_reason = NULL, miss_count = 0, checked_at = NULL
+                WHERE itunes_artist_id IN (:itunesArtistIds) AND reject_reason IN ('NAME', 'GENRE')
+                """, new MapSqlParameterSource("itunesArtistIds", itunesArtistIds));
     }
 
     private static DueCandidate dueCandidate(ResultSet rs, int row) throws SQLException {
