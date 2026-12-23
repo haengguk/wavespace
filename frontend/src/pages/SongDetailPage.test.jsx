@@ -877,7 +877,11 @@ describe('SongDetailPage 별점 필터', () => {
         expect(await heading('Yellow 4점 리뷰')).toBeInTheDocument()
 
         await events.click(screen.getByRole('button', { name: '다시 시도' }))
-        expect(await heading('Yellow 4점 리뷰 3')).toBeInTheDocument()
+        const filtered = await heading('Yellow 4점 리뷰 3')
+        // 고른 별점은 알약에만 보이고 제목에서는 읽는 이름에만 남김. 개수는 뮤트 숫자
+        expect(within(filtered).getByText('Yellow 4점')).toHaveClass('sr-only')
+        expect(within(filtered).getByText('3')).toHaveClass('text-mb-text-2')
+        expect(screen.getByRole('button', { name: '4점 필터 해제' })).toHaveTextContent('4점만 보기')
 
         await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
         expect(await heading('Yellow 리뷰 25')).toBeInTheDocument()

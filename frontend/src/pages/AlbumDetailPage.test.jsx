@@ -527,7 +527,7 @@ describe('AlbumDetailPage 별점 필터', () => {
         expect(await screen.findByText('첫 리뷰')).toBeInTheDocument()
         expect(await heading('Parachutes 3.5점 리뷰')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
-        expect(await heading('Parachutes 3.5점 리뷰 3')).toBeInTheDocument()
+        expect(within(await heading('Parachutes 3.5점 리뷰 3')).getByText('Parachutes 3.5점')).toHaveClass('sr-only')
         expect(screen.getByText('3.5점을 준 사람은 12명입니다.')).toBeInTheDocument()
     })
 

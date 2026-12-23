@@ -16,7 +16,7 @@ import HeadActionRow from '../components/song/HeadActionRow'
 import HeadAverage from '../components/song/HeadAverage'
 import MetaParts from '../components/song/MetaParts'
 import { HEAD_ARTIST, HEAD_META, HEAD_PILL, HEAD_SCORE, HEAD_TITLE } from '../components/song/headClass'
-import reviewsLabel from '../components/song/reviewsLabel'
+import reviewsHeading from '../components/song/reviewsHeading'
 import RatingDistributionCard from '../components/song/RatingDistributionCard'
 import RatingFilterChip from '../components/song/RatingFilterChip'
 import RatingFilterCount from '../components/song/RatingFilterCount'
@@ -767,7 +767,8 @@ export default function SongDetailPage() {
     const filterByRating = tabReviewCount > 0 ? setRatingFilter : undefined
     const listLoading = !isUnsavedSong && reviewList.loading
     const listFailed = !isUnsavedSong && reviewList.error
-    const reviewsTitle = reviewsLabel({
+    const reviewsHeader = reviewsHeading({
+        name: songInfo.trackName || '제목 정보 없음',
         writtenCount: tabReviewCount,
         ratingFilter,
         shownCount: (showMyReview ? 1 : 0) + otherReviews.length,
@@ -1087,7 +1088,7 @@ export default function SongDetailPage() {
                     // 리뷰가 적거나 불러오는 중이어도 본문 시작까지 스크롤할 수 있는 최소 높이
                     <div key="reviews" className="mb-tab-panel mt-8 grid min-h-[calc(100dvh-4rem)] grid-cols-1 gap-x-10 gap-y-6 md:mt-10 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div className="min-w-0">
-                            <SectionHeader context={songInfo.trackName || '제목 정보 없음'} title={reviewsTitle} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
+                            <SectionHeader {...reviewsHeader} action={<CloseReviewsButton label="곡 정보 보기" onClick={closeReviews} />} />
                             <RatingDistributionCard
                                 className="mb-6 lg:hidden"
                                 summary={summaryData}
