@@ -97,7 +97,7 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`). `REVISION`으로 넘긴 커밋은 `/actuator/info`에 표시 |
 | `compose.prod.yaml` | 운영 Compose. `compose.local.yaml`과 합치지 않는다 |
 | `.env.example` | VM의 `.env.prod` 예제 |
-| `scripts/ops/deploy.sh` | 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
+| `scripts/ops/deploy.sh` | Compose 설정 검사 → 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
 | `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
 | `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
@@ -362,11 +362,12 @@ sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<새 d
 ```
 
 - `deploy.sh`의 순서
-  1. 이미지 pull과 구조(arm64) 확인
-  2. **배포 직전 백업**
-  3. backend만 교체
-  4. Docker 헬스체크(readiness) 대기
-  5. 실패하면 이전 이미지로 자동 롤백
+  1. Compose 설정 검사. `.env.prod`에 필수 변수가 빠졌으면 변수 이름을 알려 주고 백업 전에 멈춤
+  2. 이미지 pull과 구조(arm64) 확인
+  3. **배포 직전 백업**
+  4. backend만 교체
+  5. Docker 헬스체크(readiness) 대기
+  6. 실패하면 이전 이미지로 자동 롤백
 - 배포가 끝나면 `curl -s https://api.wavespace.site/actuator/info`의 `revision`이 배포한 main 커밋인지 확인한다.
   `unknown`이면 CI가 아닌 곳에서 `REVISION` 없이 만든 이미지다.
 - 교체 중에는 기동 시간(약 30초~1분) 동안 API가 502를 반환한다. 무중단 배포가 아니다.

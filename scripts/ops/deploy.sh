@@ -56,6 +56,18 @@ record() {
 log "대상 이미지: $target"
 log "현재 이미지: ${current:-(없음)}"
 
+# 필수 변수가 빠지면 모든 Compose 명령이 실패해 실행 중인 DB도 없는 것으로 보이고 배포 직전 백업을 건너뜀.
+# 그래서 백업 전에 검사. 최초 배포에는 .env.image가 없으므로 대상 이미지를 임시 파일로 전달.
+check_compose() {
+  local candidate status=0
+  candidate=$(mktemp)
+  printf 'BACKEND_IMAGE=%s\n' "$target" > "$candidate"
+  (IMAGE_FILE=$candidate; dc config --quiet) || status=$?
+  rm -f -- "$candidate"
+  return "$status"
+}
+check_compose || die "Compose 설정 오류(.env.prod의 필수 변수 확인). 백업과 교체를 시작하지 않음"
+
 if [[ $target == *@sha256:* ]]; then
   docker pull --quiet "$target" >/dev/null || die "이미지 pull 실패. 현재 컨테이너는 그대로 유지"
 fi
