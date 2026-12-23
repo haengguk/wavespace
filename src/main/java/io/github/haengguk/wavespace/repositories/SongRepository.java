@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.models.Song;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 // 목록·검색·인기 조회는 스토어에 있는 곡(ACTIVE)만 돌려준다. 곡 상세와 내 리뷰 조회는 상태와 무관하게 읽는다.
-public interface SongRepository extends JpaRepository<Song, Long> {
+public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificationExecutor<Song> {
 
     // 캐럴. 장르가 Pop이나 Rock인 곡도 있어 제목과 앨범까지 확인.
     // 조인 조건에 쓰면 곡 전체에 적용돼 느려지므로, 순위에 든 곡만 남긴 안쪽 조회에서 값으로 계산(OFFSET 0)

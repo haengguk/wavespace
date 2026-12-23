@@ -10,6 +10,7 @@ import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../util
 import { Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, PageHead, SearchInput, SectionHeader, Shelf, ShelfSkeleton, SubjectArt, Tabs, tabPanelProps } from '../components/ui'
 import { ROW_LINE, ROW_LINK } from '../components/ui/rowClass'
 import { withObjectParticle } from '../utils/korean'
+import { titleAndArtistFirst } from '../utils/searchResults'
 import { logError } from '../utils/logError'
 import { isCanceled, useApiData } from '../hooks/useApiData'
 import { useArtistPhotos } from '../hooks/useArtistPhotos'
@@ -44,6 +45,8 @@ const RECENT = {
     album: { kind: 'ALBUM', title: '최근 평가된 앨범', error: '최근 평가된 앨범을 불러오지 못했습니다.', emptyTitle: '아직 평가된 앨범이 없습니다', emptyDescription: '앨범을 검색해 첫 리뷰를 남겨 보세요.' },
     artist: { kind: 'ARTIST', title: '최근 평가된 아티스트', error: '최근 평가된 아티스트를 불러오지 못했습니다.', emptyTitle: '아직 평가된 아티스트가 없습니다', emptyDescription: '아티스트를 검색해 첫 리뷰를 남겨 보세요.' },
 }
+
+const trackNames = ({ trackName, artistName }) => ({ title: trackName, artist: artistName })
 
 const toSearchTrack = (track) => {
     const year = track.releaseDate ? track.releaseDate.slice(0, 4) : null
@@ -196,7 +199,8 @@ export default function SongsPage() {
             try {
                 const response = await api.get(`/api/music/search?term=${encodeURIComponent(query)}&type=${type}`, { signal })
                 if (signal.aborted) return
-                setResultState({ key: searchKey, results: Array.isArray(response.data) ? response.data : [], error: false })
+                const found = Array.isArray(response.data) ? response.data : []
+                setResultState({ key: searchKey, results: type === 'song' ? titleAndArtistFirst(query, found, trackNames) : found, error: false })
             } catch (searchError) {
                 if (isCanceled(searchError, signal)) return
                 logError('Search failed', searchError)

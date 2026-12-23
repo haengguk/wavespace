@@ -21,4 +21,12 @@ describe('ListRow', () => {
         const { container } = renderWithProviders(<ListRowsSkeleton count={1} />)
         expect(columns(container.querySelector('[aria-busy="true"]').firstElementChild)).toEqual(['md:grid-cols-[132px_minmax(0,1fr)_auto]'])
     })
+
+    it('설명은 적은 줄바꿈을 살리고, 연달아 있는 빈 줄은 줄바꿈 하나로 합쳐 두 줄까지 보임', () => {
+        renderWithProviders(<ul><ListRow list={{ ...LIST, description: '첫 줄\n둘째 줄\n\n \n넷째 줄' }} /></ul>)
+
+        const description = screen.getByText(/^첫 줄/)
+        expect(description.textContent).toBe('첫 줄\n둘째 줄\n넷째 줄')
+        expect(description).toHaveClass('whitespace-pre-line', 'line-clamp-2')
+    })
 })

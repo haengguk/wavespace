@@ -79,6 +79,26 @@ const FEATURED = /\s*(?:[([]\s*(?:feat|ft|with)\b|\b(?:feat|ft)\.).*$/iu
 const words = (text) => ` ${(text ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`
 const titleHas = (title, query) => words((title ?? '').replace(FEATURED, '')).includes(words(query))
 
+// 'LUSH monday'처럼 제목과 아티스트를 함께 친 검색어에서 둘 다 맞는 곡을 앞으로. 참여 아티스트(feat.)는 아티스트로 셈.
+// 맨 앞 곡에 이미 모든 낱말이 있으면 순서 유지. 'Love in the Dark'에서 'the'가 아티스트 이름에만 있는 곡이 올라오는 것 방지
+export function titleAndArtistFirst(query, songs, read = (song) => song) {
+    const wanted = words(query).trim().split(' ').filter(Boolean)
+    if (wanted.length < 2 || songs.length === 0) return songs
+    const places = (song) => {
+        const { title, artist } = read(song)
+        const featured = (title ?? '').match(FEATURED)?.[0] ?? ''
+        const names = words(`${artist ?? ''} ${featured}`)
+        return wanted.map((word) => ({ inTitle: titleHas(title, word), inArtist: names.includes(` ${word}`) }))
+    }
+    if (places(songs[0]).every(({ inTitle, inArtist }) => inTitle || inArtist)) return songs
+    const both = new Set(songs.filter((song) => {
+        const found = places(song)
+        return found.every(({ inTitle, inArtist }) => inTitle || inArtist)
+            && found.some(({ inTitle }) => !inTitle) && found.some(({ inArtist }) => !inArtist)
+    }))
+    return both.size === 0 ? songs : [...both, ...songs.filter((song) => !both.has(song))]
+}
+
 // 서비스에서 리뷰를 받은 곡은 제목이 맞으면 맨 앞. 나머지 서비스 곡은 제목에 검색어가 들어 있을 뿐이라
 // iTunes에도 나온 곡이면 그 자리에, 아니면 맨 뒤에 둠. 같은 ID이거나 제목·아티스트가 같으면 서비스 곡만 남김
 export function mergeSongs(query, internal, itunes) {
@@ -96,7 +116,8 @@ export function mergeSongs(query, internal, itunes) {
         placed.add(mine)
         return [mine]
     })
-    const songs = markLead([...reviewed, ...found, ...rest.filter((song) => !placed.has(song))], itunes[0])
+    const merged = [...reviewed, ...found, ...rest.filter((song) => !placed.has(song))]
+    const songs = markLead(titleAndArtistFirst(query, merged), itunes[0])
     const artists = [...new Set(songs.slice(0, MAX_SONGS).map((song) => song.artist).filter(Boolean))].slice(0, MAX_ARTISTS)
     return { songs, artists }
 }

@@ -47,6 +47,9 @@ const PAGE_SIZE = 30
 const COMMENTS_SHOWN = 5
 const VIEWS = ['grid', 'rows']
 const DEFAULTS = { sort: 'order', type: '', genre: '', year: '', view: 'grid' }
+// 머리와 불러오는 동안의 골격이 함께 쓰는 제목·설명 글자. 설명은 색 면 위에서도 읽히도록 한 단계 굵게
+const TITLE = 'text-stat font-bold leading-[1.35] tracking-[-0.02em] md:text-display md:leading-tight md:tracking-[-0.025em]'
+const DESCRIPTION = 'max-w-[36em] text-base font-medium leading-[1.7] md:text-lead md:leading-[1.75]'
 
 // 주소의 정렬·필터 값을 검사해 모르는 값은 기본값으로 대체
 function readFilters(params) {
@@ -230,16 +233,31 @@ function ListDetailView({ listId }) {
     }
 
     if (!list && !loadError) {
-        // 불러온 뒤 화면이 밀리지 않도록 작은 색 머리 높이의 연회색 띠 + 본문 골격
+        // 불러온 뒤 화면이 밀리지 않도록 작은 색 머리와 같은 칸·글자 크기의 연회색 띠 + 본문 골격
         return (
             <div aria-busy="true">
                 <div className="bg-mb-cover">
-                    <div className="mx-auto max-w-[1200px] px-5 pb-10 pt-[68px] md:px-10 md:pb-12">
-                        <div className="flex items-end gap-5 md:gap-8">
-                            <Skeleton width={96} height={96} borderRadius={10} className="md:!h-40 md:!w-40 lg:!h-[200px] lg:!w-[200px]" />
-                            <div className="min-w-0 flex-1">
-                                <Skeleton width="30%" />
-                                <Skeleton height={32} width="60%" className="mt-3" />
+                    <div className="mx-auto max-w-[1200px] px-5 pb-10 pt-16 md:px-10 md:pb-12 md:pt-[68px]">
+                        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-5 gap-y-4 md:grid-cols-[160px_minmax(0,1fr)] md:items-start md:gap-x-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-x-10">
+                            <Skeleton height="auto" borderRadius={10} containerClassName="flex" style={{ aspectRatio: '1 / 1' }} />
+                            <div className="contents md:block">
+                                <div className="min-w-0">
+                                    <div className={`${TITLE} md:-mt-1`}><Skeleton width="60%" /></div>
+                                    <div className="mt-2.5 flex items-center gap-2.5 md:mt-3">
+                                        <Skeleton circle width={32} height={32} containerClassName="flex" />
+                                        <div className="min-w-0 flex-1 text-sm">
+                                            <Skeleton width="40%" />
+                                            <div className="md:hidden"><Skeleton width="60%" /></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="col-span-2 min-w-0 md:mt-5">
+                                    <div className={DESCRIPTION}><Skeleton width="90%" /><Skeleton width="55%" /></div>
+                                    <div className="mt-5 flex h-12 items-center gap-2.5 md:mt-6">
+                                        <Skeleton height={44} width={112} borderRadius={9999} containerClassName="flex" />
+                                        <Skeleton circle width={48} height={48} containerClassName="flex" />
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -309,27 +327,29 @@ function ListDetailView({ listId }) {
 
     const headText = (
         <>
-            <div className="flex min-w-0 items-center gap-2.5">
-                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
+            {/* 커버 옆에서는 글자 윗부분이 커버 위 끝과 맞도록 줄 높이의 빈 부분만큼 위로 */}
+            <h1 className={`${TITLE} text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] ${bannerUrl ? '' : 'md:-mt-1'}`}>{list.title}</h1>
+            <div className="mt-2.5 flex min-w-0 items-center gap-2.5 md:mt-3">
+                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="flex shrink-0 rounded-full">
                     <Avatar name={list.owner.username} path={list.owner.avatarPath} operator={list.owner.operator} size={32} />
                 </UserLink>
-                <div className="min-w-0">
+                <div className="min-w-0 md:flex md:items-center md:gap-x-1.5">
                     <p className="mb-hit-box truncate text-sm">
                         <UserLink userId={list.owner.id} username={list.owner.username} className="mb-hit font-semibold text-mb-text hover:underline">
                             {list.owner.username}
                         </UserLink>
                         {list.owner.operator && <OperatorBadge className="ml-1.5" />}
                     </p>
-                    <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
+                    <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2 md:shrink-0">
+                        <span aria-hidden="true" className="max-md:hidden">·</span>
                         <span>{formatDate(list.updatedAt)}<span className="max-sm:hidden"> 업데이트</span></span>
                         <span aria-hidden="true">·</span>
                         <span>항목 {list.itemCount}개</span>
                     </p>
                 </div>
             </div>
-            <h1 className="mt-3 text-section font-extrabold leading-tight tracking-[-0.03em] text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] md:mt-4 md:text-display-md">{list.title}</h1>
             {(list.ranked || list.private) && (
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-mb-text-2">
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-mb-text-2 md:mt-2.5">
                     {list.ranked && (
                         <span className="inline-flex items-center gap-1"><ListOrdered className="h-4 w-4" aria-hidden="true" />순위 리스트</span>
                     )}
@@ -342,16 +362,17 @@ function ListDetailView({ listId }) {
     )
 
     // 좋아요는 수와 함께 머리 알약, 링크는 둥근 단추. 공유 시트는 넓은 화면에서 복사와 겹치지 않도록 lg 미만에서만
+    // md의 위 안쪽 여백은 머리 틀이 주는 16px에 더해 작성자 줄과 20px을 띄우는 값
     const headExtra = (
-        <>
+        <div className="md:pt-1">
             {list.description && (
                 <ExpandableComment
                     text={list.description}
                     lines={3}
-                    className="max-w-[60ch] whitespace-pre-wrap text-body leading-relaxed text-mb-text [overflow-wrap:break-word]"
+                    className={`${DESCRIPTION} whitespace-pre-wrap text-mb-text [overflow-wrap:break-word]`}
                 />
             )}
-            <div className={`flex flex-wrap items-center gap-2.5 ${list.description ? 'mt-4' : ''}`}>
+            <div className={`flex flex-wrap items-center gap-2.5 ${list.description ? 'mt-5 md:mt-6' : ''}`}>
                 <Button
                     variant={list.liked ? 'cover' : 'coverLine'}
                     aria-pressed={list.liked}
@@ -377,7 +398,7 @@ function ListDetailView({ listId }) {
                 <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
             </div>
             <ErrorNotice className="mt-2">{actionError}</ErrorNotice>
-        </>
+        </div>
     )
 
     return (
