@@ -1,6 +1,6 @@
 <!--
 dev → main 머지는 "Create a merge commit"만 쓴다. squash·rebase로 합치면 main과 dev의 커밋이 갈라진다.
-main에 머지되는 즉시 Cloudflare Pages가 FE를 운영에 배포한다. BE는 머지 후 VM에서 수동 배포한다.
+main에 머지되는 즉시 Cloudflare Pages가 FE를 운영에 배포한다. BE는 머지 후 `Release` 실행에서 승인해야 배포된다.
 -->
 
 ## 변경 요약
@@ -20,5 +20,7 @@ main에 머지되는 즉시 Cloudflare Pages가 FE를 운영에 배포한다. BE
 
 ## 머지 후
 
-- [ ] BE 변경이 있으면 main의 `Release` 실행 요약에 나온 digest로 VM에서 `deploy.sh`를 실행했다
+- [ ] BE 변경이 있으면 main의 `Release` 실행에서 배포 계획 요약을 읽고 승인했다 (02:45~06:00 KST 제외)
+- [ ] 요약에 "수동 배포 필요"가 있으면 요약의 명령을 VM에서 실행했다
+- [ ] `Confirm production commit`이 경고 없이 끝났다
 - [ ] `docs/deployment.md` 12절(배포 후 점검)을 확인했다

@@ -116,9 +116,16 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ci/check-tracked-files.sh` | 비밀값·DB 덤프·로컬 설정이 Git에 추적되면 실패. 파일 이름만 출력 |
 | `scripts/ci/check-migrations.sh` | `origin/main`에 있는 Flyway 파일의 수정·삭제, 낮거나 겹치는 새 버전을 막음. 데이터·구조를 지우는 문장은 경고 |
 | `scripts/ci/changed-areas.sh` | 바뀐 파일로 백엔드·프론트 검사를 돌릴지 판정 |
+| `scripts/ci/production-commit.sh` | `production` 이미지의 커밋 읽기. `Release`가 바뀐 영역을 판정하는 기준 |
+| `scripts/ci/publish-image.sh` | 검증한 이미지를 `sha-<커밋>`으로 발행. 이미 발행한 커밋은 덮어쓰지 않음 |
+| `scripts/ci/release-plan.sh` | 승인 전에 볼 배포 요약과 되돌릴 digest 검사([10절](#승인배포되돌리기)) |
+| `scripts/ci/check-deploy-window.sh` | 배포 금지 시간대(02:45~06:00 KST)면 실패 |
+| `scripts/ci/promote-image.sh` | 승인된 이미지로 `production` 태그 이동과 digest 확인. 운영보다 오래된 커밋은 되돌리기일 때만 허용 |
+| `scripts/ci/confirm-release.sh` | 운영의 `/actuator/info`와 readiness가 배포한 커밋으로 바뀔 때까지 대기 |
+| `scripts/ci/_registry.sh`, `scripts/ci/_migrations.sh` | 위 스크립트가 함께 쓰는 레지스트리 조회·태그 이동과 위험 마이그레이션 판정 |
 | `scripts/ci/junit-summary.py` | 실패한 테스트 이름과 첫 줄 메시지를 실행 요약에 표로 기록 |
 | `.github/workflows/ci.yml` | PR과 dev 푸시 검사. 저장소 가드는 항상, 백엔드 테스트와 프론트 lint·테스트·build는 그 영역이 바뀌었을 때만. main으로 가는 PR에서는 ARM64 이미지 검증과 롤백 호환 검사도 실행(발행 안 함). 결과는 `ci-ok` 하나로 모음 |
-| `.github/workflows/release.yml` | main 푸시에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행. 프론트·문서만 바뀌면 돌지 않음 |
+| `.github/workflows/release.yml` | main 푸시마다 운영 이미지의 커밋과 비교해 바뀐 영역만 검사. 백엔드가 바뀌었으면 ARM64 이미지 검증·발행 → 배포 요약 → 승인 → `production` 태그 이동 → 운영 반영 확인. digest를 넣어 수동 실행하면 되돌리기([10절](#승인배포되돌리기)) |
 | `.github/dependabot.yml` | SHA로 고정한 GitHub 액션의 갱신 PR을 주 1회 올림 |
 
 ## 5. 환경 변수
@@ -441,6 +448,40 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
   의도한 변경이면 PR에 `rollback-incompatible` 라벨을 붙이고 실패한 작업만 다시 실행한다.
   이때는 배포에 실패해도 자동 롤백이 안 되므로 배포 전에 복구 방법을 정해 둔다.
 - `flyway clean`, 운영 DB 초기화, 데이터 삭제 마이그레이션, `baseline-on-migrate=true` 상시 설정을 금지한다.
+
+### 승인·배포·되돌리기
+
+백엔드 배포는 GitHub에서 승인한다. 승인하면 GHCR의 `production` 태그만 새 이미지로 옮겨지고, GitHub은 VM에 접속하지 않는다.
+
+1. dev → main PR을 병합하면 `Release`가 돈다. 비교 기준은 직전 푸시가 아니라 `production` 이미지의 커밋이라,
+   승인하지 않고 넘어간 변경도 다음 릴리스에 함께 들어간다. 백엔드 변경이 없으면 승인 요청 없이 끝난다.
+2. 실행 화면의 `배포 계획` 요약을 읽는다. 굵은 글씨로 나오는 아래 항목은 승인하기 전에 처리한다.
+   - **새 환경 변수**: VM `.env.prod`에 먼저 넣는다.
+   - **자동 롤백 불가**: 배포에 실패했을 때의 복구 방법을 먼저 정한다.
+   - **수동 배포 필요**: 승인한 뒤 요약에 나온 명령을 VM에서 실행한다.
+   - **`production` 태그와 실제 운영이 다름**: 지난 배포가 반영되지 않은 이유부터 확인한다.
+3. `Review deployments`에서 `production`을 승인한다. 02:45~06:00 KST에는 승인해도 배포하지 않고 실패한다.
+   06:00 이후 실패한 작업을 다시 실행하고 다시 승인한다.
+4. `Confirm production commit`이 최대 30분 동안 운영의 커밋과 readiness를 확인한다.
+
+VM이 스스로 배포하는지는 두 가지로 갈린다.
+
+| 상황 | 승인한 뒤 | 30분 안에 바뀌지 않으면 |
+| --- | --- | --- |
+| 저장소 변수 `AUTO_DEPLOY_ENABLED`가 `true`이고 운영 파일 변경 없음 | VM이 태그를 보고 배포 | 실패. VM 로그 확인 |
+| 변수가 없거나 `true`가 아님(VM 타이머 설치 전), 또는 `compose.prod.yaml`·`scripts/ops`·`deploy` 변경 | 요약의 명령을 VM에서 실행 | 경고로 끝남. 배포한 뒤 이 작업만 다시 실행하면 확인 |
+
+- `AUTO_DEPLOY_ENABLED`는 VM에 자동 배포 타이머를 켠 다음 Settings → Secrets and variables → Actions → Variables에 만든다.
+  타이머를 오래 꺼 둘 때는 `false`로 바꾼다. 비밀값이 아니다.
+- 초록불이어도 경고가 있으면 아직 배포되지 않은 상태다. `curl -s https://api.wavespace.site/actuator/info`로 확인할 수 있다.
+- 되돌리기: Actions → `Release` → Run workflow에서 브랜치를 **`main`** 으로 바꾸고 `digest`에 되돌릴 이미지의 `sha256:…`를 넣는다.
+  빌드 없이 요약 → 승인 → 태그 이동 → 확인만 돈다. main에서 만든 이 저장소의 이미지만 받는다.
+  직전 digest는 지난 `Release` 요약의 `production 태그 이동 완료`에 있다. DB는 되돌리지 않는다.
+- 급하면 VM에서 `sudo bash scripts/ops/deploy.sh --rollback`을 먼저 실행하고, 위 방법으로 `production` 태그도 맞춘다.
+  태그를 그대로 두면 다음 릴리스의 비교 기준이 실제 운영과 어긋난다.
+- 승인을 기다리는 릴리스가 둘이면 새것을 승인한다. 나중에 옛것을 승인해도 운영보다 오래된 커밋이라 태그를 옮기지 않고 실패한다.
+- `production` 태그를 손으로 옮기지 않는다. `sha-<커밋>` 태그와 같은 이미지를 가리켜야 한다.
+- 저장소가 공개라 요약과 로그도 누구나 본다. 환경 변수는 이름만 나온다.
 
 ## 11. 백업·복원·롤백
 
