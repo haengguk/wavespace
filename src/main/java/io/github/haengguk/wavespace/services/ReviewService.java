@@ -319,7 +319,7 @@ public class ReviewService {
     }
 
     // 별점 분포 막대와 같은 반 단위 정수로 비교. 범위 밖이나 0.5 단위가 아닌 값은 작성 검증과 같은 문구의 400
-    private Byte ratingHalfFilter(BigDecimal rating) {
+    static Byte ratingHalfFilter(BigDecimal rating) {
         if (rating == null) {
             return null;
         }

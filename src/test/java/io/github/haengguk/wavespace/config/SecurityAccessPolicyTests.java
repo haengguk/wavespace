@@ -59,6 +59,7 @@ import io.github.haengguk.wavespace.services.OgPreviewService;
 import io.github.haengguk.wavespace.controllers.PreferredGenreController;
 import io.github.haengguk.wavespace.controllers.ProfilePickController;
 import io.github.haengguk.wavespace.controllers.RankingController;
+import io.github.haengguk.wavespace.controllers.RaterController;
 import io.github.haengguk.wavespace.controllers.ReviewCommentController;
 import io.github.haengguk.wavespace.controllers.ReviewController;
 import io.github.haengguk.wavespace.controllers.SetlistController;
@@ -83,6 +84,7 @@ import io.github.haengguk.wavespace.security.ClientIpResolver;
 import io.github.haengguk.wavespace.security.EmailVerificationPolicy;
 import io.github.haengguk.wavespace.services.SongService;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.models.ReviewSubjectType;
 import io.github.haengguk.wavespace.models.ReviewTargetType;
 import io.github.haengguk.wavespace.models.UserRole;
 import io.github.haengguk.wavespace.services.AdminReportService;
@@ -115,6 +117,7 @@ import io.github.haengguk.wavespace.services.PreviewService;
 import io.github.haengguk.wavespace.services.NotificationInboxService;
 import io.github.haengguk.wavespace.services.ProfilePickService;
 import io.github.haengguk.wavespace.services.RankingService;
+import io.github.haengguk.wavespace.services.RaterService;
 import io.github.haengguk.wavespace.services.ReviewCommentService;
 import io.github.haengguk.wavespace.services.ArtistSearchService;
 import io.github.haengguk.wavespace.services.ArtistSimilarService;
@@ -182,6 +185,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         PreviewController.class,
         ArtistController.class,
         ReviewController.class,
+        RaterController.class,
         ReviewCommentController.class,
         PostCommentController.class,
         PostController.class,
@@ -229,6 +233,8 @@ class SecurityAccessPolicyTests {
     private SongService songService;
     @MockitoBean
     private AlbumService albumService;
+    @MockitoBean
+    private RaterService raterService;
     @MockitoBean
     private NewReleaseService newReleaseService;
     @MockitoBean
@@ -525,6 +531,19 @@ class SecurityAccessPolicyTests {
                 .andExpect(jsonPath("$.content").isEmpty())
                 .andExpect(jsonPath("$.page").value(2))
                 .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    void 비로그인_사용자도_곡_앨범_아티스트를_평가한_사람을_조회할_수_있다() throws Exception {
+        mockMvc.perform(get("/api/songs/1/raters/rating-only").param("rating", "5")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/albums/1/raters/rating-only").param("rating", "5")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/artists/{artistName}/raters/rating-only", "oasis").param("artistId", "1")
+                        .param("rating", "5"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/songs/1/raters/followed")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/albums/1/raters/followed")).andExpect(status().isOk());
+
+        verify(raterService).getFollowed(ReviewSubjectType.SONG, 1L, null);
     }
 
     @Test
