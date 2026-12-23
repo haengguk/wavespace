@@ -11,8 +11,8 @@ main에 머지되는 즉시 Cloudflare Pages가 FE를 운영에 배포한다. BE
 
 ## 배포 전 확인
 
-- [ ] CI `Backend`, `Frontend`가 모두 통과했다
-- [ ] Flyway는 새 버전만 추가했고, 이미 적용된 파일은 고치지 않았다
+- [ ] CI `ci-ok`가 통과했다
+- [ ] 마이그레이션 경고가 있으면 실행 요약에서 내용을 확인했다
 - [ ] 컬럼 삭제·이름 변경은 추가 → 코드 전환 → 다음 배포에서 제거 순서로 나눴다
 - [ ] 호환이 깨지는 API 변경이면 BE를 먼저 배포·확인했다 (Pages는 머지 즉시 배포됨)
 - [ ] 새 환경 변수가 있으면 `.env.example`, `compose.prod.yaml`, VM의 `.env.prod`, Pages 환경 변수에 반영했다
@@ -20,5 +20,5 @@ main에 머지되는 즉시 Cloudflare Pages가 FE를 운영에 배포한다. BE
 
 ## 머지 후
 
-- [ ] BE 변경이 있으면 main의 `Backend` 실행 요약에 나온 digest로 VM에서 `deploy.sh`를 실행했다
+- [ ] BE 변경이 있으면 main의 `Release` 실행 요약에 나온 digest로 VM에서 `deploy.sh`를 실행했다
 - [ ] `docs/deployment.md` 12절(배포 후 점검)을 확인했다

@@ -106,8 +106,13 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` backend `environment:`에 모두 있는지 확인 |
 | `deploy/backup/*.example` | 백업 설정과 R2 자격 증명 예제 |
 | `deploy/systemd/wavespace-backup.*` | 매일 03:00 백업 타이머 |
-| `.github/workflows/backend.yml` | 테스트, main에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행 |
-| `.github/workflows/frontend.yml` | lint, Functions 테스트, build |
+| `scripts/ci/check-tracked-files.sh` | 비밀값·DB 덤프·로컬 설정이 Git에 추적되면 실패. 파일 이름만 출력 |
+| `scripts/ci/check-migrations.sh` | `origin/main`에 있는 Flyway 파일의 수정·삭제, 낮거나 겹치는 새 버전을 막음. 데이터·구조를 지우는 문장은 경고 |
+| `scripts/ci/changed-areas.sh` | 바뀐 파일로 백엔드·프론트 검사를 돌릴지 판정 |
+| `scripts/ci/junit-summary.py` | 실패한 테스트 이름과 첫 줄 메시지를 실행 요약에 표로 기록 |
+| `.github/workflows/ci.yml` | PR과 dev 푸시 검사. 저장소 가드는 항상, 백엔드 테스트와 프론트 lint·테스트·build는 그 영역이 바뀌었을 때만. 결과는 `ci-ok` 하나로 모음 |
+| `.github/workflows/release.yml` | main 푸시에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행. 프론트·문서만 바뀌면 돌지 않음 |
+| `.github/dependabot.yml` | SHA로 고정한 GitHub 액션의 갱신 PR을 주 1회 올림 |
 
 ## 5. 환경 변수
 
@@ -234,13 +239,15 @@ cd frontend && npm ci && npm run lint && npm run test:functions && npm run build
 ```bash
 docker build -t wavespace-backend:local .
 bash scripts/ci/verify-image.sh wavespace-backend:local
-git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
+bash scripts/ci/check-tracked-files.sh
+git fetch origin && bash scripts/ci/check-migrations.sh
 ```
 
 `verify-image.sh`는 Linux 셸(CI, VM, WSL, 또는 Docker CLI 컨테이너)에서 실행한다. `bash`, `docker compose`, `unzip`이 필요하다.
 로컬은 기본값(`JAR_SOURCE=build`)으로 빌드한다. 로컬에서 만든 jar에는 Git에 없는 `application-local.properties`가 들어가므로
 `prebuilt`로 빌드하면 `verify-image.sh`가 실패한다. `prebuilt`는 그 파일이 없는 CI 체크아웃의 jar 전용이다.
-마지막 명령에서 `.env.example`을 제외한 결과가 나오면 배포 전에 추적을 해제한다.
+`check-tracked-files.sh`가 실패하면 배포 전에 추적을 해제하고, 비밀값이었다면 값 자체를 바꾼다.
+`check-migrations.sh`는 커밋된 내용만 본다. 두 스크립트는 CI의 `Repository guards`에서도 돈다.
 
 ## 7. VM 최초 준비
 
@@ -325,7 +332,7 @@ git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
 ## 9. 최초 배포
 
 1. 배포 전 점검: 6절 검증, `main` 브랜치가 배포할 커밋인지, CORS·API 주소가 실제 도메인인지 확인한다.
-2. GitHub Actions `Backend` 워크플로가 main에서 성공하면 실행 요약에 배포 명령이 나온다.
+2. GitHub Actions `Release` 워크플로가 main에서 성공하면 실행 요약에 배포 명령이 나온다.
 3. VM에서 실행한다. 빈 DB 최초 배포라 배포 직전 백업은 자동으로 생략된다.
    ```bash
    cd /opt/wavespace && sudo git pull --ff-only

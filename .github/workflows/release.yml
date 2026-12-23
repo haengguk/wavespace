@@ -1,20 +1,18 @@
-name: Backend
+name: Release
 
+# PR과 dev 푸시 검사는 ci.yml. main 푸시에서는 ci.yml이 돌지 않으므로 발행 전 테스트를 여기서 다시 실행.
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
     paths-ignore: ['frontend/**', 'docs/**', '**/*.md']
-  # 경로 필터로 건너뛴 필수 검사는 대기 상태로 남아 머지를 막으므로 PR은 경로와 관계없이 실행.
-  pull_request:
-    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 # 액션은 태그 재지정에 대비해 전체 커밋 SHA로 고정. 주석은 해당 버전.
 jobs:
@@ -55,6 +53,10 @@ jobs:
       - name: Run tests
         run: bash ./gradlew test --no-daemon
 
+      - name: Summarize failed tests
+        if: failure()
+        run: python3 scripts/ci/junit-summary.py build/test-results/test
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -65,7 +67,7 @@ jobs:
 
       # 이미지 작업이 Gradle을 다시 돌리지 않도록 테스트를 통과한 jar 전달
       - name: Stage tested jar
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         run: |
           jars=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar')
           test "$(printf '%s\n' "$jars" | grep -c .)" -eq 1
@@ -73,7 +75,7 @@ jobs:
           cp "$jars" build/docker/app.jar
 
       - name: Upload tested jar
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-jar
@@ -98,7 +100,7 @@ jobs:
   image:
     name: ARM64 image build, verify, publish
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
