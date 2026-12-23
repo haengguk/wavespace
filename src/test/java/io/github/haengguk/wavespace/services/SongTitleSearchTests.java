@@ -67,10 +67,17 @@ class SongTitleSearchTests {
     }
 
     @Test
-    void 와일드카드와_긴_문장도_오류_없이_처리한다() {
+    void 와일드카드는_낱말로_세지_않는다() {
         assertThat(ids("% _")).isEmpty();
         assertThat(ids("lush " + band + " %")).containsExactly(lush.getId());
-        assertThat(ids("lush " + band + " monday off with quinn feat 1 2 3 4 5 6 7 8 9")).isEmpty();
+    }
+
+    @Test
+    void 긴_검색어는_앞의_낱말_여덟_개만_본다() {
+        String seven = "lush " + band + " monday off with feat quinn";
+
+        assertThat(ids(seven + " 없는낱말")).isEmpty();
+        assertThat(ids(seven + " bluesy 없는낱말")).containsExactly(lush.getId());
     }
 
     private List<Long> ids(String query) {
