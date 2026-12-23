@@ -30,7 +30,6 @@ public class SocialAuthService {
     private final UserRepository userRepository;
     private final RefreshTokenService refreshTokenService;
     private final SocialSignupTickets signupTickets;
-    private final SocialUsernameSuggester usernameSuggester;
     private final SocialLoginProperties properties;
     private final RecentAuthStore recentAuthStore;
     private final Clock clock;
@@ -40,7 +39,6 @@ public class SocialAuthService {
             UserRepository userRepository,
             RefreshTokenService refreshTokenService,
             SocialSignupTickets signupTickets,
-            SocialUsernameSuggester usernameSuggester,
             SocialLoginProperties properties,
             RecentAuthStore recentAuthStore,
             Clock clock) {
@@ -48,7 +46,6 @@ public class SocialAuthService {
         this.userRepository = userRepository;
         this.refreshTokenService = refreshTokenService;
         this.signupTickets = signupTickets;
-        this.usernameSuggester = usernameSuggester;
         this.properties = properties;
         this.recentAuthStore = recentAuthStore;
         this.clock = clock;
@@ -63,8 +60,7 @@ public class SocialAuthService {
         Optional<UserIdentity> identity = userIdentityRepository
                 .findByProviderAndProviderUserId(profile.provider(), profile.providerUserId());
         if (identity.isEmpty()) {
-            String suggested = usernameSuggester.suggest(profile.email(), profile.provider());
-            return new LoginOutcome.NewAccount(signupTickets.issue(profile, suggested));
+            return new LoginOutcome.NewAccount(signupTickets.issue(profile));
         }
 
         User user = userRepository.findById(identity.get().getUserId())

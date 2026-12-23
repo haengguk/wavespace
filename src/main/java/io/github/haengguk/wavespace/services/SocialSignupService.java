@@ -30,7 +30,6 @@ public class SocialSignupService {
     private static final long NO_USER_ID = -1L;
 
     private final SocialSignupTickets tickets;
-    private final SocialUsernameSuggester usernameSuggester;
     private final UsernameService usernameService;
     private final UserRepository userRepository;
     private final UserIdentityRepository userIdentityRepository;
@@ -42,7 +41,6 @@ public class SocialSignupService {
 
     public SocialSignupService(
             SocialSignupTickets tickets,
-            SocialUsernameSuggester usernameSuggester,
             UsernameService usernameService,
             UserRepository userRepository,
             UserIdentityRepository userIdentityRepository,
@@ -52,7 +50,6 @@ public class SocialSignupService {
             TransactionTemplate transactionTemplate,
             Clock clock) {
         this.tickets = tickets;
-        this.usernameSuggester = usernameSuggester;
         this.usernameService = usernameService;
         this.userRepository = userRepository;
         this.userIdentityRepository = userIdentityRepository;
@@ -65,8 +62,7 @@ public class SocialSignupService {
 
     public SocialPendingResponseDto pending(String rawTicket) {
         SignupTicket ticket = requireTicket(rawTicket);
-        return new SocialPendingResponseDto(ticket.provider().registrationId(), ticket.email(),
-                usernameSuggester.availableFrom(ticket.suggestedUsername()));
+        return new SocialPendingResponseDto(ticket.provider().registrationId(), ticket.email());
     }
 
     // 트랜잭션 안에서 유니크 위반을 잡으면 롤백 전용이 되므로 TransactionTemplate 바깥에서 변환

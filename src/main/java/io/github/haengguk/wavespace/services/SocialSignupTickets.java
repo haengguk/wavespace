@@ -23,7 +23,7 @@ public class SocialSignupTickets {
         this.codec = codec;
     }
 
-    public String issue(SocialProfile profile, String suggestedUsername) {
+    public String issue(SocialProfile profile) {
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("pv", profile.provider().registrationId());
         claims.put("uid", profile.providerUserId());
@@ -31,7 +31,6 @@ public class SocialSignupTickets {
             claims.put("em", profile.email());
         }
         claims.put("ev", profile.emailVerified());
-        claims.put("un", suggestedUsername);
         return codec.encode(PURPOSE, claims, SocialCookies.SIGNUP_TTL);
     }
 
@@ -48,11 +47,9 @@ public class SocialSignupTickets {
         }
         String email = claims.get("em", String.class);
         boolean verified = Boolean.TRUE.equals(claims.get("ev", Boolean.class)) && email != null;
-        return Optional.of(new SignupTicket(provider.get(), providerUserId, email, verified,
-                claims.get("un", String.class)));
+        return Optional.of(new SignupTicket(provider.get(), providerUserId, email, verified));
     }
 
-    public record SignupTicket(SocialProvider provider, String providerUserId, String email, boolean emailVerified,
-            String suggestedUsername) {
+    public record SignupTicket(SocialProvider provider, String providerUserId, String email, boolean emailVerified) {
     }
 }
