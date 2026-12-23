@@ -688,8 +688,13 @@ class SecurityAccessPolicyTests {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
+        mockMvc.perform(get("/api/feed/ratings?actorId=1&date=2026-12-20"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
         verify(feedService, never()).getFeed(any(), any(), anyInt());
         verify(feedService, never()).getAllFeed(any(), any(), anyInt());
+        verify(feedService, never()).getRatings(any(), any(), any(), any(), anyInt());
     }
 
     @Test
