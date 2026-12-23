@@ -20,24 +20,31 @@ import io.github.haengguk.wavespace.repositories.ReviewStats;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 @Transactional(readOnly = true)
 public class SongService {
     private static final int MAX_GENRES = 50;
     private static final int TOP_TRACK_LIMIT = 10;
+    // 긴 문장을 붙여 넣어도 조건이 끝없이 늘지 않게 하는 상한
+    private static final int MAX_SEARCH_WORDS = 8;
+    private static final Pattern NON_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
     // 목록과 검색에는 스토어에 있는 곡만 보여 준다.
     private static final CatalogStatus ACTIVE = CatalogStatus.ACTIVE;
 
@@ -119,8 +126,38 @@ public class SongService {
         return songRepository.findByCatalogStatus(ACTIVE, pageable).map(SongResponseDto::from);
     }
 
+    // 제목만으로 찾은 곡이 없으면 'LUSH monday off'처럼 제목과 아티스트를 함께 적은 검색어로 보고 낱말마다 찾음.
+    // 'k-pop'처럼 띄어 쓰지 않은 검색어는 짧게 쪼개져 엉뚱한 곡이 걸리므로 제외
     public Page<SongResponseDto> searchByTitle(String title, Pageable pageable) {
-        return songRepository.findByTitleContainingIgnoreCaseAndCatalogStatus(title, ACTIVE, pageable).map(SongResponseDto::from);
+        Page<Song> songs = songRepository.findByTitleContainingIgnoreCaseAndCatalogStatus(title, ACTIVE, pageable);
+        List<String> words = searchWords(title);
+        if (songs.getTotalElements() == 0 && words.size() > 1 && title.strip().contains(" ")) {
+            songs = songRepository.findAll(titleOrArtistHasAll(words), pageable);
+        }
+        return songs.map(SongResponseDto::from);
+    }
+
+    // 기호로도 나누므로 LIKE의 와일드카드(%, _)는 남지 않음
+    private static List<String> searchWords(String query) {
+        return NON_WORD.splitAsStream(query.toLowerCase(Locale.ROOT))
+                .filter(word -> !word.isEmpty())
+                .distinct()
+                .limit(MAX_SEARCH_WORDS)
+                .toList();
+    }
+
+    private static Specification<Song> titleOrArtistHasAll(List<String> words) {
+        return (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(builder.equal(root.get("catalogStatus"), ACTIVE));
+            for (String word : words) {
+                String pattern = "%" + word + "%";
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.<String>get("title")), pattern),
+                        builder.like(builder.lower(root.<String>get("artist")), pattern)));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
     }
 
     public Page<SongResponseDto> searchByArtist(String artist, Pageable pageable) {
