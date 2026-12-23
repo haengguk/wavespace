@@ -13,7 +13,7 @@ describe('SocialSignupPage', () => {
         api.get.mockReset()
         api.post.mockReset()
         api.get.mockImplementation((url) => Promise.resolve(url === '/api/auth/social/pending'
-            ? { data: { provider: 'kakao', email: 'fan@mail.test', suggestedUsername: '파도타기' } }
+            ? { data: { provider: 'kakao', email: 'fan@mail.test' } }
             : { data: { available: true, reason: null, message: null } }))
     })
 
@@ -40,10 +40,14 @@ describe('SocialSignupPage', () => {
         } })
         const { events, auth, getLocation } = renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
 
-        await screen.findByRole('heading', { name: '카카오 계정으로 가입' })
+        // 제공자 이름이나 메일 주소가 그대로 공개 이름이 되지 않도록 빈칸으로 시작
+        const username = await screen.findByLabelText('사용자 이름')
+        expect(username).toHaveValue('')
+        await events.type(username, '파도타기')
         await events.click(screen.getByLabelText('모두 동의'))
         await events.click(screen.getByRole('button', { name: '가입하기' }))
 
+        expect(api.post).toHaveBeenCalledWith('/api/auth/social/signup', expect.objectContaining({ username: '파도타기' }))
         await vi.waitFor(() => expect(getLocation().pathname).toBe('/welcome/1'))
         expect(auth.login).toHaveBeenCalled()
         expect(Number(sessionStorage.getItem('wavespace_verify_mail_wait_until'))).toBeGreaterThan(Date.now())
@@ -67,11 +71,10 @@ describe('SocialSignupPage', () => {
         expect(screen.queryByText(AGREEMENTS_ERROR)).not.toBeInTheDocument()
     })
 
-    it('이름을 비우고 제출하면 안내를 그대로 두고 오류를 아래에 보이며, 약관 오류도 함께 알림', async () => {
+    it('이름을 정하지 않고 제출하면 안내를 그대로 두고 오류를 아래에 보이며, 약관 오류도 함께 알림', async () => {
         const { events } = renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
         const username = await screen.findByLabelText('사용자 이름')
 
-        await events.clear(username)
         await events.click(screen.getByRole('button', { name: '가입하기' }))
 
         expect(api.post).not.toHaveBeenCalled()

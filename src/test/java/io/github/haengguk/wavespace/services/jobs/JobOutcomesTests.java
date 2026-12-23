@@ -48,9 +48,10 @@ class JobOutcomesTests {
 
     @Test
     void 조회_실패로_도중에_접은_실행은_부분_성공이다() {
-        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(3, 2, 0, true, null)).status())
+        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(3, 2, 0, 0, 0, true, null))
+                .status())
                 .isEqualTo(JobRunStatus.PARTIAL);
-        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(10, 7, 1, false, null))
+        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(10, 7, 1, 0, 0, false, null))
                 .summary()).isEqualTo("호출 10회, 갱신 7곡, 스토어에서 사라진 곡 1곡");
         assertThat(JobOutcomes.artistImages(new ArtistImageSyncService.SyncResult(5, 3, 2, 1, 2, 1, true, null))
                 .status()).isEqualTo(JobRunStatus.PARTIAL);
@@ -58,6 +59,17 @@ class JobOutcomesTests {
                 new ReleaseSyncResult(new BackfillResult(2, 40), 3, 12, 5, false, null));
         assertThat(releases.status()).isEqualTo(JobRunStatus.SUCCEEDED);
         assertThat(releases.summary()).isEqualTo("채운 발매일 40개, 차트에서 3개, 아티스트 12명 확인해 5개 저장");
+    }
+
+    @Test
+    void 재검증은_처음_빠진_곡과_되찾은_곡을_남긴다() {
+        JobOutcome outcome = JobOutcomes.revalidation(
+                new CatalogSyncService.RevalidationResult(9, 1589, 11, 12, 1, false, null));
+
+        assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
+        assertThat(outcome.summary())
+                .isEqualTo("호출 9회, 갱신 1589곡, 스토어에서 사라진 곡 11곡, 처음 빠진 12곡 중 1곡 되찾음");
+        assertThat(outcome.result()).containsEntry("missing", 12).containsEntry("recovered", 1);
     }
 
     @Test

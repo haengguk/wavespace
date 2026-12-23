@@ -175,6 +175,19 @@ public class DigPoolRepository {
                 (rs, row) -> new UncollectedArtist(rs.getLong("id"), rs.getLong("itunes_artist_id")));
     }
 
+    // 이 아티스트들 가운데 등록됐지만 대표곡을 조회한 적 없는 아티스트
+    public List<UncollectedArtist> findUntriedArtists(Collection<Long> itunesArtistIds) {
+        if (itunesArtistIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT artist.id, artist.itunes_artist_id FROM artists artist
+                WHERE artist.itunes_artist_id IN (:itunesArtistIds)
+                  AND artist.dig_status = 'PENDING' AND artist.dig_checked_at IS NULL
+                """, new MapSqlParameterSource("itunesArtistIds", itunesArtistIds),
+                (rs, row) -> new UncollectedArtist(rs.getLong("id"), rs.getLong("itunes_artist_id")));
+    }
+
     // 곡에서 읽은 하위 장르가 하나도 없는 아티스트의 대표곡 장르 이름
     public List<SongGenre> findSongGenresWithoutSubgenre() {
         return jdbc.query("""

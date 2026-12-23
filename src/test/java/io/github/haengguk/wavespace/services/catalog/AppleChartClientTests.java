@@ -134,7 +134,7 @@ class AppleChartClientTests {
         assertThat(itunesClient.lookupMany(List.of(1L, 2L, 3L), "KR")).hasSize(1);
 
         itunes.verify();
-        assertThatThrownBy(() -> itunesClient.lookupMany(java.util.stream.LongStream.rangeClosed(1, 51).boxed().toList(), "KR"))
+        assertThatThrownBy(() -> itunesClient.lookupMany(java.util.stream.LongStream.rangeClosed(1, 201).boxed().toList(), "KR"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

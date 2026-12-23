@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.models.CandidateRejectReason;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -51,10 +52,17 @@ public class CandidateScreening {
     // 대문자만. Mr. Brightside, Mr.Mr.와 구분
     private static final Pattern MR = Pattern.compile(WORD_START + "MR(?![\\p{L}\\p{N}.])");
 
+    // 이름·장르로 거르지 않을 아티스트. 설정으로 허용한 아티스트와 직접 고른 명단
     private final Set<Long> allowedArtistIds;
 
-    public CandidateScreening(CatalogExpandProperties properties) {
-        this.allowedArtistIds = Set.copyOf(properties.allowedArtistIds());
+    public CandidateScreening(CatalogExpandProperties properties, PickedArtists pickedArtists) {
+        Set<Long> allowed = new HashSet<>(properties.allowedArtistIds());
+        allowed.addAll(pickedArtists.ids());
+        this.allowedArtistIds = Set.copyOf(allowed);
+    }
+
+    public Set<Long> allowedArtistIds() {
+        return allowedArtistIds;
     }
 
     // 조회하기 전에 이름만으로 거름. 애매한 단어는 곡을 봐야 알 수 있어 통과

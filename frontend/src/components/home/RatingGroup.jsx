@@ -1,27 +1,47 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCursorList } from '../../hooks/useCursorList'
 import { useListSnapshot } from '../../hooks/useListSnapshot'
+import useMediaQuery, { BELOW_SM } from '../../hooks/useMediaQuery'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { formatRating, roundToHalf } from '../../utils/rating'
 import { groupCountText, groupRatingsUrl } from '../../utils/ratingGroup'
+import { previewTargetOf } from '../../utils/reviewPreview'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { authorName } from '../../utils/userName'
+import SongPreviewButton from '../artist/SongPreviewButton'
+import useSongPreview from '../artist/useSongPreview'
+import useRatePreviews from '../onboarding/useRatePreviews'
+import PreviewButton from '../review/PreviewButton'
 import { Avatar, Button, ErrorNotice, OperatorBadge, RatingLine, Skeleton, SubjectArt, SubjectSubline, UserLink } from '../ui'
 
 const PAGE_SIZE = 20
 // 커버 줄은 여섯 칸. 다 담기지 않으면 마지막 칸이 남은 개수
 const TILES = 6
+const NO_SONGS = []
 const ROW_LINK = "block truncate rounded text-body font-semibold leading-snug text-mb-text after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:rounded-[10px] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-mb-accent"
 
-// 제목은 곡·앨범·아티스트 화면, 별점은 리뷰 상세로. 묶이지 않은 평가 줄과 같은 규칙
-function RatedRow({ review }) {
+// 곡은 목록 순서대로 이어 듣고(preview는 useSongPreview 결과), 앨범은 첫 수록곡, 아티스트는 대표곡 하나
+function RatedPlay({ review, subject, preview, eager, ...buttonProps }) {
+    if (subject.kind === 'SONG') return preview && <SongPreviewButton song={subject} preview={preview} {...buttonProps} />
+    const target = previewTargetOf(review)
+    return target && <PreviewButton target={target} title={subject.title} eager={eager} {...buttonProps} />
+}
+
+// 제목은 곡·앨범·아티스트 화면, 별점은 리뷰 상세로. 묶이지 않은 평가 줄과 같은 규칙.
+// 재생 단추는 오른쪽 끝, 좁은 화면은 제목이 더 잘리지 않도록 커버 위
+function RatedRow({ review, preview, eager }) {
+    const narrow = useMediaQuery(BELOW_SM)
     const subject = reviewSubject(review)
+    const play = { review, subject, preview, eager }
     return (
-        <li className="relative flex min-h-[60px] items-center gap-3">
-            <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover} photo={subject.photo} size={44} />
+        <li className="group relative flex min-h-[60px] items-center gap-3">
+            <span className="relative h-11 w-11 shrink-0">
+                <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover} photo={subject.photo} size={44} />
+                {narrow && <RatedPlay {...play} variant="cover" className={subject.imageShape === 'round' ? '!rounded-full' : ''} />}
+            </span>
             <div className="min-w-0 flex-1">
                 {subject.to
                     ? <Link to={subject.to} className={ROW_LINK}>{subject.title}</Link>
@@ -35,6 +55,12 @@ function RatedRow({ review }) {
             >
                 <RatingLine value={review.rating} size="sm" />
             </Link>
+            {/* 들을 수 없는 줄도 자리를 남겨 별점의 세로선을 맞춤 */}
+            {!narrow && (
+                <span className="z-10 flex h-9 w-9 shrink-0">
+                    <RatedPlay {...play} className="[&[aria-disabled=true]:not(:focus)]:invisible" />
+                </span>
+            )}
         </li>
     )
 }
@@ -68,7 +94,20 @@ function ListFooter({ list, onFold }) {
     )
 }
 
-const rowsOf = (items) => items.map((item) => <RatedRow key={item.activityId} review={item.review} />)
+// 곡마다 따로 물으면 iTunes 호출 제한에 걸리므로 미리듣기 주소는 묶어서 조회.
+// waiting이면 곧 전체 목록이 오므로 조회를 미뤄 두 번 묻지 않음.
+// 앨범·아티스트는 하나씩 물어야 해서 터치 기기의 미리 조회는 첫 쪽까지만
+function RatedRows({ items, waiting = false }) {
+    const songs = useMemo(() => items.filter(({ review }) => reviewSubject(review).kind === 'SONG' && review.song?.itunesTrackId)
+        .map(({ review: { song } }) => ({ ...song, trackId: song.itunesTrackId })), [items])
+    const previewUrls = useRatePreviews(waiting ? NO_SONGS : songs)
+    const tracks = useMemo(() => songs.map((song) => ({ ...song, previewUrl: previewUrls[song.trackId] })), [songs, previewUrls])
+    const previewOf = useSongPreview(tracks)
+    const previews = new Map(tracks.map((track) => [track.trackId, previewOf(track)]))
+    return items.map(({ activityId, review }, index) => (
+        <RatedRow key={activityId} review={review} preview={previews.get(review.song?.itunesTrackId)} eager={index < PAGE_SIZE} />
+    ))
+}
 
 // 이미 받은 최근 평가를 먼저 보이고 나머지 자리는 뼈대로 잡아, 이어 받는 동안 아래 줄이 밀리지 않음
 // version은 새로 평가하거나 지울 때 달라지는 값. 처음과 다르면 지금 목록을 둔 채 첫 쪽부터 다시 받음
@@ -79,7 +118,7 @@ function RemainingRatings({ url, group, version, onFold }) {
     return (
         <>
             <ul aria-busy={list.state === 'loading'}>
-                {rowsOf(list.state === 'ready' ? list.items : group.items)}
+                <RatedRows items={list.state === 'ready' ? list.items : group.items} waiting={list.state === 'loading'} />
                 {list.state === 'loading' && Array.from({ length: waiting }, (_, index) => <SkeletonRow key={index} />)}
             </ul>
             {list.state === 'error' && (
@@ -187,7 +226,7 @@ export default function RatingGroup({ item, now }) {
                 <div className="min-h-0 overflow-hidden">
                     {opened && (group.count > group.items.length
                         ? <RemainingRatings url={url} group={group} version={`${item.activityId} ${group.count}`} onFold={fold} />
-                        : <><ul>{rowsOf(group.items)}</ul><ListFooter onFold={fold} /></>)}
+                        : <><ul><RatedRows items={group.items} /></ul><ListFooter onFold={fold} /></>)}
                 </div>
             </div>
         </article>

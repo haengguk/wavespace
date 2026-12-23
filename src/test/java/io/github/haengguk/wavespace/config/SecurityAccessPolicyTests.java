@@ -1311,13 +1311,12 @@ class SecurityAccessPolicyTests {
     @Test
     void 소셜_가입_대기_정보는_로그인_없이_가입_쿠키로_조회한다() throws Exception {
         when(socialSignupService.pending("ticket-raw"))
-                .thenReturn(new SocialPendingResponseDto("google", "a@mail.test", "listener"));
+                .thenReturn(new SocialPendingResponseDto("google", "a@mail.test"));
 
         mockMvc.perform(get("/api/auth/social/pending").cookie(new Cookie(SocialCookies.SIGNUP_COOKIE, "ticket-raw")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.provider").value("google"))
-                .andExpect(jsonPath("$.email").value("a@mail.test"))
-                .andExpect(jsonPath("$.suggestedUsername").value("listener"));
+                .andExpect(jsonPath("$.email").value("a@mail.test"));
     }
 
     @Test

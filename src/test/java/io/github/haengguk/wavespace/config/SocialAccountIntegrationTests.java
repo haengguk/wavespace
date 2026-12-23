@@ -152,7 +152,7 @@ class SocialAccountIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.provider").value("google"))
                 .andExpect(jsonPath("$.email").value(email))
-                .andExpect(jsonPath("$.suggestedUsername").isNotEmpty());
+                .andExpect(jsonPath("$.suggestedUsername").doesNotExist());
 
         String username = uniqueUsername("gsoc");
         MvcResult signup = socialSignup(ticket, username).andExpect(status().isCreated())
@@ -249,7 +249,7 @@ class SocialAccountIntegrationTests {
         Clock past = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
         SocialSignupTickets expiredIssuer = new SocialSignupTickets(new SignedTokenCodec(jwtSecret, past));
         String expired = expiredIssuer.issue(
-                new SocialProfile(SocialProvider.GOOGLE, newProviderUserId("g"), null, false), "someone");
+                new SocialProfile(SocialProvider.GOOGLE, newProviderUserId("g"), null, false));
         String valid = signupTicketOf(callback(google(newProviderUserId("g"), null, false), "/", null));
         String tampered = valid.substring(0, valid.length() - 3) + (valid.endsWith("AAA") ? "BBB" : "AAA");
 

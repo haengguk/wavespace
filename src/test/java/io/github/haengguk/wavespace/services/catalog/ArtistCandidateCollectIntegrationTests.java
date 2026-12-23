@@ -3,8 +3,12 @@ package io.github.haengguk.wavespace.services.catalog;
 import io.github.haengguk.wavespace.models.CandidateRejectReason;
 import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository;
 import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository.DueCandidate;
+import io.github.haengguk.wavespace.repositories.ArtistCandidateRepository.UnlinkedName;
 import io.github.haengguk.wavespace.services.catalog.AppleGenreFeedClient.FeedArtist;
 import io.github.haengguk.wavespace.services.catalog.ArtistCandidateCollector.Result;
+import io.github.haengguk.wavespace.services.catalog.ArtistCandidateWriter.SimilarNamesSaved;
+import io.github.haengguk.wavespace.services.catalog.PickedArtists.PickedArtist;
+import io.github.haengguk.wavespace.services.catalog.WikidataQueryClient.AppleArtist;
 import io.github.haengguk.wavespace.services.catalog.WikidataQueryClient.KoreanArtist;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -50,11 +55,18 @@ class ArtistCandidateCollectIntegrationTests {
     private AppleGenreFeedClient feedClient;
     @MockitoBean
     private WikidataQueryClient wikidataClient;
+    // 저장소의 실제 명단이 후보에 섞이지 않게 비워 둠
+    @MockitoBean
+    private PickedArtists pickedArtists;
     @MockitoBean
     private Clock clock;
 
     @Autowired
     private ArtistCandidateCollector collector;
+    @Autowired
+    private SimilarNameResolver nameResolver;
+    @Autowired
+    private ArtistCandidateWriter writer;
     @Autowired
     private ArtistCandidateRepository repository;
     @Autowired
@@ -64,13 +76,14 @@ class ArtistCandidateCollectIntegrationTests {
 
     @BeforeEach
     void setUp() {
-        reset(feedClient, wikidataClient);
+        reset(feedClient, wikidataClient, pickedArtists);
         clean();
         at(NOW);
     }
 
     @AfterEach
     void clean() {
+        jdbc.update("DELETE FROM artist_similars");
         jdbc.update("DELETE FROM artist_candidates");
         jdbc.update("DELETE FROM artist_candidate_sources");
         jdbc.update("DELETE FROM artist_subgenres WHERE itunes_artist_id BETWEEN 963000 AND 963999");
@@ -225,6 +238,125 @@ class ArtistCandidateCollectIntegrationTests {
         assertThat(candidate(963050)).containsEntry("status", "ACCEPTED").containsEntry("miss_count", 0);
         registrar.registerArtist(963051L, "그 사이 등록된 가수");
         assertThat(due(NOW, List.of())).isEmpty();
+    }
+
+    @Test
+    void 직접_고른_명단은_실행할_때마다_읽어_아직_모르는_팀만_후보로_넣는다() {
+        registrar.registerArtist(963060L, "이미 있는 가수");
+        jdbc.update("INSERT INTO artist_candidates (itunes_artist_id, name, origin, domestic, found_at) "
+                + "VALUES (963061, 'Known', 'GENRE_FEED', FALSE, LOCALTIMESTAMP)");
+        when(pickedArtists.artists()).thenReturn(List.of(new PickedArtist(963060, "이미 있는 가수", true),
+                new PickedArtist(963061, "아는 후보", true), new PickedArtist(963062, "Big Thief", false)));
+
+        assertThat(collector.collect(() -> false).added()).isEqualTo(1);
+        assertThat(collector.collect(() -> false).added()).isZero();
+
+        assertThat(candidate(963062)).containsEntry("origin", "PICKED").containsEntry("domestic", false)
+                .containsEntry("status", "PENDING");
+        assertThat(candidate(963061)).containsEntry("origin", "GENRE_FEED").containsEntry("domestic", true);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM artist_candidates", Long.class)).isEqualTo(2);
+    }
+
+    @Test
+    void 세_곳_이상의_목록에_나왔지만_아직_모르는_이름만_많이_나온_순으로_찾는다() {
+        List<Long> owners = owners(4);
+        similar(owners, 4, 1, mbid(1), "네 번");
+        similar(owners, 3, 2, mbid(2), "세 번");
+        similar(owners, 2, 3, mbid(3), "두 번");
+        similar(owners, 4, 4, mbid(4), "이미 후보");
+        similar(owners, 4, 5, mbid(5), "이미 등록");
+        pending(963070, NOW);
+        jdbc.update("UPDATE artist_candidates SET musicbrainz_id = ? WHERE itunes_artist_id = 963070", mbid(4));
+        registrar.registerArtist(963071L, "이미 등록");
+        jdbc.update("UPDATE artists SET musicbrainz_id = ?, mbid_source = 'WIKIDATA' WHERE itunes_artist_id = 963071",
+                mbid(5));
+
+        assertThat(repository.findUnlinkedNames(3, 10)).containsExactly(new UnlinkedName(mbid(1), "네 번"),
+                new UnlinkedName(mbid(2), "세 번"));
+        assertThat(repository.findUnlinkedNames(3, 1)).hasSize(1);
+    }
+
+    @Test
+    void 이름만_있던_해외_팀은_후보로_넣고_한국_팀과_이름이_다른_팀은_건드리지_않는다() {
+        List<Long> owners = owners(3);
+        similar(owners, 3, 1, mbid(1), "Big Thief");
+        similar(owners, 3, 2, mbid(2), "한국 가수");
+        similar(owners, 3, 3, mbid(3), "아는 한국 후보");
+        similar(owners, 3, 4, mbid(4), "Tom  Waits");
+        similar(owners, 3, 5, mbid(5), "다른 이름");
+        similar(owners, 3, 6, mbid(6), "못 찾는 팀");
+        pending(963082, NOW);
+        registrar.registerArtist(963083L, "Tom Waits");
+        registrar.registerArtist(963084L, "이름이 다른 가수");
+        when(wikidataClient.findAppleArtists(any())).thenReturn(Map.of(
+                mbid(1), new AppleArtist(963080, false), mbid(2), new AppleArtist(963081, true),
+                mbid(3), new AppleArtist(963082, true), mbid(4), new AppleArtist(963083, false),
+                mbid(5), new AppleArtist(963084, false)));
+
+        assertThat(nameResolver.resolve(() -> true)).isEqualTo(new SimilarNameResolver.Result(6, 1, 1, false));
+
+        assertThat(candidate(963080)).containsEntry("origin", "SIMILAR").containsEntry("name", "Big Thief")
+                .containsEntry("domestic", false).containsEntry("musicbrainz_id", mbid(1));
+        assertThat(candidate(963082)).containsEntry("origin", "GENRE_FEED").containsEntry("musicbrainz_id", mbid(3));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM artist_candidates", Long.class)).isEqualTo(2);
+        assertThat(mbidOf(963083)).isEqualTo(mbid(4) + ":WIKIDATA");
+        assertThat(mbidOf(963084)).isNull();
+    }
+
+    @Test
+    void 등록된_아티스트가_같은_MBID를_쓰고_있으면_다른_아티스트에_채우지_않는다() {
+        registrar.registerArtist(963090L, "같은 이름");
+        registrar.registerArtist(963091L, "같은 이름");
+        List<UnlinkedName> names = List.of(new UnlinkedName(mbid(1), "같은 이름"));
+
+        assertThat(writer.saveSimilarNames(names, Map.of(mbid(1), new AppleArtist(963090, false)), NOW))
+                .isEqualTo(new SimilarNamesSaved(0, 1));
+        assertThat(writer.saveSimilarNames(names, Map.of(mbid(1), new AppleArtist(963091, false)), NOW))
+                .isEqualTo(new SimilarNamesSaved(0, 0));
+
+        assertThat(mbidOf(963090)).isEqualTo(mbid(1) + ":WIKIDATA");
+        assertThat(mbidOf(963091)).isNull();
+    }
+
+    @Test
+    void 이름_조회가_실패하면_읽은_시각을_남기지_않아_다음_실행에서_다시_묻는다() {
+        similar(owners(3), 3, 1, mbid(1), "Big Thief");
+        when(wikidataClient.findAppleArtists(any())).thenThrow(new ResourceAccessException("down"))
+                .thenReturn(Map.of());
+
+        assertThat(nameResolver.resolve(() -> true).interrupted()).isTrue();
+        assertThat(repository.findSourceChecks()).doesNotContainKey(SimilarNameResolver.SOURCE);
+        assertThat(nameResolver.resolve(() -> true).asked()).isEqualTo(1);
+        assertThat(repository.findSourceChecks()).containsEntry(SimilarNameResolver.SOURCE, NOW);
+        assertThat(nameResolver.resolve(() -> true).asked()).isZero();
+        verify(wikidataClient, times(2)).findAppleArtists(any());
+    }
+
+    // 비슷한 아티스트 목록을 가진 아티스트
+    private List<Long> owners(int count) {
+        List<Long> ids = new ArrayList<>();
+        for (long itunesArtistId = 963901; itunesArtistId < 963901 + count; itunesArtistId++) {
+            registrar.registerArtist(itunesArtistId, "목록 주인 " + itunesArtistId);
+            ids.add(jdbc.queryForObject("SELECT id FROM artists WHERE itunes_artist_id = ?", Long.class,
+                    itunesArtistId));
+        }
+        return ids;
+    }
+
+    private void similar(List<Long> owners, int mentions, int position, String mbid, String name) {
+        owners.subList(0, mentions).forEach(owner -> jdbc.update("""
+                INSERT INTO artist_similars (artist_id, position, similar_mbid, similar_name, score)
+                VALUES (?, ?, ?, ?, 10)
+                """, owner, position, mbid, name));
+    }
+
+    private static String mbid(int number) {
+        return "00000000-0000-4000-8000-%012d".formatted(number);
+    }
+
+    private String mbidOf(long itunesArtistId) {
+        return jdbc.queryForObject("SELECT musicbrainz_id || ':' || mbid_source FROM artists "
+                + "WHERE itunes_artist_id = ?", String.class, itunesArtistId);
     }
 
     private void collectAllFeeds() {

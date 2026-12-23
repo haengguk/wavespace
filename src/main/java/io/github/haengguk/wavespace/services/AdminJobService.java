@@ -36,6 +36,8 @@ import io.github.haengguk.wavespace.repositories.JobGaugeRepository.TasteNeighbo
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.WeeklyDigs;
 import io.github.haengguk.wavespace.repositories.JobRunRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
+import io.github.haengguk.wavespace.services.catalog.MissingArtistFinder;
+import io.github.haengguk.wavespace.services.catalog.MissingArtistFinder.Remaining;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
 import io.github.haengguk.wavespace.services.jobs.JobOutcome;
 import io.github.haengguk.wavespace.services.jobs.JobRunHistory;
@@ -98,6 +100,7 @@ public class AdminJobService {
     private final SetlistCallGuard setlistGuard;
     private final ConcertSyncProperties concertProperties;
     private final CatalogExpandProperties expandProperties;
+    private final MissingArtistFinder missingArtistFinder;
     private final Clock clock;
     private final Duration cooldown;
     // 수동 실행 스레드가 차 있는지. 실행기 거절보다 먼저 이유 문구로 막기 위한 표시
@@ -118,6 +121,7 @@ public class AdminJobService {
             SetlistCallGuard setlistGuard,
             ConcertSyncProperties concertProperties,
             CatalogExpandProperties expandProperties,
+            MissingArtistFinder missingArtistFinder,
             Clock clock,
             @Value("${app.admin.job-cooldown:30m}") Duration cooldown) {
         if (cooldown.isNegative()) {
@@ -137,6 +141,7 @@ public class AdminJobService {
         this.setlistGuard = setlistGuard;
         this.concertProperties = concertProperties;
         this.expandProperties = expandProperties;
+        this.missingArtistFinder = missingArtistFinder;
         this.clock = clock;
         this.cooldown = cooldown;
     }
@@ -315,11 +320,14 @@ public class AdminJobService {
             }
             case CATALOG_EXPAND -> {
                 CatalogExpansion expansion = gaugeRepository.catalogExpansion();
+                Remaining missing = missingArtistFinder.remaining();
                 yield List.of(
                         new Gauge("대표곡을 모은 아티스트", expansion.artistsFound(),
                                 "상한 %d명".formatted(expandProperties.maxArtists())),
                         new Gauge("판단을 기다리는 후보", expansion.pending(),
                                 "국내 %d명".formatted(expansion.pendingDomestic())),
+                        new Gauge("먼저 채울 아티스트", missing.total(),
+                                "직접 고른 명단 %d명".formatted(missing.picked())),
                         new Gauge("유사 연결 대기", expansion.similarPending(), "MBID를 아는 아티스트"));
             }
             case CONCERT_SYNC -> {

@@ -46,17 +46,19 @@ public enum PreferredGenre {
         return Optional.empty();
     }
 
+    // iTunes 장르명이 묶이는 선호 장르
+    public static Optional<PreferredGenre> findByItunesGenre(String itunesGenre) {
+        return Arrays.stream(values())
+                .filter(genre -> genre.itunesGenres.stream().anyMatch(name -> name.equalsIgnoreCase(itunesGenre)))
+                .findFirst();
+    }
+
     // 화면에 보일 장르 이름. 위 장르에 묶이지 않는 장르는 iTunes 이름 그대로, 비어 있으면 null
     public static String labelOf(String itunesGenre) {
         if (itunesGenre == null || itunesGenre.isBlank()) {
             return null;
         }
-        for (PreferredGenre genre : values()) {
-            if (genre.itunesGenres.stream().anyMatch(itunesGenre::equalsIgnoreCase)) {
-                return genre.label;
-            }
-        }
-        return itunesGenre;
+        return findByItunesGenre(itunesGenre).map(PreferredGenre::getLabel).orElse(itunesGenre);
     }
 
     PreferredGenre(String label, List<String> itunesGenres) {

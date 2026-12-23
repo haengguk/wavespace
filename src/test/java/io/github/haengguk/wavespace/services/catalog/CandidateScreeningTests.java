@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.services.catalog;
 import io.github.haengguk.wavespace.config.CatalogExpandProperties;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.models.CandidateRejectReason;
+import io.github.haengguk.wavespace.services.catalog.PickedArtists.PickedArtist;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,10 +20,12 @@ class CandidateScreeningTests {
 
     private static final long ARTIST = 100L;
     private static final long ALLOWED = 200L;
+    private static final long PICKED = 300L;
 
     private final CandidateScreening screening = new CandidateScreening(new Binder(new MapConfigurationPropertySource(
             Map.of("app.catalog.expand.allowed-artist-ids", String.valueOf(ALLOWED))))
-            .bindOrCreate("app.catalog.expand", CatalogExpandProperties.class));
+            .bindOrCreate("app.catalog.expand", CatalogExpandProperties.class),
+            new PickedArtists(List.of(new PickedArtist(PICKED, "직접 고른 가수", true))));
 
     @ParameterizedTest
     @ValueSource(strings = {"Discover", "Undercover", "Coverdale", "Cover Drive", "Sleep", "Sleep Token", "Mr. Big",
@@ -30,6 +33,15 @@ class CandidateScreeningTests {
     void 잡음과_글자만_겹치는_실제_아티스트는_통과한다(String name) {
         assertThat(screening.rejectsName(ARTIST, name)).isFalse();
         assertThat(screening.judge(ARTIST, name, "Rock", ordinarySongs(5))).isEmpty();
+    }
+
+    @Test
+    void 직접_고른_아티스트는_허용한_아티스트처럼_이름과_장르로_거르지_않고_곡_수만_본다() {
+        assertThat(screening.allowedArtistIds()).containsExactlyInAnyOrder(ALLOWED, PICKED);
+        assertThat(screening.rejectsName(PICKED, "White Noise Machine")).isFalse();
+        assertThat(screening.judge(PICKED, "White Noise Machine", "Karaoke", ordinarySongs(3))).isEmpty();
+        assertThat(screening.judge(PICKED, "White Noise Machine", "Karaoke", ordinarySongs(2)))
+                .contains(CandidateRejectReason.TOO_FEW_SONGS);
     }
 
     @ParameterizedTest

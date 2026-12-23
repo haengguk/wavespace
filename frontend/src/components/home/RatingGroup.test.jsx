@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { PlayerContext } from '../../context/playerState'
 import { clearListSnapshots } from '../../hooks/useListSnapshot'
+import { BELOW_SM } from '../../hooks/useMediaQuery'
 import { renderWithProviders } from '../../test/render'
 import ActivityStream from './ActivityStream'
 
@@ -32,6 +33,14 @@ const groupItem = ({ count = 4, targetType = 'SONG', items = range(100, Math.min
     ratingGroup: { date: '2026-12-23', count, targetType, items },
 })
 const single = (id, rest) => ({ activityId: id, type: 'REVIEW', createdAt: '2026-12-23T21:00:00', actor, review: songReview(id, rest) })
+const PREVIEWS = '/api/music/previews/songs?ids='
+const previewCalls = () => api.get.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/music/previews'))
+// 차례로 정한 응답이 없으면 빈 미리듣기. ids에 있는 곡만 들을 수 있게 함
+const answerPreviews = (ids = []) => api.get.mockImplementation((url) => Promise.resolve({
+    data: url.startsWith(PREVIEWS)
+        ? url.slice(PREVIEWS.length).split(',').map(Number).filter((id) => ids.includes(id)).map((id) => ({ itunesTrackId: id, previewUrl: `https://example.test/${id}.m4a` }))
+        : [],
+}))
 const page = (ids, nextCursor = null) => ({ data: { items: ids.map((id) => single(id)), nextCursor } })
 
 const listOf = (items) => ({ items, hasMore: false })
@@ -49,6 +58,8 @@ describe('타임라인의 하루 별점 묶음', () => {
         vi.setSystemTime(NOW)
         clearListSnapshots()
         api.get.mockReset()
+        answerPreviews()
+        idlePlayer.play.mockReset()
     })
 
     afterEach(() => vi.useRealTimers())
@@ -85,7 +96,7 @@ describe('타임라인의 하루 별점 묶음', () => {
         expect(titles()).toEqual(['곡 100', '앨범 99', '곡 98'])
         expect(within(panel()).getByRole('link', { name: '앨범 99' })).toHaveAttribute('href', '/albums/99')
         expect(within(panel()).getAllByRole('link', { name: '리뷰 보기, 5점 만점에 4.5점' })[1]).toHaveAttribute('href', '/reviews/99')
-        expect(api.get).not.toHaveBeenCalled()
+        expect(api.get.mock.calls.filter(([url]) => url.startsWith('/api/feed'))).toHaveLength(0)
 
         await events.click(toggle())
         expect(panel()).toHaveAttribute('inert')
@@ -169,6 +180,74 @@ describe('타임라인의 하루 별점 묶음', () => {
         expect(toggle()).toHaveAttribute('aria-expanded', 'true')
         await waitFor(() => expect(titles()).toHaveLength(8))
         expect(titles()[0]).toBe('곡 201')
+    })
+
+    it('펼치면 곡의 미리듣기를 한 번에 묶어 묻고, 들을 수 있는 곡만 목록 순서대로 이어 들음', async () => {
+        answerPreviews([100, 98, 97])
+        const { events } = renderWithProviders(stream([groupItem({ count: 4 })]))
+        expect(previewCalls()).toHaveLength(0)
+
+        await events.click(toggle())
+        const button = await within(panel()).findByRole('button', { name: '곡 98 미리듣기' })
+        expect(previewCalls()).toEqual([`${PREVIEWS}100,99,98,97`])
+        expect(within(panel()).queryByRole('button', { name: '곡 99 미리듣기' })).toBeNull()
+        // 줄 전체를 덮는 제목 링크 안에 넣으면 누를 때 곡 화면으로 넘어감
+        expect(button.closest('a')).toBeNull()
+
+        await events.click(button)
+        const [queue, index] = idlePlayer.play.mock.lastCall
+        expect(queue.map((track) => track.id)).toEqual(['100', '98', '97'])
+        expect(index).toBe(1)
+    })
+
+    it('나머지를 받는 동안은 묻지 않고, 더 받으면 늘어난 곡만 물음', async () => {
+        let answer
+        answerPreviews(range(100, 23))
+        api.get.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+        const { events } = renderWithProviders(stream([groupItem({ count: 23 })]))
+
+        await events.click(toggle())
+        expect(previewCalls()).toHaveLength(0)
+
+        answer(page(range(100, 20), 81))
+        await within(panel()).findByRole('button', { name: '곡 81 미리듣기' })
+        api.get.mockResolvedValueOnce(page(range(80, 3)))
+        await events.click(within(panel()).getByRole('button', { name: '평가 더 보기' }))
+        await within(panel()).findByRole('button', { name: '곡 78 미리듣기' })
+
+        expect(previewCalls()).toEqual([`${PREVIEWS}${range(100, 20)}`, `${PREVIEWS}80,79,78`])
+        expect(within(panel()).getByRole('button', { name: '곡 100 미리듣기' })).toBeInTheDocument()
+    })
+
+    it('앨범은 누를 때 첫 수록곡을 찾아 그 곡만 들려줌', async () => {
+        const items = [rated(100), rated(99, albumReview(99)), rated(98)]
+        const { events } = renderWithProviders(stream([groupItem({ count: 3, targetType: null, items })]))
+        await events.click(toggle())
+        await waitFor(() => expect(previewCalls()).toEqual([`${PREVIEWS}100,98`]))
+
+        api.get.mockResolvedValue({ status: 200, data: { itunesTrackId: 7, title: '첫 곡', artist: '가수', previewUrl: 'https://example.test/7.m4a' } })
+        await events.click(within(panel()).getByRole('button', { name: '앨범 99 미리듣기' }))
+        await waitFor(() => expect(idlePlayer.play).toHaveBeenCalled())
+        expect(previewCalls().at(-1)).toBe('/api/music/previews/albums/99')
+        expect(idlePlayer.play.mock.lastCall[0].map((track) => track.id)).toEqual(['7'])
+    })
+
+    it.each([
+        ['좁은 화면은 커버 위', true],
+        ['넓은 화면은 별점 뒤', false],
+    ])('재생 단추는 %s', async (_, narrow) => {
+        const matchMedia = window.matchMedia
+        window.matchMedia = (query) => ({ ...matchMedia(query), matches: query === BELOW_SM && narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+        try {
+            answerPreviews([100])
+            const { events } = renderWithProviders(stream([groupItem({ count: 3 })]))
+            await events.click(toggle())
+            const button = await within(panel()).findByRole('button', { name: '곡 100 미리듣기' })
+            const rating = within(button.closest('li')).getByRole('link', { name: /리뷰 보기/ })
+            expect(Boolean(rating.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_PRECEDING)).toBe(narrow)
+        } finally {
+            window.matchMedia = matchMedia
+        }
     })
 
     it('같은 묶음이 두 번 와도 한 줄만 그리고, 글이 있는 리뷰는 원래 모습 그대로', () => {

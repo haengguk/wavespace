@@ -28,6 +28,8 @@ public class ItunesClient {
     private static final int ARTIST_LIMIT = 5;
     // lookup 한 번에 묶어 보내는 ID 수
     public static final int LOOKUP_BATCH_SIZE = 50;
+    // lookup 한 번에 보낼 수 있는 ID 수의 상한. 응답이 느려져 사용자가 기다리지 않는 재검증에서만 사용
+    public static final int MAX_LOOKUP_SIZE = 200;
     // 아티스트 최근 앨범 lookup 한 번에 묶는 아티스트 수. limit는 아티스트마다 적용
     public static final int ARTIST_LOOKUP_BATCH_SIZE = 10;
     // sort=recent도 오래된 앨범이 앞에 섞여 오므로 아티스트당 넉넉히
@@ -182,8 +184,8 @@ public class ItunesClient {
         if (ids.isEmpty()) {
             return List.of();
         }
-        if (ids.size() > LOOKUP_BATCH_SIZE) {
-            throw new IllegalArgumentException("한 번에 조회할 수 있는 곡은 " + LOOKUP_BATCH_SIZE + "개까지입니다.");
+        if (ids.size() > MAX_LOOKUP_SIZE) {
+            throw new IllegalArgumentException("한 번에 조회할 수 있는 곡은 " + MAX_LOOKUP_SIZE + "개까지입니다.");
         }
         String joined = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
         ItunesResponseDto response = restClient.get()

@@ -39,10 +39,6 @@ public class UsernameService {
         }
     }
 
-    public boolean isAvailable(String username) {
-        return check(username, UserService.NO_USER_ID) == null;
-    }
-
     private Rejection check(String username, Long exceptUserId) {
         if (!UsernameFormatValidator.matches(username)) {
             return Rejection.INVALID;
