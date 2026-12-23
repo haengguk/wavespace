@@ -42,6 +42,9 @@ const REVIEWS = [
     },
 ]
 
+const NO_RATERS = { lead: null, totalCount: 0, withdrawnCount: 0, content: [], page: 0, size: 10, last: true }
+const rater = (id, username) => ({ id, username, avatarPath: null, operator: false, rating: 4, ratedAt: '2026-12-01T10:00:00' })
+
 function mockSongApi(overrides = {}) {
     api.get.mockImplementation((url) => {
         if (overrides[url]) return Promise.resolve(overrides[url])
@@ -55,6 +58,7 @@ function mockSongApi(overrides = {}) {
         if (url.startsWith('/api/reviews?songId=42')) {
             return Promise.resolve({ data: { content: REVIEWS, page: 0, size: 20, last: true } })
         }
+        if (url.startsWith('/api/songs/42/raters/rating-only')) return Promise.resolve({ data: NO_RATERS })
         if (url.startsWith('/api/music/youtube-video')) {
             return Promise.resolve({ data: { videoId: 'yKNxeF4KMsY' } })
         }
@@ -578,22 +582,40 @@ describe('SongDetailPage 리뷰 화면', () => {
     it.each([
         ['글 리뷰가 0개', { writtenReviewCount: 0 }],
         ['글 리뷰 수를 모름', {}],
-    ])('%s: 첫 화면 분포는 수치만 보이고 막대를 눌러도 리뷰 화면으로 가지 않음', async (_, counts) => {
+    ])('%s: 막대를 누르면 리뷰 화면에 별점만 남긴 사람이 바로 보임', async (_, counts) => {
         mockReviewPages(() => page([], true), {
             '/api/songs/42/ratings': { data: { reviewCount: 2, ...counts, averageRating: 2.5, distribution: [{ rating: 1, count: 1 }, { rating: 4, count: 1 }] } },
+            '/api/songs/42/raters/rating-only?rating=4&size=10': { data: { ...NO_RATERS, lead: rater(7, '밤편지'), totalCount: 1, content: [rater(7, '밤편지')] } },
+            '/api/songs/42/raters/rating-only?size=10': { data: { ...NO_RATERS, lead: rater(7, '밤편지'), totalCount: 2, content: [rater(7, '밤편지'), { ...rater(8, 'listener'), rating: 1 }] } },
         })
         const { events, getLocation } = renderSong()
 
-        const bar = await screen.findByRole('listitem', { name: '4점 1명' })
-        expect(screen.queryByRole('button', { name: '4점 1명' })).toBeNull()
-        expect(screen.queryByText(/막대를 눌러/)).toBeNull()
+        await events.click(await screen.findByRole('button', { name: '4점 1명' }))
+        expect(getLocation().search).toBe('?tab=reviews&rating=4')
+        expect(await screen.findByRole('heading', { level: 3, name: '별점만 남긴 사람 1' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '밤편지' })).toHaveAttribute('href', '/users/7')
+        expect(screen.queryByText('4점 리뷰가 없습니다')).toBeNull()
 
-        await events.click(bar)
-        bar.focus()
-        await events.keyboard('{Enter}')
-        expect(getLocation().search).toBe('')
-        expect(screen.getByRole('heading', { level: 2, name: '평가 및 리뷰' })).toBeInTheDocument()
-        expect(listCalls('latest')).toEqual([])
+        await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
+        expect(await screen.findByText('아직 리뷰가 없습니다')).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 3, name: '별점만 남긴 사람 2' })).toBeInTheDocument()
+        expect(screen.getAllByRole('img', { name: /^5점 만점에 (1|4)점$/ }).length).toBeGreaterThanOrEqual(2)
+    })
+
+    it('모두 보기로 들어간 리뷰 화면에서도 별점만 남긴 사람을 모든 별점에서 보이고, 첫 화면에서는 요청하지 않음', async () => {
+        const all = '/api/songs/42/raters/rating-only?size=10'
+        mockReviewPages(() => page([pageReview(31, '전체 첫 리뷰')], true), {
+            '/api/songs/42/ratings': { data: { ...SPLIT_RATINGS['/api/songs/42/ratings'].data, writtenReviewCount: 17 } },
+            [all]: { data: { ...NO_RATERS, lead: rater(7, '밤편지'), totalCount: 8, content: [rater(7, '밤편지')] } },
+        })
+        const { events } = renderSong()
+
+        const more = await screen.findByRole('button', { name: '인기 리뷰 모두 보기' })
+        expect(api.get.mock.calls.some(([url]) => url.includes('/raters/rating-only'))).toBe(false)
+        await events.click(more)
+        expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: '밤편지님 외 7명이 별점만 남겼습니다' })).toBeInTheDocument()
+        expect(api.get.mock.calls.filter(([url]) => url === all)).toHaveLength(1)
     })
 
     it('첫 페이지를 보여 주고, 더 보기를 누르면 불러오는 동안 표시한 뒤 다음 페이지를 이어 붙임', async () => {
@@ -754,14 +776,17 @@ describe('SongDetailPage 별점 필터', () => {
                     : page([pageReview(50, '4점 둘째 리뷰')], true)
             }
             return page([pageReview(31, '전체 첫 리뷰')], true)
-        }, SPLIT_RATINGS)
+        }, {
+            '/api/songs/42/ratings': { data: { ...SPLIT_RATINGS['/api/songs/42/ratings'].data, writtenReviewCount: 17 } },
+            '/api/songs/42/raters/rating-only?rating=4&size=10': { data: { ...NO_RATERS, lead: rater(7, '밤편지'), totalCount: 8, content: [rater(7, '밤편지')] } },
+        })
         const { events } = renderSong()
 
         await screen.findByRole('heading', { level: 1, name: 'Yellow' })
         await events.click(await screen.findByRole('button', { name: '4점 10명' }))
 
         expect(await screen.findByText('4점 첫 리뷰')).toBeInTheDocument()
-        expect(screen.getByText('4점을 준 사람은 10명입니다.')).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: '밤편지님 외 7명이 별점만 남겼습니다' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '곡 정보 보기' })).toBeInTheDocument()
         expect(screen.queryByText('전체 첫 리뷰')).not.toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '더 보기' }))
@@ -770,7 +795,7 @@ describe('SongDetailPage 별점 필터', () => {
 
         await events.click(screen.getByRole('button', { name: '4점 필터 해제' }))
         expect(await screen.findByText('전체 첫 리뷰')).toBeInTheDocument()
-        expect(screen.queryByText(/준 사람은/)).toBeNull()
+        expect(screen.queryByText(/별점만 남겼습니다/)).toBeNull()
         expect(screen.queryByText('4점 첫 리뷰')).not.toBeInTheDocument()
         expect(screen.queryByText('4점 둘째 리뷰')).not.toBeInTheDocument()
         // 첫 화면의 인기 리뷰는 별도 조회라 필터와 무관하게 처음 한 번만
@@ -789,20 +814,9 @@ describe('SongDetailPage 별점 필터', () => {
 
         await events.click(topCard().getByRole('button', { name: '3점 15명' }))
         expect(await screen.findByText('3 별점 리뷰')).toBeInTheDocument()
-        expect(screen.getByText('3점을 준 사람은 15명입니다.')).toBeInTheDocument()
         await events.click(topCard().getByRole('button', { name: '3점 15명' }))
         expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
         expect(getLocation().search).toBe('?tab=reviews')
-    })
-
-    it('글 리뷰가 없으면 리뷰 화면의 막대도 누를 수 없음', async () => {
-        mockReviewPages(() => page([], true), {
-            '/api/songs/42/ratings': { data: { reviewCount: 2, writtenReviewCount: 0, averageRating: 4, distribution: [{ rating: 4, count: 2 }] } },
-        })
-        renderSong({ route: '/songs/1001?tab=reviews' })
-
-        expect(await screen.findAllByRole('listitem', { name: '4점 2명' })).toHaveLength(2)
-        expect(screen.queryByRole('button', { name: '4점 2명' })).toBeNull()
     })
 
     it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {

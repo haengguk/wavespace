@@ -32,6 +32,7 @@ function mockApi(overrides = {}) {
         '/concerts': { data: [] },
         '/ratings': { data: { reviewCount: 2, averageRating: 4, distribution, myReview: null } },
         '/reviews': { data: { content: [], last: true } },
+        '/raters/rating-only': { data: { lead: null, totalCount: 0, withdrawnCount: 0, content: [], page: 0, size: 10, last: true } },
         '/status': { data: { listenLater: false } },
         '/api/users/me/lists': { data: [] },
         '/lists': { data: [] },
@@ -946,12 +947,25 @@ describe('ArtistPage 홈 구성', () => {
             expect(getLocation().pathname).toBe('/songs')
         })
 
-        it('글 리뷰가 없으면 막대는 수치만 보이고 누를 수 없음', async () => {
-            mockFiltered({ '/ratings': { data: { reviewCount: 2, writtenReviewCount: 0, averageRating: 4, distribution, myReview: null } } })
-            renderArtist('필터 셋')
+        it('글 리뷰가 없어도 막대를 누르면 별점만 남긴 사람이 바로 보임', async () => {
+            const person = (id, username) => ({ id, username, avatarPath: null, operator: false, rating: 4, ratedAt: '2026-12-01T10:00:00' })
+            mockApi({
+                ...FULL,
+                '/ratings': { data: { reviewCount: 2, writtenReviewCount: 0, averageRating: 4, distribution, myReview: null } },
+                '/reviews': { data: { content: [], last: true } },
+                '/raters/rating-only': { data: { lead: person(7, '밤편지'), totalCount: 2, withdrawnCount: 0, content: [person(7, '밤편지'), person(8, 'listener')], page: 0, size: 10, last: true } },
+            })
+            const { events, getLocation } = renderArtist('필터 셋', { route: `/artists/${encodeURIComponent('필터 셋')}?id=123` })
 
-            expect(await screen.findByRole('listitem', { name: '4점 2명' })).toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: '4점 2명' })).toBeNull()
+            await headActions()
+            const bar = await sideBar('4점 2명')
+            // 홈에서는 쓰지 않으므로 리뷰 탭을 열 때 요청
+            expect(getCalls('/raters/rating-only')).toEqual([])
+            await events.click(bar)
+            expect(getLocation().search).toBe('?id=123&tab=reviews&rating=4')
+            expect(await inPanel().findByRole('heading', { name: '별점만 남긴 사람 2' })).toBeInTheDocument()
+            expect(getCalls('/raters/rating-only').at(-1)[0])
+                .toBe(`/api/artists/${encodeURIComponent('필터 셋')}/raters/rating-only?artistId=123&rating=4&size=10`)
         })
     })
 })
