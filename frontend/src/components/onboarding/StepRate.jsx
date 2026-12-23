@@ -227,6 +227,12 @@ export default function StepRate({ me, ratings }) {
             {!searching && genreKey && (
                 <p className="mt-3 text-sm text-mb-text-2">고른 장르의 인기 곡부터 보여 드립니다.</p>
             )}
+            {/* 마우스는 반쪽을 바로 누르므로 손가락으로 쓰는 기기에만 */}
+            {(listState === 'loading' || items.length > 0) && (
+                <p className={`hidden text-sm text-mb-text-2 [@media(pointer:coarse)]:block ${!searching && genreKey ? 'mt-1' : 'mt-3'}`}>
+                    별을 옆으로 밀면 0.5점 단위로 고를 수 있습니다.
+                </p>
+            )}
 
             {ratings.state === 'error' && (
                 <ErrorNotice className="mt-3">이전에 남긴 평가를 불러오지 못했습니다. 이미 평가한 곡은 별이 비어 보일 수 있습니다.</ErrorNotice>

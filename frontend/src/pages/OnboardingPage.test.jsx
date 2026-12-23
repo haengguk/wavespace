@@ -133,7 +133,7 @@ describe('OnboardingPage 건너뛰기와 다음', () => {
 
         const stars = await screen.findByRole('radiogroup', { name: '밤편지 별점' })
         expect(skipButton()).toBeInTheDocument()
-        await events.click(within(stars).getAllByRole('radio')[3])
+        await events.click(within(stars).getByRole('radio', { name: '4점' }))
         await waitFor(() => expect(nextButton()).toBeInTheDocument())
         await events.click(nextButton())
 
@@ -319,11 +319,11 @@ describe('OnboardingPage 스테이지', () => {
         expect(stageColor()).toBe(liftTone(TONES.pop).cover)
         expect(screen.getByText('0 / 3곡 평가됨')).toBeInTheDocument()
 
-        await events.click(within(await screen.findByRole('radiogroup', { name: '밤편지 별점' })).getAllByRole('radio')[3])
+        await events.click(within(await screen.findByRole('radiogroup', { name: '밤편지 별점' })).getByRole('radio', { name: '4점' }))
         await expectColor(TONES.song)
         expect(within(screen.getByRole('list', { name: '최근 평가한 곡' })).getByText('밤편지')).toBeInTheDocument()
         // 무채색 커버 곡을 평가해도 이전 색 유지
-        await events.click(within(screen.getByRole('radiogroup', { name: '무채색 곡 별점' })).getAllByRole('radio')[4])
+        await events.click(within(screen.getByRole('radiogroup', { name: '무채색 곡 별점' })).getByRole('radio', { name: '5점' }))
         expect(await screen.findByText('2 / 3곡 평가됨')).toBeInTheDocument()
         expect(stageColor()).toBe(liftTone(TONES.song).cover)
         await events.click(screen.getByRole('button', { name: '다음' }))

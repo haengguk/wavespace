@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Star, X } from 'lucide-react'
 import { formatRating } from '../../utils/rating'
 import { CoverArt, CoverPlay, ErrorNotice, RatingInput } from '../ui'
@@ -9,6 +9,9 @@ export default function OnboardingRateCard({ item, entry, preview, starSize = 28
     const cover = item.imageUrl?.replace('100x100', '300x300')
     const coverButtonRef = useRef(null)
     const clearingRef = useRef(false)
+    const [draft, setDraft] = useState(null)
+    // 저장하는 동안 고른 별 유지. 실패하면 이전 별점으로 되돌림
+    const [sent, setSent] = useState(null)
 
     // 지우기가 끝나면 단추가 사라지므로 초점을 같은 카드의 표지 단추로 이동
     useEffect(() => {
@@ -16,6 +19,12 @@ export default function OnboardingRateCard({ item, entry, preview, starSize = 28
         clearingRef.current = false
         coverButtonRef.current?.focus()
     }, [rating])
+
+    const rate = async (next) => {
+        setSent(next)
+        await onRate(next)
+        setSent(null)
+    }
 
     const clear = () => {
         if (busy) return
@@ -51,17 +60,25 @@ export default function OnboardingRateCard({ item, entry, preview, starSize = 28
             <p className="mt-2 truncate text-title font-semibold text-mb-text">{item.title}</p>
             <p className="truncate text-sm text-mb-text-2">{item.artist}</p>
             <RatingInput
-                value={rating}
+                value={sent ?? rating}
                 size={starSize}
-                half={false}
-                disabled={busy}
+                compact
+                confirmKeys
+                busy={busy}
                 label={`${item.title} 별점`}
-                onChange={onRate}
+                onDraftChange={setDraft}
+                onChange={rate}
                 className="mt-1"
             />
             {/* 별이 상태를 보여 주므로 안내 글자 없이 지우기만. 줄 높이는 비워 둬 카드 높이가 흔들리지 않게 */}
             <div className="mt-0.5 flex h-8 items-center">
-                {rating > 0 && (
+                <span role="status" className="sr-only">
+                    {draft !== null ? '아직 저장하지 않았습니다. Enter로 저장하고 Esc로 취소합니다.' : ''}
+                </span>
+                {draft !== null && (
+                    <span aria-hidden="true" className="truncate text-sm font-semibold text-mb-text">{formatRating(draft)}점 · Enter로 저장</span>
+                )}
+                {draft === null && rating > 0 && (
                     // 처리 중에도 disabled 대신 aria-disabled. 표지 밖 아래 줄로 분리해 오터치 방지
                     <button
                         type="button"

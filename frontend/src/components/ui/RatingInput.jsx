@@ -5,7 +5,7 @@ import { formatRating } from '../../utils/rating'
 
 const FILL_STEP_MS = 25
 const MIN_SLOT = 48
-const MIN_WHOLE_SLOT = 24
+const MIN_COMPACT_SLOT = 24
 const SLOT_HEIGHT = 44
 const SCRUB_THRESHOLD = 6
 // 마우스는 올리면 미리보기가 되므로 밀어서 고르기는 손가락과 펜만
@@ -17,7 +17,7 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 // showScore: 별 아래에 점수 문구를 두고 값이 바뀔 때 숫자 드럼으로 굴림
 // renderScore(shown): 점수 자리를 쓰는 쪽에서 그림. 올리거나 미는 동안의 미리보기 값도 받아 별과 숫자가 함께 바뀜. 배치는 className이 정함
-// half=false: 폭이 좁은 카드용으로 별 하나가 라디오 하나인 정수 입력. 표시는 반 별도 그대로
+// compact: 반쪽이 손가락으로 누르기에 좁은 카드용. 마우스는 반쪽을 그대로 누르고, 손가락과 펜은 톡 누르면 1점 단위, 밀면 0.5점 단위
 // 손가락이나 펜으로 좌우로 밀면 반별(0.5점)씩 미리보기, 떼면 확정
 // confirmKeys: 고르는 즉시 저장하는 곳용. 방향키는 미리보기만 바꾸고 Enter·Space 또는 초점이 나갈 때 onChange 한 번, Esc는 취소.
 //   onDraftChange로 미리보기 값(없으면 null) 전달. commitOnBlur=false면 초점이 나갈 때 저장 없이 취소
@@ -34,7 +34,7 @@ export default function RatingInput({
     label = '별점',
     showScore = false,
     renderScore,
-    half = true,
+    compact = false,
     emptyClassName = 'fill-transparent text-mb-text-2',
     className = '',
     'aria-invalid': ariaInvalid,
@@ -47,12 +47,13 @@ export default function RatingInput({
     const groupRef = useRef(null)
     const scrubRef = useRef({ active: false, moved: false, startX: 0, startY: 0, rating: 0 })
     const suppressChangeRef = useRef(false)
+    const pressRef = useRef(null)
     const [draft, setDraft] = useState(null)
     const locked = disabled || busy
     const picked = draft ?? value
     const shown = scrub?.rating || hovered || picked
-    // 반쪽 하나, 정수 입력이면 별 하나가 최소 24×44px이 되도록 별 칸 너비 확보
-    const slot = Math.max(size + 4, half ? MIN_SLOT : MIN_WHOLE_SLOT)
+    // 반쪽 하나, compact면 별 하나가 최소 24×44px이 되도록 별 칸 너비 확보
+    const slot = Math.max(size + 4, compact ? MIN_COMPACT_SLOT : MIN_SLOT)
     const slotHeight = Math.max(size, SLOT_HEIGHT)
 
     const changeDraft = (next) => {
@@ -113,9 +114,7 @@ export default function RatingInput({
         const rect = groupRef.current?.getBoundingClientRect()
         if (!rect || rect.width <= 0) return null
         const ratio = clamp((clientX - rect.left) / rect.width, 0, 1)
-        const steps = half ? 10 : 5
-        const minRating = half ? 0.5 : 1
-        const rating = clamp(Math.ceil(ratio * steps) / (half ? 2 : 1), minRating, 5)
+        const rating = clamp(Math.ceil(ratio * 10) / 2, 0.5, 5)
         const pct = clamp(ratio * 100, 8, 92)
         return { rating, pct }
     }
@@ -123,9 +122,12 @@ export default function RatingInput({
     const handlePointerDown = (event) => {
         // 누르는 순간 초점이 먼저 빠져 미리보기와 누른 값이 두 번 저장되는 일 방지
         if (draft !== null) changeDraft(null)
+        pressRef.current = null
         if (locked || !SCRUB_POINTERS.includes(event.pointerType)) return
+        if (compact) pressRef.current = { moved: false }
         const measured = measurePointer(event.clientX)
         if (!measured) return
+        if (compact) measured.rating = Math.ceil(measured.rating)
         scrubRef.current = {
             active: true,
             moved: false,
@@ -149,6 +151,7 @@ export default function RatingInput({
             }
             if (dx >= SCRUB_THRESHOLD) {
                 state.moved = true
+                if (pressRef.current) pressRef.current.moved = true
                 event.currentTarget.setPointerCapture?.(event.pointerId)
             }
         }
@@ -174,6 +177,15 @@ export default function RatingInput({
             window.setTimeout(() => { suppressChangeRef.current = false }, 0)
             select(committed)
         }
+    }
+
+    // 별의 왼쪽 반쪽을 톡 눌러도 별 하나로 저장. 라디오를 직접 누르는 낭독기와 키보드는 반 별 그대로
+    const handleTap = (event, whole) => {
+        const press = pressRef.current
+        if (!press || event.target !== event.currentTarget) return
+        event.preventDefault()
+        pressRef.current = null
+        if (!press.moved && whole !== value) select(whole)
     }
 
     const group = (
@@ -219,11 +231,12 @@ export default function RatingInput({
                             style={{ width: size, height: size }}
                         />
                     </span>
-                    {(half ? [n - 0.5, n] : [n]).map((rating, index) => (
+                    {[n - 0.5, n].map((rating, index) => (
                         <label
                             key={rating}
                             onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(rating) }}
-                            className={`absolute inset-y-0 ${half ? `w-1/2 ${index === 0 ? 'left-0' : 'right-0'}` : 'inset-x-0'} ${locked ? 'cursor-wait' : 'cursor-pointer'}`}
+                            onClick={compact ? (event) => handleTap(event, n) : undefined}
+                            className={`absolute inset-y-0 w-1/2 ${index === 0 ? 'left-0' : 'right-0'} ${locked ? 'cursor-wait' : 'cursor-pointer'}`}
                         >
                             <input
                                 type="radio"

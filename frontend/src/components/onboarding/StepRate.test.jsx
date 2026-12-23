@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { PlayerContext } from '../../context/playerState'
@@ -77,6 +77,59 @@ describe('StepRate 별 크기', () => {
     })
 })
 
+describe('StepRate 별점 저장', () => {
+    const starsOf = async (title) => within(await screen.findByRole('radiogroup', { name: `${title} 별점` }))
+
+    beforeEach(() => {
+        api.post.mockReset()
+        answer()
+    })
+
+    it('카드에서 반 별을 누르면 0.5점 단위로 저장하고, 저장하는 동안에도 고른 별 유지', async () => {
+        let finish
+        api.post.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+        const { events } = renderStep()
+        const stars = await starsOf('곡 1')
+
+        await events.click(stars.getByRole('radio', { name: '3.5점' }))
+        expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ itunesTrackId: 1, rating: 3.5 }))
+        expect(stars.getByRole('radio', { name: '3.5점' })).toBeChecked()
+        expect(screen.queryByRole('button', { name: '곡 1 평가 지우기' })).toBeNull()
+
+        await act(async () => finish({ data: { id: 9, rating: 3.5 } }))
+        expect(await screen.findByRole('button', { name: '곡 1 평가 지우기' })).toBeInTheDocument()
+        expect(stars.getByRole('radio', { name: '3.5점' })).toBeChecked()
+    })
+
+    it('저장에 실패하면 고른 별을 지우고 알림', async () => {
+        api.post.mockRejectedValue(new Error('network'))
+        const { events } = renderStep()
+        const stars = await starsOf('곡 1')
+
+        await events.click(stars.getByRole('radio', { name: '3.5점' }))
+
+        expect(await screen.findByText('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument()
+        await waitFor(() => stars.getAllByRole('radio').forEach((radio) => expect(radio).not.toBeChecked()))
+    })
+
+    it('방향키로 고르는 동안에는 저장하지 않고 Enter에서 한 번만 저장', async () => {
+        api.post.mockResolvedValue({ data: { id: 9, rating: 1.5 } })
+        const { events } = renderStep()
+        const stars = await starsOf('곡 1')
+
+        act(() => stars.getByRole('radio', { name: '0.5점' }).focus())
+        await events.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+        expect(screen.getByText('1.5점 · Enter로 저장')).toBeInTheDocument()
+        expect(api.post).not.toHaveBeenCalled()
+
+        await events.keyboard('{Enter}')
+        expect(await screen.findByRole('button', { name: '곡 1 평가 지우기' })).toBeInTheDocument()
+        expect(api.post).toHaveBeenCalledTimes(1)
+        expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ rating: 1.5 }))
+        expect(screen.queryByText('1.5점 · Enter로 저장')).toBeNull()
+    })
+})
+
 describe('StepRate 미리듣기', () => {
     it('재생 단추는 평가 창을 여는 커버 단추 안이 아니라 형제이고, 누르면 들을 수 있는 곡만 이어 재생', async () => {
         answer({ pages: [{ content: [song(1), song(2), song(3)], last: true }], missing: [2] })
@@ -131,6 +184,18 @@ describe('StepRate 미리듣기', () => {
 })
 
 describe('StepRate 안내', () => {
+    it('곡이 있을 때만 별을 밀어 고르는 방법을 알림', async () => {
+        const guide = '별을 옆으로 밀면 0.5점 단위로 고를 수 있습니다.'
+        answer()
+        const { events } = renderStep()
+        await screen.findByText('곡 1')
+        expect(screen.getByText(guide)).toBeInTheDocument()
+
+        await events.type(screen.getByRole('searchbox', { name: '곡 검색' }), 'find')
+        await screen.findByText('‘find’ 결과가 없습니다')
+        expect(screen.queryByText(guide)).toBeNull()
+    })
+
     it('고른 장르가 있을 때만, 검색하기 전까지 그 장르 곡부터 보인다고 알림', async () => {
         answer()
         const { events } = renderStep({ genres: ['POP'] })
