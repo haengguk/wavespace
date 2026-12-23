@@ -35,6 +35,10 @@ public class ArtistCandidateRepository {
     public record DueCandidate(long id, long itunesArtistId, String name, boolean domestic, String musicbrainzId) {
     }
 
+    // 비슷한 아티스트 목록에 이름만 있는 팀
+    public record UnlinkedName(String musicbrainzId, String name) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public ArtistCandidateRepository(NamedParameterJdbcTemplate jdbc) {
@@ -54,6 +58,24 @@ public class ArtistCandidateRepository {
                 INSERT INTO artist_candidate_sources (source, checked_at) VALUES (:source, :checkedAt)
                 ON CONFLICT (source) DO UPDATE SET checked_at = EXCLUDED.checked_at
                 """, new MapSqlParameterSource("source", source).addValue("checkedAt", Timestamp.valueOf(checkedAt)));
+    }
+
+    // 비슷한 아티스트로 나왔지만 우리에게 없는 팀. 여러 아티스트의 목록에 나온 순.
+    // 같은 MBID의 후보나 아티스트가 이미 있으면 다시 물어도 새로 알 것이 없어 제외
+    public List<UnlinkedName> findUnlinkedNames(int minMentions, int limit) {
+        return jdbc.query("""
+                SELECT link.similar_mbid, MIN(link.similar_name) AS name
+                FROM artist_similars link
+                WHERE link.similar_artist_id IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM artist_candidates candidate
+                                  WHERE candidate.musicbrainz_id = link.similar_mbid)
+                  AND NOT EXISTS (SELECT 1 FROM artists artist WHERE artist.musicbrainz_id = link.similar_mbid)
+                GROUP BY link.similar_mbid
+                HAVING COUNT(*) >= :minMentions
+                ORDER BY COUNT(*) DESC, link.similar_mbid
+                LIMIT :limit
+                """, new MapSqlParameterSource("minMentions", minMentions).addValue("limit", limit),
+                (rs, row) -> new UnlinkedName(rs.getString("similar_mbid"), rs.getString("name")));
     }
 
     // 이미 등록된 아티스트와 아는 후보는 넣지 않음. 반환값은 새로 넣은 후보 수

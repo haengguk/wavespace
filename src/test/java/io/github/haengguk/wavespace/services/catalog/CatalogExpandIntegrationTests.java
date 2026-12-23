@@ -20,6 +20,7 @@ import io.github.haengguk.wavespace.services.ItunesClient;
 import io.github.haengguk.wavespace.services.catalog.AppleGenreFeedClient.FeedArtist;
 import io.github.haengguk.wavespace.services.catalog.CatalogExpandService.ExpandResult;
 import io.github.haengguk.wavespace.services.catalog.ListenBrainzClient.SimilarArtist;
+import io.github.haengguk.wavespace.services.catalog.WikidataQueryClient.AppleArtist;
 import io.github.haengguk.wavespace.services.catalog.WikidataQueryClient.KoreanArtist;
 import io.github.haengguk.wavespace.services.jobs.JobOutcome;
 import io.github.haengguk.wavespace.services.jobs.JobOutcomes;
@@ -743,6 +744,26 @@ class CatalogExpandIntegrationTests {
     }
 
     @Test
+    void 상한에_이르러도_이름만_있던_등록된_아티스트를_찾아_같은_실행에서_연결을_잇는다() {
+        String mbid = UUID.randomUUID().toString();
+        List<Long> owners = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            owners.add(artist(i, UUID.randomUUID().toString(), "FOUND"));
+            similar(owners.get(i - 1), 1, mbid);
+        }
+        registrar.registerArtist(4L, "비슷한 가수");
+        when(wikidataClient.findAppleArtists(any())).thenReturn(Map.of(mbid, new AppleArtist(4, false)));
+
+        // 유사 목록을 새로 받으면 이은 연결까지 바뀌므로 끔
+        ExpandResult result = service("max-artists=3", "similar-per-run=0").expand();
+
+        assertThat(result.full()).isTrue();
+        assertThat(result.linksFilled()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM artist_similars link JOIN artists artist "
+                + "ON artist.id = link.similar_artist_id WHERE artist.itunes_artist_id = 4", Long.class)).isEqualTo(3);
+    }
+
+    @Test
     void 예전에_모은_대표곡에서도_장르_이름이_하나로_정해지는_하위_장르를_채운다() {
         defaultStore.put(1L, List.of(track(1, "인디", "한국 인디"), track(1, "펑크", "펑크"), track(1, "OST", "Soundtrack"),
                 track(1, "록", "Korean Rock")));
@@ -766,10 +787,12 @@ class CatalogExpandIntegrationTests {
                 .forEach(pair -> values.put("app.catalog.expand." + pair[0], pair[1]));
         CatalogExpandProperties properties = new Binder(new MapConfigurationPropertySource(values))
                 .bindOrCreate("app.catalog.expand", CatalogExpandProperties.class);
+        SimilarNameResolver nameResolver = new SimilarNameResolver(wikidataClient, candidateRepository,
+                candidateWriter, wikimediaCaller, wikimediaProperties, properties, clock);
         ArtistCandidateCollector collector = new ArtistCandidateCollector(feedClient, wikidataClient,
-                candidateRepository, candidateWriter, itunesCaller, wikimediaCaller, wikimediaProperties, properties,
+                new PickedArtists(List.of()), candidateRepository, candidateWriter, itunesCaller, wikimediaCaller, wikimediaProperties, properties,
                 clock);
-        return new CatalogExpandService(collector, candidateRepository, candidateWriter, screening, trackLookup,
+        return new CatalogExpandService(nameResolver, collector, candidateRepository, candidateWriter, screening, trackLookup,
                 trackWriter, labelCollector, similarSync, artistRepository, pool, digCandidateRepository,
                 digProperties, properties, clock);
     }

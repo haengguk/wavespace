@@ -29,6 +29,8 @@ public record CatalogExpandProperties(
         @DefaultValue("30") int feedsPerRun,
         // 대표곡을 모은 아티스트가 이 수에 이르면 후보와 대표곡을 더 모으지 않음
         @DefaultValue("4200") int maxArtists,
+        // 비슷한 아티스트 목록 몇 곳에 이름이 나와야 후보로 찾아볼지. 0이면 끔
+        @DefaultValue("3") int similarMinMentions,
         // J-Pop 다음으로 한 명씩 번갈아 먼저 모을 선호 장르. 비우면 끔
         @DefaultValue({"JAZZ", "ELECTRONIC", "ROCK", "POP"}) List<PreferredGenre> boostedGenres,
         // 이름·장르로 거르지 않을 iTunes 아티스트 ID. 이름이 잡음과 같은 실제 아티스트용
@@ -47,6 +49,7 @@ public record CatalogExpandProperties(
         require(similarPerRun >= 0, "similar-per-run은 0 이상이어야 합니다.");
         require(maxArtists >= 1 && maxArtists <= MAX_ARTISTS_LIMIT,
                 "max-artists는 1~" + MAX_ARTISTS_LIMIT + "이어야 합니다.");
+        require(similarMinMentions >= 0, "similar-min-mentions는 0 이상이어야 합니다.");
         require(feedsPerRun >= 0, "feeds-per-run은 0 이상이어야 합니다.");
         require(allowedArtistIds.stream().allMatch(id -> id > 0), "allowed-artist-ids는 양수여야 합니다.");
         allowedArtistIds = List.copyOf(allowedArtistIds);

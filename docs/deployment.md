@@ -155,7 +155,7 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `APP_CATALOG_SYNC_REVALIDATE_MAX_CALLS`, `APP_CATALOG_SYNC_REVALIDATE_BATCH_SIZE` | 기본 `10`, `200`. 곡 재검증의 하루 iTunes 호출 수와 호출 하나에 묶는 곡 수(1~200). 호출 수가 1이면 사라진 곡을 확정하지 못하고 0이면 재검증을 끈다 |
 | `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
 | `APP_CATALOG_EXPAND_ENABLED` | `true`. 곡 풀 확장(02:00). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
-| `APP_CATALOG_EXPAND_*` | 곡 풀 확장의 시각·실행당 수·상한 9개. 비우면 기본값. 문제가 생긴 단계만 끄려면 `ARTISTS_PER_RUN`(대표곡), `SIMILAR_PER_RUN`(유사 연결), `FEEDS_PER_RUN`(장르 피드)을 0으로 둔다 |
+| `APP_CATALOG_EXPAND_*` | 곡 풀 확장의 시각·실행당 수·상한 10개. 비우면 기본값. 문제가 생긴 단계만 끄려면 `ARTISTS_PER_RUN`(대표곡), `SIMILAR_PER_RUN`(유사 연결), `FEEDS_PER_RUN`(장르 피드), `SIMILAR_MIN_MENTIONS`(이름만 있는 팀 찾기)를 0으로 둔다 |
 | `APP_DIG_SESSION_*` | 디깅 카드 구성 3개. 비우면 기본값. `SIMILAR_LINK_LIMIT=10`은 비슷한 아티스트를 10명까지만, `DOMESTIC_CARDS=0`은 국내 몫, `SUBGENRE_ENABLED=false`는 하위 장르 카드만 끈다 |
 | `APP_DIG_POOL_BACKGROUND_INTERVAL`, `APP_DIG_POOL_BACKGROUND_CAPACITY` | 기본 `6s`, `20`. 높은 평가·디깅 담기 직후 수집의 iTunes 호출 간격과 대기 상한. 검색·미리듣기가 429로 자주 막힐 때만 간격을 늘린다 |
 | `APP_DIG_PREFERENCE_*` | 디깅 담기·넘기기를 다음 판에 반영하는 설정 8개. 비우면 기본값. `SAVED_SEEDS=0`은 담기 반영, `SKIP_REST_COUNT=0`은 쉬기, `COLLECT_ON_SAVE=false`는 담기 직후 수집만 끈다 |
@@ -196,11 +196,13 @@ Compose가 고정하는 값(`.env.prod`에 넣어도 무시된다):
 신보 수집(`APP_CATALOG_RELEASES_*`)은 발매일이 빈 앨범 채우기(최대 10회) → 앨범 차트의 최근 발매 lookup →
 최근 180일 리뷰가 있거나 차트에 든 아티스트 순회(실행당 120명, 호출 하나에 10명, 같은 아티스트 3일 간격) 순으로 돈다.
 발매일이 최근 60일이고 미래가 아닌 앨범만 저장하며, 하루 iTunes 호출은 30회 안팎이다.
-곡 풀 확장(`CATALOG_EXPAND`, 매일 02:00, `APP_CATALOG_EXPAND_*`)은 빈 유사 연결 채우기(DB만) → 하위 장르 인기곡 피드 30개와 위키데이터(30일에 한 번)에서 후보 찾기 →
+곡 풀 확장(`CATALOG_EXPAND`, 매일 02:00, `APP_CATALOG_EXPAND_*`)은 비슷한 아티스트 목록에 이름만 있는 팀 찾기(위키데이터, 30일에 한 번) →
+빈 유사 연결 채우기(DB만) → 저장소의 명단, 하위 장르 인기곡 피드 30개, 위키데이터의 한국 아티스트(30일에 한 번)에서 후보 찾기 →
 최대 300명(국내 90명)의 대표곡과 레이블 → 최대 100명의 비슷한 아티스트(ListenBrainz) 순으로 돈다.
 iTunes 호출은 실행당 90~150회이고 3초 간격이라 10~30분 걸린다. 03:00 백업 전에 끝나도록 02:50이나 시작한 지 50분 중 먼저 오는 쪽에서 새 조회를 멈추고,
 남은 아티스트는 다음 실행이 이어 간다. 시간 때문에 멈춘 실행은 성공이고 조회가 실패한 실행만 부분 성공으로 남는다.
-대표곡을 모은 아티스트가 4,200명(`APP_CATALOG_EXPAND_MAX_ARTISTS`)이 되면 더 모으지 않는다.
+대표곡을 모은 아티스트가 4,200명(`APP_CATALOG_EXPAND_MAX_ARTISTS`)이 되면 더 모으지 않는다. 이름만 있는 팀 찾기와 유사 연결은 그 뒤에도 돈다.
+직접 고른 명단은 `src/main/resources/catalog/picked-artists.csv`다. 동명이인이 많아 iTunes 아티스트 ID로 적고, 줄의 형식이 다르거나 ID가 겹치면 서버가 시작하지 않는다.
 대상은 아직 조회한 적 없는 J-Pop 후보, 재즈·일렉트로닉·록·팝(`APP_CATALOG_EXPAND_BOOSTED_GENRES`) 후보를 한 명씩 번갈아 고른 것 순서이고,
 남은 자리를 국내와 해외로 나눈다. 순서를 정하지 않으면 장르 목록의 뒤쪽이 상한에 걸려 통째로 빠진다.
 처음 배포한 뒤에는 관리자 작업 화면에서 30분 간격으로 10번쯤 실행해 채운다. 도는 동안 음악 검색이 같은 iTunes 한도를 나눠 쓰고,

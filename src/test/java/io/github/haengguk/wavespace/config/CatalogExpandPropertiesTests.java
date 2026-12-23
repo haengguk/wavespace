@@ -32,6 +32,7 @@ class CatalogExpandPropertiesTests {
         assertThat(properties.domesticPerRun()).isEqualTo(90);
         assertThat(properties.similarPerRun()).isEqualTo(100);
         assertThat(properties.maxArtists()).isEqualTo(4200);
+        assertThat(properties.similarMinMentions()).isEqualTo(3);
         assertThat(properties.boostedGenres()).containsExactly(PreferredGenre.JAZZ, PreferredGenre.ELECTRONIC,
                 PreferredGenre.ROCK, PreferredGenre.POP);
         assertThat(bind(Map.of("boosted-genres", "")).boostedGenres()).isEmpty();
@@ -47,7 +48,7 @@ class CatalogExpandPropertiesTests {
     @ParameterizedTest
     @CsvSource({"feeds-per-run,-1", "allowed-artist-ids,0", "cron,매일", "max-duration,0s", "max-duration,-5m",
             "artists-per-run,-1", "domestic-per-run,-1", "domestic-per-run,301", "similar-per-run,-1",
-            "max-artists,0", "max-artists,10001"})
+            "max-artists,0", "max-artists,10001", "similar-min-mentions,-1"})
     void 잘못된_값이면_시작하지_않는다(String name, String value) {
         assertThatThrownBy(() -> bind(Map.of(name, value))).rootCause().hasMessageContaining(name);
     }

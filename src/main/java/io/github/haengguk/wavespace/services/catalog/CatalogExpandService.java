@@ -38,7 +38,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-// 새벽 곡 풀 확장. 빈 유사 연결 채우기 → 후보 모으기 → 대표곡·레이블 → 유사 연결 순서이고 단계끼리는 서로의 실패와 관계없이 진행.
+// 새벽 곡 풀 확장. 이름만 있는 팀 찾기 → 빈 유사 연결 채우기 → 후보 모으기 → 대표곡·레이블 → 유사 연결 순서이고
+// 단계끼리는 서로의 실패와 관계없이 진행.
 // 남은 일은 후보의 대기 상태와 빈 확인 시각으로 남아 다음 실행이 이어 감
 @Slf4j
 @Service
@@ -84,6 +85,7 @@ public class CatalogExpandService {
     private record Target(long itunesArtistId, boolean domestic, Long artistId, DueCandidate candidate) {
     }
 
+    private final SimilarNameResolver nameResolver;
     private final ArtistCandidateCollector candidateCollector;
     private final ArtistCandidateRepository candidateRepository;
     private final ArtistCandidateWriter candidateWriter;
@@ -100,13 +102,14 @@ public class CatalogExpandService {
     private final Clock clock;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
-    public CatalogExpandService(ArtistCandidateCollector candidateCollector,
+    public CatalogExpandService(SimilarNameResolver nameResolver, ArtistCandidateCollector candidateCollector,
             ArtistCandidateRepository candidateRepository, ArtistCandidateWriter candidateWriter,
             CandidateScreening screening, ArtistTrackLookup trackLookup, ArtistDigTrackWriter trackWriter,
             ArtistLabelCollector labelCollector, ArtistSimilarSyncService similarSync,
             ArtistRepository artistRepository, DigPoolRepository poolRepository,
             DigCandidateRepository digCandidateRepository, DigSessionProperties digProperties,
             CatalogExpandProperties properties, Clock clock) {
+        this.nameResolver = nameResolver;
         this.candidateCollector = candidateCollector;
         this.candidateRepository = candidateRepository;
         this.candidateWriter = candidateWriter;
@@ -142,6 +145,8 @@ public class CatalogExpandService {
 
     private ExpandResult expandUntil(ExpandDeadline deadline) {
         Tally tally = new Tally();
+        // 등록된 아티스트의 MBID를 채우는 일은 곡을 늘리지 않으므로 모은 아티스트가 상한에 이르러도 진행
+        stage("이름만 있는 팀 찾기", tally, () -> resolveNames(deadline, tally));
         stage("빈 유사 연결 채우기", tally, () -> tally.linksFilled = poolRepository.fillSimilarLinks());
         stage("하위 장르 보충", tally, trackWriter::fillSongSubgenres);
         stage("새 아티스트 수집", tally, () -> collectArtists(deadline, tally));
@@ -169,6 +174,12 @@ public class CatalogExpandService {
         }
     }
 
+    private void resolveNames(ExpandDeadline deadline, Tally tally) {
+        SimilarNameResolver.Result names = nameResolver.resolve(deadline);
+        tally.candidatesAdded += names.added();
+        tally.interrupted |= names.interrupted();
+    }
+
     private void collectArtists(ExpandDeadline deadline, Tally tally) {
         int room = (int) Math.max(0, properties.maxArtists() - poolRepository.countCollectedArtists());
         if (room == 0) {
@@ -184,7 +195,7 @@ public class CatalogExpandService {
         ArtistCandidateCollector.Result candidates = candidateCollector.collect(deadline);
         tally.feedsRead = candidates.feedsRead();
         tally.feedsLeft = candidates.feedsLeft();
-        tally.candidatesAdded = candidates.added();
+        tally.candidatesAdded += candidates.added();
         tally.interrupted |= candidates.interrupted();
     }
 
@@ -266,7 +277,7 @@ public class CatalogExpandService {
     // 이미 고른 후보를 빼고도 limit명이 되도록 그만큼 더 읽음
     private List<Target> candidates(boolean domestic, int limit, Set<Long> chosen) {
         return candidateRepository.findDue(domestic, now().minus(TOO_FEW_SONGS_RECHECK),
-                        properties.allowedArtistIds(), limit + chosen.size()).stream()
+                        screening.allowedArtistIds(), limit + chosen.size()).stream()
                 .filter(candidate -> !chosen.contains(candidate.itunesArtistId()))
                 .limit(limit)
                 .map(CatalogExpandService::target)

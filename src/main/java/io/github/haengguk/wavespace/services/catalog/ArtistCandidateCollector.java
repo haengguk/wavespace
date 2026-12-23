@@ -24,7 +24,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
-// 자동으로 모을 아티스트 후보 수집. 하위 장르 인기곡 피드와 위키데이터의 한국 아티스트를 읽어 판단할 차례를 기다리게 함
+// 자동으로 모을 아티스트 후보 수집. 직접 고른 명단, 하위 장르 인기곡 피드, 위키데이터의 한국 아티스트를 읽어
+// 판단할 차례를 기다리게 함
 @Slf4j
 @Service
 public class ArtistCandidateCollector {
@@ -52,6 +53,7 @@ public class ArtistCandidateCollector {
 
     private final AppleGenreFeedClient feedClient;
     private final WikidataQueryClient wikidataClient;
+    private final PickedArtists pickedArtists;
     private final ArtistCandidateRepository repository;
     private final ArtistCandidateWriter writer;
     private final ThrottledCaller itunesCaller;
@@ -61,12 +63,13 @@ public class ArtistCandidateCollector {
     private final Clock clock;
 
     public ArtistCandidateCollector(AppleGenreFeedClient feedClient, WikidataQueryClient wikidataClient,
-            ArtistCandidateRepository repository, ArtistCandidateWriter writer,
+            PickedArtists pickedArtists, ArtistCandidateRepository repository, ArtistCandidateWriter writer,
             @Qualifier(CatalogConfig.ITUNES_BATCH_CALLER) ThrottledCaller itunesCaller,
             @Qualifier(CatalogConfig.WIKIMEDIA_CALLER) ThrottledCaller wikimediaCaller,
             WikimediaProperties wikimediaProperties, CatalogExpandProperties properties, Clock clock) {
         this.feedClient = feedClient;
         this.wikidataClient = wikidataClient;
+        this.pickedArtists = pickedArtists;
         this.repository = repository;
         this.writer = writer;
         this.itunesCaller = itunesCaller;
@@ -82,7 +85,7 @@ public class ArtistCandidateCollector {
         Map<String, LocalDateTime> checks = repository.findSourceChecks();
         List<Feed> due = dueFeeds(checks, properties.feedsPerRun());
         int read = 0;
-        int added = 0;
+        int added = writer.savePicked(pickedArtists.artists(), now());
         boolean interrupted = false;
         for (Feed feed : due) {
             if (!mayCall.getAsBoolean()) {

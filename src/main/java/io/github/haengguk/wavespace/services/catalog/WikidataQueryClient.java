@@ -4,19 +4,25 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.github.haengguk.wavespace.config.WikimediaProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 // 위키데이터 질의 서비스(SPARQL). 수백 명을 한 번에 찾는 질의가 5~7초 걸려 공용 응답 제한(5초)을 쓰지 않음.
 // HTTP 오류는 호출 제한 처리를 위해 감싸지 않고 그대로 던짐
@@ -39,6 +45,20 @@ public class WikidataQueryClient {
               OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en) = "en") }
             }
             """;
+
+    // MusicBrainz ID(P434)로 Apple Music 아티스트 ID를 찾음. 한국 항목이면 ?korea가 채워짐
+    private static final String ARTISTS_BY_MBID = """
+            SELECT DISTINCT ?mbid ?apple ?korea WHERE {
+              VALUES ?mbid { %s }
+              ?item wdt:P434 ?mbid ; wdt:P2850 ?apple .
+              OPTIONAL { ?item wdt:P27|wdt:P495 ?korea FILTER(?korea = wd:Q884) }
+            }
+            """;
+    // 질의 하나에 담는 MusicBrainz ID 수
+    static final int MAX_MBIDS = 200;
+
+    public record AppleArtist(long itunesArtistId, boolean korean) {
+    }
 
     // musicbrainzId는 하나로 정해지지 않으면 null
     public record KoreanArtist(long itunesArtistId, String name, String musicbrainzId) {
@@ -65,10 +85,7 @@ public class WikidataQueryClient {
                 .uri(QUERY_API + "?query={query}&format=json", KOREAN_ARTISTS)
                 .retrieve()
                 .body(JsonNode.class);
-        JsonNode rows = body == null ? null : body.path("results").path("bindings");
-        if (rows == null || !rows.isArray()) {
-            throw new IllegalStateException("위키데이터 질의 응답 형식이 다릅니다.");
-        }
+        JsonNode rows = rows(body);
         Map<Long, String> names = new LinkedHashMap<>();
         Map<Long, Set<String>> mbids = new LinkedHashMap<>();
         for (JsonNode row : rows) {
@@ -91,6 +108,54 @@ public class WikidataQueryClient {
             artists.add(new KoreanArtist(id, name, known.size() == 1 ? known.iterator().next() : null));
         });
         return List.copyOf(artists);
+    }
+
+    // MusicBrainz ID마다 Apple 아티스트. Apple ID가 여러 개면 어느 쪽인지 알 수 없어 뺌
+    public Map<String, AppleArtist> findAppleArtists(Collection<String> musicbrainzIds) {
+        if (musicbrainzIds.size() > MAX_MBIDS) {
+            throw new IllegalArgumentException("한 번에 물을 수 있는 MusicBrainz ID는 " + MAX_MBIDS + "개까지입니다.");
+        }
+        String values = musicbrainzIds.stream().filter(mbid -> mbid.matches(MBID_PATTERN))
+                .map(mbid -> '"' + mbid + '"')
+                .collect(Collectors.joining(" "));
+        if (values.isEmpty()) {
+            return Map.of();
+        }
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("query", ARTISTS_BY_MBID.formatted(values));
+        form.add("format", "json");
+        // 200개를 담으면 GET 주소로는 너무 길어 본문으로 보냄
+        JsonNode rows = rows(restClient.post()
+                .uri(QUERY_API)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(JsonNode.class));
+        Map<String, Set<String>> appleIds = new LinkedHashMap<>();
+        Set<String> korean = new HashSet<>();
+        for (JsonNode row : rows) {
+            String mbid = value(row, "mbid");
+            appleIds.computeIfAbsent(mbid, key -> new LinkedHashSet<>()).add(value(row, "apple"));
+            if (row.has("korea")) {
+                korean.add(mbid);
+            }
+        }
+        Map<String, AppleArtist> artists = new LinkedHashMap<>();
+        appleIds.forEach((mbid, ids) -> {
+            String appleId = ids.iterator().next();
+            if (ids.size() == 1 && appleId.matches(ITUNES_ID_PATTERN)) {
+                artists.put(mbid, new AppleArtist(Long.parseLong(appleId), korean.contains(mbid)));
+            }
+        });
+        return artists;
+    }
+
+    private static JsonNode rows(JsonNode body) {
+        JsonNode rows = body == null ? null : body.path("results").path("bindings");
+        if (rows == null || !rows.isArray()) {
+            throw new IllegalStateException("위키데이터 질의 응답 형식이 다릅니다.");
+        }
+        return rows;
     }
 
     private static String name(JsonNode row, String fallback) {

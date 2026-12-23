@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace;
 
+import io.github.haengguk.wavespace.models.ArtistCandidateOrigin;
 import io.github.haengguk.wavespace.models.DigSource;
 import io.github.haengguk.wavespace.models.Job;
 import org.flywaydb.core.Flyway;
@@ -16,7 +17,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-// V56이 기존 기록을 그대로 둔 채 후보·하위 장르 표와 새 근거 칸을 더하고, 정해진 값만 받는지 확인
+// V56과 V61이 기존 기록을 그대로 둔 채 후보·하위 장르 표와 새 근거 칸을 더하고, 정해진 값만 받는지 확인
 class CatalogExpansionMigrationTests {
 
     private static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:16-alpine");
@@ -109,6 +110,28 @@ class CatalogExpansionMigrationTests {
                     .hasMessageContaining("pk_artist_subgenres");
             assertThatCode(() -> jdbc.update("INSERT INTO artist_subgenres VALUES (956101, 1242, 'GUESS')"))
                     .hasMessageContaining("ck_artist_subgenres_origin");
+        }
+    }
+
+    @Test
+    void 후보_출처는_V61부터_직접_고른_명단과_이름만_있던_팀도_받고_기존_후보는_그대로_둔다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "60").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            jdbc.update(INSERT_CANDIDATE, 956201L, "GENRE_FEED");
+            assertThatCode(() -> jdbc.update(INSERT_CANDIDATE, 956202L, "PICKED"))
+                    .hasMessageContaining("ck_artist_candidates_origin");
+
+            flyway(postgres, "61").migrate();
+
+            assertThat(jdbc.queryForObject("SELECT origin FROM artist_candidates", String.class))
+                    .isEqualTo("GENRE_FEED");
+            for (ArtistCandidateOrigin origin : ArtistCandidateOrigin.values()) {
+                jdbc.update("UPDATE artist_candidates SET origin = ?", origin.name());
+            }
+            assertThatCode(() -> jdbc.update("UPDATE artist_candidates SET origin = 'KOPIS'"))
+                    .hasMessageContaining("ck_artist_candidates_origin");
         }
     }
 
