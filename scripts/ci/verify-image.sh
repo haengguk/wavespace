@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # 이미지 검증: compose.prod.yaml 그대로 빈 PostgreSQL에 띄워 Flyway 전체 적용, Hibernate validate,
-# readiness, 앱 계정 권한, 비루트 실행, 로컬 비밀값 미포함을 확인. 운영 VM이 아닌 CI·로컬에서만 실행.
-#   scripts/ci/verify-image.sh <이미지>
+# readiness, 배포 커밋 표시, 앱 계정 권한, 비루트 실행, 로컬 비밀값 미포함을 확인. 운영 VM이 아닌 CI·로컬에서만 실행.
+#   scripts/ci/verify-image.sh <이미지> [기대 커밋]    기대 커밋은 빌드할 때 넘긴 REVISION
 source "$(dirname "${BASH_SOURCE[0]}")/_stack.sh"
 
 image=${1:?검증할 이미지를 지정}
+expected_revision=${2:-}
 
 use_image "$image"
 log "이미지 구조: $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")"
@@ -39,4 +40,12 @@ log "앱 계정 권한 확인(슈퍼유저 아님, DB 소유자)"
 readiness=$(dc exec -T backend curl -fsS http://127.0.0.1:8080/actuator/health/readiness)
 [[ $readiness == '{"status":"UP"}' ]] || die "readiness 응답이 예상과 다름: $readiness"
 log "readiness 확인: $readiness"
+
+# 공개되는 값이 커밋 하나뿐인지, 빌드할 때 넘긴 커밋과 같은지 확인
+info=$(dc exec -T backend curl -fsS http://127.0.0.1:8080/actuator/info)
+[[ $info =~ ^\{\"revision\":\"([0-9A-Za-z._-]+)\"\}$ ]] || die "info 응답이 예상과 다름: $info"
+revision=${BASH_REMATCH[1]}
+[[ -z $expected_revision || $revision == "$expected_revision" ]] \
+  || die "표시된 커밋 $revision, 기대값 $expected_revision"
+log "배포 커밋 표시 확인: $revision"
 log "검증 성공: $image"

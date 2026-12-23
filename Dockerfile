@@ -32,5 +32,8 @@ COPY --from=jar --chown=wavespace:wavespace /app/app.jar /app/app.jar
 USER 10001:10001
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
+# /actuator/info에 표시할 커밋. 커밋마다 바뀌는 값이라 앞 단계의 캐시가 깨지지 않도록 마지막에 배치.
+ARG REVISION=unknown
+ENV APP_REVISION=$REVISION
 # exec 형식으로 종료 신호를 Java에 직접 전달
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

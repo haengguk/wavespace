@@ -321,6 +321,16 @@ class SecurityAccessPolicyTests {
     @MockitoBean
     private ArtistConcertService artistConcertService;
 
+    // 이 슬라이스에는 actuator가 없어 허용된 경로는 404. 응답 내용은 HealthEndpointPostgreSqlIntegrationTests에서 확인
+    @Test
+    void 배포된_커밋_정보는_조회만_공개한다() throws Exception {
+        mockMvc.perform(get("/actuator/info")).andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/actuator/info")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void 비로그인_사용자도_음악을_검색할_수_있다() throws Exception {
         when(musicSearchService.searchMusic(eq("oasis"), any()))

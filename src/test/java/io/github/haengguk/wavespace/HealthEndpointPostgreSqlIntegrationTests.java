@@ -72,6 +72,14 @@ class HealthEndpointPostgreSqlIntegrationTests {
     }
 
     @Test
+    void 비로그인_info는_배포된_커밋만_반환한다() throws Exception {
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.revision").isNotEmpty());
+    }
+
+    @Test
     @WithMockUser
     void 운영_정보_Actuator_엔드포인트는_노출하지_않는다() throws Exception {
         mockMvc.perform(get("/actuator/env"))

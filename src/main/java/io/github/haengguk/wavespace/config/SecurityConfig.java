@@ -98,6 +98,8 @@ public class SecurityConfig {
                         "/actuator/health/liveness",
                         "/actuator/health/readiness")
                 .permitAll()
+                // 배포가 반영됐는지 밖에서 확인하는 커밋 해시. 공개 저장소라 비밀값 아님
+                .requestMatchers(HttpMethod.GET, "/actuator/info").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 // 서비스 계층(AdminGuard)에서도 DB의 역할 재확인
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

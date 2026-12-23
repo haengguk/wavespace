@@ -94,14 +94,14 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 
 | 파일 | 역할 |
 | --- | --- |
-| `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`) |
+| `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`). `REVISION`으로 넘긴 커밋은 `/actuator/info`에 표시 |
 | `compose.prod.yaml` | 운영 Compose. `compose.local.yaml`과 합치지 않는다 |
 | `.env.example` | VM의 `.env.prod` 예제 |
 | `scripts/ops/deploy.sh` | 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
 | `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
 | `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
-| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증 |
+| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증. 커밋을 함께 넘기면 이미지에 표시된 커밋과 비교 |
 | `scripts/ci/verify-upgrade.sh` | 빈 DB에 직전 이미지 → 새 이미지 → 직전 이미지 순서로 띄워 업그레이드와 자동 롤백이 되는지 확인 |
 | `scripts/ci/find-previous-image.sh` | 위 검사의 기준 이미지 찾기. `production` 태그, 없으면 main에서 가장 최근에 발행한 이미지 |
 | `scripts/ci/_stack.sh` | 두 이미지 검증이 함께 쓰는 임시 스택(`compose.prod.yaml`, 임시 비밀번호, 정리) |
@@ -240,8 +240,8 @@ cd frontend && npm ci && npm run lint && npm run test:functions && npm run build
 | 첫 진입 JS(`index` + `vendor-*`) | 136KiB | 145KiB |
 
 ```bash
-docker build -t wavespace-backend:local .
-bash scripts/ci/verify-image.sh wavespace-backend:local
+docker build --build-arg REVISION=$(git rev-parse HEAD) -t wavespace-backend:local .
+bash scripts/ci/verify-image.sh wavespace-backend:local $(git rev-parse HEAD)
 bash scripts/ci/check-tracked-files.sh
 git fetch origin && bash scripts/ci/check-migrations.sh
 ```
@@ -343,7 +343,8 @@ git fetch origin && bash scripts/ci/check-migrations.sh
    ```
 4. 로그를 확인한다: `sudo docker compose -p wavespace logs backend | grep -E 'Flyway|Successfully applied|validate|prod'`
    - Flyway 최종 버전, Hibernate validate 성공, `prod` 프로필, 시드 비활성
-5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지 본다.
+5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지,
+   `https://api.wavespace.site/actuator/info`의 `revision`이 배포한 커밋인지 본다.
    Calfit `https://api.calfit.co.kr` 헬스체크도 그대로인지 확인한다.
 6. Pages 배포 후 12절 점검 목록을 수행한다.
 7. 백업 타이머를 켜고 첫 백업을 실행한다.
@@ -366,6 +367,8 @@ sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<새 d
   3. backend만 교체
   4. Docker 헬스체크(readiness) 대기
   5. 실패하면 이전 이미지로 자동 롤백
+- 배포가 끝나면 `curl -s https://api.wavespace.site/actuator/info`의 `revision`이 배포한 main 커밋인지 확인한다.
+  `unknown`이면 CI가 아닌 곳에서 `REVISION` 없이 만든 이미지다.
 - 교체 중에는 기동 시간(약 30초~1분) 동안 API가 502를 반환한다. 무중단 배포가 아니다.
 - `git pull`은 Compose·스크립트 변경을 가져오고, 이미지는 digest로 따로 고른다. Compose 변경이 있는 배포는 diff를 먼저 확인한다.
 - 이력은 `/opt/wavespace/.ops/deploy-history.log`, 직전 정상 이미지는 `.ops/previous-image`에 남는다.
@@ -416,6 +419,7 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 ## 12. 배포 후 점검
 
+- `/actuator/info`의 `revision`이 배포한 커밋인지
 - `/` 첫 화면과 직접 URL 새로고침, 공유 링크 미리보기(OG 태그)
 - 회원가입·메일 인증, 로그인, 새로 고친 뒤 로그인 유지(리프레시 쿠키), 로그아웃
 - 소셜 로그인(설정한 제공자만)

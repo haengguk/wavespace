@@ -194,10 +194,13 @@ jobs:
       - name: Build
         run: |
           test "$(uname -m)" = aarch64
-          docker build --build-arg JAR_SOURCE=prebuilt --tag "$IMAGE" .
+          docker build \
+            --build-arg JAR_SOURCE=prebuilt \
+            --build-arg "REVISION=${GITHUB_SHA}" \
+            --tag "$IMAGE" .
 
       - name: Verify with compose.prod.yaml on empty PostgreSQL
-        run: bash scripts/ci/verify-image.sh "$IMAGE"
+        run: bash scripts/ci/verify-image.sh "$IMAGE" "$GITHUB_SHA"
 
       # 라벨은 실행 시점에 조회. 이벤트에 담긴 값은 작업을 다시 실행해도 바뀌지 않음.
       - name: Verify upgrade and rollback
