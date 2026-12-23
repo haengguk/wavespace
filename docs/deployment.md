@@ -101,6 +101,10 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
 | `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
+| `scripts/ops/auto-deploy.sh` | GHCR `production` 태그가 바뀌었을 때만 `deploy.sh` 실행. 금지 시간대·보류 파일·잠금·라벨·main 커밋·운영 파일을 먼저 확인([10절](#자동-배포)) |
+| `scripts/ops/prune-images.sh` | 현재·직전·그 이전 정상 이미지를 뺀 백엔드 이미지 삭제. 자동 배포가 성공하면 실행. `--dry-run`은 대상만 출력 |
+| `deploy/auto-deploy/deploy.env.example` | 자동 배포 설정 예제. 기본값은 꺼짐 |
+| `deploy/systemd/wavespace-deploy.*` | 5분마다 `auto-deploy.sh`를 부르는 타이머 |
 | `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증. 커밋을 함께 넘기면 이미지에 표시된 커밋과 비교 |
 | `scripts/ci/verify-upgrade.sh` | 빈 DB에 직전 이미지 → 새 이미지 → 직전 이미지 순서로 띄워 업그레이드와 자동 롤백이 되는지 확인 |
 | `scripts/ci/find-previous-image.sh` | 위 검사의 기준 이미지 찾기. `production` 태그, 없으면 main에서 가장 최근에 발행한 이미지 |
@@ -373,6 +377,53 @@ sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<새 d
 - 교체 중에는 기동 시간(약 30초~1분) 동안 API가 502를 반환한다. 무중단 배포가 아니다.
 - `git pull`은 Compose·스크립트 변경을 가져오고, 이미지는 digest로 따로 고른다. Compose 변경이 있는 배포는 diff를 먼저 확인한다.
 - 이력은 `/opt/wavespace/.ops/deploy-history.log`, 직전 정상 이미지는 `.ops/previous-image`에 남는다.
+
+### 자동 배포
+
+VM의 `wavespace-deploy.timer`가 5분마다 GHCR의 `production` 태그를 보고, 지난번에 처리한 digest와 다르면 위의 `deploy.sh`를 실행한다.
+GitHub은 태그만 옮기고 VM에 접속하지 않는다. 설치해도 `AUTO_DEPLOY_ENABLED=true`로 바꾸기 전에는 아무것도 배포하지 않는다.
+
+- 기준은 "지금 배포된 이미지와 다른가"가 아니라 "태그가 바뀌었는가"다. 그래서 VM에서 한 수동 배포와 `--rollback`을 되돌리지 않는다.
+- 처리한 digest는 `/opt/wavespace/.ops/production-seen`에 남는다. 배포에 실패한 digest도 기록하므로 되풀이하지 않는다.
+- 02:45~06:00(한국 시간), 보류 파일이 있을 때, 백업이나 수동 배포가 도는 동안에는 미루고 다음 주기에 다시 본다.
+- 이미지의 저장소 라벨과 커밋 라벨을 확인하고, 그 커밋이 `main`에 있을 때만 배포한다.
+- `compose.prod.yaml`, `scripts/ops`, `deploy`가 VM의 파일과 다르면 배포하지 않는다. VM에서 직접 고친 파일이 있어도 같다.
+- 성공하면 오래된 백엔드 이미지를 지우고 현재·직전·그 이전 정상 이미지 3개를 남긴다.
+
+설치 전에 백업이 정상이고(11절) GHCR에 `production` 태그가 있어야 한다.
+
+```bash
+cd /opt/wavespace && sudo git pull --ff-only
+sudo install -m 600 deploy/auto-deploy/deploy.env.example /etc/wavespace/deploy.env   # 감시 URL은 직접 입력
+sudo cp deploy/systemd/wavespace-deploy.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo bash scripts/ops/auto-deploy.sh --mark-seen      # production-seen 초기화. 켜자마자 배포되는 것을 막는다
+sudo bash scripts/ops/prune-images.sh --dry-run       # 지울 이미지 미리 보기
+sudo sed -i 's/^AUTO_DEPLOY_ENABLED=.*/AUTO_DEPLOY_ENABLED=true/' /etc/wavespace/deploy.env
+sudo systemctl enable --now wavespace-deploy.timer
+systemctl list-timers wavespace-deploy.timer
+```
+
+| 하고 싶은 것 | 방법 |
+| --- | --- |
+| 잠시 멈춤 | `sudo touch /opt/wavespace/.ops/auto-deploy.hold`. 파일을 지우면 다시 배포한다 |
+| 완전히 끄기 | `sudo systemctl disable --now wavespace-deploy.timer` |
+| 이번 릴리스 건너뛰기 | `sudo bash scripts/ops/auto-deploy.sh --mark-seen` |
+| 실패한 digest 다시 시도 | 원인을 고친 뒤 `sudo bash scripts/ops/deploy.sh <이미지@digest>`. 또는 `sudo rm /opt/wavespace/.ops/production-seen` 후 다음 주기를 기다림 |
+| 기다리지 않고 확인 | `sudo systemctl start wavespace-deploy.service` |
+| 로그 | `journalctl -u wavespace-deploy.service --since today`, `sudo cat /opt/wavespace/.ops/deploy-history.log` |
+
+| 로그 | 뜻과 조치 |
+| --- | --- |
+| `운영 파일이 커밋 … 과 달라 수동 배포 필요` | 뒤에 나온 파일을 확인하고 새 환경 변수가 있으면 `.env.prod`를 먼저 채운 뒤, 10절 처음의 `git pull`과 `deploy.sh`로 배포한다 |
+| `main에 없는 커밋으로 만든 이미지`, `라벨이 다름` | `production` 태그를 누가 옮겼는지 GitHub Actions 실행 기록부터 확인한다. 태그를 되돌릴 때까지 5분마다 실패로 남는다 |
+| `자동 배포 실패` | `deploy.sh`가 직전 이미지로 되돌렸는지 바로 위 로그에서 확인한다 |
+| `태그 조회 실패(HTTP 404)` / `(HTTP 401·403)` | `production` 태그가 없음 / 패키지가 비공개로 바뀜 |
+| `레지스트리를 확인하지 못함` | 연결 오류나 레지스트리 장애. 다음 주기에 다시 본다. 계속되면 VM의 외부 연결을 확인한다 |
+
+- 배포가 도는 동안 `wavespace-deploy.service`를 멈추지 않는다. 교체 중에 끊기면 자동 롤백도 하지 못한다. 타이머를 끄는 것은 괜찮다.
+- `DEPLOY_PING_URL`을 넣으면 성공은 그 주소로, 실패는 뒤에 `/fail`을 붙여 신호를 보낸다. 실패한 뒤 수동으로 배포하면 성공 신호가 가지 않으므로
+  감시 서비스에서 직접 정리한다.
 
 ### FE/BE 순서
 

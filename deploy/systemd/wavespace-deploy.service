@@ -1,0 +1,16 @@
+[Unit]
+Description=Wavespace backend auto deploy (GHCR production tag)
+# Requires와 달리 점검하느라 멈춘 Docker를 5분마다 다시 켜지 않음
+Requisite=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/wavespace
+ExecStart=/usr/bin/bash /opt/wavespace/scripts/ops/auto-deploy.sh
+TimeoutStartSec=20min
+Nice=5
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes

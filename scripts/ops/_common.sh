@@ -26,16 +26,20 @@ require_files() {
   [[ -f $IMAGE_FILE ]] || die ".env.image 없음: $IMAGE_FILE"
 }
 
-# 배포와 백업이 동시에 DB·컨테이너를 건드리지 않도록 같은 잠금 사용
-acquire_lock() {
+# 배포와 백업이 동시에 DB·컨테이너를 건드리지 않도록 같은 잠금 사용. 잠금을 얻지 못하면 1 반환.
+try_lock() {
   local wait_seconds=${1:-0}
   if [[ ${WAVESPACE_LOCK_HELD:-} == 1 ]]; then
     return 0
   fi
-  mkdir -p "$STATE_DIR"
-  exec 9>"$STATE_DIR/ops.lock"
-  flock --wait "$wait_seconds" 9 || die "다른 배포·백업 작업이 실행 중"
+  mkdir -p "$STATE_DIR" || die "상태 폴더를 만들 수 없음: $STATE_DIR"
+  exec 9>"$STATE_DIR/ops.lock" || die "잠금 파일을 열 수 없음: $STATE_DIR/ops.lock"
+  flock --wait "$wait_seconds" 9 || return 1
   export WAVESPACE_LOCK_HELD=1
+}
+
+acquire_lock() {
+  try_lock "${1:-0}" || die "다른 배포·백업 작업이 실행 중"
 }
 
 # .env.prod를 source하지 않고 필요한 값 하나만 읽기. 다른 비밀값이 셸 환경에 퍼지지 않도록.
