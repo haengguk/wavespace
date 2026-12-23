@@ -81,6 +81,33 @@ describe('mergeSongs', () => {
         expect(leads([internalSong(4, null, 'A')], [itunesTrack(500, null, 'A')])).toEqual([['t500', true], ['s4', false]])
     })
 
+    it('제목과 아티스트를 함께 치면 둘 다 맞는 곡이 맨 위. 나머지는 순서 유지', () => {
+        const itunes = [
+            itunesTrack(1, 'Last Monday In May', 'Ward Davis'),
+            itunesTrack(2, 'Lush Life', 'Zara Larsson'),
+            itunesTrack(3, 'LUSH (feat. quinn_)', 'Monday Off With Bluesy'),
+        ]
+
+        expect(keys(mergeSongs('LUSH monday', [], itunes))).toEqual(['t3', 't1', 't2'])
+        expect(keys(mergeSongs('bluesy - lush', [], itunes))).toEqual(['t3', 't1', 't2'])
+        // 참여 아티스트로도 찾음
+        expect(keys(mergeSongs('lush quinn', [], itunes))).toEqual(['t3', 't1', 't2'])
+        // iTunes에 없고 서비스에만 있는 곡도 올림
+        expect(keys(mergeSongs('LUSH monday', [internalSong(9, 'LUSH', 'Monday Off With Bluesy')], itunes.slice(0, 2)))).toEqual(['s9', 't1', 't2'])
+        // 한 낱말이거나 둘 다 맞는 곡이 없으면 그대로
+        expect(keys(mergeSongs('LUSH', [], itunes))).toEqual(['t1', 't2', 't3'])
+        expect(keys(mergeSongs('LUSH sunday', [], itunes))).toEqual(['t1', 't2', 't3'])
+    })
+
+    it('맨 앞 곡에 검색어의 모든 낱말이 있으면 낱말이 아티스트에 걸친 곡을 올리지 않음', () => {
+        const itunes = [itunesTrack(1, 'Love in the Dark', 'Adele'), itunesTrack(2, 'Love in Dark', 'The Someone')]
+
+        expect(keys(mergeSongs('love in the dark', [], itunes))).toEqual(['t1', 't2'])
+        // 리뷰를 받은 곡이 제목으로 맞으면 그 곡이 맨 앞
+        const reviewed = [internalSong(5, 'Lush Monday', 'Someone', { reviewCount: 2 })]
+        expect(keys(mergeSongs('lush monday', reviewed, [itunesTrack(3, 'LUSH', 'Monday Off With Bluesy')]))).toEqual(['s5', 't3'])
+    })
+
     it('아티스트는 앞 6곡에서 중복 없이 3명까지', () => {
         const internal = ['A', 'B', 'A', 'C', 'D', 'E', 'F'].map((artist, index) => internalSong(index + 1, `곡${index}`, artist))
 

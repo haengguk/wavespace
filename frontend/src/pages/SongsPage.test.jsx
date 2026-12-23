@@ -89,6 +89,16 @@ describe('SongsPage', () => {
         expect(screen.queryByText('검색하지 못했습니다. 잠시 후 다시 시도해 주세요.')).not.toBeInTheDocument()
     })
 
+    it('제목과 아티스트를 함께 찾으면 둘 다 맞는 곡이 첫 결과', async () => {
+        const song = (trackId, trackName, artistName) => ({ trackId, itunesTrackId: trackId, trackName, artistName })
+        mockApi({ '/api/music/search': () => Promise.resolve({ data: [song(1, 'Last Monday In May', 'Ward Davis'), song(2, 'LUSH', 'Monday Off With Bluesy')] }) })
+        renderSongs('/songs?q=LUSH%20monday')
+
+        const lush = await screen.findByRole('link', { name: 'LUSH' })
+        const other = screen.getByRole('link', { name: 'Last Monday In May' })
+        expect(lush.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
     it('입력 중 디바운스 검색은 최근 검색에 남기지 않고 Enter 제출 때만 남김', async () => {
         mockApi()
         const { events } = renderSongs()
