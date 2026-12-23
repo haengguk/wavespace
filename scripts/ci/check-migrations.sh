@@ -70,7 +70,7 @@ while IFS= read -r path; do
   fi
   if migration_is_risky HEAD "$path"; then
     warnings+=("$name")
-    printf '::warning title=데이터·구조를 지울 수 있는 마이그레이션::%q\n' "$path"
+    printf '::warning title=기존 데이터나 구조를 지우거나 바꾸는 마이그레이션::%q\n' "$path"
   fi
 done <<< "$new_files"
 
@@ -85,7 +85,7 @@ if ((${#warnings[@]} > 0)) && [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
   {
     echo "### 마이그레이션 경고"
     echo
-    echo "삭제·이름 변경·비우기 문장이 있음. 병합 전에 내용과 백업 확인."
+    echo "기존 데이터나 구조를 지우거나 바꾸는 문장이 있음. 내용을 확인하고 병합. 배포할 때 승인을 따로 받음."
     echo
     printf -- '- `%s`\n' "${warnings[@]}"
   } >> "$GITHUB_STEP_SUMMARY"
