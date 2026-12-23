@@ -105,8 +105,9 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
     const [session, setSession] = useState(kept?.session ?? null)
     const [index, setIndex] = useState(kept?.index ?? 0)
     const [judgments, setJudgments] = useState(kept?.judgments ?? [])
-    // 되돌릴 수 있는 직전 한 장. 판단({ card, action })과 그 저장 요청
-    const [undoable, setUndoable] = useState(null)
+    // 되돌릴 수 있는 판단들. 판단({ card, action })과 그 저장 요청을 넘긴 순서대로 쌓고 맨 뒤부터 되돌림.
+    // 평가는 리뷰로 남아 되돌리지 않으므로 평가하면 비움
+    const [undoStack, setUndoStack] = useState([])
     const [leaving, setLeaving] = useState([])
     const [rateCard, setRateCard] = useState(null)
     const [announce, setAnnounce] = useState('')
@@ -235,7 +236,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 setSession({ ...data, requested: { genre: pickGenre, familiarity: pickFamiliarity } })
                 setIndex(0)
                 setJudgments([])
-                setUndoable(null)
+                setUndoStack([])
                 setLeaving([])
                 stopHidden()
                 const hasCards = Boolean(data.cards?.length)
@@ -296,7 +297,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         startedRef.current = true
         setIndex(0)
         setJudgments([])
-        setUndoable(null)
+        setUndoStack([])
         setLeaving([])
         setPhase('playing')
         playCard(nextCards[0])
@@ -345,7 +346,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         setSession(fresh)
         setIndex(0)
         setJudgments([])
-        setUndoable(null)
+        setUndoStack([])
         setPhase('ready')
         setAnnounce('조건 선택 화면으로 돌아왔습니다.')
     }
@@ -379,20 +380,20 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                 notifyError(SAVE_FAILED[action](title))
             },
         })
-        setUndoable({ entry, job })
+        setUndoStack((list) => [...list, { entry, job }])
         return true
     }
 
     const swipe = (direction, from) => judge(direction === 'right' ? 'SAVE' : 'SKIP', from)
 
-    // 직전 한 장만 되돌림. 화면과 재생을 먼저 돌려 클릭 안에서 재생을 시작하고, 서버에 남았을 수 있는 판단만 취소 요청을 보냄
+    // 부를 때마다 한 장씩 앞으로. 화면과 재생을 먼저 돌려 클릭 안에서 재생을 시작하고, 서버에 남았을 수 있는 판단만 취소 요청을 보냄
     const undo = () => {
-        if (!undoable || phase !== 'playing') return
-        const { entry, job } = undoable
+        if (!undoStack.length || phase !== 'playing') return
+        const { entry, job } = undoStack.at(-1)
         const { itunesTrackId, title } = entry.card.song
         setJudgments((list) => list.filter((item) => item !== entry))
         setIndex(index - 1)
-        setUndoable(null)
+        setUndoStack((list) => list.slice(0, -1))
         setLeaving((list) => list.filter((item) => item.card !== entry.card))
         playCard(entry.card)
         setAnnounce(`${title} 카드로 돌아왔습니다.`)
@@ -458,7 +459,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
         setLeaving((list) => [...list, { card: rated.card, dir: 'up', position: index }])
         setJudgments((list) => [...list, { card: rated.card, action: 'RATE', rating: rated.rating }])
         setIndex(index + 1)
-        setUndoable(null)
+        setUndoStack([])
         const noun = rated.withText ? '리뷰를' : '평가를'
         setAnnounce(next ? `${noun} 남겼습니다. 다음 곡: ${next.song.title}` : `${noun} 남겼습니다. 마지막 곡이었습니다.`)
         toast(reviewSavedMessage({ listened: rated.listened, withText: rated.withText }))
@@ -555,7 +556,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
             </div>
             <DigDeck cards={cards} index={index} leaving={leaving} onLeft={clearLeaving} onSwipe={swipe} picked={picked} weekly={weekly} />
             <DigActions
-                canUndo={Boolean(undoable)}
+                canUndo={undoStack.length > 0}
                 onSkip={() => judge('SKIP')}
                 onRate={openRate}
                 onSave={() => judge('SAVE')}
