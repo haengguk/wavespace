@@ -46,7 +46,6 @@ export default function SocialSignupPage() {
         api.get('/api/auth/social/pending')
             .then((response) => {
                 setPending(response.data)
-                setUsername(response.data.suggestedUsername || '')
                 setPhase('ready')
             })
             .catch((err) => {
