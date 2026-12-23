@@ -9,7 +9,9 @@ import io.github.haengguk.wavespace.models.ReviewSubjectType;
 import io.github.haengguk.wavespace.models.Song;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 // 피드와 프로필 최근 활동의 한 항목. 지금은 평가(REVIEW)만 내보냄
 public record FeedItemResponseDto(
@@ -17,7 +19,9 @@ public record FeedItemResponseDto(
         ActivityType type,
         LocalDateTime createdAt,
         Actor actor,
-        ReviewSummary review) {
+        ReviewSummary review,
+        // 묶이지 않은 평가는 null. 묶음이면 review는 그중 가장 최근 평가
+        RatingGroup ratingGroup) {
 
     public record Actor(Long id, String username, String avatarPath, boolean operator) {
     }
@@ -43,13 +47,19 @@ public record FeedItemResponseDto(
             ArtistImageDto artistImage) {
     }
 
+    // 한 사람이 하루에 별점만 준 평가 묶음. targetType은 모두 같은 종류일 때만, items는 최근 몇 개
+    public record RatingGroup(LocalDate date, long count, ReviewSubjectType targetType, List<GroupedRating> items) {
+    }
+
+    public record GroupedRating(Long activityId, ReviewSummary review) {
+    }
+
     // artistImage는 아티스트 리뷰일 때 응답에 쓸 사진. 고르는 규칙은 ArtistMediaResolver
-    public static FeedItemResponseDto ofReview(Activity activity, Review review, boolean liked,
-            ArtistImageDto artistImage) {
+    public static ReviewSummary summaryOf(Review review, boolean liked, ArtistImageDto artistImage) {
         Song song = review.getSong();
         Album album = review.getAlbum();
         Artist artist = review.getArtist();
-        ReviewSummary summary = switch (review.getSubjectType()) {
+        return switch (review.getSubjectType()) {
             case SONG -> new ReviewSummary(review.getId(), review.getRating(), review.getHeadline(),
                     review.getComment(), review.getLikeCount(), review.getCommentCount(), liked, SongResponseDto.from(song),
                     ReviewSubjectType.SONG, null, null, null, null, null, null, null);
@@ -62,8 +72,11 @@ public record FeedItemResponseDto(
                     ReviewSubjectType.ARTIST, null, null, null, null, artist.getItunesArtistId(), artist.getName(),
                     artistImage);
         };
+    }
+
+    public static FeedItemResponseDto ofReview(Activity activity, ReviewSummary review, RatingGroup ratingGroup) {
         return new FeedItemResponseDto(activity.getId(), activity.getType(), activity.getCreatedAt(),
-                actorOf(activity), summary);
+                actorOf(activity), review, ratingGroup);
     }
 
     private static Actor actorOf(Activity activity) {

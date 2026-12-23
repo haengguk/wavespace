@@ -1,7 +1,13 @@
 package io.github.haengguk.wavespace.controllers;
 
 import io.github.haengguk.wavespace.config.JwtUtil;
+import io.github.haengguk.wavespace.models.Activity;
+import io.github.haengguk.wavespace.models.Album;
+import io.github.haengguk.wavespace.models.Review;
 import io.github.haengguk.wavespace.models.User;
+import io.github.haengguk.wavespace.repositories.ActivityRepository;
+import io.github.haengguk.wavespace.repositories.AlbumRepository;
+import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.FeedService;
 import io.github.haengguk.wavespace.services.FollowService;
@@ -18,17 +24,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,6 +68,14 @@ class FeedApiIntegrationTests {
     private TransactionTemplate transactionTemplate;
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private AlbumRepository albumRepository;
+    @Autowired
+    private ReviewRepository reviewRepository;
+    @Autowired
+    private ActivityRepository activityRepository;
 
     @MockitoBean
     private MusicSearchService musicSearchService;
@@ -297,12 +315,181 @@ class FeedApiIntegrationTests {
         long profileSmall = countQueries(() -> feedService.getUserActivities(alice.getId(), viewer.getId(), null, 4));
         long profileLarge = countQueries(() -> feedService.getUserActivities(alice.getId(), viewer.getId(), null, 24));
 
-        // 활동 1회 + 리뷰 1회 + 좋아요한 리뷰 1회. 사이에 쓴 글은 피드에 나오지 않아 조회 없음
-        assertThat(small).isEqualTo(3);
+        // 활동 1회 + 묶음 1회 + 리뷰 1회 + 좋아요한 리뷰 1회. 사이에 쓴 글은 피드에 나오지 않아 조회 없음
+        assertThat(small).isEqualTo(4);
         assertThat(large).isEqualTo(small);
-        // 프로필은 사용자 확인 1회 추가
+        // 프로필은 묶지 않는 대신 사용자 확인 1회
         assertThat(profileSmall).isEqualTo(4);
         assertThat(profileLarge).isEqualTo(profileSmall);
+    }
+
+    @Test
+    void 같은_날_별점만_준_평가_셋부터_가장_최근_자리에_한_줄로_묶인다() throws Exception {
+        long first = rateAt(aliceToken, "2026-12-20T15:00");
+        long second = rateAt(aliceToken, "2026-12-20T17:00");
+        long bobReview = reviewAt(bobToken, "2026-12-20T18:00");
+
+        // 두 개까지는 하나씩
+        assertThat(idsOf(readFeed(viewerToken, null, 20))).containsExactly(bobReview, second, first);
+        authorized(get("/api/feed"), viewerToken).andExpect(jsonPath("$.items[1].ratingGroup").doesNotExist());
+
+        long third = rateAt(aliceToken, "2026-12-20T19:00");
+        long bobLater = reviewAt(bobToken, "2026-12-20T20:00");
+        long fourth = rateAt(aliceToken, "2026-12-20T22:00");
+
+        for (String path : List.of("/api/feed", "/api/feed/all")) {
+            authorized(get(path).param("size", "3"), viewerToken)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items", hasSize(3)))
+                    .andExpect(jsonPath("$.items[0].actor.id").value(alice.getId()))
+                    .andExpect(jsonPath("$.items[0].createdAt").value("2026-12-20T22:00:00"))
+                    // 묶음을 모르는 예전 화면은 가장 최근 평가 하나로 보임
+                    .andExpect(jsonPath("$.items[0].review.id").value(fourth))
+                    .andExpect(jsonPath("$.items[0].ratingGroup.date").value("2026-12-20"))
+                    .andExpect(jsonPath("$.items[0].ratingGroup.count").value(4))
+                    .andExpect(jsonPath("$.items[0].ratingGroup.targetType").value("SONG"))
+                    .andExpect(jsonPath("$.items[0].ratingGroup.items[*].review.id",
+                            contains((int) fourth, (int) third, (int) second, (int) first)))
+                    .andExpect(jsonPath("$.items[0].ratingGroup.items[0].review.song.title").exists())
+                    .andExpect(jsonPath("$.items[1].review.id").value(bobLater))
+                    .andExpect(jsonPath("$.items[1].ratingGroup").doesNotExist())
+                    .andExpect(jsonPath("$.items[2].review.id").value(bobReview));
+        }
+    }
+
+    @Test
+    void 글이_있는_리뷰는_묶지_않고_개수에도_넣지_않는다() throws Exception {
+        long rated = rateAt(aliceToken, "2026-12-20T10:00");
+        long written = reviewAt(aliceToken, "2026-12-20T11:00");
+        long titled = createReview(aliceToken, "{\"itunesTrackId\":%d,\"rating\":4,\"headline\":\"한 줄 평\"}");
+        moveTo(titled, "2026-12-20T12:00");
+        long ratedLater = rateAt(aliceToken, "2026-12-20T13:00");
+
+        // 넷이지만 별점만 준 것은 둘이라 하나씩
+        assertThat(idsOf(readFeed(viewerToken, null, 20))).containsExactly(ratedLater, titled, written, rated);
+
+        long ratedLast = rateAt(aliceToken, "2026-12-20T14:00");
+        JsonNode grouped = readFeed(viewerToken, null, 20);
+        assertThat(idsOf(grouped)).containsExactly(ratedLast, titled, written);
+        assertThat(grouped.get("items").get(0).get("ratingGroup").get("count").asInt()).isEqualTo(3);
+
+        // 묶음 안의 평가에 나중에 글을 쓰면 묶음에서 빠져 제자리에 하나로 보임
+        authorized(put("/api/reviews/" + rated), aliceToken, """
+                {"rating":4,"comment":"뒤늦은 감상"}
+                """).andExpect(status().isOk());
+        assertThat(idsOf(readFeed(viewerToken, null, 20)))
+                .containsExactly(ratedLast, ratedLater, titled, written, rated);
+    }
+
+    @Test
+    void 날짜가_바뀌거나_사람이_다르면_따로_묶인다() throws Exception {
+        for (String time : List.of("21:00", "22:00", "23:50")) {
+            rateAt(aliceToken, "2026-12-20T" + time);
+        }
+        for (String time : List.of("00:10", "09:00", "10:00", "11:00")) {
+            rateAt(aliceToken, "2026-12-21T" + time);
+            rateAt(bobToken, "2026-12-21T" + time);
+        }
+
+        JsonNode items = readFeed(viewerToken, null, 20).get("items");
+
+        assertThat(items).extracting(item -> item.get("actor").get("id").asLong() + " "
+                        + item.get("ratingGroup").get("date").asText() + " " + item.get("ratingGroup").get("count"))
+                .containsExactly(bob.getId() + " 2026-12-21 4", alice.getId() + " 2026-12-21 4",
+                        alice.getId() + " 2026-12-20 3");
+    }
+
+    @Test
+    void 묶인_평가가_페이지보다_많아도_다음_페이지에_다시_나오지_않는다() throws Exception {
+        long oldest = reviewAt(bobToken, "2026-12-20T08:00");
+        List<Long> between = new ArrayList<>();
+        for (int index = 0; index < 12; index++) {
+            rateAt(aliceToken, "2026-12-20T1%d:%02d".formatted(index / 6, index));
+            if (index % 4 == 1) {
+                between.add(0, reviewAt(bobToken, "2026-12-20T1%d:%02d".formatted(index / 6, index)));
+            }
+        }
+
+        List<Long> collected = new ArrayList<>();
+        Long cursor = null;
+        do {
+            JsonNode page = readFeed(viewerToken, cursor, 2);
+            collected.addAll(idsOf(page));
+            cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asLong();
+        } while (cursor != null);
+
+        assertThat(collected).hasSize(5).doesNotHaveDuplicates();
+        assertThat(collected.subList(1, 4)).containsExactlyElementsOf(between);
+        assertThat(collected.get(4)).isEqualTo(oldest);
+        assertThat(readFeed(viewerToken, null, 1).get("items").get(0).get("ratingGroup").get("items"))
+                .hasSize(6);
+    }
+
+    @Test
+    void 묶음을_펼치면_그날_별점만_준_평가를_커서로_이어_읽는다() throws Exception {
+        rateAt(aliceToken, "2026-12-19T23:59");
+        List<Long> expected = new ArrayList<>();
+        for (int index = 0; index < 5; index++) {
+            expected.add(0, rateAt(aliceToken, "2026-12-20T00:0" + index));
+        }
+        reviewAt(aliceToken, "2026-12-20T12:00");
+        long deleted = rateAt(aliceToken, "2026-12-20T13:00");
+        authorized(delete("/api/reviews/" + deleted), aliceToken).andExpect(status().isNoContent());
+        rateAt(aliceToken, "2026-12-21T00:00");
+        rateAt(bobToken, "2026-12-20T12:00");
+        String path = "/api/feed/ratings?actorId=" + alice.getId() + "&date=2026-12-20";
+
+        List<Long> collected = new ArrayList<>();
+        Long cursor = null;
+        do {
+            // 팔로우하지 않은 사람도 전체 타임라인에서 펼칠 수 있음
+            JsonNode page = readFeed(path, strangerToken, cursor, 2);
+            collected.addAll(idsOf(page));
+            cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asLong();
+        } while (cursor != null);
+
+        assertThat(collected).containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void 묶음_펼치기는_로그인이_필요하고_없는_사람과_잘못된_날짜를_구분한다() throws Exception {
+        mockMvc.perform(get("/api/feed/ratings").param("actorId", "1").param("date", "2026-12-20"))
+                .andExpect(status().isUnauthorized());
+        authorized(get("/api/feed/ratings").param("actorId", String.valueOf(Long.MAX_VALUE))
+                .param("date", "2026-12-20"), viewerToken).andExpect(status().isNotFound());
+        authorized(get("/api/feed/ratings").param("actorId", String.valueOf(alice.getId()))
+                .param("date", "어제"), viewerToken).andExpect(status().isBadRequest());
+        authorized(get("/api/feed/ratings").param("actorId", String.valueOf(alice.getId())), viewerToken)
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 종류가_섞인_묶음은_종류를_비우고_앨범만이면_앨범으로_알린다() throws Exception {
+        for (int index = 0; index < 3; index++) {
+            rateAlbumAt(alice, "2026-12-20T10:0" + index);
+        }
+        authorized(get("/api/feed"), viewerToken)
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].ratingGroup.targetType").value("ALBUM"))
+                .andExpect(jsonPath("$.items[0].ratingGroup.items[0].review.albumTitle").value("묶음 앨범"));
+
+        rateAt(aliceToken, "2026-12-20T11:00");
+        authorized(get("/api/feed"), viewerToken)
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].ratingGroup.count").value(4))
+                .andExpect(jsonPath("$.items[0].ratingGroup.targetType").isEmpty());
+    }
+
+    @Test
+    void 프로필_최근_활동은_묶지_않는다() throws Exception {
+        for (int index = 0; index < 4; index++) {
+            rateAt(aliceToken, "2026-12-20T10:0" + index);
+        }
+
+        mockMvc.perform(get("/api/users/" + alice.getId() + "/activities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(4)))
+                .andExpect(jsonPath("$.items[0].ratingGroup").doesNotExist());
     }
 
     @Test
@@ -344,9 +531,43 @@ class FeedApiIntegrationTests {
     }
 
     private long createReview(String token) throws Exception {
-        return idOf(authorized(post("/api/reviews"), token, """
-                {"itunesTrackId":%d,"rating":4,"comment":"감상"}
-                """.formatted(SEQUENCE.incrementAndGet())).andExpect(status().isCreated()));
+        return createReview(token, "{\"itunesTrackId\":%d,\"rating\":4,\"comment\":\"감상\"}");
+    }
+
+    private long createReview(String token, String body) throws Exception {
+        return idOf(authorized(post("/api/reviews"), token, body.formatted(SEQUENCE.incrementAndGet()))
+                .andExpect(status().isCreated()));
+    }
+
+    private long reviewAt(String token, String createdAt) throws Exception {
+        return moveTo(createReview(token), createdAt);
+    }
+
+    private long rateAt(String token, String createdAt) throws Exception {
+        return moveTo(createReview(token, "{\"itunesTrackId\":%d,\"rating\":4}"), createdAt);
+    }
+
+    // 묶는 기준이 날짜라 테스트를 돌린 시각에 결과가 달라지지 않도록 활동 시각 고정
+    private long moveTo(long reviewId, String createdAt) {
+        jdbcTemplate.update("update activities set created_at = ? where review_id = ?",
+                LocalDateTime.parse(createdAt), reviewId);
+        return reviewId;
+    }
+
+    private void rateAlbumAt(User user, String createdAt) {
+        transactionTemplate.executeWithoutResult(status -> {
+            long number = SEQUENCE.incrementAndGet();
+            Album album = new Album();
+            album.setItunesCollectionId(number);
+            album.setTitle("묶음 앨범");
+            album.setArtist("가수");
+            Review review = new Review();
+            review.setUser(user);
+            review.setAlbum(albumRepository.save(album));
+            review.setRating(new BigDecimal("4.5"));
+            review.setCreatedAt(LocalDateTime.parse(createdAt));
+            activityRepository.save(Activity.ofReview(reviewRepository.save(review)));
+        });
     }
 
     private long createSongPost(String token, String title) throws Exception {

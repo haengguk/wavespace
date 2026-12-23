@@ -31,12 +31,15 @@ export function rememberChange(item, change) {
 }
 
 const withChange = (item) => {
+    // 묶음의 review는 그중 최근 하나일 뿐이라, 그것만 지웠다고 묶음째 빼지 않음
+    if (item.ratingGroup) return item
     const change = item.review ? changes.get(changeKey(item.review)) : changes.get(changeKey(item))
     if (!change) return item
     return item.review ? { ...item, review: { ...item.review, ...change } } : { ...item, ...change }
 }
 
-export const itemKey = (item) => item.activityId ?? item.id
+// 타임라인 묶음은 새로 평가할 때마다 activityId가 바뀌므로 사람과 날짜로 구별
+export const itemKey = (item) => (item.ratingGroup ? `${item.actor.id} ${item.ratingGroup.date}` : item.activityId ?? item.id)
 
 // 되살린 목록에 새로 받은 값 반영. 보던 자리가 밀리지 않도록 순서는 그대로 두고 새 항목은 끼우지 않음.
 // 새로 받은 범위 안인데 없어진 항목은 지워진 것이라 빼고, 그 뒤쪽은 앞에 글이 늘어 밀려났을 수 있어 남김.

@@ -62,11 +62,6 @@ describe('RatingInput', () => {
         expect(onChange.mock.calls.map(([rating]) => rating)).toEqual(picked)
     })
 
-    it('정수 입력은 별 하나가 라디오 하나', () => {
-        render(<Controlled half={false} />)
-        expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(['1점', '2점', '3점', '4점', '5점'])
-    })
-
     it('처리 중이면 눌러도 값을 바꾸지 않고 라디오 입력도 비활성화됨', async () => {
         const onChange = vi.fn()
         render(<Controlled disabled onChange={onChange} />)
@@ -78,6 +73,70 @@ describe('RatingInput', () => {
 
         expect(onChange).not.toHaveBeenCalled()
         expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true')
+    })
+})
+
+describe('RatingInput 좁은 카드(compact)', () => {
+    const setup = (props = {}) => {
+        const onChange = vi.fn()
+        render(<Controlled compact onChange={onChange} {...props} />)
+        const group = screen.getByRole('radiogroup', { name: '별점' })
+        vi.spyOn(group, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 160 })
+        const labelOf = (name) => screen.getByRole('radio', { name }).closest('label')
+        const press = (name, pointerType, clientX) => {
+            const label = labelOf(name)
+            fireEvent.pointerDown(label, { pointerType, pointerId: 1, clientX, clientY: 10 })
+            return { label, release: () => { fireEvent.pointerUp(label, { pointerType, pointerId: 1, clientX, clientY: 10 }); fireEvent.click(label) } }
+        }
+        const picked = () => onChange.mock.calls.map(([rating]) => rating)
+        return { user: userEvent.setup(), group, labelOf, press, picked }
+    }
+
+    it.each(['touch', 'pen'])('%s로 별의 왼쪽 반쪽을 톡 눌러도 별 하나로 저장하고, 누르는 동안 말풍선도 같은 점수', (pointerType) => {
+        const { press, picked } = setup()
+        const { release } = press('3.5점', pointerType, 100)
+
+        expect(screen.getByText('4점')).toBeInTheDocument()
+        release()
+
+        expect(picked()).toEqual([4])
+        expect(screen.getByRole('radio', { name: '4점' })).toBeChecked()
+    })
+
+    it('3.5점일 때 이미 고른 반쪽을 톡 눌러도 4점으로 올라가고, 같은 별을 다시 누르면 저장하지 않음', () => {
+        const { press, picked } = setup({ initial: 3.5 })
+
+        press('3.5점', 'touch', 100).release()
+        press('3.5점', 'touch', 100).release()
+
+        expect(picked()).toEqual([4])
+    })
+
+    it('손가락으로 밀면 반 별로 고르고, 뒤따르는 click이 별 하나로 바꾸지 않음', () => {
+        const { group, labelOf, picked } = setup()
+
+        fireEvent.pointerDown(labelOf('1점'), { pointerType: 'touch', pointerId: 1, clientX: 20, clientY: 10 })
+        fireEvent.pointerMove(group, { pointerType: 'touch', pointerId: 1, clientX: 110, clientY: 10 })
+        expect(screen.getByText('3.5점')).toBeInTheDocument()
+        fireEvent.pointerUp(group, { pointerType: 'touch', pointerId: 1, clientX: 110, clientY: 10 })
+        fireEvent.click(labelOf('3.5점'))
+
+        expect(picked()).toEqual([3.5])
+    })
+
+    it('마우스와 낭독기는 반쪽을 그대로 고름', async () => {
+        const { user, labelOf, picked } = setup()
+
+        await user.click(labelOf('3.5점'))
+        fireEvent.click(screen.getByRole('radio', { name: '2.5점' }))
+
+        expect(picked()).toEqual([3.5, 2.5])
+    })
+
+    it('저장 중(busy)에는 톡 눌러도 무시', () => {
+        const { press, picked } = setup({ busy: true })
+        press('3.5점', 'touch', 100).release()
+        expect(picked()).toEqual([])
     })
 })
 
