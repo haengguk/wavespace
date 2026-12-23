@@ -31,8 +31,9 @@ Oracle VM (Ubuntu 24.04 ARM64, 2 OCPU/12GB)   ▼
        ├─ backend   GHCR 이미지(digest 고정), 127.0.0.1:8090 → 8080
        └─ postgres  postgres:16-alpine, internal 네트워크, 포트 공개 없음
 
-GitHub Actions ── test → ARM64 이미지 빌드 → compose.prod.yaml로 검증 → GHCR 발행
-VM ── 운영자가 digest를 골라 scripts/ops/deploy.sh 실행 → 서버가 GHCR에서 pull
+GitHub Actions ── test → ARM64 이미지 빌드 → compose.prod.yaml로 검증 → GHCR 발행 → 승인 → production 태그 이동
+VM ── production 태그가 바뀌면 타이머가 scripts/ops/deploy.sh 실행 → 서버가 GHCR에서 pull
+      (타이머를 켜기 전이나 운영 파일이 바뀐 릴리스는 운영자가 직접 실행)
 ```
 
 - 프론트와 API는 **같은 등록 도메인** 아래에 둔다. 리프레시 쿠키 `wavespace_rt`가 `SameSite=Strict`라
@@ -66,7 +67,7 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | 메모리 한도 | MySQL 1GB, API 1.5GB | postgres 1GB, backend 1.5GB |
 
 - `docker system prune`, `docker volume prune`, `docker network prune`처럼 프로젝트 범위를 넘는 정리 명령은 쓰지 않는다.
-  오래된 이미지는 `docker image ls ghcr.io/haengguk/wavespace-backend`로 확인하고 하나씩 지운다.
+  오래된 이미지는 `sudo bash scripts/ops/prune-images.sh --dry-run`으로 대상을 확인한 뒤 `--dry-run` 없이 실행해 지운다.
 - 스왑, 보안 업데이트, SSH, NSG, cloudflared 같은 호스트 수준 설정은 Calfit에도 영향을 준다. 현재 상태를 확인한 뒤 바꾼다.
 - 예약 작업은 서로 겹치지 않게 둔다.
 
@@ -346,7 +347,7 @@ git fetch origin && bash scripts/ci/check-migrations.sh
 ## 9. 최초 배포
 
 1. 배포 전 점검: 6절 검증, `main` 브랜치가 배포할 커밋인지, CORS·API 주소가 실제 도메인인지 확인한다.
-2. GitHub Actions `Release` 워크플로가 main에서 성공하면 실행 요약에 배포 명령이 나온다.
+2. main의 GitHub Actions `Release`에서 `Release plan`이 끝나면 실행 요약에 배포 명령이 나온다.
 3. VM에서 실행한다. 빈 DB 최초 배포라 배포 직전 백업은 자동으로 생략된다.
    ```bash
    cd /opt/wavespace && sudo git pull --ff-only
@@ -366,6 +367,9 @@ git fetch origin && bash scripts/ci/check-migrations.sh
    백업을 로컬 PC로 받아 `restore-check.sh`로 복원을 확인한다.
 
 ## 10. 업데이트 배포
+
+평소에는 GitHub에서 승인해 배포한다([승인·배포·되돌리기](#승인배포되돌리기)). 아래 명령은 VM의 자동 배포를 켜기 전,
+배포 요약에 "수동 배포 필요"가 나왔을 때, GitHub을 쓸 수 없을 때 VM에서 직접 실행한다.
 
 ```bash
 cd /opt/wavespace && sudo git pull --ff-only
@@ -434,7 +438,7 @@ systemctl list-timers wavespace-deploy.timer
 
 ### FE/BE 순서
 
-Pages는 main 머지 즉시 배포되고 BE는 수동 배포라 시점이 어긋난다.
+Pages는 main 머지 즉시 배포되고 BE는 승인한 뒤에 배포돼 시점이 어긋난다.
 API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를 먼저 배포·확인한 뒤 FE를 머지한다.
 
 ### 마이그레이션 규칙
@@ -581,10 +585,12 @@ curl -s -o /dev/null -H "Origin: $U" -H 'Accept-Encoding: br' -w '%{http_code} %
 
 ## 13. 감시와 알림
 
-다음 세 가지를 외부 서비스로 감시한다. 어떤 서비스를 쓸지는 정해야 한다.
+다음 네 가지를 외부 서비스로 감시한다. 어떤 서비스를 쓸지는 정해야 한다.
 
 - 외부 업타임 체크: `https://api.wavespace.site/actuator/health/readiness`
 - 백업 성공 신호: `/etc/wavespace/backup.env`의 `BACKUP_PING_URL`. 신호가 끊기면 알림을 받는다.
+- 자동 배포 결과: `/etc/wavespace/deploy.env`의 `DEPLOY_PING_URL`(선택). 배포할 때만 신호를 보내므로 주기 감시가 아니라
+  실패 신호(`/fail`)로 알림을 받게 설정한다.
 - 디스크: 백업 스크립트가 80%에서 경고하고 90%에서 실패한다. 실패하면 성공 신호가 끊겨 알림으로 이어진다.
 
 ## 14. 배포 완료 기록
