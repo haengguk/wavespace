@@ -102,6 +102,9 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
 | `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
 | `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증 |
+| `scripts/ci/verify-upgrade.sh` | 빈 DB에 직전 이미지 → 새 이미지 → 직전 이미지 순서로 띄워 업그레이드와 자동 롤백이 되는지 확인 |
+| `scripts/ci/find-previous-image.sh` | 위 검사의 기준 이미지 찾기. `production` 태그, 없으면 main에서 가장 최근에 발행한 이미지 |
+| `scripts/ci/_stack.sh` | 두 이미지 검증이 함께 쓰는 임시 스택(`compose.prod.yaml`, 임시 비밀번호, 정리) |
 | `scripts/ci/gradle-retry.sh` | CI의 의존성 단계. Maven Central 429·5xx·연결 오류만 최대 3회 재시도(60초, 120초 대기) |
 | `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` backend `environment:`에 모두 있는지 확인 |
 | `deploy/backup/*.example` | 백업 설정과 R2 자격 증명 예제 |
@@ -110,7 +113,7 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ci/check-migrations.sh` | `origin/main`에 있는 Flyway 파일의 수정·삭제, 낮거나 겹치는 새 버전을 막음. 데이터·구조를 지우는 문장은 경고 |
 | `scripts/ci/changed-areas.sh` | 바뀐 파일로 백엔드·프론트 검사를 돌릴지 판정 |
 | `scripts/ci/junit-summary.py` | 실패한 테스트 이름과 첫 줄 메시지를 실행 요약에 표로 기록 |
-| `.github/workflows/ci.yml` | PR과 dev 푸시 검사. 저장소 가드는 항상, 백엔드 테스트와 프론트 lint·테스트·build는 그 영역이 바뀌었을 때만. 결과는 `ci-ok` 하나로 모음 |
+| `.github/workflows/ci.yml` | PR과 dev 푸시 검사. 저장소 가드는 항상, 백엔드 테스트와 프론트 lint·테스트·build는 그 영역이 바뀌었을 때만. main으로 가는 PR에서는 ARM64 이미지 검증과 롤백 호환 검사도 실행(발행 안 함). 결과는 `ci-ok` 하나로 모음 |
 | `.github/workflows/release.yml` | main 푸시에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행. 프론트·문서만 바뀌면 돌지 않음 |
 | `.github/dependabot.yml` | SHA로 고정한 GitHub 액션의 갱신 PR을 주 1회 올림 |
 
@@ -377,6 +380,11 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 - 적용된 Flyway 파일은 수정하지 않는다. 변경은 새 버전으로만 한다.
 - 컬럼 삭제·이름 변경은 한 번에 하지 않는다. 추가 → 코드 전환 → 다음 배포에서 제거 순서로 나눈다.
   이렇게 해야 이전 이미지로 롤백해도 새 스키마에서 Hibernate validate가 통과한다.
+- 새 `NOT NULL` 열은 기본값과 함께 추가한다. 이전 이미지는 그 열을 모른 채 INSERT하므로 기본값이 없으면 롤백한 뒤 저장이 실패한다.
+  CI는 기동까지만 확인해서 이 경우를 잡지 못한다.
+- main으로 가는 PR에서 CI가 직전 이미지로 되돌릴 수 있는지 확인하고, 안 되면 머지를 막는다.
+  의도한 변경이면 PR에 `rollback-incompatible` 라벨을 붙이고 실패한 작업만 다시 실행한다.
+  이때는 배포에 실패해도 자동 롤백이 안 되므로 배포 전에 복구 방법을 정해 둔다.
 - `flyway clean`, 운영 DB 초기화, 데이터 삭제 마이그레이션, `baseline-on-migrate=true` 상시 설정을 금지한다.
 
 ## 11. 백업·복원·롤백

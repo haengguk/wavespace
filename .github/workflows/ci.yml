@@ -107,6 +107,24 @@ jobs:
           path: build/reports/tests/
           retention-days: 7
 
+      # 이미지 검증이 arm64 러너에서 Maven Central에 다시 접속하지 않도록 테스트를 통과한 jar 전달
+      - name: Stage tested jar
+        if: github.base_ref == 'main'
+        run: |
+          jars=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar')
+          test "$(printf '%s\n' "$jars" | grep -c .)" -eq 1
+          mkdir -p build/docker
+          cp "$jars" build/docker/app.jar
+
+      - name: Upload tested jar
+        if: github.base_ref == 'main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-jar
+          path: build/docker/app.jar
+          retention-days: 1
+          if-no-files-found: error
+
       # 테스트 뒤에 저장해 테스트 실행 때만 받는 의존성까지 포함. 의존성 단계가 실패한 반쪽 캐시는 저장 안 함.
       - name: Prepare Gradle cache
         if: always() && steps.resolve.outcome == 'success' && steps.gradle-cache.outputs.cache-hit != 'true'
@@ -147,10 +165,69 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # main으로 가는 PR에서만 실행. 이미지는 발행하지 않음.
+  image-verify:
+    name: ARM64 image and rollback check
+    needs: [changes, backend-test]
+    if: github.base_ref == 'main' && needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      IMAGE: wavespace-backend:pr
+      VERIFY_LOG_DIR: verify-logs
+    steps:
+      # 직전 발행 이미지를 main 기록에서 찾으므로 전체 기록 필요
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download tested jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-jar
+          path: build/docker
+
+      - name: Build
+        run: |
+          test "$(uname -m)" = aarch64
+          docker build --build-arg JAR_SOURCE=prebuilt --tag "$IMAGE" .
+
+      - name: Verify with compose.prod.yaml on empty PostgreSQL
+        run: bash scripts/ci/verify-image.sh "$IMAGE"
+
+      # 라벨은 실행 시점에 조회. 이벤트에 담긴 값은 작업을 다시 실행해도 바뀌지 않음.
+      - name: Verify upgrade and rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          previous=$(bash scripts/ci/find-previous-image.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/wavespace-backend")
+          if [[ -z $previous ]]; then
+            echo "직전 운영 이미지가 없어 업그레이드·롤백 검사 생략" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          docker pull --quiet "$previous"
+          labels=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq '.[].name')
+          grep -qx rollback-incompatible <<< "$labels" && export ROLLBACK_INCOMPATIBLE=true
+          bash scripts/ci/verify-upgrade.sh "$previous" "$IMAGE"
+
+      - name: Upload container logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-logs-${{ github.sha }}
+          path: verify-logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # 브랜치 규칙의 필수 검사는 이 작업 하나. 바뀐 영역이 없어 건너뛴 작업은 통과로 취급.
   ci-ok:
     name: ci-ok
-    needs: [changes, guards, backend-test, frontend-check]
+    needs: [changes, guards, backend-test, frontend-check, image-verify]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
