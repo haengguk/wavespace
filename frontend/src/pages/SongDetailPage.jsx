@@ -1012,7 +1012,12 @@ export default function SongDetailPage() {
                                 onWrite={openReviewDialog}
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
-                                <AvatarStack reviewsUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/reviews` : null} refreshKey={summaryData?.reviewCount} className="mt-3" />
+                                <AvatarStack
+                                    followedUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/raters/followed` : null}
+                                    total={summaryData?.reviewCount}
+                                    shownIds={popularLoading && popularReviews.length === 0 ? null : popularReviews.map((review) => review.userId)}
+                                    className="mt-3"
+                                />
                             </RatingSummary>
                             {/* 평가가 하나도 없으면 위 통합 타일이 리뷰 빈 상태까지 맡음 */}
                             {summaryData?.reviewCount > 0 && (

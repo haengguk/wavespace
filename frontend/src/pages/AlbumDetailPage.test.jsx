@@ -43,6 +43,7 @@ function mockAlbumApi(overrides = {}) {
         if (url.startsWith('/api/albums/2001/reviews')) {
             return Promise.resolve({ data: { content: [], last: true } })
         }
+        if (url === '/api/albums/2001/raters/followed') return Promise.resolve({ data: [] })
         if (url.startsWith('/api/albums/2001/raters/rating-only')) return Promise.resolve({ data: NO_RATERS })
         if (url.includes('/albums?artistId=55')) return Promise.resolve({ data: [] })
         if (url.startsWith('/api/lists/by-item') || url.includes('/lists?')) return Promise.resolve({ data: [] })
@@ -91,6 +92,12 @@ describe('AlbumDetailPage', () => {
         expect(await screen.findByRole('heading', { level: 3, name: '별점만 남긴 사람 2' })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'listener' })).toHaveAttribute('href', '/users/8')
         expect(screen.queryByText('4.5점 리뷰가 없습니다')).toBeNull()
+    })
+
+    it('팔로우한 사람이 평가했으면 평균 아래에 이름을 보임', async () => {
+        mockAlbumApi({ '/api/albums/2001/raters/followed': { data: [rater(7, '밤편지')] } })
+        renderAlbum({ user: { username: 'me' } })
+        expect((await screen.findByRole('link', { name: '밤편지' })).closest('div')).toHaveTextContent('밤편지님 외 1명이 평가했습니다')
     })
 
     it('본문 시작이 지나가 있으면 리뷰 화면을 열고 닫을 때 본문 시작으로 맞춤', async () => {

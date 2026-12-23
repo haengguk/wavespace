@@ -58,6 +58,7 @@ function mockSongApi(overrides = {}) {
         if (url.startsWith('/api/reviews?songId=42')) {
             return Promise.resolve({ data: { content: REVIEWS, page: 0, size: 20, last: true } })
         }
+        if (url === '/api/songs/42/raters/followed') return Promise.resolve({ data: [] })
         if (url.startsWith('/api/songs/42/raters/rating-only')) return Promise.resolve({ data: NO_RATERS })
         if (url.startsWith('/api/music/youtube-video')) {
             return Promise.resolve({ data: { videoId: 'yKNxeF4KMsY' } })
@@ -817,6 +818,22 @@ describe('SongDetailPage 별점 필터', () => {
         await events.click(topCard().getByRole('button', { name: '3점 15명' }))
         expect(await screen.findByText('모든 별점 리뷰')).toBeInTheDocument()
         expect(getLocation().search).toBe('?tab=reviews')
+    })
+
+    it('팔로우한 사람이 평가했으면 평균 아래에 이름을 보이고, 인기 리뷰에 이미 있으면 인원만', async () => {
+        const overrides = {
+            '/api/songs/42/ratings': { data: { reviewCount: 2, writtenReviewCount: 1, averageRating: 4, distribution: [{ rating: 4, count: 2 }] } },
+            '/api/songs/42/raters/followed': { data: [rater(5, 'listener'), rater(7, '밤편지')] },
+            '/api/reviews?songId=42&hasText=true&sort=likes&size=20': { data: { content: [{ ...REVIEWS[0], userId: 5 }], last: true } },
+        }
+        mockSongApi(overrides)
+        const first = renderSong({ user: { username: 'me' } })
+        expect((await screen.findByRole('link', { name: '밤편지' })).closest('div')).toHaveTextContent('밤편지님 외 1명이 평가했습니다')
+        first.unmount()
+
+        mockSongApi({ ...overrides, '/api/songs/42/raters/followed': { data: [rater(5, 'listener')] } })
+        renderSong({ user: { username: 'me' } })
+        expect((await screen.findAllByText(/명이 평가했습니다/)).map((node) => node.textContent)).toEqual(['2명이 평가했습니다'])
     })
 
     it('서버가 0건을 주면 그 별점 빈 상태를 보이고, 정렬을 바꿔도 별점 조건은 유지', async () => {
