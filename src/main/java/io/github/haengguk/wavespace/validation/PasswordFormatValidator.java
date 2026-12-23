@@ -9,6 +9,12 @@ public class PasswordFormatValidator implements ConstraintValidator<PasswordForm
 
     static final int MIN_LENGTH = 8;
     static final int MAX_LENGTH = 72;
+    // 관리자 계정은 뚫렸을 때 피해가 커서 더 긴 비밀번호만 허용. scripts/ops/operator-account.sh의 값과 같게 유지
+    public static final int ADMIN_MIN_LENGTH = 15;
+
+    public static boolean isLongEnoughForAdmin(String value) {
+        return value.codePointCount(0, value.length()) >= ADMIN_MIN_LENGTH;
+    }
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {

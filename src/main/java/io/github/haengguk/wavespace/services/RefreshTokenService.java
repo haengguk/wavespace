@@ -38,6 +38,7 @@ public class RefreshTokenService {
     private final VisitRecorder visitRecorder;
     private final Clock clock;
     private final Duration refreshTtl;
+    private final Duration adminRefreshTtl;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public RefreshTokenService(
@@ -45,18 +46,21 @@ public class RefreshTokenService {
             UserRepository userRepository,
             VisitRecorder visitRecorder,
             Clock clock,
-            @Value("${app.auth.refresh-ttl:30d}") Duration refreshTtl) {
+            @Value("${app.auth.refresh-ttl:30d}") Duration refreshTtl,
+            @Value("${app.auth.admin-refresh-ttl:1d}") Duration adminRefreshTtl) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.userRepository = userRepository;
         this.visitRecorder = visitRecorder;
         this.clock = clock;
         this.refreshTtl = refreshTtl;
+        this.adminRefreshTtl = adminRefreshTtl;
     }
 
     // 로그인마다 새 family 시작. 세션이 생기는 시점이라 그날 방문으로 기록
     @Transactional
     public String issue(Long userId, String userAgent) {
-        String raw = save(userId, UUID.randomUUID(), userAgent, LocalDateTime.now(clock));
+        boolean admin = userRepository.findById(userId).map(User::isAdmin).orElse(false);
+        String raw = save(userId, admin, UUID.randomUUID(), userAgent, LocalDateTime.now(clock));
         visitRecorder.record(userId);
         return raw;
     }
@@ -95,7 +99,7 @@ public class RefreshTokenService {
         }
 
         token.markRotated(now);
-        String next = save(user.getId(), token.getFamilyId(), userAgent, now);
+        String next = save(user.getId(), user.isAdmin(), token.getFamilyId(), userAgent, now);
         visitRecorder.record(user.getId());
         return new Rotation(user, next);
     }
@@ -118,9 +122,11 @@ public class RefreshTokenService {
         return refreshTokenRepository.deleteStale(now, now.minus(STALE_RETENTION));
     }
 
-    private String save(Long userId, UUID familyId, String userAgent, LocalDateTime now) {
+    // 관리자는 접속하지 않는 동안 세션이 짧게 끝남. 쿠키 수명이 남아도 서버에서 만료로 거절
+    private String save(Long userId, boolean admin, UUID familyId, String userAgent, LocalDateTime now) {
         String raw = newRawToken();
-        refreshTokenRepository.save(new RefreshToken(userId, familyId, hash(raw), now, refreshTtl, userAgent));
+        refreshTokenRepository.save(new RefreshToken(userId, familyId, hash(raw), now,
+                admin ? adminRefreshTtl : refreshTtl, userAgent));
         return raw;
     }
 

@@ -56,6 +56,28 @@ describe('UserProfilePage', () => {
         expect(screen.getByRole('button', { name: /^팔로워/ })).toHaveTextContent('5')
     })
 
+    it('운영자 프로필은 소개와 쓴 글만 보이고 팔로우·취향·평가·다른 탭은 없음', async () => {
+        renderPage({
+            '/api/users/2': { ...PROFILE, username: 'wavespace', operator: true, bio: 'Wavespace 소식을 전합니다', postCount: 1 },
+            '/api/users/2/posts': page([{ id: 9, title: '첫 공지', createdAt: '2026-12-22T10:00:00', likeCount: 0, commentCount: 0 }]),
+        })
+
+        expect(await screen.findByRole('link', { name: '첫 공지' })).toHaveAttribute('href', '/board/9')
+        expect(screen.getByText('운영자')).toBeInTheDocument()
+        expect(screen.getByText('Wavespace 소식을 전합니다')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: '게시글 1' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /팔로우|팔로워|팔로잉/ })).toBeNull()
+        expect(screen.queryByRole('tablist')).toBeNull()
+        expect(screen.queryByRole('link', { name: /평가/ })).toBeNull()
+    })
+
+    it('일반 회원 프로필에는 운영자 표시가 없음', async () => {
+        renderPage()
+
+        expect(await screen.findByRole('button', { name: '팔로우, mellow_jin' })).toBeInTheDocument()
+        expect(screen.queryByText('운영자')).toBeNull()
+    })
+
     it('머리의 평가 수는 전체(별점만 포함)이고 평가 기록으로, 리뷰 탭은 글 있는 리뷰 수와 목록', async () => {
         renderPage({ '/api/users/2': { ...PROFILE, reviewCount: 3, writtenReviewCount: 1 } })
 

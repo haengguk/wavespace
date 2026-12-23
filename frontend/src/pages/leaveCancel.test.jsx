@@ -14,10 +14,11 @@ vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi
 const user = { id: 1, username: 'me' }
 const SONG = { id: 42, itunesTrackId: 1001, title: 'Yellow', artist: 'Coldplay' }
 
-// 화면이 처음 보내는 조회. SONG을 먼저 돌려줘야 평점·상태·영상 조회까지 이어짐
+// 화면이 처음 보내는 조회. SONG을 먼저 돌려줘야 평점·상태 조회까지 이어짐.
+// 곡의 영상은 그 자리까지 내려가야 조회하므로 LinkedVideo.test에서 확인
 const CASES = [
     ['곡 상세(곡 조회 중)', <SongDetailPage key="s" />, '/songs/1001', '/songs/:itunesTrackId', {}, ['/api/songs/itunes/1001']],
-    ['곡 상세', <SongDetailPage key="s" />, '/songs/1001', '/songs/:itunesTrackId', { '/api/songs/itunes/1001': SONG }, ['/api/songs/42/ratings', '/api/songs/42/status', '/api/songs/42/posts', '/api/music/youtube-video', '/api/reviews']],
+    ['곡 상세', <SongDetailPage key="s" />, '/songs/1001', '/songs/:itunesTrackId', { '/api/songs/itunes/1001': SONG }, ['/api/songs/42/ratings', '/api/songs/42/status', '/api/songs/42/posts', '/api/reviews']],
     ['앨범 상세', <AlbumDetailPage key="a" />, '/albums/2001', '/albums/:itunesCollectionId', {}, ['/api/albums/2001', '/api/albums/2001/ratings', '/api/albums/2001/status']],
     ['아티스트 상세', <ArtistPage key="r" />, '/artists/Coldplay?id=55', '/artists/:artistName', {}, ['/api/artists/Coldplay/profile', '/api/artists/55/songs', '/api/artists/Coldplay/albums', '/api/artists/Coldplay/concerts']],
     ['리스트 상세', <ListDetailPage key="l" />, '/lists/7', '/lists/:listId', {}, ['/api/lists/7']],

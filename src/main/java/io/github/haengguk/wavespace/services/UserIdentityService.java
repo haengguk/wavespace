@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserIdentityService {
 
+    static final String ADMIN_LINK_MESSAGE = "관리자 계정에는 소셜 계정을 연결할 수 없습니다.";
     static final String LAST_LOGIN_METHOD_MESSAGE = "비밀번호를 먼저 설정해 주세요.";
     static final String PASSWORD_ACCOUNT_REAUTH_MESSAGE = "비밀번호가 있는 계정은 현재 비밀번호로 확인해 주세요.";
 
@@ -38,9 +39,13 @@ public class UserIdentityService {
     // 반환값은 쿠키에 담을 티켓 원문
     public String issueLinkTicket(Long userId) {
         rateLimiter.consume(RateLimitRule.SOCIAL_LINK_TICKET_USER, String.valueOf(userId));
-        userRepository.findById(userId)
-                .filter(user -> !user.isWithdrawn())
+        User user = userRepository.findById(userId)
+                .filter(found -> !found.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
+        // 연결은 비밀번호를 다시 묻지 않아, 잠깐 훔친 토큰이 관리자 로그인 수단으로 굳어지는 것을 차단
+        if (user.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, ADMIN_LINK_MESSAGE);
+        }
         return socialIntentStore.issue(userId, SocialIntentStore.Purpose.LINK);
     }
 

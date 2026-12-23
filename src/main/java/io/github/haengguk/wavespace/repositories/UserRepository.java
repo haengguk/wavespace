@@ -49,10 +49,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     boolean existsVerifiedEmailOfOther(@Param("email") String email, @Param("userId") Long userId);
 
-    // 겹치는 선호 장르 수 → 최근 곡 리뷰 수 → 최신 가입 순. 정렬과 limit을 DB에서 처리해 후보를 전부 읽지 않음.
+    // 겹치는 선호 장르 수 → 최근 곡 리뷰 수 → 최신 가입 순. 정렬과 limit을 DB에서 처리해 후보를 전부 읽지 않음. 운영자는 제외
     @Query(value = """
             SELECT u.id FROM users u
-            WHERE u.id <> :viewerId AND u.deleted_at IS NULL
+            WHERE u.id <> :viewerId AND u.deleted_at IS NULL AND u.role = 'USER'
               AND NOT EXISTS (
                   SELECT 1 FROM follows f WHERE f.follower_id = :viewerId AND f.followee_id = u.id)
             ORDER BY

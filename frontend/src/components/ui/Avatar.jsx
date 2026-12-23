@@ -18,11 +18,31 @@ function Silhouette() {
     )
 }
 
+// 사진을 올리지 않은 운영자의 그림. 원 안에서 양 끝이 잘리지 않도록 로고 파형 일곱 개 중 가운데 다섯 개만
+const LOGO_BARS = [
+    { x: 21.9, height: 24.4 },
+    { x: 33.9, height: 38.2 },
+    { x: 45.9, height: 57.8 },
+    { x: 57.9, height: 38.2 },
+    { x: 69.9, height: 24.4 },
+]
+
+function OperatorLogo() {
+    return (
+        <svg viewBox="0 0 100 100" aria-hidden="true" data-operator-logo="" className="absolute inset-0 h-full w-full">
+            <rect width="100" height="100" fill="var(--mb-avatar-operator)" />
+            {LOGO_BARS.map(({ x, height }) => (
+                <rect key={x} x={x} y={50 - height / 2} width="8.2" height={height} rx="4.1" fill="#fff" />
+            ))}
+        </svg>
+    )
+}
+
 // size가 null이면 className 너비를 따르는 정사각 원(격자 타일용).
-// 사진이 없거나 실패하면 회색 기본 그림. monogram을 켠 아티스트는 사람 그림이 밴드와 맞지 않고 회원처럼 보여 이름 해시 색의 첫 글자.
+// 사진이 없거나 실패하면 회색 기본 그림, 운영자(operator)는 로고. monogram을 켠 아티스트는 사람 그림이 밴드와 맞지 않고 회원처럼 보여 이름 해시 색의 첫 글자.
 // photoUrl: 회원 사진 저장소가 아닌 외부 사진(아티스트 위키미디어 사진) 주소. previewUrl은 큰 원본이 뜨기 전에 먼저 보일 같은 그림의 작은 주소.
 // title은 사진 크레딧 표기용. priority는 첫 화면 머리의 사진이라 지연 로딩 없이 바로 받음
-export default function Avatar({ name = '', path = null, photoUrl = null, previewUrl = null, priority = false, monogram = false, title, size = 40, className = '' }) {
+export default function Avatar({ name = '', path = null, photoUrl = null, previewUrl = null, priority = false, monogram = false, operator = false, title, size = 40, className = '' }) {
     const sized = typeof size === 'number'
     const loading = priority ? 'eager' : 'lazy'
     const src = photoUrl ?? mediaUrl(path)
@@ -52,7 +72,7 @@ export default function Avatar({ name = '', path = null, photoUrl = null, previe
                     className={`mb-avatar-initial select-none font-semibold leading-none ${sized ? '' : 'text-xl'}`}
                 />
             ) : (
-                <Silhouette />
+                operator ? <OperatorLogo /> : <Silhouette />
             )}
             {previewUrl && (
                 <img src={previewUrl} alt="" loading={loading} decoding="async" className="absolute inset-0 h-full w-full object-cover" />

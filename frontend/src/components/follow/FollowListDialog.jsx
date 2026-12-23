@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { usePagedList } from '../../hooks/usePagedList'
-import { Avatar, Button, DialogShell, ErrorNotice, Skeleton, Tabs, UserLink, tabPanelProps } from '../ui'
+import { Avatar, Button, DialogShell, ErrorNotice, OperatorBadge, Skeleton, Tabs, UserLink, tabPanelProps } from '../ui'
 import FollowButton from './FollowButton'
 
 const PAGE_SIZE = 20
@@ -36,22 +36,27 @@ function FollowRows({ userId, tab, mine, onMyFollowingChange }) {
                 <ul className="divide-y divide-mb-border">
                     {list.items.map((person) => (
                         <li key={person.id} className="flex items-center gap-3 px-4 py-3">
-                            <Avatar name={person.username} path={person.avatarPath} size={40} />
+                            <Avatar name={person.username} path={person.avatarPath} operator={person.operator} size={40} />
                             <div className="min-w-0 flex-1">
-                                <UserLink userId={person.id} username={person.username} preview={false} className="block truncate font-semibold text-mb-text hover:underline">
-                                    {person.username}
-                                </UserLink>
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                    <UserLink userId={person.id} username={person.username} preview={false} className="block min-w-0 truncate font-semibold text-mb-text hover:underline">
+                                        {person.username}
+                                    </UserLink>
+                                    {person.operator && <OperatorBadge />}
+                                </span>
                                 {person.bio && <p className="truncate text-sm text-mb-text-2">{person.bio}</p>}
                             </div>
-                            <FollowButton
-                                userId={person.id}
-                                username={person.username}
-                                avatarPath={person.avatarPath}
-                                followed={person.followedByMe}
-                                emphasis="quiet"
-                                size="sm"
-                                onChange={mine ? (next) => onMyFollowingChange(next ? 1 : -1) : undefined}
-                            />
+                            {!person.operator && (
+                                <FollowButton
+                                    userId={person.id}
+                                    username={person.username}
+                                    avatarPath={person.avatarPath}
+                                    followed={person.followedByMe}
+                                    emphasis="quiet"
+                                    size="sm"
+                                    onChange={mine ? (next) => onMyFollowingChange(next ? 1 : -1) : undefined}
+                                />
+                            )}
                         </li>
                     ))}
                 </ul>

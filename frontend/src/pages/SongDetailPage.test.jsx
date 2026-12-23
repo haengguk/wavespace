@@ -82,7 +82,24 @@ describe('SongDetailPage', () => {
         clearListSnapshots()
     })
 
+    it('곡 화면을 열기만 해서는 YouTube를 조회하지 않음', async () => {
+        mockSongApi()
+        renderSong()
+
+        expect(await screen.findByRole('heading', { name: 'Yellow' })).toBeInTheDocument()
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings', expect.anything()))
+
+        expect(api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/youtube-video'))).toHaveLength(0)
+    })
+
     it('location.state.track이 DB 곡으로 교체되어도 아티스트·곡명이 같으면 YouTube 조회는 한 번만 호출', async () => {
+        // 관찰하자마자 화면에 가까운 것으로 알려 영상 자리까지 내려간 상태를 흉내
+        vi.stubGlobal('IntersectionObserver', class {
+            constructor(callback) { this.callback = callback }
+            observe() { this.callback([{ isIntersecting: true }]) }
+            unobserve() {}
+            disconnect() {}
+        })
         mockSongApi()
         renderSong({
             route: {
@@ -94,6 +111,7 @@ describe('SongDetailPage', () => {
         expect(await screen.findByRole('heading', { name: 'Yellow' })).toBeInTheDocument()
         await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/songs/42/ratings', expect.anything()))
 
+        expect(await screen.findByRole('heading', { name: '연결된 영상' })).toBeInTheDocument()
         const ytCalls = api.get.mock.calls.filter(([url]) => url.startsWith('/api/music/youtube-video'))
         expect(ytCalls).toHaveLength(1)
     })

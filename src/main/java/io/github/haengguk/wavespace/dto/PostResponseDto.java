@@ -19,6 +19,7 @@ public class PostResponseDto {
     private Long userId;
     private String username;
     private String avatarPath;
+    private boolean operator;
     private int commentCount;
     private int likeCount;
     private boolean liked;
@@ -61,6 +62,7 @@ public class PostResponseDto {
             dto.setUserId(post.getUser().getId());
             dto.setUsername(post.getUser().getDisplayName());
             dto.setAvatarPath(post.getUser().getAvatarPath());
+            dto.setOperator(post.getUser().isOperator());
         }
         if (post.getSong() != null) {
             dto.setSongId(post.getSong().getId());

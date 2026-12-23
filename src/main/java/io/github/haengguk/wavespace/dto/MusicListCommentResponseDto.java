@@ -11,11 +11,12 @@ public record MusicListCommentResponseDto(
         LocalDateTime createdAt,
         Long userId,
         String username,
-        String avatarPath) {
+        String avatarPath,
+        boolean operator) {
 
     public static MusicListCommentResponseDto from(MusicListComment comment) {
         return new MusicListCommentResponseDto(comment.getId(), comment.getComment(), comment.getCreatedAt(),
                 comment.getUser().getId(), comment.getUser().getDisplayName(),
-                comment.getUser().getAvatarPath());
+                comment.getUser().getAvatarPath(), comment.getUser().isOperator());
     }
 }

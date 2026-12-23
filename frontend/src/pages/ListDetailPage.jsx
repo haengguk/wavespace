@@ -22,6 +22,7 @@ import {
     ExpandableComment,
     IconSwap,
     LikeIcon,
+    OperatorBadge,
     OverflowMenu,
     Pagination,
     RollingNumber,
@@ -310,13 +311,14 @@ function ListDetailView({ listId }) {
         <>
             <div className="flex min-w-0 items-center gap-2.5">
                 <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
-                    <Avatar name={list.owner.username} path={list.owner.avatarPath} size={32} />
+                    <Avatar name={list.owner.username} path={list.owner.avatarPath} operator={list.owner.operator} size={32} />
                 </UserLink>
                 <div className="min-w-0">
                     <p className="mb-hit-box truncate text-sm">
                         <UserLink userId={list.owner.id} username={list.owner.username} className="mb-hit font-semibold text-mb-text hover:underline">
                             {list.owner.username}
                         </UserLink>
+                        {list.owner.operator && <OperatorBadge className="ml-1.5" />}
                     </p>
                     <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-mb-text-2">
                         <span>{formatDate(list.updatedAt)}<span className="max-sm:hidden"> 업데이트</span></span>

@@ -25,6 +25,7 @@ public class StatsRetentionJob {
     private final UserDailyVisitRepository visitRepository;
     private final JobRunRepository jobRunRepository;
     private final ExternalApiUsageRepository usageRepository;
+    private final YoutubeService youtubeService;
     private final JobRunRecorder recorder;
     private final Clock clock;
     private final int visitRetentionMonths;
@@ -35,6 +36,7 @@ public class StatsRetentionJob {
             UserDailyVisitRepository visitRepository,
             JobRunRepository jobRunRepository,
             ExternalApiUsageRepository usageRepository,
+            YoutubeService youtubeService,
             JobRunRecorder recorder,
             Clock clock,
             @Value("${app.admin.visit-retention-months:13}") int visitRetentionMonths,
@@ -52,6 +54,7 @@ public class StatsRetentionJob {
         this.visitRepository = visitRepository;
         this.jobRunRepository = jobRunRepository;
         this.usageRepository = usageRepository;
+        this.youtubeService = youtubeService;
         this.recorder = recorder;
         this.clock = clock;
         this.visitRetentionMonths = visitRetentionMonths;
@@ -65,9 +68,12 @@ public class StatsRetentionJob {
             int visits = purgeVisits();
             int runs = purgeJobRuns();
             int usage = purgeExternalUsage();
-            log.info("보관 기간이 지난 방문 기록 {}건, 작업 실행 기록 {}건, 외부 API 사용 기록 {}건 정리", visits, runs, usage);
-            return JobOutcomes.cleanup("방문 기록 %d건, 작업 실행 기록 %d건, 외부 API 사용 기록 %d건 정리"
-                    .formatted(visits, runs, usage), Map.of("visits", visits, "jobRuns", runs, "externalUsage", usage));
+            int videos = youtubeService.purgeExpired();
+            log.info("보관 기간이 지난 방문 기록 {}건, 작업 실행 기록 {}건, 외부 API 사용 기록 {}건, 영상 검색 결과 {}건 정리",
+                    visits, runs, usage, videos);
+            return JobOutcomes.cleanup("방문 기록 %d건, 작업 실행 기록 %d건, 외부 API 사용 기록 %d건, 영상 검색 결과 %d건 정리"
+                    .formatted(visits, runs, usage, videos),
+                    Map.of("visits", visits, "jobRuns", runs, "externalUsage", usage, "youtubeVideos", videos));
         });
     }
 

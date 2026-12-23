@@ -42,7 +42,9 @@ public class FollowService {
     // 유니크 제약 위반 뒤에는 PostgreSQL이 트랜잭션을 중단시키므로 삽입만 짧은 트랜잭션으로 분리하고 위반은 밖에서 처리.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void follow(Long followerId, Long followeeId) {
-        validateTarget(followerId, followeeId);
+        if (validateTarget(followerId, followeeId).isOperator()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "운영자 계정은 팔로우할 수 없습니다.");
+        }
         if (followRepository.existsByFollowerIdAndFolloweeId(followerId, followeeId)) {
             return;
         }
@@ -96,11 +98,11 @@ public class FollowService {
         return PageRequest.of(safePage, safeSize);
     }
 
-    private void validateTarget(Long followerId, Long followeeId) {
+    private User validateTarget(Long followerId, Long followeeId) {
         if (followerId.equals(followeeId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "자기 자신은 팔로우할 수 없습니다.");
         }
-        findActiveUser(followeeId);
+        return findActiveUser(followeeId);
     }
 
     // 탈퇴했거나 없는 사용자는 구분하지 않고 같은 404로 응답

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { Camera, Settings } from 'lucide-react'
 import CoverHead from '../layout/CoverHead'
-import { Avatar, OverflowMenu, RollingNumber } from '../ui'
+import { Avatar, OperatorBadge, OverflowMenu, RollingNumber } from '../ui'
 import { PROFILE_CONTAINER } from './profileLayout'
 import useAvatarChange from './useAvatarChange'
 
@@ -23,9 +23,9 @@ const IDENTITY = 'flex min-w-0 items-center gap-5 sm:gap-7'
 // 본인 프로필의 아바타. 사진은 가리지 않고 오른쪽 아래 카메라 배지로 바꿀 수 있음을 알림.
 // 아바타나 배지 어디를 눌러도 바로 사진 고르기. 삭제는 계정 설정에서
 // 배지 둘레는 머리 색으로 도려낸 것처럼 보이게(SEED AvatarBadge)
-function EditableAvatar({ username, avatarPath, size, onChanged }) {
+function EditableAvatar({ username, avatarPath, operator, size, onChanged }) {
     const change = useAvatarChange({ avatarPath, onChanged, errorAsToast: true })
-    if (!change.enabled) return <Avatar name={username} path={avatarPath} size={size} />
+    if (!change.enabled) return <Avatar name={username} path={avatarPath} operator={operator} size={size} />
     return (
         <>
             <button
@@ -35,7 +35,7 @@ function EditableAvatar({ username, avatarPath, size, onChanged }) {
                 className="relative block rounded-full"
                 style={{ width: size, height: size }}
             >
-                <Avatar name={username} path={avatarPath} size={size} />
+                <Avatar name={username} path={avatarPath} operator={operator} size={size} />
                 <span
                     aria-hidden="true"
                     className="mb-head-btn absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-mb-head-btn text-mb-head-btn-ink ring-[3px] ring-[color:var(--mb-cover)] md:h-8 md:w-8"
@@ -82,7 +82,7 @@ function HeadStats({ stats, className = '' }) {
 // stats: [{ key, label, value, onClick | to }]. to가 있으면 다른 화면으로 가는 링크, 값을 모르면 '—'
 // settings(OverflowMenu 항목)는 본인 프로필의 이름 옆 톱니바퀴, action은 남의 프로필의 팔로우 단추
 // onAvatarChanged가 있으면 본인 프로필로 보고 아바타를 사진 바꾸기 단추로 그림
-export default function ProfileHeader({ cover, username, avatarPath, bio, stats, settings = [], action, onAvatarChanged }) {
+export default function ProfileHeader({ cover, username, avatarPath, operator = false, bio, stats = [], settings = [], action, onAvatarChanged }) {
     const avatarSize = useAvatarSize()
     return (
         <CoverHead cover={cover} aria-label={`${username} 프로필`}>
@@ -90,16 +90,17 @@ export default function ProfileHeader({ cover, username, avatarPath, bio, stats,
                 <div className={IDENTITY}>
                     <div className="shrink-0">
                         {onAvatarChanged
-                            ? <EditableAvatar username={username} avatarPath={avatarPath} size={avatarSize} onChanged={onAvatarChanged} />
-                            : <Avatar name={username} path={avatarPath} size={avatarSize} />}
+                            ? <EditableAvatar username={username} avatarPath={avatarPath} operator={operator} size={avatarSize} onChanged={onAvatarChanged} />
+                            : <Avatar name={username} path={avatarPath} operator={operator} size={avatarSize} />}
                     </div>
                     <div className="min-w-0">
                         <div className="flex items-center gap-2">
                             <h1 className="min-w-0 text-stat font-bold leading-tight tracking-[-0.02em] text-mb-on-cover [overflow-wrap:anywhere] md:text-headline">{username}</h1>
+                            {operator && <OperatorBadge onCover />}
                             <OverflowMenu items={settings} icon={Settings} label="설정 메뉴" tone="coverPlain" align="left" className="-my-1" />
                         </div>
                         {bio && <p className="mt-1 max-w-[60ch] text-body leading-normal text-mb-on-cover-2 [overflow-wrap:anywhere]">{bio}</p>}
-                        <HeadStats stats={stats} className={bio ? 'mt-3' : 'mt-2'} />
+                        {stats.length > 0 && <HeadStats stats={stats} className={bio ? 'mt-3' : 'mt-2'} />}
                     </div>
                 </div>
                 {action && <div className="flex shrink-0 gap-2">{action}</div>}

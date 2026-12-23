@@ -2,27 +2,48 @@ package io.github.haengguk.wavespace.services;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import io.github.haengguk.wavespace.config.CacheConfig;
+import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository;
+import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository.StoredVideo;
+import io.github.haengguk.wavespace.security.RateLimitRule;
+import io.github.haengguk.wavespace.security.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 @Service
 public class YoutubeService {
 
+    // API 약관의 보관 한도는 30일. 하루 한 번인 정리 작업이 지울 때까지의 시간을 빼고 29일
+    static final Duration RETENTION = Duration.ofDays(29);
+    // 영상이 없던 곡은 나중에 올라올 수 있어 일찍 다시 검색
+    static final Duration NOT_FOUND_RETENTION = Duration.ofDays(7);
+
     private static final String SERVICE_NAME = "YouTube";
+    // youtube_videos.query 길이
+    private static final int MAX_STORED_QUERY_LENGTH = 300;
 
     private final RestClient restClient;
+    private final YoutubeVideoRepository videoRepository;
+    private final RateLimiter rateLimiter;
+    private final Clock clock;
     private final String apiKey;
 
-    public YoutubeService(RestClient.Builder builder, @Value("${youtube.api.key:}") String apiKey) {
+    public YoutubeService(RestClient.Builder builder, YoutubeVideoRepository videoRepository, RateLimiter rateLimiter,
+            Clock clock, @Value("${youtube.api.key:}") String apiKey) {
+        this.videoRepository = videoRepository;
+        this.rateLimiter = rateLimiter;
+        this.clock = clock;
         this.apiKey = apiKey;
         MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
         converter.setSupportedMediaTypes(Collections.singletonList(MediaType.APPLICATION_JSON));
@@ -33,14 +54,39 @@ public class YoutubeService {
                 .build();
     }
 
-    // 영상을 찾은 결과만 캐시한다. 장애는 예외로 전달되어 캐시되지 않는다.
-    @Cacheable(cacheNames = CacheConfig.YOUTUBE_VIDEO, key = "#query.trim().toLowerCase()",
-            unless = "#result == null")
-    public String searchVideoId(String query) {
+    // 하루 검색 횟수를 아끼도록 저장한 결과부터 확인. 장애는 예외로 전달되어 저장하지 않음.
+    // 외부 호출 동안 DB 연결을 잡지 않도록 트랜잭션으로 묶지 않음
+    public String searchVideoId(String query, String clientIp) {
         if (apiKey == null || apiKey.isEmpty()) {
             return null;
         }
 
+        String key = query.trim().toLowerCase(Locale.ROOT);
+        LocalDateTime now = LocalDateTime.now(clock);
+        Optional<StoredVideo> stored = videoRepository.find(key).filter(video -> isFresh(video, now));
+        if (stored.isPresent()) {
+            return stored.get().videoId();
+        }
+
+        // 동시에 여러 번 부르는 요청도 막도록 결과를 기다리지 않고 부르기 전에 셈
+        rateLimiter.consume(RateLimitRule.YOUTUBE_SEARCH_IP, clientIp);
+        String videoId = requestVideoId(query);
+        if (key.length() <= MAX_STORED_QUERY_LENGTH) {
+            videoRepository.save(key, videoId, now);
+        }
+        return videoId;
+    }
+
+    public int purgeExpired() {
+        return videoRepository.deleteSearchedBefore(LocalDateTime.now(clock).minus(RETENTION));
+    }
+
+    private static boolean isFresh(StoredVideo video, LocalDateTime now) {
+        Duration retention = video.videoId() == null ? NOT_FOUND_RETENTION : RETENTION;
+        return video.searchedAt().isAfter(now.minus(retention));
+    }
+
+    private String requestVideoId(String query) {
         try {
             YoutubeSearchResponseDto response = restClient.get()
                     .uri(uriBuilder -> uriBuilder

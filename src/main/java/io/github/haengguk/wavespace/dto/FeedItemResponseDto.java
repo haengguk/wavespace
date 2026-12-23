@@ -19,7 +19,7 @@ public record FeedItemResponseDto(
         Actor actor,
         ReviewSummary review) {
 
-    public record Actor(Long id, String username, String avatarPath) {
+    public record Actor(Long id, String username, String avatarPath, boolean operator) {
     }
 
     public record ReviewSummary(
@@ -68,6 +68,6 @@ public record FeedItemResponseDto(
 
     private static Actor actorOf(Activity activity) {
         return new Actor(activity.getActor().getId(), activity.getActor().getDisplayName(),
-                activity.getActor().getAvatarPath());
+                activity.getActor().getAvatarPath(), activity.getActor().isOperator());
     }
 }

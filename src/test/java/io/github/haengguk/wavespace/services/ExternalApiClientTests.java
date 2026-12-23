@@ -5,6 +5,8 @@ import io.github.haengguk.wavespace.dto.ItunesAlbumLookup;
 import io.github.haengguk.wavespace.dto.ItunesResponseDto.ItunesResultDto;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
+import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository;
+import io.github.haengguk.wavespace.security.RateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.LongStream;
@@ -28,6 +31,7 @@ import java.util.stream.LongStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -43,9 +47,6 @@ class ExternalApiClientTests {
     private static final String API_KEY = "secret-youtube-key";
     private static final String ITUNES_RESULT = """
             {"resultCount":1,"results":[{"trackId":11,"trackName":"Song","artistName":"Artist"}]}
-            """;
-    private static final String YOUTUBE_RESULT = """
-            {"items":[{"id":{"videoId":"abc123"}}]}
             """;
 
     @Configuration
@@ -81,7 +82,8 @@ class ExternalApiClientTests {
         @Bean
         YoutubeService youtubeService(@Qualifier("youtubeBuilder") RestClient.Builder builder,
                 @Qualifier("youtubeServer") MockRestServiceServer server) {
-            return new YoutubeService(builder, API_KEY);
+            return new YoutubeService(builder, mock(YoutubeVideoRepository.class), new RateLimiter(),
+                    Clock.systemUTC(), API_KEY);
         }
     }
 
@@ -287,35 +289,10 @@ class ExternalApiClientTests {
     }
 
     @Test
-    void YouTube_영상을_찾으면_캐시해서_한_번만_요청한다() {
-        youtubeServer.expect(once(), requestTo(containsString("/search")))
-                .andRespond(withSuccess(YOUTUBE_RESULT, MediaType.APPLICATION_JSON));
-
-        String first = youtubeService.searchVideoId("Oasis Wonderwall");
-        String second = youtubeService.searchVideoId(" oasis wonderwall ");
-
-        assertThat(first).isEqualTo("abc123");
-        assertThat(second).isEqualTo("abc123");
-        youtubeServer.verify();
-    }
-
-    @Test
-    void YouTube_검색_결과가_없으면_캐시하지_않는다() {
-        youtubeServer.expect(once(), method(HttpMethod.GET))
-                .andRespond(withSuccess("{\"items\":[]}", MediaType.APPLICATION_JSON));
-        youtubeServer.expect(once(), method(HttpMethod.GET))
-                .andRespond(withSuccess(YOUTUBE_RESULT, MediaType.APPLICATION_JSON));
-
-        assertThat(youtubeService.searchVideoId("unknown")).isNull();
-        assertThat(youtubeService.searchVideoId("unknown")).isEqualTo("abc123");
-        youtubeServer.verify();
-    }
-
-    @Test
     void YouTube_할당량_초과는_503이고_오류_메시지에_API_키가_없다() {
         youtubeServer.expect(once(), method(HttpMethod.GET)).andRespond(withStatus(HttpStatus.FORBIDDEN));
 
-        assertThatThrownBy(() -> youtubeService.searchVideoId("quota"))
+        assertThatThrownBy(() -> youtubeService.searchVideoId("quota", "203.0.113.1"))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.EXTERNAL_API_UNAVAILABLE)
                 .satisfies(exception -> assertThat(exception.getMessage()).doesNotContain(API_KEY));
@@ -323,9 +300,10 @@ class ExternalApiClientTests {
 
     @Test
     void YouTube_API_키가_없으면_외부_호출_없이_결과가_없다() {
-        YoutubeService withoutKey = new YoutubeService(RestClient.builder(), "");
+        YoutubeService withoutKey = new YoutubeService(RestClient.builder(), mock(YoutubeVideoRepository.class),
+                new RateLimiter(), Clock.systemUTC(), "");
 
-        assertThat(withoutKey.searchVideoId("anything")).isNull();
+        assertThat(withoutKey.searchVideoId("anything", "203.0.113.1")).isNull();
     }
 
     private static final String ALBUM_RESULT = """

@@ -28,6 +28,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.validation.EmailAddresses;
+import io.github.haengguk.wavespace.validation.PasswordFormatValidator;
 import io.github.haengguk.wavespace.validation.SortWhitelist;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -194,6 +195,10 @@ public class UserService {
         if (requestDto.getPassword() != null && !requestDto.getPassword().isEmpty()) {
             // 토큰만 탈취된 경우 계정까지 넘어가지 않도록 본인 재확인. 비밀번호 없는 소셜 계정은 최근 재인증 뒤 "설정"으로 동작
             sensitiveActionGuard.confirm(persistentUser, requestDto.getCurrentPassword());
+            if (persistentUser.isAdmin() && !PasswordFormatValidator.isLongEnoughForAdmin(requestDto.getPassword())) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "관리자 비밀번호는 "
+                        + PasswordFormatValidator.ADMIN_MIN_LENGTH + "자 이상이어야 합니다.");
+            }
             if (!persistentUser.hasPassword()) {
                 assignLoginIdForPasswordLogin(persistentUser, requestDto.getLoginId());
             }

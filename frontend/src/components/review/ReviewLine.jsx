@@ -14,7 +14,7 @@ import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
 import ReportDialog from '../content/ReportDialog'
-import { Avatar, ErrorNotice, OverflowMenu, Skeleton, SubjectArt, SubjectSubline, UserLink } from '../ui'
+import { Avatar, ErrorNotice, OperatorBadge, OverflowMenu, Skeleton, SubjectArt, SubjectSubline, UserLink } from '../ui'
 import StarIcon from '../ui/StarIcon'
 import PreviewButton from './PreviewButton'
 
@@ -101,13 +101,14 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
                         <div className="flex min-w-0 items-center gap-2 text-sm text-mb-text-2">
                             {/* 아주 좁은 화면은 이름이 잘리지 않도록 아바타 생략 */}
                             <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full max-[379px]:hidden">
-                                <Avatar name={authorName(review.username)} path={review.avatarPath} size={22} />
+                                <Avatar name={authorName(review.username)} path={review.avatarPath} operator={review.operator} size={22} />
                             </UserLink>
                             <span className="mb-hit-box min-w-0 truncate">
                                 <UserLink userId={review.userId} username={review.username} className="mb-hit font-semibold text-mb-text hover:underline">
                                     {authorName(review.username)}
                                 </UserLink>
                             </span>
+                            {review.operator && <OperatorBadge />}
                             {written && <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)} className="shrink-0">{written}</time>}
                         </div>
                         <ReactionRow

@@ -18,6 +18,7 @@ import useMediaQuery from '../hooks/useMediaQuery'
 import useNextDig from '../hooks/useNextDig'
 import useWeeklySummary from '../hooks/useWeeklySummary'
 import { REVIEW_SAVED_EVENT } from '../utils/reviewEvents'
+import { isOperator } from '../utils/userName'
 
 const ME_URL = '/api/users/me'
 const POPULAR_SONG_COUNT = 6
@@ -110,7 +111,7 @@ export default function Dashboard() {
             <HomeHead user={user} dig={dig} nextDig={nextDig} popular={popular} compact={!sideBySide} />
 
             <div className="mx-auto max-w-[1200px] px-5 pb-8 md:px-10 md:pb-16">
-                {account?.emailVerified != null && (
+                {account?.emailVerified != null && !isOperator(user) && (
                     <EmailVerifyBanner email={account.email} verified={emailVerified} className="mt-5 md:mt-8" />
                 )}
 

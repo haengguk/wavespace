@@ -137,7 +137,7 @@ public class TasteMatchRepository {
         return jdbc.query("""
                 SELECT tn.neighbor_id, tn.match_percent
                 FROM taste_neighbors tn
-                JOIN users u ON u.id = tn.neighbor_id AND u.deleted_at IS NULL
+                JOIN users u ON u.id = tn.neighbor_id AND u.deleted_at IS NULL AND u.role = 'USER'
                 WHERE tn.user_id = :viewerId AND tn.match_percent >= :minPercent
                   AND NOT EXISTS (SELECT 1 FROM follows f
                                   WHERE f.follower_id = :viewerId AND f.followee_id = tn.neighbor_id)
@@ -155,6 +155,7 @@ public class TasteMatchRepository {
                 SELECT EXISTS (
                     SELECT 1 FROM taste_neighbors tn
                     JOIN users neighbor ON neighbor.id = tn.neighbor_id AND neighbor.deleted_at IS NULL
+                         AND neighbor.role = 'USER'
                     WHERE tn.user_id = :userId AND tn.neighbor_id = :neighborId AND tn.match_percent >= :minPercent)
                 """, new MapSqlParameterSource("userId", userId)
                         .addValue("neighborId", neighborId)
@@ -174,7 +175,7 @@ public class TasteMatchRepository {
     }
 
     // 사용자별 아티스트 점수(반 단위 평균). 리뷰 대상의 iTunes 아티스트로 모음.
-    // 아티스트 ID 없는 예전 곡, 삭제·숨김 리뷰, 탈퇴자 리뷰, 여러 아티스트 모음(Various Artists)은 제외.
+    // 아티스트 ID 없는 예전 곡, 삭제·숨김 리뷰, 탈퇴자·운영자 리뷰, 여러 아티스트 모음(Various Artists)은 제외.
     // 프로필의 실시간 값과 이웃 목록의 값이 어긋나지 않도록 점수 규칙은 여기에만 둠
     private static String scored(String reviewCondition) {
         return """
@@ -186,7 +187,7 @@ public class TasteMatchRepository {
                                COALESCE(s.itunes_artist_id, al.itunes_artist_id, ar.itunes_artist_id) AS artist_key,
                                COALESCE(s.artist, al.artist, ar.name) AS artist_name
                         FROM reviews r
-                        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+                        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL AND u.role = 'USER'
                         LEFT JOIN songs s ON s.id = r.song_id
                         LEFT JOIN albums al ON al.id = r.album_id
                         LEFT JOIN artists ar ON ar.id = r.artist_id

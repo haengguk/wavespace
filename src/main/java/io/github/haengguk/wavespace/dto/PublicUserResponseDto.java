@@ -13,6 +13,7 @@ public class PublicUserResponseDto {
     private Long id;
     private String username;
     private String avatarPath;
+    private boolean operator;
     private String bio;
     // 별점만 남긴 평가까지 센 수
     private long reviewCount;
@@ -33,6 +34,7 @@ public class PublicUserResponseDto {
         dto.setId(user.getId());
         dto.setUsername(user.getUsername());
         dto.setAvatarPath(user.getAvatarPath());
+        dto.setOperator(user.isOperator());
         dto.setBio(user.getBio() != null ? user.getBio() : "");
         dto.setReviewCount(reviewCount);
         dto.setWrittenReviewCount(writtenReviewCount);

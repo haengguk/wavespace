@@ -303,7 +303,7 @@ export default function Navbar() {
                                 aria-label={isAdmin && pendingReports > 0 ? `${user.username}, 관리 처리 대기 ${pendingReports}건` : user.username}
                                 className="mb-tap relative flex items-center gap-2 rounded-full p-1.5 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] xl:pr-3"
                             >
-                                <Avatar name={user.username} path={user.avatarPath} size={32} />
+                                <Avatar name={user.username} path={user.avatarPath} operator={isAdmin} size={32} />
                                 {/* 관리 링크가 메뉴 안으로 들어가 처리 대기 수는 아바타 옆 배지로 */}
                                 {isAdmin && <CountBadge count={pendingReports} className="absolute left-7 top-0.5" />}
                                 {/* 1280px 미만은 검색칸·메뉴 링크·평가·알림 단추로 자리가 차 아바타만. 그 이상도 긴 이름이 머리를 넘기지 않게 말줄임 */}
@@ -468,7 +468,7 @@ export default function Navbar() {
                                 ) : user ? (
                                     <>
                                         <Link to="/profile" className="flex items-center gap-3 rounded-2xl bg-mb-surface-2 p-3 transition-colors hover:bg-mb-surface-3 focus-visible:outline-offset-[-2px]">
-                                            <Avatar name={user.username} path={user.avatarPath} size={36} />
+                                            <Avatar name={user.username} path={user.avatarPath} operator={isAdmin} size={36} />
                                             <span className="min-w-0 truncate text-title font-semibold text-mb-text">{user.username}</span>
                                         </Link>
                                         <div className="mt-1.5 space-y-0.5">

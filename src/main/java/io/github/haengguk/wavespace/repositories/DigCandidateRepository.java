@@ -620,7 +620,7 @@ public class DigCandidateRepository {
 
                 FROM reviews review
                 JOIN fans ON fans.user_id = review.user_id
-                JOIN users fan ON fan.id = review.user_id AND fan.deleted_at IS NULL
+                JOIN users fan ON fan.id = review.user_id AND fan.deleted_at IS NULL AND fan.role = 'USER'
                 JOIN songs song ON song.id = review.song_id
                 WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf
                   AND (song.itunes_artist_id IS NULL OR song.itunes_artist_id <> :seedItunesArtistId) AND
@@ -899,7 +899,7 @@ public class DigCandidateRepository {
 
                 FROM reviews review
                 JOIN follows follow ON follow.followee_id = review.user_id AND follow.follower_id = :userId
-                JOIN users friend ON friend.id = review.user_id AND friend.deleted_at IS NULL
+                JOIN users friend ON friend.id = review.user_id AND friend.deleted_at IS NULL AND friend.role = 'USER'
                 JOIN songs song ON song.id = review.song_id
                 WHERE review.deleted_at IS NULL AND review.rating_half >= :minRatingHalf
                   AND review.created_at >= :since AND
@@ -924,6 +924,7 @@ public class DigCandidateRepository {
                     SELECT tn.neighbor_id, tn.match_percent, tn.rank_score
                     FROM taste_neighbors tn
                     JOIN users neighbor ON neighbor.id = tn.neighbor_id AND neighbor.deleted_at IS NULL
+                         AND neighbor.role = 'USER'
                     WHERE tn.user_id = :userId AND tn.match_percent >= :minPercent
                       AND NOT EXISTS (SELECT 1 FROM follows follow
                                       WHERE follow.follower_id = :userId AND follow.followee_id = tn.neighbor_id)
@@ -951,7 +952,7 @@ public class DigCandidateRepository {
                 rs.getString("username"), rs.getInt("rating_half"), rs.getInt("match_percent")));
     }
 
-    // 내가 높게 평가했거나 좋아요한 곡이 담긴 남의 공개 리스트의 다른 곡. 곡마다 좋아요가 많은 리스트 하나
+    // 내가 높게 평가했거나 좋아요한 곡이 담긴 남의 공개 리스트의 다른 곡. 운영자 리스트는 제외, 곡마다 좋아요가 많은 리스트 하나
     public List<ListNeighborRow> findListNeighbors(Long userId, int minRatingHalf, LocalDateTime skipSince,
             int limit) {
         MapSqlParameterSource params = judged(userId, skipSince)
@@ -973,6 +974,7 @@ public class DigCandidateRepository {
                 JOIN anchor ON anchor.song_id = anchor_item.song_id
                 JOIN lists list ON list.id = anchor_item.list_id AND list.is_private = FALSE
                      AND list.deleted_at IS NULL AND list.user_id <> :userId
+                JOIN users owner ON owner.id = list.user_id AND owner.role = 'USER'
                 JOIN list_items item ON item.list_id = list.id AND item.song_id IS NOT NULL
                      AND item.song_id <> anchor_item.song_id
                 JOIN songs song ON song.id = item.song_id

@@ -5,13 +5,13 @@ import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import useEnterRow from '../../hooks/useEnterRow'
 import useLikes from '../../hooks/useLikes'
-import { Avatar, Button, ErrorNotice, LinkedText, OverflowMenu, UserLink } from '../ui'
+import { Avatar, Button, ErrorNotice, LinkedText, OperatorBadge, OverflowMenu, UserLink } from '../ui'
 import { markPointerFocus } from '../ui/pointerFocus'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
-import { WITHDRAWN_NAME } from '../../utils/userName'
+import { WITHDRAWN_NAME, isOperator } from '../../utils/userName'
 import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
 import { contentMenuItems } from './contentMenu'
 import LikeButton from './LikeButton'
@@ -357,7 +357,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                     onClick={(event) => { if (!event.target.closest('button, textarea')) newCommentRef.current?.focus() }}
                     className="flex cursor-text items-start gap-1 border-b border-mb-border py-3"
                 >
-                    <Avatar name={user.username} path={user.avatarPath} size={32} className="mt-0.5" />
+                    <Avatar name={user.username} path={user.avatarPath} operator={isOperator(user)} size={32} className="mt-0.5" />
                     <label htmlFor="new-comment" className="sr-only">댓글</label>
                     <textarea
                         ref={newCommentRef}
@@ -454,12 +454,13 @@ function CommentItem({
     return (
         <li id={`comment-${comment.id}`} data-row={comment.id} tabIndex={tabIndex} className={`mb-anchor flex scroll-mt-24 gap-3 pt-3.5 ${withLikes ? 'pb-2' : 'pb-3.5'}`}>
             <UserLink decorative userId={comment.userId} username={comment.username} className="shrink-0 self-start">
-                <Avatar name={name} path={comment.avatarPath} size={32} />
+                <Avatar name={name} path={comment.avatarPath} operator={comment.operator} size={32} />
             </UserLink>
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                     <p className="min-w-0 flex-1 text-sm text-mb-text-2">
                         <UserLink userId={comment.userId} username={comment.username} className="mb-hit font-semibold text-mb-text hover:underline">{name}</UserLink>
+                        {comment.operator && <OperatorBadge className="ml-1.5" />}
                         {' · '}
                         <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>{formatRelativeTime(comment.createdAt, now)}</time>
                     </p>

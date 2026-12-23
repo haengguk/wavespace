@@ -20,6 +20,7 @@ import { useAuth } from '../context/authState'
 import { useToast } from '../context/toastState'
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import { isOperator } from '../utils/userName'
 import NotFoundPage from './NotFoundPage'
 
 function DetailSkeleton() {
@@ -101,7 +102,7 @@ export default function AdminUserDetailPage() {
                 <div className="mb-results" aria-busy={detail.busy}>
                     <header className="mt-2 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                         <div className="flex min-w-0 items-start gap-4">
-                            {user.status === 'WITHDRAWN' ? <WithdrawnAvatar size={64} /> : <Avatar name={user.username} path={user.avatarPath} size={64} />}
+                            {user.status === 'WITHDRAWN' ? <WithdrawnAvatar size={64} /> : <Avatar name={user.username} path={user.avatarPath} operator={isOperator(user)} size={64} />}
                             <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                     <h1 className="break-all text-headline font-bold leading-tight text-mb-text sm:text-display-sm">{user.username}</h1>

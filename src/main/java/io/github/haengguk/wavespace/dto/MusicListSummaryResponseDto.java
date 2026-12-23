@@ -25,10 +25,10 @@ public record MusicListSummaryResponseDto(
         Owner owner,
         List<String> previewImages) {
 
-    public record Owner(Long id, String username, String avatarPath) {
+    public record Owner(Long id, String username, String avatarPath, boolean operator) {
 
         public static Owner of(User user) {
-            return new Owner(user.getId(), user.getDisplayName(), user.getAvatarPath());
+            return new Owner(user.getId(), user.getDisplayName(), user.getAvatarPath(), user.isOperator());
         }
     }
 

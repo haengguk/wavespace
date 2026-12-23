@@ -7,6 +7,7 @@ import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import useUnsavedGuard from '../../hooks/useUnsavedGuard'
 import { logError } from '../../utils/logError'
+import { isOperator } from '../../utils/userName'
 import UnsavedDialog from '../content/UnsavedDialog'
 import { Avatar, Button, ErrorNotice, RoundButton } from '../ui'
 import { CANVAS_FIELD_CLASS } from '../ui/fieldClass'
@@ -248,7 +249,7 @@ export default function InlineComposer({ onPosted, onClosed, ref }) {
                 <div className={`flex items-center ${open ? '-mx-2' : ''}`}>
                     {/* 펼치면 글 쓰는 폭을 다 쓰도록 아바타 자리를 접음 */}
                     <span className={`shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[var(--mb-ease-expressive)] motion-reduce:transition-none ${open ? 'w-0 opacity-0' : 'w-10'}`}>
-                        <Avatar name={user.username} path={user.avatarPath} size={36} />
+                        <Avatar name={user.username} path={user.avatarPath} operator={isOperator(user)} size={36} />
                     </span>
                     <div className="min-w-0 flex-1">
                         <div ref={titleRowRef} className={`${REVEAL} ${reveal}`} inert={!open}>
@@ -308,7 +309,7 @@ export default function InlineComposer({ onPosted, onClosed, ref }) {
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 py-1">
                             <div className="flex items-center gap-1.5">
                                 <SongAttachButton song={song} onClick={() => setPickerOpen(true)} />
-                                {user.role === 'ADMIN' && <NoticeToggle on={notice} onChange={setNotice} disabled={posting} />}
+                                {isOperator(user) && <NoticeToggle on={notice} onChange={setNotice} disabled={posting} />}
                             </div>
                             <div className="ml-auto flex items-center gap-1.5">
                                 <Button variant="ghost" size="sm" onClick={cancel} disabled={posting}>취소</Button>

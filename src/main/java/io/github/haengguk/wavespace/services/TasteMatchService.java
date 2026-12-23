@@ -7,6 +7,7 @@ import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.Artist;
 import io.github.haengguk.wavespace.models.RatingScale;
+import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
 import io.github.haengguk.wavespace.repositories.TasteMatchRepository.PairStats;
@@ -48,11 +49,11 @@ public class TasteMatchService {
 
     public TasteMatchResponseDto getMatch(Long viewerId, Long targetId) {
         // 공개 프로필과 같게 탈퇴했거나 없는 사용자는 구분 없이 404
-        userRepository.findById(targetId)
+        User target = userRepository.findById(targetId)
                 .filter(user -> !user.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
         int minOverlap = properties.minOverlap();
-        if (targetId.equals(viewerId)) {
+        if (targetId.equals(viewerId) || target.isOperator()) {
             return TasteMatchResponseDto.none(minOverlap);
         }
 

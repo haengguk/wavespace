@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Heart, MessageCircle, Pin } from 'lucide-react'
-import { Avatar, Skeleton, UserLink } from '../ui'
+import { Avatar, OperatorBadge, Skeleton, UserLink } from '../ui'
 import { ROW_LINE, ROW_LINK } from '../ui/rowClass'
 import CoverFan from './CoverFan'
 
@@ -42,12 +42,13 @@ export default function ListRow({ list, titleAs = 'h2', showOwner = true, showPi
                 {showOwner ? (
                     <>
                         <UserLink decorative userId={list.owner.id} username={list.owner.username} className="relative z-10 shrink-0 rounded-full">
-                            <Avatar name={list.owner.username} path={list.owner.avatarPath} size={24} />
+                            <Avatar name={list.owner.username} path={list.owner.avatarPath} operator={list.owner.operator} size={24} />
                         </UserLink>
                         <span className="mb-hit-box truncate">
                             <UserLink userId={list.owner.id} username={list.owner.username} className="mb-hit z-10 font-semibold text-mb-text hover:underline">
                                 {list.owner.username}
                             </UserLink>
+                            {list.owner.operator && <OperatorBadge className="ml-1.5" />}
                             {` · ${meta}`}
                         </span>
                     </>

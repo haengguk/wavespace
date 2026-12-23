@@ -15,6 +15,7 @@ import { Avatar, Button, EmptyState, ErrorNotice, Pagination, SearchInput, Segme
 import { useRetainedData } from '../hooks/useRetainedData'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import { formatCount } from '../utils/adminStats'
+import { isOperator } from '../utils/userName'
 import NotFoundPage from './NotFoundPage'
 
 const PAGE_SIZE = 20
@@ -102,7 +103,7 @@ function UserRow({ user, today, visitWindow, listSearch }) {
                 className={`block px-4 py-3 transition-colors hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px] md:px-5 ${COLUMNS}`}
             >
                 <span className="flex min-w-0 items-center gap-3">
-                    {withdrawn ? <WithdrawnAvatar size={32} /> : <Avatar name={user.username} path={user.avatarPath} size={32} />}
+                    {withdrawn ? <WithdrawnAvatar size={32} /> : <Avatar name={user.username} path={user.avatarPath} operator={isOperator(user)} size={32} />}
                     <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className={`truncate text-title font-semibold ${withdrawn ? 'text-mb-text-2' : 'text-mb-text'}`}>{user.username}</span>

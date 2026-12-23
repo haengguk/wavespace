@@ -7,6 +7,7 @@ import { EMAIL_HINT, validateEmail } from '../../utils/emailRules'
 import { logError } from '../../utils/logError'
 import { isRateLimited, rateLimitMessage } from '../../utils/rateLimit'
 import { isReauthRequired } from '../../utils/reauth'
+import { isOperator } from '../../utils/userName'
 import MailWaitStatus from '../auth/MailWaitStatus'
 import useVerificationMailWait, { MAIL_RATE_LIMITED_TEXT, retryAfterSeconds } from '../auth/verificationMailWait'
 import { Button, ErrorNotice, PasswordInput, SOFT_FIELD_CLASS } from '../ui'
@@ -136,7 +137,7 @@ export default function EmailSettings({ email, verified, onChanged, reauth = nul
         <SettingsSection
             id="settings-email"
             title="이메일"
-            description="인증된 이메일로 아이디를 찾거나 비밀번호를 다시 설정할 수 있습니다. 이메일은 다른 회원에게 보이지 않습니다."
+            description={`${isOperator(user) ? '관리자는 이메일로 비밀번호를 다시 설정할 수 없습니다.' : '인증된 이메일로 아이디를 찾거나 비밀번호를 다시 설정할 수 있습니다.'} 이메일은 다른 회원에게 보이지 않습니다.`}
         >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {email ? (
