@@ -2,11 +2,11 @@
 # 운영에 적용된 Flyway 파일의 변경과 잘못된 새 버전 차단. 커밋된 내용(HEAD) 기준.
 #   scripts/ci/check-migrations.sh [base]      base 기본값 origin/main(여기 있는 파일은 적용된 것으로 봄)
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/_migrations.sh"
 
 cd "$(git rev-parse --show-toplevel)"
 base=${1:-origin/main}
-dir=src/main/resources/db/migration
-risky='DROP[[:space:]]+TABLE|DROP[[:space:]]+COLUMN|RENAME|TRUNCATE|DELETE[[:space:]]+FROM'
+dir=$migration_dir
 
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null \
   || { echo "::error::기준 커밋을 찾지 못함: $base"; exit 1; }
@@ -68,8 +68,7 @@ while IFS= read -r path; do
   if ((10#$(version_of "$path") <= max)); then
     fail "새 버전은 ${base}의 최대 버전 V${max}보다 커야 함" "$path"
   fi
-  statements=$(git show "HEAD:$path" | sed 's/--.*//')
-  if grep -Eiq "$risky" <<< "$statements"; then
+  if migration_is_risky HEAD "$path"; then
     warnings+=("$name")
     printf '::warning title=데이터·구조를 지울 수 있는 마이그레이션::%q\n' "$path"
   fi
