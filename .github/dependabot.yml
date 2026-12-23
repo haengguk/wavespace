@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # SHA로 고정한 액션의 갱신만 맡김. 앱 의존성은 직접 올림.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '10:00'
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ['*']
+    # 끝의 공백은 접두사 뒤에 콜론이 자동으로 붙는 것 방지
+    commit-message:
+      prefix: 'ci: [PROJECT] '

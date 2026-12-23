@@ -1,0 +1,243 @@
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  # 워크플로 수준 경로 필터는 필수 검사를 대기 상태로 남겨 머지를 막으므로, 영역은 changes 작업에서 판정.
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# dev 푸시는 커밋마다 따로 실행. 한 묶음으로 두면 대기 중이던 실행이 취소돼 그 푸시의 변경이 검사에서 빠짐.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# 액션은 태그 재지정에 대비해 전체 커밋 SHA로 고정. 주석은 해당 버전.
+jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 수동 실행은 비교 기준이 없어 모든 검사 실행
+      - id: areas
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash scripts/ci/changed-areas.sh "$BASE_SHA"
+
+  guards:
+    name: Repository guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # 마이그레이션을 origin/main과 비교하므로 전체 기록 필요
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check tracked files
+        run: bash scripts/ci/check-tracked-files.sh
+
+      - name: Check Flyway migrations
+        if: always()
+        run: bash scripts/ci/check-migrations.sh origin/main
+
+      - name: Check compose.prod.yaml env list
+        if: always()
+        run: bash scripts/ci/check-env-keys.sh
+
+  backend-test:
+    name: Backend test (PostgreSQL Testcontainers 포함)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # setup-java의 cache: gradle은 작업 성공 때만 저장. 테스트가 실패해도 받은 의존성이 남도록 복원·저장 분리.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.gradle', 'settings.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-
+
+      # 의존성 다운로드를 테스트와 분리. Maven Central 일시 차단(429)은 재시도.
+      - name: Resolve dependencies and compile
+        id: resolve
+        run: bash scripts/ci/gradle-retry.sh testClasses bootJar
+
+      - name: Run tests
+        run: bash ./gradlew test --no-daemon
+
+      - name: Summarize failed tests
+        if: failure()
+        run: python3 scripts/ci/junit-summary.py build/test-results/test
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports-${{ github.sha }}
+          path: build/reports/tests/
+          retention-days: 7
+
+      # 이미지 검증이 arm64 러너에서 Maven Central에 다시 접속하지 않도록 테스트를 통과한 jar 전달
+      - name: Stage tested jar
+        if: github.base_ref == 'main'
+        run: |
+          jars=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar')
+          test "$(printf '%s\n' "$jars" | grep -c .)" -eq 1
+          mkdir -p build/docker
+          cp "$jars" build/docker/app.jar
+
+      - name: Upload tested jar
+        if: github.base_ref == 'main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-jar
+          path: build/docker/app.jar
+          retention-days: 1
+          if-no-files-found: error
+
+      # 테스트 뒤에 저장해 테스트 실행 때만 받는 의존성까지 포함. 의존성 단계가 실패한 반쪽 캐시는 저장 안 함.
+      - name: Prepare Gradle cache
+        if: always() && steps.resolve.outcome == 'success' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
+
+      - name: Save Gradle cache
+        if: always() && steps.resolve.outcome == 'success' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+  frontend-check:
+    name: Frontend lint, test, build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:functions
+      - run: npm test
+      - run: npm run build
+
+  # main으로 가는 PR에서만 실행. 이미지는 발행하지 않음.
+  image-verify:
+    name: ARM64 image and rollback check
+    needs: [changes, backend-test]
+    if: github.base_ref == 'main' && needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      IMAGE: wavespace-backend:pr
+      VERIFY_LOG_DIR: verify-logs
+    steps:
+      # 직전 발행 이미지를 main 기록에서 찾으므로 전체 기록 필요
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download tested jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-jar
+          path: build/docker
+
+      - name: Build
+        run: |
+          test "$(uname -m)" = aarch64
+          docker build \
+            --build-arg JAR_SOURCE=prebuilt \
+            --build-arg "REVISION=${GITHUB_SHA}" \
+            --tag "$IMAGE" .
+
+      - name: Verify with compose.prod.yaml on empty PostgreSQL
+        run: bash scripts/ci/verify-image.sh "$IMAGE" "$GITHUB_SHA"
+
+      # 라벨은 실행 시점에 조회. 이벤트에 담긴 값은 작업을 다시 실행해도 바뀌지 않음.
+      - name: Verify upgrade and rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          previous=$(bash scripts/ci/find-previous-image.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/wavespace-backend")
+          if [[ -z $previous ]]; then
+            echo "직전 운영 이미지가 없어 업그레이드·롤백 검사 생략" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          docker pull --quiet "$previous"
+          labels=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq '.[].name')
+          grep -qx rollback-incompatible <<< "$labels" && export ROLLBACK_INCOMPATIBLE=true
+          bash scripts/ci/verify-upgrade.sh "$previous" "$IMAGE"
+
+      - name: Upload container logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-logs-${{ github.sha }}
+          path: verify-logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # 브랜치 규칙의 필수 검사는 이 작업 하나. 바뀐 영역이 없어 건너뛴 작업은 통과로 취급.
+  ci-ok:
+    name: ci-ok
+    needs: [changes, guards, backend-test, frontend-check, image-verify]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ $RESULTS != *failure* && $RESULTS != *cancelled* ]]

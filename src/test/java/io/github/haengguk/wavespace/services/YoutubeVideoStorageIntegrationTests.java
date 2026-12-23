@@ -3,7 +3,9 @@ package io.github.haengguk.wavespace.services;
 import io.github.haengguk.wavespace.config.ClockConfig;
 import io.github.haengguk.wavespace.controllers.MusicController;
 import io.github.haengguk.wavespace.exceptions.BusinessException;
+import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.exceptions.GlobalExceptionHandler;
+import io.github.haengguk.wavespace.exceptions.RateLimitExceededException;
 import io.github.haengguk.wavespace.repositories.YoutubeVideoRepository;
 import io.github.haengguk.wavespace.security.ClientIpResolver;
 import io.github.haengguk.wavespace.security.RateLimiter;
@@ -11,6 +13,8 @@ import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,6 +29,7 @@ import org.springframework.web.client.RestClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -42,13 +47,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 영상 검색 결과를 DB에 두고 보관 기한(찾은 영상 29일, 없던 곡 7일) 안에는 다시 검색하지 않는지,
-// 새로 검색할 때만 IP별 한도에 세는지 확인
+// 새로 검색할 때만 IP별 한도에 세는지, 하루 검색 횟수를 다 쓰면 초기화될 때까지 멈추는지 확인
 @PostgreSqlIntegrationTest
 class YoutubeVideoStorageIntegrationTests {
 
     private static final Instant NOW = Instant.parse("2026-12-23T03:00:00Z");
     private static final String QUERY = "Oasis Wonderwall official audio";
     private static final String IP = "203.0.113.1";
+    // 태평양 시간 자정. 한국 시간 12월 23일 오후 5시
+    private static final Instant QUOTA_RESET = Instant.parse("2026-12-23T08:00:00Z");
+    private static final String SEARCHES_PER_DAY = """
+            {"error":{"code":429,"message":"Quota exceeded for quota metric 'Search Queries' and limit \
+            'Search Queries per day' of service 'youtube.googleapis.com' for consumer 'project_number:1'.",\
+            "errors":[{"domain":"global","reason":"rateLimitExceeded"}],"status":"RESOURCE_EXHAUSTED"}}
+            """;
+    private static final String QUOTA_EXCEEDED = """
+            {"error":{"code":403,"message":"The request cannot be completed because you have exceeded your quota.",\
+            "errors":[{"domain":"youtube.quota","reason":"quotaExceeded"}]}}
+            """;
+    private static final String SEARCHES_PER_MINUTE = """
+            {"error":{"code":429,"message":"Quota exceeded for quota metric 'Search Queries' and limit \
+            'Search Queries per minute' of service 'youtube.googleapis.com' for consumer 'project_number:1'.",\
+            "errors":[{"domain":"global","reason":"rateLimitExceeded"}],"status":"RESOURCE_EXHAUSTED"}}
+            """;
 
     @Autowired
     private YoutubeVideoRepository videoRepository;
@@ -57,6 +78,7 @@ class YoutubeVideoStorageIntegrationTests {
 
     private final RestClient.Builder builder = RestClient.builder();
     private MockRestServiceServer server;
+    private Instant now = NOW;
 
     @BeforeEach
     void setUp() {
@@ -166,6 +188,106 @@ class YoutubeVideoStorageIntegrationTests {
     }
 
     @Test
+    void 하루_횟수를_다_쓰면_초기화될_때까지_부르지_않고_IP_횟수도_세지_않는다() {
+        videoRepository.save("stored", "saved", serviceNow());
+        respond(refused(HttpStatus.TOO_MANY_REQUESTS, SEARCHES_PER_DAY));
+        server.expect(times(19), requestTo(containsString("/search"))).andRespond(found("abc123"));
+        YoutubeService service = serviceWithMovingClock();
+
+        for (int visit = 0; visit < 30; visit++) {
+            assertUnavailable(service);
+        }
+        assertThat(service.searchVideoId("stored", IP)).isEqualTo("saved");
+        now = QUOTA_RESET.minusSeconds(1);
+        assertUnavailable(service);
+
+        // 소진을 처음 알아낸 한 번만 세어 19번 남음
+        now = QUOTA_RESET;
+        for (int song = 1; song <= 19; song++) {
+            assertThat(service.searchVideoId("song " + song, IP)).isEqualTo("abc123");
+        }
+        assertThatThrownBy(() -> service.searchVideoId("song 20", IP)).isInstanceOf(RateLimitExceededException.class);
+        server.verify();
+    }
+
+    @Test
+    void 예전_방식의_403_quotaExceeded도_하루_횟수_소진으로_본다() {
+        respond(refused(HttpStatus.FORBIDDEN, QUOTA_EXCEEDED), found("abc123"));
+        YoutubeService service = serviceWithMovingClock();
+
+        assertUnavailable(service);
+        assertUnavailable(service);
+        now = QUOTA_RESET;
+        assertThat(service.searchVideoId(QUERY, IP)).isEqualTo("abc123");
+
+        server.verify();
+    }
+
+    @Test
+    void 분당_한도에_걸린_것은_멈추지_않고_다음_요청에서_다시_검색한다() {
+        respond(refused(HttpStatus.TOO_MANY_REQUESTS, SEARCHES_PER_MINUTE), found("abc123"));
+        YoutubeService service = serviceWithMovingClock();
+
+        assertUnavailable(service);
+        assertThat(service.searchVideoId(QUERY, IP)).isEqualTo("abc123");
+
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            // 겨울은 한국 시간 오후 5시, 서머타임은 오후 4시
+            "2026-12-23T03:00:00Z, 2026-12-23T08:00:00Z",
+            "2026-12-23T12:00:00Z, 2026-12-24T08:00:00Z",
+            "2027-07-01T03:00:00Z, 2027-07-01T07:00:00Z",
+            // 서머타임이 시작하는 날은 23시간
+            "2027-03-14T12:00:00Z, 2027-03-15T07:00:00Z"
+    })
+    void 태평양_시간_자정에_다시_검색한다(Instant refusedAt, Instant resetAt) {
+        respond(refused(HttpStatus.TOO_MANY_REQUESTS, SEARCHES_PER_DAY), found("abc123"));
+        YoutubeService service = serviceWithMovingClock();
+
+        now = refusedAt;
+        assertUnavailable(service);
+        now = resetAt.minusSeconds(1);
+        assertUnavailable(service);
+        now = resetAt;
+        assertThat(service.searchVideoId(QUERY, IP)).isEqualTo("abc123");
+
+        server.verify();
+    }
+
+    @Test
+    void 초기화_직전에_보낸_검색이_늦게_거절돼도_다음_하루까지_멈추지_않는다() {
+        respond(request -> {
+            now = QUOTA_RESET.plusSeconds(1);
+            return refused(HttpStatus.TOO_MANY_REQUESTS, SEARCHES_PER_DAY).createResponse(request);
+        }, found("abc123"));
+        YoutubeService service = serviceWithMovingClock();
+
+        now = QUOTA_RESET.minusSeconds(1);
+        assertUnavailable(service);
+        assertThat(service.searchVideoId(QUERY, IP)).isEqualTo("abc123");
+
+        server.verify();
+    }
+
+    @Test
+    void 초기화가_늦게_반영되면_10분_뒤에_다시_확인한다() {
+        respond(refused(HttpStatus.TOO_MANY_REQUESTS, SEARCHES_PER_DAY), found("abc123"));
+        YoutubeService service = serviceWithMovingClock();
+
+        now = QUOTA_RESET.plusSeconds(5);
+        assertUnavailable(service);
+        now = now.plus(Duration.ofMinutes(9));
+        assertUnavailable(service);
+        now = now.plus(Duration.ofMinutes(1));
+        assertThat(service.searchVideoId(QUERY, IP)).isEqualTo("abc123");
+
+        server.verify();
+    }
+
+    @Test
     void 정리하면_29일이_지난_결과만_지운다() {
         videoRepository.save("expired", "a", serviceNow().minusDays(29).minusSeconds(1));
         videoRepository.save("fresh", "b", serviceNow().minusDays(28));
@@ -176,8 +298,22 @@ class YoutubeVideoStorageIntegrationTests {
     }
 
     private YoutubeService serviceAfter(Duration elapsed) {
-        return new YoutubeService(builder.clone(), videoRepository, new RateLimiter(),
-                Clock.fixed(NOW.plus(elapsed), ClockConfig.SERVICE_ZONE), "test-key");
+        return service(Clock.fixed(NOW.plus(elapsed), ClockConfig.SERVICE_ZONE));
+    }
+
+    private YoutubeService serviceWithMovingClock() {
+        InstantSource source = () -> now;
+        return service(source.withZone(ClockConfig.SERVICE_ZONE));
+    }
+
+    private YoutubeService service(Clock clock) {
+        return new YoutubeService(builder.clone(), videoRepository, new RateLimiter(), clock, "test-key");
+    }
+
+    private void assertUnavailable(YoutubeService service) {
+        assertThatThrownBy(() -> service.searchVideoId(QUERY, IP))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EXTERNAL_API_UNAVAILABLE));
     }
 
     private LocalDateTime serviceNow() {
@@ -192,6 +328,10 @@ class YoutubeVideoStorageIntegrationTests {
         for (ResponseCreator response : responses) {
             server.expect(once(), requestTo(containsString("/search"))).andRespond(response);
         }
+    }
+
+    private static ResponseCreator refused(HttpStatus status, String body) {
+        return withStatus(status).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
     private static ResponseCreator found(String videoId) {

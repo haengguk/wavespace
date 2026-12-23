@@ -94,20 +94,28 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 
 | 파일 | 역할 |
 | --- | --- |
-| `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`) |
+| `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`). `REVISION`으로 넘긴 커밋은 `/actuator/info`에 표시 |
 | `compose.prod.yaml` | 운영 Compose. `compose.local.yaml`과 합치지 않는다 |
 | `.env.example` | VM의 `.env.prod` 예제 |
-| `scripts/ops/deploy.sh` | 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
+| `scripts/ops/deploy.sh` | Compose 설정 검사 → 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
 | `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
 | `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
-| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증 |
+| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증. 커밋을 함께 넘기면 이미지에 표시된 커밋과 비교 |
+| `scripts/ci/verify-upgrade.sh` | 빈 DB에 직전 이미지 → 새 이미지 → 직전 이미지 순서로 띄워 업그레이드와 자동 롤백이 되는지 확인 |
+| `scripts/ci/find-previous-image.sh` | 위 검사의 기준 이미지 찾기. `production` 태그, 없으면 main에서 가장 최근에 발행한 이미지 |
+| `scripts/ci/_stack.sh` | 두 이미지 검증이 함께 쓰는 임시 스택(`compose.prod.yaml`, 임시 비밀번호, 정리) |
 | `scripts/ci/gradle-retry.sh` | CI의 의존성 단계. Maven Central 429·5xx·연결 오류만 최대 3회 재시도(60초, 120초 대기) |
 | `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` backend `environment:`에 모두 있는지 확인 |
 | `deploy/backup/*.example` | 백업 설정과 R2 자격 증명 예제 |
 | `deploy/systemd/wavespace-backup.*` | 매일 03:00 백업 타이머 |
-| `.github/workflows/backend.yml` | 테스트, main에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행 |
-| `.github/workflows/frontend.yml` | lint, Functions 테스트, build |
+| `scripts/ci/check-tracked-files.sh` | 비밀값·DB 덤프·로컬 설정이 Git에 추적되면 실패. 파일 이름만 출력 |
+| `scripts/ci/check-migrations.sh` | `origin/main`에 있는 Flyway 파일의 수정·삭제, 낮거나 겹치는 새 버전을 막음. 데이터·구조를 지우는 문장은 경고 |
+| `scripts/ci/changed-areas.sh` | 바뀐 파일로 백엔드·프론트 검사를 돌릴지 판정 |
+| `scripts/ci/junit-summary.py` | 실패한 테스트 이름과 첫 줄 메시지를 실행 요약에 표로 기록 |
+| `.github/workflows/ci.yml` | PR과 dev 푸시 검사. 저장소 가드는 항상, 백엔드 테스트와 프론트 lint·테스트·build는 그 영역이 바뀌었을 때만. main으로 가는 PR에서는 ARM64 이미지 검증과 롤백 호환 검사도 실행(발행 안 함). 결과는 `ci-ok` 하나로 모음 |
+| `.github/workflows/release.yml` | main 푸시에서 테스트를 통과한 jar로 ARM64 이미지 검증·발행. 프론트·문서만 바뀌면 돌지 않음 |
+| `.github/dependabot.yml` | SHA로 고정한 GitHub 액션의 갱신 PR을 주 1회 올림 |
 
 ## 5. 환경 변수
 
@@ -232,15 +240,17 @@ cd frontend && npm ci && npm run lint && npm run test:functions && npm run build
 | 첫 진입 JS(`index` + `vendor-*`) | 136KiB | 145KiB |
 
 ```bash
-docker build -t wavespace-backend:local .
-bash scripts/ci/verify-image.sh wavespace-backend:local
-git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
+docker build --build-arg REVISION=$(git rev-parse HEAD) -t wavespace-backend:local .
+bash scripts/ci/verify-image.sh wavespace-backend:local $(git rev-parse HEAD)
+bash scripts/ci/check-tracked-files.sh
+git fetch origin && bash scripts/ci/check-migrations.sh
 ```
 
 `verify-image.sh`는 Linux 셸(CI, VM, WSL, 또는 Docker CLI 컨테이너)에서 실행한다. `bash`, `docker compose`, `unzip`이 필요하다.
 로컬은 기본값(`JAR_SOURCE=build`)으로 빌드한다. 로컬에서 만든 jar에는 Git에 없는 `application-local.properties`가 들어가므로
 `prebuilt`로 빌드하면 `verify-image.sh`가 실패한다. `prebuilt`는 그 파일이 없는 CI 체크아웃의 jar 전용이다.
-마지막 명령에서 `.env.example`을 제외한 결과가 나오면 배포 전에 추적을 해제한다.
+`check-tracked-files.sh`가 실패하면 배포 전에 추적을 해제하고, 비밀값이었다면 값 자체를 바꾼다.
+`check-migrations.sh`는 커밋된 내용만 본다. 두 스크립트는 CI의 `Repository guards`에서도 돈다.
 
 ## 7. VM 최초 준비
 
@@ -325,7 +335,7 @@ git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
 ## 9. 최초 배포
 
 1. 배포 전 점검: 6절 검증, `main` 브랜치가 배포할 커밋인지, CORS·API 주소가 실제 도메인인지 확인한다.
-2. GitHub Actions `Backend` 워크플로가 main에서 성공하면 실행 요약에 배포 명령이 나온다.
+2. GitHub Actions `Release` 워크플로가 main에서 성공하면 실행 요약에 배포 명령이 나온다.
 3. VM에서 실행한다. 빈 DB 최초 배포라 배포 직전 백업은 자동으로 생략된다.
    ```bash
    cd /opt/wavespace && sudo git pull --ff-only
@@ -333,7 +343,8 @@ git ls-files | grep -E '(^|/)(\.env|data/)|\.(dump|backup|age)$'
    ```
 4. 로그를 확인한다: `sudo docker compose -p wavespace logs backend | grep -E 'Flyway|Successfully applied|validate|prod'`
    - Flyway 최종 버전, Hibernate validate 성공, `prod` 프로필, 시드 비활성
-5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지 본다.
+5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지,
+   `https://api.wavespace.site/actuator/info`의 `revision`이 배포한 커밋인지 본다.
    Calfit `https://api.calfit.co.kr` 헬스체크도 그대로인지 확인한다.
 6. Pages 배포 후 12절 점검 목록을 수행한다.
 7. 백업 타이머를 켜고 첫 백업을 실행한다.
@@ -351,11 +362,14 @@ sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<새 d
 ```
 
 - `deploy.sh`의 순서
-  1. 이미지 pull과 구조(arm64) 확인
-  2. **배포 직전 백업**
-  3. backend만 교체
-  4. Docker 헬스체크(readiness) 대기
-  5. 실패하면 이전 이미지로 자동 롤백
+  1. Compose 설정 검사. `.env.prod`에 필수 변수가 빠졌으면 변수 이름을 알려 주고 백업 전에 멈춤
+  2. 이미지 pull과 구조(arm64) 확인
+  3. **배포 직전 백업**
+  4. backend만 교체
+  5. Docker 헬스체크(readiness) 대기
+  6. 실패하면 이전 이미지로 자동 롤백
+- 배포가 끝나면 `curl -s https://api.wavespace.site/actuator/info`의 `revision`이 배포한 main 커밋인지 확인한다.
+  `unknown`이면 CI가 아닌 곳에서 `REVISION` 없이 만든 이미지다.
 - 교체 중에는 기동 시간(약 30초~1분) 동안 API가 502를 반환한다. 무중단 배포가 아니다.
 - `git pull`은 Compose·스크립트 변경을 가져오고, 이미지는 digest로 따로 고른다. Compose 변경이 있는 배포는 diff를 먼저 확인한다.
 - 이력은 `/opt/wavespace/.ops/deploy-history.log`, 직전 정상 이미지는 `.ops/previous-image`에 남는다.
@@ -370,6 +384,11 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 - 적용된 Flyway 파일은 수정하지 않는다. 변경은 새 버전으로만 한다.
 - 컬럼 삭제·이름 변경은 한 번에 하지 않는다. 추가 → 코드 전환 → 다음 배포에서 제거 순서로 나눈다.
   이렇게 해야 이전 이미지로 롤백해도 새 스키마에서 Hibernate validate가 통과한다.
+- 새 `NOT NULL` 열은 기본값과 함께 추가한다. 이전 이미지는 그 열을 모른 채 INSERT하므로 기본값이 없으면 롤백한 뒤 저장이 실패한다.
+  CI는 기동까지만 확인해서 이 경우를 잡지 못한다.
+- main으로 가는 PR에서 CI가 직전 이미지로 되돌릴 수 있는지 확인하고, 안 되면 머지를 막는다.
+  의도한 변경이면 PR에 `rollback-incompatible` 라벨을 붙이고 실패한 작업만 다시 실행한다.
+  이때는 배포에 실패해도 자동 롤백이 안 되므로 배포 전에 복구 방법을 정해 둔다.
 - `flyway clean`, 운영 DB 초기화, 데이터 삭제 마이그레이션, `baseline-on-migrate=true` 상시 설정을 금지한다.
 
 ## 11. 백업·복원·롤백
@@ -401,6 +420,7 @@ API 변경은 하위 호환으로만 한다. 호환이 깨지는 변경은 BE를
 
 ## 12. 배포 후 점검
 
+- `/actuator/info`의 `revision`이 배포한 커밋인지
 - `/` 첫 화면과 직접 URL 새로고침, 공유 링크 미리보기(OG 태그)
 - 회원가입·메일 인증, 로그인, 새로 고친 뒤 로그인 유지(리프레시 쿠키), 로그아웃
 - 소셜 로그인(설정한 제공자만)
@@ -504,7 +524,7 @@ curl -s -o /dev/null -H "Origin: $U" -H 'Accept-Encoding: br' -w '%{http_code} %
 | --- | --- |
 | `KOPIS_SERVICE_KEY` | 1인 1키·공유 금지. **발급 후 1년 만료** → 만료 한 달 전에 KOPIS에 연장을 요청한다. 3개월 동안 호출이 없으면 취소되지만 매일 배치가 돌면 해당 없다. 발급일을 키와 함께 비밀번호 관리자에 적어 둔다 |
 | `SETLISTFM_API_KEY` | 비상업적 이용만 허용·공유 금지. 약관(2019년판)은 배포 직전에 다시 읽는다. 호출 한도는 setlist.fm 계정의 API 설정 화면에서 확인한다 |
-| `YOUTUBE_API_KEY` | Google Cloud Console에서 발급한다. 키 제한은 API를 YouTube Data API v3 하나로, 애플리케이션을 VM의 공인 IP로 둔다. IP를 제한한 키는 로컬에서 쓸 수 없으므로 로컬용 키를 따로 만들어 `application-local.properties`의 `youtube.api.key`(Git 제외)에 넣는다. 비어 있거나 거절되면 곡 화면의 영상만 나오지 않는다. 검색은 프로젝트당 하루 100회까지이고(태평양 시간 자정에 초기화, 넘으면 요금 없이 막힘), 찾은 영상은 `youtube_videos`에 29일, 영상이 없던 곡은 7일 동안 두고 다시 검색하지 않는다. 한 사람이 다 쓰지 못하게 새 검색은 IP당 하루 20번까지다(넘으면 429, 서버를 다시 켜면 0부터) |
+| `YOUTUBE_API_KEY` | Google Cloud Console에서 발급한다. 키 제한은 API를 YouTube Data API v3 하나로, 애플리케이션을 VM의 공인 IP로 둔다. IP를 제한한 키는 로컬에서 쓸 수 없으므로 로컬용 키를 따로 만들어 `application-local.properties`의 `youtube.api.key`(Git 제외)에 넣는다. 약관상 앱 하나에 프로젝트는 하나만 두어야 하므로 같은 프로젝트에서 만들고, 로컬 검색도 하루 100회에 함께 센다. 비어 있거나 거절되면 곡 화면의 영상만 나오지 않는다. 검색은 프로젝트당 하루 100회까지이고(태평양 시간 자정에 초기화, 넘으면 요금 없이 막힘), 찾은 영상은 `youtube_videos`에 29일, 영상이 없던 곡은 7일 동안 두고 다시 검색하지 않는다. 한 사람이 다 쓰지 못하게 새 검색은 IP당 하루 20번까지다(넘으면 429, 서버를 다시 켜면 0부터). 하루 100회를 다 쓰면 초기화될 때까지 유튜브를 부르지 않고 IP 횟수도 세지 않으며, 로그에 `YouTube 하루 검색 한도 소진`과 다시 검색하는 시각이 남는다. 초기화는 한국 시간 오후 5시(미국 서머타임에는 오후 4시)다 |
 
 키를 바꾸거나 이 절의 변수를 고친 뒤에는 backend만 다시 만든다. 이미지는 그대로다.
 
