@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.ChartRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DigTrackRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.DomesticMateRow;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.FriendRatingRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.GenreCount;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.GenreSongFilter;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.LinkRow;
@@ -249,6 +250,46 @@ class DigCandidateFinderTests {
         assertThat(names.getAllValues().get(1)).contains("korean rock", "rock", "록")
                 .doesNotContain("holiday", "worldwide");
         assertThat(names.getAllValues().get(2)).isEmpty();
+    }
+
+    @Test
+    void 친구_평가는_고른_장르와_시드의_장르에_드는_모르는_아티스트의_곡만_남기고_최근_순서를_지킨다() {
+        when(repository.findPreferredGenres(USER_ID)).thenReturn(List.of("JAZZ"));
+        genres(Map.of(1L, List.of("Korean Hip-Hop"), 2L, List.of("Trot"), 3L, List.of("Worldwide")));
+        friendRatings(friendSong(10, "Smooth Jazz"), friendSong(11, "K-Pop"), friendSong(12, "Hip-Hop/Rap"),
+                friendSong(13, "Trot"), friendSong(14, "Worldwide"), friendSong(15, null), friendSong(16, "재즈"));
+        SeedSet seeds = new SeedSet(List.of(RATED), List.of(SAVED, FOREIGN), Set.of(16L));
+
+        assertThat(artists(finder(30).recentFriendRatings(CONTEXT, seeds, 7))).containsExactly(10L, 12L, 13L);
+        assertThat(artists(finder(30).tasteFriendRatings(CONTEXT, seeds))).containsExactlyInAnyOrder(10L, 12L, 13L);
+    }
+
+    @Test
+    void 록과_얼터너티브는_한쪽만_좋아해도_친구_평가에서_둘_다_좋아하는_장르로_본다() {
+        genres(Map.of(1L, List.of("Rock")));
+        friendRatings(friendSong(10, "Korean Indie"), friendSong(11, "Rock"), friendSong(12, "Pop"));
+        assertThat(artists(finder(30).recentFriendRatings(CONTEXT, seeds(RATED), 7))).containsExactly(10L, 11L);
+
+        genres(Map.of(1L, List.of("Alternative")));
+        assertThat(artists(finder(30).recentFriendRatings(CONTEXT, seeds(RATED), 7))).containsExactly(10L, 11L);
+    }
+
+    @Test
+    void 좋아하는_장르를_아직_모르면_친구_평가에서_아는_아티스트만_뺀다() {
+        genres(Map.of(1L, List.of("Worldwide")));
+        friendRatings(friendSong(10, "Jazz"), friendSong(11, "Rock"), friendSong(12, null));
+
+        assertThat(artists(finder(30).recentFriendRatings(CONTEXT,
+                new SeedSet(List.of(RATED), List.of(), Set.of(11L)), 7))).containsExactly(10L, 12L);
+    }
+
+    private void friendRatings(SongRef... songs) {
+        when(repository.findFriendRatings(anyLong(), anyInt(), any(), any(), anyInt())).thenReturn(
+                Stream.of(songs).map(song -> new FriendRatingRow(song, 9L, "friend", 10)).toList());
+    }
+
+    private static SongRef friendSong(long id, String genre) {
+        return new SongRef(id, "곡 " + id, "가수 " + id, id, genre);
     }
 
     private static SeedSet seeds(Seed... forSimilar) {

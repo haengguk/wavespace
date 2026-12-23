@@ -223,25 +223,50 @@ class WeeklyDigApiIntegrationTests {
     }
 
     @Test
-    void 이번_주_친구_평가는_지난_7일_안의_평가를_가장_최근_것부터_먼저_넣는다() throws Exception {
+    void 이번_주_친구_평가는_지난_7일_안의_평가를_가장_최근_것부터_4장까지_넣는다() throws Exception {
         User me = user("weekly-friends");
         User friend = user("weekly-friend");
         follow(me, friend);
         List<Long> recent = new ArrayList<>();
-        for (int i = 0; i < 17; i++) {
+        for (int i = 0; i < 6; i++) {
             long songId = song(IDS.incrementAndGet(), "이번 주 친구 곡 " + i);
             review(friend, songId, 8, now().minusHours(5L * i + 1));
             recent.add(songId);
         }
         long older = song(IDS.incrementAndGet(), "20일 전 친구 곡");
         review(friend, older, 10, now().minusDays(20));
+        for (int i = 0; i < 15; i++) {
+            chartSong("차트 곡 " + i);
+        }
 
         JsonNode body = create(me);
 
         assertThat(body.get("total").asInt()).isEqualTo(15);
-        Map<Long, Map<String, Object>> items = itemsBySong(me);
-        assertThat(items.keySet()).containsExactlyInAnyOrderElementsOf(recent.subList(0, 15));
-        assertThat(items.values()).allMatch(item -> "FRIEND_RATING".equals(item.get("source")));
+        assertThat(friendSongs(me)).containsExactlyInAnyOrderElementsOf(recent.subList(0, 4));
+    }
+
+    @Test
+    void 친구_평가는_좋아하는_장르이면서_모르는_아티스트의_곡만_넣고_모자라면_최근_90일로_넓힌다() throws Exception {
+        User me = user("weekly-friend-taste");
+        User friend = user("weekly-friend-taste-friend");
+        follow(me, friend);
+        jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
+        long liked = smoothJazz(IDS.incrementAndGet(), "이번 주에 평가한 좋아하는 장르의 곡");
+        review(friend, liked, 9, now().minusDays(2));
+        long likedOlder = smoothJazz(IDS.incrementAndGet(), "20일 전에 평가한 좋아하는 장르의 곡");
+        review(friend, likedOlder, 9, now().minusDays(20));
+        review(friend, song(IDS.incrementAndGet(), "다른 장르의 곡"), 10, now().minusDays(1));
+        long knownItunes = IDS.incrementAndGet();
+        review(me, song(knownItunes, "들어 본 곡"), 6, now().minusDays(1));
+        review(friend, smoothJazz(knownItunes, "아는 가수의 곡"), 10, now().minusDays(1));
+        for (int i = 0; i < 15; i++) {
+            chartSong("차트 곡 " + i);
+        }
+
+        create(me);
+
+        assertThat(itemsBySong(me)).hasSize(15);
+        assertThat(friendSongs(me)).containsExactlyInAnyOrder(liked, likedOlder);
     }
 
     @Test
@@ -531,10 +556,12 @@ class WeeklyDigApiIntegrationTests {
     @Test
     void 취향_이웃이_없으면_주간_묶음의_장르_인기곡도_예전_몫만큼_들어간다() throws Exception {
         User me = user("weekly-taste-none");
-        User friend = user("weekly-taste-none-friend");
-        follow(me, friend);
-        for (int index = 0; index < 14; index++) {
-            review(friend, song(IDS.incrementAndGet(), "친구가 이번 주에 평가한 곡 " + index), 8, now().minusDays(2));
+        long anchor = song(IDS.incrementAndGet(), "높게 평가한 곡");
+        review(me, anchor, 9, now().minusDays(2));
+        long list = list(user("weekly-taste-none-curator"), "남는 자리를 채우는 리스트");
+        listItem(list, anchor, 1);
+        for (int position = 2; position <= 15; position++) {
+            listItem(list, song(IDS.incrementAndGet(), "리스트 곡 " + position), position);
         }
         jdbc.update("INSERT INTO user_preferred_genres (user_id, genre) VALUES (?, 'JAZZ')", me.getId());
         for (int position = 1; position <= 5; position++) {
@@ -545,7 +572,7 @@ class WeeklyDigApiIntegrationTests {
 
         Map<String, Long> bySource = itemsBySong(me).values().stream()
                 .collect(Collectors.groupingBy(item -> (String) item.get("source"), Collectors.counting()));
-        assertThat(bySource).containsEntry("GENRE_TOP", 3L).containsEntry("FRIEND_RATING", 12L).hasSize(2);
+        assertThat(bySource).containsEntry("GENRE_TOP", 3L).containsEntry("LIST_NEIGHBOR", 12L).hasSize(2);
     }
 
     @Test
@@ -770,6 +797,13 @@ class WeeklyDigApiIntegrationTests {
         return itemsBySong(user, weeklyDigService.currentWeekStart());
     }
 
+    private List<Long> friendSongs(User user) {
+        return itemsBySong(user).entrySet().stream()
+                .filter(item -> "FRIEND_RATING".equals(item.getValue().get("source")))
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
     private Map<Long, Map<String, Object>> itemsBySong(User user, LocalDate weekStart) {
         Map<Long, Map<String, Object>> items = new HashMap<>();
         jdbc.queryForList("""
@@ -856,6 +890,13 @@ class WeeklyDigApiIntegrationTests {
                                    average_rating, review_count, genre)
                 VALUES (?, ?, ?, ?, 2020, 0, 0, 0, 'Worldwide') RETURNING id
                 """, Long.class, IDS.incrementAndGet(), title, "가수 " + itunesArtistId, itunesArtistId);
+    }
+
+    // 재즈의 하위 장르. 다른 테스트가 쓰는 장르 이름과 겹치지 않는 표기
+    private long smoothJazz(long itunesArtistId, String title) {
+        long id = song(itunesArtistId, title);
+        jdbc.update("UPDATE songs SET genre = 'Smooth Jazz' WHERE id = ?", id);
+        return id;
     }
 
     private long chartSong(String title) {
@@ -964,7 +1005,7 @@ class WeeklyDigApiIntegrationTests {
         long knownSong = song(seedItunes, "시드의 다른 곡");
         digTrack(seedArtist, knownSong, 1);
         follow(me, friend);
-        long friendSong = song(IDS.incrementAndGet(), "친구가 이번 주에 평가한 곡");
+        long friendSong = smoothJazz(IDS.incrementAndGet(), "친구가 이번 주에 평가한 곡");
         review(friend, friendSong, 8, now().minusDays(2));
         long list = list(curator, "새벽 산책");
         listItem(list, rated, 1);

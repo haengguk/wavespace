@@ -72,7 +72,7 @@ class DigSessionServiceTests {
         List<Candidate> similar = new ArrayList<>(seeded(100, 10, DigSeedKind.RATING));
         similar.addAll(seeded(200, 3, DigSeedKind.DIG_SAVE));
         when(finder.similarArtists(any(), any(), anyDouble())).thenReturn(List.of(() -> similar));
-        when(finder.recentFriendRatings(any(), anyInt())).thenReturn(plain(DigSource.FRIEND_RATING, 300, 10));
+        when(finder.recentFriendRatings(any(), any(), anyInt())).thenReturn(plain(DigSource.FRIEND_RATING, 300, 10));
         when(finder.knownArtists(any(), anyList(), anyDouble())).thenReturn(plain(DigSource.KNOWN_ARTIST, 400, 10));
         when(finder.listNeighbors(any())).thenReturn(plain(DigSource.LIST_NEIGHBOR, 500, 10));
         when(finder.tasteNeighbors(any())).thenReturn(plain(DigSource.TASTE_NEIGHBOR, 600, 10));
@@ -200,13 +200,10 @@ class DigSessionServiceTests {
 
     @Test
     void 폴백까지_채워도_모자라면_쉬는_아티스트를_쓰되_여러_출처에_겹친_아티스트는_한_번만_넣는다() {
-        // 나올 수 있는 곡은 친구 평가 10곡뿐이고 그중 둘은 쉬는 아티스트. 300번은 비슷한 아티스트로도 나옴
+        // 나올 수 있는 곡은 차트 10곡뿐이고 그중 둘은 쉬는 아티스트. 300번은 비슷한 아티스트로도 나옴
+        onlyFriendsAndCharts(List.of(), List.of(), plain(DigSource.CHART, 300, 10));
         when(finder.similarArtists(any(), any(), anyDouble()))
                 .thenReturn(List.of(() -> seeded(300, 1, DigSeedKind.DIG_SAVE)));
-        when(finder.knownArtists(any(), anyList(), anyDouble())).thenReturn(List.of());
-        when(finder.listNeighbors(any())).thenReturn(List.of());
-        when(finder.tasteNeighbors(any())).thenReturn(List.of());
-        when(finder.restrict(any(), any(), any())).thenReturn(List.of());
         when(finder.restingArtistIds(any())).thenReturn(Set.of(300L, 301L));
 
         assertThat(songs(pickWeekly(preferences(4, 2), 15)))
@@ -214,6 +211,29 @@ class DigSessionServiceTests {
         // 다른 곡으로 자리가 차면 쉬는 아티스트는 쓰이지 않음
         assertThat(songs(pickWeekly(preferences(4, 2), 8))).doesNotContain(300L, 301L).hasSize(8);
         assertThat(songs(pickWeekly(preferences(4, 2), 9))).contains(300L).doesNotContain(301L).hasSize(9);
+    }
+
+    @Test
+    void 친구_평가는_다른_출처가_모자라도_쉬는_아티스트까지_더해_4장까지만_넣는다() {
+        onlyFriendsAndCharts(plain(DigSource.FRIEND_RATING, 300, 10), plain(DigSource.FRIEND_RATING, 320, 10),
+                plain(DigSource.CHART, 900, 5));
+        when(finder.restingArtistIds(any())).thenReturn(Set.of(300L));
+
+        List<Pick> picks = pickWeekly(preferences(4, 2));
+
+        assertThat(songs(picks)).containsExactlyInAnyOrder(301L, 302L, 303L, 304L, 900L, 901L, 902L, 903L, 904L);
+    }
+
+    @Test
+    void 이번_주_친구_평가가_모자라면_최근_90일_평가까지_더해_4장을_채운다() {
+        onlyFriendsAndCharts(plain(DigSource.FRIEND_RATING, 300, 1), plain(DigSource.FRIEND_RATING, 320, 10),
+                plain(DigSource.CHART, 900, 20));
+
+        List<Pick> picks = pickWeekly(preferences(4, 2));
+
+        assertThat(picks).hasSize(15);
+        assertThat(count(picks, DigSource.FRIEND_RATING)).isEqualTo(4);
+        assertThat(songs(picks)).contains(300L, 320L, 321L, 322L);
     }
 
     // 곡 풀 확장이 아는 MBID로만 이은 시드도 한 번 더 모으면 연결이 늘 수 있음
@@ -258,6 +278,18 @@ class DigSessionServiceTests {
                 mock(PreviewService.class), mock(ArtistDigTrackOnDemandService.class),
                 mock(ArtistSimilarSyncService.class), mock(ItunesArtistResolver.class), properties, preferences, CLOCK)
                 .pickWeekly(USER_ID, WEEK, Set.of(), size);
+    }
+
+    // 다른 출처에는 낼 곡이 없는 상태. thisWeek은 지난 7일, last90Days는 최근 90일 친구 평가
+    private void onlyFriendsAndCharts(List<Candidate> thisWeek, List<Candidate> last90Days, List<Candidate> charts) {
+        when(finder.recentFriendRatings(any(), any(), anyInt())).thenReturn(thisWeek);
+        when(finder.tasteFriendRatings(any(), any())).thenReturn(last90Days);
+        when(finder.charts(any())).thenReturn(charts);
+        when(finder.similarArtists(any(), any(), anyDouble())).thenReturn(List.of());
+        when(finder.knownArtists(any(), anyList(), anyDouble())).thenReturn(List.of());
+        when(finder.listNeighbors(any())).thenReturn(List.of());
+        when(finder.tasteNeighbors(any())).thenReturn(List.of());
+        when(finder.restrict(any(), any(), any())).thenReturn(List.of());
     }
 
     private void domesticPools(List<List<Candidate>> pools) {

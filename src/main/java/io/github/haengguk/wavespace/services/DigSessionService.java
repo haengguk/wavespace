@@ -79,10 +79,12 @@ public class DigSessionService {
     }
 
     // 내 취향 구성(12장 기준 몫). 취향 이웃 2는 비슷한 아티스트 1·장르 인기곡 1에서 가져온 몫.
-    // 같은 소스를 두 줄로 나눠 이웃 곡이 하나뿐이면 장르 인기곡이 나머지를 채움
+    // 같은 소스를 두 줄로 나눠 이웃 곡이 하나뿐이면 장르 인기곡이 나머지를 채움.
+    // 친구 평가는 몫이 곧 최대 장수라 다른 소스가 모자라도 더 채우지 않음
+    private static final int TASTE_FRIEND_CARDS = 2;
     private static final List<Slot> TASTE_SLOTS = List.of(
             new Slot(DigSource.SIMILAR_ARTIST, 4),
-            new Slot(DigSource.FRIEND_RATING, 2),
+            new Slot(DigSource.FRIEND_RATING, TASTE_FRIEND_CARDS),
             new Slot(DigSource.TASTE_NEIGHBOR, 1, DigSource.SIMILAR_ARTIST),
             new Slot(DigSource.TASTE_NEIGHBOR, 1, DigSource.GENRE_TOP),
             new Slot(DigSource.LIST_NEIGHBOR, 1),
@@ -124,8 +126,9 @@ public class DigSessionService {
     private static final String OTHER_GENRE_POOL = "other-genre";
     // 시드만 비슷하다고 꼽았고 장르도 다른 아티스트. 다른 출처를 다 쓴 뒤의 마지막 자리
     private static final String DISTANT_POOL = "distant";
-    // 주간 디깅 구성(15장 기준 절댓값). 맨 앞 몫인 이번 주 친구 평가(지난 7일, 최근 순)는 이름이 다른 풀로 따로 채움
-    private static final int WEEKLY_FRIEND_QUOTA = 4;
+    // 주간 디깅 구성(15장 기준 절댓값). 맨 앞 몫인 이번 주 친구 평가(지난 7일, 최근 순)는 이름이 다른 풀로 따로 채움.
+    // 최근 90일로 넓힌 보충까지 더해도 이 장수까지만
+    private static final int WEEKLY_FRIEND_CARDS = 4;
     private static final int WEEKLY_FRIEND_DAYS = 7;
     private static final String WEEKLY_FRIEND_POOL = "weekly-friend";
     private static final List<Slot> WEEKLY_SLOTS = List.of(
@@ -174,7 +177,8 @@ public class DigSessionService {
         Sources sources = new Sources();
         sources.put(DigSource.SIMILAR_ARTIST,
                 finder.similarArtists(context, seeds, properties.featuredRatioUnknown()));
-        sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
+        sources.put(DigSource.FRIEND_RATING, () -> finder.tasteFriendRatings(context, seeds));
+        sources.limit(DigSource.FRIEND_RATING, scaled(TASTE_FRIEND_CARDS, size));
         sources.put(DigSource.TASTE_NEIGHBOR, () -> finder.tasteNeighbors(context));
         sources.put(DigSource.LIST_NEIGHBOR, () -> finder.listNeighbors(context));
         sources.put(DigSource.KNOWN_ARTIST,
@@ -280,11 +284,11 @@ public class DigSessionService {
                 () -> finder.subgenreArtists(context, seeds, properties.featuredRatioUnknown(), null),
                 () -> finder.restrict(finder.genreTop(context, finder.preferredGenres(context)), null,
                         seeds.known())));
-        sources.put(DigSource.FRIEND_RATING, () -> finder.friendRatings(context));
+        sources.put(DigSource.FRIEND_RATING, () -> finder.tasteFriendRatings(context, seeds));
+        sources.limit(DigSource.FRIEND_RATING, WEEKLY_FRIEND_CARDS);
         sources.put(DigSource.TASTE_NEIGHBOR, () -> finder.tasteNeighbors(context));
         sources.put(DigSource.GENRE_CHART, () -> finder.preferredGenreCharts(context));
         sources.put(DigSource.CHART, () -> finder.charts(context));
-        Iterable<Candidate> weeklyFriends = () -> finder.recentFriendRatings(context, WEEKLY_FRIEND_DAYS).iterator();
 
         Reserved reserved = new Reserved(savedMinCards(), properties.domesticCards(),
                 similar -> finder.domesticPools(context, seeds, similar,
@@ -292,11 +296,11 @@ public class DigSessionService {
         Set<String> blocked = new HashSet<>(finder.judgedKeys(context));
         blocked.addAll(excludedKeys);
         Deck deck = new Deck(size, blocked, finder.restingArtistIds(context), sources);
-        deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, WEEKLY_FRIEND_QUOTA);
+        deck.fill(WEEKLY_FRIEND_POOL,
+                () -> finder.recentFriendRatings(context, seeds, WEEKLY_FRIEND_DAYS).iterator(), WEEKLY_FRIEND_CARDS);
         for (Slot slot : WEEKLY_SLOTS) {
             fillQuota(deck, slot, slot.quota(), reserved);
         }
-        deck.fill(WEEKLY_FRIEND_POOL, weeklyFriends, Integer.MAX_VALUE);
         for (Slot slot : WEEKLY_SLOTS) {
             deck.fill(slot.source(), Integer.MAX_VALUE);
         }
@@ -541,6 +545,7 @@ public class DigSessionService {
     private static final class Sources {
 
         private final Map<DigSource, List<Supplier<List<Candidate>>>> tiers = new EnumMap<>(DigSource.class);
+        private final Map<DigSource, Integer> maxCards = new EnumMap<>(DigSource.class);
 
         private void put(DigSource source, Supplier<List<Candidate>> candidates) {
             put(source, List.of(candidates));
@@ -548,6 +553,15 @@ public class DigSessionService {
 
         private void put(DigSource source, List<Supplier<List<Candidate>>> candidates) {
             tiers.put(source, candidates.stream().map(DigCandidateFinder::memoized).toList());
+        }
+
+        // 몫·보충·쉬는 아티스트까지 모두 더한 이 소스의 최대 장수. 정하지 않으면 제한 없음
+        private void limit(DigSource source, int cards) {
+            maxCards.put(source, cards);
+        }
+
+        private int maxCards(DigSource source) {
+            return maxCards.getOrDefault(source, Integer.MAX_VALUE);
         }
 
         private Stream<Candidate> candidates(DigSource source) {
@@ -659,6 +673,9 @@ public class DigSessionService {
         }
 
         private boolean take(Candidate candidate) {
+            if (count(candidate.source()) >= sources.maxCards(candidate.source())) {
+                return false;
+            }
             for (SongRef song : candidate.songs()) {
                 String key = DigCandidateFinder.editionKey(song);
                 String artist = artistKey(song);
