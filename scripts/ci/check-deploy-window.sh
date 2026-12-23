@@ -10,7 +10,7 @@ now=${1:-$(TZ=KST-9 date +%H:%M)}
 
 minutes=$((10#${now%:*} * 60 + 10#${now#*:}))
 if ((minutes >= 2 * 60 + 45 && minutes < 6 * 60)); then
-  message="지금 ${now} KST는 배포 금지 시간대(02:45~06:00). 06:00 이후 실패한 작업을 다시 실행하고 다시 승인"
+  message="지금 ${now} KST는 배포 금지 시간대(02:45~06:00). 06:00 이후 실패한 작업을 다시 실행"
   echo "::error title=배포 금지 시간대::${message}"
   printf '**배포하지 않음**: %s.\n' "$message" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
   exit 1
