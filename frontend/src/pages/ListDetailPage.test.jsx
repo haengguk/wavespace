@@ -5,6 +5,10 @@ import { renderWithProviders } from '../test/render'
 import ListDetailPage from './ListDetailPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+vi.mock('../utils/media', async (importOriginal) => ({
+    ...await importOriginal(),
+    mediaUrl: (path) => (path ? `https://media.test/${path}` : null),
+}))
 
 const OWNER = { id: 1, username: 'me' }
 
@@ -91,6 +95,43 @@ describe('ListDetailPage 상세 구성', () => {
         expect(within(head).getByRole('button', { name: '공유' }).closest('.lg\\:hidden')).not.toBeNull()
         expect(screen.getByText('설명 본문입니다.')).toHaveClass('line-clamp-3')
         expect(screen.queryByRole('navigation', { name: '리스트 항목 페이지' })).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['색 머리', null],
+        ['배너 아래 흰 머리', 'lists/7.webp'],
+    ])('%s는 제목 → 작성자·날짜·개수 → 순위·비공개 → 설명 → 좋아요 순서이고 설명의 줄바꿈을 살림', async (_, bannerPath) => {
+        serve(emptyList({
+            title: '출근길에 듣기 좋은 곡',
+            description: '첫 줄\n둘째 줄',
+            bannerPath,
+            ranked: true,
+            private: true,
+            items: [sampleItem(1)],
+            itemCount: 1,
+        }))
+        renderPage()
+
+        const title = await screen.findByRole('heading', { level: 1, name: '출근길에 듣기 좋은 곡' })
+        const description = screen.getByText(/첫 줄/)
+        const inOrder = [
+            title,
+            screen.getByRole('link', { name: 'me' }),
+            screen.getByText(/2026\.12\.10/),
+            screen.getByText('항목 1개'),
+            screen.getByText('순위 리스트'),
+            screen.getByText('비공개'),
+            description,
+            screen.getByRole('button', { name: '리스트 좋아요 0개' }),
+        ]
+        inOrder.slice(1).forEach((element, index) => {
+            expect(inOrder[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        })
+        expect(description.textContent).toBe('첫 줄\n둘째 줄')
+        expect(description).toHaveClass('whitespace-pre-wrap')
+        // 배너가 있으면 커버 색 머리를 쓰지 않음
+        expect(screen.queryByRole('img', { name: /배너$/ }) === null).toBe(bannerPath === null)
+        expect(screen.queryByRole('region', { name: '리스트 정보' }) === null).toBe(bannerPath !== null)
     })
 })
 
