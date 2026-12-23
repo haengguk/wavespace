@@ -1,18 +1,10 @@
-import googleSquare from '../../assets/social/google-signin-assets/Android + Web/SVG/Light/Theme=Light, Show text=No, Shape=Square, Platform=Android+Web.svg'
+import googleG from '../../assets/social/google-g.svg'
 import naverIcon from '../../assets/social/NAVER_login_KR/NAVER_login_Light_KR_green_icon_H48.png'
 
-// 공식 자산은 40px 버튼 안에 20px 로고가 들어 있는 모양이라, 버튼 바탕을 잘라 내고 로고 영역(가운데 20px)만 보임
+// 구글 공식 버튼 파일에서 버튼 바탕과 테두리만 뺀 로고. 바탕째 쓰면 회색 버튼 위에 흰 네모가 비침.
+// 로고의 색·모양·비율은 브랜드 가이드에 따라 바꾸지 않음
 export function GoogleMark({ size = 20 }) {
-    return (
-        <span className="relative block shrink-0 overflow-hidden" style={{ width: size, height: size }} aria-hidden="true">
-            <img
-                src={googleSquare}
-                alt=""
-                className="absolute max-w-none"
-                style={{ width: size * 2, height: size * 2, left: -size / 2, top: -size / 2 }}
-            />
-        </span>
-    )
+    return <img src={googleG} alt="" width={size} height={size} className="shrink-0" aria-hidden="true" />
 }
 
 export function NaverMark({ size = 24 }) {
