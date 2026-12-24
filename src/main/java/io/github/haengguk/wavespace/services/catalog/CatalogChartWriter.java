@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.models.ChartType;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.ChartEntryRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.services.SongVersionService;
 import io.github.haengguk.wavespace.services.catalog.AppleChartClient.ChartFeedEntry;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,10 +26,13 @@ public class CatalogChartWriter {
 
     private final SongRepository songRepository;
     private final ChartEntryRepository chartEntryRepository;
+    private final SongVersionService songVersionService;
 
-    public CatalogChartWriter(SongRepository songRepository, ChartEntryRepository chartEntryRepository) {
+    public CatalogChartWriter(SongRepository songRepository, ChartEntryRepository chartEntryRepository,
+            SongVersionService songVersionService) {
         this.songRepository = songRepository;
         this.chartEntryRepository = chartEntryRepository;
+        this.songVersionService = songVersionService;
     }
 
     // rankedTrackIds의 순서가 순위다. 반환값은 반영한 차트 항목 수이며, 0이면 기존 차트를 바꾸지 않았다.
@@ -81,9 +85,9 @@ public class CatalogChartWriter {
         Set<Long> existing = songRepository.findByItunesTrackIdIn(ids).stream()
                 .map(Song::getItunesTrackId)
                 .collect(Collectors.toSet());
-        songRepository.saveAll(lookedUpSongs.stream()
+        songVersionService.linkSaved(songRepository.saveAllAndFlush(lookedUpSongs.stream()
                 .filter(song -> !existing.contains(song.getItunesTrackId()))
-                .toList());
+                .toList()));
     }
 
     private int replace(String country, ChartType type, List<ChartEntry> entries) {

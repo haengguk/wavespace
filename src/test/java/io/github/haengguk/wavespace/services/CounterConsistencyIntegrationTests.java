@@ -188,7 +188,7 @@ class CounterConsistencyIntegrationTests {
     }
 
     private void assertStatsMatchAggregate(Long songId, int expectedCount) {
-        ReviewStats stats = reviewRepository.findStatsBySongId(songId);
+        ReviewStats stats = reviewRepository.findStatsBySongIds(List.of(songId));
         Song reloaded = songRepository.findById(songId).orElseThrow();
         assertThat(stats.reviewCount()).isEqualTo(expectedCount);
         assertThat(reloaded.getReviewCount()).isEqualTo(expectedCount);

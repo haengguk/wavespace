@@ -65,6 +65,6 @@ class DigFeedbackServiceTests {
                 mock(DigCandidateRepository.class), mock(TasteMatchRepository.class),
                 mock(DigSessionProperties.class), mock(TasteProperties.class), Clock.systemDefaultZone(),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)), digTrackOnDemand,
-                new DigPreferenceProperties(4, 2, 90, 2, 2, 90, 30, collectOnSave));
+                new DigPreferenceProperties(4, 2, 90, 2, 2, 90, 30, collectOnSave), mock(SongVersionService.class));
     }
 }

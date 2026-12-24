@@ -31,7 +31,7 @@ public class AdminDigStatsRepository {
         }
     }
 
-    // 묶음 곡마다 판단·담음·평가 여부. 리뷰는 지운 것만 빼고 묶음보다 먼저 남긴 것도 평가로 셈
+    // 묶음 곡마다 판단·담음·평가 여부. 리뷰는 지운 것만 빼고, 묶음보다 먼저 남긴 것과 같은 곡의 다른 판에 남긴 것도 평가로 셈
     private static final String ITEM_FLAGS = """
             SELECT dig.id AS dig_id, dig.first_opened_at,
                    (feedback.action IS NOT NULL OR review.reviewed) AS judged,
@@ -39,11 +39,14 @@ public class AdminDigStatsRepository {
                    (COALESCE(feedback.action = 'RATE', FALSE) OR review.reviewed) AS rated
             FROM weekly_digs dig
             JOIN weekly_dig_items item ON item.weekly_dig_id = dig.id
+            JOIN songs song ON song.id = item.song_id
             LEFT JOIN dig_feedback feedback ON feedback.user_id = dig.user_id AND feedback.song_id = item.song_id
                  AND feedback.updated_at >= dig.created_at
-            CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM reviews mine
-                                               WHERE mine.user_id = dig.user_id AND mine.song_id = item.song_id
-                                                 AND mine.deleted_at IS NULL) AS reviewed) review
+            CROSS JOIN LATERAL (
+                SELECT EXISTS (SELECT 1 FROM reviews mine JOIN songs version ON version.id = mine.song_id
+                               WHERE mine.user_id = dig.user_id AND mine.deleted_at IS NULL
+                                 AND (version.id = song.id OR version.version_group_id = song.version_group_id))
+                       AS reviewed) review
             """;
 
     private final NamedParameterJdbcTemplate jdbc;

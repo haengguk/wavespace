@@ -1029,6 +1029,7 @@ describe('SongDetailPage 상태 조회 분리', () => {
     beforeEach(() => {
         api.get.mockReset()
         api.post.mockReset()
+        api.put.mockReset()
     })
 
     // 상태 조회만 응답을 붙잡아 둠
@@ -1103,6 +1104,69 @@ describe('SongDetailPage 상태 조회 분리', () => {
         await waitFor(() => expect(screen.getByRole('button', { name: '평가하기' })).toBeEnabled())
         expect(myStar()).toBeEnabled()
         expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeEnabled()
+    })
+
+    // 같은 곡인데 나라마다 번호가 달라, 이 판은 저장되지 않았고 다른 판(42)에만 평가가 있는 경우
+    const mockUnsavedVersion = (myReview = null) => mockSongApi({
+        '/api/songs/itunes/1001': { data: { ...SONG, id: null, ratingSongId: 42, likeCount: 0 } },
+        '/api/songs/42/status': { data: { liked: true, listenLater: true, reviewed: Boolean(myReview), myReview, listenCount: 3 } },
+    })
+
+    it('저장되지 않은 판도 같은 곡의 평가 요약과 리뷰를 보이고, 좋아요는 이 판이 저장될 때까지 잠금', async () => {
+        mockUnsavedVersion()
+        renderSong({ route: '/songs/1001?tab=reviews' })
+
+        expect(await screen.findByText('기타 리프가 좋습니다.')).toBeInTheDocument()
+        const urls = api.get.mock.calls.map(([url]) => url)
+        expect(urls).toContain('/api/songs/42/ratings')
+        expect(urls.some((url) => url.startsWith('/api/reviews?songId=42&hasText=true&sort=latest'))).toBe(true)
+        expect(screen.queryByText('아직 평가가 없습니다')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '리뷰를 남기면 좋아요를 쓸 수 있습니다' })).toHaveAttribute('aria-disabled', 'true')
+        // 글과 리스트는 판마다 따로
+        expect(urls.some((url) => url.includes('/api/songs/42/posts') || url.includes('/api/songs/42/lists'))).toBe(false)
+    })
+
+    it('저장되지 않은 판에서도 다른 판에 남긴 내 평가를 고치고, 다른 판의 좋아요·나중에 듣기는 가져오지 않음', async () => {
+        const mine = { id: 9, rating: 4, headline: '', comment: '' }
+        mockUnsavedVersion(mine)
+        api.put.mockResolvedValue({ data: { ...mine, rating: 5 } })
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+
+        expect(await screen.findByRole('button', { name: '내 평가 수정' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: '나중에 듣기' })).toBeInTheDocument()
+        const summaries = () => api.get.mock.calls.filter(([url]) => url === '/api/songs/42/ratings').length
+        const before = summaries()
+
+        await events.click(within(screen.getByRole('radiogroup', { name: '바로 별점 남기기' })).getByRole('radio', { name: '5점' }))
+
+        await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/reviews/9', expect.objectContaining({ rating: 5 })))
+        expect(api.post).not.toHaveBeenCalled()
+        await waitFor(() => expect(summaries()).toBeGreaterThan(before))
+    })
+
+    it('저장되지 않은 판을 평가해 곡이 저장되면 좋아요가 풀리고, 보던 평가 목록의 주소는 그대로', async () => {
+        const saved = { id: 12, rating: 4, headline: '', comment: '' }
+        let stored = false
+        mockUnsavedVersion()
+        const fallback = api.get.getMockImplementation()
+        api.get.mockImplementation((url, config) => {
+            if (stored && url === '/api/songs/itunes/1001') return Promise.resolve({ data: { ...SONG, id: 77, ratingSongId: 77, likeCount: 0 } })
+            if (url === '/api/songs/77/status') return Promise.resolve({ data: { liked: false, listenLater: false, reviewed: true, myReview: saved, listenCount: 0 } })
+            return fallback(url, config)
+        })
+        api.post.mockImplementation(() => {
+            stored = true
+            return Promise.resolve({ data: saved })
+        })
+        const { events } = renderSong({ user: { id: 1, username: 'me' } })
+        const group = await screen.findByRole('radiogroup', { name: '바로 별점 남기기' })
+        await waitFor(() => expect(within(group).getByRole('radio', { name: '4점' })).toBeEnabled())
+
+        await events.click(within(group).getByRole('radio', { name: '4점' }))
+
+        await waitFor(() => expect(screen.getByRole('button', { name: '좋아요 0' })).toBeEnabled())
+        expect(screen.getByRole('button', { name: '내 평가 수정' })).toBeEnabled()
+        expect(api.get.mock.calls.some(([url]) => url === '/api/songs/77/ratings' || url.startsWith('/api/reviews?songId=77'))).toBe(false)
     })
 
     it('비로그인은 곡을 조회하는 동안에도 로그인으로 이어지도록 잠그지 않음', async () => {

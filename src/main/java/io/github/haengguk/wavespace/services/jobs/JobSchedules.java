@@ -7,6 +7,7 @@ import io.github.haengguk.wavespace.config.ConcertSyncProperties;
 import io.github.haengguk.wavespace.config.DigPoolProperties;
 import io.github.haengguk.wavespace.config.DigWeeklyProperties;
 import io.github.haengguk.wavespace.config.ReleaseSyncProperties;
+import io.github.haengguk.wavespace.config.SongVersionProperties;
 import io.github.haengguk.wavespace.config.TasteProperties;
 import io.github.haengguk.wavespace.media.MediaProperties;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupJob;
@@ -34,6 +35,7 @@ public class JobSchedules {
     private static final String MEDIA_OFF = "이 서버에서는 사진 저장소가 꺼져 있습니다(app.media.enabled).";
     private static final String WEEKLY_DIG_OFF = "이 서버에서는 주간 디깅 배치가 꺼져 있습니다(app.dig.weekly.enabled).";
     private static final String TASTE_OFF = "이 서버에서는 취향 이웃 계산이 꺼져 있습니다(app.taste.sync-enabled).";
+    private static final String VERSIONS_OFF = "이 서버에서는 같은 곡 묶기가 꺼져 있습니다(app.song-versions.sync-enabled).";
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
     private static final String[] DAY_CODES = {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
 
@@ -102,6 +104,7 @@ public class JobSchedules {
             CatalogExpandProperties expand,
             DigWeeklyProperties weeklyDig,
             TasteProperties taste,
+            SongVersionProperties songVersions,
             MediaProperties media,
             @Value("${app.auth.cleanup-cron:0 20 3 * * *}") String refreshTokenCron,
             @Value("${app.mail.token-cleanup-cron:0 40 3 * * *}") String emailTokenCron,
@@ -125,6 +128,9 @@ public class JobSchedules {
         // TasteNeighborJob의 @Scheduled zone과 같은 서비스 시간대
         schedules.put(Job.TASTE_NEIGHBOR_SYNC, JobSchedule.of(taste.syncCron(), ClockConfig.SERVICE_ZONE,
                 taste.syncEnabled() ? null : TASTE_OFF));
+        // SongVersionJob의 @Scheduled zone과 같은 서비스 시간대
+        schedules.put(Job.SONG_VERSION_LINK, JobSchedule.of(songVersions.syncCron(), ClockConfig.SERVICE_ZONE,
+                songVersions.syncEnabled() ? null : VERSIONS_OFF));
         schedules.put(Job.REFRESH_TOKEN_CLEANUP, JobSchedule.on(refreshTokenCron, CLEANUP_ZONE));
         schedules.put(Job.EMAIL_TOKEN_CLEANUP, JobSchedule.on(emailTokenCron, CLEANUP_ZONE));
         schedules.put(Job.STATS_RETENTION, JobSchedule.on(retentionCron, CLEANUP_ZONE));

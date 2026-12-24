@@ -20,6 +20,7 @@ export const JOB_LABELS = {
     CONCERT_SYNC: '공연 동기화',
     WEEKLY_DIG: '주간 디깅 생성',
     TASTE_NEIGHBOR_SYNC: '취향 이웃 계산',
+    SONG_VERSION_LINK: '같은 곡 묶기',
     REFRESH_TOKEN_CLEANUP: '로그인 토큰 정리',
     EMAIL_TOKEN_CLEANUP: '메일 토큰 정리',
     STATS_RETENTION: '통계 보관 정리',

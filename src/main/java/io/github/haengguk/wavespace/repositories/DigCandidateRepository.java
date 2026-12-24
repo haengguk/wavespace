@@ -108,19 +108,28 @@ public class DigCandidateRepository {
                  AND LOWER(song.genre) NOT LIKE '%christmas%' AND song.genre NOT LIKE '%크리스마스%')
             """;
     // 모든 소스의 후보가 되는 곡. 낼 수 있는 곡에서 내가 리뷰·들은 기록·나중에 듣기를 남긴 곡, 담았거나 평가한 곡,
-    // skipSince 이후 넘긴 곡을 뺌
+    // skipSince 이후 넘긴 곡을 뺌. 같은 곡의 다른 판까지 보는 것은 리뷰뿐.
+    // 곡과 묶음을 한 조건으로 합치면 곡마다 내 리뷰를 모두 읽게 되어, 각자 인덱스를 쓰도록 둘로 나눔
     private static final String CANDIDATE_SONG = AVAILABLE_SONG + """
             AND NOT EXISTS (SELECT 1 FROM reviews mine WHERE mine.user_id = :userId AND mine.song_id = song.id
                             AND mine.deleted_at IS NULL)
+            AND NOT EXISTS (SELECT 1 FROM songs rated JOIN reviews mine ON mine.song_id = rated.id
+                            WHERE rated.version_group_id = song.version_group_id AND mine.user_id = :userId
+                              AND mine.deleted_at IS NULL)
             AND NOT EXISTS (SELECT 1 FROM listens heard WHERE heard.user_id = :userId AND heard.song_id = song.id)
             AND NOT EXISTS (SELECT 1 FROM listen_later saved WHERE saved.user_id = :userId AND saved.song_id = song.id)
             AND NOT EXISTS (SELECT 1 FROM dig_feedback judged WHERE judged.user_id = :userId
                             AND judged.song_id = song.id
                             AND (judged.action <> 'SKIP' OR judged.updated_at >= :skipSince))
             """;
-    // 내가 판단한 곡 수의 상한. 판단한 곡을 빼기 전에 이만큼 더 읽어 두면, 빼고 난 뒤에도 원하는 수가 남음
+    // 내가 판단한 곡 수의 상한. 판단한 곡을 빼기 전에 이만큼 더 읽어 두면, 빼고 난 뒤에도 원하는 수가 남음.
+    // 리뷰 하나로 같은 곡의 모든 판이 빠지므로 그 판들도 셈
     private static final String JUDGED_COUNT = """
-            (SELECT COUNT(*) FROM reviews WHERE user_id = :userId) + (SELECT COUNT(*) FROM listens WHERE user_id = :userId)
+            (SELECT COUNT(*) FROM reviews WHERE user_id = :userId)
+            + (SELECT COUNT(*) FROM reviews mine JOIN songs rated ON rated.id = mine.song_id
+               JOIN songs version ON version.version_group_id = rated.version_group_id
+               WHERE mine.user_id = :userId AND mine.deleted_at IS NULL)
+            + (SELECT COUNT(*) FROM listens WHERE user_id = :userId)
             + (SELECT COUNT(*) FROM listen_later WHERE user_id = :userId)
             + (SELECT COUNT(*) FROM dig_feedback WHERE user_id = :userId)
             """;
@@ -210,8 +219,8 @@ public class DigCandidateRepository {
             "song.id AS song_id, song.title, song.artist, song.itunes_artist_id, song.genre";
     // 곡 ID를 이미 아는 조회용. 곡이 많아지면 플래너가 songs 전체를 읽어, 한 곡씩 기본 키로 찾도록 OFFSET 0으로 펼치기를 막음
     private static final String SONG_BY_ID = """
-            CROSS JOIN LATERAL (SELECT id, title, artist, itunes_artist_id, genre, catalog_status FROM songs
-                                WHERE id = %s OFFSET 0) song
+            CROSS JOIN LATERAL (SELECT id, title, artist, itunes_artist_id, genre, catalog_status, version_group_id
+                                FROM songs WHERE id = %s OFFSET 0) song
             """;
     // findKnownItunesArtistIds의 결과를 배열로 받아 비교. 세션 한 번에 여러 조회가 같은 집계를 되풀이하지 않게 함
     private static final String KNOWN_IDS = "(SELECT UNNEST(CAST(:known AS BIGINT[])))";
@@ -1037,6 +1046,10 @@ public class DigCandidateRepository {
                 FROM (
                     SELECT mine.song_id FROM reviews mine
                     WHERE mine.user_id = :userId AND mine.deleted_at IS NULL AND mine.song_id IS NOT NULL
+                    UNION
+                    SELECT version.id FROM reviews mine JOIN songs rated ON rated.id = mine.song_id
+                    JOIN songs version ON version.version_group_id = rated.version_group_id
+                    WHERE mine.user_id = :userId AND mine.deleted_at IS NULL
                     UNION
                     SELECT heard.song_id FROM listens heard WHERE heard.user_id = :userId AND heard.song_id IS NOT NULL
                     UNION

@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.models.PreferredGenre;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.services.SongVersionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,16 +21,20 @@ public class GenreTopTrackWriter {
 
     private final SongRepository songRepository;
     private final DigPoolRepository poolRepository;
+    private final SongVersionService songVersionService;
 
-    public GenreTopTrackWriter(SongRepository songRepository, DigPoolRepository poolRepository) {
+    public GenreTopTrackWriter(SongRepository songRepository, DigPoolRepository poolRepository,
+            SongVersionService songVersionService) {
         this.songRepository = songRepository;
         this.poolRepository = poolRepository;
+        this.songVersionService = songVersionService;
     }
 
     // trackIds 순서가 순위. 담을 곡이 하나도 없으면 기존 목록을 그대로 두고 0. 반환값은 담은 곡 수
     @Transactional
     public int replace(PreferredGenre genre, List<Long> trackIds, List<Song> newSongs, LocalDateTime fetchedAt) {
         poolRepository.insertSongsIfAbsent(newSongs);
+        songVersionService.linkSaved(newSongs);
         Map<Long, Song> stored = songRepository.findByItunesTrackIdIn(trackIds).stream()
                 .collect(Collectors.toMap(Song::getItunesTrackId, Function.identity()));
         // 권리자 요청으로 내린 곡과 스토어에서 사라진 곡은 후보에 올리지 않음

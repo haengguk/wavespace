@@ -189,7 +189,8 @@ public class ReviewService {
         User user = userRepository.getReferenceById(userId);
         Song song = songService.lockSong(songId);
 
-        if (reviewRepository.existsBySongIdAndUserIdAndDeletedAtIsNull(song.getId(), userId)) {
+        // 같은 곡은 어느 판에서 평가해도 한 사람에 하나
+        if (reviewRepository.existsBySongIdInAndUserIdAndDeletedAtIsNull(songService.versionIds(song.getId()), userId)) {
             throw new BusinessException(ErrorCode.CONFLICT, DUPLICATE_REVIEW_MESSAGE);
         }
 
@@ -288,9 +289,10 @@ public class ReviewService {
         Byte ratingHalf = ratingHalfFilter(rating);
         int pageSize = size < 1 ? SONG_REVIEW_PAGE_SIZE : Math.min(size, MAX_SONG_REVIEW_PAGE_SIZE);
         Pageable pageable = PageRequest.of(Math.max(page, 0), pageSize, songReviewSort(sort));
+        List<Long> versionIds = songService.versionIds(songId);
         Slice<Review> slice = hasText
-                ? findWrittenSongReviews(songId, ratingHalf, pageable)
-                : findSongReviews(songId, ratingHalf, pageable);
+                ? findWrittenSongReviews(versionIds, ratingHalf, pageable)
+                : findSongReviews(versionIds, ratingHalf, pageable);
         Set<Long> likedIds = findLikedReviewIds(viewerId, slice.getContent());
         List<ReviewResponseDto> content = slice.getContent().stream()
                 .map(review -> toDto(review, likedIds.contains(review.getId())))
@@ -298,16 +300,16 @@ public class ReviewService {
         return new ReviewPageResponseDto(content, slice.getNumber(), slice.getSize(), slice.isLast());
     }
 
-    private Slice<Review> findSongReviews(Long songId, Byte ratingHalf, Pageable pageable) {
+    private Slice<Review> findSongReviews(List<Long> versionIds, Byte ratingHalf, Pageable pageable) {
         return ratingHalf == null
-                ? reviewRepository.findSliceBySongIdAndDeletedAtIsNull(songId, pageable)
-                : reviewRepository.findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(songId, ratingHalf, pageable);
+                ? reviewRepository.findSliceBySongIdInAndDeletedAtIsNull(versionIds, pageable)
+                : reviewRepository.findSliceBySongIdInAndRatingHalfAndDeletedAtIsNull(versionIds, ratingHalf, pageable);
     }
 
-    private Slice<Review> findWrittenSongReviews(Long songId, Byte ratingHalf, Pageable pageable) {
+    private Slice<Review> findWrittenSongReviews(List<Long> versionIds, Byte ratingHalf, Pageable pageable) {
         return ratingHalf == null
-                ? reviewRepository.findWrittenSliceBySongId(songId, pageable)
-                : reviewRepository.findWrittenSliceBySongIdAndRatingHalf(songId, ratingHalf, pageable);
+                ? reviewRepository.findWrittenSliceBySongIds(versionIds, pageable)
+                : reviewRepository.findWrittenSliceBySongIdsAndRatingHalf(versionIds, ratingHalf, pageable);
     }
 
     // likes 외의 값은 기존처럼 최신순. 같은 값끼리는 id로 순서를 고정해 페이지 경계에서 중복·누락 방지
@@ -438,7 +440,8 @@ public class ReviewService {
     }
 
     public Page<ReviewResponseDto> getReviewBySongId(Long songId, Pageable pageable, Long viewerId) {
-        return withLiked(reviewRepository.findBySongIdAndDeletedAtIsNull(songId, pageable), viewerId);
+        return withLiked(reviewRepository.findBySongIdInAndDeletedAtIsNull(songService.versionIds(songId), pageable),
+                viewerId);
     }
 
     @Transactional

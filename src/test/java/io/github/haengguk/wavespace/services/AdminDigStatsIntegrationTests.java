@@ -9,6 +9,7 @@ import io.github.haengguk.wavespace.dto.AdminStatsDigResponseDto.SourceShare;
 import io.github.haengguk.wavespace.dto.AdminStatsShareDto;
 import io.github.haengguk.wavespace.dto.AdminStatsTrendsResponseDto.Point;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -176,6 +177,29 @@ class AdminDigStatsIntegrationTests {
                 new SourceShare("GENRE_CATALOG", SeedGroup.RATED, 1, 1, 1),
                 new SourceShare("LABEL_MATE", SeedGroup.ETC, 1, 0, 1),
                 new SourceShare("LABEL_MATE", SeedGroup.SAVED, 1, 1, 1));
+    }
+
+    @Test
+    @Transactional
+    void 같은_곡의_다른_판에_남긴_평가도_묶음_곡의_평가로_센다() {
+        long digger = user("dig-versions");
+        // 다른 테스트의 기간과 겹치지 않는 달. 10-05는 월요일
+        LocalDateTime openedAt = LocalDateTime.of(2026, 10, 5, 9, 0);
+        long inDig = song();
+        long otherVersion = song();
+        long saved = song();
+        long untouched = song();
+        SongVersionFixture.group(jdbc, inDig, otherVersion);
+        dig(digger, openedAt.toLocalDate(), "BATCH", openedAt, openedAt, inDig, saved, untouched);
+        feedback(digger, saved, "SAVE", "CHART", openedAt);
+        jdbc.update("INSERT INTO reviews (user_id, song_id, rating_half, created_at, like_count) VALUES (?, ?, 8, ?, 0)",
+                digger, otherVersion, openedAt);
+
+        AdminStatsDigResponseDto dig = calculator.digAt(7, LocalDateTime.of(2026, 10, 6, 12, 0));
+
+        assertThat(dig.week()).extracting("digs", "items", "judgedItems").containsExactly(1L, 3L, 2L);
+        assertThat(dig.funnel()).extracting("received", "opened", "judged", "saved", "rated")
+                .containsExactly(1L, 1L, 1L, 1L, 1L);
     }
 
     @Test

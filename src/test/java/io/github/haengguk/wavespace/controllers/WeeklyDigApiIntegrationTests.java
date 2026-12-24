@@ -358,6 +358,22 @@ class WeeklyDigApiIntegrationTests {
         assertThat(summary.get("rated").asInt()).isEqualTo(2);
     }
 
+    // 같은 곡에 평가가 하나라 다른 판을 이미 평가했으면 카드로 다시 내지 않음
+    @Test
+    void 다른_판에_평가한_곡도_평가한_곡으로_센다() throws Exception {
+        User me = user("weekly-version");
+        long inDig = song(IDS.incrementAndGet(), "묶음에 든 판");
+        long otherVersion = song(IDS.incrementAndGet(), "평가한 판");
+        jdbc.update("UPDATE songs SET version_group_id = ? WHERE id IN (?, ?)", inDig, inDig, otherVersion);
+        dig(me, weeklyDigService.currentWeekStart(), now().minusHours(1), inDig, song(IDS.incrementAndGet(), "남은 곡"));
+        review(me, otherVersion, 8, now());
+
+        JsonNode body = current(me);
+
+        assertThat(statesByTrackId(body)).containsEntry(trackIdOf(inDig), "RATED");
+        assertThat(cardTrackIds(body)).doesNotContain(trackIdOf(inDig));
+    }
+
     @Test
     void 요약은_다음에_들을_곡을_묶음_순서대로_세_곡까지_담고_내려간_곡은_뺀다() throws Exception {
         User me = user("weekly-summary-next");

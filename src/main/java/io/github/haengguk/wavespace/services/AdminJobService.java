@@ -32,6 +32,7 @@ import io.github.haengguk.wavespace.repositories.JobGaugeRepository.ConcertBackl
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.DigPool;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.RunMark;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.SongCatalog;
+import io.github.haengguk.wavespace.repositories.JobGaugeRepository.SongVersions;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.TasteNeighbors;
 import io.github.haengguk.wavespace.repositories.JobGaugeRepository.WeeklyDigs;
 import io.github.haengguk.wavespace.repositories.JobRunRepository;
@@ -348,6 +349,12 @@ public class AdminJobService {
                 yield List.of(
                         new Gauge("취향 이웃", neighbors.pairs(), "쌍 수. 마지막 계산 기준"),
                         new Gauge("이웃이 있는 회원", neighbors.users(), null));
+            }
+            case SONG_VERSION_LINK -> {
+                SongVersions versions = gaugeRepository.songVersions();
+                yield List.of(
+                        new Gauge("같은 곡 묶음", versions.groups(), null),
+                        new Gauge("묶인 곡", versions.songs(), "평가를 함께 세는 곡"));
             }
             case AVATAR_ORPHAN_CLEANUP -> List.of(
                     new Gauge("사진이 있는 회원", userRepository.countByAvatarKeyIsNotNull(), null));

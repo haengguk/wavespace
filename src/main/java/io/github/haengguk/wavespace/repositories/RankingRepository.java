@@ -18,11 +18,7 @@ public class RankingRepository {
     // counted는 순위에 쓰는 집계. 기간이 없으면 stats 그대로, 있으면 그 기간 리뷰만 다시 집계
     private static final String AGGREGATE_SQL = """
             WITH stats AS (
-                SELECT r.%1$s AS target_id, COUNT(*) AS rating_count, SUM(r.rating_half) AS half_sum
-                FROM reviews r
-                JOIN %2$s t ON t.id = r.%1$s
-                WHERE r.deleted_at IS NULL AND %7$s
-                GROUP BY r.%1$s
+                %1$s
             ), overall AS (
                 SELECT CAST(SUM(half_sum) AS double precision) / 2.0 / NULLIF(SUM(rating_count), 0) AS global_average
                 FROM stats
@@ -47,16 +43,35 @@ public class RankingRepository {
 
     private static final String ALL_TIME_COUNTED = "SELECT target_id, rating_count, half_sum FROM stats";
 
-    private static final String WINDOW_COUNTED = """
-            SELECT r.%1$s AS target_id, COUNT(*) AS rating_count, SUM(r.rating_half) AS half_sum
-                FROM reviews r
-                JOIN %2$s t ON t.id = r.%1$s
-                WHERE r.deleted_at IS NULL AND %3$s AND r.created_at >= :since
-                GROUP BY r.%1$s""";
-
-    // 곡·앨범은 스토어에서 판매 중인 것만. 아티스트는 카탈로그 상태가 없어 모두 대상
-    private static final String CATALOG_ACTIVE = "t.catalog_status = 'ACTIVE'";
-    private static final String ALWAYS = "TRUE";
+    // 같은 곡의 평가는 어느 판에 남겼든 함께 세고, 스토어에 있는 판 중 가장 먼저 저장된 판을 순위에 표시.
+    // 내려간 판에 남긴 평가도 스토어에 다른 판이 있으면 포함
+    private static final String SONG_STATS = """
+            SELECT shown.id AS target_id, rated.rating_count, rated.half_sum
+            FROM (SELECT COALESCE(s.version_group_id, s.id) AS version_key,
+                         COUNT(*) AS rating_count, SUM(r.rating_half) AS half_sum
+                  FROM reviews r
+                  JOIN songs s ON s.id = r.song_id
+                  WHERE r.deleted_at IS NULL%1$s
+                  GROUP BY COALESCE(s.version_group_id, s.id)) rated
+            """ + SongRepository.SHOWN_VERSION_OF_KEY + """
+            WHERE shown.id IS NOT NULL
+            """;
+    // 앨범은 스토어에서 판매 중인 것만. 아티스트는 카탈로그 상태가 없어 모두 대상
+    private static final String ALBUM_STATS = """
+            SELECT r.album_id AS target_id, COUNT(*) AS rating_count, SUM(r.rating_half) AS half_sum
+            FROM reviews r
+            JOIN albums t ON t.id = r.album_id
+            WHERE r.deleted_at IS NULL AND t.catalog_status = 'ACTIVE'%1$s
+            GROUP BY r.album_id
+            """;
+    private static final String ARTIST_STATS = """
+            SELECT r.artist_id AS target_id, COUNT(*) AS rating_count, SUM(r.rating_half) AS half_sum
+            FROM reviews r
+            WHERE r.deleted_at IS NULL AND r.artist_id IS NOT NULL%1$s
+            GROUP BY r.artist_id
+            """;
+    private static final String ALL_TIME = "";
+    private static final String SINCE = " AND r.created_at >= :since";
 
     private final EntityManager entityManager;
 
@@ -72,12 +87,11 @@ public class RankingRepository {
             case ALBUM -> "albums";
             case ARTIST -> "artists";
         };
-        String targetColumn = switch (type) {
-            case SONG -> "song_id";
-            case ALBUM -> "album_id";
-            case ARTIST -> "artist_id";
+        String stats = switch (type) {
+            case SONG -> SONG_STATS;
+            case ALBUM -> ALBUM_STATS;
+            case ARTIST -> ARTIST_STATS;
         };
-        String rankable = type == ReviewSubjectType.ARTIST ? ALWAYS : CATALOG_ACTIVE;
         StringBuilder conditions = new StringBuilder();
         if (filter.yearFrom() != null) {
             conditions.append(" AND t.release_year BETWEEN :yearFrom AND :yearTo");
@@ -86,11 +100,9 @@ public class RankingRepository {
             conditions.append(" AND lower(t.genre) IN (:genreNames)");
         }
 
-        String counted = since == null
-                ? ALL_TIME_COUNTED
-                : WINDOW_COUNTED.formatted(targetColumn, targetTable, rankable);
-        Query query = entityManager.createNativeQuery(AGGREGATE_SQL.formatted(targetColumn, targetTable, conditions,
-                counted, order.rankedOrder, order.resultOrder, rankable));
+        String counted = since == null ? ALL_TIME_COUNTED : stats.formatted(SINCE);
+        Query query = entityManager.createNativeQuery(AGGREGATE_SQL.formatted(stats.formatted(ALL_TIME), targetTable,
+                conditions, counted, order.rankedOrder, order.resultOrder));
         query.setParameter("priorWeight", priorWeight);
         query.setParameter("minRatings", minRatings);
         query.setParameter("limit", limit);

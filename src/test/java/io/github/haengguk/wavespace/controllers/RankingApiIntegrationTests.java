@@ -16,6 +16,7 @@ import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.services.RankingService;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import io.github.haengguk.wavespace.support.RankingFixture;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
@@ -540,6 +541,45 @@ class RankingApiIntegrationTests {
         assertThat(week.get("items").get(0).get("ratingCount").asInt()).isEqualTo(3);
         assertThat(week.get("items").get(1).get("ratingCount").asInt()).isEqualTo(1);
         assertThat(week.get("items").get(1).get("rank").asInt()).isEqualTo(2);
+    }
+
+    // 나라마다 번호만 다른 같은 곡. 한 판만으로는 최소 평가 수를 넘지 못해도 합치면 순위에 오름
+    @Test
+    void 같은_곡의_두_판에_한_명씩_평가하면_합쳐서_먼저_저장된_판으로_한_번만_나온다() throws Exception {
+        List<User> users = fixture.users(2);
+        Song korean = fixture.song("Heavy Serenade", "NMIXX", 1926, "K-Pop", CatalogStatus.ACTIVE);
+        Song american = fixture.song("Heavy Serenade", "NMIXX", 1926, "K-Pop", CatalogStatus.ACTIVE);
+        fixture.rate(korean, users.subList(0, 1), 4.0);
+        fixture.rate(american, users.subList(1, 2), 5.0);
+        SongVersionFixture.group(jdbcTemplate, korean, american);
+
+        for (String sort : List.of("rating", "popular", "week")) {
+            JsonNode body = rankings("type", "SONG", "year", "1926", "sort", sort);
+
+            assertThat(itunesIds(body)).containsExactly(korean.getItunesTrackId());
+            assertThat(body.get("items").get(0).get("ratingCount").asInt()).isEqualTo(2);
+            assertThat(body.get("items").get(0).get("averageRating").asDouble()).isEqualTo(4.5);
+        }
+    }
+
+    @Test
+    void 먼저_저장된_판이_스토어에서_내려가면_남은_판으로_나오고_모두_내려가면_빠진다() throws Exception {
+        List<User> users = fixture.users(2);
+        Song gone = fixture.song("Left Song", "Artist L", 1927, "Rock", CatalogStatus.UNAVAILABLE);
+        Song left = fixture.song("Left Song", "Artist L", 1927, "Rock", CatalogStatus.ACTIVE);
+        fixture.rate(gone, users.subList(0, 1), 4.0);
+        fixture.rate(left, users.subList(1, 2), 5.0);
+        Song allGone = fixture.song("Gone Song", "Artist L", 1927, "Rock", CatalogStatus.UNAVAILABLE);
+        Song alsoGone = fixture.song("Gone Song", "Artist L", 1927, "Rock", CatalogStatus.REMOVED);
+        fixture.rate(allGone, users.subList(0, 1), 5.0);
+        fixture.rate(alsoGone, users.subList(1, 2), 5.0);
+        SongVersionFixture.group(jdbcTemplate, gone, left);
+        SongVersionFixture.group(jdbcTemplate, allGone, alsoGone);
+
+        JsonNode body = rankings("type", "SONG", "year", "1927");
+
+        assertThat(itunesIds(body)).containsExactly(left.getItunesTrackId());
+        assertThat(body.get("items").get(0).get("ratingCount").asInt()).isEqualTo(2);
     }
 
     private void assertBadRequest(MockHttpServletRequestBuilder request) throws Exception {

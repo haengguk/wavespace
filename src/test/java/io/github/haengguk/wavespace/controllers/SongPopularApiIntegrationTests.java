@@ -8,6 +8,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -282,6 +283,64 @@ class SongPopularApiIntegrationTests {
         List<Long> ids = popularIds("genres=FOLK&size=3&excludeReviewed=true", user);
 
         assertThat(ids).hasSize(3).doesNotHaveDuplicates().doesNotContain(reviewed.getId());
+    }
+
+    @Test
+    @Transactional
+    void 같은_곡의_다른_판은_먼저_저장된_판_하나만_나오고_전체_개수도_한_번만_센다() throws Exception {
+        clearRanks();
+        jdbc.update("UPDATE songs SET genre = 'ZzFiller' WHERE LOWER(genre) IN ('jazz', '재즈')");
+        Song first = saveSong("Jazz", 0, 0.0);
+        Song second = saveSong("Jazz", 0, 0.0);
+        Song other = saveSong("Jazz", 0, 0.0);
+        saveReview(saveUser(), first, false);
+        saveReview(saveUser(), second, false);
+        SongVersionFixture.group(jdbc, first, second);
+
+        assertThat(popularIds("genres=JAZZ&size=2")).containsExactly(first.getId(), other.getId());
+        assertThat(popularIds("size=50")).doesNotContain(second.getId());
+        mockMvc.perform(get("/api/songs/popular?genres=JAZZ&size=1"))
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    // 차트에는 나라에 맞는 판이 오르므로 목록에 보이는 판과 다를 수 있음
+    @Test
+    @Transactional
+    void 다른_판이_차트나_장르_순위에_올라도_보이는_판이_그_순위를_잇는다() throws Exception {
+        clearRanks();
+        Song charted = saveTied("Jazz");
+        Song chartedOther = saveTied("Jazz");
+        Song ranked = saveTied("Jazz");
+        Song rankedOther = saveTied("Jazz");
+        Song unranked = saveTied("Jazz");
+        chart("KR", 1, chartedOther);
+        chart("US", 1, charted);
+        genreTop("JAZZ", 1, rankedOther);
+        jdbc.update("UPDATE songs SET version_group_id = ? WHERE id IN (?, ?)", charted.getId(), charted.getId(),
+                chartedOther.getId());
+        jdbc.update("UPDATE songs SET version_group_id = ? WHERE id IN (?, ?)", ranked.getId(), ranked.getId(),
+                rankedOther.getId());
+
+        assertThat(popularIds("size=3")).containsExactly(charted.getId(), ranked.getId(), unranked.getId());
+    }
+
+    @Test
+    @Transactional
+    void 다른_판에_평가한_곡도_평가한_곡으로_보고_뺀다() throws Exception {
+        clearRanks();
+        User user = saveUser();
+        Song shown = saveTied("Jazz");
+        Song rated = saveTied("Jazz");
+        Song next = saveTied("Jazz");
+        chart("KR", 1, shown);
+        chart("KR", 2, next);
+        saveReview(user, rated, false);
+        jdbc.update("UPDATE songs SET version_group_id = ? WHERE id IN (?, ?)", shown.getId(), shown.getId(),
+                rated.getId());
+
+        assertThat(popularIds("size=1&excludeReviewed=true", user)).containsExactly(next.getId());
+        assertThat(popularIds("genres=JAZZ&size=1&excludeReviewed=true", user)).containsExactly(next.getId());
+        assertThat(popularIds("size=1&excludeReviewed=true", saveUser())).containsExactly(shown.getId());
     }
 
     private List<Long> popularIds(String query) throws Exception {

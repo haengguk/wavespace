@@ -1,6 +1,7 @@
 package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
+import io.github.haengguk.wavespace.services.SongVersionService;
 import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.catalog.AlbumReleaseBackfillService.BackfillResult;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
@@ -35,6 +36,18 @@ class JobOutcomesTests {
         assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
         assertThat(outcome.summary()).isEqualTo("점수가 있는 사용자 12명, 이웃 30쌍");
         assertThat(outcome.result()).containsEntry("users", 12).containsEntry("pairs", 30);
+    }
+
+    @Test
+    void 같은_곡_묶기는_묶은_수를_남기고_양쪽에_평가한_곡이_있을_때만_그_수를_덧붙인다() {
+        JobOutcome outcome = JobOutcomes.songVersions(new SongVersionService.LinkResult(3_000, 12, 0));
+
+        assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
+        assertThat(outcome.summary()).isEqualTo("곡 3000개 확인, 12곡을 같은 곡과 묶음");
+        assertThat(outcome.result()).containsEntry("checked", 3_000).containsEntry("linked", 12)
+                .containsEntry("conflicts", 0);
+        assertThat(JobOutcomes.songVersions(new SongVersionService.LinkResult(3_000, 12, 1)).summary())
+                .isEqualTo("곡 3000개 확인, 12곡을 같은 곡과 묶음 · 한 사람이 양쪽에 평가해 묶지 않은 곡 1개");
     }
 
     @Test

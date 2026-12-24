@@ -63,6 +63,7 @@ import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { deleteQuickRating, undoQuickRating } from '../utils/quickRatingUndo'
 import { formatRating, roundToHalf } from '../utils/rating'
+import { ratingSongIdOf } from '../utils/musicReview'
 import { hasReviewText } from '../utils/reviewText'
 import { quickRatedMessage, reviewDeletedMessage, reviewSavedMessage } from '../utils/reviewMessages'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -75,6 +76,7 @@ import { rateLoginState } from '../utils/resumeRating'
 import { scrollKeyOf } from '../utils/scrollPositions'
 import { genreLabel } from '../utils/genreLabel'
 
+const NO_RECORD = { id: null, ratingSongId: null }
 const emptyStatus = { liked: false, listenLater: false, reviewed: false, myReview: null, listenCount: 0, lastListenedOn: null }
 const SORT_ITEMS = [
     { key: 'latest', label: '최신순' },
@@ -145,8 +147,8 @@ const resolveSongRecord = async (trackKey, signal) => {
     }
 }
 
-const fetchRatingSummary = async (songId, signal) => {
-    const { data } = await api.get(`/api/songs/${songId}/ratings`, { signal })
+const fetchRatingSummary = async (ratingSongId, signal) => {
+    const { data } = await api.get(`/api/songs/${ratingSongId}/ratings`, { signal })
     return {
         reviewCount: data.reviewCount || 0,
         writtenReviewCount: data.writtenReviewCount || 0,
@@ -155,6 +157,11 @@ const fetchRatingSummary = async (songId, signal) => {
     }
 }
 
+// 저장되지 않은 판이면 같은 곡의 다른 판에서 내 평가만 가져옴. 좋아요·나중에 듣기·들은 날은 판마다 따로
+const fetchSongStatus = async (songId, ratingSongId, signal) => {
+    const { data } = await api.get(`/api/songs/${songId ?? ratingSongId}/status`, { signal })
+    return songId ? { ...emptyStatus, ...data } : { ...emptyStatus, reviewed: data.reviewed, myReview: data.myReview }
+}
 
 export default function SongDetailPage() {
     const { itunesTrackId } = useParams()
@@ -170,10 +177,11 @@ export default function SongDetailPage() {
     const [resolvedSongRecord, setResolvedSongRecord] = useState(() => ({
         trackKey: itunesTrackId,
         id: location.state?.track?.id || null,
+        ratingSongId: ratingSongIdOf(location.state?.track),
     }))
-    const resolvedSongId = resolvedSongRecord.trackKey === itunesTrackId
-        ? resolvedSongRecord.id
-        : null
+    const { id: resolvedSongId, ratingSongId } = resolvedSongRecord.trackKey === itunesTrackId
+        ? resolvedSongRecord
+        : NO_RECORD
     const [songLoading, setSongLoading] = useState(true)
     useDocumentTitle(songInfo?.trackName
         ? (tab === 'reviews' ? `${songInfo.trackName} 리뷰` : `${songInfo.trackName} · ${songInfo.artistName}`)
@@ -199,8 +207,8 @@ export default function SongDetailPage() {
     // 별점 필터는 서버가 거르므로 요청 주소에 넣어, 정렬과 마찬가지로 바뀌면 진행 중 요청을 버리고 첫 페이지부터 다시 받음
     // 리뷰 탭과 인기 리뷰는 글이 있는 것만(hasText). 별점만 남긴 평가는 분포와 평가 수에만 모임
     const ratingQuery = ratingFilter == null ? '' : `&rating=${ratingFilter}`
-    const reviewList = usePagedList(resolvedSongId && tab === 'reviews' ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
-    const popular = useApiData(resolvedSongId ? `/api/reviews?songId=${resolvedSongId}&hasText=true&sort=likes&size=${POPULAR_POOL}` : null)
+    const reviewList = usePagedList(ratingSongId && tab === 'reviews' ? `/api/reviews?songId=${ratingSongId}&hasText=true&sort=${reviewSort}${ratingQuery}` : null, REVIEW_PAGE_SIZE)
+    const popular = useApiData(ratingSongId ? `/api/reviews?songId=${ratingSongId}&hasText=true&sort=likes&size=${POPULAR_POOL}` : null)
     const [dialog, setDialog] = useState(null)
     const [listDialogOpen, setListDialogOpen] = useState(false)
     const [listenDialogOpen, setListenDialogOpen] = useState(false)
@@ -213,9 +221,9 @@ export default function SongDetailPage() {
     const [reviewActionLoadingId, setReviewActionLoadingId] = useState(null)
     const [quickRatingBusy, setQuickRatingBusy] = useState(false)
     const [quickRatingError, setQuickRatingError] = useState('')
-    const tabReviewCount = (!songLoading && !resolvedSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
+    const tabReviewCount = (!songLoading && !ratingSongId && !songLoadError) ? 0 : (ratingSummary?.writtenReviewCount ?? null)
     const ratingOnly = useRatingOnlyPeople(
-        resolvedSongId && tab === 'reviews' ? `/api/songs/${resolvedSongId}/raters/rating-only` : null, ratingSummary, ratingFilter)
+        ratingSongId && tab === 'reviews' ? `/api/songs/${ratingSongId}/raters/rating-only` : null, ratingSummary, ratingFilter)
     // 저장된 곡은 itunesCollectionId, iTunes 조회 결과는 collectionId로 온다.
     const collectionId = songInfo?.itunesCollectionId || songInfo?.collectionId || null
     const albumLink = collectionId ? `/albums/${collectionId}` : null
@@ -249,9 +257,9 @@ export default function SongDetailPage() {
     // 평가하려던 경우에는 고른 별점까지 넘겨 돌아온 뒤 평가 창에 채움
     const requireRateLogin = (rating) => navigate('/login', { state: rateLoginState(loginReturn, loginSubject, rating) })
 
-    const refreshSummary = async (songId) => {
+    const refreshSummary = async (record) => {
         try {
-            setRatingSummary(await fetchRatingSummary(songId))
+            setRatingSummary(await fetchRatingSummary(record.ratingSongId))
             setSummaryError(false)
         } catch (error) {
             logError('Failed to fetch rating summary', error)
@@ -259,11 +267,10 @@ export default function SongDetailPage() {
         }
     }
 
-    const refreshStatus = async (songId) => {
+    const refreshStatus = async (record) => {
         if (!user) return
         try {
-            const statusRes = await api.get(`/api/songs/${songId}/status`)
-            setStatus({ ...emptyStatus, ...statusRes.data })
+            setStatus(await fetchSongStatus(record.id, record.ratingSongId))
         } catch (error) {
             logError('Failed to fetch song status', error)
         }
@@ -275,15 +282,27 @@ export default function SongDetailPage() {
         popular.retry()
     }
 
-    const ensureSongId = async () => {
-        if (resolvedSongId) return resolvedSongId
+    // 아직 저장되지 않았던 곡은 평가하거나 들은 날을 남긴 뒤 번호가 생김.
+    // 다른 판의 평가를 보고 있었으면 같은 목록을 처음부터 다시 받지 않도록 그 번호를 유지
+    const ensureSongRecord = async () => {
+        if (resolvedSongId) return resolvedSongRecord
 
         const resolvedSong = await resolveSongRecord(itunesTrackId).catch(() => null)
-        if (!resolvedSong?.id) return null
+        if (!resolvedSong?.id) return { ...NO_RECORD, ratingSongId }
 
+        const record = {
+            trackKey: itunesTrackId,
+            id: resolvedSong.id,
+            ratingSongId: ratingSongId ?? ratingSongIdOf(resolvedSong),
+        }
         setSongInfo((prev) => ({ ...(prev || {}), ...resolvedSong }))
-        setResolvedSongRecord({ trackKey: itunesTrackId, id: resolvedSong.id })
-        return resolvedSong.id
+        setResolvedSongRecord(record)
+        return record
+    }
+
+    // 내 평가가 바뀐 뒤 내 상태와 평가 요약을 서버 값으로 맞춤
+    const refreshRating = async (record) => {
+        if (record.ratingSongId) await Promise.allSettled([refreshStatus(record), refreshSummary(record)])
     }
 
     const userId = user?.id ?? null
@@ -296,7 +315,8 @@ export default function SongDetailPage() {
         setStatusScopeSeen(statusScope)
         setStatus(emptyStatus)
     }
-    const statusKey = userId && resolvedSongId ? `${userId}:${resolvedSongId}` : null
+    const statusSongId = resolvedSongId ?? ratingSongId
+    const statusKey = userId && statusSongId ? `${userId}:${statusSongId}` : null
     const statusPending = statusKey !== null && statusLoadedFor !== statusKey
     // 곡이나 내 평가를 확인하기 전에는 기존 평가를 모른 채 새로 만들 수 있어 좋아요·나중에 듣기·평가를 잠금.
     // 비로그인은 확인할 내 상태가 없어 조회 중에도 열어 둠
@@ -335,7 +355,7 @@ export default function SongDetailPage() {
             }
 
             setSongInfo(dbSong)
-            setResolvedSongRecord({ trackKey: itunesTrackId, id: dbSong.id || null })
+            setResolvedSongRecord({ trackKey: itunesTrackId, id: dbSong.id || null, ratingSongId: ratingSongIdOf(dbSong) })
             setLikeCount(dbSong.likeCount || 0)
             setSongLoading(false)
         }
@@ -348,10 +368,10 @@ export default function SongDetailPage() {
     useEffect(() => {
         if (!statusKey) return undefined
         const controller = new AbortController()
-        api.get(`/api/songs/${resolvedSongId}/status`, { signal: controller.signal })
-            .then((response) => {
+        fetchSongStatus(resolvedSongId, ratingSongId, controller.signal)
+            .then((loaded) => {
                 if (controller.signal.aborted) return
-                setStatus({ ...emptyStatus, ...response.data })
+                setStatus(loaded)
                 setStatusLoadedFor(statusKey)
             })
             .catch((error) => {
@@ -360,16 +380,16 @@ export default function SongDetailPage() {
                 setStatusLoadedFor(statusKey)
             })
         return () => controller.abort()
-    }, [statusKey, resolvedSongId])
+    }, [statusKey, resolvedSongId, ratingSongId])
 
     useEffect(() => {
-        if (!resolvedSongId) return undefined
+        if (!ratingSongId) return undefined
 
         const controller = new AbortController()
 
         const loadSummary = async () => {
             try {
-                const summary = await fetchRatingSummary(resolvedSongId, controller.signal)
+                const summary = await fetchRatingSummary(ratingSongId, controller.signal)
                 if (controller.signal.aborted) return
                 setRatingSummary(summary)
                 setSummaryError(false)
@@ -383,7 +403,7 @@ export default function SongDetailPage() {
         loadSummary()
 
         return () => controller.abort()
-    }, [resolvedSongId])
+    }, [ratingSongId])
 
     const handleToggleLike = async () => {
         if (!user) {
@@ -399,7 +419,7 @@ export default function SongDetailPage() {
                 setLikeCount((prev) => Math.max(prev + (liked ? 1 : -1), 0))
             },
             send: async () => {
-                const songId = await ensureSongId()
+                const { id: songId } = await ensureSongRecord()
                 if (!songId) throw new Error('곡 번호를 찾지 못함')
                 await api.post(`/api/songs/${songId}/like`)
             },
@@ -442,8 +462,8 @@ export default function SongDetailPage() {
     // 저장 직후 상태를 다시 읽어 기록 수와 나중에 듣기 해제를 반영. 저장되지 않았던 곡은 이때 만들어짐
     const handleListenSaved = async (result) => {
         pendingToastRef.current = listenSavedToast(result)
-        const songId = resolvedSongId || (await ensureSongId())
-        if (songId) await refreshStatus(songId)
+        const record = await ensureSongRecord()
+        if (record.id) await refreshStatus(record)
     }
 
     const handleToggleReviewLike = async (review) => {
@@ -507,11 +527,10 @@ export default function SongDetailPage() {
         }
 
         const refreshAll = async () => {
-            const songId = resolvedSongId || (await ensureSongId())
-            if (songId) {
-                refreshReviews()
-                await Promise.allSettled([refreshStatus(songId), refreshSummary(songId)])
-            }
+            const record = await ensureSongRecord()
+            if (!record.ratingSongId) return
+            refreshReviews()
+            await refreshRating(record)
         }
         enterReview(created?.id)
         refreshAll()
@@ -549,9 +568,7 @@ export default function SongDetailPage() {
         popular.retry()
         // 별점 필터 중에는 바뀐 별점으로 내 리뷰가 결과에 들고 나 뒤 페이지 경계가 밀림
         if (ratingFilter != null) reviewList.refresh()
-        if (resolvedSongId) {
-            Promise.allSettled([refreshStatus(resolvedSongId), refreshSummary(resolvedSongId)])
-        }
+        ensureSongRecord().then(refreshRating)
         pendingToastRef.current = {
             message: reviewSavedMessage({ edited: true, listened: Boolean(listen), withText: hasReviewText({ headline, comment }) }),
         }
@@ -561,8 +578,7 @@ export default function SongDetailPage() {
     // 첫 기록으로 곡이 막 저장됐으면 곡 번호는 조회로 확보
     const resyncQuickRating = async () => {
         refreshReviews()
-        const id = resolvedSongId || (await ensureSongId())
-        if (id) Promise.allSettled([refreshStatus(id), refreshSummary(id)])
+        refreshRating(await ensureSongRecord())
     }
 
     // 히어로 별 클릭 즉시 평점 저장 후 토스트에서 리뷰 작성·수정 창으로 연결
@@ -664,8 +680,8 @@ export default function SongDetailPage() {
             setStatus((prev) => ({ ...prev, reviewed: false, myReview: null }))
             toast(reviewDeletedMessage(hasReviewText(deleting)))
             refreshReviews()
-            if (resolvedSongId) {
-                await refreshSummary(resolvedSongId)
+            if (ratingSongId) {
+                await refreshSummary(resolvedSongRecord)
             }
         } catch (error) {
             logError('Review delete failed', error)
@@ -754,20 +770,21 @@ export default function SongDetailPage() {
         withText: hasReviewText(myReview),
         signedIn: Boolean(user),
     }
-    // 아직 리뷰가 없어 DB에 저장되지 않은 곡은 조회할 평점·리뷰가 없으므로 0건으로 확정한다.
     const isUnsavedSong = !songLoading && !resolvedSongId && !songLoadError
+    // 같은 곡의 어느 판도 저장되지 않았으면 조회할 평점·리뷰가 없으므로 0건으로 확정
+    const hasNoRatings = !songLoading && !ratingSongId && !songLoadError
     const summaryFailed = summaryError || songLoadError
     const retrySummary = () => {
         if (songLoadError) {
             setSongLoading(true)
             setRetryKey((key) => key + 1)
-        } else if (resolvedSongId) {
-            refreshSummary(resolvedSongId)
+        } else if (ratingSongId) {
+            refreshSummary(resolvedSongRecord)
         }
     }
-    const summaryData = isUnsavedSong ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
-    const listLoading = !isUnsavedSong && reviewList.loading
-    const listFailed = !isUnsavedSong && reviewList.error
+    const summaryData = hasNoRatings ? { reviewCount: 0, averageRating: 0, distribution: [] } : ratingSummary
+    const listLoading = !hasNoRatings && reviewList.loading
+    const listFailed = !hasNoRatings && reviewList.error
     const noWrittenReviews = !listLoading && !listFailed && otherReviews.length === 0 && !showMyReview
     const reviewsHeader = reviewsHeading({
         name: songInfo.trackName || '제목 정보 없음',
@@ -776,9 +793,9 @@ export default function SongDetailPage() {
         shownCount: (showMyReview ? 1 : 0) + otherReviews.length,
         complete: reviewList.last && !listLoading && !listFailed,
     })
-    const popularReviews = isUnsavedSong ? [] : (popular.data?.content || []).filter(hasReviewText).slice(0, POPULAR_COUNT)
-    const popularLoading = !isUnsavedSong && popular.state === 'loading'
-    const popularFailed = !isUnsavedSong && popular.state === 'error'
+    const popularReviews = hasNoRatings ? [] : (popular.data?.content || []).filter(hasReviewText).slice(0, POPULAR_COUNT)
+    const popularLoading = !hasNoRatings && popular.state === 'loading'
+    const popularFailed = !hasNoRatings && popular.state === 'error'
     // 저장된 곡은 itunesArtistId, iTunes 조회 결과는 artistId로 온다.
     const artistId = songInfo.itunesArtistId || songInfo.artistId
     const artistIdQuery = artistId ? `?id=${artistId}` : ''
@@ -1013,7 +1030,7 @@ export default function SongDetailPage() {
                                 writeLabel={user ? '리뷰 쓰기' : '로그인하고 리뷰 쓰기'}
                             >
                                 <AvatarStack
-                                    followedUrl={resolvedSongId ? `/api/songs/${resolvedSongId}/raters/followed` : null}
+                                    followedUrl={ratingSongId ? `/api/songs/${ratingSongId}/raters/followed` : null}
                                     total={summaryData?.reviewCount}
                                     shownIds={popularLoading && popularReviews.length === 0 ? null : popularReviews.map((review) => review.userId)}
                                     className="mt-3"

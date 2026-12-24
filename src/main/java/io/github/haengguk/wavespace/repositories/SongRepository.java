@@ -31,11 +31,12 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
     // 세 줄(1 한국 차트의 K-Pop·J-Pop, 2 한국 차트의 나머지, 3 해외 차트)에서 한 곡씩 번갈아 나오도록 줄마다 차례(turn)를 매기고,
     // 한 줄 안에서는 가수마다 한 곡씩 먼저. 12월에는 해외 차트 앞쪽이 캐럴뿐이라 캐럴은 제외
     String CHART_TURNS = """
-            SELECT charted.song_id, charted.lane,
+            SELECT charted.version_key, charted.lane,
                    ROW_NUMBER() OVER (PARTITION BY charted.lane ORDER BY charted.artist_turn, charted.rank) AS turn
             FROM (SELECT entry.*, ROW_NUMBER() OVER (PARTITION BY entry.artist_id
                                                      ORDER BY entry.rank, entry.lane) AS artist_turn
-                  FROM (SELECT DISTINCT ON (track.id) track.id AS song_id, chart.rank,
+                  FROM (SELECT DISTINCT ON (COALESCE(track.version_group_id, track.id))
+                               COALESCE(track.version_group_id, track.id) AS version_key, chart.rank,
                                COALESCE(track.itunes_artist_id, -track.id) AS artist_id,
                                CASE WHEN chart.country <> 'KR' THEN 3
                                     WHEN LOWER(track.genre) IN ('k-pop', '케이팝', 'j-pop') THEN 1
@@ -44,25 +45,27 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
                         FROM chart_entries chart
                         JOIN songs track ON track.id = chart.song_id
                         WHERE chart.chart_type = 'SONGS'
-                        ORDER BY track.id, chart.country <> 'KR', chart.rank
+                        ORDER BY COALESCE(track.version_group_id, track.id), chart.country <> 'KR', chart.rank
                         OFFSET 0) entry
                   WHERE NOT entry.seasonal) charted
             """;
-    // 인기 곡 조회의 공통 앞부분. 장르 인기곡 순위는 차트에 거의 없는 재즈·클래식 같은 장르용
+    // 인기 곡 조회의 공통 앞부분. 장르 인기곡 순위는 차트에 거의 없는 재즈·클래식 같은 장르용.
+    // 순위에 든 판과 목록에 보이는 판이 다를 수 있어 묶음 번호로 연결
     String POPULAR_SONGS = """
             SELECT song.*
             FROM songs song
             LEFT JOIN (
             """ + CHART_TURNS + """
-            ) chart ON chart.song_id = song.id
-            LEFT JOIN (SELECT entry.song_id, MIN(entry.position) AS rank
-                       FROM (SELECT genre_top.song_id, genre_top.position,
+            ) chart ON chart.version_key = COALESCE(song.version_group_id, song.id)
+            LEFT JOIN (SELECT entry.version_key, MIN(entry.position) AS rank
+                       FROM (SELECT COALESCE(track.version_group_id, track.id) AS version_key, genre_top.position,
             """ + SEASONAL_TRACK + """
                              FROM genre_top_tracks genre_top
                              JOIN songs track ON track.id = genre_top.song_id
                              OFFSET 0) entry
                        WHERE NOT entry.seasonal
-                       GROUP BY entry.song_id) genre ON genre.song_id = song.id
+                       GROUP BY entry.version_key) genre
+                   ON genre.version_key = COALESCE(song.version_group_id, song.id)
             """;
     // 한 사람의 평가만으로 차트보다 앞서지 않도록 인기 곡으로 치는 최소 평가 수
     int MIN_POPULAR_RATINGS = 2;
@@ -73,10 +76,33 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
             chart.turn NULLS LAST, chart.lane, genre.rank NULLS LAST,
             song.review_count DESC, song.average_rating DESC, song.id DESC
             """;
-    // 삭제된 리뷰는 평가로 보지 않음
+    // 같은 곡의 판이 여럿이면 스토어에 있는 판 중 가장 먼저 저장된 판만 목록에 표시.
+    // 평가 수와 평균이 모든 판에 똑같이 저장돼 있어, 거르지 않으면 같은 곡이 나란히 나옴
+    String SHOWN_VERSION = """
+            song.catalog_status = 'ACTIVE' AND NOT EXISTS (
+                SELECT 1 FROM songs earlier
+                WHERE earlier.version_group_id = song.version_group_id AND earlier.id < song.id
+                  AND earlier.catalog_status = 'ACTIVE')
+            """;
+    String SHOWN_VERSION_JPQL = """
+            song.catalogStatus = ACTIVE and not exists (
+                select 1 from Song earlier
+                where earlier.versionGroupId = song.versionGroupId and earlier.id < song.id
+                  and earlier.catalogStatus = ACTIVE)
+            """;
+    // 묶음 번호별로 센 결과(rated.version_key)에 목록에 보일 판을 붙이는 조인. 스토어에 남은 판이 없으면 id가 NULL
+    String SHOWN_VERSION_OF_KEY = """
+            CROSS JOIN LATERAL (
+                SELECT MIN(version.id) AS id FROM songs version
+                WHERE (version.id = rated.version_key OR version.version_group_id = rated.version_key)
+                  AND version.catalog_status = 'ACTIVE') shown
+            """;
+    // 삭제된 리뷰는 평가로 보지 않음. 같은 곡의 다른 판에 평가했어도 이미 평가한 곡
     String NOT_REVIEWED = """
             NOT EXISTS (SELECT 1 FROM reviews review
-                        WHERE review.song_id = song.id AND review.user_id = :userId AND review.deleted_at IS NULL)
+                        JOIN songs rated ON rated.id = review.song_id
+                        WHERE COALESCE(rated.version_group_id, rated.id) = COALESCE(song.version_group_id, song.id)
+                          AND review.user_id = :userId AND review.deleted_at IS NULL)
             """;
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -85,7 +111,8 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
 
     Page<Song> findByCatalogStatus(CatalogStatus status, Pageable pageable);
 
-    long countByCatalogStatus(CatalogStatus status);
+    @Query("select count(song) from Song song where " + SHOWN_VERSION_JPQL)
+    long countShown();
 
     Page<Song> findByTitleContainingIgnoreCaseAndCatalogStatus(String title, CatalogStatus status, Pageable pageable);
 
@@ -103,22 +130,16 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
             """)
     List<GenreCountResponseDto> findGenreCounts(Pageable pageable);
 
-    @Query(value = POPULAR_SONGS + """
-            WHERE LOWER(song.genre) IN (:genres) AND song.catalog_status = 'ACTIVE'
-            """ + POPULAR_ORDER, countQuery = """
-            SELECT COUNT(*) FROM songs song
-            WHERE LOWER(song.genre) IN (:genres) AND song.catalog_status = 'ACTIVE'
-            """, nativeQuery = true)
+    @Query(value = POPULAR_SONGS + "WHERE LOWER(song.genre) IN (:genres) AND " + SHOWN_VERSION + POPULAR_ORDER,
+            countQuery = "SELECT COUNT(*) FROM songs song WHERE LOWER(song.genre) IN (:genres) AND " + SHOWN_VERSION,
+            nativeQuery = true)
     Page<Song> findPopularByGenres(@Param("genres") Collection<String> genres, Pageable pageable);
 
-    @Query(value = POPULAR_SONGS + """
-            WHERE song.catalog_status = 'ACTIVE'
-            """ + POPULAR_ORDER, nativeQuery = true)
+    @Query(value = POPULAR_SONGS + "WHERE " + SHOWN_VERSION + POPULAR_ORDER, nativeQuery = true)
     List<Song> findPopular(Pageable pageable);
 
-    @Query(value = POPULAR_SONGS + """
-            WHERE song.id NOT IN (:excludedIds) AND song.catalog_status = 'ACTIVE'
-            """ + POPULAR_ORDER, nativeQuery = true)
+    @Query(value = POPULAR_SONGS + "WHERE song.id NOT IN (:excludedIds) AND " + SHOWN_VERSION + POPULAR_ORDER,
+            nativeQuery = true)
     List<Song> findPopularExcluding(@Param("excludedIds") Collection<Long> excludedIds, Pageable pageable);
 
     Optional<Song> findByItunesTrackId(Long itunesTrackId);
@@ -129,9 +150,11 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
 
     List<Song> findByItunesArtistIdInAndCatalogStatus(Collection<Long> itunesArtistIds, CatalogStatus catalogStatus);
 
-    List<Song> findByReviewCountGreaterThanEqualAndCatalogStatus(int count, CatalogStatus status, Pageable pageable);
+    @Query("select song from Song song where song.reviewCount >= :minReviews and " + SHOWN_VERSION_JPQL)
+    List<Song> findShownByMinReviews(@Param("minReviews") int minReviews, Pageable pageable);
 
-    Page<Song> findByReviewCountGreaterThanAndCatalogStatus(int count, CatalogStatus status, Pageable pageable);
+    @Query("select song from Song song where song.reviewCount > 0 and " + SHOWN_VERSION_JPQL)
+    Page<Song> findShownReviewed(Pageable pageable);
 
     List<Song> findTop50ByArtistContainingIgnoreCaseAndCatalogStatusOrderByAverageRatingDescReviewCountDescIdAsc(
             String artist, CatalogStatus status);
@@ -140,32 +163,24 @@ public interface SongRepository extends JpaRepository<Song, Long>, JpaSpecificat
             String artist, int reviewCount, CatalogStatus status);
 
     // 로그인 사용자가 이미 평가한 곡을 빼는 인기 곡 조회
-    @Query(value = POPULAR_SONGS + """
-            WHERE song.catalog_status = 'ACTIVE' AND
-            """ + NOT_REVIEWED + POPULAR_ORDER, nativeQuery = true)
+    @Query(value = POPULAR_SONGS + "WHERE " + SHOWN_VERSION + " AND " + NOT_REVIEWED + POPULAR_ORDER,
+            nativeQuery = true)
     List<Song> findPopularNotReviewedBy(@Param("userId") Long userId, Pageable pageable);
 
-    @Query("""
-            select count(song) from Song song
-            where song.catalogStatus = ACTIVE
-              and not exists (
-                select 1 from Review review
-                where review.song = song and review.user.id = :userId and review.deletedAt is null)
-            """)
+    @Query(value = "SELECT COUNT(*) FROM songs song WHERE " + SHOWN_VERSION + " AND " + NOT_REVIEWED,
+            nativeQuery = true)
     long countNotReviewedBy(@Param("userId") Long userId);
 
-    @Query(value = POPULAR_SONGS + """
-            WHERE LOWER(song.genre) IN (:genres) AND song.catalog_status = 'ACTIVE' AND
-            """ + NOT_REVIEWED + POPULAR_ORDER, countQuery = """
-            SELECT COUNT(*) FROM songs song
-            WHERE LOWER(song.genre) IN (:genres) AND song.catalog_status = 'ACTIVE' AND
-            """ + NOT_REVIEWED, nativeQuery = true)
+    @Query(value = POPULAR_SONGS + "WHERE LOWER(song.genre) IN (:genres) AND " + SHOWN_VERSION + " AND " + NOT_REVIEWED
+            + POPULAR_ORDER,
+            countQuery = "SELECT COUNT(*) FROM songs song WHERE LOWER(song.genre) IN (:genres) AND " + SHOWN_VERSION
+                    + " AND " + NOT_REVIEWED,
+            nativeQuery = true)
     Page<Song> findPopularByGenresNotReviewedBy(@Param("genres") Collection<String> genres,
             @Param("userId") Long userId, Pageable pageable);
 
-    @Query(value = POPULAR_SONGS + """
-            WHERE song.id NOT IN (:excludedIds) AND song.catalog_status = 'ACTIVE' AND
-            """ + NOT_REVIEWED + POPULAR_ORDER, nativeQuery = true)
+    @Query(value = POPULAR_SONGS + "WHERE song.id NOT IN (:excludedIds) AND " + SHOWN_VERSION + " AND " + NOT_REVIEWED
+            + POPULAR_ORDER, nativeQuery = true)
     List<Song> findPopularExcludingNotReviewedBy(@Param("excludedIds") Collection<Long> excludedIds,
             @Param("userId") Long userId, Pageable pageable);
 

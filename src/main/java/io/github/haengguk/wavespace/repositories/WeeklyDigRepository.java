@@ -89,14 +89,15 @@ public class WeeklyDigRepository {
                        seed.name AS seed_name, seed.itunes_artist_id AS seed_itunes_artist_id,
                        via.id AS via_user_id, via.username AS via_username, neighbor.match_percent AS via_match_percent,
                        list.id AS via_list_id, list.title AS via_list_title,
-                       EXISTS (SELECT 1 FROM reviews mine
-                               WHERE mine.user_id = dig.user_id AND mine.song_id = item.song_id
-                                 AND mine.deleted_at IS NULL) AS rated,
+                       EXISTS (SELECT 1 FROM reviews mine JOIN songs version ON version.id = mine.song_id
+                               WHERE mine.user_id = dig.user_id AND mine.deleted_at IS NULL
+                                 AND (version.id = song.id OR version.version_group_id = song.version_group_id)) AS rated,
                        (SELECT judged.action FROM dig_feedback judged
                         WHERE judged.user_id = dig.user_id AND judged.song_id = item.song_id
                           AND judged.updated_at >= dig.created_at) AS action
                 FROM weekly_dig_items item
                 JOIN weekly_digs dig ON dig.id = item.weekly_dig_id
+                JOIN songs song ON song.id = item.song_id
                 LEFT JOIN artists seed ON seed.id = item.seed_artist_id
                 LEFT JOIN users via ON via.id = item.via_user_id AND via.deleted_at IS NULL
                 LEFT JOIN taste_neighbors neighbor ON item.source = 'TASTE_NEIGHBOR' AND neighbor.user_id = dig.user_id

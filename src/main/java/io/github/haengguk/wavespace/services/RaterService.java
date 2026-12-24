@@ -29,12 +29,14 @@ public class RaterService {
     private final ReviewRaterRepository raterRepository;
     private final AlbumRepository albumRepository;
     private final ArtistRepository artistRepository;
+    private final SongVersionService songVersionService;
 
     public RaterService(ReviewRaterRepository raterRepository, AlbumRepository albumRepository,
-            ArtistRepository artistRepository) {
+            ArtistRepository artistRepository, SongVersionService songVersionService) {
         this.raterRepository = raterRepository;
         this.albumRepository = albumRepository;
         this.artistRepository = artistRepository;
+        this.songVersionService = songVersionService;
     }
 
     // rating이 없으면 모든 별점. targetId는 화면이 쓰는 번호. 곡은 곡 번호, 앨범과 아티스트는 iTunes 번호
@@ -85,12 +87,12 @@ public class RaterService {
 
     // 앨범·아티스트 행이 아직 없으면 평가도 없음
     private Optional<RaterTarget> findTarget(ReviewSubjectType type, Long targetId) {
-        Optional<Long> rowId = switch (type) {
-            case SONG -> Optional.of(targetId);
-            case ALBUM -> albumRepository.findByItunesCollectionId(targetId).map(album -> album.getId());
-            case ARTIST -> artistRepository.findByItunesArtistId(targetId).map(artist -> artist.getId());
+        Optional<List<Long>> rowIds = switch (type) {
+            case SONG -> Optional.of(songVersionService.versionIds(targetId));
+            case ALBUM -> albumRepository.findByItunesCollectionId(targetId).map(album -> List.of(album.getId()));
+            case ARTIST -> artistRepository.findByItunesArtistId(targetId).map(artist -> List.of(artist.getId()));
         };
-        return rowId.map(id -> new RaterTarget(type, id));
+        return rowIds.map(ids -> new RaterTarget(type, ids));
     }
 
     private static List<RaterResponseDto> toDtos(List<Review> reviews) {

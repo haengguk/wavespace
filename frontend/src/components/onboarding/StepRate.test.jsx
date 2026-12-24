@@ -16,7 +16,12 @@ const previewCalls = () => api.get.mock.calls.map(([url]) => url).filter((url) =
 
 function Step({ genres = [] }) {
     const ratings = useMyRatings(true)
-    return <StepRate me={{ preferredGenres: genres }} ratings={ratings} />
+    return (
+        <>
+            <output aria-label="평가한 곡 수">{ratings.rated.length}</output>
+            <StepRate me={{ preferredGenres: genres }} ratings={ratings} />
+        </>
+    )
 }
 
 // missing: 미리듣기가 없는 곡 번호
@@ -127,6 +132,109 @@ describe('StepRate 별점 저장', () => {
         expect(api.post).toHaveBeenCalledTimes(1)
         expect(api.post).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ rating: 1.5 }))
         expect(screen.queryByText('1.5점 · Enter로 저장')).toBeNull()
+    })
+})
+
+// 저장 요청이 409면 이미 평가한 곡. 같은 곡이 나라나 음반마다 번호가 달라, 평가는 누른 판(1)이 아니라 다른 판(900)에 있을 수 있음
+describe('StepRate 이미 평가한 곡', () => {
+    const starsOf = async (title) => within(await screen.findByRole('radiogroup', { name: `${title} 별점` }))
+    const ratedCount = () => screen.getByRole('status', { name: '평가한 곡 수' })
+    const review = (trackId) => ({ id: 9, rating: 3, headline: '예전 제목', comment: '예전 글', songItunesTrackId: trackId, songTitle: '곡 1', createdAt: '2026-12-01T00:00:00' })
+
+    // loaded: 내 평가 목록 응답, mine: 서버가 찾은 내 평가
+    const respond = ({ songs = [song(1), song(2)], loaded, mine, status = { id: null, ratingSongId: 42 } }) => {
+        api.get.mockImplementation((url) => {
+            if (url === '/api/users/me/reviews') return loaded
+            if (url === '/api/songs/itunes/1') return Promise.resolve({ data: status })
+            if (url === '/api/songs/42/status') return Promise.resolve({ data: { myReview: mine } })
+            if (url.startsWith(PREVIEWS)) return Promise.resolve({ data: [] })
+            return Promise.resolve({ data: { content: songs, last: true } })
+        })
+        api.put.mockImplementation((url, body) => Promise.resolve({ data: { ...mine, ...body } }))
+    }
+
+    beforeEach(() => {
+        api.post.mockReset()
+        api.put.mockReset()
+        api.delete.mockReset()
+        api.post.mockRejectedValue({ response: { status: 409, data: { message: '이미 이 곡을 평가했습니다.' } } })
+    })
+
+    it('같은 판이면 새로 쓰지 않고 별점만 고치며, 남겨 둔 제목과 글 유지', async () => {
+        const failed = Promise.reject(new Error('network'))
+        failed.catch(() => {})
+        respond({ loaded: failed, mine: review(1), status: { id: 42, ratingSongId: 42 } })
+        const { events } = renderStep()
+
+        await events.click((await starsOf('곡 1')).getByRole('radio', { name: '4.5점' }))
+
+        expect(await screen.findByRole('button', { name: '곡 1 평가 지우기' })).toBeInTheDocument()
+        expect(api.put).toHaveBeenCalledWith('/api/reviews/9', { rating: 4.5, headline: '예전 제목', comment: '예전 글' })
+        expect(screen.queryByText('이미 이 곡을 평가했습니다.')).toBeNull()
+        expect(ratedCount()).toHaveTextContent('1')
+    })
+
+    it('다른 판에 남긴 평가도 고치고, 한 곡으로 세며 두 판의 별이 함께 바뀜', async () => {
+        respond({ songs: [song(1), song(900)], loaded: Promise.resolve({ data: [review(900)] }), mine: review(900) })
+        const { events } = renderStep()
+        const original = await starsOf('곡 900')
+        await waitFor(() => expect(original.getByRole('radio', { name: '3점' })).toBeChecked())
+
+        await events.click((await starsOf('곡 1')).getByRole('radio', { name: '4.5점' }))
+
+        expect(await screen.findByRole('button', { name: '곡 1 평가 지우기' })).toBeInTheDocument()
+        expect(api.put).toHaveBeenCalledWith('/api/reviews/9', { rating: 4.5, headline: '예전 제목', comment: '예전 글' })
+        expect(original.getByRole('radio', { name: '4.5점' })).toBeChecked()
+        expect(ratedCount()).toHaveTextContent('1')
+
+        // 다시 고칠 때는 바로 수정
+        await events.click(original.getByRole('radio', { name: '2점' }))
+        await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/api/reviews/9', { rating: 2, headline: '예전 제목', comment: '예전 글' }))
+        expect(api.post).toHaveBeenCalledTimes(1)
+        expect((await starsOf('곡 1')).getByRole('radio', { name: '2점' })).toBeChecked()
+
+        api.delete.mockResolvedValue({})
+        await events.click(screen.getByRole('button', { name: '곡 1 평가 지우기' }))
+        await waitFor(() => expect(ratedCount()).toHaveTextContent('0'))
+        expect(api.delete).toHaveBeenCalledWith('/api/reviews/9')
+        expect(screen.queryByRole('button', { name: '곡 900 평가 지우기' })).toBeNull()
+    })
+
+    it('내 평가 목록이 늦게 와도 다른 판에 남긴 같은 평가를 두 번 세지 않음', async () => {
+        let arrive
+        respond({ loaded: new Promise((resolve) => { arrive = resolve }), mine: review(900) })
+        const { events } = renderStep()
+
+        await events.click((await starsOf('곡 1')).getByRole('radio', { name: '4.5점' }))
+        expect(await screen.findByRole('button', { name: '곡 1 평가 지우기' })).toBeInTheDocument()
+        await act(async () => arrive({ data: [review(900), { ...review(2), id: 10 }] }))
+
+        expect(ratedCount()).toHaveTextContent('2')
+        expect((await starsOf('곡 1')).getByRole('radio', { name: '4.5점' })).toBeChecked()
+    })
+
+    it('평가 창에서 비워 둔 제목과 글로 예전 글을 지우지 않고, 새로 쓴 글만 바꿈', async () => {
+        respond({ loaded: Promise.resolve({ data: [] }), mine: review(900) })
+        const { events } = renderStep()
+
+        await events.click(await screen.findByRole('button', { name: '곡 1 평가 남기기' }))
+        const dialog = within(await screen.findByRole('dialog'))
+        await events.click(dialog.getByRole('radio', { name: '4점' }))
+        await events.type(dialog.getByRole('textbox', { name: '리뷰 (선택)' }), '새 글')
+        await events.click(dialog.getByRole('button', { name: '저장' }))
+
+        await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/reviews/9', { rating: 4, headline: '예전 제목', comment: '새 글' }))
+    })
+
+    it('서버도 내 평가를 찾지 못하면 저장하지 못한 이유를 그대로 알림', async () => {
+        respond({ loaded: Promise.resolve({ data: [] }), mine: null })
+        const { events } = renderStep()
+
+        await events.click((await starsOf('곡 1')).getByRole('radio', { name: '4.5점' }))
+
+        expect(await screen.findByText('이미 이 곡을 평가했습니다.')).toBeInTheDocument()
+        expect(api.put).not.toHaveBeenCalled()
+        expect(ratedCount()).toHaveTextContent('0')
     })
 })
 

@@ -4,8 +4,8 @@ import useMediaQuery from '../../hooks/useMediaQuery'
 import useSongPreview from '../artist/useSongPreview'
 import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } from '../ui'
 import { logError } from '../../utils/logError'
+import { loadMyStatus } from '../../utils/musicReview'
 import OnboardingRateCard from './OnboardingRateCard'
-import { toRatings } from './useMyRatings'
 import useRatePreviews from './useRatePreviews'
 
 const PAGE_SIZE = 20
@@ -56,7 +56,7 @@ export default function StepRate({ me, ratings }) {
     const [errors, setErrors] = useState({})
     const [dialogItem, setDialogItem] = useState(null)
     const term = query.trim()
-    const entryOf = (item) => ratings.songs.find((song) => song.trackId === item.trackId)
+    const entryOf = (item) => ratings.find(item.trackId)
     const starSize = useMediaQuery(SMALL_STAR_QUERY) ? SMALL_STAR_SIZE : STAR_SIZE
 
     useEffect(() => {
@@ -122,13 +122,15 @@ export default function StepRate({ me, ratings }) {
     // 저장하고 오류 문구(없으면 빈 값) 반환. ReviewDialog의 제출 규칙과 같음
     const saveRating = async (item, rating, comment, headline) => {
         const existing = entryOf(item)
-        const body = { rating, headline: headline ?? existing?.headline ?? null, comment: comment ?? existing?.comment ?? null }
-        const update = (reviewId) => api.put(`/api/reviews/${reviewId}`, body)
 
         try {
             let response
             if (existing?.reviewId) {
-                response = await update(existing.reviewId)
+                response = await api.put(`/api/reviews/${existing.reviewId}`, {
+                    rating,
+                    headline: headline ?? existing.headline ?? null,
+                    comment: comment ?? existing.comment ?? null,
+                })
             } else {
                 try {
                     response = await api.post('/api/reviews', {
@@ -145,14 +147,20 @@ export default function StepRate({ me, ratings }) {
                     })
                 } catch (error) {
                     if (error.response?.status !== 409) throw error
-                    // 이미 평가한 곡이면 내 평가 목록에서 id를 찾아 수정으로 전환
-                    const mine = toRatings((await api.get('/api/users/me/reviews')).data).find((entry) => entry.trackId === item.trackId)
-                    if (!mine) throw error
-                    response = await update(mine.reviewId)
+                    // 이미 평가한 곡이면 수정으로 전환. 같은 곡의 다른 판에 남긴 평가일 수 있어 번호가 아니라 서버가 아는 내 평가로 찾음
+                    const { myReview } = await loadMyStatus({ kind: 'song', itunesId: item.trackId })
+                    if (!myReview) throw error
+                    // 남겨 둔 제목과 글을 모르고 쓴 것이라, 빈칸을 지우라는 뜻으로 보지 않음
+                    response = await api.put(`/api/reviews/${myReview.id}`, {
+                        rating,
+                        headline: headline || myReview.headline || null,
+                        comment: comment || myReview.comment || null,
+                    })
                 }
             }
             ratings.put({
                 trackId: item.trackId,
+                versions: [item.trackId, response.data.songItunesTrackId].filter(Boolean),
                 title: item.title,
                 imageUrl: item.imageUrl,
                 reviewId: response.data.id,

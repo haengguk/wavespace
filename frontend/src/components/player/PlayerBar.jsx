@@ -6,6 +6,7 @@ import { useAuth } from '../../context/authState'
 import { usePlayerProgress } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
+import { ratingSongIdOf } from '../../utils/musicReview'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewSavedMessage } from '../../utils/reviewMessages'
 import { hasReviewText } from '../../utils/reviewText'
@@ -208,7 +209,7 @@ export default function PlayerBar({
                 if (err.response?.status === 404) return null
                 throw err
             })
-            const songId = songRes?.data?.id
+            const songId = ratingSongIdOf(songRes?.data)
             if (songId) {
                 const statusRes = await api.get(`/api/songs/${songId}/status`)
                 myReview = statusRes.data?.myReview ?? null

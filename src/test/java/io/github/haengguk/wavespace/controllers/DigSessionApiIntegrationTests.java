@@ -8,6 +8,7 @@ import io.github.haengguk.wavespace.exceptions.BusinessException;
 import io.github.haengguk.wavespace.exceptions.ErrorCode;
 import io.github.haengguk.wavespace.models.User;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository;
+import io.github.haengguk.wavespace.repositories.DigCandidateRepository.GenreSongFilter;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SavedSeedRow;
 import io.github.haengguk.wavespace.repositories.DigCandidateRepository.SeedRow;
 import io.github.haengguk.wavespace.repositories.UserRepository;
@@ -16,6 +17,7 @@ import io.github.haengguk.wavespace.services.PreviewService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackOnDemandService;
 import io.github.haengguk.wavespace.services.catalog.ArtistNames;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -38,6 +40,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -742,6 +745,74 @@ class DigSessionApiIntegrationTests {
         assertThat(cards.keySet().stream()
                 .filter(id -> id == trackIdOf(firstOfArtist) || id == trackIdOf(secondOfArtist))).hasSize(1);
         assertThat(cards).hasSize(3);
+    }
+
+    // 가수 표기가 달라 제목과 가수로 비교하는 판본 거르기로는 서로 다른 곡
+    @Test
+    void 평가한_곡은_가수_표기가_다른_판도_후보에서_빠지고_같은_가수의_다른_곡은_남는다() throws Exception {
+        User me = user("dig-version-rated");
+        long itunes = IDS.incrementAndGet();
+        long artistId = foundArtist(itunes, "IVE");
+        long reviewed = songWithArtist(itunes, "Kitsch", "IVE");
+        long sameSong = songWithArtist(itunes, "Kitsch", "아이브");
+        long otherSong = songWithArtist(itunes, "I AM", "아이브");
+        SongVersionFixture.group(jdbc, reviewed, sameSong);
+        chart(sameSong);
+        chart(otherSong);
+        digTrack(artistId, sameSong, 1);
+        digTrack(artistId, otherSong, 2);
+        LocalDateTime skipSince = LocalDateTime.now().minusDays(90);
+        assertThat(chartSongIds(me, skipSince)).containsExactlyInAnyOrder(sameSong, otherSong);
+
+        review(me, reviewed, 4, LocalDateTime.now());
+
+        assertThat(chartSongIds(me, skipSince)).containsExactly(otherSong);
+        assertThat(candidateRepository.findDigTracks(List.of(artistId), me.getId(), skipSince))
+                .extracting(row -> row.song().songId()).containsExactly(otherSong);
+        assertThat(cardsByTrackId(session(me, "")).keySet()).containsExactly(trackIdOf(otherSong));
+        jdbc.update("UPDATE reviews SET deleted_at = LOCALTIMESTAMP WHERE user_id = ?", me.getId());
+        assertThat(chartSongIds(me, skipSince)).containsExactlyInAnyOrder(sameSong, otherSong);
+    }
+
+    @Test
+    void 들은_기록과_나중에_듣기와_넘긴_판단은_그_판만_후보에서_뺀다() {
+        User me = user("dig-version-marks");
+        LocalDateTime now = LocalDateTime.now();
+        long heard = song(IDS.incrementAndGet(), "들은 곡");
+        jdbc.update("INSERT INTO listens (user_id, song_id, listened_on, created_at) VALUES (?, ?, CURRENT_DATE, ?)",
+                me.getId(), heard, now);
+        long saved = song(IDS.incrementAndGet(), "나중에 들을 곡");
+        listenLater(me, saved, now);
+        long skipped = song(IDS.incrementAndGet(), "넘긴 곡");
+        feedback(me, skipped, "SKIP", now);
+        List<Long> others = new ArrayList<>();
+        for (long marked : List.of(heard, saved, skipped)) {
+            long other = songWithArtist(itunesArtistOf(marked), "다른 판 " + marked, "다른 표기");
+            SongVersionFixture.group(jdbc, marked, other);
+            chart(marked);
+            chart(other);
+            others.add(other);
+        }
+
+        assertThat(chartSongIds(me, now.minusDays(90))).containsExactlyInAnyOrderElementsOf(others);
+    }
+
+    // 평가 하나로 두 판이 빠지므로, 빠질 곡 수를 평가 수로만 세면 남은 곡까지 읽지 못함
+    @Test
+    void 평가가_많은_순으로_고를_때_평가한_곡의_다른_판이_앞자리를_차지해도_뒤의_곡이_나온다() {
+        User me = user("dig-version-genre");
+        String genre = "Version Genre " + IDS.incrementAndGet();
+        long reviewed = songWithGenre(IDS.incrementAndGet(), "평가한 곡", genre);
+        long second = songWithGenre(itunesArtistOf(reviewed), "평가한 곡", genre);
+        long third = songWithGenre(itunesArtistOf(reviewed), "평가한 곡", genre);
+        long plain = songWithGenre(IDS.incrementAndGet(), "처음 보는 곡", genre);
+        review(me, reviewed, 8, LocalDateTime.now());
+        SongVersionFixture.group(jdbc, reviewed, second, third);
+
+        assertThat(candidateRepository.findGenreSongs(me.getId(),
+                new GenreSongFilter(List.of(genre.toLowerCase(Locale.ROOT)), null, null, null),
+                LocalDateTime.now().minusDays(90), "salt", 1))
+                .extracting(row -> row.song().songId()).containsExactly(plain);
     }
 
     @Test
@@ -1889,6 +1960,12 @@ class DigSessionApiIntegrationTests {
     private void listItem(long listId, long songId, int position) {
         jdbc.update("INSERT INTO list_items (list_id, position, song_id, created_at) VALUES (?, ?, ?, LOCALTIMESTAMP)",
                 listId, position, songId);
+    }
+
+    private List<Long> chartSongIds(User user, LocalDateTime skipSince) {
+        return candidateRepository.findChartSongs(user.getId(), List.of(), skipSince, 100).stream()
+                .map(row -> row.song().songId())
+                .toList();
     }
 
     private void chart(long songId) {

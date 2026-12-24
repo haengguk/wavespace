@@ -42,6 +42,11 @@ public class Song {
     @Column(nullable = false, length = 16)
     private CatalogStatus catalogStatus = CatalogStatus.ACTIVE;
     private LocalDateTime metadataCheckedAt;
+    // 같은 곡의 다른 판 묶음(기준 곡의 번호). 혼자인 곡은 null.
+    // 곡 정보를 저장하다 묶음을 덮어쓰지 않도록 읽기만 하고, 값은 SongVersionRepository가 저장
+    @Column(name = "version_group_id", insertable = false, updatable = false)
+    @Setter(AccessLevel.NONE)
+    private Long versionGroupId;
     @Column(nullable = false)
     @Setter(AccessLevel.NONE)
     private int likeCount = 0;
@@ -53,6 +58,11 @@ public class Song {
     @Column(nullable = false)
     @Setter(AccessLevel.NONE)
     private int reviewCount = 0;
+
+    // 같은 곡의 판끼리 같은 값. 혼자인 곡은 자기 번호
+    public Long versionKey() {
+        return versionGroupId == null ? id : versionGroupId;
+    }
 
     public boolean isActive() {
         return catalogStatus == CatalogStatus.ACTIVE;
