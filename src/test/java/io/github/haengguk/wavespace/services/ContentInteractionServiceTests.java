@@ -133,6 +133,8 @@ class ContentInteractionServiceTests {
         lenient().when(userRepository.getReferenceById(1L)).thenReturn(user);
         song = new Song();
         song.setId(10L);
+        lenient().when(songVersionService.versionIds(10L)).thenReturn(List.of(10L));
+        lenient().when(songVersionService.lockVersions(List.of(10L))).thenReturn(List.of(10L));
     }
 
     @Test
@@ -167,7 +169,7 @@ class ContentInteractionServiceTests {
         when(songLikeRepository.existsBySongIdAndUserId(10L, 1L)).thenReturn(true);
         when(listenLaterRepository.existsBySongIdAndUserId(10L, 1L)).thenReturn(true);
         when(listenRepository.findStatsBySong(1L, 10L)).thenReturn(new ListenStats(3L, LocalDate.of(2026, 11, 30)));
-        when(reviewRepository.findBySongIdAndUserIdAndDeletedAtIsNull(10L, 1L))
+        when(reviewRepository.findBySongIdInAndUserIdAndDeletedAtIsNull(List.of(10L), 1L))
                 .thenReturn(Optional.of(review((byte) 4)));
 
         SongStatusResponseDto result = songService.getSongStatus(10L, user.getId());
@@ -182,8 +184,8 @@ class ContentInteractionServiceTests {
 
     @Test
     void 리뷰_통계는_개수와_소수점_첫째자리_평균을_저장한다() {
-        when(songRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(song));
-        when(reviewRepository.findStatsBySongId(10L)).thenReturn(new ReviewStats(3L, 28.0 / 3));
+        when(songRepository.findAllById(List.of(10L))).thenReturn(List.of(song));
+        when(reviewRepository.findStatsBySongIds(List.of(10L))).thenReturn(new ReviewStats(3L, 28.0 / 3));
 
         songService.updateSongStats(10L);
 
@@ -192,10 +194,26 @@ class ContentInteractionServiceTests {
     }
 
     @Test
+    void 리뷰_통계는_같은_곡의_모든_판에_똑같이_저장한다() {
+        Song other = new Song();
+        other.setId(11L);
+        when(songVersionService.lockVersions(List.of(11L))).thenReturn(List.of(10L, 11L));
+        when(songRepository.findAllById(List.of(10L, 11L))).thenReturn(List.of(song, other));
+        when(reviewRepository.findStatsBySongIds(List.of(10L, 11L))).thenReturn(new ReviewStats(2L, 9.0));
+
+        songService.updateSongStats(11L);
+
+        assertThat(List.of(song, other)).allSatisfy(version -> {
+            assertThat(version.getReviewCount()).isEqualTo(2);
+            assertThat(version.getAverageRating()).isEqualTo(4.5);
+        });
+    }
+
+    @Test
     void 리뷰가_모두_삭제되면_통계를_0으로_되돌린다() {
         song.applyReviewStats(2, 3.5);
-        when(songRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(song));
-        when(reviewRepository.findStatsBySongId(10L)).thenReturn(new ReviewStats(0L, null));
+        when(songRepository.findAllById(List.of(10L))).thenReturn(List.of(song));
+        when(reviewRepository.findStatsBySongIds(List.of(10L))).thenReturn(new ReviewStats(0L, null));
 
         songService.updateSongStats(10L);
 
@@ -284,13 +302,13 @@ class ContentInteractionServiceTests {
 
     @Test
     void 곡_리뷰_목록은_페이지_크기를_제한하고_좋아요순_동점을_id로_고정한다() {
-        when(reviewRepository.findSliceBySongIdAndDeletedAtIsNull(eq(10L), any(Pageable.class)))
+        when(reviewRepository.findSliceBySongIdInAndDeletedAtIsNull(eq(List.of(10L)), any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), false));
 
         ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "likes", null, false, -1, 500, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(reviewRepository).findSliceBySongIdAndDeletedAtIsNull(eq(10L), pageable.capture());
+        verify(reviewRepository).findSliceBySongIdInAndDeletedAtIsNull(eq(List.of(10L)), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(50);
         assertThat(pageable.getValue().getSort())
@@ -300,13 +318,13 @@ class ContentInteractionServiceTests {
 
     @Test
     void 곡_리뷰_목록은_크기가_없거나_정렬을_모르면_20개씩_최신순이다() {
-        when(reviewRepository.findSliceBySongIdAndDeletedAtIsNull(eq(10L), any(Pageable.class)))
+        when(reviewRepository.findSliceBySongIdInAndDeletedAtIsNull(eq(List.of(10L)), any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), true));
 
         ReviewPageResponseDto result = reviewService.getReviewBySong(10L, "unknown", null, false, 2, 0, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(reviewRepository).findSliceBySongIdAndDeletedAtIsNull(eq(10L), pageable.capture());
+        verify(reviewRepository).findSliceBySongIdInAndDeletedAtIsNull(eq(List.of(10L)), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(2);
         assertThat(pageable.getValue().getPageSize()).isEqualTo(ReviewService.SONG_REVIEW_PAGE_SIZE);
         assertThat(pageable.getValue().getSort())
@@ -316,7 +334,7 @@ class ContentInteractionServiceTests {
 
     @Test
     void 곡_리뷰_목록에_별점을_주면_반_단위_정수로_바꿔_같은_정렬로_그_별점만_조회한다() {
-        when(reviewRepository.findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(eq(10L), eq((byte) 9),
+        when(reviewRepository.findSliceBySongIdInAndRatingHalfAndDeletedAtIsNull(eq(List.of(10L)), eq((byte) 9),
                 any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(2), false));
 
@@ -324,9 +342,9 @@ class ContentInteractionServiceTests {
                 20, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(reviewRepository).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(eq(10L), eq((byte) 9),
+        verify(reviewRepository).findSliceBySongIdInAndRatingHalfAndDeletedAtIsNull(eq(List.of(10L)), eq((byte) 9),
                 pageable.capture());
-        verify(reviewRepository, never()).findSliceBySongIdAndDeletedAtIsNull(any(), any());
+        verify(reviewRepository, never()).findSliceBySongIdInAndDeletedAtIsNull(any(), any());
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
         assertThat(pageable.getValue().getSort())
                 .isEqualTo(Sort.by(Sort.Direction.DESC, "likeCount").and(Sort.by(Sort.Direction.DESC, "id")));
@@ -335,19 +353,19 @@ class ContentInteractionServiceTests {
 
     @Test
     void 곡_리뷰_목록에_hasText를_주면_별점_조건과_정렬은_같게_글_있는_리뷰만_조회한다() {
-        when(reviewRepository.findWrittenSliceBySongId(eq(10L), any(Pageable.class)))
+        when(reviewRepository.findWrittenSliceBySongIds(eq(List.of(10L)), any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(1), false));
-        when(reviewRepository.findWrittenSliceBySongIdAndRatingHalf(eq(10L), eq((byte) 9), any(Pageable.class)))
+        when(reviewRepository.findWrittenSliceBySongIdsAndRatingHalf(eq(List.of(10L)), eq((byte) 9), any(Pageable.class)))
                 .thenAnswer(invocation -> new SliceImpl<Review>(List.of(), invocation.getArgument(2), false));
 
         reviewService.getReviewBySong(10L, "likes", null, true, 0, 20, null);
         reviewService.getReviewBySong(10L, "likes", new BigDecimal("4.5"), true, 0, 20, null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(reviewRepository).findWrittenSliceBySongId(eq(10L), pageable.capture());
-        verify(reviewRepository).findWrittenSliceBySongIdAndRatingHalf(eq(10L), eq((byte) 9), any(Pageable.class));
-        verify(reviewRepository, never()).findSliceBySongIdAndDeletedAtIsNull(any(), any());
-        verify(reviewRepository, never()).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(any(), anyByte(), any());
+        verify(reviewRepository).findWrittenSliceBySongIds(eq(List.of(10L)), pageable.capture());
+        verify(reviewRepository).findWrittenSliceBySongIdsAndRatingHalf(eq(List.of(10L)), eq((byte) 9), any(Pageable.class));
+        verify(reviewRepository, never()).findSliceBySongIdInAndDeletedAtIsNull(any(), any());
+        verify(reviewRepository, never()).findSliceBySongIdInAndRatingHalfAndDeletedAtIsNull(any(), anyByte(), any());
         assertThat(pageable.getValue().getSort())
                 .isEqualTo(Sort.by(Sort.Direction.DESC, "likeCount").and(Sort.by(Sort.Direction.DESC, "id")));
     }
@@ -365,8 +383,8 @@ class ContentInteractionServiceTests {
                     .isInstanceOf(BusinessException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
         }
-        verify(reviewRepository, never()).findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(any(), anyByte(), any());
-        verify(reviewRepository, never()).findSliceBySongIdAndDeletedAtIsNull(any(), any());
+        verify(reviewRepository, never()).findSliceBySongIdInAndRatingHalfAndDeletedAtIsNull(any(), anyByte(), any());
+        verify(reviewRepository, never()).findSliceBySongIdInAndDeletedAtIsNull(any(), any());
     }
 
     private Review review(byte rating) {

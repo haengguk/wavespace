@@ -7,10 +7,12 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -43,6 +45,8 @@ class SongReviewPageApiIntegrationTests {
     private SongRepository songRepository;
     @Autowired
     private ReviewRepository reviewRepository;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void 기본_페이지는_20개이고_다음_페이지가_있으면_last가_false이다() throws Exception {
@@ -85,6 +89,28 @@ class SongReviewPageApiIntegrationTests {
 
         assertThat(collectAllPages(song, "likes", 2)).isEqualTo(expected);
         assertThat(collectAllPages(song, "latest", 2)).isEqualTo(expected);
+    }
+
+    @Test
+    void 같은_곡의_두_판에_달린_리뷰를_섞어도_페이지를_넘기며_한_번씩_나온다() throws Exception {
+        Song korean = saveSong();
+        Song american = saveSong();
+        List<Long> ids = new ArrayList<>();
+        for (int round = 0; round < 3; round++) {
+            ids.addAll(saveReviews(korean, 1, 0));
+            ids.addAll(saveReviews(american, 1, 0));
+        }
+        List<Long> lowRated = saveReviews(american, 1, 0, "2");
+        SongVersionFixture.group(jdbc, korean, american);
+        List<Long> fourStars = ids.stream().sorted(Comparator.reverseOrder()).toList();
+        List<Long> all = new ArrayList<>(lowRated);
+        all.addAll(fourStars);
+
+        for (Song version : List.of(korean, american)) {
+            assertThat(collectAllPages(version, "latest", 2)).isEqualTo(all);
+            assertThat(collectAllPages(version, "likes", 4)).isEqualTo(all);
+            assertThat(collectAllPages(version, "latest", "4", 2)).isEqualTo(fourStars);
+        }
     }
 
     @Test

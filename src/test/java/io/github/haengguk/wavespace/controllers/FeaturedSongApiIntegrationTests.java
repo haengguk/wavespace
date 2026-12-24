@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.models.CatalogStatus;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,6 +96,30 @@ class FeaturedSongApiIntegrationTests {
 
         assertThat(body.get("kind").asText()).isEqualTo("RECOMMENDED");
         assertThat(ids(body)).containsExactly(active.getId());
+    }
+
+    // 판마다 평가 수가 똑같이 저장돼 있어, 따로 세면 세 곡으로 여섯 곡을 채운 것처럼 보임
+    @Test
+    void 같은_곡의_다른_판은_인기_곡_수에도_목록에도_한_번만_센다() throws Exception {
+        Song pick = save(FIRST_PICK, 0, 0.0);
+        List<Song> shown = new ArrayList<>();
+        for (int count = 9; count > 6; count--) {
+            Song first = save(SEQUENCE.incrementAndGet(), 0, 0.0);
+            Song second = save(SEQUENCE.incrementAndGet(), 0, 0.0);
+            SongVersionFixture.group(jdbc, first, second);
+            jdbc.update("UPDATE songs SET review_count = ?, average_rating = 4 WHERE id IN (?, ?)", count,
+                    first.getId(), second.getId());
+            shown.add(first);
+        }
+
+        assertThat(featured("").get("kind").asText()).isEqualTo("RECOMMENDED");
+        assertThat(ids(featured(""))).containsExactly(pick.getId());
+
+        for (int count = 6; count > 3; count--) {
+            shown.add(save(SEQUENCE.incrementAndGet(), count, 4.0));
+        }
+        assertThat(featured("").get("kind").asText()).isEqualTo("POPULAR");
+        assertThat(ids(featured("?size=12"))).containsExactlyElementsOf(shown.stream().map(Song::getId).toList());
     }
 
     private JsonNode featured(String query) throws Exception {

@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
@@ -234,6 +236,62 @@ class SongDetailApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reviewed").value(false))
                 .andExpect(jsonPath("$.myReview").value(nullValue()));
+    }
+
+    // 나라마다 번호가 다른 같은 곡에 한 명씩 평가한 경우
+    @Test
+    void 같은_곡의_두_판은_어느_화면에서든_합친_평가와_내_평가를_보여준다() throws Exception {
+        long koreanTrackId = SEQUENCE.incrementAndGet();
+        long americanTrackId = SEQUENCE.incrementAndGet();
+        ItunesLookupStub.stubSameSong(musicSearchService, SEQUENCE.incrementAndGet(), koreanTrackId, americanTrackId);
+        long firstReviewId = createReview(firstToken, koreanTrackId, 4);
+        long secondReviewId = createReview(secondToken, americanTrackId, 5);
+        long koreanId = songIdOf(firstToken, firstReviewId);
+        long americanId = songIdOf(secondToken, secondReviewId);
+
+        for (long songId : new long[]{koreanId, americanId}) {
+            mockMvc.perform(get("/api/songs/" + songId))
+                    .andExpect(jsonPath("$.reviewCount").value(2))
+                    .andExpect(jsonPath("$.averageRating").value(4.5));
+            mockMvc.perform(get("/api/songs/" + songId + "/ratings"))
+                    .andExpect(jsonPath("$.reviewCount").value(2))
+                    .andExpect(jsonPath("$.writtenReviewCount").value(2))
+                    .andExpect(jsonPath("$.averageRating").value(4.5))
+                    .andExpect(jsonPath("$.distribution[7].count").value(1))
+                    .andExpect(jsonPath("$.distribution[9].count").value(1));
+            mockMvc.perform(get("/api/reviews").param("songId", String.valueOf(songId)))
+                    .andExpect(jsonPath("$.content[*].id", containsInAnyOrder((int) firstReviewId,
+                            (int) secondReviewId)));
+            mockMvc.perform(get("/api/reviews").param("songId", String.valueOf(songId)).param("rating", "5"))
+                    .andExpect(jsonPath("$.content[*].id", contains((int) secondReviewId)));
+            authorized(get("/api/songs/" + songId + "/status"), firstToken, null)
+                    .andExpect(jsonPath("$.reviewed").value(true))
+                    .andExpect(jsonPath("$.myReview.id").value(firstReviewId));
+            authorized(get("/api/songs/" + songId + "/status"), thirdToken, null)
+                    .andExpect(jsonPath("$.reviewed").value(false));
+        }
+        // 다른 판에 이미 평가한 사람은 같은 곡에 또 쓸 수 없음
+        authorized(post("/api/reviews"), firstToken, """
+                {"itunesTrackId":%d,"title":"Test Song","artist":"Test Artist","rating":5,"comment":"감상"}
+                """.formatted(americanTrackId))
+                .andExpect(status().isConflict());
+    }
+
+    // 좋아요와 나중에 듣기는 판마다 그대로
+    @Test
+    void 좋아요와_나중에_듣기는_다른_판에_옮겨지지_않는다() throws Exception {
+        long koreanTrackId = SEQUENCE.incrementAndGet();
+        long americanTrackId = SEQUENCE.incrementAndGet();
+        ItunesLookupStub.stubSameSong(musicSearchService, SEQUENCE.incrementAndGet(), koreanTrackId, americanTrackId);
+        long koreanId = songIdOf(firstToken, createReview(firstToken, koreanTrackId, 4));
+        long americanId = songIdOf(secondToken, createReview(secondToken, americanTrackId, 5));
+
+        authorized(post("/api/songs/" + koreanId + "/like"), thirdToken, null).andExpect(status().isOk());
+
+        authorized(get("/api/songs/" + koreanId + "/status"), thirdToken, null)
+                .andExpect(jsonPath("$.liked").value(true));
+        authorized(get("/api/songs/" + americanId + "/status"), thirdToken, null)
+                .andExpect(jsonPath("$.liked").value(false));
     }
 
     private String newUserToken() {

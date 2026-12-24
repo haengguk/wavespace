@@ -84,7 +84,7 @@ class RatingOnlyReviewListApiIntegrationTests {
 
         Song song = songRepository.findById(noComment.getSong().getId()).orElseThrow();
 
-        assertThat(reviewRepository.findStatsBySongId(song.getId()).reviewCount()).isEqualTo(1);
+        assertThat(reviewRepository.findStatsBySongIds(List.of(song.getId())).reviewCount()).isEqualTo(1);
     }
 
     private Review saveReview(String comment) {

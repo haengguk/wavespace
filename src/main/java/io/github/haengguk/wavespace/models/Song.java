@@ -59,6 +59,11 @@ public class Song {
     @Setter(AccessLevel.NONE)
     private int reviewCount = 0;
 
+    // 같은 곡의 판끼리 같은 값. 혼자인 곡은 자기 번호
+    public Long versionKey() {
+        return versionGroupId == null ? id : versionGroupId;
+    }
+
     public boolean isActive() {
         return catalogStatus == CatalogStatus.ACTIVE;
     }

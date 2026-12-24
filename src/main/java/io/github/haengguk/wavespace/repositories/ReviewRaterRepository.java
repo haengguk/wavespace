@@ -33,7 +33,7 @@ public class ReviewRaterRepository {
                         + "count(review), count(case when rater.id is not null and rater.deletedAt is null then 1 end))"
                         + " from Review review left join review.user rater where " + on(target)
                         + ratingOnly(ratingHalf), RaterCount.class)
-                .setParameter("targetId", target.id());
+                .setParameter("targetIds", target.ids());
         return withRating(query, ratingHalf).getSingleResult();
     }
 
@@ -59,7 +59,7 @@ public class ReviewRaterRepository {
 
     private TypedQuery<Review> reviews(String jpql, RaterTarget target, int limit) {
         return entityManager.createQuery(jpql + LATEST_FIRST, Review.class)
-                .setParameter("targetId", target.id())
+                .setParameter("targetIds", target.ids())
                 .setMaxResults(limit);
     }
 
@@ -76,10 +76,10 @@ public class ReviewRaterRepository {
             case SONG -> "review.song.id";
             case ALBUM -> "review.album.id";
             case ARTIST -> "review.artist.id";
-        } + " = :targetId and review.deletedAt is null";
+        } + " in :targetIds and review.deletedAt is null";
     }
 
-    // id는 iTunes 번호가 아닌 songs·albums·artists 행 번호
-    public record RaterTarget(ReviewSubjectType type, Long id) {
+    // ids는 iTunes 번호가 아닌 songs·albums·artists 행 번호. 곡은 같은 곡의 모든 판, 앨범과 아티스트는 하나
+    public record RaterTarget(ReviewSubjectType type, List<Long> ids) {
     }
 }

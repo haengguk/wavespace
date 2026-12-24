@@ -61,25 +61,26 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Page<Review> findWrittenReviews(Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    Page<Review> findBySongIdAndDeletedAtIsNull(Long songId, Pageable pageable);
+    Page<Review> findBySongIdInAndDeletedAtIsNull(Collection<Long> songIds, Pageable pageable);
 
-    // 곡 상세 리뷰 탭. 개수는 요약 통계가 주므로 count 쿼리 없이 한 건 더 읽어 다음 페이지 여부만 판단
+    // 곡 상세 리뷰 탭. songIds는 같은 곡의 모든 판. 개수는 요약 통계가 주므로 count 쿼리 없이 한 건 더 읽어 다음 페이지 여부만 판단
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    Slice<Review> findSliceBySongIdAndDeletedAtIsNull(Long songId, Pageable pageable);
+    Slice<Review> findSliceBySongIdInAndDeletedAtIsNull(Collection<Long> songIds, Pageable pageable);
 
     // 별점 분포 필터. 별점 열은 인덱스에 없어 곡 인덱스를 정렬 순서대로 읽으며 거름
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    Slice<Review> findSliceBySongIdAndRatingHalfAndDeletedAtIsNull(Long songId, byte ratingHalf, Pageable pageable);
+    Slice<Review> findSliceBySongIdInAndRatingHalfAndDeletedAtIsNull(Collection<Long> songIds, byte ratingHalf,
+            Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    @Query("select review from Review review where review.song.id = :songId and review.deletedAt is null and "
+    @Query("select review from Review review where review.song.id in :songIds and review.deletedAt is null and "
             + HAS_TEXT)
-    Slice<Review> findWrittenSliceBySongId(@Param("songId") Long songId, Pageable pageable);
+    Slice<Review> findWrittenSliceBySongIds(@Param("songIds") Collection<Long> songIds, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    @Query("select review from Review review where review.song.id = :songId and review.ratingHalf = :ratingHalf"
+    @Query("select review from Review review where review.song.id in :songIds and review.ratingHalf = :ratingHalf"
             + " and review.deletedAt is null and " + HAS_TEXT)
-    Slice<Review> findWrittenSliceBySongIdAndRatingHalf(@Param("songId") Long songId,
+    Slice<Review> findWrittenSliceBySongIdsAndRatingHalf(@Param("songIds") Collection<Long> songIds,
             @Param("ratingHalf") byte ratingHalf, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
@@ -130,7 +131,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     List<UserCount> countLiveByUserIds(@Param("userIds") Collection<Long> userIds);
 
-    boolean existsBySongIdAndUserIdAndDeletedAtIsNull(Long songId, Long userId);
+    boolean existsBySongIdInAndUserIdAndDeletedAtIsNull(Collection<Long> songIds, Long userId);
 
     // 디깅 친구 평가 출처 확인. ratingHalf 이상인 삭제되지 않은 곡 리뷰
     boolean existsBySongIdAndUserIdAndRatingHalfGreaterThanEqualAndDeletedAtIsNull(Long songId, Long userId,
@@ -159,7 +160,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Optional<Review> findByAlbumIdAndUserIdAndDeletedAtIsNull(Long albumId, Long userId);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
-    Optional<Review> findBySongIdAndUserIdAndDeletedAtIsNull(Long songId, Long userId);
+    Optional<Review> findBySongIdInAndUserIdAndDeletedAtIsNull(Collection<Long> songIds, Long userId);
 
     @EntityGraph(attributePaths = {"user", "song", "album", "artist"})
     List<Review> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId);
@@ -172,28 +173,21 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Query("""
             select new io.github.haengguk.wavespace.repositories.ReviewStats(count(review), avg(review.ratingHalf))
             from Review review
-            where review.song.id = :songId and review.deletedAt is null
-            """)
-    ReviewStats findStatsBySongId(@Param("songId") Long songId);
-
-    @Query("""
-            select new io.github.haengguk.wavespace.repositories.ReviewStats(count(review), avg(review.ratingHalf))
-            from Review review
             where review.song.id in :songIds and review.deletedAt is null
             """)
     ReviewStats findStatsBySongIds(@Param("songIds") Collection<Long> songIds);
 
-    @Query("select count(review) from Review review where review.song.id = :songId and review.deletedAt is null and "
+    @Query("select count(review) from Review review where review.song.id in :songIds and review.deletedAt is null and "
             + HAS_TEXT)
-    long countWrittenBySongId(@Param("songId") Long songId);
+    long countWrittenBySongIds(@Param("songIds") Collection<Long> songIds);
 
     @Query("""
             select new io.github.haengguk.wavespace.repositories.RatingCount(review.ratingHalf, count(review))
             from Review review
-            where review.song.id = :songId and review.deletedAt is null
+            where review.song.id in :songIds and review.deletedAt is null
             group by review.ratingHalf
             """)
-    List<RatingCount> countRatingsBySongId(@Param("songId") Long songId);
+    List<RatingCount> countRatingsBySongIds(@Param("songIds") Collection<Long> songIds);
 
     @Query("""
             select new io.github.haengguk.wavespace.repositories.ReviewStats(count(review), avg(review.ratingHalf))
@@ -236,12 +230,18 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     long countWrittenByArtistId(@Param("artistId") Long artistId);
 
     // 최근에 평가된 대상부터. 같은 대상은 가장 최근 평가로 한 번만 세고, 곡·앨범은 스토어에 있는 것만
-    @Query("""
-            select review.song.id from Review review
-            where review.deletedAt is null and review.song.catalogStatus = ACTIVE
-            group by review.song.id
-            order by max(review.createdAt) desc, review.song.id desc
-            """)
+    // 같은 곡의 다른 판에 남긴 평가도 한 곡으로 세고, 스토어에 있는 판 중 가장 먼저 저장된 판을 표시
+    @Query(value = """
+            SELECT shown.id
+            FROM (SELECT COALESCE(song.version_group_id, song.id) AS version_key, MAX(review.created_at) AS reviewed_at
+                  FROM reviews review
+                  JOIN songs song ON song.id = review.song_id
+                  WHERE review.deleted_at IS NULL
+                  GROUP BY COALESCE(song.version_group_id, song.id)) rated
+            """ + SongRepository.SHOWN_VERSION_OF_KEY + """
+            WHERE shown.id IS NOT NULL
+            ORDER BY rated.reviewed_at DESC, shown.id DESC
+            """, nativeQuery = true)
     List<Long> findRecentlyReviewedSongIds(Pageable pageable);
 
     @Query("""

@@ -32,10 +32,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -123,8 +126,7 @@ public class SongService {
 
     public Page<SongResponseDto> getSongs(Pageable pageable, boolean onlyReviewed) {
         if (onlyReviewed) {
-            return songRepository.findByReviewCountGreaterThanAndCatalogStatus(0, ACTIVE, pageable)
-                    .map(SongResponseDto::from);
+            return songRepository.findShownReviewed(pageable).map(SongResponseDto::from);
         }
         return songRepository.findByCatalogStatus(ACTIVE, pageable).map(SongResponseDto::from);
     }
@@ -176,7 +178,7 @@ public class SongService {
                     ? songRepository.findPopular(pageable)
                     : songRepository.findPopularNotReviewedBy(reviewerId, pageable);
             long total = reviewerId == null
-                    ? songRepository.countByCatalogStatus(ACTIVE)
+                    ? songRepository.countShown()
                     : songRepository.countNotReviewedBy(reviewerId);
             return new PageImpl<>(songs.stream().map(SongResponseDto::from).toList(), pageable, total);
         }
@@ -237,8 +239,12 @@ public class SongService {
     public ArtistStatsResponseDto getArtistStats(String artistName) {
         List<Song> songs = songRepository
                 .findByArtistContainingIgnoreCaseAndReviewCountGreaterThanAndCatalogStatus(artistName, 0, ACTIVE);
-        long reviewCount = songs.stream().mapToLong(Song::getReviewCount).sum();
-        double ratingSum = songs.stream().mapToDouble(song -> song.getAverageRating() * song.getReviewCount()).sum();
+        // 평가 수와 평균이 모든 판에 똑같이 저장돼 있어 같은 곡은 한 번만 합산
+        Collection<Song> counted = songs.stream()
+                .collect(Collectors.toMap(Song::versionKey, Function.identity(), (first, other) -> first))
+                .values();
+        long reviewCount = counted.stream().mapToLong(Song::getReviewCount).sum();
+        double ratingSum = counted.stream().mapToDouble(song -> song.getAverageRating() * song.getReviewCount()).sum();
         double average = reviewCount == 0 ? 0.0 : Math.round(ratingSum / reviewCount * 10.0) / 10.0;
         return new ArtistStatsResponseDto(reviewCount, average, SongDuplicates.representatives(songs).size());
     }
@@ -261,12 +267,14 @@ public class SongService {
         }
     }
 
+    // 내 평가만 같은 곡의 다른 판까지 확인. 좋아요·나중에 듣기·들은 날은 판마다 따로
     public SongStatusResponseDto getSongStatus(Long songId, Long userId) {
         getSongById(songId);
         boolean liked = songLikeRepository.existsBySongIdAndUserId(songId, userId);
         boolean listenLater = listenLaterRepository.existsBySongIdAndUserId(songId, userId);
         ListenStats listens = listenRepository.findStatsBySong(userId, songId);
-        ReviewResponseDto myReview = reviewRepository.findBySongIdAndUserIdAndDeletedAtIsNull(songId, userId)
+        ReviewResponseDto myReview = reviewRepository
+                .findBySongIdInAndUserIdAndDeletedAtIsNull(songVersionService.versionIds(songId), userId)
                 // 곡 리뷰라 아티스트 사진 없음
                 .map(review -> ReviewResponseDto.from(review, null))
                 .orElse(null);
@@ -276,22 +284,30 @@ public class SongService {
 
     public RatingSummaryResponseDto getRatingSummary(Long songId) {
         getSongById(songId);
-        RatingDistribution distribution = RatingDistribution.from(reviewRepository.countRatingsBySongId(songId));
-        return new RatingSummaryResponseDto(songId, distribution.total(), reviewRepository.countWrittenBySongId(songId),
-                distribution.average(), distribution.buckets());
+        List<Long> versionIds = songVersionService.versionIds(songId);
+        RatingDistribution distribution = RatingDistribution.from(reviewRepository.countRatingsBySongIds(versionIds));
+        return new RatingSummaryResponseDto(songId, distribution.total(),
+                reviewRepository.countWrittenBySongIds(versionIds), distribution.average(), distribution.buckets());
     }
 
-    // 리뷰 통계를 바꾸는 쓰기는 곡 행을 먼저 잠근 뒤 시작한다. 리뷰 INSERT가 곡 행에 거는 FK 락과 엇갈려 교착하는 것을 막는다.
+    // 평가를 함께 세는 같은 곡의 번호
+    public List<Long> versionIds(Long songId) {
+        return songVersionService.versionIds(songId);
+    }
+
+    // 리뷰 통계를 바꾸는 쓰기는 같은 곡의 모든 판을 먼저 잠근 뒤 시작. 서로 다른 판에 동시에 들어온 평가가 집계에서 빠지는 것과,
+    // 리뷰 INSERT가 곡 행에 거는 FK 락과 엇갈려 교착하는 것 방지
     @Transactional
     public Song lockSong(Long songId) {
-        return songRepository.findByIdForUpdate(songId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "해당 노래가 없습니다"));
+        songVersionService.lockVersions(List.of(songId));
+        return getSongById(songId);
     }
 
     @Transactional
     public void updateSongStats(Long songId) {
-        Song song = lockSong(songId);
-        ReviewStats stats = reviewRepository.findStatsBySongId(songId);
-        song.applyReviewStats(stats.reviewCount(), stats.averageRating());
+        List<Long> versionIds = songVersionService.lockVersions(List.of(songId));
+        ReviewStats stats = reviewRepository.findStatsBySongIds(versionIds);
+        songRepository.findAllById(versionIds)
+                .forEach(song -> song.applyReviewStats(stats.reviewCount(), stats.averageRating()));
     }
 }

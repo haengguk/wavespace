@@ -6,10 +6,12 @@ import io.github.haengguk.wavespace.models.CatalogStatus;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,6 +29,8 @@ class SongCatalogVisibilityTests {
     private SongService songService;
     @Autowired
     private SongRepository songRepository;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String token;
     private Song active;
@@ -61,6 +65,19 @@ class SongCatalogVisibilityTests {
         assertThat(ids(songService.getSongs(page, true).getContent()))
                 .contains(active.getId())
                 .doesNotContain(unavailable.getId(), removed.getId());
+    }
+
+    // 평가된 곡 목록은 스토어에 있는 판 중 가장 먼저 저장된 판 하나만
+    @Test
+    void 평가된_곡_목록에는_같은_곡의_다른_판이_한_번만_나온다() {
+        Song second = save("둘째 판", CatalogStatus.ACTIVE, "VisD" + token, 0);
+        Song third = save("셋째 판", CatalogStatus.ACTIVE, "VisD" + token, 0);
+        SongVersionFixture.group(jdbc, unavailable, second, third);
+        jdbc.update("UPDATE songs SET review_count = 1 WHERE version_group_id = ?", unavailable.getId());
+
+        assertThat(ids(songService.getSongs(PageRequest.of(0, 2000), true).getContent()))
+                .contains(second.getId())
+                .doesNotContain(unavailable.getId(), third.getId());
     }
 
     @Test

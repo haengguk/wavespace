@@ -12,6 +12,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import io.github.haengguk.wavespace.support.RankingFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
@@ -49,6 +51,8 @@ class RecentReviewSubjectApiIntegrationTests {
     private ReviewRepository reviewRepository;
     @Autowired
     private ArtistRepository artistRepository;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private RankingFixture fixture;
 
@@ -115,6 +119,20 @@ class RecentReviewSubjectApiIntegrationTests {
 
         assertThat(item.get("itunesId").asLong()).isEqualTo(song.getItunesTrackId());
         assertThat(item.get("artist").asText()).isEqualTo("Radiohead");
+    }
+
+    @Test
+    void 같은_곡의_다른_판에_남긴_평가는_가장_최근_평가로_한_번만_나온다() throws Exception {
+        List<User> users = fixture.users(2);
+        Song first = fixture.song("Heavy Serenade", "NMIXX", 2026, "K-Pop", CatalogStatus.ACTIVE);
+        Song second = fixture.song("Heavy Serenade", "NMIXX", 2026, "K-Pop", CatalogStatus.ACTIVE);
+        Song other = fixture.song("Creep", "Radiohead", 1992, "Rock", CatalogStatus.ACTIVE);
+        at(fixture.rate(first, users.subList(0, 1), 4.0).get(0), 1);
+        at(fixture.rate(other, users.subList(0, 1), 4.0).get(0), 2);
+        at(fixture.rate(second, users.subList(1, 2), 5.0).get(0), 3);
+        SongVersionFixture.group(jdbc, first, second);
+
+        assertThat(recentIds("SONG", 2)).containsExactly(first.getItunesTrackId(), other.getItunesTrackId());
     }
 
     @Test

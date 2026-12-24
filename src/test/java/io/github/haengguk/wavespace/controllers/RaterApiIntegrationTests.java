@@ -14,9 +14,11 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
+import io.github.haengguk.wavespace.support.SongVersionFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -57,6 +59,8 @@ class RaterApiIntegrationTests {
     private FollowRepository followRepository;
     @Autowired
     private TransactionTemplate transactionTemplate;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private Song song;
     private User viewer;
@@ -256,6 +260,27 @@ class RaterApiIntegrationTests {
         perform("/api/songs/" + song.getId() + "/raters/followed", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void 다른_판에_평가한_사람도_같은_곡의_평가자로_함께_준다() throws Exception {
+        Song other = saveSong();
+        User here = saveUser("here");
+        User there = saveUser("there");
+        follow(viewer, here);
+        follow(viewer, there);
+        rate(here, 5, null, null);
+        rate(there, 5, null, null, review -> review.setSong(other));
+        SongVersionFixture.group(jdbc, song, other);
+
+        for (Song version : new Song[]{song, other}) {
+            perform("/api/songs/" + version.getId() + "/raters/rating-only?rating=5", viewer)
+                    .andExpect(jsonPath("$.totalCount").value(2))
+                    .andExpect(jsonPath("$.lead.username").value(there.getUsername()))
+                    .andExpect(jsonPath("$.content[*].username", contains(there.getUsername(), here.getUsername())));
+            perform("/api/songs/" + version.getId() + "/raters/followed", viewer)
+                    .andExpect(jsonPath("$[*].username", contains(there.getUsername(), here.getUsername())));
+        }
     }
 
     private ResultActions ratingOnly(String rating, User as) throws Exception {

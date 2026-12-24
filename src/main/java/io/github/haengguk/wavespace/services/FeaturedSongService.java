@@ -3,7 +3,6 @@ package io.github.haengguk.wavespace.services;
 import io.github.haengguk.wavespace.dto.FeaturedSongsResponseDto;
 import io.github.haengguk.wavespace.dto.FeaturedSongsResponseDto.Kind;
 import io.github.haengguk.wavespace.dto.SongResponseDto;
-import io.github.haengguk.wavespace.models.CatalogStatus;
 import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import org.springframework.data.domain.PageRequest;
@@ -40,8 +39,8 @@ public class FeaturedSongService {
 
     public FeaturedSongsResponseDto getFeaturedSongs(int requestedSize) {
         int size = Math.min(Math.max(requestedSize, 1), MAX_SIZE);
-        List<Song> popular = songRepository.findByReviewCountGreaterThanEqualAndCatalogStatus(
-                SongRepository.MIN_POPULAR_RATINGS, CatalogStatus.ACTIVE, PageRequest.of(0, MAX_SIZE, MOST_RATED));
+        List<Song> popular = songRepository.findShownByMinReviews(
+                SongRepository.MIN_POPULAR_RATINGS, PageRequest.of(0, MAX_SIZE, MOST_RATED));
         return popular.size() >= MIN_POPULAR_SONGS
                 ? response(Kind.POPULAR, popular, size)
                 : response(Kind.RECOMMENDED, recommendedToday(), size);
