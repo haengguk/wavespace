@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -23,6 +24,8 @@ class SongStoreUrlTests {
     private SongRepository songRepository;
     @Mock
     private MusicSearchService musicSearchService;
+    @Mock
+    private SongVersionService songVersionService;
     @InjectMocks
     private SongService songService;
 
@@ -34,6 +37,7 @@ class SongStoreUrlTests {
         result.setTrackViewUrl(STORE_URL);
         when(songRepository.findByItunesTrackId(11L)).thenReturn(Optional.empty());
         when(musicSearchService.lookupTrack(11L)).thenReturn(Optional.of(result));
+        when(songVersionService.findSavedVersion(any())).thenReturn(Optional.empty());
 
         SongResponseDto response = songService.getSongResponseByItunesId(11L).orElseThrow();
 

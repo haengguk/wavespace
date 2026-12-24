@@ -11,6 +11,8 @@ import lombok.Setter;
 @NoArgsConstructor
 public class SongResponseDto {
     private Long id;
+    // 평가 요약·리뷰·내 평가를 조회할 곡 번호. 저장된 곡은 자기 번호, 저장 전이면 같은 곡으로 저장된 다른 판의 번호, 없으면 null
+    private Long ratingSongId;
     private Long itunesTrackId;
     private String title;
     private String artist;
@@ -31,6 +33,7 @@ public class SongResponseDto {
     public static SongResponseDto from(Song song) {
         SongResponseDto dto = new SongResponseDto();
         dto.setId(song.getId());
+        dto.setRatingSongId(song.getId());
         dto.setItunesTrackId(song.getItunesTrackId());
         dto.setTitle(song.getTitle());
         dto.setArtist(song.getArtist());

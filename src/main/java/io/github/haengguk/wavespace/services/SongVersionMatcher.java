@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongVersionRepository.SongVersion;
 
 import java.util.ArrayList;
@@ -18,6 +19,8 @@ final class SongVersionMatcher {
     // 같은 연주자가 오래 뒤 다시 녹음한 곡은 제목이 같고 길이도 3초 안에 들 수 있어 발매 연도로 구분
     static final int MAX_RELEASE_YEAR_GAP = 10;
     private static final int UNKNOWN_YEAR = 0;
+    // 저장 전 곡의 자리. 저장하면 가장 큰 번호를 받으므로 맨 뒤에서 비교
+    private static final long UNSAVED_ID = Long.MAX_VALUE;
 
     // baseId는 묶음의 기준 곡, songId는 새로 들어갈 곡
     record Link(long baseId, long songId) {
@@ -44,6 +47,17 @@ final class SongVersionMatcher {
                 .filter(sameTitle -> sameTitle.size() > 1)
                 .forEach(sameTitle -> addLinks(sameTitle, links));
         return links;
+    }
+
+    // 아직 저장하지 않은 곡이 저장되면 묶일 기준 곡의 번호. songs는 같은 아티스트의 기준 곡과 혼자인 곡
+    static Optional<Long> findBase(Song unsaved, Collection<SongVersion> songs) {
+        List<SongVersion> withUnsaved = new ArrayList<>(songs);
+        withUnsaved.add(new SongVersion(UNSAVED_ID, unsaved.getItunesTrackId(), unsaved.getItunesArtistId(),
+                unsaved.getTitle(), unsaved.getDurationMs(), unsaved.getReleaseYear(), null));
+        return findLinks(withUnsaved).stream()
+                .filter(link -> link.songId() == UNSAVED_ID)
+                .map(Link::baseId)
+                .findFirst();
     }
 
     private static void addLinks(List<SongVersion> sameTitle, List<Link> links) {

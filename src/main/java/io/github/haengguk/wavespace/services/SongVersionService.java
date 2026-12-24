@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -108,6 +109,15 @@ public class SongVersionService {
     public List<Long> versionIds(Long songId) {
         List<Long> ids = versionRepository.findVersionIds(List.of(songId));
         return ids.isEmpty() ? List.of(songId) : ids;
+    }
+
+    // 아직 저장하지 않은 곡과 같은 곡으로 저장된 기준 곡의 번호. 저장하면 묶일 곡과 같은 기준
+    public Optional<Long> findSavedVersion(Song unsaved) {
+        if (unsaved.getItunesArtistId() == null || unsaved.getDurationMs() == null) {
+            return Optional.empty();
+        }
+        return SongVersionMatcher.findBase(unsaved,
+                versionRepository.findComparableByArtists(List.of(unsaved.getItunesArtistId())));
     }
 
     // 곡들과 같은 묶음의 모든 판을 번호 순으로 잠금. 잠금을 기다리는 사이 묶음에 들어온 판이 있으면 이어서 잠금

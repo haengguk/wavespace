@@ -116,7 +116,9 @@ public class SongService {
         Optional<SongResponseDto> response = songRepository.findByItunesTrackId(itunesTrackId)
                 .map(SongResponseDto::from)
                 .or(() -> musicSearchService.lookupTrack(itunesTrackId).map(result -> {
-                    SongResponseDto fromItunes = SongResponseDto.from(result.toSong());
+                    Song unsaved = result.toSong();
+                    SongResponseDto fromItunes = SongResponseDto.from(unsaved);
+                    fromItunes.setRatingSongId(songVersionService.findSavedVersion(unsaved).orElse(null));
                     fromItunes.setStoreUrl(result.getTrackViewUrl());
                     return fromItunes;
                 }));

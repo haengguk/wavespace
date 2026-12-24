@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongVersionRepository.SongVersion;
 import io.github.haengguk.wavespace.services.SongVersionMatcher.Link;
 import org.junit.jupiter.api.Test;
@@ -95,6 +96,25 @@ class SongVersionMatcherTests {
                 .containsExactly(new Link(5, 3));
     }
 
+    @Test
+    void 저장하지_않은_곡은_저장하면_묶일_기준_곡을_찾는다() {
+        Song unsaved = unsaved(2026);
+
+        assertThat(SongVersionMatcher.findBase(unsaved, List.of(alone(160, NMIXX, "Heavy Serenade", 180_000))))
+                .contains(160L);
+        assertThat(SongVersionMatcher.findBase(unsaved, List.of(alone(161, NMIXX, "Heavy Serenade (Inst.)", 180_000))))
+                .isEmpty();
+    }
+
+    @Test
+    void 저장하지_않은_곡도_발매_연도가_10년_넘게_차이_나는_곡은_건너뛴다() {
+        List<SongVersion> songs = List.of(released(1, 180_000, 1983), released(2, 182_000, 2018));
+
+        assertThat(SongVersionMatcher.findBase(unsaved(2020), songs)).contains(2L);
+        assertThat(SongVersionMatcher.findBase(unsaved(2000), songs)).isEmpty();
+        assertThat(SongVersionMatcher.findBase(unsaved(0), songs)).contains(1L);
+    }
+
     private static List<Link> links(SongVersion... songs) {
         return SongVersionMatcher.findLinks(List.of(songs));
     }
@@ -105,6 +125,16 @@ class SongVersionMatcherTests {
 
     private static SongVersion released(long id, int durationMs, int releaseYear) {
         return new SongVersion(id, null, NMIXX, "Heavy Serenade", durationMs, releaseYear, null);
+    }
+
+    private static Song unsaved(int releaseYear) {
+        Song unsaved = new Song();
+        unsaved.setItunesTrackId(1892154309L);
+        unsaved.setItunesArtistId(NMIXX);
+        unsaved.setTitle("Heavy Serenade");
+        unsaved.setDurationMs(180_000);
+        unsaved.setReleaseYear(releaseYear);
+        return unsaved;
     }
 
     private static SongVersion base(long id, long artistId, String title, int durationMs) {

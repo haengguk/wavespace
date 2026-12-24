@@ -277,6 +277,32 @@ class SongDetailApiIntegrationTests {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void 저장되지_않은_판은_저장하지_않고_평가를_볼_다른_판의_번호를_준다() throws Exception {
+        long koreanTrackId = SEQUENCE.incrementAndGet();
+        long americanTrackId = SEQUENCE.incrementAndGet();
+        ItunesLookupStub.stubSameSong(musicSearchService, SEQUENCE.incrementAndGet(), koreanTrackId, americanTrackId);
+        mockMvc.perform(get("/api/songs/itunes/" + koreanTrackId))
+                .andExpect(jsonPath("$.ratingSongId").value(nullValue()));
+        long koreanId = songIdOf(firstToken, createReview(firstToken, koreanTrackId, 4));
+
+        for (int visit = 0; visit < 2; visit++) {
+            mockMvc.perform(get("/api/songs/itunes/" + americanTrackId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(nullValue()))
+                    .andExpect(jsonPath("$.ratingSongId").value(koreanId));
+        }
+        mockMvc.perform(get("/api/songs/itunes/" + koreanTrackId))
+                .andExpect(jsonPath("$.id").value(koreanId))
+                .andExpect(jsonPath("$.ratingSongId").value(koreanId));
+
+        long americanId = songIdOf(secondToken, createReview(secondToken, americanTrackId, 5));
+        mockMvc.perform(get("/api/songs/itunes/" + americanTrackId))
+                .andExpect(jsonPath("$.id").value(americanId))
+                .andExpect(jsonPath("$.ratingSongId").value(americanId))
+                .andExpect(jsonPath("$.reviewCount").value(2));
+    }
+
     // 좋아요와 나중에 듣기는 판마다 그대로
     @Test
     void 좋아요와_나중에_듣기는_다른_판에_옮겨지지_않는다() throws Exception {
