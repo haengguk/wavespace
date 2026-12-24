@@ -176,6 +176,11 @@ class AdminJobIntegrationTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].gauges[0].label").value("취향 이웃"))
                 .andExpect(jsonPath("$.jobs[?(@.job == 'TASTE_NEIGHBOR_SYNC')].gauges[1].label")
                         .value("이웃이 있는 회원"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'SONG_VERSION_LINK')].group").value("GENERATE"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'SONG_VERSION_LINK')].schedule").value("매일 05:50"))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'SONG_VERSION_LINK')].enabled").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'SONG_VERSION_LINK')].manual.allowed").value(true))
+                .andExpect(jsonPath("$.jobs[?(@.job == 'SONG_VERSION_LINK')].gauges[0].label").value("같은 곡 묶음"))
                 .andExpect(jsonPath("$.external.setlistFm.configured").value(true))
                 .andExpect(jsonPath("$.external.setlistFm.dailyLimit").value(1000));
     }

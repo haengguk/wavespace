@@ -35,6 +35,21 @@ public final class ItunesLookupStub {
         });
     }
 
+    // 나라마다 번호만 다르게 등록된 같은 곡. 제목과 길이, 아티스트 번호가 같음
+    public static void stubSameSong(MusicSearchService musicSearchService, long artistId, long... trackIds) {
+        for (long trackId : trackIds) {
+            ItunesResultDto result = new ItunesResultDto();
+            result.setTrackId(trackId);
+            result.setTrackName("Heavy Serenade");
+            result.setArtistName("NMIXX");
+            result.setArtistId(artistId);
+            result.setPrimaryGenreName("K-Pop");
+            result.setReleaseDate("2026-05-01T07:00:00Z");
+            result.setTrackTimeMillis(180_000L);
+            when(musicSearchService.lookupTrack(trackId)).thenReturn(Optional.of(result));
+        }
+    }
+
     // 어떤 앨범 ID로 조회해도 수록곡 3개짜리 앨범을 돌려주는 가짜 iTunes 조회. 곡 ID는 앨범 ID * 100 + 번호
     public static void stubAnyAlbum(MusicSearchService musicSearchService) {
         when(musicSearchService.lookupAlbum(anyLong()))

@@ -176,6 +176,13 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     ReviewStats findStatsBySongId(@Param("songId") Long songId);
 
+    @Query("""
+            select new io.github.haengguk.wavespace.repositories.ReviewStats(count(review), avg(review.ratingHalf))
+            from Review review
+            where review.song.id in :songIds and review.deletedAt is null
+            """)
+    ReviewStats findStatsBySongIds(@Param("songIds") Collection<Long> songIds);
+
     @Query("select count(review) from Review review where review.song.id = :songId and review.deletedAt is null and "
             + HAS_TEXT)
     long countWrittenBySongId(@Param("songId") Long songId);

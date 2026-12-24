@@ -11,6 +11,7 @@ import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository;
 import io.github.haengguk.wavespace.repositories.DigPoolRepository.SongGenre;
 import io.github.haengguk.wavespace.repositories.SongRepository;
+import io.github.haengguk.wavespace.services.SongVersionService;
 import io.github.haengguk.wavespace.services.catalog.ArtistLabelParser.ParsedLabel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,15 +35,17 @@ public class ArtistDigTrackWriter {
     private final SongRepository songRepository;
     private final DigPoolRepository poolRepository;
     private final ArtistCandidateRepository candidateRepository;
+    private final SongVersionService songVersionService;
 
     public ArtistDigTrackWriter(ArtistRepository artistRepository, ArtistDigTrackRepository digTrackRepository,
             SongRepository songRepository, DigPoolRepository poolRepository,
-            ArtistCandidateRepository candidateRepository) {
+            ArtistCandidateRepository candidateRepository, SongVersionService songVersionService) {
         this.artistRepository = artistRepository;
         this.digTrackRepository = digTrackRepository;
         this.songRepository = songRepository;
         this.poolRepository = poolRepository;
         this.candidateRepository = candidateRepository;
+        this.songVersionService = songVersionService;
     }
 
     // tracks 순서가 대표곡 순위. 목록은 아티스트 단위로 통째 교체하고, 담긴 곡이 없으면 NONE.
@@ -55,6 +58,7 @@ public class ArtistDigTrackWriter {
         }
         List<Song> limited = tracks.stream().limit(ArtistDigTrack.MAX_POSITION).toList();
         poolRepository.insertSongsIfAbsent(limited);
+        songVersionService.linkSaved(limited);
         Map<Long, Song> stored = songRepository.findByItunesTrackIdIn(
                         limited.stream().map(Song::getItunesTrackId).toList())
                 .stream().collect(Collectors.toMap(Song::getItunesTrackId, Function.identity()));

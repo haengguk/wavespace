@@ -145,7 +145,8 @@ class CatalogExpansionMigrationTests {
                     + "VALUES (?, 'SCHEDULE', 'SUCCEEDED', LOCALTIMESTAMP)";
 
             jdbc.update(insert, "CATALOG_EXPAND");
-            for (Job job : Job.values()) {
+            // 같은 곡 묶기는 V62에서 더한 작업
+            for (Job job : EnumSet.complementOf(EnumSet.of(Job.SONG_VERSION_LINK))) {
                 jdbc.update(insert, job.name());
             }
             assertThatCode(() -> jdbc.update(insert, "CATALOG_EXPANSION")).hasMessageContaining("ck_job_runs_job");

@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace;
 
+import io.github.haengguk.wavespace.models.Job;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -120,6 +121,32 @@ class JobRunMigrationTests {
                     .isEqualTo("30");
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_runs", Integer.class)).isEqualTo(12);
             assertThatThrownBy(() -> jdbc.update(INSERT, "TASTE_SYNC", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    @Test
+    void V62부터_같은_곡_묶기_작업_기록을_받고_기존_작업도_그대로_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "61").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            jdbc.update("INSERT INTO songs (itunes_track_id, title, release_year, like_count, average_rating, "
+                    + "review_count) VALUES (1, '기존 곡', 2026, 0, 4.0, 1)");
+            assertThatThrownBy(() -> jdbc.update(INSERT, "SONG_VERSION_LINK", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "62").migrate();
+
+            for (Job job : Job.values()) {
+                jdbc.update(INSERT, job.name(), "SCHEDULE", "SUCCEEDED", null);
+            }
+            assertThatThrownBy(() -> jdbc.update(INSERT, "SONG_VERSIONS", "SCHEDULE", "SUCCEEDED", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            // 기존 곡은 혼자인 채로 남고, 묶음 번호는 있는 곡만 가리킴
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM songs WHERE version_group_id IS NULL",
+                    Integer.class)).isEqualTo(1);
+            assertThatThrownBy(() -> jdbc.update("UPDATE songs SET version_group_id = 999999"))
                     .isInstanceOf(DataIntegrityViolationException.class);
         }
     }

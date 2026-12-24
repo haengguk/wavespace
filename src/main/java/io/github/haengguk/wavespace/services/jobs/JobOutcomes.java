@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.services.jobs;
 
 import io.github.haengguk.wavespace.models.JobRunStatus;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.SongVersionService;
 import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
@@ -157,6 +158,16 @@ public final class JobOutcomes {
     public static JobOutcome tasteNeighbors(TasteNeighborSyncService.SyncResult result) {
         String summary = "점수가 있는 사용자 %d명, 이웃 %d쌍".formatted(result.users(), result.pairs());
         return JobOutcome.of(JobRunStatus.SUCCEEDED, summary, map("users", result.users(), "pairs", result.pairs()));
+    }
+
+    // 양쪽을 모두 평가한 사람이 있어 묶지 않은 곡은 사람이 정할 일이라 건수만 남기고 성공
+    public static JobOutcome songVersions(SongVersionService.LinkResult result) {
+        String summary = "곡 %d개 확인, %d곡을 같은 곡과 묶음".formatted(result.checked(), result.linked());
+        if (result.conflicts() > 0) {
+            summary += " · 한 사람이 양쪽에 평가해 묶지 않은 곡 %d개".formatted(result.conflicts());
+        }
+        return JobOutcome.of(JobRunStatus.SUCCEEDED, summary,
+                map("checked", result.checked(), "linked", result.linked(), "conflicts", result.conflicts()));
     }
 
     // 지우지 못한 사진은 다음 실행에서 다시 대상이 되므로 PARTIAL

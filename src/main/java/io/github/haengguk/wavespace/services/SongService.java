@@ -55,6 +55,7 @@ public class SongService {
     private final ReviewRepository reviewRepository;
     private final MusicSearchService musicSearchService;
     private final UserRepository userRepository;
+    private final SongVersionService songVersionService;
 
     public SongService(
             SongRepository songRepository,
@@ -63,7 +64,8 @@ public class SongService {
             ListenRepository listenRepository,
             ReviewRepository reviewRepository,
             MusicSearchService musicSearchService,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            SongVersionService songVersionService) {
         this.songRepository = songRepository;
         this.songLikeRepository = songLikeRepository;
         this.listenLaterRepository = listenLaterRepository;
@@ -71,6 +73,7 @@ public class SongService {
         this.reviewRepository = reviewRepository;
         this.musicSearchService = musicSearchService;
         this.userRepository = userRepository;
+        this.songVersionService = songVersionService;
     }
 
     // 외부 조회와 곡 저장을 각각 짧은 트랜잭션으로 처리하려고 호출자의 트랜잭션 밖에서만 실행한다.
@@ -86,7 +89,7 @@ public class SongService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.BAD_REQUEST, "존재하지 않는 곡입니다."))
                 .toSong();
         try {
-            return songRepository.saveAndFlush(newSong);
+            return songVersionService.saveNew(newSong);
         } catch (DataIntegrityViolationException e) {
             // 동시에 같은 곡을 만든 요청이 먼저 저장했으면 그 곡을 사용한다.
             return songRepository.findByItunesTrackId(itunesTrackId).orElseThrow(() -> e);

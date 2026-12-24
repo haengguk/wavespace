@@ -41,6 +41,9 @@ public class JobGaugeRepository {
     public record TasteNeighbors(long pairs, long users) {
     }
 
+    public record SongVersions(long groups, long songs) {
+    }
+
     // 끝난 실행 하나. 걸린 시간은 끝 시각이 없으면 null
     public record RunMark(String job, String status, Long seconds) {
     }
@@ -145,6 +148,14 @@ public class JobGaugeRepository {
                 SELECT COUNT(*) / 2 AS pairs, COUNT(DISTINCT user_id) AS users FROM taste_neighbors
                 """, new MapSqlParameterSource(),
                 (rs, row) -> new TasteNeighbors(rs.getLong("pairs"), rs.getLong("users")));
+    }
+
+    public SongVersions songVersions() {
+        return jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT version_group_id) AS groups, COUNT(*) AS songs
+                FROM songs WHERE version_group_id IS NOT NULL
+                """, new MapSqlParameterSource(),
+                (rs, row) -> new SongVersions(rs.getLong("groups"), rs.getLong("songs")));
     }
 
     // 상세 대기는 동기화가 상세를 받는 범위(지난 pastDays일 이후에 끝나는 공연)만

@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.config.DigPoolProperties;
 import io.github.haengguk.wavespace.config.ReleaseSyncProperties;
 import io.github.haengguk.wavespace.config.SchedulingConfig;
 import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
+import io.github.haengguk.wavespace.services.SongVersionService;
 import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
 import io.github.haengguk.wavespace.services.jobs.JobRunRecorder;
@@ -34,6 +35,7 @@ class CatalogSchedulerConfigurationTests {
             .withBean(AvatarOrphanCleanupService.class, () -> mock(AvatarOrphanCleanupService.class))
             .withBean(WeeklyDigService.class, () -> mock(WeeklyDigService.class))
             .withBean(TasteNeighborSyncService.class, () -> mock(TasteNeighborSyncService.class))
+            .withBean(SongVersionService.class, () -> mock(SongVersionService.class))
             .withBean(JobRunners.class)
             .withBean(JobRunRecorder.class, () -> new JobRunRecorder(mock(JobRunWriter.class)));
 

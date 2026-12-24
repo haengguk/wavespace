@@ -92,6 +92,8 @@ class ContentInteractionServiceTests {
     @Mock
     private ReviewRepository reviewRepository;
     @Mock
+    private SongVersionService songVersionService;
+    @Mock
     private ReviewLikeRepository reviewLikeRepository;
     @Mock
     private PostRepository postRepository;
@@ -112,7 +114,7 @@ class ContentInteractionServiceTests {
     @BeforeEach
     void setUp() {
         songService = new SongService(songRepository, songLikeRepository, listenLaterRepository, listenRepository, reviewRepository,
-                musicSearchService, userRepository);
+                musicSearchService, userRepository, songVersionService);
         reviewService = new ReviewService(reviewRepository, songService, reviewLikeRepository, transactionTemplate,
                 userRepository, activityRepository,
                 mock(AlbumService.class), mock(AlbumRepository.class), mock(NotificationService.class),
