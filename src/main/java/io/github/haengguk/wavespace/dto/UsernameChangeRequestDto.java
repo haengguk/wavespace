@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 public class UsernameChangeRequestDto {
 
-    @NotBlank(message = "사용자 이름은 필수 입력 값입니다.")
+    @NotBlank(message = "닉네임은 필수 입력 값입니다.")
     @UsernameFormat
     private String username;
 }

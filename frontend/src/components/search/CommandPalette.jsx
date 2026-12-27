@@ -40,7 +40,7 @@ const FETCH_SIZE = SHOWN_MORE + 1
 const SCOPES = [
     { key: 'all', label: '전체', none: '결과가', hint: '곡, 아티스트, 앨범, 회원, 리스트 이름을', placeholder: PALETTE_ALL_PLACEHOLDER, limits: { album: 5, song: 6, artist: 3, person: 3, list: 3 } },
     { key: 'music', label: '음악', none: '음악이', hint: '곡, 아티스트, 앨범 이름을', placeholder: '곡, 아티스트, 앨범 이름', limits: { album: 10, song: 12, artist: 3 } },
-    { key: 'people', label: '회원', none: '회원이', hint: '회원 사용자 이름을', placeholder: '사용자 이름', limits: { person: SHOWN_MORE }, failed: '회원을' },
+    { key: 'people', label: '회원', none: '회원이', hint: '회원 닉네임을', placeholder: '닉네임', limits: { person: SHOWN_MORE }, failed: '회원을' },
     { key: 'lists', label: '리스트', none: '리스트가', hint: '리스트 제목을', placeholder: '리스트 제목', limits: { list: SHOWN_MORE }, failed: '리스트를' },
 ]
 

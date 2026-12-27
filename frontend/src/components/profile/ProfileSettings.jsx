@@ -224,7 +224,7 @@ export default function ProfileSettings({
 
     return (
         <div>
-            <SettingsSection id="settings-profile" title="프로필" description="다른 회원에게 표시되는 이름과 소개입니다.">
+            <SettingsSection id="settings-profile" title="프로필" description="다른 회원에게 표시되는 닉네임과 소개입니다.">
                 <ProfileBanner
                     username={username}
                     loginId={loginId}

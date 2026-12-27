@@ -81,7 +81,7 @@ describe('ProfileBanner', () => {
 
     afterEach(restoreBrowser)
 
-    it('사용자 이름과 아이디를 보이고 소셜 전용 계정은 아이디 대신 계정 종류를 보임', () => {
+    it('닉네임과 아이디를 보이고 소셜 전용 계정은 아이디 대신 계정 종류를 보임', () => {
         const { unmount } = renderBanner({ username: '파도', loginId: 'wave_fan' })
         expect(screen.getByText('파도', { selector: 'p' })).toBeInTheDocument()
         expect(screen.getByText('아이디 wave_fan')).toBeInTheDocument()
@@ -173,47 +173,47 @@ describe('ProfileBanner', () => {
         renderBanner()
 
         expect(screen.queryByRole('button', { name: '사진 변경' })).not.toBeInTheDocument()
-        // 사용자 이름 줄과 아이디 줄은 그대로
+        // 닉네임 줄과 아이디 줄은 그대로
         expect(screen.getByText('wave_fan', { selector: 'p' })).toBeInTheDocument()
         expect(screen.getByText('아이디 wave_fan')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: '사용자 이름 변경' })).toHaveTextContent('이름 변경')
+        expect(screen.getByRole('button', { name: '닉네임 변경' })).toBeInTheDocument()
     })
 
-    it('사용자 이름을 바꾸면 서버 값으로 화면과 상단 메뉴를 함께 갱신', async () => {
+    it('닉네임을 바꾸면 서버 값으로 화면과 상단 메뉴를 함께 갱신', async () => {
         const updated = { username: '새파도', usernameChangeableAt: '2026-12-18T10:00:00' }
         api.put.mockResolvedValue({ data: updated })
         const onUsernameChanged = vi.fn()
         const { events, auth } = renderBanner({ onUsernameChanged })
 
-        await events.click(screen.getByRole('button', { name: '사용자 이름 변경' }))
-        const field = screen.getByLabelText('새 사용자 이름')
+        await events.click(screen.getByRole('button', { name: '닉네임 변경' }))
+        const field = screen.getByLabelText('새 닉네임')
         expect(field).toHaveFocus()
         await events.clear(field)
         await events.type(field, '새파도')
-        expect(await screen.findByText('사용할 수 있는 이름입니다.')).toBeInTheDocument()
+        expect(await screen.findByText('사용할 수 있는 닉네임입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '바꾸기' }))
 
         expect(api.put).toHaveBeenCalledWith('/api/users/me/username', { username: '새파도' })
         await vi.waitFor(() => expect(onUsernameChanged).toHaveBeenCalledWith(updated))
         expect(auth.updateUser).toHaveBeenCalledWith({ username: '새파도' })
-        expect(screen.queryByRole('heading', { name: '사용자 이름 변경' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: '닉네임 변경' })).not.toBeInTheDocument()
     })
 
     it('지금 이름 그대로는 보내지 않음', async () => {
         const { events } = renderBanner()
 
-        await events.click(screen.getByRole('button', { name: '사용자 이름 변경' }))
+        await events.click(screen.getByRole('button', { name: '닉네임 변경' }))
         await events.click(screen.getByRole('button', { name: '바꾸기' }))
 
         expect(api.put).not.toHaveBeenCalled()
-        expect(screen.getByText('지금 쓰고 있는 사용자 이름입니다.')).toBeInTheDocument()
+        expect(screen.getByText('지금 쓰고 있는 닉네임입니다.')).toBeInTheDocument()
     })
 
-    it('변경 간격이 지나기 전에는 이름 변경 대신 다시 바꿀 수 있는 때를 보임', () => {
+    it('변경 간격이 지나기 전에는 닉네임 변경 대신 다시 바꿀 수 있는 때를 보임', () => {
         renderBanner({ usernameChangeableAt: '2999-01-02T03:04:00' })
 
-        expect(screen.queryByRole('button', { name: '사용자 이름 변경' })).not.toBeInTheDocument()
-        expect(screen.getByText('2999.01.02 03:04부터 이름 변경 가능')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '닉네임 변경' })).not.toBeInTheDocument()
+        expect(screen.getByText('2999.01.02 03:04부터 닉네임 변경 가능')).toBeInTheDocument()
     })
 
     it('확대와 위치에 맞춰 원본의 보이는 영역만 512px 이하로 그림', async () => {

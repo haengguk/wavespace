@@ -3,7 +3,7 @@ import useAfterPress from '../../hooks/useAfterPress'
 import ErrorNotice from '../ui/ErrorNotice'
 import { SOFT_GROUP_FOCUS_CLASS } from '../ui/fieldClass'
 
-const AVAILABLE_TEXT = '사용할 수 있는 이름입니다.'
+const AVAILABLE_TEXT = '사용할 수 있는 닉네임입니다.'
 
 // 끝쪽 확인 표시. 확인 중엔 스피너, 쓸 수 있으면 체크로 바꿔 끼우고 그 밖에는 자리만 차지
 function StatusMark({ status }) {
@@ -23,11 +23,11 @@ function StatusMark({ status }) {
     )
 }
 
-// 공개 사용자 이름 입력칸. 확인 표시는 칸 안에 두고, 안내는 쓸 수 있는 이름일 때만 확인 결과로 바뀜.
+// 공개 닉네임 입력칸. 확인 표시는 칸 안에 두고, 안내는 쓸 수 있는 닉네임일 때만 확인 결과로 바뀜.
 // 오류는 안내를 지우지 않고 그 아래에 따로 보여 줌
 export default function UsernameField({
     id,
-    label = '사용자 이름',
+    label = '닉네임',
     value,
     onChange,
     onBlur,

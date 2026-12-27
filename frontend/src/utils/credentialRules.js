@@ -24,12 +24,12 @@ export const validateLoginId = (value, { hintVisible = false } = {}) => {
     return value.length < 4 ? '아이디를 4자 이상 입력해 주세요.' : '아이디는 30자까지 사용할 수 있습니다.'
 }
 
-// 사용자 이름 칸(UsernameField)은 규칙 안내가 늘 보이므로 어긋난 점만 알리는 문구뿐임
+// 닉네임 칸(UsernameField)은 규칙 안내가 늘 보이므로 어긋난 점만 알리는 문구뿐임
 export const validateUsername = (value) => {
-    if (!value) return '사용자 이름을 입력해 주세요.'
+    if (!value) return '닉네임을 입력해 주세요.'
     if (USERNAME_PATTERN.test(value)) return ''
-    if (USERNAME_OTHER_CHAR.test(value)) return '사용자 이름에 쓸 수 없는 문자나 공백이 있습니다.'
-    return value.length < 2 ? '사용자 이름을 2자 이상 입력해 주세요.' : '사용자 이름은 20자까지 사용할 수 있습니다.'
+    if (USERNAME_OTHER_CHAR.test(value)) return '닉네임에 쓸 수 없는 문자나 공백이 있습니다.'
+    return value.length < 2 ? '닉네임을 2자 이상 입력해 주세요.' : '닉네임은 20자까지 사용할 수 있습니다.'
 }
 
 // 대문자는 거절 대신 소문자로 받아 줌. 공백은 형식 오류로 알리도록 남김

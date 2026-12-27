@@ -24,7 +24,7 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
         event.preventDefault()
         setTouched(true)
         const formatError = validateUsername(draft)
-            || (draft === username ? '지금 쓰고 있는 사용자 이름입니다.' : '')
+            || (draft === username ? '지금 쓰고 있는 닉네임입니다.' : '')
             || (availability.status === 'unavailable' ? availability.message : '')
         if (formatError) {
             setError(formatError)
@@ -38,13 +38,13 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
             const response = await api.put('/api/users/me/username', { username: draft })
             onChanged(response.data)
             updateUser({ username: response.data.username })
-            toast('사용자 이름을 변경했습니다.')
+            toast('닉네임을 변경했습니다.')
             onClose()
         } catch (err) {
-            logError('사용자 이름을 바꾸지 못했습니다.', err)
+            logError('닉네임을 바꾸지 못했습니다.', err)
             setError(isRateLimited(err)
-                ? rateLimitMessage(err, '사용자 이름 변경')
-                : err.response?.data?.message || '사용자 이름을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.')
+                ? rateLimitMessage(err, '닉네임 변경')
+                : err.response?.data?.message || '닉네임을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.')
             document.getElementById('profile-username')?.focus()
             setSaving(false)
         }
@@ -60,11 +60,11 @@ export default function UsernameChangeDialog({ username, onChanged, onClose }) {
             aria-labelledby="username-change-title"
         >
             <form onSubmit={submit} className="p-5" noValidate>
-                <h2 id="username-change-title" className="text-xl font-semibold">사용자 이름 변경</h2>
+                <h2 id="username-change-title" className="text-xl font-semibold">닉네임 변경</h2>
                 <div className="mt-4">
                     <UsernameField
                         id="profile-username"
-                        label="새 사용자 이름"
+                        label="새 닉네임"
                         value={draft}
                         onChange={(value) => {
                             setDraft(value)

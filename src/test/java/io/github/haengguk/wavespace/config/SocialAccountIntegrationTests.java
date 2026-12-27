@@ -275,7 +275,7 @@ class SocialAccountIntegrationTests {
         // 대소문자만 다른 이름도 같은 이름으로 취급
         socialSignup(ticket, taken.toUpperCase(Locale.ROOT))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("이미 사용 중인 사용자 이름입니다."));
+                .andExpect(jsonPath("$.message").value("이미 사용 중인 닉네임입니다."));
         String username = uniqueUsername("first");
         socialSignup(ticket, username).andExpect(status().isCreated());
         // 같은 티켓으로 한 번 더 가입하려는 시도

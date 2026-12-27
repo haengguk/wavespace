@@ -52,9 +52,9 @@ import java.util.stream.Collectors;
 public class UserService {
 
     static final String DUPLICATE_LOGIN_ID_MESSAGE = "이미 사용 중인 아이디입니다.";
-    static final String DUPLICATE_USERNAME_MESSAGE = "이미 사용 중인 사용자 이름입니다.";
+    static final String DUPLICATE_USERNAME_MESSAGE = "이미 사용 중인 닉네임입니다.";
     static final long NO_USER_ID = -1L;
-    static final String USERNAME_CHANGE_INTERVAL_MESSAGE = "사용자 이름은 14일에 한 번만 바꿀 수 있습니다.";
+    static final String USERNAME_CHANGE_INTERVAL_MESSAGE = "닉네임은 14일에 한 번만 바꿀 수 있습니다.";
     private static final int MAX_BIO_LENGTH = 255;
     private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "createdAt");
     // 평가 기록 화면이 쓰는 정렬
@@ -119,7 +119,7 @@ public class UserService {
     public Long signup(SignupRequestDto signupRequestDto) {
         String username = signupRequestDto.getUsername();
         String requestedLoginId = signupRequestDto.getLoginId();
-        // 로그인 아이디를 보내지 않는 이전 가입 화면은 사용자 이름을 로그인 아이디로도 사용
+        // 로그인 아이디를 보내지 않는 이전 가입 화면은 닉네임을 로그인 아이디로도 사용
         String loginId = requestedLoginId == null || requestedLoginId.isBlank() ? username : requestedLoginId;
 
         assertSignupNamesAvailable(loginId, username);
@@ -150,7 +150,7 @@ public class UserService {
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
         if (username.equals(user.getUsername())) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "지금 쓰고 있는 사용자 이름입니다.");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "지금 쓰고 있는 닉네임입니다.");
         }
         LocalDateTime now = LocalDateTime.now(clock);
         if (!user.canChangeUsernameAt(now)) {

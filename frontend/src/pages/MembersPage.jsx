@@ -50,8 +50,8 @@ function MemberSearch({ value, onChange, className = '' }) {
             value={value}
             onChange={onChange}
             maxLength={MAX_QUERY}
-            placeholder="사용자 이름"
-            label="사용자 이름으로 회원 검색"
+            placeholder="닉네임"
+            label="닉네임으로 회원 검색"
             formLabel="회원 검색"
             className={className}
         />
@@ -90,7 +90,7 @@ export default function MembersPage() {
 
     let empty = { title: '아직 회원이 없습니다' }
     if (filters.q) {
-        empty = { title: `‘${filters.q}’에 맞는 회원이 없습니다`, description: '사용자 이름의 일부만 입력해도 찾을 수 있습니다.', actionLabel: '검색어 지우기', onAction: () => update({ q: '' }) }
+        empty = { title: `‘${filters.q}’에 맞는 회원이 없습니다`, description: '닉네임의 일부만 입력해도 찾을 수 있습니다.', actionLabel: '검색어 지우기', onAction: () => update({ q: '' }) }
     } else if (filters.sort === 'active') {
         empty = { title: '최근 30일에 리뷰를 쓴 회원이 없습니다', actionLabel: '팔로워 많은 순으로 보기', onAction: () => update({ sort: 'followers' }) }
     } else if (filters.sort === 'taste') {
