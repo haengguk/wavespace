@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, MessageSquareText } from 'lucide-react'
 import { useCursorList } from '../../hooks/useCursorList'
 import { Button, EmptyState, ErrorNotice, RatingStars, SectionHeader, Skeleton, SubjectArt } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 import { formatRating } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
@@ -36,7 +37,7 @@ function ActivityTile({ item, className = '' }) {
         <li className={`${TILE_ITEM_CLASS} ${className}`}>
             <Link to={`/reviews/${review.id}`} aria-label={label} title={subject.title} className="group block rounded">
                 <div className="mb-cover-lift">
-                    <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover?.replace('100x100', '300x300')} photo={subject.photo} className="w-full" />
+                    <SubjectArt shape={subject.imageShape} name={subject.title} src={coverAt(subject.cover, 300)} photo={subject.photo} className="w-full" />
                 </div>
                 <span className="mt-1.5 block truncate text-sm font-semibold leading-snug text-mb-text" aria-hidden="true">{subject.title}</span>
                 {/* 칸이 좁아 곡·앨범 모두 아티스트만. 종류는 위 label이 읽어 줌 */}

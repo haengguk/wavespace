@@ -25,6 +25,7 @@ const readVolume = () => {
     }
 }
 
+// 잠금 화면처럼 운영체제가 그리는 그림이라 coverAt(WebP)을 쓰지 않음
 const largeArtwork = (url) => (url ? url.replace(/\/\d+x\d+bb\./, '/300x300bb.') : null)
 
 const PROGRESS_EVENTS = ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked', 'emptied']

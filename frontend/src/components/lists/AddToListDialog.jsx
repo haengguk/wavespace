@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import api from '../../api/axios'
 import { artistPhotoUrl } from '../../utils/commons'
+import { coverAt } from '../../utils/coverUrl'
 import { logError } from '../../utils/logError'
 import { Button, DialogShell, ErrorNotice, Skeleton, SubjectArt, FIELD_CLASS } from '../ui'
 import ListThumb from './ListThumb'
@@ -122,7 +123,7 @@ export default function AddToListDialog({ type, itunesId, target, onClose }) {
         >
             <div className="flex max-h-[min(560px,calc(100dvh-48px))] flex-col max-md:h-full max-md:max-h-none">
                 <div className="flex items-center gap-3 pb-1 pl-5 pr-2 pt-4">
-                    <SubjectArt shape={isArtist ? 'round' : 'square'} name={target.title} src={target.cover?.replace('100x100', '200x200')} photo={target.photo} size={56} />
+                    <SubjectArt shape={isArtist ? 'round' : 'square'} name={target.title} src={coverAt(target.cover, 200)} photo={target.photo} size={56} />
                     <div className="min-w-0 flex-1">
                         <h2 id="add-to-list-title" className="text-xl font-semibold">리스트에 담기</h2>
                         <p className="truncate text-sm text-mb-text-2">{[target.title, target.sub].filter(Boolean).join(' · ')}</p>

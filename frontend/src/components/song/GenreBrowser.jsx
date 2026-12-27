@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useApiData } from '../../hooks/useApiData'
+import { coverAt } from '../../utils/coverUrl'
 import { artistSubjectPath } from '../../utils/reviewSubject'
 import { Button, CoverCard, CoverGrid, CoverGridSkeleton, EmptyState, ErrorNotice, SectionHeader, Skeleton } from '../ui'
 import { chipClass } from '../ui/chipClass'
@@ -33,7 +34,7 @@ function GenreSongs({ genre }) {
                         <CoverCard
                             key={song.id}
                             to={`/songs/${song.itunesTrackId || song.id}`}
-                            cover={song.imageUrl?.replace('100x100', '300x300')}
+                            cover={coverAt(song.imageUrl, 300)}
                             title={song.title}
                             artist={song.artist}
                             artistTo={artistSubjectPath(song.artist, song.itunesArtistId)}

@@ -4,6 +4,7 @@ import { ChevronRight, X } from 'lucide-react'
 import { addListenLater, removeListenLater } from '../../api/listens'
 import { useToast } from '../../context/toastState'
 import { usePagedList } from '../../hooks/usePagedList'
+import { coverAt } from '../../utils/coverUrl'
 import { targetPath, targetSub } from '../../utils/listenTarget'
 import { fadeItem, slideItems } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
@@ -108,7 +109,7 @@ export default function ListenLaterTab({ userId, mine = false, onRemoved, onRest
                         <li key={entryKey(target)} className="min-w-0">
                             <CoverCard
                                 to={targetPath(target)}
-                                cover={target.imageUrl?.replace('100x100', '300x300')}
+                                cover={coverAt(target.imageUrl, 300)}
                                 art={target.type === 'ARTIST'
                                     ? <SubjectArt shape="round" name={target.title} photo={target.artistImage} className="w-full" />
                                     : undefined}

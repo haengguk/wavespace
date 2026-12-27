@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { usePlayerProgress } from '../../context/playerState'
+import { coverAt } from '../../utils/coverUrl'
 import { previewTargetOf } from '../../utils/reviewPreview'
 import { reviewSubject } from '../../utils/reviewSubject'
 import PreviewButton from '../review/PreviewButton'
@@ -33,7 +34,7 @@ export default function MusicEmbed({ source, onRemove, size = 'default', backLab
 
     return (
         <div className={`group/embed relative flex items-center border border-mb-border bg-mb-surface ${styles.card} ${className}`}>
-            <CoverArt src={subject.cover?.replace('100x100', '200x200')} alt="" size={styles.cover} shadow="" className="!rounded-[7px]" />
+            <CoverArt src={coverAt(subject.cover, 200)} alt="" size={styles.cover} shadow="" className="!rounded-[7px]" />
             <div className="min-w-0 flex-1">
                 {subject.to && !onRemove ? (
                     <Link

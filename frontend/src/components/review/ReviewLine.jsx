@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/authState'
 import { useCardLink } from '../../hooks/useCardLink'
+import { coverAt } from '../../utils/coverUrl'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { formatRating, roundToHalf } from '../../utils/rating'
@@ -47,7 +48,7 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
         <SubjectArt
             shape={subject.imageShape}
             name={subject.title}
-            src={subject.cover?.replace('100x100', '300x300')}
+            src={coverAt(subject.cover, 300)}
             photo={subject.photo}
             className={ART_SIZE}
         />

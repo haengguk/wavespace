@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Avatar, RatingLine, SectionHeader, SubjectArt } from '../ui'
 import { useApiList } from '../../hooks/useApiList'
+import { coverAt } from '../../utils/coverUrl'
 import { SUBJECT_KIND_LABEL, reviewSubject, reviewTargetPath } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
 import { authorName } from '../../utils/userName'
@@ -38,7 +39,7 @@ function ReviewRow({ review, withCover }) {
         <li>
             <Link to={`/reviews/${review.id}`} className="flex gap-3 rounded-xl px-2 py-3 hover:bg-mb-surface-2 focus-visible:outline-offset-[-2px]">
                 {withCover
-                    ? <SubjectArt shape={subject.imageShape} name={subject.title} src={subject.cover?.replace('100x100', '200x200')} photo={subject.photo} size={48} />
+                    ? <SubjectArt shape={subject.imageShape} name={subject.title} src={coverAt(subject.cover, 200)} photo={subject.photo} size={48} />
                     : <Avatar name={authorName(review.username)} path={review.avatarPath} operator={review.operator} size={48} className="shrink-0" />}
                 <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2">

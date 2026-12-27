@@ -4,6 +4,7 @@ import { ChevronRight, Clock, Users, X } from 'lucide-react'
 import api from '../api/axios'
 import ShortcutNav from '../components/layout/ShortcutNav'
 import GenreBrowser from '../components/song/GenreBrowser'
+import { coverAt } from '../utils/coverUrl'
 import { genreLabel } from '../utils/genreLabel'
 import { artistSubjectPath } from '../utils/reviewSubject'
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from '../utils/recentSearches'
@@ -55,7 +56,7 @@ const toSearchTrack = (track) => {
         key: track.trackId,
         to: `/songs/${track.itunesTrackId || track.trackId}`,
         state: { track },
-        cover: track.artworkUrl100?.replace('100x100', '300x300'),
+        cover: coverAt(track.artworkUrl100, 300),
         title: track.trackName,
         artist: track.artistName,
         artistTo: artistSubjectPath(track.artistName, track.artistId),
@@ -71,7 +72,7 @@ const toSearchAlbum = (album) => {
     return {
         key: album.collectionId || album.itunesCollectionId,
         to: `/albums/${album.itunesCollectionId || album.collectionId}`,
-        cover: (album.artworkUrl100 || album.imageUrl)?.replace('100x100', '300x300'),
+        cover: coverAt(album.artworkUrl100 || album.imageUrl, 300),
         title: album.collectionName || album.title,
         artist: album.artistName || album.artist,
         artistTo: artistSubjectPath(album.artistName || album.artist, album.artistId),
@@ -87,7 +88,7 @@ function recentCard(item) {
         <CoverCard
             key={item.itunesId}
             to={isArtist ? artistSubjectPath(item.title, item.itunesId) : `/${item.type === 'ALBUM' ? 'albums' : 'songs'}/${item.itunesId}`}
-            cover={item.imageUrl?.replace('100x100', '300x300')}
+            cover={coverAt(item.imageUrl, 300)}
             art={isArtist ? <SubjectArt shape="round" name={item.title} photo={item.artistImage} className="w-full" /> : undefined}
             title={item.title}
             artist={item.artist}
@@ -102,7 +103,7 @@ const popularAlbumCard = (album) => (
     <CoverCard
         key={album.itunesCollectionId}
         to={`/albums/${album.itunesCollectionId}`}
-        cover={album.imageUrl?.replace('100x100', '300x300')}
+        cover={coverAt(album.imageUrl, 300)}
         title={album.title}
         artist={album.artist}
         artistTo={artistSubjectPath(album.artist)}

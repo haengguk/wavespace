@@ -4,6 +4,7 @@ import useLikeToggle from '../../hooks/useLikeToggle'
 import useMediaQuery, { BELOW_MD } from '../../hooks/useMediaQuery'
 import useRememberedCover, { NO_COVER } from '../../hooks/useRememberedCover'
 import { artistPhotoUrl, hasArtistMedia } from '../../utils/commons'
+import { coverAt } from '../../utils/coverUrl'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { reviewExcerpt } from '../../utils/reviewExcerpt'
@@ -35,7 +36,7 @@ function headlineClass(title, long) {
 function headCoverOf(review) {
     const subject = reviewSubject(review)
     if (subject.kind === 'ARTIST') return hasArtistMedia(review.artistImage) ? artistPhotoUrl(review.artistImage) : null
-    return subject.cover?.replace('100x100', '600x600')
+    return coverAt(subject.cover, 600)
 }
 
 // 크게 실을 리뷰를 정하는 동안의 자리. 이동 초점(RouteFocus)이 곧 바뀔 제목을 잡지 않도록 h1은 아직 두지 않음

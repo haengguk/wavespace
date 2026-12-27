@@ -59,6 +59,7 @@ import {
     Skeleton,
     LikeIcon,
 } from '../components/ui'
+import { coverAt } from '../utils/coverUrl'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { deleteQuickRating, undoQuickRating } from '../utils/quickRatingUndo'
@@ -799,7 +800,7 @@ export default function SongDetailPage() {
     // 저장된 곡은 itunesArtistId, iTunes 조회 결과는 artistId로 온다.
     const artistId = songInfo.itunesArtistId || songInfo.artistId
     const artistIdQuery = artistId ? `?id=${artistId}` : ''
-    const artworkUrl = songInfo.artworkUrl100 ? songInfo.artworkUrl100.replace('100x100', '600x600') : null
+    const artworkUrl = songInfo.artworkUrl100 ? coverAt(songInfo.artworkUrl100, 600) : null
     const writeLabel = !user ? '로그인하고 평가하기' : myReview ? '내 평가 수정' : '평가하기'
     const albumTracks = album.data?.tracks || []
     const currentTrack = albumTracks.find((track) => String(track.itunesTrackId) === String(listenTargetId))

@@ -184,7 +184,7 @@ describe('DigPage', () => {
         const start = await screen.findByRole('button', { name: '디깅 시작' })
         // 맨 앞 커버는 카드와 같은 크기 주소라 시작하면 카드 커버가 바로 뜸
         expect([...container.querySelectorAll('.mb-dig-fan img')].map((img) => img.getAttribute('src')))
-            .toEqual(['https://example.test/101/600x600bb.jpg', 'https://example.test/102/300x300bb.jpg'])
+            .toEqual(['https://example.test/101/600x600bb.webp', 'https://example.test/102/300x300bb.webp'])
         expect(screen.getByRole('radiogroup', { name: '디깅 방식' })).toBeInTheDocument()
         expect(screen.queryByRole('article')).toBeNull()
 

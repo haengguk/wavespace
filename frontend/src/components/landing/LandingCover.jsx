@@ -1,5 +1,5 @@
 import { Music } from 'lucide-react'
-import { coverAt } from './landingData'
+import { coverAt } from '../../utils/coverUrl'
 
 // 커버 공용 테두리. img에 바로 단 안쪽 링은 그림 아래에 깔려 안 보이므로 그림 위에 링 층을 따로 얹음.
 // 커버가 없는 곡은 빈 회색 칸이 깨진 그림처럼 보이지 않도록 음표. priority는 첫 화면 가장 큰 그림(LCP)에만

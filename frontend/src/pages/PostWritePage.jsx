@@ -11,6 +11,7 @@ import { BackButton, Button, ErrorNotice, SubmitButton, Tooltip } from '../compo
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery from '../hooks/useMediaQuery'
 import useUnsavedGuard from '../hooks/useUnsavedGuard'
+import { coverAt } from '../utils/coverUrl'
 import { kick } from '../utils/kick'
 import { logError } from '../utils/logError'
 import { MOD_KEY } from '../utils/platform'
@@ -176,7 +177,7 @@ export default function PostWritePage() {
                             key={songKey}
                             title={song.title}
                             artist={song.artist}
-                            imageUrl={song.imageUrl?.replace('100x100', '200x200')}
+                            imageUrl={coverAt(song.imageUrl, 200)}
                             className={`mb-8 cursor-default ${songKey > 0 ? 'mb-attach-in' : ''}`}
                             action={(
                                 <Tooltip label="빼기">

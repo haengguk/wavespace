@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { CoverArt } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 
 const COVER_SLOTS = 4
 // 80px 안팎의 작은 칸이라 리스트 줄의 커버 띠(CoverFan)와 같은 썸네일 모서리·그림자
@@ -20,7 +21,7 @@ export default function ListCard({ list, owner }) {
             <div className="grid grid-cols-4 gap-1" aria-hidden="true">
                 {covers.map((cover, index) => (
                     cover
-                        ? <CoverArt key={index} src={cover.replace('100x100', '200x200')} alt="" shadow={THUMB_SHADOW} className="w-full !rounded-md" />
+                        ? <CoverArt key={index} src={coverAt(cover, 200)} alt="" shadow={THUMB_SHADOW} className="w-full !rounded-md" />
                         : <div key={index} className="aspect-square rounded-md bg-mb-surface-2" />
                 ))}
             </div>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../../api/axios'
 import { useToast } from '../../context/toastState'
 import useMediaQuery from '../../hooks/useMediaQuery'
+import { coverAt } from '../../utils/coverUrl'
 import { logError } from '../../utils/logError'
 import { songPayload } from '../../utils/musicReview'
 import { deleteQuickRating, undoQuickRating } from '../../utils/quickRatingUndo'
@@ -19,7 +20,7 @@ import useRateQueue from './useRateQueue'
 // 리뷰를 쓸 때만 필요해 홈 진입 묶음에서 분리
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
-const cover = (song, size) => song.imageUrl?.replace('100x100', `${size}x${size}`)
+const cover = (song, size) => coverAt(song.imageUrl, size)
 
 function SongRow({ song, line, strong = false, quiet = false, preview }) {
     const songPath = `/songs/${song.trackId}`

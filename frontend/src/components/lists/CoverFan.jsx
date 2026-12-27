@@ -1,4 +1,5 @@
 import { Music } from 'lucide-react'
+import { coverAt } from '../../utils/coverUrl'
 
 // 휴대폰은 다섯 장이 줄 폭을 채우는 격자, md부터 네 장을 바짝 겹친 최대 132px 띠(.mb-fan)
 const FAN = 'mb-fan [--fan-size:72px] [--fan-step:20px] [&>*:nth-child(n+6)]:hidden md:[&>*:nth-child(n+5)]:hidden'
@@ -20,7 +21,7 @@ export default function CoverFan({ covers = [] }) {
             {covers.map((cover, index) => (
                 <img
                     key={`${cover}-${index}`}
-                    src={cover.replace('100x100', '200x200')}
+                    src={coverAt(cover, 200)}
                     alt=""
                     loading="lazy"
                     decoding="async"

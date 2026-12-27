@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import PreviewButton from '../review/PreviewButton'
 import { SubjectArt } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 import { TYPE_LABEL, itemPath, previewTargetOfItem } from './listItemUtils'
 
 const rowSub = (item) => [item.artist, TYPE_LABEL[item.type], item.releaseYear].filter(Boolean).join(' · ')
@@ -23,7 +24,7 @@ export function ItemGrid({ items, numbered = false, preview = false }) {
                                     shape={item.type === 'ARTIST' ? 'round' : 'square'}
                                     name={item.title}
                                     photo={item.artistImage}
-                                    src={item.imageUrl?.replace('100x100', '300x300')}
+                                    src={coverAt(item.imageUrl, 300)}
                                     className="w-full"
                                 />
                                 {numbered && (
@@ -77,7 +78,7 @@ export function ItemRows({ items, numbered = false }) {
                         shape={item.type === 'ARTIST' ? 'round' : 'square'}
                         name={item.title}
                         photo={item.artistImage}
-                        src={item.imageUrl?.replace('100x100', '200x200')}
+                        src={coverAt(item.imageUrl, 200)}
                         size={64}
                     />
                     <div className="min-w-0 flex-1 self-center">

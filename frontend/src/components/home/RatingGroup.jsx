@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCursorList } from '../../hooks/useCursorList'
 import { useListSnapshot } from '../../hooks/useListSnapshot'
 import useMediaQuery, { BELOW_SM } from '../../hooks/useMediaQuery'
+import { coverAt } from '../../utils/coverUrl'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { formatRating, roundToHalf } from '../../utils/rating'
@@ -204,7 +205,7 @@ export default function RatingGroup({ item, now }) {
                                 key={activityId}
                                 shape={subject.imageShape}
                                 name={subject.title}
-                                src={subject.cover?.replace('100x100', '200x200')}
+                                src={coverAt(subject.cover, 200)}
                                 photo={subject.photo}
                                 shadow="shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                                 className="w-full"

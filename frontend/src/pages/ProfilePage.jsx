@@ -23,6 +23,7 @@ import { CoverTabSkeleton, ProfileBodySkeleton, RowTabSkeleton } from '../compon
 import useProfilePicks from '../components/profile/useProfilePicks'
 import useProfileTab from '../components/profile/useProfileTab'
 import { Button, CoverAction, CoverCard, EmptyState, ErrorNotice, Tabs, tabPanelProps } from '../components/ui'
+import { coverAt } from '../utils/coverUrl'
 import { fadeItem, slideItems } from '../utils/listMotion'
 import { logError } from '../utils/logError'
 import { isOperator } from '../utils/userName'
@@ -58,7 +59,7 @@ function LikedSongs({ items, removingId, onRemove, gridRef }) {
                 <li key={song.id} className="min-w-0">
                     <CoverCard
                         to={`/songs/${song.itunesTrackId || song.id}`}
-                        cover={song.imageUrl?.replace('100x100', '300x300')}
+                        cover={coverAt(song.imageUrl, 300)}
                         title={song.title}
                         artist={song.artist}
                         averageRating={song.averageRating}

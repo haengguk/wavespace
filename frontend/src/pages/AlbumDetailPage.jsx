@@ -14,6 +14,7 @@ import { usePagedList } from '../hooks/usePagedList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useMediaQuery, { BELOW_LG } from '../hooks/useMediaQuery'
 import useResumeRating from '../hooks/useResumeRating'
+import { coverAt } from '../utils/coverUrl'
 import { LIKE_FAILED } from '../utils/likes'
 import { closeRow } from '../utils/listMotion'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
@@ -103,7 +104,7 @@ function OtherAlbums({ artist, albums, className = '' }) {
                         <CoverCard
                             key={album.collectionId}
                             to={`/albums/${album.collectionId}`}
-                            cover={album.artworkUrl100?.replace('100x100', '300x300')}
+                            cover={coverAt(album.artworkUrl100, 300)}
                             title={title}
                             meta={[kind || '앨범', year].filter(Boolean).join(' · ')}
                         />
@@ -424,9 +425,9 @@ export default function AlbumDetailPage() {
 
     const writeLabel = !user ? '로그인하고 평가하기' : myReview ? '내 평가 수정' : '평가하기'
     const unavailable = Boolean(data.catalogStatus) && data.catalogStatus !== 'ACTIVE'
-    const cover = data.imageUrl?.replace('100x100', '300x300')
+    const cover = coverAt(data.imageUrl, 300)
     // 머리 커버는 340px라 고해상도 화면에서 흐리지 않도록 600px
-    const headCover = data.imageUrl?.replace('100x100', '600x600')
+    const headCover = coverAt(data.imageUrl, 600)
     // 내 평가를 확인하기 전에는 바로 별점·평가하기를 잠가 기존 평가를 모른 채 새로 만들지 않게 함
     const statusPending = Boolean(user) && !status.data && status.state === 'loading'
     const artistPath = `/artists/${encodeURIComponent(data.artist)}${data.itunesArtistId ? `?id=${data.itunesArtistId}` : ''}`

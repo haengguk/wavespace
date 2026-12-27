@@ -1,4 +1,5 @@
 import { Star } from 'lucide-react'
+import { coverAt } from '../../utils/coverUrl'
 import { formatAverage, formatRating } from '../../utils/rating'
 import { Avatar } from '../ui'
 
@@ -13,10 +14,8 @@ const ARC_SLOTS = [0, -1, 1, -2, 2]
 const PREVIEW = 'min-w-0 lg:flex lg:flex-1 lg:flex-col'
 const ROW = 'flex flex-row-reverse items-center justify-end gap-4 lg:flex-1 lg:flex-col lg:items-stretch lg:justify-start'
 
-const sized = (url, size) => url.replace('100x100', `${size}x${size}`)
-
 // 스테이지에서 가장 크게 보이는 커버는 화면 폭의 20%쯤. 좁은 화면은 44~48px
-const artProps = (url) => ({ src: sized(url, 300), srcSet: `${sized(url, 300)} 300w, ${sized(url, 600)} 600w`, sizes: '(min-width: 1024px) 20vw, 48px' })
+const artProps = (url) => ({ src: coverAt(url, 300), srcSet: `${coverAt(url, 300)} 300w, ${coverAt(url, 600)} 600w`, sizes: '(min-width: 1024px) 20vw, 48px' })
 
 // 스테이지 글과 미리보기. 1024px부터 글은 로고 바로 아래에서 시작해 단계가 바뀌어도 제목 자리가 같고, 커버가 나머지를 채움.
 // 좁으면 위아래, 640px부터 좌우.

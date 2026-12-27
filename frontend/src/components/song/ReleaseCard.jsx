@@ -1,3 +1,4 @@
+import { coverAt } from '../../utils/coverUrl'
 import { artistSubjectPath } from '../../utils/reviewSubject'
 import { formatReleaseDay, recordTypeLabel, releaseTitle } from '../../utils/release'
 import { CoverCard } from '../ui'
@@ -32,7 +33,7 @@ export default function ReleaseCard({ item }) {
     return (
         <CoverCard
             to={`/albums/${item.itunesCollectionId}`}
-            cover={item.imageUrl?.replace('100x100', '300x300')}
+            cover={coverAt(item.imageUrl, 300)}
             title={releaseTitle(item.title)}
             artist={item.artist}
             artistTo={artistSubjectPath(item.artist)}

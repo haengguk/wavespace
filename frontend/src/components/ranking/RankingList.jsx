@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import useNearViewport from '../../hooks/useNearViewport'
 import useSongListPreviews, { PREVIEW_CHUNK } from '../../hooks/useSongListPreviews'
+import { coverAt } from '../../utils/coverUrl'
 import { genreLabel } from '../../utils/genreLabel'
 import { formatAverage } from '../../utils/rating'
 import { releaseTitle } from '../../utils/release'
@@ -112,7 +113,7 @@ function RankingRow({ item, preview, missing }) {
                 <SubjectArt
                     shape={isArtist ? 'round' : 'square'}
                     name={item.title}
-                    src={item.imageUrl?.replace('100x100', '200x200')}
+                    src={coverAt(item.imageUrl, 200)}
                     photo={item.artistImage}
                     size={top ? 64 : 52}
                 />

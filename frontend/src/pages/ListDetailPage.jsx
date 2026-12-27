@@ -31,6 +31,7 @@ import {
     UserLink,
 } from '../components/ui'
 import { artistPhotoUrl } from '../utils/commons'
+import { coverAt } from '../utils/coverUrl'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { formatDate } from '../utils/formatDate'
 import { LIKE_FAILED } from '../utils/likes'
@@ -302,7 +303,7 @@ function ListDetailView({ listId }) {
     const bannerUrl = mediaUrl(list.bannerPath)
     const thumbs = Array.from(new Set(
         items
-            .map((item) => (item.type === 'ARTIST' ? artistPhotoUrl(item.artistImage) : item.imageUrl?.replace('100x100', '300x300')))
+            .map((item) => (item.type === 'ARTIST' ? artistPhotoUrl(item.artistImage) : coverAt(item.imageUrl, 300)))
             .filter(Boolean),
     ))
 
