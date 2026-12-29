@@ -44,9 +44,6 @@ export const PREVIEWS_URL = `/api/music/previews/songs?ids=${SONG_IDS}`
 export const RATINGS_URL = `/api/music/ratings?trackIds=${SONG_IDS}`
 export const CONCERTS_URL = '/api/concerts?size=1'
 
-// iTunes 커버 주소의 크기 부분만 교체(100x100bb → 300x300bb)
-export const coverAt = (url, px) => (url ? url.replace(/\d+x\d+bb\./, `${px}x${px}bb.`) : null)
-
 export const subjectLine = (track) => (track ? `${track.artist} · ${track.title}` : '')
 
 export const toQueueItem = (track) => ({

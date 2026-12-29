@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Avatar, OperatorBadge, SubjectArt } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 
@@ -66,7 +67,7 @@ export default function NotificationRow({ item, now }) {
                 <SubjectArt
                     shape={item.target.targetType === 'ARTIST' ? 'round' : 'square'}
                     name={item.target.title}
-                    src={item.target.imageUrl?.replace('100x100', '200x200')}
+                    src={coverAt(item.target.imageUrl, 200)}
                     size={48}
                 />
             )}

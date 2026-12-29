@@ -36,6 +36,9 @@
     --mb-amber-edge: #b57600;
     --mb-star: var(--mb-amber);
     --mb-star-edge: var(--mb-amber-edge);
+    /* 누른 좋아요 전용. 흰 바탕·회색 타일·hover 면에서 모두 4.5:1 이상 */
+    --mb-rose: #d91843;
+    --mb-like: var(--mb-rose);
     --mb-danger: #c62828;
 
     /* 관리자 데이터 시각화 전용(DESIGN.md 두 번째 강조색 금지의 예외). 버튼·링크·글자에는 쓰지 않음.
@@ -1683,6 +1686,7 @@ dialog.mb-dialog[open].mb-dialog-closing::backdrop {
   --mb-input-border: var(--mb-input-line);
   --mb-star: var(--mb-amber);
   --mb-star-edge: var(--mb-amber-edge);
+  --mb-like: var(--mb-rose);
 }
 .mb-paper,
 .mb-dig-card,

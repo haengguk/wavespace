@@ -4,6 +4,7 @@ import { useAuth } from '../../context/authState'
 import { readDigResume } from '../dig/digResume'
 import { weeklyCountLine } from '../dig/weeklyDig'
 import { Button, CoverArt } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 
 // 맨 앞 커버(다음 곡) 뒤에 부채꼴로 비치는 두 장. 가까운 쪽부터
 const FAN_BACK = [
@@ -59,20 +60,18 @@ function digView({ state, data }, next, left) {
     }
 }
 
-const sizedCover = (url, size) => url?.replace('100x100', `${size}x${size}`)
-
 function CoverFan({ songs, size = 400 }) {
     return (
         <div aria-hidden="true" className="relative aspect-square w-full">
             {songs.slice(1, 3).map((song, index) => (
                 <CoverArt
                     key={song.itunesTrackId}
-                    src={sizedCover(song.imageUrl, size)}
+                    src={coverAt(song.imageUrl, size)}
                     shadow=""
                     className={`absolute inset-0 w-full ${FAN_BACK[index]}`}
                 />
             )).reverse()}
-            <CoverArt src={sizedCover(songs[0].imageUrl, size)} priority shadow="mb-cover-lift-head" className="absolute inset-0 w-full" />
+            <CoverArt src={coverAt(songs[0].imageUrl, size)} priority shadow="mb-cover-lift-head" className="absolute inset-0 w-full" />
         </div>
     )
 }

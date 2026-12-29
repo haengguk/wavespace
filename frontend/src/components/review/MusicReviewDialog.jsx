@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import api from '../../api/axios'
 import { useToast } from '../../context/toastState'
+import { coverAt } from '../../utils/coverUrl'
 import { logError } from '../../utils/logError'
 import { songPayload, yearOf } from '../../utils/musicReview'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -59,7 +60,7 @@ export default function MusicReviewDialog({ picked, onBack, onSaved, onClose }) 
             key={picked.key}
             title={myReview ? '평가 수정' : '평가 남기기'}
             target={{
-                cover: picked.cover?.replace('100x100', '300x300'),
+                cover: coverAt(picked.cover, 300),
                 title: picked.title,
                 sub: [artist, isAlbum ? '앨범' : '곡', year].filter(Boolean).join(' · '),
             }}

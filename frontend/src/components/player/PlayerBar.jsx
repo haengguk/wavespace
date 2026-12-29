@@ -5,6 +5,7 @@ import api from '../../api/axios'
 import { useAuth } from '../../context/authState'
 import { usePlayerProgress } from '../../context/playerState'
 import { useToast } from '../../context/toastState'
+import { coverAt } from '../../utils/coverUrl'
 import { logError } from '../../utils/logError'
 import { ratingSongIdOf } from '../../utils/musicReview'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -484,7 +485,7 @@ export default function PlayerBar({
                     {/* 낮은 화면은 목록 칸에 남는 높이가 없어 시트 전체를 스크롤 */}
                     <div className="flex max-h-[85dvh] flex-col [@media(max-height:500px)]:max-h-none">
                         <div className="flex items-start gap-3 px-5 pb-3 pt-4">
-                            <CoverArt src={item.cover?.replace('100x100', '300x300')} alt="" size={68} className="shrink-0" />
+                            <CoverArt src={coverAt(item.cover, 300)} alt="" size={68} className="shrink-0" />
                             <div className="min-w-0 flex-1">
                                 <Link
                                     id="player-sheet-title"
@@ -608,7 +609,7 @@ export default function PlayerBar({
                         target={{
                             title: rateModal.item.title,
                             sub: [rateModal.item.artist, '곡'].filter(Boolean).join(' · '),
-                            cover: rateModal.item.cover?.replace('100x100', '300x300'),
+                            cover: coverAt(rateModal.item.cover, 300),
                         }}
                         onSubmit={submitPlayerReview}
                         onClose={() => {

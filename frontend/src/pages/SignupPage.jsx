@@ -35,7 +35,7 @@ const RULES_VISIBLE = { hintVisible: true }
 // 로그인 아이디는 확인 API가 없어 제출 뒤 409로만 알 수 있으므로, 서버 문구로 어느 칸인지 가려 그 칸에 붙임
 const CONFLICT_FIELDS = {
     '이미 사용 중인 아이디입니다.': 'loginId',
-    '이미 사용 중인 사용자 이름입니다.': 'username',
+    '이미 사용 중인 닉네임입니다.': 'username',
 }
 
 export default function SignupPage() {

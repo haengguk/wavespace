@@ -9,6 +9,7 @@ import { loadCoverTone } from '../../hooks/useCoverTone'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import usePreviewPrefetch from '../../hooks/usePreviewPrefetch'
 import { useToast } from '../../context/toastState'
+import { coverAt } from '../../utils/coverUrl'
 import { withAndParticle, withObjectParticle } from '../../utils/korean'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -729,7 +730,7 @@ export default function DigSession({ genres = null, onCardChange, weekly = false
                         target={{
                             title: rateCard.song.title,
                             sub: [rateCard.song.artist, '곡'].filter(Boolean).join(' · '),
-                            cover: rateCard.song.imageUrl?.replace('100x100', '300x300'),
+                            cover: coverAt(rateCard.song.imageUrl, 300),
                         }}
                         onSubmit={submitRating}
                         onClose={closeRating}

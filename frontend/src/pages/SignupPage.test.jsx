@@ -6,7 +6,7 @@ import SignupPage from './SignupPage'
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
-const TAKEN = '이미 사용 중인 사용자 이름입니다.'
+const TAKEN = '이미 사용 중인 닉네임입니다.'
 const AGREEMENTS_ERROR = '필수 약관에 모두 동의해 주세요.'
 
 // 사용 가능 확인은 taken에 든 이름만 쓸 수 없다고 답함. 소셜 제공자 목록은 비워 둠
@@ -27,7 +27,7 @@ function mockGets(taken = []) {
 async function fill(events, { loginId = 'wave_fan', username = '파도타기', password = 'secret-pass', email = 'fan@mail.test' } = {}) {
     await events.type(screen.getByLabelText('아이디'), loginId)
     await events.type(screen.getByLabelText('비밀번호'), password)
-    await events.type(screen.getByLabelText('사용자 이름'), username)
+    await events.type(screen.getByLabelText('닉네임'), username)
     await events.type(screen.getByLabelText('이메일'), email)
     await events.click(screen.getByLabelText('모두 동의'))
 }
@@ -50,7 +50,7 @@ describe('SignupPage', () => {
         views.forEach((link) => expect(link).toHaveClass('h-11', 'min-w-11', 'justify-center'))
     })
 
-    it('아이디와 사용자 이름을 따로 보내고 같은 아이디로 로그인해 이메일 인증 대기 화면으로 감', async () => {
+    it('아이디와 닉네임을 따로 보내고 같은 아이디로 로그인해 이메일 인증 대기 화면으로 감', async () => {
         const auth = {
             accessToken: 'token',
             expiresIn: 900,
@@ -62,7 +62,7 @@ describe('SignupPage', () => {
         // 대문자는 소문자로 받아 줌
         await fill(events, { loginId: 'Wave_Fan' })
         expect(screen.getByLabelText('아이디')).toHaveValue('wave_fan')
-        expect(await screen.findByText('사용할 수 있는 이름입니다.')).toBeInTheDocument()
+        expect(await screen.findByText('사용할 수 있는 닉네임입니다.')).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '회원가입' }))
 
         await vi.waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/auth/signup', expect.objectContaining({
@@ -91,12 +91,12 @@ describe('SignupPage', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it('쓸 수 없는 사용자 이름은 입력칸 아래에 알리고 제출하지 않음', async () => {
+    it('쓸 수 없는 닉네임은 입력칸 아래에 알리고 제출하지 않음', async () => {
         mockGets(['파도타기'])
         const { events } = renderWithProviders(<SignupPage />, { route: '/signup' })
 
         await fill(events)
-        const field = screen.getByLabelText('사용자 이름')
+        const field = screen.getByLabelText('닉네임')
         await vi.waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'))
         expect(screen.getByText(TAKEN)).toBeInTheDocument()
         await events.click(screen.getByRole('button', { name: '회원가입' }))
@@ -121,7 +121,7 @@ describe('SignupPage', () => {
         const fields = {
             '아이디': [/4~30자의 영문 소문자/, '아이디를 입력해 주세요.'],
             '비밀번호': [/8~72자로 입력해 주세요/, '비밀번호를 입력해 주세요.'],
-            '사용자 이름': [/2~20자의 한글/, '사용자 이름을 입력해 주세요.'],
+            '닉네임': [/2~20자의 한글/, '닉네임을 입력해 주세요.'],
             '이메일': [/인증 메일을 보내 드립니다/, '이메일을 입력해 주세요.'],
         }
         // 오류가 없을 때는 안내만 가리킴

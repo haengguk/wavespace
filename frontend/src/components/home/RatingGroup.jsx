@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCursorList } from '../../hooks/useCursorList'
 import { useListSnapshot } from '../../hooks/useListSnapshot'
 import useMediaQuery, { BELOW_SM } from '../../hooks/useMediaQuery'
+import { coverAt } from '../../utils/coverUrl'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { formatRating, roundToHalf } from '../../utils/rating'
@@ -170,7 +171,7 @@ export default function RatingGroup({ item, now }) {
         <article ref={articleRef} className="scroll-mt-20 pb-3 pt-6">
             {/* 한 문장이라 이름을 자르지 않고, 길면 어절 단위로 줄바꿈 */}
             <div className="flex items-start gap-2">
-                <UserLink decorative userId={actor.id} username={actor.username} className="flex shrink-0 rounded-full">
+                <UserLink decorative userId={actor.id} username={actor.username} className="shrink-0 rounded-full">
                     <Avatar name={name} path={actor.avatarPath} operator={actor.operator} size={28} />
                 </UserLink>
                 <p className="min-w-0 flex-1 break-keep py-1 text-sm text-mb-text-2 [overflow-wrap:anywhere]">
@@ -204,7 +205,7 @@ export default function RatingGroup({ item, now }) {
                                 key={activityId}
                                 shape={subject.imageShape}
                                 name={subject.title}
-                                src={subject.cover?.replace('100x100', '200x200')}
+                                src={coverAt(subject.cover, 200)}
                                 photo={subject.photo}
                                 shadow="shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                                 className="w-full"

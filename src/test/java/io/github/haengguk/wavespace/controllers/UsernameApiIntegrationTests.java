@@ -35,8 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @PostgreSqlIntegrationTest
 class UsernameApiIntegrationTests {
 
-    private static final String RESERVED_MESSAGE = "사용할 수 없는 사용자 이름입니다.";
-    private static final String TAKEN_MESSAGE = "이미 사용 중인 사용자 이름입니다.";
+    private static final String RESERVED_MESSAGE = "사용할 수 없는 닉네임입니다.";
+    private static final String TAKEN_MESSAGE = "이미 사용 중인 닉네임입니다.";
 
     @Autowired
     private MockMvc mockMvc;
@@ -96,7 +96,7 @@ class UsernameApiIntegrationTests {
         changeUsername(session, uniqueUsername("first")).andExpect(status().isOk());
         changeUsername(session, uniqueUsername("second"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("사용자 이름은 14일에 한 번만 바꿀 수 있습니다."));
+                .andExpect(jsonPath("$.message").value("닉네임은 14일에 한 번만 바꿀 수 있습니다."));
 
         jdbcTemplate.update("UPDATE users SET username_changed_at = ? WHERE id = ?",
                 LocalDateTime.now(clock).minusDays(14).minusMinutes(1), userId);
@@ -112,7 +112,7 @@ class UsernameApiIntegrationTests {
 
         changeUsername(session, session.username())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("지금 쓰고 있는 사용자 이름입니다."));
+                .andExpect(jsonPath("$.message").value("지금 쓰고 있는 닉네임입니다."));
         String upper = session.username().toUpperCase(Locale.ROOT);
         changeUsername(session, upper)
                 .andExpect(status().isOk())
@@ -135,7 +135,7 @@ class UsernameApiIntegrationTests {
         }
         changeUsername(session, "with space")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", startsWith("사용자 이름은 2~20자")));
+                .andExpect(jsonPath("$.message", startsWith("닉네임은 2~20자")));
         // 실패한 시도는 변경 간격에 들어가지 않음
         me(session).andExpect(jsonPath("$.usernameChangeableAt").value(nullValue()));
     }
@@ -173,7 +173,7 @@ class UsernameApiIntegrationTests {
         availability(null, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reason").value("INVALID"));
-        // 사용자 이름과 다른 로그인 아이디는 확인 대상이 아님
+        // 닉네임과 다른 로그인 아이디는 확인 대상이 아님
         availability(hiddenLoginId, null).andExpect(jsonPath("$.available").value(true));
 
         // 로그인했으면 본인 이름은 대소문자가 달라도 사용 가능

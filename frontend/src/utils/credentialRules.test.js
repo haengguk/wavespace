@@ -30,13 +30,13 @@ describe('validateUsername', () => {
     })
 
     it('빈 값은 입력 안내', () => {
-        expect(validateUsername('')).toBe('사용자 이름을 입력해 주세요.')
+        expect(validateUsername('')).toBe('닉네임을 입력해 주세요.')
     })
 
     it('안내가 늘 보이는 칸이라 규칙을 되풀이하지 않고 어긋난 점만 알림', () => {
-        expect(validateUsername('a')).toBe('사용자 이름을 2자 이상 입력해 주세요.')
-        expect(validateUsername('a'.repeat(21))).toBe('사용자 이름은 20자까지 사용할 수 있습니다.')
-        expect(validateUsername('wave space')).toBe('사용자 이름에 쓸 수 없는 문자나 공백이 있습니다.')
+        expect(validateUsername('a')).toBe('닉네임을 2자 이상 입력해 주세요.')
+        expect(validateUsername('a'.repeat(21))).toBe('닉네임은 20자까지 사용할 수 있습니다.')
+        expect(validateUsername('wave space')).toBe('닉네임에 쓸 수 없는 문자나 공백이 있습니다.')
     })
 })
 

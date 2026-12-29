@@ -4,6 +4,7 @@ import { useAuth } from '../../context/authState'
 import { useToast } from '../../context/toastState'
 import useLikeToggle from '../../hooks/useLikeToggle'
 import { rememberChange } from '../../hooks/useListSnapshot'
+import { coverAt } from '../../utils/coverUrl'
 import { closeRow } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
@@ -110,7 +111,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
                         target={{
                             title: subject.title,
                             sub: subject.sub,
-                            cover: subject.cover?.replace('100x100', '300x300'),
+                            cover: coverAt(subject.cover, 300),
                             photo: subject.photo,
                             shape: subject.imageShape,
                         }}

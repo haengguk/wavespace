@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react'
 import api from '../../api/axios'
 import { useToast } from '../../context/toastState'
+import { coverAt } from '../../utils/coverUrl'
 import { targetSub } from '../../utils/listenTarget'
 import { logError } from '../../utils/logError'
 import { ActionSheet, Button, CoverArt, ErrorNotice, SectionHeader, Skeleton } from '../ui'
@@ -24,7 +25,7 @@ const pickPath = (pick) => (pick.type === 'ALBUM' ? `/albums/${pick.itunesId}` :
 function PickCover({ pick, slot, onMobileEdit }) {
     const cover = (
         <div className="mb-cover-lift relative">
-            <CoverArt src={pick.imageUrl?.replace('100x100', '300x300')} alt="" className="w-full" />
+            <CoverArt src={coverAt(pick.imageUrl, 300)} alt="" className="w-full" />
             {onMobileEdit && (
                 <span aria-hidden="true" className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white sm:hidden">
                     <Pencil className="h-4 w-4" />
@@ -308,7 +309,7 @@ export default function ProfilePicks({ picks, editable = false }) {
                 <ActionSheet
                     title={sheetPick.title}
                     sub={targetSub(sheetPick)}
-                    cover={sheetPick.imageUrl?.replace('100x100', '200x200')}
+                    cover={coverAt(sheetPick.imageUrl, 200)}
                     items={sheetActions}
                     onClose={() => setSheetIndex(null)}
                 />

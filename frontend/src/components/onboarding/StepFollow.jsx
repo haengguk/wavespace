@@ -3,6 +3,7 @@ import { House, MessageSquareText, Star } from 'lucide-react'
 import FollowButton from '../follow/FollowButton'
 import { suggestionReason } from '../follow/suggestionReason'
 import { Avatar, Button, CoverArt, ErrorNotice, Skeleton, UserLink } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 
 export const SUGGESTION_COUNT = 6
 
@@ -30,7 +31,7 @@ function PersonCard({ person, followed, onFollowChange }) {
                     <ul className="flex w-full gap-2" aria-label={`${person.username}님이 최근 평가한 곡`}>
                         {songs.map((song) => (
                             <li key={song.songId} title={song.title} className="min-w-0 flex-1 max-w-[var(--cover)]">
-                                <CoverArt src={song.imageUrl?.replace('100x100', '300x300')} alt={song.title} shadow="" className="w-full" />
+                                <CoverArt src={coverAt(song.imageUrl, 300)} alt={song.title} shadow="" className="w-full" />
                             </li>
                         ))}
                     </ul>

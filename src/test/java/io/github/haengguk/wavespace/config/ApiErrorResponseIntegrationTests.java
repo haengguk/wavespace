@@ -62,7 +62,7 @@ class ApiErrorResponseIntegrationTests {
                         .content(signupBody("")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
-                .andExpect(jsonPath("$.message").value("사용자 이름은 필수 입력 값입니다."));
+                .andExpect(jsonPath("$.message").value("닉네임은 필수 입력 값입니다."));
     }
 
     @Test

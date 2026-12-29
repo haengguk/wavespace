@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Music } from 'lucide-react'
+import { coverAt } from '../../utils/coverUrl'
 import { mediaUrl } from '../../utils/media'
 
 const COVER_COUNT = 4
@@ -33,7 +34,7 @@ export default function ListThumb({ bannerPath, covers = [] }) {
             ) : covers.slice(0, COVER_COUNT).map((cover, index, shown) => (
                 <img
                     key={`${cover}-${index}`}
-                    src={cover.replace('100x100', '200x200')}
+                    src={coverAt(cover, 200)}
                     alt=""
                     loading="lazy"
                     decoding="async"

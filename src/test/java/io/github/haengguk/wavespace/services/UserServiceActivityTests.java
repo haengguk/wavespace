@@ -277,7 +277,7 @@ class UserServiceActivityTests {
         assertThatThrownBy(() -> userService.signup(request))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONFLICT)
-                .hasMessageContaining("이미 사용 중인 사용자 이름");
+                .hasMessageContaining("이미 사용 중인 닉네임");
 
         verify(userRepository).existsByLoginIdLower("fresh_login");
         verify(userRepository, never()).saveAndFlush(any(User.class));

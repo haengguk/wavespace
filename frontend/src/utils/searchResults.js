@@ -26,6 +26,7 @@ const fromItunes = (track) => {
         title: track.trackName,
         artist: track.artistName,
         artistId: track.artistId ?? null,
+        previewUrl: track.previewUrl ?? null,
         raw: track,
     }
 }
@@ -100,15 +101,18 @@ export function titleAndArtistFirst(query, songs, read = (song) => song) {
 }
 
 // 서비스에서 리뷰를 받은 곡은 제목이 맞으면 맨 앞. 나머지 서비스 곡은 제목에 검색어가 들어 있을 뿐이라
-// iTunes에도 나온 곡이면 그 자리에, 아니면 맨 뒤에 둠. 같은 ID이거나 제목·아티스트가 같으면 서비스 곡만 남김
+// iTunes에도 나온 곡이면 그 자리에, 아니면 맨 뒤에 둠. 같은 ID이거나 제목·아티스트가 같으면 서비스 곡만 남김.
+// 서비스 곡 응답에는 미리듣기 주소가 없어 빠지는 iTunes 곡의 것을 물려받음. iTunes에 없던 곡은 undefined(아직 모름)
 export function mergeSongs(query, internal, itunes) {
-    const own = dedupeSongs(internal.map(fromInternal))
-    const reviewed = own.filter((song) => song.reviewCount > 0 && titleHas(song.title, query))
-    const rest = own.filter((song) => !reviewed.includes(song))
     const keyOf = (song) => songKey(song.title, song.artist)
     const same = (a, b) => (a.itunesId !== null && a.itunesId === b.itunesId) || (keyOf(a) !== null && keyOf(a) === keyOf(b))
+    const tracks = itunes.map(fromItunes)
+    const own = dedupeSongs(internal.map(fromInternal))
+        .map((song) => ({ ...song, previewUrl: tracks.find((track) => same(track, song))?.previewUrl }))
+    const reviewed = own.filter((song) => song.reviewCount > 0 && titleHas(song.title, query))
+    const rest = own.filter((song) => !reviewed.includes(song))
     const placed = new Set()
-    const found = itunes.map(fromItunes).flatMap((song) => {
+    const found = tracks.flatMap((song) => {
         if (reviewed.some((item) => same(item, song))) return []
         const mine = rest.find((item) => same(item, song))
         if (!mine) return [song]

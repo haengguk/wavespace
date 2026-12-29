@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import useSongListPreviews from '../../hooks/useSongListPreviews'
+import { coverAt } from '../../utils/coverUrl'
 import { genreLabel } from '../../utils/genreLabel'
 import { artistSubjectPath } from '../../utils/reviewSubject'
 import { CoverCard, CoverPlay, ErrorNotice, SectionHeader, Shelf, ShelfSkeleton, Skeleton } from '../ui'
@@ -27,7 +28,7 @@ export default function PopularSongs({ popular, className = '' }) {
                             <CoverCard
                                 key={song.itunesTrackId}
                                 to={`/songs/${song.itunesTrackId}`}
-                                cover={song.imageUrl?.replace('100x100', '400x400')}
+                                cover={coverAt(song.imageUrl, 400)}
                                 title={song.title}
                                 artist={song.artist}
                                 artistTo={artistSubjectPath(song.artist, song.itunesArtistId)}

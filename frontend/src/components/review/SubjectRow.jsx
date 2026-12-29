@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { coverAt } from '../../utils/coverUrl'
 import { previewTargetOf } from '../../utils/reviewPreview'
 import { SubjectArt, SubjectSubline } from '../ui'
 import PreviewButton from './PreviewButton'
@@ -19,7 +20,7 @@ export default function SubjectRow({ source, subject, rating, className = '' }) 
                 <SubjectArt
                     shape={subject.imageShape}
                     name={subject.title}
-                    src={subject.cover?.replace('100x100', '200x200')}
+                    src={coverAt(subject.cover, 200)}
                     photo={subject.photo}
                     shadow="shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                     className={`h-full w-full ${round ? '!ring-0' : ''}`}

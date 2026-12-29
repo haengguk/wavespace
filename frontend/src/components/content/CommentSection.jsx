@@ -493,7 +493,7 @@ function CommentItem({
                         {(withLikes || confirmingDelete) && (
                             <div className="-ml-2.5 -mr-3 mt-1 flex flex-wrap items-center justify-between gap-2">
                                 {withLikes ? (
-                                    <LikeButton quiet label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} disabled={comment.pending} onClick={onLike} />
+                                    <LikeButton quiet small label="댓글 좋아요" count={comment.likeCount} liked={comment.liked} disabled={comment.pending} onClick={onLike} />
                                 ) : <span />}
                                 {confirmingDelete && (
                                     <DeleteConfirm

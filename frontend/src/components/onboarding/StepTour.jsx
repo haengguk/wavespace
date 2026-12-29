@@ -1,5 +1,6 @@
 import { Play, Star } from 'lucide-react'
 import { Button, RatingStars } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 
 // 커버 부채에서 가운데부터 좌우로 번갈아 채우는 칸
 const ARC_SLOTS = [0, -1, 1, -2, 2]
@@ -14,7 +15,7 @@ const SAMPLE_LIST = { title: '출근길에 듣는 브릿팝', count: 12 }
 const PANEL = 'rounded-xl bg-mb-surface px-3.5 py-2.5'
 const EDGE = 'outline outline-1 outline-offset-[-1px] outline-black/[0.08]'
 
-const big = (url) => url?.replace('100x100', '300x300')
+const big = (url) => coverAt(url, 300)
 
 // 그림 칸(장식, 읽지 않음) 아래에 기능 이름·설명과 이동 단추. 이동하면 온보딩을 마치고 그 화면으로
 function FeatureCard({ title, description, linkLabel, to, onLeave, children }) {

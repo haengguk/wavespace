@@ -4,7 +4,7 @@ import { MessageCircle } from 'lucide-react'
 import { contentMenuItems } from '../content/contentMenu'
 import LikeButton from '../content/LikeButton'
 import { DeleteConfirm } from '../content/OwnerActions'
-import { REACTION_QUIET } from '../content/reactionClass'
+import { REACTION_ICON, REACTION_QUIET } from '../content/reactionClass'
 import ReportDialog from '../content/ReportDialog'
 import Avatar from './Avatar'
 import OperatorBadge from './OperatorBadge'
@@ -98,8 +98,8 @@ export default function ReviewCard({ review, isOwner = false, mine = false, busy
                     {/* 숫자가 카드 오른쪽 여백 선에 맞도록 단추 안쪽 여백만큼 밀어냄 */}
                     <div className="-mr-2.5 ml-auto flex shrink-0 items-center">
                         <LikeButton quiet label="좋아요" count={review.likeCount} liked={review.liked} onClick={onToggleLike} />
-                        <Link to={`${reviewUrl}#comments`} aria-label={`댓글 ${comments}개`} className={`${REACTION_QUIET} text-mb-text-2`}>
-                            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        <Link to={`${reviewUrl}#comments`} aria-label={`댓글 ${comments}개`} className={`${REACTION_QUIET} text-mb-text`}>
+                            <MessageCircle className={REACTION_ICON} aria-hidden="true" />
                             {comments}
                         </Link>
                     </div>

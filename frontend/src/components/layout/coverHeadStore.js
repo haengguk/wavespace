@@ -85,7 +85,7 @@ export function coverBarStyle(tone) {
     }
 }
 
-// 색 머리 안쪽. 막대와 같은 체계에 구분선·입력 테두리·별까지 머리 글자색으로(밝은 머리 위 앰버 별은 대비가 모자람)
+// 색 머리 안쪽. 막대와 같은 체계에 구분선·입력 테두리·별·누른 좋아요까지 머리 글자색으로(커버 색 위의 앰버·빨강은 대비가 모자람)
 export function coverScopeStyle(tone) {
     const vars = tone.vars
     return {
@@ -94,5 +94,6 @@ export function coverScopeStyle(tone) {
         '--mb-input-border': vars['--mb-on-cover-line'],
         '--mb-star': vars['--mb-on-cover'],
         '--mb-star-edge': vars['--mb-on-cover'],
+        '--mb-like': vars['--mb-on-cover'],
     }
 }

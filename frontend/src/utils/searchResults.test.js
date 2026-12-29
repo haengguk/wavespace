@@ -53,6 +53,23 @@ describe('mergeSongs', () => {
         expect(result.songs[2].to).toBe('/songs/2')
     })
 
+    it('서비스 곡이 iTunes 곡을 대신하면 미리듣기 주소를 물려받고, iTunes에 없던 곡은 모르는 채로 둠', () => {
+        const withPreview = (track, previewUrl) => ({ ...track, previewUrl })
+        const internal = [
+            internalSong(1, 'Thunder', 'Imagine Dragons', { itunesTrackId: 100, reviewCount: 3 }),
+            internalSong(2, 'Believer', 'Imagine Dragons', { itunesTrackId: 299 }),
+            internalSong(3, 'Dragonstone', 'Ramin Djawadi', { itunesTrackId: 400 }),
+        ]
+        const itunes = [
+            withPreview(itunesTrack(100, 'Thunder', 'Imagine Dragons'), 'a.m4a'),
+            withPreview(itunesTrack(200, 'Believer', 'Imagine Dragons'), 'b.m4a'),
+            itunesTrack(300, 'Natural', 'Imagine Dragons'),
+        ]
+
+        expect(mergeSongs('thunder', internal, itunes).songs.map(({ key, previewUrl }) => [key, previewUrl]))
+            .toEqual([['s1', 'a.m4a'], ['s2', 'b.m4a'], ['t300', null], ['s3', undefined]])
+    })
+
     it('검색어가 제목의 낱말 일부이거나 참여 표기에만 있으면 리뷰가 있어도 앞에 두지 않음', () => {
         const internal = [
             internalSong(1, 'Titanium (feat. Sia)', 'David Guetta', { reviewCount: 9 }),

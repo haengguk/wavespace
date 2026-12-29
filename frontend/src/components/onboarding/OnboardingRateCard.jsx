@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Star, X } from 'lucide-react'
+import { coverAt } from '../../utils/coverUrl'
 import { formatRating } from '../../utils/rating'
 import { CoverArt, CoverPlay, ErrorNotice, RatingInput } from '../ui'
 
 // item: { trackId, title, artist, imageUrl }, entry: { reviewId, rating } | undefined, preview: useSongPreview 결과(미리듣기가 없는 곡은 null)
 export default function OnboardingRateCard({ item, entry, preview, starSize = 28, busy, error, onRate, onClear, onOpenReview }) {
     const rating = entry?.rating || 0
-    const cover = item.imageUrl?.replace('100x100', '300x300')
+    const cover = coverAt(item.imageUrl, 300)
     const coverButtonRef = useRef(null)
     const clearingRef = useRef(false)
     const [draft, setDraft] = useState(null)

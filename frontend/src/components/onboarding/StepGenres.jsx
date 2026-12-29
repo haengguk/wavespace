@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Check } from 'lucide-react'
 import { Button, ErrorNotice, Skeleton } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 import { FALLBACK_ICON, GENRE_ICONS } from './genreMood'
 
 // 장르 수가 줄의 배수가 아니어도 타일 폭은 그대로 두고 마지막 줄만 가운데로 모으도록 격자 대신 줄바꿈
@@ -12,7 +13,7 @@ const TILE_HEIGHT = 'h-[104px] sm:h-28 lg:h-[108px] xl:h-[clamp(116px,min(calc((
 // 커버 크기는 타일 높이의 비율
 const COVER = 'aspect-square rounded-lg object-cover ring-2 transition-transform duration-300 ease-[var(--mb-spring-soft)] motion-reduce:transition-none'
 
-const tileImage = (url) => url.replace('100x100', '200x200')
+const tileImage = (url) => coverAt(url, 200)
 
 // 회색 평면 타일. 고르면 검정 면으로 뒤집히고 체크 원이 참(색만으로 구분하지 않도록 모양도 바뀜).
 // 오른쪽 아래에 그 장르 인기 곡 커버 두 장을 기울여 얹고 타일 밖은 잘라 냄. 올리거나 고르면 살짝 벌어짐

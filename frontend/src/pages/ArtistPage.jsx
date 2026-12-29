@@ -4,6 +4,7 @@ import api from '../api/axios'
 import {
     BackButton, Button, Card, CoverCard, EmptyState, ErrorNotice, SectionHeader, Shelf, Skeleton, Tabs, TrackRow, tabPanelProps,
 } from '../components/ui'
+import { coverAt } from '../utils/coverUrl'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { logError } from '../utils/logError'
 import { releaseTitle, splitReleaseName } from '../utils/release'
@@ -58,7 +59,7 @@ const HOME_LIST_COUNT = 3
 const PROFILE_POLL_MS = 1500
 const PROFILE_POLL_MAX = 40
 
-const albumCover = (album) => album.artworkUrl100?.replace('100x100', '300x300')
+const albumCover = (album) => coverAt(album.artworkUrl100, 300)
 const albumYear = (album) => (album.releaseDate ? new Date(album.releaseDate).getFullYear() : null)
 
 const mostCommon = (values) => {

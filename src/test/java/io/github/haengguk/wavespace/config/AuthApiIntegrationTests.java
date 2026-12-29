@@ -212,7 +212,7 @@ class AuthApiIntegrationTests {
 
     @Test
     void 사용자_이름은_2에서_20자의_한글_영문_숫자_밑줄만_가입할_수_있다() throws Exception {
-        String message = "사용자 이름은 2~20자의 한글, 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.";
+        String message = "닉네임은 2~20자의 한글, 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.";
         List<String> invalid = List.of("a", "a".repeat(21), "with-hyphen", "with space", "dot.name", "이모지😀이름",
                 "ㅋㅋㅋ", "email@name");
         for (String username : invalid) {
@@ -312,7 +312,7 @@ class AuthApiIntegrationTests {
                 .andExpect(jsonPath("$.message").value("이미 사용 중인 아이디입니다."));
         signupWith("fresh_login_" + n, username.toLowerCase(Locale.ROOT))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("이미 사용 중인 사용자 이름입니다."));
+                .andExpect(jsonPath("$.message").value("이미 사용 중인 닉네임입니다."));
     }
 
     @Test

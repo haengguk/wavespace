@@ -31,6 +31,7 @@ import {
     UserLink,
 } from '../components/ui'
 import { artistPhotoUrl } from '../utils/commons'
+import { coverAt } from '../utils/coverUrl'
 import { isDirectEntry, replacedState } from '../utils/directEntry'
 import { formatDate } from '../utils/formatDate'
 import { LIKE_FAILED } from '../utils/likes'
@@ -302,7 +303,7 @@ function ListDetailView({ listId }) {
     const bannerUrl = mediaUrl(list.bannerPath)
     const thumbs = Array.from(new Set(
         items
-            .map((item) => (item.type === 'ARTIST' ? artistPhotoUrl(item.artistImage) : item.imageUrl?.replace('100x100', '300x300')))
+            .map((item) => (item.type === 'ARTIST' ? artistPhotoUrl(item.artistImage) : coverAt(item.imageUrl, 300)))
             .filter(Boolean),
     ))
 
@@ -330,7 +331,7 @@ function ListDetailView({ listId }) {
             {/* 커버 옆에서는 글자 윗부분이 커버 위 끝과 맞도록 줄 높이의 빈 부분만큼 위로 */}
             <h1 className={`${TITLE} text-mb-text [overflow-wrap:anywhere] [text-wrap:balance] ${bannerUrl ? '' : 'md:-mt-1'}`}>{list.title}</h1>
             <div className="mt-2.5 flex min-w-0 items-center gap-2.5 md:mt-3">
-                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="flex shrink-0 rounded-full">
+                <UserLink decorative userId={list.owner.id} username={list.owner.username} className="shrink-0 rounded-full">
                     <Avatar name={list.owner.username} path={list.owner.avatarPath} operator={list.owner.operator} size={32} />
                 </UserLink>
                 <div className="min-w-0 md:flex md:items-center md:gap-x-1.5">

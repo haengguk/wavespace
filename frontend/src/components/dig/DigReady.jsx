@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
+import { coverAt } from '../../utils/coverUrl'
 import { CoverArt, Skeleton } from '../ui'
 
 const FAN = 5
 // 첫 곡이 가운데 맨 앞, 다음 곡부터 왼쪽·오른쪽으로 번갈아 바깥 칸
 const SLOTS = [0, -1, 1, -2, 2]
 // 맨 앞 커버는 시작하면 카드가 쓰는 크기와 같은 주소라 카드 커버가 바로 뜸
-const fanCover = (url, front) => (url ? url.replace('100x100', front ? '600x600' : '300x300') : null)
+const fanCover = (url, front) => coverAt(url, front ? 600 : 300)
 
 // 시작 전 고른 곡 묶음을 커버 부채꼴로. 처음 그릴 때는 그대로, 조건을 바꿔 묶음이 바뀔 때만 새 부채꼴이 올라옴
 function DigFan({ songs, placeholder = false }) {

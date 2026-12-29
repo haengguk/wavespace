@@ -41,7 +41,7 @@ describe('SocialSignupPage', () => {
         const { events, auth, getLocation } = renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
 
         // 제공자 이름이나 메일 주소가 그대로 공개 이름이 되지 않도록 빈칸으로 시작
-        const username = await screen.findByLabelText('사용자 이름')
+        const username = await screen.findByLabelText('닉네임')
         expect(username).toHaveValue('')
         await events.type(username, '파도타기')
         await events.click(screen.getByLabelText('모두 동의'))
@@ -73,13 +73,13 @@ describe('SocialSignupPage', () => {
 
     it('이름을 정하지 않고 제출하면 안내를 그대로 두고 오류를 아래에 보이며, 약관 오류도 함께 알림', async () => {
         const { events } = renderWithProviders(<SocialSignupPage />, { route: '/signup/social' })
-        const username = await screen.findByLabelText('사용자 이름')
+        const username = await screen.findByLabelText('닉네임')
 
         await events.click(screen.getByRole('button', { name: '가입하기' }))
 
         expect(api.post).not.toHaveBeenCalled()
         expect(username).toHaveFocus()
-        expect(username).toHaveAccessibleDescription(/2~20자의 한글.*사용자 이름을 입력해 주세요\./)
+        expect(username).toHaveAccessibleDescription(/2~20자의 한글.*닉네임을 입력해 주세요\./)
         expect(screen.getByText(AGREEMENTS_ERROR)).toBeInTheDocument()
     })
 

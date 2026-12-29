@@ -572,7 +572,7 @@ describe('CommandPalette', () => {
             const { events, getLocation } = renderWithProviders(<CommandPalette onClose={() => {}} />)
 
             await events.click(screen.getByRole('tab', { name: '회원' }))
-            expect(screen.getByText('회원 사용자 이름을 입력하세요')).toBeInTheDocument()
+            expect(screen.getByText('회원 닉네임을 입력하세요')).toBeInTheDocument()
             expect(screen.queryAllByRole('option')).toHaveLength(0)
             await events.click(screen.getByRole('tab', { name: '리스트' }))
             expect(screen.getByText('리스트 제목을 입력하세요')).toBeInTheDocument()

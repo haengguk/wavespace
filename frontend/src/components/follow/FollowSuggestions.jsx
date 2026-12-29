@@ -1,6 +1,7 @@
 import { useApiData } from '../../hooks/useApiData'
 import { Avatar, Button, CoverArt, ErrorNotice, SectionHeader, Skeleton, UserLink } from '../ui'
 import { ROW_RULE } from '../ui/rowClass'
+import { coverAt } from '../../utils/coverUrl'
 import FollowButton from './FollowButton'
 import { suggestionReason } from './suggestionReason'
 
@@ -25,7 +26,7 @@ function SuggestionRow({ person, followed, onFollowChange }) {
             <ul className="hidden gap-1.5 sm:flex" aria-label={songs.length > 0 ? `${person.username}님이 최근 평가한 곡` : undefined}>
                 {songs.map((song) => (
                     <li key={song.songId} title={song.title}>
-                        <CoverArt src={song.imageUrl?.replace('100x100', '200x200')} alt={song.title} size={44} />
+                        <CoverArt src={coverAt(song.imageUrl, 200)} alt={song.title} size={44} />
                     </li>
                 ))}
             </ul>

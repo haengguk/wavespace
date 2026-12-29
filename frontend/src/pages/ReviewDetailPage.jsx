@@ -20,6 +20,7 @@ import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, Er
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useLikes from '../hooks/useLikes'
 import { rememberChange } from '../hooks/useListSnapshot'
+import { coverAt } from '../utils/coverUrl'
 import { formatDate } from '../utils/formatDate'
 import { isDirectEntry } from '../utils/directEntry'
 import { LIKE_FAILED } from '../utils/likes'
@@ -200,7 +201,7 @@ function ReviewDetailView({ reviewId }) {
     const isArtist = target.type === 'ARTIST'
     // 머리 색과 머리 이미지는 리뷰 대상의 커버(아티스트는 사진). 배경 사진이 있는 아티스트는 색 대신 배경을 깔고, 사진 없는 아티스트는 그림 없이 연회색 머리
     const artistHasPhoto = isArtist && hasArtistMedia(target.artistImage)
-    const headCover = isArtist ? (artistHasPhoto ? artistPhotoUrl(target.artistImage) : null) : target.imageUrl?.replace('100x100', '400x400')
+    const headCover = isArtist ? (artistHasPhoto ? artistPhotoUrl(target.artistImage) : null) : coverAt(target.imageUrl, 400)
     const previewTarget = previewTargetOfItem(target)
     const targetMeta = [kind, target.releaseYear].filter(Boolean).join(' · ')
 
@@ -363,7 +364,7 @@ function ReviewDetailView({ reviewId }) {
                     title="평가 수정"
                     target={{
                         shape: target.type === 'ARTIST' ? 'round' : 'square',
-                        cover: target.imageUrl?.replace('100x100', '300x300'),
+                        cover: coverAt(target.imageUrl, 300),
                         photo: target.artistImage,
                         title: target.title,
                         sub: [target.type !== 'ARTIST' ? target.artist : null, SUBJECT_KIND_LABEL[target.type] ?? '곡', target.releaseYear].filter(Boolean).join(' · '),

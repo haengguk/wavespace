@@ -11,7 +11,7 @@ import io.github.haengguk.wavespace.validation.UsernameFormat;
 import io.github.haengguk.wavespace.validation.UsernameFormatValidator;
 import org.springframework.stereotype.Service;
 
-// 새로 정하거나 바꾸는 사용자 이름의 사용 가능 여부. 가입·소셜 가입·변경·실시간 확인이 같은 판단을 씀
+// 새로 정하거나 바꾸는 닉네임의 사용 가능 여부. 가입·소셜 가입·변경·실시간 확인이 같은 판단을 씀
 @Service
 public class UsernameService {
 
@@ -54,7 +54,7 @@ public class UsernameService {
 
     private enum Rejection {
         INVALID(ErrorCode.BAD_REQUEST, UsernameFormat.MESSAGE),
-        RESERVED(ErrorCode.BAD_REQUEST, "사용할 수 없는 사용자 이름입니다."),
+        RESERVED(ErrorCode.BAD_REQUEST, "사용할 수 없는 닉네임입니다."),
         TAKEN(ErrorCode.CONFLICT, UserService.DUPLICATE_USERNAME_MESSAGE);
 
         private final ErrorCode errorCode;

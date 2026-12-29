@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
-import { PlayerContext } from '../../context/playerState'
+import { PlayerProvider } from '../../context/PlayerProvider'
+import { PlayerContext, usePlayer } from '../../context/playerState'
 import { useSearchResults } from '../../hooks/useSearchResults'
 import { setReducedMotion } from '../../test/browserMocks'
 import { renderWithProviders } from '../../test/render'
@@ -20,10 +22,12 @@ const album = (id, title) => ({ ...song(id, title), type: 'ALBUM', songId: null 
 const listen = (target, reviewId = null) => ({ id: target.itunesId, listenedOn: '2026-12-10', target, reviewId })
 const later = (target) => ({ target, addedAt: '2026-12-10T10:00:00' })
 
-// 주소 앞부분마다 응답. Error를 넣으면 실패
+const PREVIEWS = '/api/music/previews/songs'
+// 주소 앞부분마다 응답. Error를 넣으면 실패. 미리듣기는 따로 주지 않으면 모두 없는 곡
 const serve = (routes) => api.get.mockImplementation((url) => {
-    const key = Object.keys(routes).find((path) => url.startsWith(path))
-    const body = key && routes[key]
+    const all = { [PREVIEWS]: [], ...routes }
+    const key = Object.keys(all).find((path) => url.startsWith(path))
+    const body = key && all[key]
     return body && !(body instanceof Error) ? Promise.resolve({ data: body }) : Promise.reject(body ?? new Error(`unexpected ${url}`))
 })
 const LISTENS = '/api/users/1/listens'
@@ -101,10 +105,10 @@ describe('QuickReviewDialog 검색 전 목록', () => {
     // 응답 시점을 테스트가 정하는 조회. 취소하면 axios처럼 거절
     const deferAll = () => {
         const settle = {}
-        api.get.mockImplementation((url, { signal }) => new Promise((resolve, reject) => {
+        api.get.mockImplementation((url, { signal } = {}) => (url.startsWith(PREVIEWS) ? Promise.resolve({ data: [] }) : new Promise((resolve, reject) => {
             settle[url.split('?')[0]] = { resolve: (content) => resolve({ data: { content } }), reject }
             signal.addEventListener('abort', () => reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })))
-        }))
+        })))
         return settle
     }
     const signalOf = (path) => api.get.mock.calls.find(([url]) => url.startsWith(path))[1].signal
@@ -187,7 +191,7 @@ describe('QuickReviewDialog 검색 전 목록', () => {
         open()
 
         expect(await rows('지금 인기 곡')).toEqual(['인기곡 · 가수'])
-        expect(api.get.mock.calls.at(-1)[0]).toContain('excludeReviewed=true')
+        expect(api.get.mock.calls.find(([url]) => url.startsWith(POPULAR))[0]).toContain('excludeReviewed=true')
         expect(logError).toHaveBeenCalledTimes(1)
         expect(logError).toHaveBeenCalledWith(expect.stringContaining('최근 들은 곡·앨범'), expect.any(Error))
         expect(screen.queryByRole('alert')).toBeNull()
@@ -247,7 +251,7 @@ describe('QuickReviewDialog 지금 보거나 듣는 것', () => {
     })
 
     const openAt = (route, current = null) => renderWithProviders(
-        <PlayerContext.Provider value={{ current }}>
+        <PlayerContext.Provider value={{ current, playing: false, error: '', isCurrent: (id) => current?.id === String(id), stopHidden: () => {} }}>
             <QuickReviewDialog onClose={() => {}} />
         </PlayerContext.Provider>,
         { user: USER, route },
@@ -300,9 +304,11 @@ describe('QuickReviewDialog 지금 보거나 듣는 것', () => {
         expect(groups()).toEqual([['지금 듣는 곡', '듣는 곡곡 · 가수']])
         await settled()
         expect(groups()).toEqual([['지금 듣는 곡', '듣는 곡곡 · 가수'], ['최근 들은 곡·앨범', '둘곡 · 가수']])
-        expect(requested()).toEqual([LISTENS, LATER, POPULAR])
+        expect(requested()).toEqual([LISTENS, LATER, POPULAR, PREVIEWS])
+        // 듣는 곡의 미리듣기 주소는 플레이어에 있어 다시 묻지 않음
+        expect(api.get).toHaveBeenLastCalledWith(`${PREVIEWS}?ids=2`, { background: true })
 
-        await events.click(screen.getByRole('button', { name: /^듣는 곡/ }))
+        await events.click(screen.getByRole('button', { name: /^듣는 곡곡/ }))
         expect(await screen.findByRole('dialog', { name: '평가 수정' })).toBeInTheDocument()
     })
 
@@ -348,5 +354,202 @@ describe('QuickReviewDialog 지금 보거나 듣는 것', () => {
             expect(groups()).toEqual([['최근 들은 곡·앨범', '둘곡 · 가수']])
             unmount()
         }
+    })
+})
+
+describe('QuickReviewDialog 미리듣기', () => {
+    const urlOf = (id) => `https://example.test/${id}.m4a`
+    // 검색 결과 한 줄. previewUrl은 주소, null은 미리듣기 없음, undefined는 아직 모르는 서비스 곡
+    const found = (id, title, previewUrl) => ({
+        key: `t${id}`, itunesId: String(id), title, artist: '가수', cover: null, previewUrl,
+        raw: { trackId: id, trackName: title, artistName: '가수', releaseDate: '2015-01-01T00:00:00Z' },
+    })
+    const OUTSIDE = { id: '77', title: '밖에서 듣던 곡', artist: '가수', cover: null, previewUrl: urlOf(77), to: '/songs/77' }
+    const results = (query, songs, rest = {}) => ({ ...EMPTY, query, songs, ...rest })
+    const audio = () => document.querySelector('audio')
+    const sounding = () => (audio().paused ? null : audio().getAttribute('src'))
+    const playOf = (title) => screen.queryByRole('button', { name: `${title} 가수 미리듣기` })
+    const pauseOf = (title) => screen.queryByRole('button', { name: `${title} 가수 미리듣기 일시정지` })
+    const rowOf = (title) => screen.getByRole('button', { name: `${title}곡 · 가수` })
+    const searchbox = () => screen.getByRole('searchbox', { name: '곡, 앨범 검색' })
+
+    beforeEach(() => {
+        setReducedMotion(true)
+        api.get.mockReset()
+        serve({ [LISTENS]: { content: [] }, [LATER]: { content: [] }, [POPULAR]: { content: [] }, '/api/songs/itunes/': { id: null } })
+        useSearchResults.mockReset()
+        useSearchResults.mockImplementation((query) => (query.trim() === ''
+            ? { ...EMPTY, query: '' }
+            : results(query.trim(), [found(11, '첫 곡', urlOf(11)), found(12, '없는 곡', null), found(13, '셋째 곡', urlOf(13))])))
+        vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+        vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function play() {
+            Object.defineProperty(this, 'paused', { value: false, configurable: true })
+            this.dispatchEvent(new Event('play'))
+            return Promise.resolve()
+        })
+        vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function pause() {
+            Object.defineProperty(this, 'paused', { value: true, configurable: true })
+            this.dispatchEvent(new Event('pause'))
+        })
+    })
+
+    afterEach(() => vi.restoreAllMocks())
+
+    function OutsidePlay() {
+        const { play } = usePlayer()
+        return <button type="button" onClick={() => play([OUTSIDE])}>밖에서 재생</button>
+    }
+
+    function Host() {
+        const [open, setOpen] = useState(true)
+        return open && <QuickReviewDialog onClose={() => setOpen(false)} />
+    }
+
+    const openWithPlayer = () => renderWithProviders(<PlayerProvider><OutsidePlay /><Host /></PlayerProvider>, { user: USER })
+
+    it('재생 단추는 평가 창으로 넘어가지 않고, 줄의 나머지를 누르면 소리를 멈추고 넘어감', async () => {
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+
+        await events.click(playOf('첫 곡'))
+        expect(sounding()).toBe(urlOf(11))
+        expect(screen.queryByRole('dialog', { name: '평가 남기기' })).toBeNull()
+        // 창에 가려 누를 수 없는 하단 재생 막대는 띄우지 않음
+        expect(document.documentElement).not.toHaveAttribute('data-player')
+
+        await events.click(pauseOf('첫 곡'))
+        expect(sounding()).toBeNull()
+        await events.click(playOf('첫 곡'))
+        expect(sounding()).toBe(urlOf(11))
+
+        await events.click(rowOf('첫 곡'))
+        expect(await screen.findByRole('dialog', { name: '평가 남기기' })).toBeInTheDocument()
+        expect(sounding()).toBeNull()
+
+        await events.click(screen.getByRole('button', { name: /다른 음악/ }))
+        expect(searchbox()).toHaveValue('a')
+        expect(playOf('첫 곡')).toBeInTheDocument()
+        expect(sounding()).toBeNull()
+    })
+
+    it('재생 단추는 줄 단추 안이 아니라 형제이고, 미리듣기가 없는 곡과 앨범에는 없음', async () => {
+        useSearchResults.mockImplementation((query) => results(query, [found(11, '첫 곡', urlOf(11)), found(12, '없는 곡', null)], {
+            albums: [{ key: 'c-1', itunesId: '11', title: '앨범', sub: '가수', cover: null }],
+        }))
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+
+        expect(playOf('첫 곡').closest('li')).toBe(rowOf('첫 곡').closest('li'))
+        expect(document.querySelector('button button')).toBeNull()
+        expect(within(rowOf('없는 곡').closest('li')).getAllByRole('button')).toHaveLength(1)
+        expect(within(screen.getByRole('region', { name: '앨범' })).getAllByRole('button')).toHaveLength(1)
+        // 없다고 확인된 곡은 서버에 다시 묻지 않음
+        expect(requested()).not.toContain(PREVIEWS)
+    })
+
+    it('Enter는 재생하지 않고 첫 결과를 고르며, 초점은 줄 다음에 그 줄의 재생 단추 순서', async () => {
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+        await events.tab()
+        await events.tab()
+        expect(rowOf('첫 곡')).toHaveFocus()
+        await events.tab()
+        expect(playOf('첫 곡')).toHaveFocus()
+        await events.tab()
+        expect(rowOf('없는 곡')).toHaveFocus()
+
+        await events.type(searchbox(), '{Enter}')
+        expect(await screen.findByRole('dialog', { name: '평가 남기기' })).toBeInTheDocument()
+        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
+    })
+
+    it('곡이 끝나면 다음 줄로 이어 듣고 주소 없는 곡은 건너뜀', async () => {
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+        await events.click(playOf('첫 곡'))
+        act(() => { audio().dispatchEvent(new Event('ended')) })
+
+        expect(sounding()).toBe(urlOf(13))
+        expect(playOf('첫 곡')).toBeInTheDocument()
+        expect(pauseOf('셋째 곡')).toBeInTheDocument()
+    })
+
+    it('검색어를 바꿔도 앞 결과가 보이는 동안은 이어지고, 목록이 바뀌는 순간 멈춤', async () => {
+        useSearchResults.mockImplementation((query) => {
+            const old = results('a', [found(11, '첫 곡', urlOf(11))])
+            if (query === 'a') return old
+            return query === 'ab' ? { ...old, stale: true } : results(query, [found(21, '새 곡', urlOf(21))])
+        })
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+        await events.click(playOf('첫 곡'))
+
+        await events.type(searchbox(), 'b')
+        expect(pauseOf('첫 곡')).toBeInTheDocument()
+        expect(sounding()).toBe(urlOf(11))
+
+        await events.type(searchbox(), 'c')
+        expect(playOf('새 곡')).toBeInTheDocument()
+        expect(sounding()).toBeNull()
+    })
+
+    it('창이 닫히면 창에서 켠 소리를 멈춤', async () => {
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+        await events.click(playOf('셋째 곡'))
+        expect(sounding()).toBe(urlOf(13))
+
+        await events.click(screen.getByRole('button', { name: '닫기' }))
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(sounding()).toBeNull()
+    })
+
+    it('창을 열기 전부터 듣던 곡은 검색하거나 평가 창으로 넘어가도 유지', async () => {
+        const { events } = openWithPlayer()
+        await events.click(screen.getByText('밖에서 재생'))
+        expect(await screen.findByRole('region', { name: '미리듣기 플레이어' })).toBeInTheDocument()
+
+        await events.type(searchbox(), 'a')
+        await events.click(rowOf('첫 곡'))
+        await screen.findByRole('dialog', { name: '평가 남기기' })
+        expect(sounding()).toBe(urlOf(77))
+    })
+
+    it('재생에 실패하면 창 안에서 알림', async () => {
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+        await events.click(playOf('첫 곡'))
+        act(() => { audio().dispatchEvent(new Event('error')) })
+        expect(screen.getByRole('alert')).toHaveTextContent('이 곡의 미리듣기를 불러오지 못했습니다.')
+    })
+
+    it('추천 목록은 곡만 묶어 한 번에 조회하고, 평가 창에서 돌아와도 다시 묻지 않음', async () => {
+        serve({
+            [LISTENS]: { content: [listen(song(1, '하나')), listen(album(3, '셋')), listen(song(4, '넷'))] },
+            [PREVIEWS]: [{ itunesTrackId: 1, previewUrl: urlOf(1) }],
+            '/api/songs/1001/status': { myReview: null },
+        })
+        const { events } = openWithPlayer()
+
+        await waitFor(() => expect(playOf('하나')).toBeInTheDocument())
+        expect(playOf('넷')).toBeNull()
+        expect(playOf('셋')).toBeNull()
+
+        await events.click(rowOf('하나'))
+        await screen.findByRole('dialog', { name: '평가 남기기' })
+        await events.click(screen.getByRole('button', { name: /다른 음악/ }))
+        expect(playOf('하나')).toBeInTheDocument()
+        expect(api.get.mock.calls.filter(([url]) => url.startsWith(PREVIEWS))).toEqual([[`${PREVIEWS}?ids=1,4`, { background: true }]])
+    })
+
+    it('검색 결과에서 주소를 모르는 서비스 곡만 묶어서 조회', async () => {
+        useSearchResults.mockImplementation((query) => results(query, [found(31, '아는 곡', urlOf(31)), found(32, '모르는 곡'), found(33, '또 모르는 곡')]))
+        serve({ [PREVIEWS]: [{ itunesTrackId: 32, previewUrl: urlOf(32) }] })
+        const { events } = openWithPlayer()
+        await events.type(searchbox(), 'a')
+
+        await waitFor(() => expect(playOf('모르는 곡')).toBeInTheDocument())
+        expect(playOf('또 모르는 곡')).toBeNull()
+        expect(api.get.mock.calls.filter(([url]) => url.startsWith(PREVIEWS))).toEqual([[`${PREVIEWS}?ids=32,33`, { background: true }]])
     })
 })

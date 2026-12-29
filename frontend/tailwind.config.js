@@ -43,6 +43,7 @@ export default {
           "accent-ink": "var(--mb-accent-ink)",
           star: "var(--mb-star)",
           "star-edge": "var(--mb-star-edge)",
+          like: "var(--mb-like)",
           danger: "var(--mb-danger)",
           cover: "var(--mb-cover)",
           "on-cover": "var(--mb-on-cover)",

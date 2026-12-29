@@ -3,6 +3,7 @@ import api from '../../api/axios'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import useSongPreview from '../artist/useSongPreview'
 import { Button, EmptyState, ErrorNotice, ReviewDialog, SearchInput, Skeleton } from '../ui'
+import { coverAt } from '../../utils/coverUrl'
 import { logError } from '../../utils/logError'
 import { loadMyStatus } from '../../utils/musicReview'
 import OnboardingRateCard from './OnboardingRateCard'
@@ -303,7 +304,7 @@ export default function StepRate({ me, ratings }) {
                     key={dialogItem.trackId}
                     title={dialogEntry?.rating ? '평가 수정' : '평가 남기기'}
                     target={{
-                        cover: dialogItem.imageUrl?.replace('100x100', '300x300'),
+                        cover: coverAt(dialogItem.imageUrl, 300),
                         title: dialogItem.title,
                         sub: [dialogItem.artist, '곡', dialogItem.releaseYear].filter(Boolean).join(' · '),
                     }}

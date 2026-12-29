@@ -116,7 +116,7 @@ describe('스테이지 미리보기', () => {
         const people = ['가람', '나래', '다온', '라온', '마루'].map((username, id) => ({ id, username, avatarPath: null }))
         const { container, rerender } = renderWithProviders(<FollowStage people={[]} covers={[cover(1), cover(2)]} />)
         expect(screen.getByText(/홈의 ‘팔로잉’ 탭에 모입니다/)).toBeInTheDocument()
-        expect(sources(container.querySelector('.mb-cover-arc'))).toEqual([1, 2].map((id) => `https://img.test/${id}/300x300bb.jpg`))
+        expect(sources(container.querySelector('.mb-cover-arc'))).toEqual([1, 2].map((id) => `https://img.test/${id}/300x300bb.webp`))
 
         rerender(<FollowStage people={people} covers={[]} />)
         const faces = within(screen.getByRole('list', { name: '팔로우한 사람' })).getAllByRole('listitem')
@@ -222,7 +222,7 @@ describe('4단계 둘러보기', () => {
         expect(cards.map((card) => within(card).getByRole('heading').textContent)).toEqual(['디깅', '곡 리뷰와 별점', '커뮤니티', '나중에 듣기와 리스트'])
         expect(new Set(cards.map((card) => card.className)).size).toBe(1)
         expect(cards[0].className).not.toMatch(/shadow|ring|border|gradient|col-span/)
-        expect(sources(container.querySelector('.mb-cover-arc'))).toEqual([7, 8, 9, 10, 11].map((id) => `https://img.test/${id}/300x300bb.jpg`))
+        expect(sources(container.querySelector('.mb-cover-arc'))).toEqual([7, 8, 9, 10, 11].map((id) => `https://img.test/${id}/300x300bb.webp`))
         const all = sources(container)
         expect(new Set(all).size).toBe(all.length)
     })
