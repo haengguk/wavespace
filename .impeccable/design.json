@@ -259,6 +259,21 @@
           "#f9e9e9"
         ]
       },
+      "like-red": {
+        "role": "semantic",
+        "displayName": "좋아요 레드",
+        "canonical": "#d91843",
+        "tonalRamp": [
+          "#360611",
+          "#6c0c22",
+          "#a31232",
+          "#d91843",
+          "#e45d7b",
+          "#ee97aa",
+          "#f6c5d0",
+          "#fbe8ec"
+        ]
+      },
       "logo-blue": {
         "role": "brand",
         "displayName": "로고 블루",
@@ -535,7 +550,7 @@
       },
       {
         "name": "The Ink Rule",
-        "body": "UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 관리 콘솔은 The Admin Console Rule).",
+        "body": "UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형에만 남긴다(예외: 누른 좋아요는 빨강 `#d91843`, 관리 콘솔은 The Admin Console Rule).",
         "section": "colors"
       },
       {

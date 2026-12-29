@@ -3,7 +3,7 @@ import { MessageCircle } from 'lucide-react'
 import { replacedState } from '../../utils/directEntry'
 import CopyLinkButton from './CopyLinkButton'
 import LikeButton from './LikeButton'
-import { REACTION } from './reactionClass'
+import { REACTION, REACTION_ICON } from './reactionClass'
 
 // 댓글 입력 줄이 바로 아래라 '댓글'을 누르면 그 칸으로. 로그인 전이라 칸이 없으면 댓글 자리로 이동
 const focusCommentField = (event) => {
@@ -33,9 +33,9 @@ export default function DetailReactions({ likeLabel, likeCount, liked, onLike, c
                         state={replacedState(location)}
                         aria-label={`댓글 ${commentCount || 0}개 보기`}
                         onClick={focusCommentField}
-                        className={`${REACTION} text-mb-text-2`}
+                        className={`${REACTION} text-mb-text`}
                     >
-                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        <MessageCircle className={REACTION_ICON} aria-hidden="true" />
                         댓글
                     </Link>
                     <CopyLinkButton />

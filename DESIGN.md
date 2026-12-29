@@ -19,6 +19,7 @@ colors:
   star-amber: "#e59a00"
   star-edge: "#b57600"
   alert-red: "#c62828"
+  like-red: "#d91843"
   logo-blue: "#1d4ed8"
 typography:
   display-xl:
@@ -247,14 +248,14 @@ components:
 <!-- impeccable:design-map -->
 Name: Wavespace
 Status: 실제 코드 기준(2026-12-14 갱신, `feat/redesign`). 2026-12-11 목표 체계로 먼저 쓰고 구현하며 고쳐 온 문서를 배포될 코드에 맞춤. 목표와 달라 실제를 따른 곳은 docs/plan/30-fe-redesign-cover-head.md(로컬) 14장 결정 기록
-Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 사진 없는 회원의 기본 그림 `--mb-avatar-empty`(`#e8e8ed` / 사람 `#8e8e93`), 사진 없는 아티스트의 첫 글자 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*`, 관리 콘솔 전용 값 `.mb-admin-theme` (+ more in the sidecar)
+Colors: primary: ink #111111; neutral: paper #ffffff; neutral: fill #f5f5f7 → fill-strong #e8e8ed → fill-deep #dcdce1; neutral: hairline #e8e8ed; secondary: star-amber #e59a00; semantic: alert-red #c62828; semantic: like-red #d91843; brand: logo-blue #1d4ed8; data: 커버 머리 색(곡마다, 클램핑), 사진 없는 회원의 기본 그림 `--mb-avatar-empty`(`#e8e8ed` / 사람 `#8e8e93`), 사진 없는 아티스트의 첫 글자 10쌍 `--mb-avatar-*`, 관리자 차트 `--mb-viz-*`, 관리 콘솔 전용 값 `.mb-admin-theme` (+ more in the sidecar)
 Fonts: Pretendard Variable (display-xl, display, headline-sm, avg, stat, lead, title, body, label, meta)
 Spacing: xs 8px, sm 12px, md 16px, lg 24px, gutter 40px, section 56px
 Radius: thumb 6px, cover 10px, row 10px, tooltip 8px, segment 8px, segment-track 10px, field 12px, dialog 16px, tile 18px, pill 9999px
 North Star: "커버가 칠한 머리, 조용한 본문"
 Rules:
 - The Two Layers Rule. 커버가 있는 화면은 상단 막대까지 감싸는 커버 색 머리 + 흰 무채색 본문으로 짠다. 커버가 없는 화면은 흰 머리(24px 제목). 둘은 직선으로 나뉘고 그라데이션으로 섞지 않는다. 이미 고른 이미지가 우선이다. 아티스트 배경 사진이 있으면 사진 띠, 리스트 R2 배너가 있으면 배너 + 흰 머리를 쓰고, 없을 때만 색 머리를 쓴다. 프로필은 최애 4선 1번 곡 색 머리, 리뷰 화면은 맨 위에 크게 싣는 리뷰의 커버 색 머리.
-- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형과 운영자의 로고 사진에만 남긴다(예외: 관리 콘솔은 The Admin Console Rule, 떠 있는 하단 막대는 The Dock Glass Rule).
+- The Ink Rule. UI 강조는 검정 `#111111` 하나다. 주 버튼, 활성 탭, 선택된 필터 칩, 재생 단추. 코발트(`#1d4ed8`)는 로고 파형과 운영자의 로고 사진에만 남긴다(예외: 누른 좋아요의 하트와 숫자·글자는 빨강 `#d91843`(`--mb-like`, 2026-12-29 사용자 결정), 관리 콘솔은 The Admin Console Rule, 떠 있는 하단 막대는 The Dock Glass Rule).
 - The Muted Cover Rule. 커버 대표색을 원색 그대로 칠하지 않는다. OKLCH 밝기 `L' = clamp(L − 0.08, 0.30, 0.70)`, 채도 `C' = min(C × 0.75, 0.12)`, 색상 유지(노랑 `#fdc903` → 머스타드 `#bc9a39`).
 - The Contrast Flip Rule. 머리 글자·아이콘·버튼은 머리 면 명도에 따라 검정 `#111111` 또는 흰색 중 대비가 큰 쪽을 쓰고 4.5:1 이상을 지킨다. 둘 다 못 미치면 면 밝기를 내린다.
 - The Head Button Rule. 머리 안 주 버튼(리뷰 쓰기 등)도 커버 색이 아니라 검정이다. 어두운 머리 위에서만 흰 바탕 + 검정 글자로 자동 반전한다.
@@ -295,6 +296,7 @@ Do:
 - Do 리뷰 작성 창의 커버 패널은 온보딩 스테이지와 같은 색 규칙(0.45보다 어두운 색만 같은 색조로 올림)을 쓰되, 무채색·추출 실패는 올리지 않고 폴백 색 그대로 둔다. 이 창만 대화상자 반경이 24px이다(안쪽 패널 20px).
 - Do 커버는 반경 10px, 깊은 부드러운 그림자로 화면에서 유일하게 떠 있게 둔다.
 - Do 곡·앨범 상세에는 탭 줄을 두지 않고, 리뷰 전체는 '인기 리뷰'의 '모두 보기'로 연다. 묶음이 넷인 아티스트 상세 탭은 색·사진 머리 안이 아니라 머리 바로 아래 흰 본문 맨 위(머리 끝에서 8px, md 12px)에 프로필과 같은 밑줄 탭으로 두고, 헤어라인은 본문 폭 전체로 잇는다(배경 사진의 밝기에 글자와 밑줄이 영향받지 않게). 머리는 동작 줄에서 끝나고 아래 여백 48px(md 64px)로 위쪽(뒤로 줄 + 여백 약 68px)과 균형을 맞춘다.
+- Do 좋아요·댓글·링크 복사 아이콘은 20px에 본문과 같은 검정이고, 누른 좋아요는 속을 채우고 숫자·글자까지 빨강 `--mb-like`이다. 커버 머리 위에서는 둘 다 머리 글자색이고 누르면 속만 채운다. 댓글마다 붙는 좋아요만 16px 회색으로 물러나고, 누르면 같은 빨강이다. 이 빨강은 다른 버튼·배지·링크에 쓰지 않는다.
 - Do 리뷰는 별점 → 제목 → 본문을 앞세우고 글은 전체 폭으로 쓴다. 세로로 쌓이는 리뷰는 상자 없는 헤어라인 줄, 옆으로 나란히 놓는 리뷰(곡·앨범의 '인기 리뷰')만 회색 타일로 하고 작성자와 반응을 바닥에 붙인다. 피드의 별점은 곡 행에 둔다. 개인 평가는 별 다섯 개 + 숫자, 별 하나 + 숫자는 평균에만.
 - Do 타일 바탕은 hover에도 `#f5f5f7` 그대로다. 카드 전체가 링크인 타일만 누르는 동안 한 단계 진해진다.
 Map: frontend/src/index.css

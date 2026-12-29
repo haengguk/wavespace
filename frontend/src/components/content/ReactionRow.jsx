@@ -5,7 +5,7 @@ import { useToast } from '../../context/toastState'
 import { logError } from '../../utils/logError'
 import { IconSwap, Tooltip } from '../ui'
 import LikeButton from './LikeButton'
-import { REACTION_QUIET } from './reactionClass'
+import { REACTION_ICON, REACTION_QUIET } from './reactionClass'
 
 const COPIED_MS = 2000
 
@@ -30,8 +30,8 @@ function ShareButton({ url, className = '' }) {
     return (
         <>
             <Tooltip label={copied ? '복사됨' : '링크 복사'}>
-                <button type="button" onClick={copy} aria-label="링크 복사" className={`${REACTION_QUIET} min-w-11 justify-center text-mb-text-2 ${className}`}>
-                    <IconSwap from={Link2} to={Check} done={copied} />
+                <button type="button" onClick={copy} aria-label="링크 복사" className={`${REACTION_QUIET} min-w-11 justify-center text-mb-text ${className}`}>
+                    <IconSwap from={Link2} to={Check} done={copied} className={REACTION_ICON} />
                 </button>
             </Tooltip>
             <span className="sr-only" role="status">{copied ? '링크를 복사했습니다' : ''}</span>
@@ -46,8 +46,8 @@ export default function ReactionRow({ url, likeCount, liked, commentCount, onTog
     return (
         <div className={`-ml-2.5 flex items-center gap-1 ${className}`}>
             <LikeButton quiet label="좋아요" count={likeCount} liked={liked} onClick={onToggleLike} />
-            <Link to={`${url}#comments`} aria-label={`댓글 ${comments}개 보기`} className={`${REACTION_QUIET} text-mb-text-2`}>
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <Link to={`${url}#comments`} aria-label={`댓글 ${comments}개 보기`} className={`${REACTION_QUIET} text-mb-text`}>
+                <MessageCircle className={REACTION_ICON} aria-hidden="true" />
                 {comments}
             </Link>
             <ShareButton url={url} className={shareClassName} />

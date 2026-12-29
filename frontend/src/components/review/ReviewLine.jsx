@@ -119,7 +119,7 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
                             commentCount={review.commentCount}
                             onToggleLike={onToggleLike}
                             shareClassName="max-sm:hidden"
-                            className="-mr-2.5 shrink-0"
+                            className="-mr-2.5 shrink-0 max-sm:gap-0"
                         />
                     </div>
 
