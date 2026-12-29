@@ -679,7 +679,12 @@ class SecurityAccessPolicyTests {
         when(feedService.getUserActivities(any(), any(), any(), anyInt()))
                 .thenReturn(new FeedPageResponseDto(List.of(), null));
 
+        when(feedService.getFoldedReviews(any(), any(), any(), any(), any(), anyInt()))
+                .thenReturn(new FeedPageResponseDto(List.of(), null));
+
         mockMvc.perform(get("/api/users/1/activities")).andExpect(status().isOk());
+        // 로그인 없이 보는 리뷰 화면에서 접은 글을 펼칠 때 사용
+        mockMvc.perform(get("/api/reviews/folded?actorId=1&date=2026-12-20&after=9")).andExpect(status().isOk());
         mockMvc.perform(get("/api/feed"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));

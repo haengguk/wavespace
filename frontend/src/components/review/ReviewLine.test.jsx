@@ -41,6 +41,14 @@ describe('ReviewLine', () => {
         expect(screen.queryByRole('button', { name: '리뷰 메뉴' })).not.toBeInTheDocument()
     })
 
+    it('한 사람의 묶음 안에서는 작성자를 빼고 나머지는 그대로', () => {
+        renderWithProviders(<FeedItem as={ReviewLine} item={reviewAsFeedItem(review)} showAuthor={false} />, { route: '/reviews' })
+
+        expect(screen.queryByRole('link', { name: /june/ })).not.toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '기타 톤이 다 했다.' })).toHaveAttribute('href', '/reviews/7')
+        expect(screen.getByRole('time')).toHaveAttribute('datetime', '2026-12-01T10:00:00')
+    })
+
     it('빈 곳을 눌러도 리뷰 상세로 이동', async () => {
         const { events, getLocation } = renderLine()
 

@@ -5,7 +5,7 @@ import { useToast } from '../../context/toastState'
 import useLikeToggle from '../../hooks/useLikeToggle'
 import { rememberChange } from '../../hooks/useListSnapshot'
 import { coverAt } from '../../utils/coverUrl'
-import { closeRow } from '../../utils/listMotion'
+import { closeRow, feedRowOf } from '../../utils/listMotion'
 import { logError } from '../../utils/logError'
 import { notifyReviewSaved } from '../../utils/reviewEvents'
 import { reviewDeletedMessage, reviewSavedMessage } from '../../utils/reviewMessages'
@@ -65,7 +65,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
     }
 
     const handleDelete = async (event) => {
-        const row = event.currentTarget.closest('li')
+        const row = feedRowOf(event.currentTarget)
         setBusy(true)
         setActionError('')
         try {

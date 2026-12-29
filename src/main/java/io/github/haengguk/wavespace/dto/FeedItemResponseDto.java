@@ -21,7 +21,9 @@ public record FeedItemResponseDto(
         Actor actor,
         ReviewSummary review,
         // 묶이지 않은 평가는 null. 묶음이면 review는 그중 가장 최근 평가
-        RatingGroup ratingGroup) {
+        RatingGroup ratingGroup,
+        // 같은 사람이 그날 쓴 글 리뷰를 더 접어 두었을 때만. 아니면 null
+        MoreReviewsDto<ReviewSummary> moreReviews) {
 
     public record Actor(Long id, String username, String avatarPath, boolean operator) {
     }
@@ -74,9 +76,10 @@ public record FeedItemResponseDto(
         };
     }
 
-    public static FeedItemResponseDto ofReview(Activity activity, ReviewSummary review, RatingGroup ratingGroup) {
+    public static FeedItemResponseDto ofReview(Activity activity, ReviewSummary review, RatingGroup ratingGroup,
+            MoreReviewsDto<ReviewSummary> moreReviews) {
         return new FeedItemResponseDto(activity.getId(), activity.getType(), activity.getCreatedAt(),
-                actorOf(activity), review, ratingGroup);
+                actorOf(activity), review, ratingGroup, moreReviews);
     }
 
     private static Actor actorOf(Activity activity) {

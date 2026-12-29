@@ -5,6 +5,7 @@ import { useCardLink } from '../../hooks/useCardLink'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { firstVideo } from '../../utils/links'
+import { feedRowOf } from '../../utils/listMotion'
 import { formatRating, roundToHalf } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
@@ -138,7 +139,7 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
                     targetType="REVIEW"
                     targetId={review.id}
                     noun={hasReviewText(review) ? '리뷰' : '평가'}
-                    onHidden={() => onHidden(menuButtonRef.current?.closest('li'))}
+                    onHidden={() => onHidden(feedRowOf(menuButtonRef.current))}
                     onClose={() => setHiding(false)}
                 />
             )}

@@ -5,6 +5,7 @@ import { useCardLink } from '../../hooks/useCardLink'
 import { coverAt } from '../../utils/coverUrl'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import { feedRowOf } from '../../utils/listMotion'
 import { formatRating, roundToHalf } from '../../utils/rating'
 import { reviewExcerpt } from '../../utils/reviewExcerpt'
 import { previewTargetOf } from '../../utils/reviewPreview'
@@ -25,7 +26,7 @@ const ART_SIZE = 'h-16 w-16 md:h-[104px] md:w-[104px]'
 // 리뷰 탐색의 낮은 한 줄: 커버 | 곡과 별점 → 글(가장 크게) → 작성자와 반응. 짧은 글이 많아 글을 앞세우고 나머지는 한 줄씩.
 // 긴 글은 두세 줄까지만 보이고 상세에서 이어 읽음. 빈 곳을 누르면 리뷰 상세.
 // props는 FeedReview와 같아 FeedItem이 둘 중 하나로 그림
-export default function ReviewLine({ review, isOwner = false, busy = false, error = '', now, onToggleLike, onEdit, onDelete, onHidden }) {
+export default function ReviewLine({ review, isOwner = false, showAuthor = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete, onHidden }) {
     const { user } = useAuth()
     const menuButtonRef = useRef(null)
     const [confirming, setConfirming] = useState(false)
@@ -103,16 +104,20 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
 
                     <div className="mt-2 flex items-center justify-between gap-2 md:mt-2.5">
                         <div className="flex min-w-0 items-center gap-2 text-sm text-mb-text-2">
-                            {/* 아주 좁은 화면은 이름이 잘리지 않도록 아바타 생략 */}
-                            <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full max-[379px]:hidden">
-                                <Avatar name={authorName(review.username)} path={review.avatarPath} operator={review.operator} size={22} />
-                            </UserLink>
-                            <span className="mb-hit-box min-w-0 truncate">
-                                <UserLink userId={review.userId} username={review.username} className="mb-hit font-semibold text-mb-text hover:underline">
-                                    {authorName(review.username)}
-                                </UserLink>
-                            </span>
-                            {review.operator && <OperatorBadge />}
+                            {showAuthor && (
+                                <>
+                                    {/* 아주 좁은 화면은 이름이 잘리지 않도록 아바타 생략 */}
+                                    <UserLink decorative userId={review.userId} username={review.username} className="shrink-0 rounded-full max-[379px]:hidden">
+                                        <Avatar name={authorName(review.username)} path={review.avatarPath} operator={review.operator} size={22} />
+                                    </UserLink>
+                                    <span className="mb-hit-box min-w-0 truncate">
+                                        <UserLink userId={review.userId} username={review.username} className="mb-hit font-semibold text-mb-text hover:underline">
+                                            {authorName(review.username)}
+                                        </UserLink>
+                                    </span>
+                                    {review.operator && <OperatorBadge />}
+                                </>
+                            )}
                             {written && <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)} className="shrink-0">{written}</time>}
                         </div>
                         {/* 좁은 화면은 작성자 줄에 함께 놓이므로 아이콘을 14px 글자에 맞춰 줄임 */}
@@ -146,7 +151,7 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
                     targetType="REVIEW"
                     targetId={review.id}
                     noun={hasReviewText(review) ? '리뷰' : '평가'}
-                    onHidden={() => onHidden(menuButtonRef.current?.closest('li'))}
+                    onHidden={() => onHidden(feedRowOf(menuButtonRef.current))}
                     onClose={() => setHiding(false)}
                 />
             )}

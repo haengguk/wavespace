@@ -4,6 +4,7 @@ import { openRow } from '../../utils/listMotion'
 import { Button, ErrorNotice } from '../ui'
 import FeedItem from './FeedItem'
 import FeedList from './FeedList'
+import FoldedReviews from './FoldedReviews'
 import RatingGroup from './RatingGroup'
 
 // useCursorList 결과를 받아 활동 피드와 더 보기를 그림. 친구·전체 탭 공용
@@ -25,7 +26,9 @@ export default function ActivityStream({ list, label }) {
             <FeedList ref={listRef}>
                 {items.map((item) => (
                     <li key={itemKey(item)}>
-                        {item.ratingGroup ? <RatingGroup item={item} now={now} /> : <FeedItem item={item} now={now} />}
+                        {item.ratingGroup && <RatingGroup item={item} now={now} />}
+                        {item.moreReviews && <FoldedReviews item={item} more={item.moreReviews} now={now} />}
+                        {!item.ratingGroup && !item.moreReviews && <FeedItem item={item} now={now} />}
                     </li>
                 ))}
             </FeedList>

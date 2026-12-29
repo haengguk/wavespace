@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.config.ReviewTrendingProperties;
 import io.github.haengguk.wavespace.dto.AlbumReviewRequestDto;
 import io.github.haengguk.wavespace.dto.ArtistRatingSummaryResponseDto;
 import io.github.haengguk.wavespace.dto.ArtistReviewRequestDto;
+import io.github.haengguk.wavespace.dto.MoreReviewsDto;
 import io.github.haengguk.wavespace.dto.ReviewDetailResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewPageResponseDto;
 import io.github.haengguk.wavespace.dto.ReviewRequestDto;
@@ -27,6 +28,8 @@ import io.github.haengguk.wavespace.repositories.AlbumRepository;
 import io.github.haengguk.wavespace.repositories.ArtistRepository;
 import io.github.haengguk.wavespace.repositories.FollowRepository;
 import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository;
+import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository.FoldedPage;
+import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository.FoldedRest;
 import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository.ReviewBrowseFilter;
 import io.github.haengguk.wavespace.repositories.ReviewBrowseRepository.TrendingWindow;
 import io.github.haengguk.wavespace.repositories.ReviewLikeRepository;
@@ -489,7 +492,23 @@ public class ReviewService {
                     trendingProperties.trendingMinReactions());
             return withLiked(reviewBrowseRepository.browseTrending(filter, window, pageable), viewerId);
         }
+        // 조건을 건 목록은 결과가 빠져 보이지 않도록 접지 않음
+        if (reviewOrder == ReviewOrder.LATEST && filter.isEmpty()) {
+            return withRest(reviewBrowseRepository.browseLatestFolded(pageable), viewerId);
+        }
         return withLiked(reviewBrowseRepository.browse(filter, reviewOrder, pageable), viewerId);
+    }
+
+    private Page<ReviewResponseDto> withRest(FoldedPage folded, Long viewerId) {
+        Page<ReviewResponseDto> page = withLiked(folded.page(), viewerId);
+        page.forEach(review -> {
+            FoldedRest rest = folded.rest().get(review.getId());
+            if (rest != null) {
+                review.setMoreReviews(new MoreReviewsDto<>(review.getCreatedAt().toLocalDate(), rest.count(),
+                        review.getId(), rest.preview().stream().map(this::toDto).toList()));
+            }
+        });
+        return page;
     }
 
     // 비어 있으면 인기순

@@ -12,10 +12,15 @@ import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 // 리뷰 둘러보기 목록. 조건 조합마다 메서드를 늘리지 않도록 JPQL을 조건부로 조립
 @Repository
@@ -66,6 +71,21 @@ public class ReviewBrowseRepository {
             WHERE r.deleted_at IS NULL AND %4$s%5$s
             """;
 
+    // 한 사람의 하루에서 몇 번째 글인지 매겨 앞의 몇 편만 남김. 순위·총 개수·다음 글을 한 번에 구해 쪽 번호와 접힌 수가 어긋나지 않음.
+    // 작성자를 모르는 오래된 리뷰는 한 사람으로 묶이지 않도록 접지 않음
+    private static final String LATEST_FOLDED_SQL = """
+            FROM (
+                SELECT r.id, r.created_at, r.user_id, row_number() OVER newest AS nth, count(*) OVER whole_day AS total,
+                       lead(r.id, 1) OVER newest AS next1, lead(r.id, 2) OVER newest AS next2,
+                       lead(r.id, 3) OVER newest AS next3
+                FROM reviews r
+                WHERE r.deleted_at IS NULL AND %1$s
+                WINDOW whole_day AS (PARTITION BY r.user_id, CAST(r.created_at AS date)),
+                       newest AS (PARTITION BY r.user_id, CAST(r.created_at AS date) ORDER BY r.id DESC)
+            ) ranked
+            WHERE nth <= %2$d OR user_id IS NULL
+            """.formatted(HAS_TEXT, ReviewRepository.SHOWN_WRITTEN_PER_DAY);
+
     private final EntityManager entityManager;
 
     public ReviewBrowseRepository(EntityManager entityManager) {
@@ -91,6 +111,44 @@ public class ReviewBrowseRepository {
             bind(count, filter);
             return count.getSingleResult();
         });
+    }
+
+    // 조건 없는 최신순. 한 사람이 하루에 많이 써도 목록을 다 차지하지 않도록 접고, 접은 나머지를 함께 돌려줌
+    public FoldedPage browseLatestFolded(Pageable pageable) {
+        Query rowQuery = entityManager.createNativeQuery("SELECT id, nth, total, next1, next2, next3, user_id\n"
+                + LATEST_FOLDED_SQL + "ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset");
+        rowQuery.setParameter("limit", pageable.getPageSize());
+        rowQuery.setParameter("offset", pageable.getOffset());
+        List<?> rows = rowQuery.getResultList();
+
+        List<Long> ids = new ArrayList<>();
+        Map<Long, Rest> restIds = new HashMap<>();
+        for (Object row : rows) {
+            Object[] columns = (Object[]) row;
+            Long id = longOf(columns[0]);
+            ids.add(id);
+            long rest = longOf(columns[2]) - ReviewRepository.SHOWN_WRITTEN_PER_DAY;
+            if (columns[6] != null && longOf(columns[1]) == ReviewRepository.SHOWN_WRITTEN_PER_DAY && rest > 0) {
+                restIds.put(id, new Rest(rest, Stream.of(columns[3], columns[4], columns[5])
+                        .filter(Objects::nonNull).map(this::longOf).toList()));
+            }
+        }
+
+        List<Long> previewIds = restIds.values().stream().flatMap(rest -> rest.ids().stream()).toList();
+        Map<Long, Review> reviews = findAllInOrder(Stream.concat(ids.stream(), previewIds.stream()).distinct().toList())
+                .stream().collect(Collectors.toMap(Review::getId, Function.identity()));
+        Map<Long, FoldedRest> rest = new HashMap<>();
+        restIds.forEach((id, found) -> rest.put(id,
+                new FoldedRest(found.count(), found.ids().stream().map(reviews::get).filter(Objects::nonNull).toList())));
+
+        List<Review> content = ids.stream().map(reviews::get).filter(Objects::nonNull).toList();
+        Page<Review> page = PageableExecutionUtils.getPage(content, pageable, () -> longOf(
+                entityManager.createNativeQuery("SELECT count(*)\n" + LATEST_FOLDED_SQL).getSingleResult()));
+        return new FoldedPage(page, rest);
+    }
+
+    private long longOf(Object value) {
+        return ((Number) value).longValue();
     }
 
     // 순위와 같은 2단계: 점수·정렬·페이지는 네이티브 SQL로 id만 고르고, 리뷰는 id로 한 번에 읽음.
@@ -225,6 +283,21 @@ public class ReviewBrowseRepository {
     // 장르 이름은 소문자
     public record ReviewBrowseFilter(ReviewSubjectType type, List<String> genreNames, Integer yearFrom, Integer yearTo,
             LocalDateTime createdFrom) {
+
+        public boolean isEmpty() {
+            return type == null && genreNames.isEmpty() && yearFrom == null && createdFrom == null;
+        }
+    }
+
+    // rest는 접은 나머지가 있는 리뷰의 id별 값
+    public record FoldedPage(Page<Review> page, Map<Long, FoldedRest> rest) {
+    }
+
+    // 접은 수와 그중 최근 몇 편
+    public record FoldedRest(long count, List<Review> preview) {
+    }
+
+    private record Rest(long count, List<Long> ids) {
     }
 
     // now는 감쇠 기준 시각, since는 반응을 모으는 창의 시작

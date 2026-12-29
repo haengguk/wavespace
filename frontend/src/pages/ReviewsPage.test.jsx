@@ -102,6 +102,39 @@ describe('ReviewsPage 크게 싣는 한 편', () => {
     })
 })
 
+describe('ReviewsPage 하루에 많이 쓴 사람', () => {
+    const more = { date: '2026-12-01', count: 5, afterReviewId: 7, items: [review(6), review(5), review(4)] }
+    const by = (id, overrides) => review(id, { userId: 1, username: 'june', ...overrides })
+
+    it('세 번째 글 아래에 나머지를 접고, 펼치면 로그인 없이도 이어 받음', async () => {
+        respond({ latest: [by(9), by(8), by(7, { moreReviews: more }), review(3)] })
+        const answer = api.get.getMockImplementation()
+        api.get.mockImplementation((url) => (url.startsWith('/api/reviews/folded')
+            ? Promise.resolve({ data: { items: [{ activityId: 60, type: 'REVIEW', createdAt: '2026-12-01T09:00:00', actor: { id: 1, username: 'june' }, review: by(6) }], nextCursor: null } })
+            : answer(url)))
+
+        const { events } = renderWithProviders(<ReviewsPage />, { route: '/reviews' })
+        const tile = await screen.findByRole('button', { name: 'june 님의 다른 리뷰 5편' })
+        expect(tile.closest('li')).toHaveTextContent('리뷰 본문 7')
+
+        await events.click(tile)
+
+        expect(await screen.findByText('리뷰 본문 6')).toBeInTheDocument()
+        expect(api.get.mock.calls.map(([url]) => url)).toContain('/api/reviews/folded?actorId=1&date=2026-12-01&after=7')
+    })
+
+    it('묶음이 달린 글을 크게 실으면 묶음은 바로 앞 글 아래로 옮김', async () => {
+        const top = by(7, { headline: '크게 실은 글', comment: LONG_TEXT, moreReviews: more })
+        respond({ trending: [top], latest: [by(9), by(8), top, review(3)] })
+
+        renderWithProviders(<ReviewsPage />, { route: '/reviews' })
+
+        const tile = await screen.findByRole('button', { name: 'june 님의 다른 리뷰 5편' })
+        expect(tile.closest('li')).toHaveTextContent('리뷰 본문 8')
+        expect(listOf('최신 리뷰').queryByText('크게 실은 글')).not.toBeInTheDocument()
+    })
+})
+
 describe('ReviewsPage 목록', () => {
     it('기본은 최신순이고 선택지도 최신순부터', async () => {
         respond({ latest: [review(1)] })
