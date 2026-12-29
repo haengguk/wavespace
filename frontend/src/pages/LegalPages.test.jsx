@@ -25,4 +25,19 @@ describe('법적 문서 운영자 정보', () => {
         expect(screen.getByText(/oracle\.com\/kr\/legal\/data-privacy-inquiry-form/)).toBeInTheDocument()
         expect(screen.getByText(/아시아·태평양 지역\(Cloudflare R2 위치 APAC\)에 저장/)).toBeInTheDocument()
     })
+
+    it('개인정보처리방침에 파기 절차와 업체별 국외 이전 거부의 효과·방법이 나옴', () => {
+        renderWithProviders(<PrivacyPage />)
+        expect(screen.getByRole('heading', { name: '4. 파기 절차와 방법' })).toBeInTheDocument()
+        expect(screen.getAllByText('위탁받는 자')).toHaveLength(3)
+        expect(screen.getAllByText('거부의 효과')).toHaveLength(3)
+        expect(screen.getByRole('heading', { name: '국외 이전을 거부하는 방법과 절차' })).toBeInTheDocument()
+    })
+
+    // 보관 기간은 application.properties의 app.admin.visit-retention-months 기본값과 같은 값
+    it('개인정보처리방침에 닉네임 수집과 이용 날짜 6개월 보관이 나옴', () => {
+        renderWithProviders(<PrivacyPage />)
+        expect(screen.getByText(/닉네임\(다른 이용자에게 보이는 이름\)/)).toBeInTheDocument()
+        expect(screen.getByText(/기록한 날부터 6개월 동안 보관한 뒤 지웁니다/)).toBeInTheDocument()
+    })
 })
