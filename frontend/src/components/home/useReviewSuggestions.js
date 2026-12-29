@@ -126,6 +126,7 @@ const loadSong = async (id, config) => {
 const fromPlayer = (item) => ({
     ...fromSong({ itunesTrackId: Number(item.id), title: item.title, artist: item.artist, imageUrl: item.cover }),
     key: `p${item.id}`,
+    previewUrl: item.previewUrl,
 })
 
 // 목록 위에 따로 보일 하나. 곡·앨범 상세를 보는 중이면 그 대상, 아니면 플레이어에 올라 있는 곡.

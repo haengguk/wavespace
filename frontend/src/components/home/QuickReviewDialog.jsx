@@ -7,21 +7,24 @@ import { logError } from '../../utils/logError'
 import { loadMyStatus, songPayload } from '../../utils/musicReview'
 import { searchFailureText } from '../../utils/searchResults'
 import MusicReviewDialog from '../review/MusicReviewDialog'
-import { CoverArt, DialogShell, ErrorNotice, Skeleton } from '../ui'
+import { CoverArt, DialogShell, ErrorNotice, PlayButton, PreviewCredit, Skeleton } from '../ui'
+import { useMissingPreviews, usePickerPreviews } from './usePickerPreviews'
 import { MAX_SUGGESTIONS, useHereSuggestion, useReviewSuggestions } from './useReviewSuggestions'
 
 const ICON_BUTTON = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mb-text-2 hover:bg-mb-surface-2 hover:text-mb-text'
 const GROUP_TITLE = 'px-4 pb-1 text-sm font-semibold text-mb-text-2'
 
-function ResultRow({ option, busy, disabled, onPick }) {
+function ResultRow({ option, busy, disabled, preview, onPick }) {
+    // 제목이 같은 곡이 나란히 나오므로 아티스트까지 넣어 구분
+    const previewLabel = `${[option.title, option.artist].filter(Boolean).join(' ')} 미리듣기`
     return (
-        <li>
+        <li className="group relative">
             <button
                 type="button"
                 onClick={() => onPick(option)}
                 disabled={disabled}
                 aria-busy={busy || undefined}
-                className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-mb-surface-2 disabled:cursor-default disabled:hover:bg-transparent"
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left group-hover:bg-mb-surface-2 disabled:cursor-default disabled:group-hover:bg-transparent"
             >
                 <CoverArt src={option.cover} alt="" size={48} />
                 <span className="min-w-0 flex-1">
@@ -32,6 +35,18 @@ function ResultRow({ option, busy, disabled, onPick }) {
                     ? <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-mb-text-2" aria-hidden="true" />
                     : <ChevronRight className="h-5 w-5 shrink-0 text-mb-text-2" aria-hidden="true" />}
             </button>
+            {/* 단추 안에 단추를 넣지 않도록 형제로 커버 위에 겹침. 미리듣기가 없는 곡은 커버까지 고르는 단추 */}
+            {preview && (
+                <span className="absolute left-4 top-1/2 h-12 w-12 -translate-y-1/2">
+                    <PlayButton
+                        variant="cover"
+                        playing={preview.playing}
+                        loaded={preview.loaded}
+                        onClick={preview.toggle}
+                        aria-label={preview.playing ? `${previewLabel} 일시정지` : previewLabel}
+                    />
+                </span>
+            )}
         </li>
     )
 }
@@ -51,13 +66,13 @@ function SuggestionSkeleton({ title, rows = MAX_SUGGESTIONS, titleClass = '' }) 
     )
 }
 
-function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose }) {
+function MusicPicker({ query, onQueryChange, here, suggestions, suggestionPreviews, onPick, onClose }) {
     const dialogRef = useRef(null)
     const inputRef = useRef(null)
     const [busyKey, setBusyKey] = useState(null)
     const [pickError, setPickError] = useState('')
     const trimmed = query.trim()
-    const { albums, songs, loading, error, songsError, albumsError, stale } = useSearchResults(query)
+    const { query: resultQuery, albums, songs, loading, error, songsError, albumsError, stale } = useSearchResults(query)
 
     const requestClose = () => dialogRef.current?.close()
 
@@ -65,7 +80,7 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
         ...songs.map((song) => ({ ...song, kind: 'song', sub: ['곡', song.artist].filter(Boolean).join(' · ') })),
         ...albums.map((album) => ({ ...album, kind: 'album', sub: ['앨범', album.sub].filter(Boolean).join(' · ') })),
     ]
-    const suggested = suggestions.options.filter((option) => !here.covers(option))
+    const suggested = suggestions.options
     const hereShown = here.loading || Boolean(here.option)
     const suggestionsLoading = here.loading || suggestions.loading
     const suggestionGap = hereShown ? 'pt-3' : ''
@@ -75,6 +90,13 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
     const loadingEmpty = trimmed !== '' && (stale || loading.albums) && options.length === 0
     const failure = searchFailureText({ songs, songsError, albumsError })
     const noMatch = found && !loading.albums && !error && !failure && options.length === 0
+    const foundPreviews = useMissingPreviews(found ? songOptions : [])
+    const previews = usePickerPreviews(
+        trimmed ? songOptions : [here.option, ...suggested].filter(Boolean),
+        trimmed ? foundPreviews : suggestionPreviews,
+        trimmed ? `search:${resultQuery}` : 'suggestions',
+    )
+    const listError = pickError || previews.error
 
     const pick = async (option) => {
         if (busyKey) return
@@ -105,12 +127,16 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
                         option={option}
                         busy={busyKey === option.key}
                         disabled={Boolean(busyKey)}
+                        preview={previews.previewOf(option)}
                         onPick={pick}
                     />
                 ))}
             </ul>
         </section>
     )
+
+    // 출처를 적어 둔 하단 재생 막대가 창 안에서는 나오지 않음
+    const credit = previews.available && <PreviewCredit className="block px-4 pt-3 text-right" />
 
     return (
         <DialogShell
@@ -164,11 +190,12 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
 
                 {!trimmed && (hereShown || suggestions.loading || suggested.length > 0) && (
                     <div className="min-h-0 flex-1 overflow-y-auto pb-2 md:max-h-[456px]" aria-busy={suggestionsLoading || undefined}>
-                        <ErrorNotice className="px-4 pb-3">{pickError}</ErrorNotice>
+                        <ErrorNotice className="px-4 pb-3">{listError}</ErrorNotice>
                         {here.loading ? <SuggestionSkeleton title={here.title} rows={1} /> : here.option && group(here.title, [here.option], '')}
                         {suggestions.loading
                             ? <SuggestionSkeleton titleClass={suggestionGap} />
                             : group(suggestions.title, suggested, suggestionGap)}
+                        {credit}
                     </div>
                 )}
                 {trimmed && (
@@ -180,11 +207,12 @@ function MusicPicker({ query, onQueryChange, here, suggestions, onPick, onClose 
                         )}
                         {noMatch && <p className="px-4 py-6 text-center text-mb-text-2">‘{trimmed}’에 맞는 곡이나 앨범이 없습니다.</p>}
                         {found && (error || failure) && <ErrorNotice className="px-4 pt-4">{error ? '검색하지 못했습니다.' : failure} 잠시 후 다시 시도해 주세요.</ErrorNotice>}
-                        <ErrorNotice className="px-4 pt-3">{pickError}</ErrorNotice>
+                        <ErrorNotice className="px-4 pt-3">{listError}</ErrorNotice>
                         <div className={stale ? 'opacity-60' : ''}>
                             {group('곡', songOptions)}
                             {group('앨범', albumOptions)}
                         </div>
+                        {credit}
                     </div>
                 )}
                 <div className="sr-only" role="status" aria-live="polite">
@@ -206,8 +234,10 @@ export default function QuickReviewDialog({ onClose }) {
     const navigate = useNavigate()
     const { user } = useAuth()
     // 평가 창에서 돌아와도 다시 요청하지 않도록 검색 단계가 아니라 여기서 받음
-    const suggestions = useReviewSuggestions(user?.id)
+    const loaded = useReviewSuggestions(user?.id)
     const here = useHereSuggestion()
+    const suggestions = { ...loaded, options: loaded.options.filter((option) => !here.covers(option)) }
+    const suggestionPreviews = useMissingPreviews(here.loading || loaded.loading ? [] : [here.option, ...suggestions.options].filter(Boolean))
     const [query, setQuery] = useState('')
     const [picked, setPicked] = useState(null)
 
@@ -222,7 +252,7 @@ export default function QuickReviewDialog({ onClose }) {
     }
 
     if (!picked) {
-        return <MusicPicker query={query} onQueryChange={setQuery} here={here} suggestions={suggestions} onPick={handlePick} onClose={onClose} />
+        return <MusicPicker query={query} onQueryChange={setQuery} here={here} suggestions={suggestions} suggestionPreviews={suggestionPreviews} onPick={handlePick} onClose={onClose} />
     }
 
     return <MusicReviewDialog picked={picked} onBack={() => setPicked(null)} onClose={onClose} />
