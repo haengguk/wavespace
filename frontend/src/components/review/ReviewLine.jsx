@@ -115,6 +115,7 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
                             {review.operator && <OperatorBadge />}
                             {written && <time dateTime={review.createdAt} title={formatDateTime(review.createdAt)} className="shrink-0">{written}</time>}
                         </div>
+                        {/* 좁은 화면은 작성자 줄에 함께 놓이므로 아이콘을 14px 글자에 맞춰 줄임 */}
                         <ReactionRow
                             url={reviewUrl}
                             likeCount={review.likeCount}
@@ -122,7 +123,7 @@ export default function ReviewLine({ review, isOwner = false, busy = false, erro
                             commentCount={review.commentCount}
                             onToggleLike={onToggleLike}
                             shareClassName="max-sm:hidden"
-                            className="-mr-2.5 shrink-0 max-sm:gap-0"
+                            className="-mr-2.5 shrink-0 max-sm:gap-0 max-md:[&_svg]:h-4 max-md:[&_svg]:w-4"
                         />
                     </div>
 
