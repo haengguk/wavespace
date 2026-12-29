@@ -11,8 +11,11 @@ import io.github.haengguk.wavespace.services.catalog.AppleChartClient.ChartFeed;
 import io.github.haengguk.wavespace.services.catalog.AppleChartClient.ChartFeedEntry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -120,13 +123,18 @@ public class CatalogSyncService {
     }
 
     // missing: 첫 조회에서 빠진 곡, recovered: 그중 같은 스토어를 다시 조회해 찾은 곡. 묶음이 커서 생긴 누락을 보는 값이라
-    // 스토어를 모르는 곡은 둘 다에서 제외. interrupted: 조회 실패로 남은 곡을 다음 실행으로 넘김
+    // 스토어를 모르는 곡은 둘 다에서 제외. saveFailed: 저장할 수 없어 건너뛴 곡. stopReason이 있으면 남은 곡을 다음 실행으로 넘김
     public record RevalidationResult(int calls, int updated, int unavailable, int missing, int recovered,
-            boolean interrupted, String skipReason) {
+            int saveFailed, StopReason stopReason, String skipReason) {
 
         static RevalidationResult notRun(String skipReason) {
-            return new RevalidationResult(0, 0, 0, 0, 0, false, skipReason);
+            return new RevalidationResult(0, 0, 0, 0, 0, 0, null, skipReason);
         }
+    }
+
+    // 재검증을 도중에 접은 이유
+    public enum StopReason {
+        LOOKUP_FAILED, SAVE_FAILED
     }
 
     // 실행 하나의 남은 호출과 집계
@@ -137,9 +145,15 @@ public class CatalogSyncService {
         // 스토어를 아는데 첫 조회에서 빠진 곡
         private final Set<Long> missing = new HashSet<>();
         private int recovered;
+        private int saveFailed;
 
         private Tally(int maxCalls) {
             this.remainingCalls = maxCalls;
+        }
+
+        private void add(CatalogSongWriter.Outcome outcome) {
+            updated += outcome.updated();
+            unavailable += outcome.unavailable();
         }
     }
 
@@ -160,24 +174,27 @@ public class CatalogSyncService {
             return RevalidationResult.notRun(ALREADY_RUNNING);
         }
         Tally tally = new Tally(maxCalls);
-        boolean interrupted = false;
+        StopReason stopReason = null;
         try {
             Map<String, List<Long>> byStore = selectByStore(maxCalls);
             try {
                 confirmMissing(revalidateStores(byStore, tally), tally);
+            } catch (DataAccessException | TransactionException e) {
+                log.warn("재검증 중 저장 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
+                stopReason = StopReason.SAVE_FAILED;
             } catch (RuntimeException e) {
-                // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록한다.
+                // 예외 메시지에 요청 주소가 담길 수 있어 종류만 기록
                 log.warn("재검증 중 조회 실패, 이번 실행을 접습니다: {}", e.getClass().getSimpleName());
-                interrupted = true;
+                stopReason = StopReason.LOOKUP_FAILED;
             }
         } finally {
             revalidating.set(false);
         }
         int calls = maxCalls - tally.remainingCalls;
-        log.info("재검증 완료: 호출 {}회, 갱신 {}곡, 스토어에서 사라진 곡 {}곡, 처음 빠진 {}곡 중 {}곡 되찾음",
-                calls, tally.updated, tally.unavailable, tally.missing.size(), tally.recovered);
+        log.info("재검증 완료: 호출 {}회, 갱신 {}곡, 스토어에서 사라진 곡 {}곡, 처음 빠진 {}곡 중 {}곡 되찾음, 저장 실패로 건너뛴 곡 {}곡",
+                calls, tally.updated, tally.unavailable, tally.missing.size(), tally.recovered, tally.saveFailed);
         return new RevalidationResult(calls, tally.updated, tally.unavailable, tally.missing.size(), tally.recovered,
-                interrupted, null);
+                tally.saveFailed, stopReason, null);
     }
 
     // 확인한 지 오래된 곡부터 스토어별로 나눔. 빠진 곡을 다시 조회할 호출을 나라마다 하나씩 남기지 않으면 사라진 곡을 확정하지
@@ -254,9 +271,25 @@ public class CatalogSyncService {
     private void save(List<Long> ids, Map<Long, Song> fresh, Tally tally) {
         LocalDateTime checkedAt = LocalDateTime.now();
         for (List<Long> part : split(ids, SAVE_BATCH_SIZE)) {
-            CatalogSongWriter.Outcome outcome = songWriter.apply(part, fresh, checkedAt);
-            tally.updated += outcome.updated();
-            tally.unavailable += outcome.unavailable();
+            try {
+                tally.add(songWriter.apply(part, fresh, checkedAt));
+            } catch (DataIntegrityViolationException e) {
+                saveOneByOne(part, fresh, checkedAt, tally);
+            }
+        }
+    }
+
+    // 저장할 수 없는 곡이 섞인 묶음은 한 곡씩 다시 저장. 문제 곡에 확인 시각을 남기지 않으면 다음 실행에서도 맨 앞에 와서
+    // 뒤에 있는 곡을 계속 막음
+    private void saveOneByOne(List<Long> ids, Map<Long, Song> fresh, LocalDateTime checkedAt, Tally tally) {
+        for (Long id : ids) {
+            try {
+                tally.add(songWriter.apply(List.of(id), fresh, checkedAt));
+            } catch (DataIntegrityViolationException e) {
+                log.warn("재검증 결과를 저장할 수 없어 곡을 건너뜁니다. iTunes ID={}", id);
+                songWriter.stamp(List.of(id), checkedAt);
+                tally.saveFailed++;
+            }
         }
     }
 

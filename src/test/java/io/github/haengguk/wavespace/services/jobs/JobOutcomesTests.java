@@ -7,6 +7,7 @@ import io.github.haengguk.wavespace.services.catalog.AlbumReleaseBackfillService
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogExpandService.ExpandResult;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
+import io.github.haengguk.wavespace.services.catalog.CatalogSyncService.StopReason;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
 import org.junit.jupiter.api.Test;
@@ -61,10 +62,11 @@ class JobOutcomesTests {
 
     @Test
     void 조회_실패로_도중에_접은_실행은_부분_성공이다() {
-        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(3, 2, 0, 0, 0, true, null))
+        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(3, 2, 0, 0, 0, 0,
+                        StopReason.LOOKUP_FAILED, null))
                 .status())
                 .isEqualTo(JobRunStatus.PARTIAL);
-        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(10, 7, 1, 0, 0, false, null))
+        assertThat(JobOutcomes.revalidation(new CatalogSyncService.RevalidationResult(10, 7, 1, 0, 0, 0, null, null))
                 .summary()).isEqualTo("호출 10회, 갱신 7곡, 스토어에서 사라진 곡 1곡");
         assertThat(JobOutcomes.artistImages(new ArtistImageSyncService.SyncResult(5, 3, 2, 1, 2, 1, true, null))
                 .status()).isEqualTo(JobRunStatus.PARTIAL);
@@ -75,9 +77,29 @@ class JobOutcomesTests {
     }
 
     @Test
+    void 재검증은_조회_실패와_저장_실패를_구분해_남긴다() {
+        JobOutcome lookup = JobOutcomes.revalidation(
+                new CatalogSyncService.RevalidationResult(1, 0, 0, 0, 0, 0, StopReason.LOOKUP_FAILED, null));
+        JobOutcome save = JobOutcomes.revalidation(
+                new CatalogSyncService.RevalidationResult(4, 700, 0, 0, 0, 0, StopReason.SAVE_FAILED, null));
+        JobOutcome skipped = JobOutcomes.revalidation(
+                new CatalogSyncService.RevalidationResult(9, 1399, 0, 0, 0, 1, null, null));
+
+        assertThat(lookup.summary())
+                .isEqualTo("호출 1회, 갱신 0곡, 스토어에서 사라진 곡 0곡 · 조회 실패로 남은 일은 다음 실행에");
+        assertThat(save.status()).isEqualTo(JobRunStatus.PARTIAL);
+        assertThat(save.summary())
+                .isEqualTo("호출 4회, 갱신 700곡, 스토어에서 사라진 곡 0곡 · 저장 실패로 남은 일은 다음 실행에");
+        assertThat(skipped.status()).isEqualTo(JobRunStatus.PARTIAL);
+        assertThat(skipped.summary())
+                .isEqualTo("호출 9회, 갱신 1399곡, 스토어에서 사라진 곡 0곡, 저장 실패로 건너뛴 곡 1곡");
+        assertThat(skipped.result()).containsEntry("saveFailed", 1);
+    }
+
+    @Test
     void 재검증은_처음_빠진_곡과_되찾은_곡을_남긴다() {
         JobOutcome outcome = JobOutcomes.revalidation(
-                new CatalogSyncService.RevalidationResult(9, 1589, 11, 12, 1, false, null));
+                new CatalogSyncService.RevalidationResult(9, 1589, 11, 12, 1, 0, null, null));
 
         assertThat(outcome.status()).isEqualTo(JobRunStatus.SUCCEEDED);
         assertThat(outcome.summary())

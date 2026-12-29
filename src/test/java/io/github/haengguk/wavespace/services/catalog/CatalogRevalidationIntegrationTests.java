@@ -6,6 +6,7 @@ import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.ItunesClient;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService.RevalidationResult;
+import io.github.haengguk.wavespace.services.catalog.CatalogSyncService.StopReason;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -236,7 +237,7 @@ class CatalogRevalidationIntegrationTests {
 
         RevalidationResult result = syncService.revalidate(5);
 
-        assertThat(result.interrupted()).isTrue();
+        assertThat(result.stopReason()).isEqualTo(StopReason.LOOKUP_FAILED);
         assertThat(checkedAtOf(found)).isAfter(LONG_AGO);
         assertThat(statusOf(missing)).isEqualTo(CatalogStatus.ACTIVE);
         assertThat(checkedAtOf(missing)).isEqualTo(LONG_AGO);
@@ -274,6 +275,47 @@ class CatalogRevalidationIntegrationTests {
 
     private LocalDateTime checkedAtOf(Song song) {
         return songRepository.findByItunesTrackId(song.getItunesTrackId()).orElseThrow().getMetadataCheckedAt();
+    }
+
+    @Test
+    void 아티스트_이름이_열보다_길어도_잘라서_저장하고_뒤에_있는_곡까지_확인한다() {
+        Song longName = saveOld(newId(), "KR");
+        Song next = saveOld(newId(), "KR");
+        ItunesResultDto fresh = track(longName.getItunesTrackId(), "KR");
+        fresh.setArtistName("가".repeat(377));
+        when(itunesClient.lookupMany(anyList(), eq("KR")))
+                .thenReturn(List.of(fresh, track(next.getItunesTrackId(), "KR")));
+
+        RevalidationResult result = syncService.revalidate(5);
+
+        assertThat(result.updated()).isEqualTo(2);
+        assertThat(result.saveFailed()).isZero();
+        assertThat(result.stopReason()).isNull();
+        assertThat(songRepository.findByItunesTrackId(longName.getItunesTrackId()).orElseThrow().getArtist())
+                .isEqualTo("가".repeat(255));
+    }
+
+    @Test
+    void DB가_거부하는_곡은_정보를_그대로_두고_다음_실행의_맨_앞에서_빠진다() {
+        Song broken = saveOld(newId(), "KR");
+        Song next = saveOld(newId(), "KR");
+        ItunesResultDto fresh = track(broken.getItunesTrackId(), "KR");
+        // PostgreSQL이 받지 않는 NUL 문자
+        fresh.setTrackName("깨진\u0000제목");
+        when(itunesClient.lookupMany(anyList(), eq("KR")))
+                .thenReturn(List.of(fresh, track(next.getItunesTrackId(), "KR")));
+
+        RevalidationResult result = syncService.revalidate(5);
+
+        assertThat(result.updated()).isEqualTo(1);
+        assertThat(result.saveFailed()).isEqualTo(1);
+        assertThat(result.stopReason()).isNull();
+        Song skipped = songRepository.findByItunesTrackId(broken.getItunesTrackId()).orElseThrow();
+        assertThat(skipped.getTitle()).isEqualTo(broken.getTitle());
+        assertThat(skipped.getCatalogStatus()).isEqualTo(CatalogStatus.ACTIVE);
+        assertThat(skipped.getMetadataCheckedAt()).isAfter(LONG_AGO);
+        assertThat(songRepository.findByItunesTrackId(next.getItunesTrackId()).orElseThrow().getMetadataCheckedAt())
+                .isAfter(LONG_AGO);
     }
 
     private long newId() {
