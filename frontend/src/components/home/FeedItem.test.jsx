@@ -226,4 +226,11 @@ describe('FeedItem', () => {
         await chooseMenu(artist.events, '수정')
         expect(await screen.findByLabelText(/리뷰 \(선택\)/)).toHaveAttribute('placeholder', '이 아티스트에 대한 생각을 남겨 주세요. (선택)')
     })
+
+    it('작성자를 뺀 프로필의 줄에도 본문의 주소 링크와 YouTube 영상이 보임', () => {
+        renderItem(reviewItem({ comment: '이 버전으로 https://youtu.be/_TOu_1zVCUk' }), undefined, { showAuthor: false })
+        const link = screen.getByRole('link', { name: 'https://youtu.be/_TOu_1zVCUk(새 창)' })
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(screen.getByRole('button', { name: 'Karma Police 영상 재생' })).toBeInTheDocument()
+    })
 })

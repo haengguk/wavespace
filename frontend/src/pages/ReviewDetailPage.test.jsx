@@ -225,6 +225,26 @@ describe('ReviewDetailPage', () => {
         })
     })
 
+    it('본문의 주소는 링크로, 첫 YouTube 영상은 본문과 반응 사이에 보임. 영상이 없으면 자리도 없음', async () => {
+        const answer = (comment) => api.get.mockImplementation((url) => Promise.resolve({
+            data: url === '/api/reviews/5' ? { ...REVIEW, comment } : { content: [], last: true, totalElements: 0 },
+        }))
+        answer('이 버전으로 들어야 함\nhttps://youtu.be/_TOu_1zVCUk?t=90')
+        const { unmount } = renderPage()
+
+        const link = await screen.findByRole('link', { name: 'https://youtu.be/_TOu_1zVCUk?t=90(새 창)' })
+        const video = screen.getByRole('button', { name: 'OK Computer 영상 재생' })
+        const like = screen.getByRole('button', { name: /^좋아요/ })
+        expect(link.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(video.compareDocumentPosition(like) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        unmount()
+
+        answer('https://example.com 참고')
+        renderPage()
+        expect(await screen.findByRole('link', { name: 'https://example.com(새 창)' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /영상 재생/ })).toBeNull()
+    })
+
     describe('작성자 팔로우', () => {
         const other = { id: 99, username: 'other' }
         const renderAs = (user, author = {}) => {
