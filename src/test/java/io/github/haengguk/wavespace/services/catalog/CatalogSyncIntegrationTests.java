@@ -222,6 +222,30 @@ class CatalogSyncIntegrationTests {
     }
 
     @Test
+    void 열보다_긴_이름이_섞여도_곡_차트와_앨범_차트를_저장한다() {
+        long[] ids = newIds(2);
+        stubSongFeed("KR", ids);
+        ItunesResultDto longName = track(ids[0], "KR");
+        longName.setArtistName("가".repeat(377));
+        when(itunesClient.lookupMany(anyList(), eq("KR"))).thenReturn(List.of(longName, track(ids[1], "KR")));
+        when(chartClient.fetch(eq("US"), eq(ChartType.ALBUMS), anyInt())).thenReturn(new ChartFeed(FETCHED_AT, List.of(
+                new ChartFeedEntry(900L, "앨".repeat(261), "가".repeat(377), "https://img/" + "a".repeat(255),
+                        "https://store/" + "a".repeat(512)))));
+
+        SyncResult result = syncService.syncCharts();
+
+        // 피드가 빈 나머지 두 차트는 실패로 셈
+        assertThat(result.succeededCharts()).isEqualTo(2);
+        assertThat(chartEntryRepository.findByCountryAndChartTypeOrderByRankAsc("KR", ChartType.SONGS)).hasSize(2);
+        assertThat(songRepository.findByItunesTrackId(ids[0]).orElseThrow().getArtist()).isEqualTo("가".repeat(255));
+        ChartEntry album = chartEntryRepository.findByCountryAndChartTypeOrderByRankAsc("US", ChartType.ALBUMS).get(0);
+        assertThat(album.getTitle()).isEqualTo("앨".repeat(255));
+        assertThat(album.getArtistName()).isEqualTo("가".repeat(255));
+        assertThat(album.getImageUrl()).isNull();
+        assertThat(album.getStoreUrl()).isNull();
+    }
+
+    @Test
     void 트랜잭션_안에서는_동기화를_호출할_수_없다() {
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
 

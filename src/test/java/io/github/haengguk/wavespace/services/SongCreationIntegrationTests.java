@@ -135,6 +135,20 @@ class SongCreationIntegrationTests {
     }
 
     @Test
+    void 아티스트_이름이_열보다_긴_곡도_처음_저장할_수_있다() {
+        long trackId = SEQUENCE.incrementAndGet();
+        ItunesResultDto longName = new ItunesResultDto();
+        longName.setTrackId(trackId);
+        longName.setTrackName("Now N New 2021");
+        longName.setArtistName("가".repeat(377));
+        when(musicSearchService.lookupTrack(trackId)).thenReturn(Optional.of(longName));
+
+        Song song = songService.findOrCreate(trackId);
+
+        assertThat(song.getArtist()).isEqualTo("가".repeat(255));
+    }
+
+    @Test
     void 새_곡은_아티스트_앨범_ID와_스토어_정보를_함께_저장한다() {
         long trackId = SEQUENCE.incrementAndGet();
         User user = createUsers(1).get(0);

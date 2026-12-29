@@ -4,6 +4,7 @@ import io.github.haengguk.wavespace.models.CatalogStatus;
 import io.github.haengguk.wavespace.models.ChartEntry;
 import io.github.haengguk.wavespace.models.ChartType;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.models.Texts;
 import io.github.haengguk.wavespace.repositories.ChartEntryRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.SongVersionService;
@@ -67,10 +68,10 @@ public class CatalogChartWriter {
             }
             ChartEntry entry = newEntry(country, ChartType.ALBUMS, seen.size(), fetchedAt);
             entry.setItunesCollectionId(feedEntry.id());
-            entry.setTitle(feedEntry.name());
-            entry.setArtistName(feedEntry.artistName());
-            entry.setImageUrl(feedEntry.artworkUrl());
-            entry.setStoreUrl(feedEntry.url());
+            entry.setTitle(Texts.limit(feedEntry.name(), Texts.TEXT_LENGTH));
+            entry.setArtistName(Texts.limit(feedEntry.artistName(), Texts.TEXT_LENGTH));
+            entry.setImageUrl(Texts.fitUrl(feedEntry.artworkUrl(), Texts.TEXT_LENGTH));
+            entry.setStoreUrl(Texts.fitUrl(feedEntry.url(), Texts.URL_LENGTH));
             entries.add(entry);
         }
         return replace(country, ChartType.ALBUMS, entries);
