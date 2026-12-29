@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace;
 
+import io.github.haengguk.wavespace.models.AdminAuditAction;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -101,6 +102,32 @@ class AdminStatsMigrationTests {
             assertThatThrownBy(() -> jdbc.update(insertLog, visitor, "USER_DELETE", "USER", "{}"))
                     .isInstanceOf(DataIntegrityViolationException.class);
             assertThatThrownBy(() -> jdbc.update(insertLog, visitor, "REPORT_HIDE", "SONG", "{}"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    @Test
+    void V63부터_신고_없이_숨긴_기록을_받고_기존_기록과_정해진_값은_그대로다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "62").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            jdbc.update("INSERT INTO users (username, password, created_at, signup_method) "
+                    + "VALUES ('admin', 'hash', LOCALTIMESTAMP, 'PASSWORD')");
+            long admin = idOf(jdbc, "admin");
+            String insertLog = "INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, created_at) "
+                    + "VALUES (?, ?, 'POST', 1, LOCALTIMESTAMP)";
+            jdbc.update(insertLog, admin, "REPORT_HIDE");
+            assertThatThrownBy(() -> jdbc.update(insertLog, admin, "CONTENT_HIDE"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+
+            flyway(postgres, "63").migrate();
+
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs", Integer.class)).isEqualTo(1);
+            for (AdminAuditAction action : AdminAuditAction.values()) {
+                jdbc.update(insertLog, admin, action.name());
+            }
+            assertThatThrownBy(() -> jdbc.update(insertLog, admin, "CONTENT_DELETE"))
                     .isInstanceOf(DataIntegrityViolationException.class);
         }
     }

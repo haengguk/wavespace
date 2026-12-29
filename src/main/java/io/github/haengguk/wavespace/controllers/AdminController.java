@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.controllers;
 
+import io.github.haengguk.wavespace.dto.AdminContentHideRequestDto;
 import io.github.haengguk.wavespace.dto.AdminReportActionRequestDto;
 import io.github.haengguk.wavespace.dto.AdminReportActionResponseDto;
 import io.github.haengguk.wavespace.dto.AdminReportPageResponseDto;
@@ -53,6 +54,14 @@ public class AdminController {
             @Valid @RequestBody AdminReportActionRequestDto request,
             @AuthenticationPrincipal AuthUser authUser) {
         return ResponseEntity.ok(adminReportService.act(authUser.id(), request));
+    }
+
+    @PostMapping("/content/hide")
+    public ResponseEntity<Void> hideContent(
+            @Valid @RequestBody AdminContentHideRequestDto request,
+            @AuthenticationPrincipal AuthUser authUser) {
+        adminReportService.hideContent(authUser.id(), request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/users/{userId}/suspension")

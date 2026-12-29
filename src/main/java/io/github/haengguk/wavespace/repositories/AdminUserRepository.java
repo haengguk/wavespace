@@ -294,10 +294,12 @@ public class AdminUserRepository {
                 .toList();
     }
 
-    // 이 회원이 쓴 것 중 관리자가 숨긴 대상
+    // 이 회원이 쓴 것 중 관리자가 숨긴 대상. 신고 처리로 숨긴 것과 신고 없이 바로 숨긴 것
     public List<TargetRow> hiddenTargets(Long userId) {
-        Query query = entityManager.createNativeQuery("SELECT DISTINCT r.target_type, r.target_id"
-                + RECEIVED_REPORTS + " WHERE t.user_id = :userId AND r.action = 'HIDE'");
+        Query query = entityManager.createNativeQuery("SELECT r.target_type, r.target_id"
+                + RECEIVED_REPORTS + " WHERE t.user_id = :userId AND r.action = 'HIDE'"
+                + " UNION SELECT l.target_type, l.target_id FROM admin_audit_logs l"
+                + " WHERE l.subject_user_id = :userId AND l.action = 'CONTENT_HIDE'");
         query.setParameter("userId", userId);
         return rows(query).stream()
                 .map(row -> new TargetRow((String) row[0], longOf(row[1]), null))

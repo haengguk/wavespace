@@ -86,8 +86,12 @@ public class AdminContentStatsRepository {
     public Hidden hidden(LocalDateTime start, LocalDateTime end) {
         return jdbc.queryForObject("""
                 SELECT
-                    (SELECT COUNT(*) FROM (SELECT DISTINCT target_type, target_id FROM reports
-                                           WHERE action = 'HIDE' AND handled_at >= :start AND handled_at < :end) h)
+                    (SELECT COUNT(*) FROM (
+                        SELECT target_type, target_id FROM reports
+                        WHERE action = 'HIDE' AND handled_at >= :start AND handled_at < :end
+                        UNION
+                        SELECT target_type, target_id FROM admin_audit_logs
+                        WHERE action = 'CONTENT_HIDE' AND created_at >= :start AND created_at < :end) h)
                         AS hidden,
                     (SELECT COUNT(*) FROM (
                         SELECT created_at FROM reviews
@@ -100,7 +104,7 @@ public class AdminContentStatsRepository {
                 """, range(start, end), (rs, row) -> new Hidden(rs.getLong("hidden"), rs.getLong("created")));
     }
 
-    // 숨김도 리뷰를 지우므로(deleted_at) 지운 리뷰 중 숨김 처리된 신고가 있는 것을 숨김으로 나눔
+    // 숨김도 리뷰를 지우므로(deleted_at) 지운 리뷰 중 신고 처리로 숨겼거나 관리자가 바로 숨긴 것을 숨김으로 나눔
     public ReviewFlow reviewFlow(LocalDateTime start, LocalDateTime end) {
         return jdbc.queryForObject("""
                 SELECT
@@ -114,7 +118,10 @@ public class AdminContentStatsRepository {
                     COUNT(*) FILTER (WHERE r.created_at < :end AND (r.deleted_at IS NULL OR r.deleted_at >= :end))
                         AS end_live
                 FROM reviews r
-                LEFT JOIN (SELECT DISTINCT target_id FROM reports WHERE target_type = 'REVIEW' AND action = 'HIDE') h
+                LEFT JOIN (SELECT target_id FROM reports WHERE target_type = 'REVIEW' AND action = 'HIDE'
+                           UNION
+                           SELECT target_id FROM admin_audit_logs
+                           WHERE target_type = 'REVIEW' AND action = 'CONTENT_HIDE') h
                        ON h.target_id = r.id
                 """, range(start, end), (rs, row) -> new ReviewFlow(rs.getLong("start_live"), rs.getLong("created"),
                 rs.getLong("deleted"), rs.getLong("hidden"), rs.getLong("end_live")));
