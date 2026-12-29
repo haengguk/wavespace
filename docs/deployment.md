@@ -90,7 +90,12 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 위 Wavespace 작업은 실행마다 `job_runs`에 시작·결과가 남고 관리 화면 '작업' 탭(`/admin/jobs`)에서 마지막 결과·연속 실패·다음 실행을 본다.
 외부 데이터 작업 7개(차트·재검증·신보·사진·디깅 대표곡·곡 풀 확장·공연)는 같은 화면에서 바로 실행할 수 있다. 이 서버에서 꺼진 작업, 실행 중인 작업,
 같은 작업이 30분 안에 시작된 경우(`APP_ADMIN_JOB_COOLDOWN`, 기본 `30m`)는 막힌다. 수동 실행은 예약 작업과 다른 스레드에서 돌고
-한 번에 하나만 받으며, 상한(KOPIS 상세 500회 등)은 예약 실행과 같다. 서버가 실행 도중 다시 뜨면 남은 기록은 '서버 재시작으로 중단' 실패로 닫힌다.
+한 번에 하나만 받으며, 상한(KOPIS 상세 500회 등)은 예약 실행과 같다.
+
+같은 DB를 쓰는 서버가 잠깐 둘이어도 작업은 한 번만 돈다. 작업을 시작하는 서버가 `job_runs`에 실행 중 기록을 먼저 넣고, 같은 작업의
+실행 중 기록이나 같은 예약 시각의 기록이 이미 있으면 건너뛴다(기록은 남기지 않고 로그에 '다른 실행이 이미 처리해 건너뜀').
+돌고 있는 작업은 30초마다 만료 시각을 2분 뒤로 늘린다. 서버가 실행 도중 멈추면 늘리지 못해 2~3분 안에 '서버 재시작으로 중단' 실패로 닫히고,
+그 전까지는 관리 화면에 실행 중으로 보인다. 어느 서버가 돌렸는지는 `job_runs.runner`(커밋 앞 12자리와 무작위 값)로 확인한다.
 
 ## 4. 저장소의 배포 파일
 
@@ -151,7 +156,7 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `APP_MAIL_PROVIDER`, `RESEND_API_KEY`, `APP_MAIL_FROM` | 운영은 `resend`. 키와 발신 주소가 없으면 시작하지 않는다. 발신 주소는 `no-reply@wavespace.site`처럼 Resend에서 인증한 도메인을 쓴다 |
 | `GOOGLE_*`, `NAVER_*`, `KAKAO_*` | 아이디와 비밀 둘 다 있는 제공자만 켜진다. 하나도 없으면 로그인·가입 화면에 소셜 버튼이 나오지 않는다 |
 | `YOUTUBE_API_KEY` | 선택 |
-| `APP_CATALOG_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다 |
+| `APP_CATALOG_SYNC_ENABLED` | `true`. 같은 DB를 쓰는 서버가 둘이어도 작업은 한 번만 돈다(3절) |
 | `APP_CATALOG_SYNC_REVALIDATE_MAX_CALLS`, `APP_CATALOG_SYNC_REVALIDATE_BATCH_SIZE` | 기본 `10`, `200`. 곡 재검증의 하루 iTunes 호출 수와 호출 하나에 묶는 곡 수(1~200). 호출 수가 1이면 사라진 곡을 확정하지 못하고 0이면 재검증을 끈다 |
 | `APP_CATALOG_RELEASES_ENABLED` | `true`. 신보 수집(04:45). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
 | `APP_CATALOG_EXPAND_ENABLED` | `true`. 곡 풀 확장(02:00). `APP_CATALOG_SYNC_ENABLED`도 켜져 있어야 돈다 |
@@ -164,7 +169,7 @@ VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`�
 | `LISTENBRAINZ_USER_AGENT` | 같은 형식. 비우면 아티스트 화면과 디깅의 비슷한 아티스트를 오류 없이 수집하지 않는다 |
 | `FANART_API_KEY`, `FANART_CLIENT_KEY` | 선택. Fanart.tv 아티스트 사진·배경. 비상업 무료 키라 수익화하면 비운다. 비우면 위키미디어 사진만 쓴다 |
 | `KOPIS_SERVICE_KEY` | KOPIS 공연 정보 키. 비우면 공연 동기화를 건너뛴다. 발급 후 1년 만료, 3개월 안 쓰면 취소 |
-| `APP_CONCERT_SYNC_ENABLED` | `true`. 상시 실행 인스턴스 하나에서만 켠다. 매일 05:30 KST |
+| `APP_CONCERT_SYNC_ENABLED` | `true`. 매일 05:30 KST |
 | `APP_KOPIS_MIN_INTERVAL` | 기본 `1500ms`. KOPIS 방화벽 차단(HTTP 400)이 잦을 때만 늘린다(15절) |
 | `SETLISTFM_API_KEY` | setlist.fm 키. 비우면 세트리스트 기능을 숨긴다. 비상업적 이용만 허용 |
 | `APP_MEDIA_ENABLED` | `true`면 프로필 사진 업로드를 켠다. 켜면 아래 R2 값이 모두 있어야 시작한다 |

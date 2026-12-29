@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -36,6 +37,9 @@ public class JobSchedules {
     private static final String WEEKLY_DIG_OFF = "이 서버에서는 주간 디깅 배치가 꺼져 있습니다(app.dig.weekly.enabled).";
     private static final String TASTE_OFF = "이 서버에서는 취향 이웃 계산이 꺼져 있습니다(app.taste.sync-enabled).";
     private static final String VERSIONS_OFF = "이 서버에서는 같은 곡 묶기가 꺼져 있습니다(app.song-versions.sync-enabled).";
+    private static final Duration EARLY_FIRE = Duration.ofSeconds(10);
+    // 매일, 매주, 매달 도는 예약. 가까운 기간부터 봐서 자주 도는 식도 짧게 훑음
+    private static final int[] LOOKBACK_DAYS = {1, 8, 32};
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
     private static final String[] DAY_CODES = {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
 
@@ -57,6 +61,25 @@ public class JobSchedules {
             ZonedDateTime next = CronExpression.parse(cron)
                     .next(now.atZone(ClockConfig.SERVICE_ZONE).withZoneSameInstant(zone));
             return next == null ? null : next.withZoneSameInstant(ClockConfig.SERVICE_ZONE).toLocalDateTime();
+        }
+
+        // now에 울린 예약의 시각. 예약 스레드가 밀리면 now보다 한참 앞이고, 타이머가 조금 일찍 울리면 now보다 뒤.
+        // 두 서버가 같은 예약에서 같은 값을 얻어야 하므로 식에서 계산. 한 달 안에 없으면 null
+        public LocalDateTime firedAt(LocalDateTime now) {
+            CronExpression expression = CronExpression.parse(cron);
+            ZonedDateTime limit = now.plus(EARLY_FIRE).atZone(ClockConfig.SERVICE_ZONE).withZoneSameInstant(zone);
+            for (int days : LOOKBACK_DAYS) {
+                ZonedDateTime latest = null;
+                ZonedDateTime next = expression.next(limit.minusDays(days));
+                while (next != null && !next.isAfter(limit)) {
+                    latest = next;
+                    next = expression.next(next);
+                }
+                if (latest != null) {
+                    return latest.withZoneSameInstant(ClockConfig.SERVICE_ZONE).toLocalDateTime();
+                }
+            }
+            return null;
         }
 
         // "초 분 시 * * *"는 "매일 HH:MM", 요일 하나를 정한 식은 "매주 일요일 HH:MM", 나머지는 식 그대로

@@ -213,7 +213,7 @@ public class AdminJobService {
         return dto(run, usernames(run.getTriggeredBy() == null ? List.of() : List.of(run.getTriggeredBy())));
     }
 
-    // 확인과 시작 행 기록 사이에 다른 요청이 끼지 않도록 직렬화. 백엔드 인스턴스는 하나라는 전제
+    // 확인과 시작 행 기록 사이에 다른 요청이 끼지 않도록 직렬화. 그 사이 예약이나 다른 서버가 시작한 실행은 시작 행이 거절
     public synchronized AdminJobRunStartResponseDto start(Long adminId, Job job) {
         User admin = adminGuard.requireAdmin(adminId);
         if (!job.manuallyRunnable()) {
@@ -225,7 +225,8 @@ public class AdminJobService {
             throw new BusinessException(ErrorCode.CONFLICT, manual.reason());
         }
 
-        Long runId = writer.startManual(admin, job).getId();
+        Long runId = writer.startManual(admin, job)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CONFLICT, RUNNING_REASON));
         manualBusy.set(true);
         try {
             executor.execute(() -> {
