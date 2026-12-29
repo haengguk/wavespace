@@ -39,10 +39,10 @@ describe('AdminContentPage', () => {
         expect(cardText('글을 쓴 리뷰')).toContain('/2')
         expect(cardText('공개 리스트')).toContain('%')
         expect(screen.getByText(/이전 7일 5\.0점보다 1\.5점 줄어듦/)).toBeInTheDocument()
-        expect(screen.getByRole('meter', { name: '새로 쓴 것 대비 신고로 숨긴 것' })).toHaveAttribute('aria-valuetext', '1/5 · 1개')
+        expect(screen.getByRole('meter', { name: '새로 쓴 것 대비 관리자가 숨긴 것' })).toHaveAttribute('aria-valuetext', '1/5 · 1개')
     })
 
-    it('리뷰 변화는 작성자가 지운 것과 신고로 숨긴 것을 나눠 보인다', async () => {
+    it('리뷰 변화는 작성자가 지운 것과 관리자가 숨긴 것을 나눠 보인다', async () => {
         api.get.mockResolvedValue({ data: content() })
         renderWithProviders(<AdminContentPage />, { route: '/admin/content?range=7', user: ADMIN })
 
@@ -50,7 +50,7 @@ describe('AdminContentPage', () => {
         expect(api.get.mock.calls[0][0]).toBe('/api/admin/stats/content?range=7')
         const flow = within(reviews).getByRole('table', { name: /리뷰 수 변화/ })
         expect(within(flow).getByRole('row', { name: /작성자가 지움/ })).toHaveTextContent('−2개')
-        expect(within(flow).getByRole('row', { name: /신고로 숨김/ })).toHaveTextContent('−1개')
+        expect(within(flow).getByRole('row', { name: /관리자가 숨김/ })).toHaveTextContent('−1개')
         expect(within(reviews).getByText('이 기간 3.5점')).toBeInTheDocument()
         expect(within(reviews).getByRole('table', { name: /평균 별점 추이/ })).toBeInTheDocument()
     })

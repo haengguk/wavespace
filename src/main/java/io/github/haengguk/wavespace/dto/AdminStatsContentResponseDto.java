@@ -34,7 +34,7 @@ public record AdminStatsContentResponseDto(
     public record Hidden(long hidden, long created) {
     }
 
-    // start + created - deleted - hidden = end. deleted는 작성자가 지운 것, hidden은 신고로 숨긴 것
+    // start + created - deleted - hidden = end. deleted는 작성자가 지운 것, hidden은 관리자가 숨긴 것
     public record ReviewFlow(long start, long created, long deleted, long hidden, long end) {
     }
 }

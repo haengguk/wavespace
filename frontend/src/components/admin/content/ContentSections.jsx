@@ -61,14 +61,14 @@ export function ContentKpis({ data }) {
             <div className="col-span-full bg-[var(--mb-fill)] px-4 py-4 md:px-5">
                 {hidden.created > 0 ? (
                     <Meter
-                        label="새로 쓴 것 대비 신고로 숨긴 것"
+                        label="새로 쓴 것 대비 관리자가 숨긴 것"
                         value={hidden.hidden}
                         max={hidden.created}
                         valueText={`${hiddenText(hidden.hidden, hidden.created)} · ${formatCount(hidden.hidden)}개`}
                     />
                 ) : (
                     <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                        <span className="text-mb-text">새로 쓴 것 대비 신고로 숨긴 것</span>
+                        <span className="text-mb-text">새로 쓴 것 대비 관리자가 숨긴 것</span>
                         <span className="text-mb-text-2">
                             {hidden.hidden > 0 ? `새로 쓴 것 없이 ${formatCount(hidden.hidden)}개를 숨겼습니다` : '이 기간에 새로 쓴 것이 없습니다'}
                         </span>
@@ -111,7 +111,7 @@ export function RatingTrendCard({ data, className = '' }) {
     )
 }
 
-// 작성자가 지운 것과 신고로 숨긴 것을 나눔. 숨김도 리뷰를 지우는 방식이라 둘을 합치면 신고 처리가 안 보임
+// 작성자가 지운 것과 관리자가 숨긴 것을 나눔. 숨김도 리뷰를 지우는 방식이라 둘을 합치면 관리 조치가 안 보임
 export function ReviewFlowCard({ flow, className = '' }) {
     const moved = flow.created + flow.deleted + flow.hidden > 0
     return (
@@ -123,7 +123,7 @@ export function ReviewFlowCard({ flow, className = '' }) {
                     { key: 'start', label: '기간 초', value: flow.start, kind: 'total' },
                     { key: 'created', label: '새로 씀', value: flow.created, kind: 'delta' },
                     { key: 'deleted', label: '작성자가 지움', value: -flow.deleted, kind: 'delta' },
-                    { key: 'hidden', label: '신고로 숨김', value: -flow.hidden, kind: 'delta' },
+                    { key: 'hidden', label: '관리자가 숨김', value: -flow.hidden, kind: 'delta' },
                     { key: 'end', label: '지금', value: flow.end, kind: 'total' },
                 ]}
             />

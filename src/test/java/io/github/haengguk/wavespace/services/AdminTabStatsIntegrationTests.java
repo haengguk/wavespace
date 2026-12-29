@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -157,6 +158,22 @@ class AdminTabStatsIntegrationTests {
         assertThat(content.hidden()).isEqualTo(new Hidden(1, 5));
         // 기간 초 3 + 새로 3 - 지움 2 - 숨김 1 = 3
         assertThat(content.reviewFlow()).isEqualTo(new ReviewFlow(3, 3, 2, 1, 3));
+    }
+
+    // 데이터를 클래스 전체가 함께 쓰므로 여기서 더한 기록은 되돌림
+    @Test
+    @Transactional
+    void 신고_없이_바로_숨긴_것도_숨김으로_세고_신고로도_숨긴_대상은_한_번만_센다() {
+        Long removed = jdbc.queryForObject("SELECT id FROM reviews WHERE deleted_at = ?", Long.class, at(13, 10));
+        Long reported = jdbc.queryForObject("SELECT target_id FROM reports WHERE action = 'HIDE'", Long.class);
+        audit("CONTENT_HIDE", "REVIEW", removed, at(13, 10));
+        audit("CONTENT_HIDE", "REVIEW", reported, at(14, 9));
+
+        AdminStatsContentResponseDto content = calculator.contentAt(7, NOW);
+
+        assertThat(content.hidden()).isEqualTo(new Hidden(2, 5));
+        // 기간 초 3 + 새로 3 - 지움 1 - 숨김 2 = 3
+        assertThat(content.reviewFlow()).isEqualTo(new ReviewFlow(3, 3, 1, 2, 3));
     }
 
     @Test

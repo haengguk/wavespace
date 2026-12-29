@@ -3,6 +3,8 @@ package io.github.haengguk.wavespace.models;
 public enum AdminAuditAction {
     REPORT_HIDE,
     REPORT_DISMISS,
+    // 신고 없이 바로 숨김. 접수된 신고를 함께 처리했으면 REPORT_HIDE
+    CONTENT_HIDE,
     USER_SUSPEND,
     USER_SUSPENSION_LIFT,
     USER_SESSIONS_REVOKE,

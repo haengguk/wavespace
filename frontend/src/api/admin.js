@@ -13,6 +13,9 @@ export const handleReportGroup = (payload) => api
     .post('/api/admin/reports/actions', payload)
     .then((response) => response.data)
 
+// 신고 없이 바로 숨기기. { targetType, targetId, note }. 접수된 신고가 있으면 서버가 함께 처리
+export const hideContent = (payload) => api.post('/api/admin/content/hide', payload)
+
 // 통계 API 주소. kind: overview | trends | engagement (range 7·30·90), retention (weeks 4~12)
 export const adminStatsUrl = (kind, params) => `/api/admin/stats/${kind}?${new URLSearchParams(params)}`
 

@@ -6,6 +6,7 @@ export const AUDIT_ACTION_OPTIONS = [
     { value: '', label: '전체' },
     { value: 'REPORT_HIDE', label: '신고 숨김' },
     { value: 'REPORT_DISMISS', label: '신고 기각' },
+    { value: 'CONTENT_HIDE', label: '직접 숨김' },
     { value: 'USER_SUSPEND', label: '정지' },
     { value: 'USER_SUSPENSION_LIFT', label: '정지 해제' },
     { value: 'USER_SESSIONS_REVOKE', label: '로그아웃' },
@@ -34,6 +35,8 @@ export function auditSentence(item) {
             return [subject, { text: ' 님의 ' }, { target: item.target, label: withObjectParticle(noun) }, { text: ` 숨기고 신고 ${details.reportCount ?? 0}건을 처리했습니다` }]
         case 'REPORT_DISMISS':
             return [subject, { text: ' 님의 ' }, { target: item.target, label: noun }, { text: `에 대한 신고 ${details.reportCount ?? 0}건을 기각했습니다` }]
+        case 'CONTENT_HIDE':
+            return [subject, { text: ' 님의 ' }, { target: item.target, label: withObjectParticle(noun) }, { text: ' 신고 없이 숨겼습니다' }]
         case 'USER_SUSPEND':
             return [subject, { text: ` 님을 ${suspendPeriod(details)} 정지했습니다${details.viaReport ? ' (신고 처리 중)' : ''}` }]
         case 'USER_SUSPENSION_LIFT':

@@ -235,6 +235,64 @@ class AdminReportApiIntegrationTests {
     }
 
     @Test
+    void 신고가_없어도_관리자는_바로_숨기고_기록은_직접_숨김으로_남는다() throws Exception {
+        long trackId = nextTrackId();
+        long reviewId = createReview(authorToken, trackId, 3, "바로 숨길 리뷰");
+
+        hideContent(authorToken, "REVIEW", reviewId, null).andExpect(status().isForbidden());
+        assertThat(songStats(trackId)).containsEntry("review_count", 1);
+
+        hideContent(adminToken, "REVIEW", reviewId, "  광고 글  ").andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/reviews/" + reviewId)).andExpect(status().isNotFound());
+        assertThat(songStats(trackId)).containsEntry("review_count", 0);
+        // 신고를 지어내지 않으므로 신고 통계는 그대로
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM reports", Integer.class)).isZero();
+        assertThat(auditLogs()).singleElement().satisfies(log -> {
+            assertThat(log).containsEntry("admin_id", adminId).containsEntry("action", "CONTENT_HIDE")
+                    .containsEntry("target_type", "REVIEW").containsEntry("target_id", reviewId)
+                    .containsEntry("subject_user_id", authorId).containsEntry("note", "광고 글");
+            JsonNode details = objectMapper.readTree((String) log.get("details"));
+            assertThat(details.get("preview").asText()).isEqualTo("바로 숨길 리뷰");
+            assertThat(details.has("reportCount")).isFalse();
+        });
+
+        // 이미 사라진 대상과 없는 대상은 기록을 더 남기지 않음
+        hideContent(adminToken, "REVIEW", reviewId, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("이미 삭제된 콘텐츠입니다."));
+        hideContent(adminToken, "POST", Long.MAX_VALUE, null).andExpect(status().isConflict());
+        assertThat(auditLogs()).hasSize(1);
+    }
+
+    @Test
+    void 바로_숨길_때_접수된_신고가_있으면_함께_처리되고_댓글_수와_알림도_정리한다() throws Exception {
+        Session postOwner = client.signUpAndLogin("rowner");
+        long postId = createPost(postOwner.accessToken());
+        long commentId = id(mockMvc.perform(withToken(post("/api/board/" + postId + "/comments"), authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"comment\":\"바로 숨길 댓글\"}")).andExpect(status().isCreated()));
+        report(reporterToken("rep"), "POST_COMMENT", commentId, "SPAM", null).andExpect(status().isCreated());
+
+        hideContent(adminToken, "POST_COMMENT", commentId, null).andExpect(status().isNoContent());
+
+        assertThat(commentCount(postId)).isZero();
+        assertThat(commentNotifications(commentId)).isZero();
+        assertThat(receivedCount("POST_COMMENT", commentId)).isZero();
+        mockMvc.perform(withToken(get("/api/admin/reports?status=HANDLED"), adminToken))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("RESOLVED"));
+        assertThat(auditLogs()).singleElement().satisfies(log -> {
+            assertThat(log).containsEntry("action", "REPORT_HIDE").containsEntry("target_id", commentId);
+            assertThat(objectMapper.readTree((String) log.get("details")).get("reportCount").asInt()).isEqualTo(1);
+        });
+
+        // 글까지 숨기면 상세가 닫힘
+        hideContent(adminToken, "POST", postId, null).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/board/" + postId)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void 이미_삭제된_대상은_삭제됨으로_보이고_기각만_할_수_있다() throws Exception {
         long postId = createPost(authorToken);
         report(reporterToken("rep"), "POST", postId, "SPAM", null).andExpect(status().isCreated());
@@ -446,6 +504,16 @@ class AdminReportApiIntegrationTests {
         body.put("note", note);
         body.set("suspend", suspend == null ? null : objectMapper.valueToTree(suspend));
         return mockMvc.perform(withToken(post("/api/admin/reports/actions"), adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private ResultActions hideContent(String token, String targetType, long targetId, String note) throws Exception {
+        var body = objectMapper.createObjectNode();
+        body.put("targetType", targetType);
+        body.put("targetId", targetId);
+        body.put("note", note);
+        return mockMvc.perform(withToken(post("/api/admin/content/hide"), token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)));
     }

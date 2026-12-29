@@ -63,6 +63,18 @@ describe('PostDetailPage 더 보기 메뉴', () => {
         expect(await screen.findByRole('dialog')).toBeInTheDocument()
     })
 
+    it('관리자가 남의 글을 숨기면 커뮤니티로 나감', async () => {
+        api.post.mockResolvedValue({})
+        const { events, getLocation } = renderPage({ id: 9, username: 'wavespace', role: 'ADMIN' })
+
+        await openMenu(events, '숨기기')
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/content/hide', { targetType: 'POST', targetId: 3, note: null })
+        await waitFor(() => expect(getLocation().pathname).toBe('/community'))
+        expect(api.delete).not.toHaveBeenCalled()
+    })
+
     it('로그인 전에는 메뉴 단추가 없음', async () => {
         renderPage(null)
 

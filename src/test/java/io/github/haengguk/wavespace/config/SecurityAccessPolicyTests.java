@@ -1475,6 +1475,10 @@ class SecurityAccessPolicyTests {
                         .contentType("application/json")
                         .content(ADMIN_ACTION_BODY))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/admin/content/hide")
+                        .contentType("application/json")
+                        .content(ADMIN_HIDE_BODY))
+                .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/admin/users/3/suspension")
                         .contentType("application/json")
                         .content(SUSPENSION_BODY))
@@ -1506,6 +1510,11 @@ class SecurityAccessPolicyTests {
                         .contentType("application/json")
                         .content(ADMIN_ACTION_BODY))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/content/hide").with(authentication(user))
+                        .contentType("application/json")
+                        .content(ADMIN_HIDE_BODY))
+                .andExpect(status().isForbidden());
+        verify(adminReportService, never()).hideContent(any(), any());
         mockMvc.perform(post("/api/admin/users/3/suspension").with(authentication(user))
                         .contentType("application/json")
                         .content(SUSPENSION_BODY))
@@ -1542,6 +1551,10 @@ class SecurityAccessPolicyTests {
                         .contentType("application/json")
                         .content(ADMIN_ACTION_BODY))
                 .andExpect(status().isOk());
+        mockMvc.perform(post("/api/admin/content/hide").with(authentication(admin))
+                        .contentType("application/json")
+                        .content(ADMIN_HIDE_BODY))
+                .andExpect(status().isNoContent());
         mockMvc.perform(post("/api/admin/users/3/suspension").with(authentication(admin))
                         .contentType("application/json")
                         .content(SUSPENSION_BODY))
@@ -1552,6 +1565,7 @@ class SecurityAccessPolicyTests {
         verify(adminReportService).list(9L, AdminReportQueue.RECEIVED, 0, 20);
         verify(adminReportService).list(9L, AdminReportQueue.HANDLED, 2, 10);
         verify(adminReportService).act(eq(9L), any());
+        verify(adminReportService).hideContent(eq(9L), any());
         verify(userSuspensionService).suspend(eq(9L), eq(3L), any());
         verify(userSuspensionService).lift(9L, 3L);
     }
@@ -1681,6 +1695,13 @@ class SecurityAccessPolicyTests {
                         .content("{\"targetType\":\"REVIEW\",\"targetId\":1,\"action\":\"HIDE\","
                                 + "\"suspend\":{\"days\":7,\"reason\":\" \"}}"))
                 .andExpect(status().isBadRequest());
+        for (String body : List.of("{\"targetId\":1}", "{\"targetType\":\"POST\"}",
+                "{\"targetType\":\"POST\",\"targetId\":1,\"note\":\"" + "가".repeat(501) + "\"}")) {
+            mockMvc.perform(post("/api/admin/content/hide").with(authentication(admin))
+                            .contentType("application/json")
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
         mockMvc.perform(post("/api/admin/users/3/suspension").with(authentication(admin))
                         .contentType("application/json")
                         .content("{\"days\":7}"))
@@ -1725,6 +1746,7 @@ class SecurityAccessPolicyTests {
 
     private static final String ADMIN_ACTION_BODY =
             "{\"targetType\":\"REVIEW\",\"targetId\":1,\"action\":\"DISMISS\",\"note\":null,\"suspend\":null}";
+    private static final String ADMIN_HIDE_BODY = "{\"targetType\":\"POST_COMMENT\",\"targetId\":1,\"note\":null}";
     private static final String SUSPENSION_BODY = "{\"days\":7,\"reason\":\"욕설 반복\"}";
 
     // 실제 필터와 같은 ROLE_ 권한을 담은 인증

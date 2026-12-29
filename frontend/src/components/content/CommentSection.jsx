@@ -16,6 +16,7 @@ import { hasSavedScroll, scrollKeyOf } from '../../utils/scrollPositions'
 import { contentMenuItems } from './contentMenu'
 import LikeButton from './LikeButton'
 import { DeleteConfirm } from './OwnerActions'
+import HideDialog from './HideDialog'
 import ReportDialog from './ReportDialog'
 
 // 흰 바탕에 녹인 입력칸. 초점은 키보드로 들어왔을 때만 안쪽 테두리이고, 좌우 8px은 그 테두리와 글자 사이.
@@ -70,6 +71,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
     const [commentActionLoadingId, setCommentActionLoadingId] = useState(null)
     const [confirmCommentDeleteId, setConfirmCommentDeleteId] = useState(null)
     const [reportingCommentId, setReportingCommentId] = useState(null)
+    const [hidingCommentId, setHidingCommentId] = useState(null)
     const newCommentRef = useRef(null)
     const [commentError, setCommentError] = useState('')
     const [unfolded, setUnfolded] = useState(false)
@@ -328,15 +330,20 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
         }
     }
 
+    // 삭제와 관리자 숨기기 뒤의 공통 정리
+    const removeRow = async (commentId) => {
+        await closeRow(rowOf(commentId))
+        setComments((prev) => prev.filter((comment) => comment.id !== commentId))
+        onChanged?.()
+    }
+
     const handleDeleteComment = async (commentId) => {
         setCommentActionLoadingId(commentId)
         setCommentError('')
         try {
             await api.delete(`${commentsUrl}/${commentId}`)
-            await closeRow(rowOf(commentId))
-            setComments((prev) => prev.filter((comment) => comment.id !== commentId))
+            await removeRow(commentId)
             setConfirmCommentDeleteId(null)
-            onChanged?.()
         } catch (err) {
             logError(err)
             setCommentError(err.response?.data?.message || '댓글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -410,6 +417,7 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
                             onConfirmDelete={() => handleDeleteComment(comment.id)}
                             onCancelDelete={() => setConfirmCommentDeleteId(null)}
                             onReport={() => setReportingCommentId(comment.id)}
+                            onHide={() => setHidingCommentId(comment.id)}
                             onLike={() => handleCommentLike(comment)}
                         />
                     ))}
@@ -425,16 +433,25 @@ export default function CommentSection({ baseUrl, reportType, withLikes = false,
             {reportingCommentId !== null && (
                 <ReportDialog targetType={reportType} targetId={reportingCommentId} onClose={() => setReportingCommentId(null)} />
             )}
+            {hidingCommentId !== null && (
+                <HideDialog
+                    targetType={reportType}
+                    targetId={hidingCommentId}
+                    noun="댓글"
+                    onHidden={() => removeRow(hidingCommentId)}
+                    onClose={() => setHidingCommentId(null)}
+                />
+            )}
         </section>
     )
 }
 
-// 댓글 한 줄. 수정·삭제(작성자)와 신고(다른 회원)는 작성자 줄 끝 ··· 메뉴로, 삭제 확인은 반응 줄 오른쪽.
+// 댓글 한 줄. 수정·삭제(작성자)와 신고(다른 회원), 숨기기(관리자)는 작성자 줄 끝 ··· 메뉴로, 삭제 확인은 반응 줄 오른쪽.
 // 아바타가 왼쪽 열을 차지하고 이름·글·반응이 오른쪽 한 줄에 맞춰 시작.
 // 수정을 마치거나 취소해 누른 단추가 사라지면 초점을 ··· 단추로 복귀
 function CommentItem({
     comment, user, withLikes, now, tabIndex, editing, editValue, onEditValue, busy, confirmingDelete,
-    onEdit, onCancelEdit, onSave, onRequestDelete, onConfirmDelete, onCancelDelete, onReport, onLike,
+    onEdit, onCancelEdit, onSave, onRequestDelete, onConfirmDelete, onCancelDelete, onReport, onHide, onLike,
 }) {
     const menuButtonRef = useRef(null)
     const wasEditingRef = useRef(editing)
@@ -443,7 +460,7 @@ function CommentItem({
     const isOwner = Boolean(user?.username) && user.username === comment.username
     const menuItems = comment.pending || editing
         ? []
-        : contentMenuItems({ user, isOwner, onEdit, onDelete: onRequestDelete, onReport })
+        : contentMenuItems({ user, isOwner, onEdit, onDelete: onRequestDelete, onReport, onHide })
 
     useEffect(() => {
         const active = document.activeElement

@@ -1,5 +1,6 @@
 package io.github.haengguk.wavespace.services;
 
+import io.github.haengguk.wavespace.dto.AdminContentHideRequestDto;
 import io.github.haengguk.wavespace.dto.AdminReportActionRequestDto;
 import io.github.haengguk.wavespace.dto.AdminReportActionResponseDto;
 import io.github.haengguk.wavespace.dto.AdminReportGroupResponseDto;
@@ -171,6 +172,34 @@ public class AdminReportService {
                     new ViaReport(type, targetId)).getSuspendedUntil();
         }
         return new AdminReportActionResponseDto(handled, status, suspendedUntil);
+    }
+
+    // 신고를 기다리지 않고 바로 숨기기. 이미 접수된 신고는 함께 처리해 대기열에 남지 않게 함
+    @Transactional
+    public void hideContent(Long adminId, AdminContentHideRequestDto request) {
+        User admin = adminGuard.requireAdmin(adminId);
+        ReportTargetType type = request.targetType();
+        Long targetId = request.targetId();
+        ReportTarget target = targetLoader.load(type, targetId);
+        if (target.deleted()) {
+            throw new BusinessException(ErrorCode.CONFLICT, "이미 삭제된 콘텐츠입니다.");
+        }
+
+        String note = normalize(request.note());
+        LocalDateTime handledAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        int handled = reportRepository.handleReceived(type, targetId, ReportStatus.RECEIVED, ReportStatus.RESOLVED,
+                ReportAction.HIDE, admin.getId(), handledAt, note);
+        hide(type, targetId);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (handled > 0) {
+            details.putAll(auditDetails(type, targetId, handledAt, handled, target));
+        } else {
+            details.put("preview", auditPreview(target.preview()));
+        }
+        auditLogger.record(admin, handled > 0 ? AdminAuditAction.REPORT_HIDE : AdminAuditAction.CONTENT_HIDE,
+                AdminAuditTargetType.of(type), targetId, target.author() == null ? null : target.author().getId(),
+                note, details);
     }
 
     // 이번 처리로 닫힌 신고만 사유별로 셈. 처리 시각이 이 처리의 묶음 키

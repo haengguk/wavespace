@@ -918,6 +918,26 @@ describe('SongDetailPage 별점 필터', () => {
         expect(await heading('Yellow 리뷰 25')).toBeInTheDocument()
     })
 
+    it('관리자가 남의 리뷰를 숨겨도 내 평가는 그대로 두고 별점 집계를 다시 받음', async () => {
+        const mine = { ...REVIEWS[0], id: 12, username: 'wavespace', headline: '내 감상' }
+        mockSongApi({
+            '/api/songs/42/status': { data: { liked: false, listenLater: false, reviewed: true, myReview: mine, listenCount: 0 } },
+        })
+        api.post.mockResolvedValue({})
+        const { events } = renderSong({ route: '/songs/1001?tab=reviews', user: { id: 1, username: 'wavespace', role: 'ADMIN' } })
+        const row = (await screen.findByText('명곡')).closest('li')
+        const summaryCalls = () => api.get.mock.calls.filter(([url]) => url === '/api/songs/42/ratings').length
+        const before = summaryCalls()
+
+        await events.click(within(row).getByRole('button', { name: '리뷰 메뉴' }))
+        await events.click(screen.getByRole('menuitem', { name: '숨기기' }))
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/content/hide', { targetType: 'REVIEW', targetId: 11, note: null })
+        await waitFor(() => expect(summaryCalls()).toBeGreaterThan(before))
+        expect(screen.getByText('내 감상')).toBeInTheDocument()
+    })
+
     it('내 리뷰도 한 번만 세고, 지우면 제목의 수도 줄어듦', async () => {
         const mine = { ...pageReview(9, '내가 쓴 리뷰'), username: 'me' }
         let deleted = false

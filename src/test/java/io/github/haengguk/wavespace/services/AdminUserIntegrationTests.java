@@ -411,6 +411,20 @@ class AdminUserIntegrationTests {
     }
 
     @Test
+    void 신고_없이_바로_숨긴_글도_회원_상세에_관리자가_숨김으로_보이고_신고_수에는_들지_않는다() throws Exception {
+        audit(admin, "CONTENT_HIDE", "REVIEW", deletedReview, target, null, "{\"preview\":\"지운 평가\"}");
+
+        adminGet("/api/admin/users/" + target)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recentWritings[?(@.type == 'REVIEW' && @.id == " + deletedReview
+                        + ")].hiddenByAdmin").value(true))
+                .andExpect(jsonPath("$.recentWritings[?(@.type == 'REVIEW' && @.id == " + liveReview
+                        + ")].hiddenByAdmin").value(false))
+                .andExpect(jsonPath("$.reports.hidden").value(1))
+                .andExpect(jsonPath("$.auditLogs[0].action").value("CONTENT_HIDE"));
+    }
+
+    @Test
     void 정지와_해제는_상세의_상태와_관리_기록에_바로_보인다() throws Exception {
         mockMvc.perform(post("/api/admin/users/" + target + "/suspension")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)

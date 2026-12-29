@@ -10,6 +10,7 @@ import CommentSection from '../components/content/CommentSection'
 import { contentMenuItems } from '../components/content/contentMenu'
 import DetailReactions from '../components/content/DetailReactions'
 import { DeleteConfirm } from '../components/content/OwnerActions'
+import HideDialog from '../components/content/HideDialog'
 import ReportDialog from '../components/content/ReportDialog'
 import FollowButton from '../components/follow/FollowButton'
 import { previewTargetOfItem } from '../components/lists/listItemUtils'
@@ -87,6 +88,7 @@ function ReviewDetailView({ reviewId }) {
     const [deleting, setDeleting] = useState(false)
     const [deleteError, setDeleteError] = useState('')
     const [reporting, setReporting] = useState(false)
+    const [hiding, setHiding] = useState(false)
     const [actionError, setActionError] = useState('')
     const hasReviewRef = useRef(false)
     const pendingToastRef = useRef('')
@@ -169,15 +171,20 @@ function ReviewDetailView({ reviewId }) {
         return ''
     }
 
+    // 삭제와 관리자 숨기기 뒤의 공통 정리
+    const leaveReview = () => {
+        rememberChange(review, { removed: true })
+        // 바로 들어온 리뷰의 기록을 대상 화면이 물려받으므로, 거기서도 '뒤로'가 앱 밖으로 나가지 않게 함
+        navigate(targetPath, { replace: true, state: direct ? { direct } : undefined })
+    }
+
     const handleDelete = async () => {
         setDeleting(true)
         setDeleteError('')
         try {
             await api.delete(`/api/reviews/${reviewId}`)
-            rememberChange(review, { removed: true })
             toast(reviewDeletedMessage(hasReviewText(review)))
-            // 바로 들어온 리뷰의 기록을 대상 화면이 물려받으므로, 거기서도 '뒤로'가 앱 밖으로 나가지 않게 함
-            navigate(targetPath, { replace: true, state: direct ? { direct } : undefined })
+            leaveReview()
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
             setDeleteError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -196,6 +203,7 @@ function ReviewDetailView({ reviewId }) {
         onEdit: () => setDialogOpen(true),
         onDelete: () => setConfirmDelete(true),
         onReport: () => setReporting(true),
+        onHide: () => setHiding(true),
     })
     const kind = SUBJECT_KIND_LABEL[target.type] ?? '곡'
     const isArtist = target.type === 'ARTIST'
@@ -359,6 +367,15 @@ function ReviewDetailView({ reviewId }) {
             </div>
 
             {reporting && <ReportDialog targetType="REVIEW" targetId={review.id} onClose={() => setReporting(false)} />}
+            {hiding && (
+                <HideDialog
+                    targetType="REVIEW"
+                    targetId={review.id}
+                    noun={written ? '리뷰' : '평가'}
+                    onHidden={leaveReview}
+                    onClose={() => setHiding(false)}
+                />
+            )}
             {dialogOpen && (
                 <ReviewDialog
                     title="평가 수정"

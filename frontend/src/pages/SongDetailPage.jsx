@@ -695,6 +695,14 @@ export default function SongDetailPage() {
         }
     }
 
+    // 관리자가 남의 리뷰를 숨긴 뒤. 내 평가 상태는 그대로 두고 줄과 별점 집계만 새로 맞춤
+    const handleReviewHidden = async (reviewId, row) => {
+        await closeRow(row)
+        reviewList.mutate((items) => items.filter((review) => review.id !== reviewId))
+        refreshReviews()
+        if (ratingSongId) await refreshSummary(resolvedSongRecord)
+    }
+
     // 누르면 메뉴가 닫히므로 결과는 토스트로
     const copyLink = async () => {
         try {
@@ -870,6 +878,7 @@ export default function SongDetailPage() {
         onToggleLike: () => handleToggleReviewLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
         onDelete: (event) => handleDeleteReview(review.id, event.currentTarget.closest('li')),
+        onHidden: (row) => handleReviewHidden(review.id, row),
     })
 
     const emptyReviews = (

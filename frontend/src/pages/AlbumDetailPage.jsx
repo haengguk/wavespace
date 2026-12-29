@@ -380,6 +380,12 @@ export default function AlbumDetailPage() {
         }
     }
 
+    // 관리자가 숨긴 뒤 줄을 접고 별점 집계까지 새로 받음
+    const handleHidden = async (row) => {
+        await closeRow(row)
+        refreshAll()
+    }
+
     const handleToggleLike = async (review) => {
         if (!user) {
             requireLogin(loginMessage.like('이 리뷰'))
@@ -508,6 +514,7 @@ export default function AlbumDetailPage() {
         onToggleLike: () => handleToggleLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
         onDelete: (event) => handleDelete(review.id, event.currentTarget.closest('li')),
+        onHidden: handleHidden,
     })
 
     const emptyReviews = (
