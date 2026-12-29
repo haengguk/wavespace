@@ -25,6 +25,7 @@ import io.github.haengguk.wavespace.repositories.ReviewRepository;
 import io.github.haengguk.wavespace.repositories.SongLikeRepository;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.repositories.TasteMatchRepository;
+import io.github.haengguk.wavespace.repositories.UserDailyVisitRepository;
 import io.github.haengguk.wavespace.repositories.UserIdentityRepository;
 import io.github.haengguk.wavespace.repositories.UserRepository;
 import io.github.haengguk.wavespace.repositories.WeeklyDigRepository;
@@ -63,6 +64,7 @@ public class WithdrawalService {
     private final DigFeedbackRepository digFeedbackRepository;
     private final WeeklyDigRepository weeklyDigRepository;
     private final TasteMatchRepository tasteMatchRepository;
+    private final UserDailyVisitRepository userDailyVisitRepository;
     private final NotificationService notificationService;
     private final RefreshTokenService refreshTokenService;
     private final EmailTokenService emailTokenService;
@@ -90,6 +92,7 @@ public class WithdrawalService {
             DigFeedbackRepository digFeedbackRepository,
             WeeklyDigRepository weeklyDigRepository,
             TasteMatchRepository tasteMatchRepository,
+            UserDailyVisitRepository userDailyVisitRepository,
             NotificationService notificationService,
             RefreshTokenService refreshTokenService,
             EmailTokenService emailTokenService,
@@ -115,6 +118,7 @@ public class WithdrawalService {
         this.digFeedbackRepository = digFeedbackRepository;
         this.weeklyDigRepository = weeklyDigRepository;
         this.tasteMatchRepository = tasteMatchRepository;
+        this.userDailyVisitRepository = userDailyVisitRepository;
         this.notificationService = notificationService;
         this.refreshTokenService = refreshTokenService;
         this.emailTokenService = emailTokenService;
@@ -166,6 +170,8 @@ public class WithdrawalService {
         // 탈퇴자는 팔로워·팔로잉 어느 쪽에서도 보이지 않도록 양쪽 관계 삭제
         followRepository.deleteAllByUserId(userId);
         profilePickRepository.deleteAllByUserId(userId);
+        // 남긴 글로 누구인지 이어질 수 있어 통계용으로도 남기지 않음
+        userDailyVisitRepository.deleteAllByUserId(userId);
         notificationService.removeAllOf(userId);
         refreshTokenService.revokeAll(userId);
         // 탈퇴 뒤에는 인증·재설정 링크가 남지 않도록 토큰 삭제. 이메일 주소는 user.withdraw에서 비움

@@ -78,7 +78,7 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | 03:00 | Wavespace DB 백업 |
 | 03:20 / 03:40 | Wavespace 리프레시 토큰 / 메일 토큰 정리 |
 | 03:30 (일요일) | Wavespace 고아 프로필 사진 정리(사진 저장소가 켜진 경우) |
-| 03:50 | Wavespace 통계 보관 정리(13개월 지난 방문 기록, 180일 지난 작업 실행 기록, 90일 지난 외부 API 사용 기록, 29일 지난 YouTube 검색 결과) |
+| 03:50 | Wavespace 통계 보관 정리(6개월 지난 방문 기록, 180일 지난 작업 실행 기록, 90일 지난 외부 API 사용 기록, 29일 지난 YouTube 검색 결과) |
 | 04:00 | Wavespace Apple 차트 동기화 |
 | 04:15 | Calfit DB 백업 |
 | 04:30 | Wavespace 곡 재검증 |
