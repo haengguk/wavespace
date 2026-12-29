@@ -10,6 +10,7 @@ import { renderWithProviders } from '../../test/render'
 import ActivityStream from './ActivityStream'
 
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('react-youtube', () => ({ default: () => <div data-testid="youtube-embed" /> }))
 
 const NOW = new Date('2026-12-23T22:10:00').getTime()
 const idlePlayer = { current: null, playing: false, play: vi.fn(), toggle: vi.fn(), isCurrent: () => false }
@@ -275,5 +276,31 @@ describe('타임라인의 하루 별점 묶음', () => {
 
         expect(toggle()).toHaveAttribute('aria-expanded', 'true')
         expect(titles()).toEqual(['곡 100', '곡 99', '곡 98'])
+    })
+})
+
+describe('타임라인 리뷰의 YouTube 영상', () => {
+    const URL = 'https://youtu.be/_TOu_1zVCUk'
+
+    it('첫 영상 하나가 본문과 반응 사이에 놓이고, 링크와 영상을 눌러도 리뷰 상세로 가지 않음', async () => {
+        const { events, getLocation } = renderWithProviders(stream([single(7, { comment: `이 버전으로 들어야 함\n${URL}\nhttps://youtu.be/dQw4w9WgXcQ` })]))
+
+        const link = screen.getByRole('link', { name: `${URL}(새 창)` })
+        const video = screen.getByRole('button', { name: /영상 재생$/ })
+        const like = screen.getByRole('button', { name: /좋아요/ })
+        expect(video.querySelector('img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/_TOu_1zVCUk/hqdefault.jpg')
+        expect(link.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(video.compareDocumentPosition(like) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+        await events.click(link)
+        await events.click(video)
+        expect(await screen.findByTestId('youtube-embed')).toBeInTheDocument()
+        expect(getLocation().pathname).toBe('/')
+    })
+
+    it('YouTube가 아닌 주소와 주소 없는 리뷰에는 영상 자리를 두지 않음', () => {
+        renderWithProviders(stream([single(7, { comment: 'https://example.com 참고' }), single(8, { comment: '좋은 곡' })]))
+        expect(screen.getByRole('link', { name: 'https://example.com(새 창)' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /영상 재생/ })).toBeNull()
     })
 })

@@ -115,6 +115,8 @@ class ArtistDigTrackSyncIntegrationTests {
     @BeforeEach
     void setUp() {
         reset(itunesClient, imageSync, similarSync, musicSearchService, digOnDemand, genreFeedClient);
+        // 앞 테스트의 예약 실행이 남으면 같은 예약으로 보아 건너뜀
+        jdbc.update("DELETE FROM job_runs WHERE job = 'DIG_POOL_SYNC'");
         when(itunesClient.lookupArtistTopTracks(anyList(), any())).thenAnswer(invocation -> {
             List<Long> ids = invocation.getArgument(0);
             Map<Long, List<ItunesResultDto>> store = KR.equals(invocation.getArgument(1)) ? krStore : defaultStore;

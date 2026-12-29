@@ -82,6 +82,7 @@ export default function ReviewCard({ review, isOwner = false, mine = false, busy
                     {comment.trim() !== '' && (
                         <ExpandableComment
                             text={comment}
+                            linkify
                             className={`${review.headline ? 'mt-1.5' : 'mt-3'} max-w-[68ch] whitespace-pre-wrap text-body leading-[1.65] text-mb-text [overflow-wrap:break-word]`}
                         />
                     )}

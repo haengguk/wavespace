@@ -4,6 +4,7 @@ import { useAuth } from '../../context/authState'
 import { useCardLink } from '../../hooks/useCardLink'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
+import { firstVideo } from '../../utils/links'
 import { formatRating, roundToHalf } from '../../utils/rating'
 import { reviewSubject } from '../../utils/reviewSubject'
 import { hasReviewText } from '../../utils/reviewText'
@@ -13,12 +14,14 @@ import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
 import HideDialog from '../content/HideDialog'
 import ReportDialog from '../content/ReportDialog'
+import SongVideo from '../song/SongVideo'
 import { Avatar, ErrorNotice, ExpandableComment, OperatorBadge, OverflowMenu, RatingLine, UserLink } from '../ui'
 import SubjectRow from './SubjectRow'
 
 // 리뷰 한 줄: 작성자 줄 → 곡·앨범·아티스트 행(별점 포함) → 리뷰 제목·본문 → 반응. 모두 같은 왼쪽 선에서 시작하고 구분선은 FeedList가 맡음.
 // 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작. showAuthor를 끄면 첫 줄은 날짜와 메뉴만.
 // 곡·앨범·아티스트 화면처럼 대상이 이미 보이는 목록은 showSubject를 꺼 그 행 자리에 별점만 남김.
+// 본문의 주소는 링크, 첫 YouTube 영상은 글과 반응 사이.
 // mine은 여러 사람의 리뷰가 섞인 목록에서 내 것을 알리는 '내 리뷰' 표시. now는 상대 시각의 기준이고 없으면 처음 그린 때
 export default function FeedReview({ review, isOwner = false, mine = false, showAuthor = true, showSubject = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete, onHidden }) {
     const { user } = useAuth()
@@ -29,7 +32,9 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
     const [mountedAt] = useState(() => Date.now())
     const reviewUrl = `/reviews/${review.id}`
     const openReview = useCardLink(reviewUrl)
+    const subject = reviewSubject(review)
     const comment = (review.comment || '').trim()
+    const video = firstVideo(comment)
     const written = formatRelativeTime(review.createdAt, now ?? mountedAt)
     const stars = <RatingLine value={review.rating} size="sm" className="shrink-0" />
     // 글자 제목이 없으면 별점이 리뷰 상세 링크를 맡음. 안이 별 대체 문구뿐이라 목적지를 앞에 붙인 이름 지정.
@@ -86,7 +91,7 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
                 </div>
 
                 {showSubject
-                    ? <SubjectRow source={review} subject={reviewSubject(review)} className="mt-3.5" rating={rating} />
+                    ? <SubjectRow source={review} subject={subject} className="mt-3.5" rating={rating} />
                     : <div className="mt-3 flex">{rating}</div>}
 
                 {review.headline && (
@@ -100,9 +105,12 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
                         text={comment}
                         excerpt={comment.replace(/\n\s*\n/g, '\n')}
                         lines={5}
+                        linkify
                         className={`${review.headline ? 'mt-2' : showSubject ? 'mt-3.5' : 'mt-2.5'} max-w-[65ch] whitespace-pre-wrap text-body leading-[1.6] text-mb-text [overflow-wrap:break-word]`}
                     />
                 )}
+
+                {video && <SongVideo key={video.id} videoId={video.id} start={video.start} title={subject.title} className="mt-3 max-w-[390px] !rounded-[12px]" />}
 
                 <ReactionRow
                     url={reviewUrl}

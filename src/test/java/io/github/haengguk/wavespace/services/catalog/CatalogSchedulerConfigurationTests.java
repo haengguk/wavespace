@@ -9,6 +9,7 @@ import io.github.haengguk.wavespace.services.AvatarOrphanCleanupService;
 import io.github.haengguk.wavespace.services.SongVersionService;
 import io.github.haengguk.wavespace.services.TasteNeighborSyncService;
 import io.github.haengguk.wavespace.services.WeeklyDigService;
+import io.github.haengguk.wavespace.services.jobs.JobRunHeartbeat;
 import io.github.haengguk.wavespace.services.jobs.JobRunRecorder;
 import io.github.haengguk.wavespace.services.jobs.JobRunWriter;
 import io.github.haengguk.wavespace.services.jobs.JobRunners;
@@ -17,10 +18,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CatalogSchedulerConfigurationTests {
 
@@ -37,7 +42,8 @@ class CatalogSchedulerConfigurationTests {
             .withBean(TasteNeighborSyncService.class, () -> mock(TasteNeighborSyncService.class))
             .withBean(SongVersionService.class, () -> mock(SongVersionService.class))
             .withBean(JobRunners.class)
-            .withBean(JobRunRecorder.class, () -> new JobRunRecorder(mock(JobRunWriter.class)));
+            .withBean(JobRunRecorder.class, () -> new JobRunRecorder(startingWriter(),
+                    mock(JobRunHeartbeat.class)));
 
     @Test
     void 설정이_없으면_배치와_스케줄링이_켜지지_않는다() {
@@ -132,5 +138,11 @@ class CatalogSchedulerConfigurationTests {
 
                     verify(context.getBean(ArtistDigTrackSyncService.class)).syncPool();
                 });
+    }
+
+    private static JobRunWriter startingWriter() {
+        JobRunWriter writer = mock(JobRunWriter.class);
+        when(writer.start(any(), any(), any())).thenReturn(Optional.of(1L));
+        return writer;
     }
 }

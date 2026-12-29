@@ -17,7 +17,8 @@ import { previewTargetOfItem } from '../components/lists/listItemUtils'
 import HeadPreviewButton from '../components/review/HeadPreviewButton'
 import ReviewSideLists from '../components/review/ReviewSideLists'
 import DetailCoverHead from '../components/song/DetailCoverHead'
-import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, OperatorBadge, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
+import SongVideo from '../components/song/SongVideo'
+import { ArtistPhotoCredit, Avatar, BackButton, Button, CoverArt, EmptyState, ErrorNotice, LinkedText, OperatorBadge, OverflowMenu, RatingStars, ReviewDialog, Skeleton, SubjectArt, UserLink } from '../components/ui'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 import useLikes from '../hooks/useLikes'
 import { rememberChange } from '../hooks/useListSnapshot'
@@ -25,6 +26,7 @@ import { coverAt } from '../utils/coverUrl'
 import { formatDate } from '../utils/formatDate'
 import { isDirectEntry } from '../utils/directEntry'
 import { LIKE_FAILED } from '../utils/likes'
+import { firstVideo } from '../utils/links'
 import { logError } from '../utils/logError'
 import { loginMessage, loginPromptState } from '../utils/loginPrompt'
 import { artistPhotoUrl, hasArtistMedia } from '../utils/commons'
@@ -140,6 +142,7 @@ function ReviewDetailView({ reviewId }) {
     const targetPath = reviewTargetPath(target)
     const isOwner = Boolean(user?.username) && user.username === author?.username
     const hasText = Boolean(review.comment?.trim())
+    const video = firstVideo(review.comment)
     // 제목·본문 중 하나라도 있으면 리뷰, 별점만이면 평가
     const written = hasReviewText(review)
 
@@ -331,8 +334,9 @@ function ReviewDetailView({ reviewId }) {
                             <ErrorNotice className="mt-2">{deleteError}</ErrorNotice>
 
                             {hasText && (
-                                <p className={`${review.headline ? 'mt-6' : 'mt-5'} max-w-[64ch] whitespace-pre-line text-lead leading-[1.82] text-mb-text [overflow-wrap:anywhere]`}>{review.comment}</p>
+                                <p className={`${review.headline ? 'mt-6' : 'mt-5'} max-w-[64ch] whitespace-pre-line text-lead leading-[1.82] text-mb-text [overflow-wrap:anywhere]`}><LinkedText text={review.comment} /></p>
                             )}
+                            {video && <SongVideo key={video.id} videoId={video.id} start={video.start} title={target.title} className="mt-5 !rounded-[14px]" />}
                             {/* 작성자에게는 이 자리에서 바로 감상을 더하는 길을 둠 */}
                             {!written && (
                                 <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,12 +25,21 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static io.github.haengguk.wavespace.support.AuthTestClient.ORIGIN;
 import static io.github.haengguk.wavespace.support.AuthTestClient.uniqueIp;
 import static io.github.haengguk.wavespace.support.AuthTestClient.uniqueUsername;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @PostgreSqlIntegrationTest
@@ -142,15 +152,53 @@ class VisitRecorderIntegrationTests {
 
     @Test
     void 방문_기록이_실패해도_예외를_던지지_않는다() {
-        // 없는 회원이라 외래 키 위반. 호출한 쪽으로 번지지 않음
-        assertThatCode(() -> visitRecorder.record(Long.MAX_VALUE)).doesNotThrowAnyException();
-        assertThat(visitDates(Long.MAX_VALUE)).isEmpty();
+        UserDailyVisitRepository failing = mock(UserDailyVisitRepository.class);
+        when(failing.insertIfAbsent(any(), any())).thenThrow(new DataIntegrityViolationException("방문 기록 실패"));
+
+        assertThatCode(() -> new VisitRecorder(failing, transactionManager, clock).record(1L))
+                .doesNotThrowAnyException();
     }
 
     @Test
-    void 보관_정리는_13개월보다_오래된_날짜만_지운다() {
+    void 없는_회원과_탈퇴한_회원의_방문은_기록되지_않는다() {
+        User withdrawn = saveUser(new User(uniqueUsername("visit-left"), "encoded"));
+        withdrawn.withdraw("unusable");
+        userRepository.save(withdrawn);
+
+        visitRecorder.record(withdrawn.getId());
+        visitRecorder.record(Long.MAX_VALUE);
+
+        assertThat(visitDates(withdrawn.getId())).isEmpty();
+        assertThat(visitDates(Long.MAX_VALUE)).isEmpty();
+    }
+
+    // 탈퇴가 회원 행을 잠근 동안 들어온 방문은 탈퇴가 끝날 때까지 기다렸다가 버려짐
+    @Test
+    @Timeout(20)
+    void 탈퇴와_겹친_방문은_탈퇴한_뒤에_남지_않는다() throws Exception {
+        User user = saveUser(new User(uniqueUsername("visit-race"), "encoded"));
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> visit = transactionTemplate.execute(status -> {
+                User locked = userRepository.findByIdForUpdate(user.getId()).orElseThrow();
+                visitRepository.deleteAllByUserId(user.getId());
+                Future<?> pending = executor.submit(() -> visitRecorder.record(user.getId()));
+                assertThatThrownBy(() -> pending.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                locked.withdraw("unusable");
+                return pending;
+            });
+            visit.get(10, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(visitDates(user.getId())).isEmpty();
+    }
+
+    @Test
+    void 보관_정리는_6개월보다_오래된_날짜만_지운다() {
         User user = saveUser(new User(uniqueUsername("visit-retention"), "encoded"));
-        LocalDate cutoff = LocalDate.now(clock).minusMonths(13);
+        LocalDate cutoff = LocalDate.now(clock).minusMonths(6);
         for (LocalDate date : List.of(cutoff.minusDays(1), cutoff, LocalDate.now(clock))) {
             jdbcTemplate.update("INSERT INTO user_daily_visits (visit_date, user_id) VALUES (?, ?)", date,
                     user.getId());

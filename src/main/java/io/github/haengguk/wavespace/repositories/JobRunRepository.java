@@ -28,14 +28,6 @@ public interface JobRunRepository extends JpaRepository<JobRun, Long> {
     List<JobRun> findByJobAndStatusInOrderByStartedAtDescIdDesc(Job job, Collection<JobRunStatus> statuses,
             Pageable pageable);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("""
-            update JobRun run set run.status = FAILED,
-                run.finishedAt = :now, run.summary = :summary
-            where run.status = RUNNING
-            """)
-    int closeRunning(@Param("now") LocalDateTime now, @Param("summary") String summary);
-
     @Transactional
     @Modifying
     @Query("delete from JobRun run where run.startedAt < :cutoff")

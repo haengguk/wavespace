@@ -142,4 +142,14 @@ describe('ReviewCard', () => {
         expect(avatarLink).toHaveAttribute('tabindex', '-1')
         expect(avatarLink).toHaveAttribute('aria-hidden', 'true')
     })
+
+    it('본문의 주소는 새 창 링크이고, 눌러도 카드가 리뷰 상세로 가지 않음', async () => {
+        const { events, getLocation } = renderCards([{ ...songReview(10), comment: '이 버전으로 https://youtu.be/_TOu_1zVCUk' }])
+        const link = screen.getByRole('link', { name: 'https://youtu.be/_TOu_1zVCUk(새 창)' })
+        expect(link).toHaveAttribute('target', '_blank')
+
+        await events.click(link)
+        expect(getLocation().pathname).toBe('/')
+        expect(screen.queryByRole('button', { name: /영상 재생/ })).toBeNull()
+    })
 })

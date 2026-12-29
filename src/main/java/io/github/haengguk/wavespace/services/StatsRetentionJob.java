@@ -39,7 +39,7 @@ public class StatsRetentionJob {
             YoutubeService youtubeService,
             JobRunRecorder recorder,
             Clock clock,
-            @Value("${app.admin.visit-retention-months:13}") int visitRetentionMonths,
+            @Value("${app.admin.visit-retention-months:6}") int visitRetentionMonths,
             @Value("${app.admin.job-run-retention-days:180}") int jobRunRetentionDays,
             @Value("${app.admin.external-usage-retention-days:90}") int externalUsageRetentionDays) {
         if (visitRetentionMonths < 1) {
@@ -77,7 +77,7 @@ public class StatsRetentionJob {
         });
     }
 
-    // 기준일 당일은 남김. 13개월이면 작년 같은 달 전체가 남는 최소치
+    // 기준일 당일은 남김. 6개월이면 회원 방문 달력(26주)과 90일 통계의 비교 기간이 모두 남는 최소치
     int purgeVisits() {
         LocalDate cutoff = LocalDate.now(clock).minusMonths(visitRetentionMonths);
         return visitRepository.deleteBefore(cutoff);

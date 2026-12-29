@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// 상시 실행 인스턴스 하나에서만 켬. 여러 곳에서 돌면 KOPIS 호출이 겹쳐 IP 차단 위험
+// 같은 DB를 쓰는 서버끼리는 실행 기록이 겹침을 막음. DB가 다른 서버까지 함께 켜면 KOPIS 호출이 겹쳐 IP 차단 위험
 @Component
 @ConditionalOnProperty(name = "app.concert.sync.enabled", havingValue = "true")
 public class ConcertScheduler {

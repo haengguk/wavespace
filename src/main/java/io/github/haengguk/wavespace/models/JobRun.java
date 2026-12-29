@@ -17,6 +17,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+// 시작 행은 JobRunLeaseRepository가 만들고 엔티티는 조회와 결과 저장만 맡음
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -60,14 +61,6 @@ public class JobRun {
 
     @Column(length = MAX_ERROR_LENGTH)
     private String error;
-
-    public JobRun(Job job, JobTrigger trigger, Long triggeredBy, LocalDateTime startedAt) {
-        this.job = job;
-        this.trigger = trigger;
-        this.triggeredBy = triggeredBy;
-        this.status = JobRunStatus.RUNNING;
-        this.startedAt = startedAt;
-    }
 
     public void finish(JobRunStatus status, String summary, Map<String, Object> result, String error,
             LocalDateTime finishedAt) {

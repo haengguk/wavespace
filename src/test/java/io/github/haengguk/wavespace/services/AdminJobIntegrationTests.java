@@ -11,6 +11,7 @@ import io.github.haengguk.wavespace.repositories.ExternalApiUsageRepository;
 import io.github.haengguk.wavespace.services.jobs.JobOutcome;
 import io.github.haengguk.wavespace.services.jobs.JobOutcomes;
 import io.github.haengguk.wavespace.services.jobs.JobRunRecorder;
+import io.github.haengguk.wavespace.services.jobs.JobRunWriter;
 import io.github.haengguk.wavespace.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -115,14 +116,14 @@ class AdminJobIntegrationTests {
     }
 
     @Test
-    void 서버가_다시_뜨면_남은_실행_중_기록을_실패로_닫는다() {
+    void 서버가_다시_뜨면_잠금을_쓰기_전_버전이_남긴_실행_중_기록을_실패로_닫는다() {
         insertRun(Job.CONCERT_SYNC, "RUNNING", now.minusMinutes(5), null);
 
         recorder.closeAbandonedRuns();
 
         Map<String, Object> row = jdbc.queryForMap("SELECT status, summary, finished_at IS NOT NULL AS finished "
                 + "FROM job_runs");
-        assertThat(row).containsEntry("status", "FAILED").containsEntry("summary", JobRunRecorder.RESTART_SUMMARY)
+        assertThat(row).containsEntry("status", "FAILED").containsEntry("summary", JobRunWriter.RESTART_SUMMARY)
                 .containsEntry("finished", true);
     }
 

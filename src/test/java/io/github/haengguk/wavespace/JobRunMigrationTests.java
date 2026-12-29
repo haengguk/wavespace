@@ -126,6 +126,38 @@ class JobRunMigrationTests {
     }
 
     @Test
+    void V64부터_한_작업은_실행_중_기록과_같은_예약의_기록을_하나만_받는다() {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
+            postgres.start();
+            flyway(postgres, "63").migrate();
+            JdbcTemplate jdbc = jdbc(postgres);
+            jdbc.update(INSERT, "CHART_SYNC", "SCHEDULE", "RUNNING", null);
+            jdbc.update(INSERT, "CHART_SYNC", "MANUAL", "RUNNING", null);
+            jdbc.update(INSERT, "RELEASE_SYNC", "SCHEDULE", "RUNNING", null);
+
+            flyway(postgres, "64").migrate();
+
+            // 겹친 실행 중 기록은 마지막 하나만 남고 나머지는 중단으로 닫힘
+            assertThat(jdbc.queryForList("SELECT status FROM job_runs ORDER BY id", String.class))
+                    .containsExactly("FAILED", "RUNNING", "RUNNING");
+            assertThat(jdbc.queryForObject("SELECT finished_at IS NOT NULL AND summary = '서버 재시작으로 중단' "
+                    + "FROM job_runs ORDER BY id LIMIT 1", Boolean.class)).isTrue();
+            assertThatThrownBy(() -> jdbc.update(INSERT, "CHART_SYNC", "SCHEDULE", "RUNNING", null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            // 새 열을 모르는 이전 버전의 기록은 끝난 뒤 몇 번이든 받음
+            jdbc.update(INSERT, "WEEKLY_DIG", "SCHEDULE", "SUCCEEDED", null);
+            jdbc.update(INSERT, "WEEKLY_DIG", "SCHEDULE", "SUCCEEDED", null);
+
+            String scheduled = "INSERT INTO job_runs (job, trigger, status, started_at, scheduled_for) "
+                    + "VALUES (?, 'SCHEDULE', 'SUCCEEDED', LOCALTIMESTAMP, TIMESTAMP '2026-12-28 06:00:00')";
+            jdbc.update(scheduled, "WEEKLY_DIG");
+            jdbc.update(scheduled, "CATALOG_EXPAND");
+            assertThatThrownBy(() -> jdbc.update(scheduled, "WEEKLY_DIG"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    @Test
     void V62부터_같은_곡_묶기_작업_기록을_받고_기존_작업도_그대로_받는다() {
         try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE)) {
             postgres.start();

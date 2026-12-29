@@ -46,4 +46,15 @@ describe('ReviewRows', () => {
         const loading = renderRows({ reviews: [], loading: true })
         expect(loading.container.querySelector('[aria-busy="true"]')).not.toBeNull()
     })
+
+    it('본문의 주소는 링크로, YouTube 영상은 그 리뷰의 글과 반응 사이에 보임', () => {
+        renderRows({ reviews: [review(1, { comment: '이 버전으로 https://youtu.be/_TOu_1zVCUk' }), review(2)] })
+
+        const [linked, plain] = screen.getAllByRole('article').map((row) => within(row))
+        const link = linked.getByRole('link', { name: 'https://youtu.be/_TOu_1zVCUk(새 창)' })
+        const video = linked.getByRole('button', { name: 'Yellow 영상 재생' })
+        expect(link.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(video.compareDocumentPosition(linked.getByRole('button', { name: /좋아요/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(plain.queryByRole('button', { name: /영상 재생/ })).toBeNull()
+    })
 })

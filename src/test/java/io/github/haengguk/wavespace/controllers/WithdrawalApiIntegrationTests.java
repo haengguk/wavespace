@@ -213,6 +213,21 @@ class WithdrawalApiIntegrationTests {
     }
 
     @Test
+    void 탈퇴하면_서비스_이용_날짜가_본인_것만_사라진다() throws Exception {
+        for (User user : List.of(leaver, stayer)) {
+            for (int daysAgo : List.of(0, 40)) {
+                jdbcTemplate.update("INSERT INTO user_daily_visits (visit_date, user_id) VALUES (?, ?)",
+                        LocalDate.now().minusDays(daysAgo), user.getId());
+            }
+        }
+
+        withdraw(leaver, PASSWORD).andExpect(status().isNoContent());
+
+        assertThat(countVisits(leaver)).isZero();
+        assertThat(countVisits(stayer)).isEqualTo(2);
+    }
+
+    @Test
     void 탈퇴하면_팔로우_관계가_양쪽_모두_사라진다() throws Exception {
         User bystander = saveUser("bystander-" + SEQUENCE.incrementAndGet());
         followRepository.save(new Follow(leaver, stayer));
@@ -332,6 +347,11 @@ class WithdrawalApiIntegrationTests {
                 .content("""
                         {"currentPassword":"%s"}
                         """.formatted(currentPassword)));
+    }
+
+    private int countVisits(User user) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_daily_visits WHERE user_id = ?",
+                Integer.class, user.getId());
     }
 
     private String credentials(String username) {
