@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeedItem from '../components/home/FeedItem'
 import FeedList from '../components/home/FeedList'
+import FoldedReviews from '../components/home/FoldedReviews'
 import PopularSongs from '../components/home/PopularSongs'
 import FeaturedReview, { FeaturedReviewSkeleton } from '../components/review/FeaturedReview'
 import ReviewLine, { ReviewLineSkeleton } from '../components/review/ReviewLine'
@@ -20,6 +21,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 import useFeaturedReview from '../hooks/useFeaturedReview'
 import useFeaturedSongs from '../hooks/useFeaturedSongs'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { withoutFeatured } from '../utils/foldedReviews'
 import { reviewAsFeedItem } from '../utils/reviewFeedItem'
 import { useRetainedData } from '../hooks/useRetainedData'
 import { DECADE_OPTIONS, genreOptions as toGenreOptions, periodLabel, periodParams, readPeriod } from '../utils/filterOptions'
@@ -124,7 +126,7 @@ export default function ReviewsPage() {
     const totalPages = data?.totalPages ?? 0
     const filtered = Boolean(filters.type || filters.genre || filters.period)
     // 크게 실은 리뷰는 바로 아래에서 되풀이하지 않음. 조건을 건 목록은 결과가 빠져 보이지 않도록 그대로 둠
-    const items = featured && !filtered ? content.filter((review) => review.id !== featured.id) : content
+    const items = filtered ? content : withoutFeatured(content, featured)
     // 위 머리가 정해지기 전에 목록을 먼저 그리면 같은 리뷰가 사라지며 줄이 밀림
     const deciding = featured === undefined
     const loaded = Boolean(data) && !reviews.error && !deciding
@@ -217,7 +219,16 @@ export default function ReviewsPage() {
                     {loaded && items.length > 0 && (
                         <div className="mb-results" aria-busy={reviews.busy}>
                             <FeedList key={reviews.url} className={enter}>
-                                {items.map((review) => <li key={review.id}><FeedItem as={ReviewLine} item={reviewAsFeedItem(review)} now={now} /></li>)}
+                                {items.map((review) => {
+                                    const item = reviewAsFeedItem(review)
+                                    return (
+                                        <li key={review.id}>
+                                            {review.moreReviews ? (
+                                                <FoldedReviews as={ReviewLine} item={item} more={review.moreReviews} now={now} skeleton={<ReviewLineSkeleton count={3} />} />
+                                            ) : <FeedItem as={ReviewLine} item={item} now={now} />}
+                                        </li>
+                                    )
+                                })}
                             </FeedList>
                             <div className="mt-8">
                                 <Pagination page={filters.page} totalPages={totalPages} onChange={changePage} label="리뷰 페이지" />

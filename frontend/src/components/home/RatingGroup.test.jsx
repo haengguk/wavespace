@@ -51,6 +51,7 @@ const stream = (items) => (
     </PlayerContext.Provider>
 )
 const toggle = () => screen.getByRole('button', { name: /님이 평가한/ })
+const tile = () => toggle().closest('.mb-tile')
 const panel = () => document.getElementById(toggle().getAttribute('aria-controls'))
 const titles = () => within(panel()).queryAllByRole('listitem').map((row) => row.querySelector('a')?.textContent).filter(Boolean)
 
@@ -65,48 +66,48 @@ describe('타임라인의 하루 별점 묶음', () => {
 
     afterEach(() => vi.useRealTimers())
 
-    it('몇 곡을 평가했는지 한 줄로 알리고, 커버 다섯 장과 남은 수를 보임', () => {
+    it('가장 최근 평가는 다른 평가와 같은 줄로 보이고, 나머지는 그 아래 한 줄로 접음', () => {
         renderWithProviders(stream([groupItem({ count: 43 })]))
 
         const row = screen.getByRole('article')
-        expect(row).toHaveTextContent('지인 님이 43곡을 평가했습니다')
+        expect(within(row).getByRole('link', { name: '곡 100' })).toHaveAttribute('href', '/songs/100')
         expect(within(row).getByText('5분 전')).toHaveAttribute('datetime', '2026-12-23T22:05:00')
-        expect(within(row).getByText('+38')).toBeInTheDocument()
-        expect(toggle()).toHaveAccessibleName('지인님이 평가한 43곡')
+        expect(toggle().querySelectorAll('.mb-fan-item')).toHaveLength(3)
+        expect(toggle()).toHaveAccessibleName('지인 님이 평가한 다른 42곡')
+        expect(row.compareDocumentPosition(toggle()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(toggle()).toHaveAttribute('aria-expanded', 'false')
         expect(api.get).not.toHaveBeenCalled()
     })
 
     it.each([
-        ['ALBUM', '앨범 4장을 평가했습니다'],
-        ['ARTIST', '아티스트 4명을 평가했습니다'],
-        [null, '4개를 평가했습니다'],
+        ['ALBUM', '지인 님이 평가한 다른 앨범 3장'],
+        ['ARTIST', '지인 님이 평가한 다른 아티스트 3명'],
+        [null, '지인 님이 평가한 다른 3개'],
     ])('종류가 %s이면 "%s"로 적음', (targetType, text) => {
         renderWithProviders(stream([groupItem({ targetType })]))
-        expect(screen.getByRole('article')).toHaveTextContent(text)
-        expect(screen.queryByText(/^\+/)).toBeNull()
+        expect(toggle()).toHaveAccessibleName(text)
     })
 
-    it('여섯 개까지는 이미 받은 것만으로 펼치고, 제목은 곡·별점은 리뷰로 이어짐', async () => {
+    it('여섯 개까지는 이미 받은 것만으로 펼치고, 위에 보인 곡은 빼며, 제목은 곡·별점은 리뷰로 이어짐', async () => {
         const items = [rated(100), rated(99, albumReview(99)), rated(98)]
         const { events } = renderWithProviders(stream([groupItem({ count: 3, targetType: null, items })]))
 
         await events.click(toggle())
 
         expect(toggle()).toHaveAttribute('aria-expanded', 'true')
-        expect(titles()).toEqual(['곡 100', '앨범 99', '곡 98'])
+        expect(titles()).toEqual(['앨범 99', '곡 98'])
         expect(within(panel()).getByRole('link', { name: '앨범 99' })).toHaveAttribute('href', '/albums/99')
-        expect(within(panel()).getAllByRole('link', { name: '리뷰 보기, 5점 만점에 4.5점' })[1]).toHaveAttribute('href', '/reviews/99')
+        expect(within(panel()).getAllByRole('link', { name: '리뷰 보기, 5점 만점에 4.5점' })[0]).toHaveAttribute('href', '/reviews/99')
         expect(api.get.mock.calls.filter(([url]) => url.startsWith('/api/feed'))).toHaveLength(0)
 
         await events.click(toggle())
         expect(panel()).toHaveAttribute('inert')
     })
 
-    it('펼친 목록 맨 아래 화살표로도 접고, 초점은 커버 줄로 옮김', async () => {
+    it('펼친 목록 맨 아래 화살표로도 접고, 초점은 타일 머리로 옮김', async () => {
         const { events } = renderWithProviders(stream([groupItem({ count: 3 })]))
-        const article = screen.getByRole('article')
-        article.scrollIntoView = vi.fn()
+        const box = tile()
+        box.scrollIntoView = vi.fn()
 
         await events.click(toggle())
         expect(toggle()).toHaveAttribute('aria-expanded', 'true')
@@ -115,37 +116,37 @@ describe('타임라인의 하루 별점 묶음', () => {
         expect(toggle()).toHaveAttribute('aria-expanded', 'false')
         expect(toggle()).toHaveFocus()
         // 묶음의 처음이 화면 안에 있으면 화면을 옮기지 않음
-        expect(article.scrollIntoView).not.toHaveBeenCalled()
+        expect(box.scrollIntoView).not.toHaveBeenCalled()
     })
 
     it('묶음의 처음이 화면 위로 지나간 뒤 접으면 처음으로 돌아감', async () => {
         const { events } = renderWithProviders(stream([groupItem({ count: 3 })]))
-        const article = screen.getByRole('article')
-        article.scrollIntoView = vi.fn()
+        const box = tile()
+        box.scrollIntoView = vi.fn()
         await events.click(toggle())
 
-        vi.spyOn(article, 'getBoundingClientRect').mockReturnValue({ top: -900 })
+        vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ top: -900 })
         await events.click(within(panel()).getByRole('button', { name: '접기' }))
-        expect(article.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+        expect(box.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
     })
 
-    it('더 많으면 받은 여섯 개를 먼저 보이고 나머지를 이어 받음', async () => {
+    it('더 많으면 받은 것을 먼저 보이고 나머지를 이어 받음', async () => {
         let answer
         api.get.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
         const { events } = renderWithProviders(stream([groupItem({ count: 23 })]))
 
         await events.click(toggle())
         expect(api.get).toHaveBeenCalledWith('/api/feed/ratings?actorId=6&date=2026-12-23', expect.objectContaining({ params: { size: 20 } }))
-        expect(titles()).toHaveLength(6)
+        expect(titles()).toHaveLength(5)
         // 나머지 자리는 뼈대로 잡아 둠
-        expect(within(panel()).getAllByRole('listitem', { hidden: true })).toHaveLength(20)
+        expect(within(panel()).getAllByRole('listitem', { hidden: true })).toHaveLength(19)
 
         answer(page(range(100, 20), 81))
-        await waitFor(() => expect(titles()).toHaveLength(20))
+        await waitFor(() => expect(titles()).toHaveLength(19))
 
         api.get.mockResolvedValueOnce(page(range(80, 3)))
         await events.click(within(panel()).getByRole('button', { name: '평가 더 보기' }))
-        await waitFor(() => expect(titles()).toHaveLength(23))
+        await waitFor(() => expect(titles()).toHaveLength(22))
         expect(within(panel()).queryByRole('button', { name: '평가 더 보기' })).toBeNull()
     })
 
@@ -156,11 +157,11 @@ describe('타임라인의 하루 별점 묶음', () => {
 
         await events.click(toggle())
         expect(await within(panel()).findByText('나머지 평가를 불러오지 못했습니다.')).toBeInTheDocument()
-        expect(titles()).toHaveLength(6)
+        expect(titles()).toHaveLength(5)
 
         api.get.mockResolvedValueOnce(page(range(100, 8)))
         await events.click(within(panel()).getByRole('button', { name: '다시 시도' }))
-        await waitFor(() => expect(titles()).toHaveLength(8))
+        await waitFor(() => expect(titles()).toHaveLength(7))
     })
 
     it('새로 평가해 묶음이 맨 위로 옮겨도 펼친 채로 새 목록을 받음', async () => {
@@ -173,14 +174,16 @@ describe('타임라인의 하루 별점 묶음', () => {
         }
         const { events } = renderWithProviders(<Refreshing />)
         await events.click(toggle())
-        await waitFor(() => expect(titles()).toHaveLength(7))
+        await waitFor(() => expect(titles()).toHaveLength(6))
 
-        api.get.mockResolvedValueOnce(page([201, ...range(100, 7)]))
+        // 위에 있던 곡이 타일로 내려오며 미리듣기도 물으므로 주소로 갈라 답함
+        api.get.mockImplementation((url) => Promise.resolve(url.startsWith('/api/feed') ? page([201, ...range(100, 7)]) : { data: [] }))
         await events.click(screen.getByRole('button', { name: '새로 받기' }))
 
         expect(toggle()).toHaveAttribute('aria-expanded', 'true')
-        await waitFor(() => expect(titles()).toHaveLength(8))
-        expect(titles()[0]).toBe('곡 201')
+        await waitFor(() => expect(titles()).toHaveLength(7))
+        expect(within(screen.getAllByRole('article')[0]).getByRole('link', { name: '곡 201' })).toBeInTheDocument()
+        expect(titles()[0]).toBe('곡 100')
     })
 
     it('펼치면 곡의 미리듣기를 한 번에 묶어 묻고, 들을 수 있는 곡만 목록 순서대로 이어 들음', async () => {
@@ -190,15 +193,15 @@ describe('타임라인의 하루 별점 묶음', () => {
 
         await events.click(toggle())
         const button = await within(panel()).findByRole('button', { name: '곡 98 미리듣기' })
-        expect(previewCalls()).toEqual([`${PREVIEWS}100,99,98,97`])
+        expect(previewCalls()).toEqual([`${PREVIEWS}99,98,97`])
         expect(within(panel()).queryByRole('button', { name: '곡 99 미리듣기' })).toBeNull()
         // 줄 전체를 덮는 제목 링크 안에 넣으면 누를 때 곡 화면으로 넘어감
         expect(button.closest('a')).toBeNull()
 
         await events.click(button)
         const [queue, index] = idlePlayer.play.mock.lastCall
-        expect(queue.map((track) => track.id)).toEqual(['100', '98', '97'])
-        expect(index).toBe(1)
+        expect(queue.map((track) => track.id)).toEqual(['98', '97'])
+        expect(index).toBe(0)
     })
 
     it('나머지를 받는 동안은 묻지 않고, 더 받으면 늘어난 곡만 물음', async () => {
@@ -216,15 +219,15 @@ describe('타임라인의 하루 별점 묶음', () => {
         await events.click(within(panel()).getByRole('button', { name: '평가 더 보기' }))
         await within(panel()).findByRole('button', { name: '곡 78 미리듣기' })
 
-        expect(previewCalls()).toEqual([`${PREVIEWS}${range(100, 20)}`, `${PREVIEWS}80,79,78`])
-        expect(within(panel()).getByRole('button', { name: '곡 100 미리듣기' })).toBeInTheDocument()
+        expect(previewCalls()).toEqual([`${PREVIEWS}${range(99, 19)}`, `${PREVIEWS}80,79,78`])
+        expect(within(panel()).getByRole('button', { name: '곡 99 미리듣기' })).toBeInTheDocument()
     })
 
     it('앨범은 누를 때 첫 수록곡을 찾아 그 곡만 들려줌', async () => {
         const items = [rated(100), rated(99, albumReview(99)), rated(98)]
         const { events } = renderWithProviders(stream([groupItem({ count: 3, targetType: null, items })]))
         await events.click(toggle())
-        await waitFor(() => expect(previewCalls()).toEqual([`${PREVIEWS}100,98`]))
+        await waitFor(() => expect(previewCalls()).toEqual([`${PREVIEWS}98`]))
 
         api.get.mockResolvedValue({ status: 200, data: { itunesTrackId: 7, title: '첫 곡', artist: '가수', previewUrl: 'https://example.test/7.m4a' } })
         await events.click(within(panel()).getByRole('button', { name: '앨범 99 미리듣기' }))
@@ -240,10 +243,10 @@ describe('타임라인의 하루 별점 묶음', () => {
         const matchMedia = window.matchMedia
         window.matchMedia = (query) => ({ ...matchMedia(query), matches: query === BELOW_SM && narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() })
         try {
-            answerPreviews([100])
+            answerPreviews([99])
             const { events } = renderWithProviders(stream([groupItem({ count: 3 })]))
             await events.click(toggle())
-            const button = await within(panel()).findByRole('button', { name: '곡 100 미리듣기' })
+            const button = await within(panel()).findByRole('button', { name: '곡 99 미리듣기' })
             const rating = within(button.closest('li')).getByRole('link', { name: /리뷰 보기/ })
             expect(Boolean(rating.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_PRECEDING)).toBe(narrow)
         } finally {
@@ -275,7 +278,7 @@ describe('타임라인의 하루 별점 묶음', () => {
         await events.click(screen.getByRole('button', { name: '뒤로' }))
 
         expect(toggle()).toHaveAttribute('aria-expanded', 'true')
-        expect(titles()).toEqual(['곡 100', '곡 99', '곡 98'])
+        expect(titles()).toEqual(['곡 99', '곡 98'])
     })
 })
 

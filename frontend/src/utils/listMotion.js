@@ -22,6 +22,9 @@ const unfolded = (node) => {
     return { height: `${node.offsetHeight}px`, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, opacity: 1, overflow: 'clip' }
 }
 
+// 지울 때 접을 줄. 아래에 접은 묶음이 딸린 항목은 묶음이 함께 닫히지 않도록 리뷰 부분(data-feed-row)만
+export const feedRowOf = (node) => node?.closest('[data-feed-row], li')
+
 // 방금 더한 줄: 자리가 열리며 나타남
 export function openRow(node) {
     if (!canMove(node)) return
