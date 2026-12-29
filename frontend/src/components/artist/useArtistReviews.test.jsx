@@ -200,6 +200,28 @@ describe('useArtistReviews', () => {
         await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
     })
 
+    it('관리자가 남의 리뷰를 숨기면 그 줄이 빠지고 별점 집계를 다시 받음', async () => {
+        const theirs = { ...MINE, id: 8, userId: 2, username: 'other' }
+        let hidden = false
+        api.get.mockImplementation((url) => Promise.resolve({
+            data: url.includes('/ratings?')
+                ? { reviewCount: hidden ? 0 : 1, averageRating: hidden ? 0 : 4, distribution: [], myReview: null }
+                : { content: hidden ? [] : [theirs], last: true },
+        }))
+        api.post.mockImplementation(async () => { hidden = true })
+        const { events } = renderWithProviders(<Harness />, { route: '/artists/혁오', user: { id: 9, username: 'wavespace', role: 'ADMIN' } })
+        const card = within(await inList().findByRole('article'))
+        const before = ratingCalls()
+
+        await events.click(card.getByRole('button', { name: '리뷰 메뉴' }))
+        await events.click(card.getByRole('menuitem', { name: '숨기기' }))
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledExactlyOnceWith('/api/admin/content/hide', { targetType: 'REVIEW', targetId: 8, note: null })
+        await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+        expect(ratingCalls()).toBeGreaterThan(before)
+    })
+
     it('맨 앞에 고정된 내 리뷰의 좋아요도 다시 받아 반영하고, 응답을 기다리는 동안 더 눌러도 한 번만 보냄', async () => {
         const { events } = await renderHook(MINE)
         let finish

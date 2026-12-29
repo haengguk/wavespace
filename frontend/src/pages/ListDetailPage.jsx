@@ -7,6 +7,7 @@ import { useToast } from '../context/toastState'
 import CommentSection from '../components/content/CommentSection'
 import { contentMenuItems } from '../components/content/contentMenu'
 import { DeleteConfirm } from '../components/content/OwnerActions'
+import HideDialog from '../components/content/HideDialog'
 import ReportDialog from '../components/content/ReportDialog'
 import { ItemGrid, ItemRows } from '../components/lists/ListItems'
 import ListToolbar from '../components/lists/ListToolbar'
@@ -114,6 +115,7 @@ function ListDetailView({ listId }) {
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
     const [reporting, setReporting] = useState(false)
+    const [hiding, setHiding] = useState(false)
     const [actionError, setActionError] = useState('')
     const [copied, setCopied] = useState(false)
     const hasListRef = useRef(false)
@@ -298,6 +300,7 @@ function ListDetailView({ listId }) {
         onEdit: () => navigate(`/lists/${list.id}/edit`),
         onDelete: () => setConfirmDelete(true),
         onReport: () => setReporting(true),
+        onHide: () => setHiding(true),
     })
 
     const bannerUrl = mediaUrl(list.bannerPath)
@@ -500,6 +503,15 @@ function ListDetailView({ listId }) {
                 />
             </div>
             {reporting && <ReportDialog targetType="LIST" targetId={list.id} onClose={() => setReporting(false)} />}
+            {hiding && (
+                <HideDialog
+                    targetType="LIST"
+                    targetId={list.id}
+                    noun="리스트"
+                    onHidden={() => navigate('/lists', { replace: true })}
+                    onClose={() => setHiding(false)}
+                />
+            )}
         </div>
     )
 }

@@ -184,6 +184,19 @@ describe('ListDetailPage 더 보기 메뉴와 아래쪽 구성', () => {
         await waitFor(() => expect(getLocation().pathname).toBe('/lists'))
     })
 
+    it('관리자가 남의 리스트를 숨기면 리스트 목록으로 나감', async () => {
+        serve(emptyList({ items: [sampleItem(1)], itemCount: 1 }))
+        api.post.mockResolvedValue({})
+        const { events, getLocation } = open({ ...OTHER, role: 'ADMIN' })
+
+        await events.click(await screen.findByRole('button', { name: '더 보기' }))
+        await events.click(screen.getByRole('menuitem', { name: '숨기기' }))
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/content/hide', { targetType: 'LIST', targetId: 7, note: null })
+        await waitFor(() => expect(getLocation().pathname).toBe('/lists'))
+    })
+
     it('작성자의 다른 리스트는 댓글 아래에 작성자 이름 없이 두고, 지금 리스트는 뺌', async () => {
         const row = (id, title) => ({ id, title, description: '', ranked: false, private: false, itemCount: 2, likeCount: 0, commentCount: 0, previewImages: [], owner: OWNER })
         api.get.mockImplementation((url) => Promise.resolve({

@@ -19,6 +19,12 @@ describe('auditSentence', () => {
         expect(text(auditSentence(item))).toBe('someone 님의 리뷰를 숨기고 신고 3건을 처리했습니다')
     })
 
+    it('신고 없이 숨긴 기록은 처리 건수 없이 말하고 메모는 보조 줄', () => {
+        const item = { action: 'CONTENT_HIDE', subjectUser: someone, target: { type: 'POST_COMMENT', path: '/board/3' }, note: '광고', details: { preview: '숨긴 댓글' } }
+        expect(text(auditSentence(item))).toBe('someone 님의 게시글 댓글을 신고 없이 숨겼습니다')
+        expect(auditNotes(item)).toEqual(['“숨긴 댓글”', '메모: 광고'])
+    })
+
     it('아티스트 사진 기록은 대상 이름을 링크 글자로, 이름이 없으면 기록에 남은 이름', () => {
         const target = { type: 'ARTIST', id: 5, path: '/admin/artists/5', label: '검정치마', deleted: false }
         const pieces = auditSentence({ action: 'ARTIST_MEDIA_SET', target, details: { kind: 'PHOTO', fileName: 'a.jpg' } })

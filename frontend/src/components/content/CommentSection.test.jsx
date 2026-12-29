@@ -36,6 +36,33 @@ describe('CommentSection 운영자 댓글', () => {
     })
 })
 
+describe('CommentSection 관리자 숨기기', () => {
+    beforeEach(() => {
+        api.get.mockReset()
+        api.post.mockReset()
+    })
+
+    it('남의 댓글을 숨기면 그 댓글만 빠지고 부모가 댓글 수를 다시 읽음', async () => {
+        api.get.mockResolvedValue({ data: { content: COMMENTS, last: true } })
+        api.post.mockResolvedValue({})
+        const onChanged = vi.fn()
+        const { events } = renderWithProviders(
+            <CommentSection baseUrl="/api/board/3" reportType="POST_COMMENT" withLikes onChanged={onChanged} />,
+            { user: { id: 1, username: 'wavespace', role: 'ADMIN' } },
+        )
+        const row = (await screen.findByText('첫 댓글')).closest('li')
+        await events.click(within(row).getByRole('button', { name: '더 보기' }))
+        await events.click(screen.getByRole('menuitem', { name: '숨기기' }))
+        expect(screen.getByRole('dialog', { name: '이 댓글을 숨기시겠습니까?' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/content/hide', { targetType: 'POST_COMMENT', targetId: 1, note: null })
+        await waitFor(() => expect(screen.queryByText('첫 댓글')).toBeNull())
+        expect(screen.getByText('둘째 댓글')).toBeInTheDocument()
+        expect(onChanged).toHaveBeenCalledTimes(1)
+    })
+})
+
 describe('CommentSection 댓글 좋아요', () => {
     beforeEach(() => {
         api.get.mockReset()

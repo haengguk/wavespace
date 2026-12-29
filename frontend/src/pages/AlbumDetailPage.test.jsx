@@ -680,6 +680,31 @@ describe('AlbumDetailPage 리뷰 화면', () => {
         await waitFor(() => expect(likeIn(card)).toHaveAttribute('aria-pressed', 'true'))
     })
 
+    it('관리자가 남의 리뷰를 숨기면 그 리뷰만 빠지고 별점 집계를 다시 받음', async () => {
+        serveReviews()
+        const served = api.get.getMockImplementation()
+        let hiddenId = null
+        api.get.mockImplementation(async (url, config) => {
+            const response = await served(url, config)
+            if (!hiddenId || !url.startsWith('/api/albums/2001/reviews')) return response
+            return { data: { ...response.data, content: response.data.content.filter((review) => review.id !== hiddenId) } }
+        })
+        api.post.mockImplementation(async (_url, body) => { hiddenId = body.targetId })
+        const { events } = renderAlbum({ route: '/albums/2001?tab=reviews', user: { id: 1, username: 'me', role: 'ADMIN' } })
+        const card = (await screen.findByText('감상 100')).closest('article')
+        const summaryCalls = () => api.get.mock.calls.filter(([url]) => url === '/api/albums/2001/ratings').length
+        const before = summaryCalls()
+
+        await events.click(within(card).getByRole('button', { name: '리뷰 메뉴' }))
+        await events.click(screen.getByRole('menuitem', { name: '숨기기' }))
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledExactlyOnceWith('/api/admin/content/hide', { targetType: 'REVIEW', targetId: 100, note: null })
+        await waitFor(() => expect(screen.queryByText('감상 100')).toBeNull())
+        expect(screen.getByText('감상 101')).toBeInTheDocument()
+        expect(summaryCalls()).toBeGreaterThan(before)
+    })
+
     it('더 보기로 펼친 뒤 좋아요를 누르면 목록을 다시 받지 않고 그 리뷰만 바꿈', async () => {
         serveReviews()
         api.post.mockResolvedValue({})

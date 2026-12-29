@@ -11,6 +11,7 @@ import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
+import HideDialog from '../content/HideDialog'
 import ReportDialog from '../content/ReportDialog'
 import { Avatar, ErrorNotice, ExpandableComment, OperatorBadge, OverflowMenu, RatingLine, UserLink } from '../ui'
 import SubjectRow from './SubjectRow'
@@ -19,11 +20,12 @@ import SubjectRow from './SubjectRow'
 // 빈 곳을 누르면 리뷰 상세, 안쪽 링크·단추는 각자 동작. showAuthor를 끄면 첫 줄은 날짜와 메뉴만.
 // 곡·앨범·아티스트 화면처럼 대상이 이미 보이는 목록은 showSubject를 꺼 그 행 자리에 별점만 남김.
 // mine은 여러 사람의 리뷰가 섞인 목록에서 내 것을 알리는 '내 리뷰' 표시. now는 상대 시각의 기준이고 없으면 처음 그린 때
-export default function FeedReview({ review, isOwner = false, mine = false, showAuthor = true, showSubject = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete }) {
+export default function FeedReview({ review, isOwner = false, mine = false, showAuthor = true, showSubject = true, busy = false, error = '', now, onToggleLike, onEdit, onDelete, onHidden }) {
     const { user } = useAuth()
     const menuButtonRef = useRef(null)
     const [confirming, setConfirming] = useState(false)
     const [reporting, setReporting] = useState(false)
+    const [hiding, setHiding] = useState(false)
     const [mountedAt] = useState(() => Date.now())
     const reviewUrl = `/reviews/${review.id}`
     const openReview = useCardLink(reviewUrl)
@@ -48,6 +50,7 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
         onEdit,
         onDelete: () => setConfirming(true),
         onReport: () => setReporting(true),
+        onHide: () => setHiding(true),
     })
 
     return (
@@ -122,6 +125,15 @@ export default function FeedReview({ review, isOwner = false, mine = false, show
                 <ErrorNotice className="mt-2">{error}</ErrorNotice>
             </article>
             {reporting && <ReportDialog targetType="REVIEW" targetId={review.id} onClose={() => setReporting(false)} />}
+            {hiding && (
+                <HideDialog
+                    targetType="REVIEW"
+                    targetId={review.id}
+                    noun={hasReviewText(review) ? '리뷰' : '평가'}
+                    onHidden={() => onHidden(menuButtonRef.current?.closest('li'))}
+                    onClose={() => setHiding(false)}
+                />
+            )}
         </>
     )
 }

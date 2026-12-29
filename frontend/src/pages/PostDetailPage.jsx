@@ -9,6 +9,7 @@ import CommentSection from '../components/content/CommentSection'
 import { contentMenuItems } from '../components/content/contentMenu'
 import DetailReactions from '../components/content/DetailReactions'
 import { DeleteConfirm } from '../components/content/OwnerActions'
+import HideDialog from '../components/content/HideDialog'
 import ReportDialog from '../components/content/ReportDialog'
 import UnsavedDialog from '../components/content/UnsavedDialog'
 import MusicEmbed from '../components/community/MusicEmbed'
@@ -79,6 +80,7 @@ export default function PostDetailPage() {
     const [postActionLoading, setPostActionLoading] = useState(false)
     const [confirmPostDelete, setConfirmPostDelete] = useState(false)
     const [reporting, setReporting] = useState(false)
+    const [hiding, setHiding] = useState(false)
     const menuButtonRef = useRef(null)
     const [postError, setPostError] = useState('')
     const editDirty = isEditingPost && Boolean(post) && (editTitle !== (post.title || '') || editContent !== (post.content || '') || !isSameSong(attachedSong, editSong))
@@ -176,14 +178,19 @@ export default function PostDetailPage() {
         editContentRef.current?.focus({ preventScroll: true })
     }
 
+    // 삭제와 관리자 숨기기 뒤의 공통 정리
+    const leavePost = () => {
+        rememberChange(post, { removed: true })
+        navigate('/community', { replace: true })
+    }
+
     const handleDeletePost = async () => {
         setPostActionLoading(true)
         setPostError('')
         try {
             await api.delete(`/api/board/${postId}`)
-            rememberChange(post, { removed: true })
             toast('글을 삭제했습니다.')
-            navigate('/community', { replace: true })
+            leavePost()
         } catch (err) {
             logError(err)
             setPostError(err.response?.data?.message || '글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -247,6 +254,7 @@ export default function PostDetailPage() {
         onNotice: postActionLoading ? undefined : handleNotice,
         onDelete: () => setConfirmPostDelete(true),
         onReport: () => setReporting(true),
+        onHide: () => setHiding(true),
     })
 
     return (
@@ -383,6 +391,7 @@ export default function PostDetailPage() {
             />
             {pickerOpen && <SongPicker song={editSong} onPick={pickEditSong} onClose={() => setPickerOpen(false)} />}
             {reporting && <ReportDialog targetType="POST" targetId={post.id} onClose={() => setReporting(false)} />}
+            {hiding && <HideDialog targetType="POST" targetId={post.id} noun="게시글" onHidden={leavePost} onClose={() => setHiding(false)} />}
             {unsavedPending && <UnsavedDialog onStay={stay} onLeave={confirmLeave} />}
             {discardAsk && (
                 <UnsavedDialog

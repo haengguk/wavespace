@@ -8,9 +8,9 @@ vi.mock('../../../api/axios', () => ({ default: { get: vi.fn() } }))
 
 const OPEN_KEY = 'wavespace_admin_audit_summary'
 const DATES = ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
-const ACTIONS = ['REPORT_HIDE', 'REPORT_DISMISS', 'USER_SUSPEND', 'USER_SUSPENSION_LIFT', 'USER_SESSIONS_REVOKE',
+const ACTIONS = ['REPORT_HIDE', 'REPORT_DISMISS', 'CONTENT_HIDE', 'USER_SUSPEND', 'USER_SUSPENSION_LIFT', 'USER_SESSIONS_REVOKE',
     'USER_AVATAR_REMOVE', 'JOB_RUN', 'ARTIST_MEDIA_SET', 'ARTIST_MEDIA_RELEASE']
-const VALUES = { REPORT_HIDE: [0, 0, 0, 0, 2], USER_SUSPEND: [0, 1] }
+const VALUES = { REPORT_HIDE: [0, 0, 0, 0, 2], CONTENT_HIDE: [1], USER_SUSPEND: [0, 1] }
 
 const audit = (patch = {}) => ({
     generatedAt: '2026-12-16T14:20:00',
@@ -38,7 +38,7 @@ describe('AuditSummary', () => {
         expect(api.get).toHaveBeenCalledWith('/api/admin/stats/audit?range=30', expect.anything())
         const table = screen.getByRole('table', { name: /조치 구성 칸별 값/ })
         const rows = within(table).getAllByRole('row').slice(1).map((row) => row.firstChild.textContent)
-        expect(rows).toEqual(['신고 숨김', '정지'])
+        expect(rows).toEqual(['신고 숨김', '직접 숨김', '정지'])
     })
 
     it('기록이 없으면 격자 대신 문구', async () => {

@@ -197,6 +197,18 @@ describe('ReviewDetailPage', () => {
         expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
     })
 
+    it('관리자가 남의 리뷰를 숨기면 리뷰한 대상으로 나감', async () => {
+        api.post.mockResolvedValue({})
+        const { events, getLocation } = renderPage({ id: 99, username: 'wavespace', role: 'ADMIN' })
+
+        await chooseMenu(events, '숨기기')
+        expect(api.post).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledExactlyOnceWith('/api/admin/content/hide', { targetType: 'REVIEW', targetId: 5, note: null })
+        await waitFor(() => expect(getLocation().pathname).toBe('/albums/1097861387'))
+    })
+
     it('제목이 있으면 그 제목이 h1이고 별점 → 제목 → 작성자 → 본문 순서', async () => {
         const review = { ...REVIEW, headline: '늦은 밤의 앨범' }
         api.get.mockImplementation((url) => Promise.resolve({

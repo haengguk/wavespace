@@ -5,6 +5,7 @@ import { contentMenuItems } from '../content/contentMenu'
 import LikeButton from '../content/LikeButton'
 import { DeleteConfirm } from '../content/OwnerActions'
 import { REACTION_ICON, REACTION_QUIET } from '../content/reactionClass'
+import HideDialog from '../content/HideDialog'
 import ReportDialog from '../content/ReportDialog'
 import Avatar from './Avatar'
 import OperatorBadge from './OperatorBadge'
@@ -24,11 +25,12 @@ import { hasReviewText } from '../../utils/reviewText'
 // 곡·앨범 첫 화면에 나란히 놓는 '인기 리뷰' 타일: 별점 줄 → 제목·본문 → 작성자와 반응. 세로로 쌓는 목록은 ReviewRows.
 // 나란히 놓인 카드의 높이가 달라도 마지막 줄은 늘 바닥에 붙음.
 // mine: 여러 사람의 리뷰가 섞인 목록에서 내 것을 알리는 '내 리뷰' 표시. 내 리뷰만 모인 목록에서는 넘기지 않음
-export default function ReviewCard({ review, isOwner = false, mine = false, busy = false, error = '', onToggleLike, onEdit, onDelete }) {
+export default function ReviewCard({ review, isOwner = false, mine = false, busy = false, error = '', onToggleLike, onEdit, onDelete, onHidden }) {
     const { user } = useAuth()
     const menuButtonRef = useRef(null)
     const [confirming, setConfirming] = useState(false)
     const [reporting, setReporting] = useState(false)
+    const [hiding, setHiding] = useState(false)
     const [now] = useState(() => Date.now())
     const written = formatRelativeTime(review.createdAt, now)
     const reviewUrl = `/reviews/${review.id}`
@@ -43,6 +45,7 @@ export default function ReviewCard({ review, isOwner = false, mine = false, busy
         onEdit,
         onDelete: () => setConfirming(true),
         onReport: () => setReporting(true),
+        onHide: () => setHiding(true),
     })
 
     return (
@@ -118,6 +121,15 @@ export default function ReviewCard({ review, isOwner = false, mine = false, busy
                 <ErrorNotice className="mt-2">{error}</ErrorNotice>
             </article>
             {reporting && <ReportDialog targetType="REVIEW" targetId={review.id} onClose={() => setReporting(false)} />}
+            {hiding && (
+                <HideDialog
+                    targetType="REVIEW"
+                    targetId={review.id}
+                    noun={hasReviewText(review) ? '리뷰' : '평가'}
+                    onHidden={() => onHidden(menuButtonRef.current?.closest('li'))}
+                    onClose={() => setHiding(false)}
+                />
+            )}
         </>
     )
 }

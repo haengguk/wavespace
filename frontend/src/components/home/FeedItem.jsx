@@ -16,7 +16,7 @@ import FeedReview from '../review/FeedReview'
 // 수정할 때만 필요해 홈 진입 묶음에서 분리
 const ReviewDialog = lazy(() => import('../ui/ReviewDialog'))
 
-// 피드·탐색·프로필 리뷰의 공통 동작(좋아요·본인 수정/삭제·타인 신고). 보이는 모양은 view가 맡음
+// 피드·탐색·프로필 리뷰의 공통 동작(좋아요·본인 수정/삭제·타인 신고·관리자 숨기기). 보이는 모양은 view가 맡음
 function ReviewItem({ item, showAuthor, now, view }) {
     const View = view
     const { user } = useAuth()
@@ -56,17 +56,22 @@ function ReviewItem({ item, showAuthor, now, view }) {
         pendingToastRef.current = ''
     }
 
+    // 삭제와 관리자 숨기기 뒤의 공통 정리
+    const removeRow = async (row) => {
+        rememberChange(review, { removed: true })
+        await closeRow(row)
+        setDeleted(true)
+        notifyReviewSaved()
+    }
+
     const handleDelete = async (event) => {
         const row = event.currentTarget.closest('li')
         setBusy(true)
         setActionError('')
         try {
             await api.delete(`/api/reviews/${review.id}`)
-            rememberChange(review, { removed: true })
             toast(reviewDeletedMessage(hasReviewText(review)))
-            await closeRow(row)
-            setDeleted(true)
-            notifyReviewSaved()
+            await removeRow(row)
         } catch (error) {
             logError('리뷰를 삭제하지 못했습니다.', error)
             setActionError(error.response?.data?.message || '리뷰를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -97,6 +102,7 @@ function ReviewItem({ item, showAuthor, now, view }) {
                 onToggleLike={toggleLike}
                 onEdit={() => setEditing(true)}
                 onDelete={handleDelete}
+                onHidden={removeRow}
             />
 
             {editing && (

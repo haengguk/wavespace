@@ -16,6 +16,7 @@ import { authorName } from '../../utils/userName'
 import { contentMenuItems } from '../content/contentMenu'
 import { DeleteConfirm } from '../content/OwnerActions'
 import ReactionRow from '../content/ReactionRow'
+import HideDialog from '../content/HideDialog'
 import ReportDialog from '../content/ReportDialog'
 import SongVideo from '../song/SongVideo'
 import { Avatar, Button, ErrorNotice, ExpandableComment, OperatorBadge, OverflowMenu, Skeleton, UserLink } from '../ui'
@@ -132,6 +133,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed })
     const [editing, setEditing] = useState(false)
     const [confirming, setConfirming] = useState(false)
     const [reporting, setReporting] = useState(false)
+    const [hiding, setHiding] = useState(false)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const rowRef = useRef(null)
@@ -164,6 +166,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed })
         onNotice: putUpNotice,
         onDelete: () => setConfirming(true),
         onReport: () => setReporting(true),
+        onHide: () => setHiding(true),
     })
 
     // 수정을 마치거나 취소해 누른 단추가 사라지면 초점을 ··· 단추로 복귀
@@ -173,14 +176,19 @@ export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed })
         wasEditingRef.current = editing
     }, [editing])
 
+    // 삭제와 관리자 숨기기 뒤의 공통 정리
+    const removeRow = async () => {
+        await closeRow(rowRef.current)
+        onRemoved(post.id)
+    }
+
     const remove = async () => {
         setBusy(true)
         setError('')
         try {
             await api.delete(`/api/board/${post.id}`)
             toast('글을 삭제했습니다.')
-            await closeRow(rowRef.current)
-            onRemoved(post.id)
+            await removeRow()
         } catch (err) {
             logError(err)
             setError(err.response?.data?.message || '글을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -275,6 +283,7 @@ export default function FeedPost({ post, now, onUpdated, onRemoved, onNoticed })
                 </div>
             </article>
             {reporting && <ReportDialog targetType="POST" targetId={post.id} onClose={() => setReporting(false)} />}
+            {hiding && <HideDialog targetType="POST" targetId={post.id} noun="게시글" onHidden={removeRow} onClose={() => setHiding(false)} />}
         </li>
     )
 }

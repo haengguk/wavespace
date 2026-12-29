@@ -241,7 +241,7 @@ describe('CommunityPage 공지', () => {
         expect(screen.queryByRole('region', { name: '공지' })).toBeNull()
     })
 
-    it('일반 회원의 메뉴에는 공지가 없고, 관리자도 남의 글에는 신고만 보임', async () => {
+    it('일반 회원의 메뉴에는 공지가 없고, 관리자의 남의 글 메뉴는 신고와 숨기기', async () => {
         answer()
         const { events, unmount } = renderPage()
         await events.click(within(await itemOf('둘째 줄', { exact: false })).getByRole('button', { name: '게시글 메뉴' }))
@@ -250,7 +250,22 @@ describe('CommunityPage 공지', () => {
 
         const admin = renderPage(ADMIN)
         await admin.events.click(within(await itemOf("Can't Stop")).getByRole('button', { name: '게시글 메뉴' }))
-        expect(menuLabels()).toEqual(['신고'])
+        expect(menuLabels()).toEqual(['신고', '숨기기'])
+    })
+
+    it('관리자가 남의 글을 숨기면 확인을 거쳐 피드에서 빠짐', async () => {
+        answer()
+        api.post.mockResolvedValue({})
+        const { events } = renderPage(ADMIN)
+        await events.click(within(await itemOf("Can't Stop")).getByRole('button', { name: '게시글 메뉴' }))
+        await events.click(screen.getByRole('menuitem', { name: '숨기기' }))
+        expect(api.post).not.toHaveBeenCalled()
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+
+        expect(api.post).toHaveBeenCalledWith('/api/admin/content/hide', { targetType: 'POST', targetId: 501, note: null })
+        await waitFor(() => expect(screen.queryByText("Can't Stop")).toBeNull())
+        expect(screen.getByText('게시글을 숨겼습니다.')).toBeInTheDocument()
+        expect(screen.getByText('둘째 줄', { exact: false })).toBeInTheDocument()
     })
 
     it('작성칸에서 공지로 올리면 피드가 아니라 공지 줄에 나타남', async () => {

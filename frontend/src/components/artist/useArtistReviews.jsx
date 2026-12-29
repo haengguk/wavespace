@@ -215,6 +215,12 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         }
     }
 
+    // 관리자가 숨긴 뒤 줄을 접고 별점 집계까지 새로 받음
+    const handleHidden = async (row) => {
+        await closeRow(row)
+        refreshAll()
+    }
+
     const handleToggleLike = async (review) => {
         if (!user) {
             navigate('/login', { state: loginPromptState(loginReturn, loginSubject, loginMessage.like('이 리뷰')) })
@@ -236,6 +242,7 @@ export function useArtistReviews(artistName, artistId, artistImage = null, ratin
         onToggleLike: () => handleToggleLike(review),
         onEdit: () => setDialog({ mode: 'edit', review }),
         onDelete: (event) => handleDelete(review.id, event.currentTarget.closest('li')),
+        onHidden: handleHidden,
     })
 
     const dialogElement = dialog && (

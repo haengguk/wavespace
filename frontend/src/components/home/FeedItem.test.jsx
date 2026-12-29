@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import api from '../../api/axios'
 import { PlayerContext } from '../../context/playerState'
@@ -107,6 +107,22 @@ describe('FeedItem', () => {
 
         const owner = renderItem(reviewItem({ rating: 4 }), { user: { id: 6, username: 'vinyl_hunter' } })
         await openMenu(owner.events)
+        expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['수정', '삭제'])
+    })
+
+    it('관리자가 남의 평가를 숨기면 줄이 사라지고, 내 것에는 숨기기 대신 수정·삭제', async () => {
+        api.post.mockResolvedValue({})
+        const admin = { id: 1, username: 'wavespace', role: 'ADMIN' }
+        const { events, unmount } = renderItem(reviewItem({ rating: 4 }), { user: admin })
+        await chooseMenu(events, '숨기기')
+        expect(screen.getByRole('dialog', { name: '이 평가를 숨기시겠습니까?' })).toBeInTheDocument()
+        await events.click(screen.getByRole('button', { name: '숨기기' }))
+        expect(api.post).toHaveBeenCalledWith('/api/admin/content/hide', { targetType: 'REVIEW', targetId: 411, note: null })
+        await waitFor(() => expect(screen.queryByText('Karma Police')).toBeNull())
+        unmount()
+
+        const own = renderItem(reviewItem({ rating: 4 }), { user: { ...admin, id: 6, username: 'vinyl_hunter' } })
+        await openMenu(own.events)
         expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['수정', '삭제'])
     })
 
