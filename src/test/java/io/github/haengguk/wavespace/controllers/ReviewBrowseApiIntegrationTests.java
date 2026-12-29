@@ -224,6 +224,87 @@ class ReviewBrowseApiIntegrationTests {
     }
 
     @Test
+    void 조건_없는_최신순은_한_사람의_하루를_세_편까지만_펼치고_쪽수도_그만큼만_센다() throws Exception {
+        // 조건이 없어 다른 테스트의 리뷰와 섞이므로 맨 앞에 오도록 먼 뒷날로 씀
+        LocalDateTime day = LocalDateTime.of(2999, 5, 5, 10, 0);
+        List<User> users = fixture.users(2);
+        long before = browse("latest", "page=0").get("totalElements").asLong();
+        List<Review> written = new ArrayList<>();
+        for (int index = 0; index < 8; index++) {
+            written.add(0, commented(ratedBy(users.get(0), index), index, 0, day.plusMinutes(index)));
+        }
+        Review other = commented(ratedBy(users.get(1), 8), 0, 0, day.plusMinutes(6).plusSeconds(30));
+        Review dayBefore = commented(ratedBy(users.get(0), 9), 0, 0, day.minusDays(1));
+
+        JsonNode page = browse("latest", "page=0");
+        JsonNode content = page.get("content");
+        assertThat(idsOf(page).subList(0, 5)).containsExactly(id(written.get(0)), id(other), id(written.get(1)),
+                id(written.get(2)), id(dayBefore));
+        assertThat(page.get("totalElements").asLong()).isEqualTo(before + 5);
+        JsonNode rest = content.get(3).get("moreReviews");
+        assertThat(rest.get("date").asText()).isEqualTo("2999-05-05");
+        assertThat(rest.get("count").asInt()).isEqualTo(5);
+        assertThat(rest.get("afterReviewId").asLong()).isEqualTo(id(written.get(2)));
+        assertThat(rest.get("items")).extracting(item -> item.get("id").asLong())
+                .containsExactly(id(written.get(3)), id(written.get(4)), id(written.get(5)));
+        assertThat(rest.get("items").get(0).get("songTitle").asText()).isEqualTo("접는 곡 4");
+        for (int index : List.of(0, 1, 2, 4)) {
+            assertThat(content.get(index).get("moreReviews").isNull()).isTrue();
+        }
+
+        // 쪽이 나뉘어도 겹치거나 빠지지 않음
+        assertThat(idsOf(read(get("/api/reviews?order=latest&size=3&page=1"))).subList(0, 2))
+                .containsExactly(id(written.get(2)), id(dayBefore));
+
+        // 조건을 건 목록과 다른 정렬은 접지 않음
+        JsonNode filtered = browse("latest", "year=1904");
+        assertThat(idsOf(filtered)).hasSize(10).containsAll(written.stream().map(this::id).toList());
+        assertThat(filtered.get("content")).allSatisfy(review ->
+                assertThat(review.get("moreReviews").isNull()).isTrue());
+        assertThat(idsOf(browse("oldest", "page=0&year=1904"))).hasSize(10);
+    }
+
+    @Test
+    void 작성자를_모르는_오래된_리뷰는_한_사람으로_보고_접지_않는다() throws Exception {
+        User user = fixture.users(1).get(0);
+        List<Review> written = new ArrayList<>();
+        for (int index = 0; index < 5; index++) {
+            written.add(0, commented(ratedBy(user, index), 0, 0, LocalDateTime.of(2999, 6, 6, 10, index)));
+        }
+        List<Long> expected = written.stream().map(this::id).toList();
+        try {
+            expected.forEach(id -> jdbcTemplate.update("update reviews set user_id = null where id = ?", id));
+
+            JsonNode page = browse("latest", "page=0");
+
+            assertThat(idsOf(page).subList(0, 5)).containsExactlyElementsOf(expected);
+            assertThat(page.get("content").get(2).get("moreReviews").isNull()).isTrue();
+        } finally {
+            expected.forEach(id -> jdbcTemplate.update("update reviews set user_id = ? where id = ?", user.getId(), id));
+        }
+    }
+
+    @Test
+    void 접은_최신순도_쿼리_수가_늘지_않는다() {
+        User user = fixture.users(1).get(0);
+        for (int index = 0; index < 6; index++) {
+            commented(ratedBy(user, index), 0, 0, LocalDateTime.of(2999, 7, 7, 10, index));
+        }
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            Page<ReviewResponseDto> page = reviewService.browseReviews("latest", null, null, null, null, 0, 3,
+                    user.getId());
+            assertThat(page.getContent().get(2).getMoreReviews().items()).hasSize(3);
+            // 순위 매긴 id · 리뷰(접은 것 포함) · 개수 · 좋아요 여부
+            assertThat(statistics.getPrepareStatementCount()).isEqualTo(4);
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    @Test
     void 잘못된_조건은_400과_오류_응답_형식으로_거절한다() throws Exception {
         assertBadRequest(get("/api/reviews").param("order", "hot"));
         assertBadRequest(get("/api/reviews").param("order", "POPULAR"));
@@ -278,6 +359,11 @@ class ReviewBrowseApiIntegrationTests {
 
     private long id(Review review) {
         return review.getId();
+    }
+
+    private Review ratedBy(User user, int number) {
+        Song song = fixture.song("접는 곡 " + number, "가수", 1904, "Rock", CatalogStatus.ACTIVE);
+        return fixture.rate(song, List.of(user), 4.0).get(0);
     }
 
     // 본문·좋아요·댓글 수·작성 시각은 저장 경로로 정하기 번거로워 SQL로 직접 지정

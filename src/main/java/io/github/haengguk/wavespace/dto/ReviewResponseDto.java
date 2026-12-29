@@ -28,6 +28,8 @@ public class ReviewResponseDto {
     private boolean liked;
     // 새로 평가하면서 나중에 듣기에서 뺐는지. 작성 응답에서만 true가 될 수 있음
     private boolean removedFromListenLater;
+    // 같은 사람이 그날 쓴 글 리뷰를 더 접어 두었을 때만. 조건 없는 최신순 목록에서만 채움
+    private MoreReviewsDto<ReviewResponseDto> moreReviews;
 
     // 곡 정보
     private Long songId;

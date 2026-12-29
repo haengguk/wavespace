@@ -21,8 +21,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     // 글 있는 리뷰 판정. 제목·본문 중 하나라도 공백 아닌 글자가 있으면 글 있음(프론트 hasReviewText와 같은 기준)
     String HAS_TEXT = """
-            ((review.headline is not null and trim(review.headline) <> '')
-              or (review.comment is not null and trim(review.comment) <> ''))""";
+            (review.headline is not null and trim(review.headline) <> ''
+              or review.comment is not null and trim(review.comment) <> '')""";
+
+    // 여러 사람의 글이 섞이는 목록에서 한 사람이 하루에 쓴 글 리뷰를 펼쳐 두는 수. 나머지는 마지막 글 아래에 접음
+    int SHOWN_WRITTEN_PER_DAY = 3;
 
     // 신고 관리 미리보기. 삭제된 리뷰도 포함하고 작성자·대상을 함께 읽어 N+1 방지
     @Query("select r from Review r join fetch r.user left join fetch r.song left join fetch r.album left join fetch r.artist where r.id in :ids")
