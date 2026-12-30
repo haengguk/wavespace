@@ -11,6 +11,8 @@ project=wavespace-verify-$$
 volume=wavespace-verify-pg-$$
 port=${VERIFY_BIND_PORT:-18090}
 wait_seconds=${VERIFY_WAIT_SECONDS:-300}
+# 두 색의 설정이 같으므로 한 색만 사용
+backend=backend-blue
 
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 die() { log "실패: $*" >&2; exit 1; }
@@ -18,7 +20,7 @@ random() { head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32; }
 summary() { [[ -z ${GITHUB_STEP_SUMMARY:-} ]] || printf '%s\n' "$*" >> "$GITHUB_STEP_SUMMARY"; }
 
 dc() {
-  docker compose --project-name "$project" --project-directory "$root" -f "$root/compose.prod.yaml" \
+  WAVESPACE_STATE_DIR="$work/state" docker compose --project-name "$project" --project-directory "$root" -f "$root/compose.prod.yaml" \
     --env-file "$work/.env.prod" --env-file "$work/.env.image" "$@"
 }
 
@@ -36,7 +38,7 @@ trap cleanup EXIT
 
 use_image() {
   docker image inspect "$1" >/dev/null 2>&1 || die "로컬에 이미지 없음: $1"
-  printf 'BACKEND_IMAGE=%s\n' "$1" > "$work/.env.image"
+  printf 'BACKEND_IMAGE=%s\nCOMPOSE_PROFILES=blue\n' "$1" > "$work/.env.image"
 }
 
 start_postgres() {
@@ -67,8 +69,8 @@ EOF
 # 제한 시간까지 기다리지 않도록 한 번이라도 다시 시작했으면 실패로 판정.
 start_backend() {
   local container state deadline=$((SECONDS + wait_seconds))
-  dc up --detach --no-deps --no-build --pull never backend || return 1
-  container=$(dc ps --all --quiet backend)
+  dc up --detach --no-deps --no-build --pull never "$backend" || return 1
+  container=$(dc ps --all --quiet "$backend")
   while ((SECONDS < deadline)); do
     state=$(docker inspect --format '{{.RestartCount}} {{.State.Health.Status}}' "$container") || return 1
     case "$state" in
@@ -77,8 +79,19 @@ start_backend() {
       *) break ;;
     esac
   done
-  dc logs --no-color --tail 120 backend >&2 || true
+  dc logs --no-color --tail 120 "$backend" >&2 || true
   return 1
+}
+
+start_proxy() {
+  mkdir -p "$work/state/proxy"
+  cp "$root/deploy/nginx/nginx.conf" "$work/state/proxy/"
+  # shellcheck disable=SC2016
+  printf 'map "" $active_backend {\n  default %s;\n}\n' "$backend" > "$work/state/proxy/active.conf"
+  dc up --detach --no-deps --no-build --pull missing --wait --wait-timeout 60 proxy || {
+    dc logs --no-color --tail 60 proxy >&2 || true
+    return 1
+  }
 }
 
 psql() { dc exec -T postgres psql -U wavespace_admin -d wavespace -v ON_ERROR_STOP=1 -At "$@"; }

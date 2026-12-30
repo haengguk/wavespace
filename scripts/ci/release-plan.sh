@@ -176,8 +176,8 @@ write_compatibility() {
     return
   fi
   case ${ROLLBACK_COMPATIBLE:-} in
-    true) echo "- 업그레이드·롤백 호환 확인됨. 배포에 실패하면 직전 이미지로 자동 롤백" ;;
-    false) echo "- **자동 롤백 불가**: 새 스키마에서 직전 이미지가 뜨지 않음. 승인 전에 복구 방법을 정할 것" ;;
+    true) echo "- 업그레이드·롤백 호환 확인됨. 새 버전이 정상으로 뜨지 않으면 이전 버전이 계속 응답" ;;
+    false) echo "- **직전 버전으로 되돌릴 수 없음**: 새 스키마에서 직전 이미지가 뜨지 않음. 이전 버전을 먼저 끄고 배포하며, 복구 방법은 승인 전에 정할 것" ;;
     *) echo "- 업그레이드·롤백 호환 검사 안 함(비교할 직전 이미지 없음)" ;;
   esac
 }
@@ -196,8 +196,11 @@ write_commits() {
 }
 
 write_command() {
+  local options=
+  # 새 스키마에서 이전 버전이 요청을 받지 않도록 먼저 끄는 방식. VM 자동 배포는 이 방식을 쓰지 않음
+  [[ ${ROLLBACK_COMPATIBLE:-} != false ]] || options="--stop-first "
   echo
-  if [[ $manual == true ]]; then
+  if [[ $manual == true || -n $options ]]; then
     echo "#### 태그가 옮겨진 뒤 VM에서 실행할 명령"
   else
     echo "#### 비상용 수동 배포 명령"
@@ -206,7 +209,8 @@ write_command() {
   echo '```bash'
   # 되돌릴 때는 운영 파일을 새로 받을 이유가 없음
   if [[ -z $rollback_digest ]]; then echo "cd /opt/wavespace && sudo git pull --ff-only"; else echo "cd /opt/wavespace"; fi
-  echo "sudo bash scripts/ops/deploy.sh $repository@$digest"
+  echo "sudo bash scripts/ops/deploy.sh $options$repository@$digest"
+  if [[ -n $options ]]; then echo "sudo rm -f .ops/auto-deploy.hold"; fi
   echo '```'
 }
 
@@ -263,6 +267,9 @@ write_plan() {
     echo
     echo "- 지난 새벽 03:00 백업 성공(VM에서 \`systemctl status wavespace-backup.service\`)"
     echo "- 지금이 02:45~06:00 KST가 아님. 이 시간에 승인하면 배포하지 않고 실패"
+    if [[ ${ROLLBACK_COMPATIBLE:-} == false ]]; then
+      echo "- VM 자동 배포를 멈춤(\`sudo touch /opt/wavespace/.ops/auto-deploy.hold\`). 승인한 뒤 아래 명령으로 직접 배포"
+    fi
   fi
   write_command
   write_commits

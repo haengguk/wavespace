@@ -28,7 +28,8 @@ Oracle VM (Ubuntu 24.04 ARM64, 2 OCPU/12GB)   ▼
   │    └─ api.wavespace.site → 127.0.0.1:8090  (Wavespace)
   ├─ Compose 프로젝트 calfit-oracle (/opt/calfit/BE, 변경 금지)
   └─ Compose 프로젝트 wavespace (/opt/wavespace)
-       ├─ backend   GHCR 이미지(digest 고정), 127.0.0.1:8090 → 8080
+       ├─ proxy     nginx, 127.0.0.1:8090 → 켜져 있는 색의 백엔드
+       ├─ backend-blue / backend-green   GHCR 이미지(digest 고정), 포트 공개 없음. 평소에는 한 색만 켜짐
        └─ postgres  postgres:16-alpine, internal 네트워크, 포트 공개 없음
 
 GitHub Actions ── test → ARM64 이미지 빌드 → compose.prod.yaml로 검증 → GHCR 발행 → (되돌리기 어려운 변경만 승인)
@@ -40,6 +41,7 @@ VM ── production 태그가 바뀌면 타이머가 scripts/ops/deploy.sh 실�
 - 프론트와 API는 **같은 등록 도메인** 아래에 둔다. 리프레시 쿠키 `wavespace_rt`가 `SameSite=Strict`라
   `*.pages.dev`와 다른 도메인의 API를 섞으면 새로 고친 뒤 로그인이 유지되지 않는다.
 - VM에서는 Gradle을 빌드하지 않는다. 빌드 부하가 같은 VM의 Calfit에 영향을 주지 않도록 이미지는 CI에서만 만든다.
+- 배포할 때는 쉬는 색에 새 버전을 띄우고, 정상이면 프록시의 연결을 넘긴 뒤 이전 색을 끈다([10절](#10-업데이트-배포)).
 - PostgreSQL 데이터는 external 볼륨 `wavespace_pg16`에 있다. 백엔드 교체와 무관하게 유지된다.
 - 프로필 사진은 백엔드가 검사·재인코딩해 R2 `wavespace-media`에 올린다. DB에는 객체 키만 있고, 사진은 DB 백업에 들어가지 않는다.
 
@@ -65,7 +67,7 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | 호스트 바인딩 | `127.0.0.1:8080` | `127.0.0.1:8090` |
 | DB | MySQL, 볼륨 `calfit_oracle_mysql84` | PostgreSQL, 볼륨 `wavespace_pg16` |
 | 백업 | 04:15, `/var/backups/calfit/mysql`, R2 `calfit-db-backups` | 03:00, `/var/backups/wavespace/postgres`, R2 `wavespace-db-backups` |
-| 메모리 한도 | MySQL 1GB, API 1.5GB | postgres 1GB, backend 1.5GB |
+| 메모리 한도 | MySQL 1GB, API 1.5GB | postgres 1GB, backend 1.5GB(배포 중에는 둘), proxy 64MB |
 
 - `docker system prune`, `docker volume prune`, `docker network prune`처럼 프로젝트 범위를 넘는 정리 명령은 쓰지 않는다.
   오래된 이미지는 `sudo bash scripts/ops/prune-images.sh --dry-run`으로 대상을 확인한 뒤 `--dry-run` 없이 실행해 지운다.
@@ -104,7 +106,8 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `Dockerfile` | 비루트(uid 10001) 실행 이미지. 로컬 설정 파일은 `.dockerignore`로 제외. `JAR_SOURCE=build`(기본, 이미지 안에서 Gradle 빌드) 또는 `prebuilt`(CI가 넘긴 `build/docker/app.jar`). `REVISION`으로 넘긴 커밋은 `/actuator/info`에 표시 |
 | `compose.prod.yaml` | 운영 Compose. `compose.local.yaml`과 합치지 않는다 |
 | `.env.example` | VM의 `.env.prod` 예제 |
-| `scripts/ops/deploy.sh` | Compose 설정 검사 → 배포 직전 백업 → backend 교체 → 헬스체크 → 실패 시 이전 이미지로 롤백 |
+| `deploy/nginx/nginx.conf` | 프록시 설정. `deploy.sh`가 `.ops/proxy`로 복사해 쓴다 |
+| `scripts/ops/deploy.sh` | 설정·메모리 검사 → 배포 직전 백업 → 쉬는 색에 새 버전 → 헬스체크 → 연결 전환과 확인 → 이전 버전 종료. 실패하면 이전 버전이 계속 응답 |
 | `scripts/ops/backup-db.sh` | `pg_dump` → 검증 → age 암호화 → SHA-256 → 로컬 7일 보관 → R2 업로드·재검증 |
 | `scripts/ops/restore-check.sh` | 백업을 임시 컨테이너에 복원해 운영 이미지로 기동 확인 |
 | `scripts/ops/operator-account.sh` | 운영자(관리자) 계정 만들기·비밀번호 다시 정하기·일반 회원으로 되돌리기·목록([16절](#16-운영자-계정)) |
@@ -112,12 +115,12 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 | `scripts/ops/prune-images.sh` | 현재·직전·그 이전 정상 이미지를 뺀 백엔드 이미지 삭제. 자동 배포가 성공하면 실행. `--dry-run`은 대상만 출력 |
 | `deploy/auto-deploy/deploy.env.example` | 자동 배포 설정 예제. 기본값은 꺼짐 |
 | `deploy/systemd/wavespace-deploy.*` | 5분마다 `auto-deploy.sh`를 부르는 타이머 |
-| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증. 커밋을 함께 넘기면 이미지에 표시된 커밋과 비교 |
-| `scripts/ci/verify-upgrade.sh` | 빈 DB에 직전 이미지 → 새 이미지 → 직전 이미지 순서로 띄워 업그레이드와 자동 롤백이 되는지 확인 |
+| `scripts/ci/verify-image.sh` | CI·로컬에서 빈 DB로 이미지 검증. 프록시를 거친 응답과 업로드 전달도 확인. 커밋을 함께 넘기면 이미지에 표시된 커밋과 비교 |
+| `scripts/ci/verify-upgrade.sh` | 빈 DB에 직전 이미지 → 새 이미지 → 직전 이미지 순서로 띄워 업그레이드와 롤백이 되는지 확인 |
 | `scripts/ci/find-previous-image.sh` | 위 검사의 기준 이미지 찾기. `production` 태그, 없으면 main에서 가장 최근에 발행한 이미지 |
 | `scripts/ci/_stack.sh` | 두 이미지 검증이 함께 쓰는 임시 스택(`compose.prod.yaml`, 임시 비밀번호, 정리) |
 | `scripts/ci/gradle-retry.sh` | CI의 의존성 단계. Maven Central 429·5xx·연결 오류만 최대 3회 재시도(60초, 120초 대기) |
-| `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` backend `environment:`에 모두 있는지 확인 |
+| `scripts/ci/check-env-keys.sh` | `.env.example`의 앱 변수가 `compose.prod.yaml` `x-backend`의 `environment:`에 모두 있는지 확인 |
 | `deploy/backup/*.example` | 백업 설정과 R2 자격 증명 예제 |
 | `deploy/systemd/wavespace-backup.*` | 매일 03:00 백업 타이머 |
 | `scripts/ci/check-tracked-files.sh` | 비밀값·DB 덤프·로컬 설정이 Git에 추적되면 실패. 파일 이름만 출력 |
@@ -141,7 +144,9 @@ Dockerfile은 jar를 빌드 머신 구조로 컴파일하므로 QEMU에서 실�
 
 VM의 `/opt/wavespace/.env.prod`(chmod 600)에 둔다. 예제는 `.env.example`이다.
 같은 내용을 비밀번호 관리자에도 보관한다(VM 손실 대비).
-배포할 이미지는 `/opt/wavespace/.env.image`의 `BACKEND_IMAGE` 한 줄로 관리하며 `deploy.sh`가 갱신한다.
+배포한 이미지(`BACKEND_IMAGE`)와 켜져 있는 색(`COMPOSE_PROFILES`)은 `/opt/wavespace/.env.image`에 있으며 `deploy.sh`가 갱신한다.
+`.env.prod`를 고친 뒤에는 `sudo bash scripts/ops/deploy.sh --recreate`로 적용한다. 같은 이미지를 쉬는 색에 띄워 넘기므로 끊기지 않는다.
+배포 중에는 두 버전이 DB에 함께 연결하므로 `DB_POOL_MAX_SIZE`는 13을 넘기지 않는다(PostgreSQL 연결 30개 중 3개는 관리자용, 1개는 백업용).
 
 | 변수 | 설명 |
 | --- | --- |
@@ -381,7 +386,7 @@ git fetch origin && bash scripts/ci/check-migrations.sh
    cd /opt/wavespace && sudo git pull --ff-only
    sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<digest>
    ```
-4. 로그를 확인한다: `sudo docker compose -p wavespace logs backend | grep -E 'Flyway|Successfully applied|validate|prod'`
+4. 로그를 확인한다: `sudo docker compose -p wavespace logs backend-blue backend-green | grep -E 'Flyway|Successfully applied|validate|prod'`
    - Flyway 최종 버전, Hibernate validate 성공, `prod` 프로필, 시드 비활성
 5. 외부에서 `https://api.wavespace.site/actuator/health/readiness`가 `{"status":"UP"}`인지,
    `https://api.wavespace.site/actuator/info`의 `revision`이 배포한 커밋인지 본다.
@@ -405,17 +410,59 @@ sudo bash scripts/ops/deploy.sh ghcr.io/haengguk/wavespace-backend@sha256:<새 d
 ```
 
 - `deploy.sh`의 순서
-  1. Compose 설정 검사. `.env.prod`에 필수 변수가 빠졌으면 변수 이름을 알려 주고 백업 전에 멈춤
-  2. 이미지 pull과 구조(arm64) 확인
-  3. **배포 직전 백업**
-  4. backend만 교체
-  5. Docker 헬스체크(readiness) 대기
-  6. 실패하면 이전 이미지로 자동 롤백
+  1. Compose 설정, 이미지 pull과 구조(arm64), 프록시 설정, 남은 메모리(1.5GB) 확인. 하나라도 맞지 않으면 아무것도 바꾸지 않고 멈춤
+  2. **배포 직전 백업**
+  3. 쉬는 색(blue 또는 green)에 새 버전을 띄우고 Docker 헬스체크(readiness) 대기. 이전 버전은 계속 응답
+  4. 프록시가 새 버전을 보게 바꾸고, 8090을 거쳐 새 커밋이 응답하는지 확인
+  5. 이전 버전이 처리 중이던 요청이 끝나기를 기다린 뒤(최대 140초) 이전 버전 종료
+- 3번이나 4번에서 실패하면 연결과 프록시 설정을 이전 버전으로 되돌리고 새 버전만 끈다. 꺼진 새 버전의 로그는 다음 배포까지 남는다.
 - 배포가 끝나면 `curl -s https://api.wavespace.site/actuator/info`의 `revision`이 배포한 main 커밋인지 확인한다.
   `unknown`이면 CI가 아닌 곳에서 `REVISION` 없이 만든 이미지다.
-- 교체 중에는 기동 시간(약 30초~1분) 동안 API가 502를 반환한다. 무중단 배포가 아니다.
+- 배포 중에는 백엔드가 두 개라 메모리를 약 1GB 더 쓴다. 정기 작업은 DB에서 하나만 실행된다([3절](#3-공유-vm-규칙)).
+- 프록시 이미지나 `proxy` 정의가 바뀐 배포는 프록시 컨테이너를 다시 만드느라 1~2초 끊긴다.
+- 배포가 중간에 끊겼으면 같은 명령을 다시 실행한다. 두 버전이 함께 켜져 있으면 이전 버전을 끈다.
 - `git pull`은 Compose·스크립트 변경을 가져오고, 이미지는 digest로 따로 고른다. Compose 변경이 있는 배포는 diff를 먼저 확인한다.
 - 이력은 `/opt/wavespace/.ops/deploy-history.log`, 직전 정상 이미지는 `.ops/previous-image`에 남는다.
+- 지금 켜진 색은 `sudo cat /opt/wavespace/.env.image`의 `COMPOSE_PROFILES`나 `docker ps`로 본다.
+  `.ops/proxy`의 파일과 `.env.image`는 손으로 고치지 않는다.
+
+| 상황 | 명령 |
+| --- | --- |
+| 직전 버전으로 되돌리기 | `sudo bash scripts/ops/deploy.sh --rollback`. 끊기지 않으며 1분쯤 걸린다 |
+| `.env.prod`를 고친 뒤 적용 | `sudo bash scripts/ops/deploy.sh --recreate` |
+| 직전 버전이 새 스키마에서 뜨지 않는 릴리스 | `sudo bash scripts/ops/deploy.sh --stop-first <이미지@digest>`. 이전 버전을 먼저 끄므로 30초~1분 끊긴다 |
+
+### 프록시 최초 도입(1회)
+
+`backend` 컨테이너가 8090을 직접 쓰던 VM을 처음 바꿀 때의 순서다. 운영 파일이 바뀐 릴리스라 자동 배포되지 않는다.
+
+1. VM에서 `free -h`의 `available`이 2GB 이상인지, `grep DB_POOL_MAX_SIZE .env.prod`가 13 이하인지 본다.
+2. 릴리스를 승인한 뒤 배포 요약의 명령(`git pull --ff-only`와 `deploy.sh`)을 실행한다.
+   새 버전이 먼저 뜨고, 옛 컨테이너가 8090을 놓은 뒤 프록시가 이어받는다. 이때 1~3초 끊긴다.
+3. `docker ps`에 `wavespace-proxy-1`과 `wavespace-backend-blue-1`이 `healthy`이고 `wavespace-backend-1`이 없는지 본다.
+4. 휴대폰 등 다른 망에서 로그인과 프로필 사진 올리기를 해 본다. 접속자 IP와 업로드가 프록시를 거쳐 전달되는지 확인하는 것이다.
+5. GitHub에서 `Release`의 실패하거나 경고로 끝난 확인 작업을 다시 실행해 화면까지 배포한다.
+
+프록시가 새 버전으로 연결하지 못하면 스크립트가 옛 컨테이너를 다시 켠다. 이 한 번만은 되돌아오는 데 기동 시간(30초~1분)만큼 끊긴다.
+
+### 전환 방식 확인 기록
+
+2026-12-30, 로컬 PC(amd64)의 격리된 Docker 29에서 운영과 같은 `/opt/wavespace` 배치로 확인했다.
+초당 300건쯤 요청을 계속 보내면서 배포했고 실패한 요청은 재시도하지 않고 셌다. ARM64 VM과 Cloudflare Tunnel을 거친 확인은 아직이다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 평소 배포 | 요청 19,291건 중 실패 0건. 약 50초 |
+| 전환 도중에 걸친 요청(DB를 기다리는 조회, 천천히 보내는 본문) | 둘 다 끝까지 응답을 받았고 이전 버전은 그 뒤에 꺼짐 |
+| 뜨지 않는 이미지 | 실패 0건. 11초 만에 새 버전만 끄고 이전 버전이 계속 응답 |
+| `--rollback` | 실패 0건. 약 40초 |
+| Docker를 다시 시작 | 컨테이너 IP가 서로 바뀌었지만 켜져 있던 색으로 연결. 꺼진 색은 켜지지 않음 |
+| 프록시 최초 도입 | 0.9초, 2.3초 끊김(두 번). PostgreSQL 컨테이너는 그대로 |
+| 프록시 최초 도입 실패 | 옛 컨테이너로 복귀. 약 46초 끊김 |
+| `--stop-first` | 약 33초 끊김. 새 버전이 뜨지 않으면 이전 버전을 다시 켬(약 41초) |
+| 잘못된 `nginx.conf` | 문법 오류는 아무것도 바꾸기 전에 멈춤. 문법이 맞는 오류는 약 14초 끊긴 뒤 이전 설정으로 복귀 |
+| 연결을 넘긴 직후 스크립트 강제 종료 | 새 버전이 계속 응답. 같은 명령을 다시 실행하면 이전 버전을 끔 |
+| 접속자 IP별 로그인 제한, 1.9MB·3MB 업로드, 응답 헤더 | 백엔드에 직접 요청했을 때와 같음 |
 
 ### 자동 배포
 
@@ -456,11 +503,11 @@ systemctl list-timers wavespace-deploy.timer
 | --- | --- |
 | `운영 파일이 커밋 … 과 달라 수동 배포 필요` | 뒤에 나온 파일을 확인하고 새 환경 변수가 있으면 `.env.prod`를 먼저 채운 뒤, 10절 처음의 `git pull`과 `deploy.sh`로 배포한다 |
 | `main에 없는 커밋으로 만든 이미지`, `라벨이 다름` | `production` 태그를 누가 옮겼는지 GitHub Actions 실행 기록부터 확인한다. 태그를 되돌릴 때까지 5분마다 실패로 남는다 |
-| `자동 배포 실패` | `deploy.sh`가 직전 이미지로 되돌렸는지 바로 위 로그에서 확인한다 |
+| `자동 배포 실패` | 이전 버전이 계속 응답하는지 바로 위 `deploy.sh` 로그에서 확인한다 |
 | `태그 조회 실패(HTTP 404)` / `(HTTP 401·403)` | `production` 태그가 없음 / 패키지가 비공개로 바뀜 |
 | `레지스트리를 확인하지 못함` | 연결 오류나 레지스트리 장애. 다음 주기에 다시 본다. 계속되면 VM의 외부 연결을 확인한다 |
 
-- 배포가 도는 동안 `wavespace-deploy.service`를 멈추지 않는다. 교체 중에 끊기면 자동 롤백도 하지 못한다. 타이머를 끄는 것은 괜찮다.
+- 배포가 도는 동안 `wavespace-deploy.service`를 멈추지 않는다. 이전 버전을 끄기 전에 끊기면 두 버전이 함께 켜져 있게 된다. 타이머를 끄는 것은 괜찮다.
 - `DEPLOY_PING_URL`을 넣으면 성공은 그 주소로, 실패는 뒤에 `/fail`을 붙여 신호를 보낸다. 실패한 뒤 수동으로 배포하면 성공 신호가 가지 않으므로
   감시 서비스에서 직접 정리한다.
 
@@ -482,7 +529,10 @@ systemctl list-timers wavespace-deploy.timer
   CI는 기동까지만 확인해서 이 경우를 잡지 못한다.
 - main으로 가는 PR에서 CI가 직전 이미지로 되돌릴 수 있는지 확인하고, 안 되면 머지를 막는다.
   의도한 변경이면 PR에 `rollback-incompatible` 라벨을 붙이고 실패한 작업만 다시 실행한다.
-  이때는 배포에 실패해도 자동 롤백이 안 되므로 배포 전에 복구 방법을 정해 둔다.
+  이때는 직전 버전으로 되돌릴 수 없으므로 배포 전에 복구 방법을 정해 둔다. 승인하기 전에 `sudo touch /opt/wavespace/.ops/auto-deploy.hold`로
+  자동 배포를 멈추고, 승인한 뒤 배포 요약에 나온 `--stop-first` 명령을 VM에서 실행한다.
+- 마이그레이션은 이전 버전이 요청을 받는 동안 돈다. 큰 표를 오래 잠그는 문장(값을 채우는 `UPDATE`, 인덱스 생성 등)은 그동안 화면을 멈추게 하므로
+  걸리는 시간을 먼저 재 보고, 길면 나누거나 `CREATE INDEX CONCURRENTLY`를 쓴다(Flyway가 트랜잭션 밖에서 실행하도록 설정해야 한다).
 - `flyway clean`, 운영 DB 초기화, 데이터 삭제 마이그레이션, `baseline-on-migrate=true` 상시 설정을 금지한다.
 
 ### 승인·배포·되돌리기
@@ -673,11 +723,11 @@ curl -s -o /dev/null -H "Origin: $U" -H 'Accept-Encoding: br' -w '%{http_code} %
 | `SETLISTFM_API_KEY` | 비상업적 이용만 허용·공유 금지. 약관(2019년판)은 배포 직전에 다시 읽는다. 호출 한도는 setlist.fm 계정의 API 설정 화면에서 확인한다 |
 | `YOUTUBE_API_KEY` | Google Cloud Console에서 발급한다. 키 제한은 API를 YouTube Data API v3 하나로, 애플리케이션을 VM의 공인 IP로 둔다. IP를 제한한 키는 로컬에서 쓸 수 없으므로 로컬용 키를 따로 만들어 `application-local.properties`의 `youtube.api.key`(Git 제외)에 넣는다. 약관상 앱 하나에 프로젝트는 하나만 두어야 하므로 같은 프로젝트에서 만들고, 로컬 검색도 하루 100회에 함께 센다. 비어 있거나 거절되면 곡 화면의 영상만 나오지 않는다. 검색은 프로젝트당 하루 100회까지이고(태평양 시간 자정에 초기화, 넘으면 요금 없이 막힘), 찾은 영상은 `youtube_videos`에 29일, 영상이 없던 곡은 7일 동안 두고 다시 검색하지 않는다. 한 사람이 다 쓰지 못하게 새 검색은 IP당 하루 20번까지다(넘으면 429, 서버를 다시 켜면 0부터). 하루 100회를 다 쓰면 초기화될 때까지 유튜브를 부르지 않고 IP 횟수도 세지 않으며, 로그에 `YouTube 하루 검색 한도 소진`과 다시 검색하는 시각이 남는다. 초기화는 한국 시간 오후 5시(미국 서머타임에는 오후 4시)다 |
 
-키를 바꾸거나 이 절의 변수를 고친 뒤에는 backend만 다시 만든다. 이미지는 그대로다.
+키를 바꾸거나 이 절의 변수를 고친 뒤에는 백엔드만 다시 띄운다. 이미지는 그대로이고 끊기지 않는다.
 
 ```bash
 cd /opt/wavespace
-sudo docker compose -p wavespace -f compose.prod.yaml --env-file .env.prod --env-file .env.image up -d --no-deps backend
+sudo bash scripts/ops/deploy.sh --recreate
 ```
 
 ### 최초 적재
@@ -691,7 +741,7 @@ sudo docker compose -p wavespace -f compose.prod.yaml --env-file .env.prod --env
 ### 매일 확인할 로그
 
 ```bash
-sudo docker compose -p wavespace logs --since 24h backend | grep -E '공연|KOPIS|setlist.fm|MusicBrainz'
+sudo docker compose -p wavespace logs --since 24h backend-blue backend-green | grep -E '공연|KOPIS|setlist.fm|MusicBrainz'
 ```
 
 | 로그 | 뜻과 조치 |
@@ -700,7 +750,7 @@ sudo docker compose -p wavespace logs --since 24h backend | grep -E '공연|KOPI
 | `공연 상세 N건은 다음 실행에서 받습니다.` | 초기 적재 중이면 정상. 적재가 끝난 뒤에도 N이 계속 늘면 상한이 모자란 것이다 |
 | `KOPIS 호출 실패(…): N초 뒤 다시 시도합니다.` | 방화벽 일시 차단(HTTP 400)이면 재시도로 이어진다. 매일 여러 번 보이면 `APP_KOPIS_MIN_INTERVAL=2000ms`로 늘린다 |
 | `KOPIS 목록 조회 실패로 이번 실행을 중단합니다` | 저장한 공연과 기준일은 그대로 두고 다음 날 같은 기간을 다시 본다. 사흘 이상 이어지면 KOPIS 공지와 키 상태를 확인한다 |
-| `KOPIS 서비스 키가 등록되지 않았거나 만료되었습니다.` | 키 연장·재발급 후 `.env.prod`를 고치고 backend를 다시 만든다 |
+| `KOPIS 서비스 키가 등록되지 않았거나 만료되었습니다.` | 키 연장·재발급 후 `.env.prod`를 고치고 `deploy.sh --recreate`를 실행한다 |
 | `공연-아티스트 매칭 실패` | 다음 실행에서 다시 맞춘다. 반복되면 앞뒤 로그를 본다 |
 | `setlist.fm API 키가 거절되었습니다.` | 키가 취소·변경되지 않았는지 확인한다 |
 | `setlist.fm 호출 실패: HTTP 429` | 10분 동안 캐시에 있는 것만 보여 준다. 자주 보이면 한도를 다시 확인한다 |
@@ -799,4 +849,4 @@ sudo bash scripts/ops/operator-account.sh list             # 지금 관리자 �
 1. `list`로 관리자와 최근 접속을 확인하고, 모르는 계정은 `demote`로 되돌린다. 쓰던 로그인에서도 권한이 바로 사라진다.
 2. `set`으로 운영자 비밀번호를 다시 정한다.
 3. 관리 화면 '기록' 탭에서 그동안의 관리 작업을 확인한다.
-4. `JWT_SECRET_KEY`가 샜다면 `.env.prod`의 값을 `openssl rand -base64 64`로 바꾸고 backend를 다시 만든다. 쓰던 액세스 토큰은 모두 무효가 된다.
+4. `JWT_SECRET_KEY`가 샜다면 `.env.prod`의 값을 `openssl rand -base64 64`로 바꾸고 `sudo bash scripts/ops/deploy.sh --recreate`를 실행한다. 쓰던 액세스 토큰은 모두 무효가 된다.
