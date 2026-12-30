@@ -4,6 +4,8 @@ import { formatAverage, formatRating } from '../../utils/rating'
 import { Avatar } from '../ui'
 
 export const GOAL = 3
+// 이만큼 평가하면 넘어가도 좋다고 안내. 막지는 않음
+const ENOUGH = 5
 
 const MAX_CHIPS = 5
 const MAX_FACES = 4
@@ -14,8 +16,8 @@ const ARC_SLOTS = [0, -1, 1, -2, 2]
 const PREVIEW = 'min-w-0 lg:flex lg:flex-1 lg:flex-col'
 const ROW = 'flex flex-row-reverse items-center justify-end gap-4 lg:flex-1 lg:flex-col lg:items-stretch lg:justify-start'
 
-// 스테이지에서 가장 크게 보이는 커버는 화면 폭의 20%쯤. 좁은 화면은 44~48px
-const artProps = (url) => ({ src: coverAt(url, 300), srcSet: `${coverAt(url, 300)} 300w, ${coverAt(url, 600)} 600w`, sizes: '(min-width: 1024px) 20vw, 48px' })
+// 스테이지에서 가장 크게 보이는 커버는 화면 폭의 20%쯤. 좁은 화면은 44px
+const artProps = (url) => ({ src: coverAt(url, 300), srcSet: `${coverAt(url, 300)} 300w, ${coverAt(url, 600)} 600w`, sizes: '(min-width: 1024px) 20vw, 44px' })
 
 // 스테이지 글과 미리보기. 1024px부터 글은 로고 바로 아래에서 시작해 단계가 바뀌어도 제목 자리가 같고, 커버가 나머지를 채움.
 // 좁으면 위아래, 640px부터 좌우.
@@ -84,19 +86,38 @@ export function GenreStage({ covers, labels }) {
     )
 }
 
+const rateGuide = (count) => {
+    if (count < GOAL) return { lines: ['평가한 곡이 많을수록', '취향에 맞는 곡을 찾기 쉬워집니다.'] }
+    if (count < ENOUGH) return { lines: ['디깅을 시작할 수 있습니다.', '더 평가하면 추천이 넓어집니다.'], short: '디깅할 수 있습니다.' }
+    return { lines: ['충분합니다.', '다음으로 넘어가도 좋습니다.'], short: '넘어가도 좋습니다.' }
+}
+
+// 안내가 바뀔 때 줄 수가 달라지면 커버와 곡 목록이 밀리므로 1024px부터는 늘 두 줄(lines), 좁으면 늘 한 줄(short).
+// 360px 미만은 커버 옆에 한 줄 자리가 없어 뺌
+function RateGuide({ count }) {
+    const { lines, short } = rateGuide(count)
+    return (
+        <p className="text-base leading-6 text-mb-text-2 max-[359px]:hidden lg:mt-1.5 lg:text-lead lg:leading-7">
+            {short && <span className="lg:hidden">{short}</span>}
+            <span className="hidden lg:inline">
+                <span className="block">{lines[0]}</span> <span className="block">{lines[1]}</span>
+            </span>
+        </p>
+    )
+}
+
 // 2단계. 최근 평가한 세 곡이 왼쪽부터 한 칸씩 참. 1024px부터는 방금 평가한 곡이 큰 칸이고 앞의 두 곡이 오른쪽 작은 칸에 최근 순
 export function RateStage({ rated }) {
-    const done = rated.length >= GOAL
+    const count = rated.length
     const recent = rated.slice(0, GOAL).reverse()
     return (
         <div className={ROW}>
-            {/* 세 곡을 채우면 한 줄이 늘어남. 커버가 밀리지 않도록 그 자리까지 비워 둠 */}
-            <div className="min-w-0 lg:min-h-[79px]">
-                <p aria-live="polite" className="text-title font-semibold text-mb-text lg:text-lead">
-                    {done ? '취향 분석 준비 완료' : `${rated.length} / ${GOAL}곡 평가됨`}
+            {/* 좁은 화면에서 개수만 있을 때도 안내까지 두 줄인 높이 유지. 제목과 나란한 640px부터는 제목 줄 수가 바뀌지 않도록 폭도 유지 */}
+            <div aria-live="polite" className="flex min-h-12 min-w-0 flex-col justify-center sm:max-lg:min-w-[124px]">
+                <p className="text-lead font-semibold leading-6 text-mb-text lg:text-section">
+                    {count < GOAL ? `${count} / ${GOAL}곡 평가됨` : `${count}곡 평가됨`}
                 </p>
-                {done && <p className="text-sm text-mb-text-2 lg:mt-1">{rated.length}곡 평가함</p>}
-                <p className="hidden text-sm text-mb-text-2 lg:mt-1 lg:block">평가한 곡이 많을수록 취향에 맞는 곡을 찾기 쉬워집니다.</p>
+                <RateGuide count={count} />
             </div>
             <div className="mb-stage-covers shrink-0">
                 <ul aria-label="최근 평가한 곡" className="mb-stage-slots">

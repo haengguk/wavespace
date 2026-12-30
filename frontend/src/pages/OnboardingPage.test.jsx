@@ -315,7 +315,7 @@ describe('OnboardingPage 스테이지', () => {
         await expectColor(TONES.pop)
         await events.click(screen.getByRole('button', { name: '다음' }))
 
-        await screen.findByRole('heading', { level: 1, name: '첫 곡을 평가해 보세요' })
+        await screen.findByRole('heading', { level: 1, name: '좋아하는 곡부터 평가해 보세요' })
         expect(stageColor()).toBe(liftTone(TONES.pop).cover)
         expect(screen.getByText('0 / 3곡 평가됨')).toBeInTheDocument()
 
@@ -350,7 +350,7 @@ describe('OnboardingPage 스테이지', () => {
         const reviews = [1, 2, 3, 4].map((id) => ({ id, rating: 4, songItunesTrackId: id, songTitle: `평가한 곡 ${id}`, songImageUrl: cover(id === 4 ? 'song' : 'white'), createdAt: `2026-12-0${id}T00:00:00` }))
         open('/welcome/2', { me: { ...ME, onboardingCompleted: true }, reviews })
 
-        expect(await screen.findByText('취향 분석 준비 완료')).toBeInTheDocument()
+        expect(await screen.findByText('4곡 평가됨')).toBeInTheDocument()
         expect(within(screen.getByRole('list', { name: '최근 평가한 곡' })).getAllByText(/평가한 곡/).map((title) => title.textContent)).toEqual(['평가한 곡 2', '평가한 곡 3', '평가한 곡 4'])
         await expectColor(TONES.song)
     })

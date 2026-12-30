@@ -259,7 +259,7 @@ export default function OnboardingPage() {
             </StageBody>
         ),
         2: () => (
-            <StageBody title="첫 곡을 평가해 보세요" description="곡 아래 별을 눌러 바로 평가하고, 커버를 누르면 리뷰 글도 남길 수 있습니다.">
+            <StageBody title="좋아하는 곡부터 평가해 보세요" description="곡 아래 별을 눌러 바로 평가하고, 커버를 누르면 리뷰 글도 남길 수 있습니다.">
                 <RateStage rated={ratings.rated} />
             </StageBody>
         ),

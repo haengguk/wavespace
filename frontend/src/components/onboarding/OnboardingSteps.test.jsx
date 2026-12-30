@@ -85,7 +85,7 @@ describe('스테이지 미리보기', () => {
         expect(screen.queryByRole('list', { name: '고른 장르' })).toBeNull()
     })
 
-    it('첫 평가 세 칸은 왼쪽부터 차고, 세 곡부터 완료와 총 평가 수를 보이며 최근 세 곡만 남김', () => {
+    it('첫 평가 세 칸은 왼쪽부터 차고, 세 곡부터 총 평가 수를 보이며 최근 세 곡만 남김', () => {
         const song = (id) => ({ trackId: id, title: `곡 ${id}`, imageUrl: cover(id), rating: 4 })
         const { container, rerender } = renderWithProviders(<RateStage rated={[]} />)
         expect(screen.getByText('0 / 3곡 평가됨')).toBeInTheDocument()
@@ -97,9 +97,23 @@ describe('스테이지 미리보기', () => {
         expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['별점 4곡 1', '별점 4곡 2'])
 
         rerender(<RateStage rated={[song(4), song(3), song(2), song(1)]} />)
-        expect(screen.getByText('취향 분석 준비 완료')).toBeInTheDocument()
-        expect(screen.getByText('4곡 평가함')).toBeInTheDocument()
+        expect(screen.getByText('4곡 평가됨')).toBeInTheDocument()
         expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['별점 4곡 2', '별점 4곡 3', '별점 4곡 4'])
+    })
+
+    it.each([
+        [2, '2 / 3곡 평가됨', ['평가한 곡이 많을수록 취향에 맞는 곡을 찾기 쉬워집니다.']],
+        [3, '3곡 평가됨', ['디깅할 수 있습니다.', '디깅을 시작할 수 있습니다. 더 평가하면 추천이 넓어집니다.']],
+        [4, '4곡 평가됨', ['디깅할 수 있습니다.', '디깅을 시작할 수 있습니다. 더 평가하면 추천이 넓어집니다.']],
+        [5, '5곡 평가됨', ['넘어가도 좋습니다.', '충분합니다. 다음으로 넘어가도 좋습니다.']],
+        [12, '12곡 평가됨', ['넘어가도 좋습니다.', '충분합니다. 다음으로 넘어가도 좋습니다.']],
+    ])('%i곡을 평가하면 안내가 바뀌고 낭독됨', (count, title, guides) => {
+        const rated = Array.from({ length: count }, (_, index) => ({ trackId: index + 1, title: `곡 ${index + 1}`, imageUrl: cover(1), rating: 4 }))
+        renderWithProviders(<RateStage rated={rated} />)
+        const status = screen.getByText(title).parentElement
+        expect(status).toHaveAttribute('aria-live', 'polite')
+        // 짧은 문장은 좁은 화면, 마지막 문장은 1024px 이상
+        expect([...status.lastElementChild.children].map((guide) => guide.textContent)).toEqual(guides)
     })
 
     it('넓은 화면의 큰 칸은 늘 방금 평가한 곡이고, 앞의 곡은 최근 순으로 뒤에 놓임', () => {
