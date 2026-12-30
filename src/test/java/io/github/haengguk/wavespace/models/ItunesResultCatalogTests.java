@@ -72,6 +72,33 @@ class ItunesResultCatalogTests {
         assertThat(RecordType.fromCollectionName("  ")).isNull();
     }
 
+    @Test
+    void 열보다_긴_글자는_잘라서_담고_긴_주소는_비운다() {
+        ItunesResultDto result = album("앨".repeat(261), "2024-05-27T07:00:00Z");
+        result.setTrackId(11L);
+        // 255번째 자리에서 이모지가 반으로 나뉘는 제목
+        result.setTrackName("a".repeat(254) + "🎵 노래");
+        result.setArtistName("가".repeat(377));
+        result.setArtworkUrl100("https://img/" + "a".repeat(255));
+        result.setTrackViewUrl("https://music.apple.com/kr/song/" + "a".repeat(512));
+        result.setCollectionViewUrl("https://music.apple.com/kr/album/" + "a".repeat(512));
+
+        Song song = result.toSong();
+        Album album = result.toAlbum();
+
+        assertThat(song.getTitle()).isEqualTo("a".repeat(254));
+        assertThat(song.getArtist()).isEqualTo("가".repeat(255));
+        assertThat(song.getAlbum()).isEqualTo("앨".repeat(255));
+        assertThat(song.getImageUrl()).isNull();
+        assertThat(song.getStoreUrl()).isNull();
+        assertThat(song.getStoreCountry()).isEqualTo("KR");
+        assertThat(album.getTitle()).isEqualTo("앨".repeat(255));
+        assertThat(album.getArtist()).isEqualTo("가".repeat(255));
+        assertThat(album.getImageUrl()).isNull();
+        assertThat(album.getStoreUrl()).isNull();
+        assertThat(album.getStoreCountry()).isEqualTo("KR");
+    }
+
     private ItunesResultDto album(String name, String releaseDate) {
         ItunesResultDto result = new ItunesResultDto();
         result.setWrapperType("collection");

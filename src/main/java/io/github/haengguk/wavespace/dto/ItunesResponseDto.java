@@ -3,6 +3,7 @@ package io.github.haengguk.wavespace.dto;
 import io.github.haengguk.wavespace.models.Album;
 import io.github.haengguk.wavespace.models.RecordType;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.models.Texts;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.beans.BeanUtils;
 import lombok.Data;
@@ -59,19 +60,20 @@ public class ItunesResponseDto {
             return copy;
         }
 
+        // 원문이 열보다 길 수 있어 저장할 값은 여기서 맞춤. 참여 가수를 모두 적은 이름은 255자를 넘기도 함
         public Song toSong() {
             Song song = new Song();
             song.setItunesTrackId(trackId);
-            song.setTitle(trackName);
-            song.setArtist(artistName);
-            song.setAlbum(collectionName);
-            song.setImageUrl(artworkUrl100);
-            song.setGenre(primaryGenreName != null ? primaryGenreName : "Pop");
+            song.setTitle(Texts.limit(trackName, Texts.TEXT_LENGTH));
+            song.setArtist(Texts.limit(artistName, Texts.TEXT_LENGTH));
+            song.setAlbum(Texts.limit(collectionName, Texts.TEXT_LENGTH));
+            song.setImageUrl(Texts.fitUrl(artworkUrl100, Texts.TEXT_LENGTH));
+            song.setGenre(primaryGenreName != null ? Texts.limit(primaryGenreName, Texts.TEXT_LENGTH) : "Pop");
             song.setReleaseYear(parseReleaseYear());
             song.setDurationMs(toDurationMs());
             song.setItunesArtistId(artistId);
             song.setItunesCollectionId(collectionId);
-            song.setStoreUrl(trackViewUrl);
+            song.setStoreUrl(Texts.fitUrl(trackViewUrl, Texts.URL_LENGTH));
             song.setStoreCountry(storeCountry());
             song.setMetadataCheckedAt(LocalDateTime.now());
             return song;
@@ -80,16 +82,16 @@ public class ItunesResponseDto {
         public Album toAlbum() {
             Album album = new Album();
             album.setItunesCollectionId(collectionId);
-            album.setTitle(collectionName);
-            album.setArtist(artistName);
+            album.setTitle(Texts.limit(collectionName, Texts.TEXT_LENGTH));
+            album.setArtist(Texts.limit(artistName, Texts.TEXT_LENGTH));
             album.setItunesArtistId(artistId);
-            album.setImageUrl(artworkUrl100);
-            album.setGenre(primaryGenreName);
+            album.setImageUrl(Texts.fitUrl(artworkUrl100, Texts.TEXT_LENGTH));
+            album.setGenre(Texts.limit(primaryGenreName, Texts.TEXT_LENGTH));
             album.setReleaseYear(releaseDate == null ? null : parseReleaseYear());
             album.setReleaseDate(parseReleaseDate());
             album.setRecordType(RecordType.fromCollectionName(collectionName));
             album.setTrackCount(trackCount);
-            album.setStoreUrl(collectionViewUrl);
+            album.setStoreUrl(Texts.fitUrl(collectionViewUrl, Texts.URL_LENGTH));
             album.setStoreCountry(countryOf(collectionViewUrl));
             album.setMetadataCheckedAt(LocalDateTime.now());
             return album;

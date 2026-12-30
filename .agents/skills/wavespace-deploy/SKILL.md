@@ -14,7 +14,7 @@ Read these files before planning or changing deployment state:
 1. `../../../AGENTS.md`
 2. `../../../docs/deployment.md`
 3. The current `application*.properties`, `Dockerfile`, `compose.prod.yaml`, `.env.example`, `frontend/.env.example`,
-   and `scripts/ops/*.sh`
+   `deploy/nginx/nginx.conf`, and `scripts/ops/*.sh`
 
 Treat `docs/deployment.md` as the provider and runbook source of truth. If code and the runbook differ,
 report the mismatch and fix it only within the user's requested scope.
@@ -49,6 +49,7 @@ Do not describe the release as ready while a required check is failing or unveri
 - Never enable `baseline-on-migrate` as a permanent shortcut.
 - Never edit an applied migration or run `flyway clean` against shared or production data.
 - Use a new migration and forward-fix for rollback-sensitive schema changes.
+- The previous version keeps serving while a migration runs. Do not hold long locks on large tables.
 
 ## Shared VM
 
@@ -73,6 +74,10 @@ Use this dependency order unless the runbook documents a safer exception:
    The VM timer then runs `scripts/ops/deploy.sh`. Until the timer is enabled, or when the summary asks for a manual
    deploy, the user runs `scripts/ops/deploy.sh <image@digest>` on the VM. Never approve or move the tag for the user.
    Confirm readiness and the `/actuator/info` revision through the tunnel.
+   `deploy.sh` is blue-green: it starts the idle color, switches the nginx `proxy` to it, then stops the old color; on
+   failure the old color keeps serving. Never start or stop a color by hand, and never edit `.ops/proxy` or `.env.image`.
+   Apply `.env.prod` changes with `deploy.sh --recreate`. When the summary says the previous image cannot run on the new
+   schema, the user holds the VM timer first and deploys with `--stop-first` (30-60 seconds of downtime).
 4. Configure Cloudflare Pages with the same registrable domain as the API. When the repository variable
    `PAGES_DEPLOY_ENABLED` is `true`, `Release` deploys the frontend after the backend is confirmed and checks
    `https://wavespace.site/version.json`; otherwise Pages deploys on merge. Treat the deploy hook URL as a secret.

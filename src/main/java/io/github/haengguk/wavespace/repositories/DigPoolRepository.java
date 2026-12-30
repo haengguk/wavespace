@@ -2,6 +2,7 @@ package io.github.haengguk.wavespace.repositories;
 
 import io.github.haengguk.wavespace.dto.ArtistSeed;
 import io.github.haengguk.wavespace.models.Song;
+import io.github.haengguk.wavespace.models.Texts;
 import io.github.haengguk.wavespace.services.catalog.ArtistLabelParser.ParsedLabel;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -16,10 +17,6 @@ import java.util.List;
 // 디깅 대표곡·장르 인기곡 수집 대상 조회와 저장. 여러 테이블을 합치는 집계라 네이티브 SQL
 @Repository
 public class DigPoolRepository {
-
-    // songs의 VARCHAR 길이. 긴 값 하나로 아티스트 전체 저장이 롤백되지 않도록 글자는 자르고 주소는 비움
-    private static final int TEXT_LIMIT = 255;
-    private static final int URL_LIMIT = 512;
 
     public record UncollectedArtist(long id, long itunesArtistId) {
     }
@@ -273,30 +270,22 @@ public class DigPoolRepository {
                 """, rows);
     }
 
+    // 긴 값 하나로 아티스트 전체 저장이 롤백되지 않도록 글자는 자르고 주소는 비움
     private static SqlParameterSource row(Song song) {
         return new MapSqlParameterSource()
                 .addValue("itunesTrackId", song.getItunesTrackId())
-                .addValue("artist", cut(song.getArtist(), TEXT_LIMIT))
-                .addValue("title", cut(song.getTitle(), TEXT_LIMIT))
-                .addValue("album", cut(song.getAlbum(), TEXT_LIMIT))
-                .addValue("imageUrl", fitUrl(song.getImageUrl(), TEXT_LIMIT))
-                .addValue("genre", cut(song.getGenre(), TEXT_LIMIT))
+                .addValue("artist", Texts.limit(song.getArtist(), Texts.TEXT_LENGTH))
+                .addValue("title", Texts.limit(song.getTitle(), Texts.TEXT_LENGTH))
+                .addValue("album", Texts.limit(song.getAlbum(), Texts.TEXT_LENGTH))
+                .addValue("imageUrl", Texts.fitUrl(song.getImageUrl(), Texts.TEXT_LENGTH))
+                .addValue("genre", Texts.limit(song.getGenre(), Texts.TEXT_LENGTH))
                 .addValue("releaseYear", song.getReleaseYear())
                 .addValue("durationMs", song.getDurationMs())
                 .addValue("itunesArtistId", song.getItunesArtistId())
                 .addValue("itunesCollectionId", song.getItunesCollectionId())
-                .addValue("storeUrl", fitUrl(song.getStoreUrl(), URL_LIMIT))
+                .addValue("storeUrl", Texts.fitUrl(song.getStoreUrl(), Texts.URL_LENGTH))
                 .addValue("storeCountry", song.getStoreCountry())
                 .addValue("metadataCheckedAt", song.getMetadataCheckedAt() == null
                         ? null : Timestamp.valueOf(song.getMetadataCheckedAt()));
-    }
-
-    private static String cut(String value, int limit) {
-        return value == null || value.length() <= limit ? value : value.substring(0, limit);
-    }
-
-    // 잘린 주소는 깨진 링크라 저장하지 않음
-    private static String fitUrl(String value, int limit) {
-        return value == null || value.length() <= limit ? value : null;
     }
 }

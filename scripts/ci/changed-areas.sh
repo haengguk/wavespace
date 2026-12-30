@@ -18,7 +18,7 @@ else
     case "$path" in
       .github/workflows/*) backend=true; frontend=true ;;
       src/* | gradle/* | scripts/* | build.gradle | settings.gradle | gradlew) backend=true ;;
-      Dockerfile | .dockerignore | compose.prod.yaml) backend=true ;;
+      Dockerfile | .dockerignore | compose.prod.yaml | deploy/nginx/*) backend=true ;;
       frontend/*) frontend=true ;;
     esac
   done < <(git diff -z --no-renames --name-only "$base...HEAD")

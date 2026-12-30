@@ -6,10 +6,13 @@ import io.github.haengguk.wavespace.models.Song;
 import io.github.haengguk.wavespace.repositories.SongRepository;
 import io.github.haengguk.wavespace.services.ItunesClient;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService.RevalidationResult;
+import io.github.haengguk.wavespace.services.catalog.CatalogSyncService.StopReason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.client.ResourceAccessException;
 
@@ -25,7 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // 호출을 나누는 규칙 확인. 저장 결과는 CatalogRevalidationIntegrationTests에서 확인
@@ -44,6 +49,8 @@ class CatalogRevalidationTests {
     // 첫 조회에서만 빠지는 곡과 언제나 없는 곡
     private final Set<Long> missingOnce = new HashSet<>();
     private final Set<Long> gone = new HashSet<>();
+    // 저장하면 오류가 나는 곡
+    private final Set<Long> unsavable = new HashSet<>();
 
     @BeforeEach
     void setUp() {
@@ -60,6 +67,9 @@ class CatalogRevalidationTests {
         when(songWriter.apply(anyList(), anyMap(), any())).thenAnswer(invocation -> {
             List<Long> ids = List.copyOf(invocation.<List<Long>>getArgument(0));
             Map<Long, Song> fresh = invocation.getArgument(1);
+            if (ids.stream().anyMatch(unsavable::contains)) {
+                throw new DataIntegrityViolationException("value too long");
+            }
             saves.add(ids);
             List<Long> lost = ids.stream().filter(id -> !fresh.containsKey(id)).toList();
             unavailable.addAll(lost);
@@ -77,7 +87,7 @@ class CatalogRevalidationTests {
 
         assertThat(calls).containsExactly(new Call("US", List.of(1L, 2L, 3L, 4L)), new Call("US", List.of(2L, 3L)));
         assertThat(unavailable).containsExactly(3L);
-        assertThat(result).isEqualTo(new RevalidationResult(2, 3, 1, 2, 1, false, null));
+        assertThat(result).isEqualTo(new RevalidationResult(2, 3, 1, 2, 1, 0, null, null));
     }
 
     @Test
@@ -121,7 +131,7 @@ class CatalogRevalidationTests {
         assertThat(result.missing()).isEqualTo(16);
         assertThat(result.unavailable()).isEqualTo(10);
         assertThat(saves.stream().flatMap(List::stream)).doesNotContain(8L, 9L, 10L, 108L, 109L, 110L);
-        assertThat(result.interrupted()).isFalse();
+        assertThat(result.stopReason()).isNull();
     }
 
     @Test
@@ -132,7 +142,7 @@ class CatalogRevalidationTests {
         RevalidationResult result = service(5).revalidate(1);
 
         assertThat(calls).containsExactly(new Call("KR", ids(1, 5)));
-        assertThat(result).isEqualTo(new RevalidationResult(1, 4, 0, 1, 0, false, null));
+        assertThat(result).isEqualTo(new RevalidationResult(1, 4, 0, 1, 0, 0, null, null));
         assertThat(saves).containsExactly(ids(2, 5));
     }
 
@@ -145,7 +155,7 @@ class CatalogRevalidationTests {
 
         assertThat(calls).containsExactly(new Call(null, ids(1, 3)), new Call("KR", ids(11, 13)),
                 new Call("KR", List.of(2L, 12L)));
-        assertThat(result).isEqualTo(new RevalidationResult(3, 6, 0, 1, 1, false, null));
+        assertThat(result).isEqualTo(new RevalidationResult(3, 6, 0, 1, 1, 0, null, null));
     }
 
     @Test
@@ -156,7 +166,7 @@ class CatalogRevalidationTests {
 
         RevalidationResult result = service(5).revalidate(10);
 
-        assertThat(result).isEqualTo(new RevalidationResult(2, 4, 0, 1, 0, true, null));
+        assertThat(result).isEqualTo(new RevalidationResult(2, 4, 0, 1, 0, 0, StopReason.LOOKUP_FAILED, null));
         assertThat(saves).containsExactly(ids(1, 4));
     }
 
@@ -168,6 +178,31 @@ class CatalogRevalidationTests {
 
         assertThat(calls).hasSize(1);
         assertThat(saves).extracting(List::size).containsExactly(50, 50, 20);
+    }
+
+    @Test
+    void 저장할_수_없는_곡만_확인_시각을_남기고_건너뛰며_나머지는_계속_저장한다() {
+        candidates(songs("KR", 1, 120));
+        unsavable.add(7L);
+
+        RevalidationResult result = service(200).revalidate(2);
+
+        assertThat(result).isEqualTo(new RevalidationResult(1, 119, 0, 0, 0, 1, null, null));
+        assertThat(saves.stream().flatMap(List::stream)).hasSize(119).doesNotContain(7L);
+        // 문제 곡이 없는 묶음은 한 곡씩 나누지 않음
+        assertThat(saves.subList(49, 51)).containsExactly(ids(51, 100), ids(101, 120));
+        verify(songWriter).stamp(eq(List.of(7L)), any());
+    }
+
+    @Test
+    void 곡과_상관없는_저장_실패면_조회_실패와_구분해_중단한다() {
+        candidates(songs("KR", 1, 120));
+        when(songWriter.apply(eq(ids(51, 100)), anyMap(), any())).thenThrow(new CannotAcquireLockException("lock"));
+
+        RevalidationResult result = service(200).revalidate(2);
+
+        assertThat(result).isEqualTo(new RevalidationResult(1, 50, 0, 0, 0, 0, StopReason.SAVE_FAILED, null));
+        assertThat(saves).containsExactly(ids(1, 50));
     }
 
     private CatalogSyncService service(int batchSize) {

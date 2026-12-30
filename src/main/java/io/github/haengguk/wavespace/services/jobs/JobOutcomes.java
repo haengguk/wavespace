@@ -9,6 +9,7 @@ import io.github.haengguk.wavespace.services.catalog.ArtistDigTrackSyncService;
 import io.github.haengguk.wavespace.services.catalog.ArtistImageSyncService;
 import io.github.haengguk.wavespace.services.catalog.CatalogExpandService.ExpandResult;
 import io.github.haengguk.wavespace.services.catalog.CatalogSyncService;
+import io.github.haengguk.wavespace.services.catalog.CatalogSyncService.StopReason;
 import io.github.haengguk.wavespace.services.catalog.ReleaseSyncService.ReleaseSyncResult;
 import io.github.haengguk.wavespace.services.concert.ConcertSyncService;
 
@@ -19,6 +20,9 @@ import java.util.stream.Stream;
 
 // 서비스 결과 레코드를 실행 기록 상태로 옮김. summary 문구는 각 서비스의 완료 로그와 같음
 public final class JobOutcomes {
+
+    private static final String LEFT_BY_LOOKUP_FAILURE = " · 조회 실패로 남은 일은 다음 실행에";
+    private static final String LEFT_BY_SAVE_FAILURE = " · 저장 실패로 남은 일은 다음 실행에";
 
     private JobOutcomes() {
     }
@@ -44,9 +48,16 @@ public final class JobOutcomes {
         if (result.missing() > 0) {
             summary += ", 처음 빠진 %d곡 중 %d곡 되찾음".formatted(result.missing(), result.recovered());
         }
-        return JobOutcome.of(status(result.interrupted()), interrupted(summary, result.interrupted()),
+        if (result.saveFailed() > 0) {
+            summary += ", 저장 실패로 건너뛴 곡 %d곡".formatted(result.saveFailed());
+        }
+        if (result.stopReason() != null) {
+            summary += result.stopReason() == StopReason.SAVE_FAILED ? LEFT_BY_SAVE_FAILURE : LEFT_BY_LOOKUP_FAILURE;
+        }
+        return JobOutcome.of(status(result.stopReason() != null || result.saveFailed() > 0), summary,
                 map("calls", result.calls(), "updated", result.updated(), "unavailable", result.unavailable(),
-                        "missing", result.missing(), "recovered", result.recovered()));
+                        "missing", result.missing(), "recovered", result.recovered(),
+                        "saveFailed", result.saveFailed()));
     }
 
     public static JobOutcome releases(ReleaseSyncResult result) {
@@ -190,7 +201,7 @@ public final class JobOutcomes {
     }
 
     private static String interrupted(String summary, boolean interrupted) {
-        return interrupted ? summary + " · 조회 실패로 남은 일은 다음 실행에" : summary;
+        return interrupted ? summary + LEFT_BY_LOOKUP_FAILURE : summary;
     }
 
     private static Map<String, Object> map(Object... pairs) {
